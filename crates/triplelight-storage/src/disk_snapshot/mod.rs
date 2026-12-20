@@ -2,6 +2,7 @@
 //! Snapshot files must remain immutable while open.
 mod columns;
 mod membership;
+mod partitioned;
 mod text_index;
 
 use super::disk_index::{DiskIndex, write_index};
@@ -423,12 +424,24 @@ impl DiskSnapshot {
     ///    N terms are distinct and map injectively into the ID index; with equal counts the two are one bijection,
     ///    and no reverse lookup is needed.
     /// 2. Indexes (in parallel): every block re-read and validated (strictly sorted, so no duplicate rows), and all
-    ///    six indexes have the same row count.
+    ///    retained indexes have the same row count.
     /// 3. Permutations (in parallel): every row of every order is in SPO. With phase 2 (no duplicates, equal counts)
-    ///    this makes all six orders the same triple set.
+    ///    this makes all retained orders the same triple set.
     /// 4. References: every ID in SPO resolves in the dictionary. Because of phases 2 and 3 this covers every ID in
     ///    every order. Do not reorder these phases.
     pub fn verify(&self) -> io::Result<()> {
+        self.verify_inner(None)
+    }
+    /// Exhaustively verify using a temporary file in an existing directory outside
+    /// the snapshot. This always selects external comparisons, trading up to
+    /// 12 bytes per default graph triple (24 for wide IDs) of scratch for
+    /// fewer random probes when the SPO order exceeds its cache share.
+    /// Named graph and dictionary checks are the same as in [Self::verify].
+    pub fn verify_with_scratch(&self, scratch: impl AsRef<Path>) -> io::Result<()> {
+        let file = partitioned::private_file(scratch.as_ref(), &self.dir)?;
+        self.verify_inner(Some(&file))
+    }
+    fn verify_inner(&self, scratch: Option<&File>) -> io::Result<()> {
         use rayon::prelude::*;
         let mut kind_ranges: [Option<(u64, u64)>; 5] = [None; 5];
         if let DictionaryBackend::Unified(unified) = &self.dictionary {
@@ -488,22 +501,26 @@ impl DiskSnapshot {
                 return Err(bad("dictionary index count mismatch"));
             }
         }
-        // Phase 2.
-        self.indexes.par_iter().flatten().try_for_each(DiskIndex::validate)?;
-        let rows = self.index(Perm::Spo).len();
-        if self.indexes.iter().flatten().any(|index| index.len() != rows) {
-            return Err(bad("permutation row counts differ"));
+        // Phases 2 and 3. Both paths validate every index and check row
+        // counts before comparing permutations with SPO.
+        let spo = self.index(Perm::Spo);
+        if let Some(file) = scratch {
+            let orders: Vec<_> = Perm::ALL.into_iter().filter(|&p| p != Perm::Spo)
+                .filter_map(|p| self.kept(p).map(|index| (p, index))).collect();
+            partitioned::verify(file, spo, &orders)?;
+        } else {
+            self.indexes.par_iter().flatten().try_for_each(DiskIndex::validate)?;
+            if self.indexes.iter().flatten().any(|index| index.len() != spo.len()) {
+                return Err(bad("permutation row counts differ"));
+            }
+            self.verify_permutations()?;
         }
-        // Phase 3.
-        self.verify_permutations()?;
         // Phase 4: SPO only, skipping an ID equal to the previous row's in the same column.
         // For unified dictionaries whose kinds have dense contiguous ID intervals (verified in phase 1),
         // membership is an exact range check; otherwise fall back to `with_term`.
-        let spo = self.index(Perm::Spo);
         let mut last = [None; 3];
-        for block_id in 0..spo.block_count() {
-            let rows = spo.block(block_id as u64)?;
-            for row in rows.iter() {
+        let mut check_ids = |rows: &[[TermId; 3]]| -> io::Result<()> {
+            for row in rows {
                 for (k, &id) in row.iter().enumerate() {
                     if last[k] != Some(id) {
                         let kind = crate::model::id_tag::of(id) as usize;
@@ -519,6 +536,14 @@ impl DiskSnapshot {
                         last[k] = Some(id);
                     }
                 }
+            }
+            Ok(())
+        };
+        if scratch.is_some() {
+            spo.visit_uncached(0..spo.block_count(), check_ids)?;
+        } else {
+            for block_id in 0..spo.block_count() {
+                check_ids(&spo.block(block_id as u64)?)?;
             }
         }
         self.verify_named()
@@ -719,7 +744,11 @@ impl Dictionary for DiskSnapshot {
 impl Snapshot for DiskSnapshot {
     fn functional_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
         -> io::Result<Option<std::sync::Arc<triplelight_core::column::FunctionalColumn>>> {
-        self.columns.get(self.index(Perm::Pso), p, max_rows, check)
+        Ok(self.columns.get(self.index(Perm::Pso), p, max_rows, check, false)?.and_then(|c| c.functional()))
+    }
+    fn predicate_column(&self, p: TermId, max_rows: u64, check: &dyn Fn())
+        -> io::Result<Option<std::sync::Arc<triplelight_core::column::PredicateColumn>>> {
+        self.columns.get(self.index(Perm::Pso), p, max_rows, check, true)
     }
     fn has_rdf12_terms(&self) -> bool { self.rdf12 }
     fn text_candidates(&self, tokens: &[&str], limit: usize) -> Option<triplelight_core::storage::TextCandidates> {
@@ -818,13 +847,6 @@ struct Derived<'a>(&'a DiskSnapshot, Perm);
 impl triplelight_core::storage::Probe for Derived<'_> {
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
-}
-impl triplelight_core::storage::Probe for super::disk_index::Cursor<'_, 3> {
-    fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> io::Result<()> {
-        self.visit_tail(prefix, emit)
-    }
-    fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { super::disk_index::Cursor::count(self, prefix) }
-    fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.seek_value(prefix, target) }
 }
 impl super::derived_order::KeptOrders for DiskSnapshot {
     fn scratch_dir(&self) -> &std::path::Path { &self.dir }
@@ -1026,6 +1048,9 @@ pub(super) fn adaptive(dir: &Path, source: Option<&Path>, workers: usize) -> io:
 }
 
 #[cfg(test)]
+mod verification_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use triplelight_rdf::{Literal, NamedNode, Triple};
@@ -1044,6 +1069,7 @@ mod tests {
             crate::external_build::from_dataset_keeping(&dir, source, orders).unwrap();
             let disk = DiskSnapshot::open(&dir).unwrap();
             disk.verify().unwrap();
+            disk.verify_with_scratch(dir.parent().unwrap()).unwrap();
             let bytes = crate::disk_index::cache_budget_mb().saturating_mul(1 << 20) / shares / 16;
             let capacity = |width: usize| (bytes / crate::disk_index::BLOCK_ROWS as usize / width / 8).max(1);
             assert_eq!(disk.index(Perm::Spo).shard_capacity(), capacity(3));
@@ -1314,6 +1340,7 @@ mod tests {
         assert_eq!(&fs::read(dir.join("MANIFEST")).unwrap()[..8], b"RDFSNAP5");
         let disk = std::sync::Arc::new(DiskSnapshot::open(&dir).unwrap());
         disk.verify().unwrap();
+        disk.verify_with_scratch(&parent).unwrap();
         let rows_as_text = |view: &dyn Snapshot, perm: Perm| -> Vec<String> {
             let mut v = Vec::new();
             for b in view.scan(perm, &[]) {
@@ -1392,6 +1419,7 @@ mod tests {
         fs::write(dir.join("MANIFEST"), &manifest).unwrap();
         let reopened = DiskSnapshot::open(&dir).unwrap();
         assert!(reopened.verify().is_err());
+        assert!(reopened.verify_with_scratch(&parent).is_err());
         fs::remove_dir_all(parent).unwrap();
     }
 
@@ -1589,236 +1617,6 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
-    fn deep_verification_finds_consistent_checksum_with_wrong_permutation() {
-        let p = NamedNode::new("urn:p").unwrap();
-        let t = Triple::new(
-            NamedNode::new("urn:s").unwrap(),
-            p,
-            Literal::new_simple_literal("x"),
-        );
-        let source = MemorySnapshot::from_triples([t]);
-        let dir = std::env::temp_dir().join(format!("rdf-disk-perms-{}", std::process::id()));
-        DiskSnapshot::create(&dir, &source).unwrap();
-        let mut out = File::create(dir.join("sop")).unwrap();
-        write_index(&mut out, source.index_rows(0)).unwrap();
-        drop(out);
-        let mut manifest = fs::read(dir.join("MANIFEST")).unwrap();
-        let offset = 8 + 3 * 32;
-        manifest[offset..offset + 32]
-            .copy_from_slice(&DiskIndex::<3>::open(dir.join("sop")).unwrap().identity());
-        fs::write(dir.join("MANIFEST"), manifest).unwrap();
-        let disk = DiskSnapshot::open(&dir).unwrap();
-        assert!(disk.verify_permutations().is_err());
-        drop(disk);
-        fs::remove_dir_all(dir).unwrap();
-    }
-    /// Three triples whose IDs are all in the dictionary, written as a fresh snapshot in `dir`.
-    fn three_triple_snapshot(dir: &Path) -> MemorySnapshot {
-        let p = NamedNode::new("urn:p").unwrap();
-        let source = MemorySnapshot::from_triples((0..3).map(|i| {
-            Triple::new(NamedNode::new(format!("urn:s{i}")).unwrap(), p.clone(), Literal::new_simple_literal(format!("value number {i}")))
-        }));
-        DiskSnapshot::create(dir, &source).unwrap();
-        source
-    }
-    /// Replace one manifest slot's file: slot 0 term dictionary, 1 ID dictionary, 2.. the six orders of `Perm::ALL`.
-    fn replace_manifest_identity(dir: &Path, slot: usize, identity: [u8; 32]) {
-        let mut manifest = fs::read(dir.join("MANIFEST")).unwrap();
-        manifest[8 + slot * 32..8 + (slot + 1) * 32].copy_from_slice(&identity);
-        fs::write(dir.join("MANIFEST"), manifest).unwrap();
-    }
-    fn rewrite_order(dir: &Path, perm: Perm, mut rows: Vec<[TermId; 3]>) {
-        rows.sort_unstable();
-        let name = FILES[1 + Perm::ALL.iter().position(|x| *x == perm).unwrap()];
-        fs::remove_file(dir.join(name)).unwrap();
-        let mut out = File::create(dir.join(name)).unwrap();
-        write_index(&mut out, rows.into_iter()).unwrap();
-        drop(out);
-        let slot = 2 + Perm::ALL.iter().position(|x| *x == perm).unwrap();
-        replace_manifest_identity(dir, slot, DiskIndex::<3>::open(dir.join(name)).unwrap().identity());
-    }
-    fn verify_error(dir: &Path) -> String {
-        let disk = DiskSnapshot::open(dir).unwrap();
-        let err = disk.verify().expect_err("verify must fail").to_string();
-        drop(disk);
-        fs::remove_dir_all(dir).unwrap();
-        err
-    }
-    #[test]
-    fn verify_rejects_a_non_spo_order_with_one_triple_swapped_for_another_valid_triple() {
-        // Same count, still sorted, every ID valid, but one row is a triple SPO does not contain (review 0b631830):
-        // exactly the case the SPO-only reference check depends on the permutation phase to catch.
-        let dir = std::env::temp_dir().join(format!("rdf-verify-swap-{}", std::process::id()));
-        let source = three_triple_snapshot(&dir);
-        let spo: Vec<[TermId; 3]> = source.index_rows(0).collect();
-        let order = Perm::Osp.order();
-        let mut osp: Vec<_> = spo.iter().map(|r| [r[order[0]], r[order[1]], r[order[2]]]).collect();
-        let foreign = [spo[0][0], spo[0][1], spo[1][2]]; // s0 p o1: valid IDs, not a stored triple
-        osp[2] = [foreign[order[0]], foreign[order[1]], foreign[order[2]]];
-        rewrite_order(&dir, Perm::Osp, osp);
-        assert!(verify_error(&dir).contains("permutation contents disagree"));
-    }
-    #[test]
-    fn verify_rejects_an_id_missing_from_the_dictionary_that_only_a_non_spo_order_contains() {
-        let dir = std::env::temp_dir().join(format!("rdf-verify-unknown-{}", std::process::id()));
-        let source = three_triple_snapshot(&dir);
-        let spo: Vec<[TermId; 3]> = source.index_rows(0).collect();
-        let order = Perm::Pos.order();
-        let mut pos: Vec<_> = spo.iter().map(|r| [r[order[0]], r[order[1]], r[order[2]]]).collect();
-        let unknown = TermId((1 << 60) | 0x0fff_ffff_ffff_fff0);
-        let foreign = [unknown, spo[0][1], spo[0][2]];
-        pos[1] = [foreign[order[0]], foreign[order[1]], foreign[order[2]]];
-        rewrite_order(&dir, Perm::Pos, pos);
-        assert!(verify_error(&dir).contains("permutation contents disagree"));
-    }
-    #[test]
-    fn verify_rejects_a_term_index_that_disagrees_with_the_id_index() {
-        let dir = std::env::temp_dir().join(format!("rdf-verify-dict-swap-{}", std::process::id()));
-        three_triple_snapshot(&dir);
-        let by_term = super::super::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term).unwrap();
-        let mut rows = Vec::new();
-        by_term.for_each(&mut |id, term| { rows.push((id, term.clone())); Ok(()) }).unwrap();
-        drop(by_term);
-        // Swap the IDs of the first two terms: still a valid, sorted term index, but it disagrees with the ID index.
-        let (a, b) = (rows[0].0, rows[1].0);
-        rows[0].0 = b;
-        rows[1].0 = a;
-        rows.sort_by(|x, y| x.1.to_string().cmp(&y.1.to_string()).then(x.0.cmp(&y.0)));
-        fs::remove_file(dir.join("dictionary.term")).unwrap();
-        super::super::lazy_dictionary::write_index(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term, rows.into_iter().map(Ok)).unwrap();
-        let identity = super::super::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term).unwrap().identity();
-        replace_manifest_identity(&dir, 0, identity);
-        assert!(verify_error(&dir).contains("dictionary index disagreement"));
-    }
-    #[test]
-    fn a_term_index_cannot_repeat_a_term_under_two_ids() {
-        // Term-order keys are the term text alone, and both the writer and every block decode require strictly
-        // increasing keys, so a repeated term is unrepresentable; `verify` keeps an explicit guard as well.
-        let dir = std::env::temp_dir().join(format!("rdf-verify-dict-dup-{}", std::process::id()));
-        three_triple_snapshot(&dir);
-        let by_term = super::super::lazy_dictionary::LazyIndex::open(&dir.join("dictionary.term"), super::super::lazy_dictionary::Order::Term).unwrap();
-        let mut rows = Vec::new();
-        by_term.for_each(&mut |id, term| { rows.push((id, term.clone())); Ok(()) }).unwrap();
-        drop(by_term);
-        rows[1].1 = rows[0].1.clone();
-        rows.sort_by(|x, y| x.1.to_string().cmp(&y.1.to_string()).then(x.0.cmp(&y.0)));
-        let path = dir.join("dictionary.term.dup");
-        let err = super::super::lazy_dictionary::write_index(&path, super::super::lazy_dictionary::Order::Term, rows.into_iter().map(Ok)).unwrap_err();
-        assert!(err.to_string().contains("not unique"), "{err}");
-        fs::remove_dir_all(dir).unwrap();
-    }
-    // ---- RDFSNAP4 (external-build) stores: the verify corruption cases of the RDFSNAP3 tests above ----
-    /// Builds a three-triple store through the external build (manifest RDFSNAP4) and returns its SPO rows.
-    fn unified_snapshot(dir: &Path) -> Vec<[TermId; 3]> {
-        let nt = dir.with_extension("nt");
-        let text: String = (0..3).map(|i| format!("<urn:s{i}> <urn:p> \"value number {i}\" .\n")).collect();
-        fs::write(&nt, text).unwrap();
-        super::super::external_build::from_nt(dir, Some(&nt)).unwrap();
-        fs::remove_file(&nt).unwrap();
-        let disk = DiskSnapshot::open(dir).unwrap();
-        assert_eq!(&fs::read(dir.join("MANIFEST")).unwrap()[..8], b"RDFSNAP4");
-        let spo = disk.index(Perm::Spo);
-        (0..spo.len()).map(|i| spo.get(i).unwrap()).collect()
-    }
-    /// RDFSNAP4 manifest slots: 0 the unified dictionary, 1.. the six orders of `Perm::ALL`.
-    fn replace_identity4(dir: &Path, slot: usize, identity: [u8; 32]) {
-        let mut manifest = fs::read(dir.join("MANIFEST")).unwrap();
-        manifest[8 + slot * 32..8 + (slot + 1) * 32].copy_from_slice(&identity);
-        fs::write(dir.join("MANIFEST"), manifest).unwrap();
-    }
-    fn rewrite_order4(dir: &Path, perm: Perm, mut rows: Vec<[TermId; 3]>) {
-        rows.sort_unstable();
-        let pos = Perm::ALL.iter().position(|x| *x == perm).unwrap();
-        let name = FILES[1 + pos];
-        fs::remove_file(dir.join(name)).unwrap();
-        let mut out = File::create(dir.join(name)).unwrap();
-        write_index(&mut out, rows.into_iter()).unwrap();
-        drop(out);
-        replace_identity4(dir, 1 + pos, DiskIndex::<3>::open(dir.join(name)).unwrap().identity());
-    }
-    #[test]
-    fn unified_verify_rejects_a_non_spo_order_with_one_triple_swapped() {
-        crate::external_build::keep_orders_on_this_thread(crate::ALL_ORDERS); // this test checks the six-order layout
-        let dir = std::env::temp_dir().join(format!("rdf-verify4-swap-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let spo = unified_snapshot(&dir);
-        let order = Perm::Osp.order();
-        let mut osp: Vec<_> = spo.iter().map(|r| [r[order[0]], r[order[1]], r[order[2]]]).collect();
-        let foreign = [spo[0][0], spo[0][1], spo[1][2]];
-        osp[2] = [foreign[order[0]], foreign[order[1]], foreign[order[2]]];
-        rewrite_order4(&dir, Perm::Osp, osp);
-        assert!(verify_error(&dir).contains("permutation contents disagree"));
-    }
-    #[test]
-    fn unified_verify_rejects_an_id_missing_from_the_dictionary() {
-        crate::external_build::keep_orders_on_this_thread(crate::ALL_ORDERS); // this test checks the six-order layout
-        let dir = std::env::temp_dir().join(format!("rdf-verify4-unknown-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        let spo = unified_snapshot(&dir);
-        let order = Perm::Pos.order();
-        let mut pos: Vec<_> = spo.iter().map(|r| [r[order[0]], r[order[1]], r[order[2]]]).collect();
-        let unknown = TermId((1 << 60) | 0x0fff_ffff_ffff_fff0);
-        let foreign = [unknown, spo[0][1], spo[0][2]];
-        pos[1] = [foreign[order[0]], foreign[order[1]], foreign[order[2]]];
-        rewrite_order4(&dir, Perm::Pos, pos);
-        assert!(verify_error(&dir).contains("permutation contents disagree"));
-    }
-    #[test]
-    fn unified_dictionary_byte_flips_fail_open_or_verify() {
-        crate::external_build::keep_orders_on_this_thread(crate::ALL_ORDERS); // this test checks the six-order layout
-        let dir = std::env::temp_dir().join(format!("rdf-verify4-flip-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        unified_snapshot(&dir);
-        let path = dir.join("dictionary.unified");
-        let good = fs::read(&path).unwrap();
-        // A flipped byte inside the first block: the directory (and manifest identity) are untouched, so open works and
-        // verify reads the block and fails its checksum.
-        let mut bad_block = good.clone();
-        bad_block[12] ^= 0xff;
-        fs::write(&path, &bad_block).unwrap();
-        let disk = DiskSnapshot::open(&dir).unwrap();
-        assert!(disk.verify().is_err(), "a corrupt block must fail verify");
-        drop(disk);
-        // A flipped byte in the directory changes the directory identity: open fails against the manifest.
-        let mut bad_dir = good.clone();
-        let n = bad_dir.len();
-        bad_dir[n - 50] ^= 0xff;
-        fs::write(&path, &bad_dir).unwrap();
-        assert!(DiskSnapshot::open(&dir).is_err(), "a corrupt directory must fail open");
-        fs::remove_dir_all(dir).unwrap();
-    }
-    #[test]
-    fn unified_verify_rejects_broken_text_order_that_open_and_id_lookups_accept() {
-        crate::external_build::keep_orders_on_this_thread(crate::ALL_ORDERS); // this test checks the six-order layout
-        use super::super::lazy_dictionary::{LazyIndex, Order, UNIFIED_FILE, write_unified_without_text_check};
-        let dir = std::env::temp_dir().join(format!("rdf-verify4-order-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        unified_snapshot(&dir);
-        let path = dir.join(UNIFIED_FILE);
-        let u = LazyIndex::open(&path, Order::Unified).unwrap();
-        let mut rows = Vec::new();
-        u.for_each(&mut |id, term| { rows.push((id, term.clone())); Ok(()) }).unwrap();
-        drop(u);
-        let first_id = rows[0].0;
-        // Keep every ID and kind, but swap the terms of two neighbouring IRIs: the text order is broken.
-        let iris: Vec<usize> = rows.iter().enumerate().filter(|(_, (_, t))| matches!(t, Term::NamedNode(_))).map(|(i, _)| i).collect();
-        let (a, b) = (iris[1], iris[2]);
-        let (ta, tb) = (rows[a].1.clone(), rows[b].1.clone());
-        rows[a].1 = tb;
-        rows[b].1 = ta;
-        fs::remove_file(&path).unwrap();
-        write_unified_without_text_check(&path, rows.into_iter().map(Ok)).unwrap();
-        replace_identity4(&dir, 0, LazyIndex::open(&path, Order::Unified).unwrap().identity());
-        // Open works and an ID lookup answers (the cheap load guard holds) ...
-        let disk = DiskSnapshot::open(&dir).unwrap();
-        disk.with_term(first_id, &mut |_| ()).unwrap();
-        // ... and verify rejects the broken order.
-        let err = disk.verify().expect_err("verify must fail").to_string();
-        assert!(err.contains("not strictly sorted"), "{err}");
-        drop(disk);
-        fs::remove_dir_all(dir).unwrap();
-    }
-    #[test]
     fn data_corruption_is_lazy_but_verify_and_query_fail() {
         let p = NamedNode::new("urn:p").unwrap();
         let source = MemorySnapshot::from_triples([Triple::new(
@@ -1828,10 +1626,14 @@ mod tests {
         )]);
         let dir = std::env::temp_dir().join(format!("rdf-disk-lazy-{}", std::process::id()));
         DiskSnapshot::create(&dir, &source).unwrap();
+        let cached = DiskSnapshot::open(&dir).unwrap();
+        cached.verify().unwrap();
         let path = dir.join("spo");
         let mut bytes = fs::read(&path).unwrap();
         bytes[24] ^= 1;
         fs::write(path, bytes).unwrap();
+        assert!(cached.verify_with_scratch(dir.parent().unwrap()).is_err());
+        drop(cached);
         let disk = DiskSnapshot::open(&dir).unwrap();
         assert!(disk.verify().is_err());
         assert!(disk.scan(Perm::Spo, &[]).next().unwrap().is_err());

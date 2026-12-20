@@ -1,12 +1,16 @@
 //! SPARQL evaluation through the embedded API: operators and functions, property paths, the optimizer and its switches
 //! (range and count pushdown), result formats, SPARQL 1.2 and wide tables. One test target, so the library builds once for all of them.
 //! `plan_trace.rs` stays its own target: it needs a process in which `TRIPLELIGHT_TRACE_PLAN` is on before any query runs.
+#[cfg(unix)]
+mod adaptive_columns;
 mod count_pushdown;
 #[cfg(unix)]
 mod functional_columns;
 mod exec;
 mod functions;
 mod optimizer;
+mod optional;
+mod distinct;
 mod paths;
 mod range_pushdown;
 #[cfg(feature = "rdfs")]

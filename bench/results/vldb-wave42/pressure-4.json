@@ -1,0 +1,605 @@
+{
+  "timestamp": "2026-12-20T06:36:23Z",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "threads": "4",
+  "width": 512,
+  "leaves": 200000,
+  "data_sha256": "0689cd6848cdeec78da5c9f4b071df41c5110e6a0d76bfefa6cb1ff9d7f4f073",
+  "manifest_sha256": "c729a75cd2fc8d2a9b7e71d43b3dd84b5b1a32d3869798a24781c53e8d678171",
+  "cache_mib": 6144,
+  "stats": true,
+  "query_memory_mib": 1,
+  "order": "ABBA",
+  "runs": 7,
+  "answers": {
+    "dense": [
+      1025,
+      "ffc99a835392419fc38214e17aaf3fb44fadb225176997834de80f6aa55cb10f"
+    ],
+    "inverse": [
+      1025,
+      "0ffeaeb7eb0293b46cd5cab8a12a39d37331604415e10798a688429a4310c61b"
+    ],
+    "cycle": [
+      1026,
+      "018c613abea1c76a5e0bfd1b33c40b6a8ff4d299cd01b9165b975e3215e7bc22"
+    ],
+    "witnesses": [
+      512,
+      "e43d5f669942983e83d9b200611fbf9675a3c4fa7c0a17835b0d8e5e826239e6"
+    ]
+  },
+  "binaries": {
+    "A": "eda85ecb0dd94f27169ff4aa132f4d491225dcee88fafd3f3fecfdacbd5ed53a",
+    "B": "91e575cc557ed9e61b76372d6ce9e690f96b9b730c6e8e2a8df8f965a833e311"
+  },
+  "queries": {
+    "dense": {
+      "query_sha256": "0ec723130c59079148f3cd3a6b569a985ea47d92874f373a53169890f1ec0a44",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            45103157,
+            6292732
+          ],
+          "samples_ns": [
+            6112051,
+            5888538,
+            5151287,
+            5282627,
+            5582199,
+            5109298,
+            5257073
+          ],
+          "status": 200,
+          "ready_peak_kib": 49300,
+          "server_peak_kib": 82144
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            21301291,
+            5992125
+          ],
+          "samples_ns": [
+            5450501,
+            5782583,
+            4949501,
+            4982802,
+            4870145,
+            4900266,
+            4695709
+          ],
+          "status": 200,
+          "ready_peak_kib": 51024,
+          "server_peak_kib": 77464
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            21332166,
+            5754215
+          ],
+          "samples_ns": [
+            5312631,
+            5619918,
+            4943461,
+            4976035,
+            4894240,
+            4935130,
+            4966423
+          ],
+          "status": 200,
+          "ready_peak_kib": 49592,
+          "server_peak_kib": 75940
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            21694602,
+            6320522
+          ],
+          "samples_ns": [
+            5968049,
+            5609833,
+            5382509,
+            5095466,
+            5389508,
+            5010772,
+            4948878
+          ],
+          "status": 200,
+          "ready_peak_kib": 49376,
+          "server_peak_kib": 79848
+        }
+      ]
+    },
+    "inverse": {
+      "query_sha256": "2ddbac4e47e46ac8edfcf50dd3b994763e1590b48f536381d3cf840c3a7c2f88",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            18891635,
+            6097984
+          ],
+          "samples_ns": [
+            5281969,
+            5020309,
+            4491316,
+            4520118,
+            5495313,
+            4698175,
+            4660805
+          ],
+          "status": 200,
+          "ready_peak_kib": 47316,
+          "server_peak_kib": 80172
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            18536892,
+            5384162
+          ],
+          "samples_ns": [
+            5269909,
+            4920968,
+            5037822,
+            5176876,
+            4565015,
+            4618196,
+            4563867
+          ],
+          "status": 200,
+          "ready_peak_kib": 49516,
+          "server_peak_kib": 76080
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            17844369,
+            5347556
+          ],
+          "samples_ns": [
+            5249541,
+            4917154,
+            4888218,
+            4841918,
+            4413166,
+            4419011,
+            4437368
+          ],
+          "status": 200,
+          "ready_peak_kib": 51324,
+          "server_peak_kib": 71724
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            19019796,
+            6437723
+          ],
+          "samples_ns": [
+            5436610,
+            5306292,
+            4755873,
+            5128467,
+            5670273,
+            4637745,
+            4680445
+          ],
+          "status": 200,
+          "ready_peak_kib": 45156,
+          "server_peak_kib": 78036
+        }
+      ]
+    },
+    "cycle": {
+      "query_sha256": "ecdddc65d549e15d7b1529f34b364454cfcea5ee8814714d3180563dc81d100d",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            20998248,
+            6719017
+          ],
+          "samples_ns": [
+            5419615,
+            6071605,
+            5685448,
+            5208525,
+            6186126,
+            5201448,
+            5082231
+          ],
+          "status": 200,
+          "ready_peak_kib": 45088,
+          "server_peak_kib": 77960
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            21095434,
+            6703399
+          ],
+          "samples_ns": [
+            6163560,
+            6013786,
+            5128358,
+            5268355,
+            5190932,
+            5074526,
+            4973647
+          ],
+          "status": 200,
+          "ready_peak_kib": 49640,
+          "server_peak_kib": 75892
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            21786714,
+            6607086
+          ],
+          "samples_ns": [
+            5563201,
+            6106893,
+            5200625,
+            5055925,
+            5794616,
+            5123518,
+            5030989
+          ],
+          "status": 200,
+          "ready_peak_kib": 49644,
+          "server_peak_kib": 76028
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            20846920,
+            6665865
+          ],
+          "samples_ns": [
+            5801705,
+            5948541,
+            5384313,
+            5517239,
+            5552203,
+            5310509,
+            5166200
+          ],
+          "status": 200,
+          "ready_peak_kib": 51260,
+          "server_peak_kib": 80008
+        }
+      ]
+    },
+    "witnesses": {
+      "query_sha256": "85e1e7622bec0a9113f068cdf36e43e8df028448ac2e0f6d1fb31263f3b59d9b",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            1187803,
+            1165313
+          ],
+          "samples_ns": [
+            686917,
+            1421335,
+            629133,
+            610461,
+            599159,
+            565572,
+            547281
+          ],
+          "status": 200,
+          "ready_peak_kib": 49284,
+          "server_peak_kib": 57356
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            1117241,
+            1203515
+          ],
+          "samples_ns": [
+            722052,
+            1544831,
+            638209,
+            625428,
+            722682,
+            601784,
+            557719
+          ],
+          "status": 200,
+          "ready_peak_kib": 49312,
+          "server_peak_kib": 57464
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            1140016,
+            1211715
+          ],
+          "samples_ns": [
+            754603,
+            1368055,
+            623349,
+            626720,
+            704292,
+            599310,
+            596622
+          ],
+          "status": 200,
+          "ready_peak_kib": 49608,
+          "server_peak_kib": 57612
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            1147788,
+            1228497
+          ],
+          "samples_ns": [
+            799770,
+            1454839,
+            627876,
+            636112,
+            551373,
+            535758,
+            582286
+          ],
+          "status": 200,
+          "ready_peak_kib": 49356,
+          "server_peak_kib": 57332
+        }
+      ]
+    },
+    "identities": {
+      "query_sha256": "50b3605add818151f84c16196e9e128afe830faece0aa2f8a026ab331e9a11b6",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            28261050,
+            25545415
+          ],
+          "samples_ns": [
+            25220526,
+            25380087,
+            25279024,
+            25139304,
+            25369206,
+            25585115,
+            25646741
+          ],
+          "status": 503,
+          "ready_peak_kib": 51504,
+          "server_peak_kib": 79236
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            2373799,
+            2443989
+          ],
+          "samples_ns": [
+            990189,
+            995230,
+            888377,
+            801788,
+            970127,
+            1569083,
+            776673
+          ],
+          "status": 503,
+          "ready_peak_kib": 45544,
+          "server_peak_kib": 64408
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            2426738,
+            2453580
+          ],
+          "samples_ns": [
+            960343,
+            972753,
+            1230123,
+            822337,
+            898196,
+            1685940,
+            968945
+          ],
+          "status": 503,
+          "ready_peak_kib": 49284,
+          "server_peak_kib": 70400
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            28024794,
+            26070496
+          ],
+          "samples_ns": [
+            25183911,
+            25535381,
+            24891629,
+            25629775,
+            25617847,
+            25706721,
+            25153233
+          ],
+          "status": 503,
+          "ready_peak_kib": 51416,
+          "server_peak_kib": 77208
+        }
+      ]
+    },
+    "fan-in": {
+      "query_sha256": "45b6233553940588c33f6e3b4eb5c9609ff2a5492a4bc3ac5e540e1276009df4",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            43205336,
+            40593780
+          ],
+          "samples_ns": [
+            39623928,
+            38855977,
+            39416975,
+            38988507,
+            39100248,
+            38245285,
+            38563231
+          ],
+          "status": 503,
+          "ready_peak_kib": 48888,
+          "server_peak_kib": 79984
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            3369023,
+            3637543
+          ],
+          "samples_ns": [
+            2177326,
+            2495593,
+            2124801,
+            1815081,
+            1395678,
+            1327375,
+            1371775
+          ],
+          "status": 503,
+          "ready_peak_kib": 49308,
+          "server_peak_kib": 80864
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            3132195,
+            3339052
+          ],
+          "samples_ns": [
+            2175437,
+            2518243,
+            2227308,
+            1754961,
+            1330907,
+            1376467,
+            1392233
+          ],
+          "status": 503,
+          "ready_peak_kib": 51356,
+          "server_peak_kib": 80816
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            43299961,
+            40270151
+          ],
+          "samples_ns": [
+            38130791,
+            38358412,
+            39239288,
+            39406136,
+            39144714,
+            39237672,
+            38666070
+          ],
+          "status": 503,
+          "ready_peak_kib": 50968,
+          "server_peak_kib": 81916
+        }
+      ]
+    },
+    "replay": {
+      "query_sha256": "488d6d7b2b4fd76644b98fa84f5f5a57002d8d247538c8dee670e5a3e036a643",
+      "samples": [
+        {
+          "label": "A",
+          "warmup_ns": [
+            45846901,
+            31044304
+          ],
+          "samples_ns": [
+            35033031,
+            30738847,
+            30558499,
+            30764490,
+            30872675,
+            31266234,
+            30577610
+          ],
+          "status": 503,
+          "ready_peak_kib": 50992,
+          "server_peak_kib": 157880
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            12171114,
+            6223107
+          ],
+          "samples_ns": [
+            5069997,
+            5505187,
+            4917629,
+            4710494,
+            4824311,
+            4672951,
+            4943499
+          ],
+          "status": 503,
+          "ready_peak_kib": 49004,
+          "server_peak_kib": 72004
+        },
+        {
+          "label": "B",
+          "warmup_ns": [
+            12152820,
+            6014003
+          ],
+          "samples_ns": [
+            4987100,
+            5430366,
+            4929081,
+            4858447,
+            4802908,
+            4793340,
+            4756044
+          ],
+          "status": 503,
+          "ready_peak_kib": 45204,
+          "server_peak_kib": 68716
+        },
+        {
+          "label": "A",
+          "warmup_ns": [
+            46032476,
+            35284265
+          ],
+          "samples_ns": [
+            30765905,
+            30495978,
+            30245674,
+            31327808,
+            31196666,
+            31507670,
+            30931168
+          ],
+          "status": 503,
+          "ready_peak_kib": 45208,
+          "server_peak_kib": 158480
+        }
+      ]
+    }
+  }
+}

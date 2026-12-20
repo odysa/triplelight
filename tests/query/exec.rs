@@ -1573,3 +1573,36 @@ fn fractional_and_integral_decimal_function_results() {
     });
     assert_eq!(result, vec![expected.to_vec()]);
 }
+
+#[test]
+fn repeated_filter_decisions_keep_full_ids_and_row_multiplicities() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, query_with};
+
+    let mut data = String::new();
+    let values = [r#""12"^^<http://www.w3.org/2001/XMLSchema#integer>"#, r#""0"^^<http://www.w3.org/2001/XMLSchema#integer>"#,
+                  r#""-1"^^<http://www.w3.org/2001/XMLSchema#integer>"#, r#""abc""#, r#""abd""#, "<urn:x>"];
+    for i in 0..640 {
+        writeln!(data, "<urn:{i}> <urn:x> {} .", values[i % 6]).unwrap();
+        writeln!(data, "<urn:{i}> <urn:y> {} .", values[i / 6 % 6]).unwrap();
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let run = |q: &str, bounded| {
+        let budget = MemoryBudget::new(8 << 20);
+        let opts = Options { memory_budget: if bounded { Some(&budget) } else { None }, ..Default::default() };
+        let QueryResult::Solutions { rows, .. } = query_with(&snap, q, &opts).unwrap() else { panic!() };
+        let mut bag: Vec<_> = rows.into_iter().map(|r| format!("{r:?}")).collect();
+        bag.sort();
+        bag
+    };
+    let pattern = "?s <urn:x> ?x . ?s <urn:y> ?y";
+    for f in ["?x / ?y > 0", "?x + 2 < ?y || ?x > ?y", "1 / ?x > 0", "isIRI(?x)", "STRSTARTS(STR(?x), 'ab')",
+              "?x < ?y", "?x > ?y - 3 && ?x < ?y + 8"] {
+        let pushed = format!("SELECT ?x ?y WHERE {{ {pattern} FILTER ({f}) }}");
+        let general = format!("SELECT ?x ?y WHERE {{ {{ {pattern} }} OPTIONAL {{ ?s <urn:none> ?z }} FILTER ({f}) }}");
+        let expected = run(&general, false);
+        assert!(!expected.is_empty(), "{f}");
+        assert_eq!(run(&pushed, false), expected, "{f}");
+        assert_eq!(run(&pushed, true), expected, "{f}");
+    }
+}

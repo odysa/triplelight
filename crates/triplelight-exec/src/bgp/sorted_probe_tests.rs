@@ -1,10 +1,11 @@
 use super::*;
+use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 use crate::storage::{Dictionary, StorageError};
 use triplelight_rdf::{Term, TermRef};
 
 /// Triples in every key order, scanned from sorted arrays: just enough of a store for `extend` (and for the
 /// path tests in `path.rs`).
-pub(crate) struct Triples { by_perm: Vec<(Perm, Vec<[TermId; 3]>)> }
+pub(crate) struct Triples { scans: AtomicUsize, by_perm: Vec<(Perm, Vec<[TermId; 3]>)> }
 impl Triples {
     pub(crate) fn new(t: &[[u64; 3]]) -> Self {
         let by_perm = Perm::ALL.into_iter().map(|perm| {
@@ -14,7 +15,7 @@ impl Triples {
             rows.dedup();
             (perm, rows)
         }).collect();
-        Self { by_perm }
+        Self { scans: AtomicUsize::new(0), by_perm }
     }
     fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
         let rows = &self.by_perm.iter().find(|(p, _)| *p == perm).unwrap().1;
@@ -31,6 +32,7 @@ impl Dictionary for Triples {
 }
 impl Snapshot for Triples {
     fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
+        self.scans.fetch_add(1, AtomicOrdering::Relaxed);
         let mut b = TripleBatch::default();
         for r in self.matching(perm, prefix) {
             for (i, id) in r.into_iter().enumerate() { b.cols[i].push(id) }
@@ -99,6 +101,35 @@ fn sorted_probe_output_is_identical_and_in_input_order() {
     assert!(off.extend_sorted(&patterns[0], &rows).is_none());
     // Below the threshold.
     assert!(on.extend_sorted(&patterns[0], &rows[..w * (SORTED_PROBE_MIN_ROWS - 1)]).is_none());
+}
+
+#[test]
+fn cursor_keeps_ordered_runs_and_defers_late_disorder_to_sort() {
+    let mut triples = Vec::new();
+    for key in 1..=250 {
+        if key % 5 != 0 { triples.push([key, 999, 251 - key]) }
+        if key % 3 == 0 { triples.push([key, 999, key]) }
+    }
+    let snap = Triples::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let n = SORTED_PROBE_MIN_ROWS;
+    let mut rows = Vec::new();
+    for i in 0..n {
+        rows.extend([TermId((i % 512 / 2 + 1) as u64), UNBOUND, TermId((i + 1) as u64)]);
+    }
+    for (s, o) in [(0, 1), (1, 0)] {
+        let pat = [Slot::Var(s), Slot::Const(Some(TermId(999))), Slot::Var(o)];
+        let direct = bgp.extend_pairs(&pat, &rows).expect("long runs with duplicate keys");
+        assert_eq!(direct, bgp.extend_seq(&pat, &rows));
+        let mut scattered = rows.clone();
+        for i in (n / 2)..n { scattered[i * 3] = TermId((256 - i % 256) as u64) }
+        assert!(bgp.extend_pairs(&pat, &scattered).is_none());
+        let sorted = bgp.extend_sorted(&pat, &scattered).expect("many restarts in the second half");
+        assert_eq!(sorted, bgp.extend_seq(&pat, &scattered));
+        let mut mixed = rows.clone();
+        mixed[(n - 1) * 3 + 1] = TermId(5);
+        assert!(bgp.extend_pairs(&pat, &mixed).is_none());
+    }
 }
 
 /// The merge join over key-sorted rows equals the probe join row for row: duplicate keys, keys without matches,
@@ -215,6 +246,36 @@ impl Snapshot for CountingSnap {
     }
 }
 
+#[test]
+fn member_cursor_reuses_gaps_and_restarts_after_backward_keys() {
+    let mut triples: Vec<_> = (1..=5000u64)
+        .flat_map(|i| [[3 * i, 1000, 17], [17, 1001, 3 * i]])
+        .collect();
+    // Only the subject list has a successor beyond the last regular key.
+    triples.push([u64::MAX, 1000, 17]);
+    let snap = CountingSnap::new(&triples);
+    let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let keys = [1, 2, 3, 2, 1, 3, 4, 5, 6, 5, 4, 6, 99_999, u64::MAX, 80_000, 9];
+    let n = 3 * MORSEL + 33;
+    let rows: Vec<_> = (0..n).flat_map(|i| [TermId(keys[i % keys.len()]), TermId(i as u64 + 1)]).collect();
+    for pat in [
+        [Slot::Var(0), Slot::Const(Some(TermId(1000))), Slot::Const(Some(TermId(17)))],
+        [Slot::Const(Some(TermId(17))), Slot::Const(Some(TermId(1001))), Slot::Var(0)],
+    ] {
+        let expected = bgp.extend_seq(&pat, &rows);
+        snap.probe_seeks.store(0, std::sync::atomic::Ordering::Relaxed);
+        let (out, access) = bgp.extend_via(&pat, &rows);
+        assert_eq!(access, "member-cursor");
+        assert_eq!(out, expected);
+        assert!(snap.probe_seeks.load(std::sync::atomic::Ordering::Relaxed) < n / 2);
+
+        let mut partial = rows.clone();
+        partial[10] = UNBOUND;
+        assert!(bgp.extend_member_cursor(&pat, &partial).is_none());
+        assert_eq!(bgp.extend(&pat, &partial), bgp.extend_seq(&pat, &partial));
+    }
+}
+
 fn sorted_rows(flat: &[TermId], w: usize) -> Vec<Vec<TermId>> {
     let mut out: Vec<Vec<TermId>> = flat.chunks_exact(w).map(|r| r.to_vec()).collect();
     out.sort();
@@ -240,7 +301,7 @@ fn stateful_leapfrog_matches_greedy_on_triangles_multiway_and_empty() {
         }
     }
     let snap = CountingSnap::new(&t);
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
 
     // 1. Triangles (?0 edge ?1), (?1 edge ?2), (?0 edge ?2).
     let tri = [
@@ -324,7 +385,7 @@ fn leapfrog_parallel_level0_small_list_and_multiway_match_greedy() {
         [Slot::Var(0), Slot::Const(Some(TermId(13))), Slot::Var(2)],
     ];
     let bgp = Bgp { snap: &snap, w: 3, ranges: None, sorted_probe: false, interrupt: None, budget: None };
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     let lf = bgp.leapfrog(&q9, &[UNBOUND; 3], Some(vec![0, 1, 2]));
     assert_eq!(sorted_rows(&lf, 3), sorted_rows(&bgp.eval_greedy(&q9, &[], vec![UNBOUND; 3], &mut noop, None), 3));
     assert!(!lf.is_empty());
@@ -367,7 +428,7 @@ fn leapfrog_parallel_level0_small_list_and_multiway_match_greedy() {
 }
 
 #[test]
-fn leapfrog_uses_matching_rows_and_tail_for_scan_and_small_lists() {
+fn leapfrog_and_membership_use_matching_rows_and_tail() {
     struct ZeroCopySnap { inner: Triples, use_tail: bool, tails: Vec<(Perm, Vec<[TermId; 2]>)> }
     impl ZeroCopySnap {
         fn rows(&self, perm: Perm, prefix: &[TermId]) -> Option<(usize, usize, &[[TermId; 3]])> {
@@ -410,10 +471,12 @@ fn leapfrog_uses_matching_rows_and_tail_for_scan_and_small_lists() {
         [Slot::Var(1), Slot::Const(Some(TermId(12))), Slot::Const(Some(TermId(901)))],
     ];
     let leaf = [[Slot::Var(0), Slot::Const(Some(TermId(10))), Slot::Const(Some(TermId(900)))], [Slot::Var(0), Slot::Const(Some(TermId(13))), Slot::Var(1)]];
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     for use_tail in [false, true] {
         let snap = ZeroCopySnap { inner: Triples::new(&t), use_tail, tails: tails.clone() };
         let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
+        let input: Vec<_> = (0..100).flat_map(|i| [TermId(1 + i * 7 % 45), UNBOUND]).collect();
+        assert_eq!(bgp.extend_member_cursor(&pats[0], &input).unwrap(), bgp.extend_seq(&pats[0], &input));
         assert_eq!(sorted_rows(&bgp.leapfrog(&pats, &[UNBOUND; 2], Some(vec![0, 1])), 2), sorted_rows(&bgp.eval_greedy(&pats, &[], vec![UNBOUND; 2], &mut noop, None), 2));
         assert_eq!(sorted_rows(&bgp.leapfrog(&leaf, &[UNBOUND; 2], Some(vec![0, 1])), 2), sorted_rows(&bgp.eval_greedy(&leaf, &[], vec![UNBOUND; 2], &mut noop, None), 2));
     }
@@ -551,7 +614,7 @@ fn project_star_center_matches_standard_bgp_bag_multiplicity() {
         [Slot::Var(3), Slot::Const(Some(TermId(103))), Slot::Var(0)],
     ];
     let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: false, interrupt: None, budget: None };
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     let full = bgp.eval_greedy(&pats, &[], vec![UNBOUND; 4], &mut noop, None);
     let mut expected_bag: Vec<TermId> = full.as_chunks::<4>().0.iter().map(|r| r[0]).collect();
     expected_bag.sort();
@@ -625,7 +688,7 @@ fn count_binary_last_probe_cache_matches_stateless_count() {
         [Slot::Var(0), Slot::Const(Some(TermId(101))), Slot::Var(1)],
     ];
     let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: false, interrupt: None, budget: None };
-    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>| {};
+    let mut noop = |_: &mut Vec<TermId>, _: &HashSet<usize>, _| {};
     let expected = (bgp.eval_greedy(&pats, &[], vec![UNBOUND; 2], &mut noop, None).len() / 2) as u64;
     assert_eq!(bgp.count_binary(&pats, Some(&[0, 1])), expected);
     assert_eq!(bgp.count_binary(&pats, None), expected);
@@ -744,4 +807,59 @@ fn leapfrog_rechecks_every_other_iterator_after_a_middle_seek_advances() {
         assert_eq!(bgp.leapfrog(&pats[..n], &[UNBOUND], None), expected, "{n} lists");
         assert_eq!(bgp.count_leapfrog(&pats[..n], None), expected.len() as u64);
     }
+}
+
+#[test]
+fn disconnected_product_scans_once_and_checks_the_whole_budget_before_reading() {
+    let snap = Triples::new(&[[1, 9, 5], [1, 9, 3], [4, 9, 4], [2, 8, 3]]);
+    let rows: Vec<_> = [13, 7, 13].into_iter().flat_map(|x| [TermId(x), UNBOUND, UNBOUND, UNBOUND]).collect();
+    let c = |id| Slot::Const(Some(TermId(id)));
+    let v = Slot::Var;
+    for (pat, matches) in [
+        ([v(2), c(9), v(1)], 3), ([v(2), v(1), v(3)], 4),
+        ([c(1), v(2), c(5)], 1), ([v(2), c(9), c(3)], 1),
+        ([c(1), c(9), v(1)], 2), ([c(1), c(7), v(3)], 0),
+    ] {
+        let bgp = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+        let expected = bgp.extend_seq(&pat, &rows);
+        assert_eq!(expected.len(), matches * rows.len());
+        snap.scans.store(0, AtomicOrdering::Relaxed);
+        assert_eq!(bgp.extend_via(&pat, &rows), (expected.clone(), "product"));
+        assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 1);
+        let bytes = (rows.len() + expected.len()) as u64 * 8;
+        let limit = crate::MemoryBudget::new(bytes);
+        let exact = Bgp { budget: Some(&limit), ..bgp };
+        assert_eq!(exact.extend(&pat, &rows), expected);
+        let limit = crate::MemoryBudget::new(bytes - 1);
+        let tight = Bgp { budget: Some(&limit), ..bgp };
+        snap.scans.store(0, AtomicOrdering::Relaxed);
+        let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tight.extend(&pat, &rows)));
+        assert!(stop.unwrap_err().is::<crate::OverBudgetStop>());
+        assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 0);
+    }
+}
+
+#[test]
+fn product_guards_mixed_bindings_self_loops_and_single_rows() {
+    let snap = Triples::new(&[[1, 9, 5], [4, 9, 4]]);
+    let p = Slot::Const(Some(TermId(9)));
+    let rows = [UNBOUND, UNBOUND, TermId(1), UNBOUND];
+    let pat = [Slot::Var(0), p, Slot::Var(1)];
+    let eq = [Slot::Var(0), p, Slot::Var(0)];
+    let limit = crate::MemoryBudget::new(40);
+    let bgp = Bgp { snap: &snap, w: 2, ranges: None, sorted_probe: true, interrupt: None, budget: Some(&limit) };
+    assert!(bgp.extend_product(&pat, &rows).is_none());
+    assert!(bgp.extend_product(&eq, &rows[..2]).is_none());
+    assert_eq!(bgp.extend(&eq, &rows[..2]), [TermId(4), UNBOUND]);
+    snap.scans.store(0, AtomicOrdering::Relaxed);
+    let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| bgp.extend(&pat, &rows[..2])));
+    assert!(stop.unwrap_err().is::<crate::OverBudgetStop>());
+    assert_eq!(snap.scans.load(AtomicOrdering::Relaxed), 0);
+    let normal = Bgp { budget: None, ..bgp };
+    assert_eq!(normal.extend(&pat, &rows), normal.extend_seq(&pat, &rows));
+    let interrupt = crate::Interrupt::new();
+    interrupt.cancel();
+    let cancelled = Bgp { interrupt: Some(&interrupt), ..normal };
+    let stop = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cancelled.extend(&pat, &[UNBOUND; 4])));
+    assert!(stop.unwrap_err().is::<crate::limits::Interrupted>());
 }
