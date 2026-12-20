@@ -1,0 +1,447 @@
+{
+  "format": "crj-completion-controls-v1",
+  "horizon_ns": 60000000000,
+  "active": [
+    "c2rpqs/234",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "c2rpqs/143",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/123"
+  ],
+  "packs_sha256": {
+    "full-crjmain-ids-base": "5f14a473872cfbba682ef8bc4595b2603cda149cfa09081778f8ce1da2ac00a8",
+    "full-crjobserve-ids-observe": "9994fd01835a9ff1a82ff0624d9c8dc599348d914e3b83974874946cfcc6ce2e",
+    "full-crjmain-http-base": "daa9ee94529da88c7ab1ae23b99ff2387ca3ba7d293ee82979f3da2fc7a8b380"
+  },
+  "controls": {
+    "ids": {
+      "all": {
+        "attempts": 2658,
+        "typed": 1211,
+        "deadlines_ms": {
+          "1": {
+            "typed_by_deadline": [
+              232,
+              232
+            ],
+            "integrated_typed_ns": [
+              123095920,
+              123095920
+            ]
+          },
+          "10": {
+            "typed_by_deadline": [
+              515,
+              515
+            ],
+            "integrated_typed_ns": [
+              4020385080,
+              4020385080
+            ]
+          },
+          "100": {
+            "typed_by_deadline": [
+              844,
+              844
+            ],
+            "integrated_typed_ns": [
+              69571719555,
+              69571719555
+            ]
+          },
+          "1000": {
+            "typed_by_deadline": [
+              1153,
+              1153
+            ],
+            "integrated_typed_ns": [
+              1041944791201,
+              1041944791201
+            ]
+          },
+          "10000": {
+            "typed_by_deadline": [
+              1204,
+              1204
+            ],
+            "integrated_typed_ns": [
+              11793167003240,
+              11793167003240
+            ]
+          },
+          "60000": {
+            "typed_by_deadline": [
+              1211,
+              1211
+            ],
+            "integrated_typed_ns": [
+              72239504266274,
+              72239504266274
+            ]
+          }
+        },
+        "mean_restricted_wait_ns": [
+          32821856935.187,
+          32821856935.187
+        ]
+      },
+      "active": {
+        "attempts": 10,
+        "typed": 9,
+        "deadlines_ms": {
+          "1": {
+            "typed_by_deadline": [
+              0,
+              0
+            ],
+            "integrated_typed_ns": [
+              0,
+              0
+            ]
+          },
+          "10": {
+            "typed_by_deadline": [
+              0,
+              0
+            ],
+            "integrated_typed_ns": [
+              0,
+              0
+            ]
+          },
+          "100": {
+            "typed_by_deadline": [
+              1,
+              1
+            ],
+            "integrated_typed_ns": [
+              47533654,
+              47533654
+            ]
+          },
+          "1000": {
+            "typed_by_deadline": [
+              3,
+              3
+            ],
+            "integrated_typed_ns": [
+              1540848119,
+              1540848119
+            ]
+          },
+          "10000": {
+            "typed_by_deadline": [
+              6,
+              6
+            ],
+            "integrated_typed_ns": [
+              45087502628,
+              45087502628
+            ]
+          },
+          "60000": {
+            "typed_by_deadline": [
+              9,
+              9
+            ],
+            "integrated_typed_ns": [
+              493841448926,
+              493841448926
+            ]
+          }
+        },
+        "mean_restricted_wait_ns": [
+          10615855107.4,
+          10615855107.4
+        ]
+      },
+      "outside": {
+        "attempts": 2648,
+        "typed": 1202,
+        "deadlines_ms": {
+          "1": {
+            "typed_by_deadline": [
+              232,
+              232
+            ],
+            "integrated_typed_ns": [
+              123095920,
+              123095920
+            ]
+          },
+          "10": {
+            "typed_by_deadline": [
+              515,
+              515
+            ],
+            "integrated_typed_ns": [
+              4020385080,
+              4020385080
+            ]
+          },
+          "100": {
+            "typed_by_deadline": [
+              843,
+              843
+            ],
+            "integrated_typed_ns": [
+              69524185901,
+              69524185901
+            ]
+          },
+          "1000": {
+            "typed_by_deadline": [
+              1150,
+              1150
+            ],
+            "integrated_typed_ns": [
+              1040403943082,
+              1040403943082
+            ]
+          },
+          "10000": {
+            "typed_by_deadline": [
+              1198,
+              1198
+            ],
+            "integrated_typed_ns": [
+              11748079500612,
+              11748079500612
+            ]
+          },
+          "60000": {
+            "typed_by_deadline": [
+              1202,
+              1202
+            ],
+            "integrated_typed_ns": [
+              71745662817348,
+              71745662817348
+            ]
+          }
+        },
+        "mean_restricted_wait_ns": [
+          32905716458.705,
+          32905716458.705
+        ]
+      }
+    },
+    "http": {
+      "all": {
+        "attempts": 2658,
+        "typed": 1211,
+        "deadlines_ms": {
+          "1": {
+            "typed_by_deadline": [
+              46,
+              46
+            ],
+            "integrated_typed_ns": [
+              4460066,
+              4460066
+            ]
+          },
+          "10": {
+            "typed_by_deadline": [
+              445,
+              555
+            ],
+            "integrated_typed_ns": [
+              3260651554,
+              4013507331
+            ]
+          },
+          "100": {
+            "typed_by_deadline": [
+              693,
+              864
+            ],
+            "integrated_typed_ns": [
+              58146057262,
+              72743338714
+            ]
+          },
+          "1000": {
+            "typed_by_deadline": [
+              929,
+              1165
+            ],
+            "integrated_typed_ns": [
+              847861465442,
+              1063756139128
+            ]
+          },
+          "10000": {
+            "typed_by_deadline": [
+              956,
+              1203
+            ],
+            "integrated_typed_ns": [
+              9419537244225,
+              11834757199345
+            ]
+          },
+          "60000": {
+            "typed_by_deadline": [
+              1163,
+              1211
+            ],
+            "integrated_typed_ns": [
+              69469530684861,
+              72306748091228
+            ]
+          }
+        },
+        "mean_restricted_wait_ns": [
+          32796558280.2,
+          33863983940.985
+        ]
+      },
+      "active": {
+        "attempts": 10,
+        "typed": 9,
+        "deadlines_ms": {
+          "1": {
+            "typed_by_deadline": [
+              0,
+              0
+            ],
+            "integrated_typed_ns": [
+              0,
+              0
+            ]
+          },
+          "10": {
+            "typed_by_deadline": [
+              0,
+              0
+            ],
+            "integrated_typed_ns": [
+              0,
+              0
+            ]
+          },
+          "100": {
+            "typed_by_deadline": [
+              1,
+              1
+            ],
+            "integrated_typed_ns": [
+              47939063,
+              47939063
+            ]
+          },
+          "1000": {
+            "typed_by_deadline": [
+              3,
+              3
+            ],
+            "integrated_typed_ns": [
+              1539834997,
+              1539834997
+            ]
+          },
+          "10000": {
+            "typed_by_deadline": [
+              5,
+              5
+            ],
+            "integrated_typed_ns": [
+              45038340431,
+              45038340431
+            ]
+          },
+          "60000": {
+            "typed_by_deadline": [
+              9,
+              9
+            ],
+            "integrated_typed_ns": [
+              493672701843,
+              493672701843
+            ]
+          }
+        },
+        "mean_restricted_wait_ns": [
+          10632729815.7,
+          10632729815.7
+        ]
+      },
+      "outside": {
+        "attempts": 2648,
+        "typed": 1202,
+        "deadlines_ms": {
+          "1": {
+            "typed_by_deadline": [
+              46,
+              46
+            ],
+            "integrated_typed_ns": [
+              4460066,
+              4460066
+            ]
+          },
+          "10": {
+            "typed_by_deadline": [
+              445,
+              555
+            ],
+            "integrated_typed_ns": [
+              3260651554,
+              4013507331
+            ]
+          },
+          "100": {
+            "typed_by_deadline": [
+              692,
+              863
+            ],
+            "integrated_typed_ns": [
+              58098118199,
+              72695399651
+            ]
+          },
+          "1000": {
+            "typed_by_deadline": [
+              926,
+              1162
+            ],
+            "integrated_typed_ns": [
+              846321630445,
+              1062216304131
+            ]
+          },
+          "10000": {
+            "typed_by_deadline": [
+              951,
+              1198
+            ],
+            "integrated_typed_ns": [
+              9374498903794,
+              11789718858914
+            ]
+          },
+          "60000": {
+            "typed_by_deadline": [
+              1154,
+              1202
+            ],
+            "integrated_typed_ns": [
+              68975857983018,
+              71813075389385
+            ]
+          }
+        },
+        "mean_restricted_wait_ns": [
+          32880258538.752,
+          33951715263.211
+        ]
+      }
+    }
+  }
+}
