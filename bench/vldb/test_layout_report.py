@@ -1,12 +1,14 @@
 """Reject plausible but incomplete or unpaired physical-layout evidence."""
 from copy import deepcopy
 import json
+import os
+from unittest.mock import patch
 from pathlib import Path
 import unittest
 from tempfile import TemporaryDirectory
 
-from layout_report import read_samples, report
-from layout_trials import FILES, NAMES, schedule
+from layout_report import read_samples, report, validate_frames
+from layout_trials import FILES, NAMES, controls, parity, schedule, settings
 
 
 class LayoutReceipt(unittest.TestCase):
@@ -33,6 +35,30 @@ class LayoutReceipt(unittest.TestCase):
 
     def run_check(self):
         return read_samples(deepcopy(self.meta), iter(deepcopy(self.ledger)))
+
+    def test_layout_controls_do_not_cross_workers(self):
+        with patch.dict(os.environ, {"TL_POS_GROUP_KIB":"3", "TL_PACKED_TAIL":"full", "TL_CRJ":"paired"}):
+            with controls("off", "off", ".", settings("coalesced")["query"]):
+                self.assertEqual(os.environ["TL_POS_COALESCE_BYTES"], "128")
+                for key in ("TL_POS_GROUP_KIB", "TL_PACKED_TAIL", "TL_CRJ"):
+                    self.assertNotIn(key, os.environ)
+            self.assertEqual(os.environ["TL_POS_GROUP_KIB"], "3")
+        with self.assertRaisesRegex(RuntimeError, "byte-equivalent"):
+            parity({"sliced":{"pos":"original"}}, "direct", {"pos":"changed"})
+
+    def test_frame_selection_and_wire_labels(self):
+        meta = dict(policies={"main":None, "sliced":None, "coalesced":None}, triples=1099)
+        records = [dict(order=key, rows=1099, checked_rows=331, checked_blocks=2,
+                        full=False, checked_sha256="a"*64, formats=["RDFIDX05", "RDFPOS08" if key == "pos" else "RDFIDX06"])
+                   for key in FILES[2:]]
+        frames = dict(sliced=records, coalesced=deepcopy(records))
+        validate_frames(frames, meta, 1)
+        for field, value in [("checked_blocks", 1), ("checked_rows", 500), ("checked_sha256", "b"*64),
+                             ("formats", ["RDFIDX05","RDFIDX05"])]:
+            changed = deepcopy(frames)
+            changed["coalesced"][-1][field] = value
+            with self.assertRaises(RuntimeError):
+                validate_frames(changed, meta, 1)
 
     def test_separates_worker_reads_and_startup(self):
         results = self.run_check()

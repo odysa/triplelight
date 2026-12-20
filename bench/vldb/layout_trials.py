@@ -26,7 +26,7 @@ from worker import session
 # Existing immutable snapshots are never opened for writing. A complete
 # palindrome gives each arm the same average position within a block.
 FILES = ("MANIFEST", "dictionary.unified", "spo", "pso", "osp", "pos")
-SWITCHES = ("TL_SHARED_POS", "TL_ADAPTIVE", "TL_PACKED_LAYOUT", "TL_PACKED_JOIN")
+SWITCHES = ("TL_SHARED_POS", "TL_ADAPTIVE")
 EXECUTABLES = ("triplelight", "wdbench-ids")
 NAMES = {
     "main": ("main", "off", "off"),
@@ -38,7 +38,39 @@ NAMES = {
     "dictionary": ("adaptive", "off", "dict"),
     "adaptive": ("adaptive", "off", "all"),
     "combined": ("adaptive", "share", "all"),
+    "filtered": ("adaptive", "filter", "all"),
+    "budget": ("adaptive", "budget", "all"),
+    "balance": ("adaptive", "balance", "all"),
+    "codec": ("codec", "off", "off"),
+    "codec_all": ("codec", "off", "all"),
+    "unbuffered": ("chunks", "balance", "all"),
+    "buffered": ("chunks", "balance", "all"),
+    "sliced_plain": ("slice", "slice", "off"),
+    "sliced": ("slice", "slice", "all"),
+    "coalesced": ("slice", "slice", "all"),
+    "direct": ("direct", "slice", "all"),
+    "direct_coalesced": ("direct", "slice", "all"),
 }
+
+
+def settings(arm):
+    """Separate build policy from read policy even on identical stores."""
+    switches = {}
+    if NAMES[arm][1] in {"budget", "balance", "slice"}:
+        switches["TL_POS_READS_PER_K"] = "1000"
+    if arm in {"unbuffered", "buffered"}:
+        switches["TL_POS_GROUP_KIB"] = "64" if arm == "buffered" else "0"
+    read = {}
+    if NAMES[arm][1] == "slice":
+        read["TL_POS_COALESCE_BYTES"] = "128" if arm in {"coalesced", "direct_coalesced"} else "0"
+    return {"build": switches, "query": read}
+
+
+def verify_samples(snapshots, windows):
+    from verify_frames import compare
+    selection = dict(prefix=None, samples=windows, width=2, seed=44)
+    return {name: [compare(snapshots["main"], db, perm, selection) for perm in FILES[2:]]
+            for name, db in snapshots.items() if name != "main"}
 
 
 def require(predicate, reason):
@@ -54,11 +86,13 @@ def schedule(names, blocks):
 
 
 @contextmanager
-def controls(share, adaptive, scratch):
+def controls(share, adaptive, scratch, extra=None):
     saved = os.environ.copy()
     try:
-        for key in SWITCHES:
-            os.environ.pop(key, None)
+        for key in saved:
+            if key in SWITCHES or key.startswith(("TL_PACKED_", "TL_POS_", "TL_CRJ", "TRIPLELIGHT_")):
+                os.environ.pop(key, None)
+        os.environ.update(extra or {})
         os.environ.update(TL_SHARED_POS=share, TL_ADAPTIVE=adaptive, TMPDIR=str(scratch),
                           TRIPLELIGHT_SCRATCH_DIR=str(scratch))
         yield
@@ -140,12 +174,18 @@ def parity(ledger, name, files):
     if "main" in ledger:
         baseline = ledger["main"]
         require(files["dictionary.unified"] == baseline["dictionary.unified"], "dictionary drift")
-        if name in ("control", "packing"):
+        if name in ("control", "packing", "codec"):
             require(baseline == files, "lossless arm changed files")
         if name in ("shared", "transpose"):
             for perm in ("spo", "pso", "osp"):
                 require(baseline[perm] == files[perm], f"unexpected {perm} drift")
-    if "adaptive" in ledger and name == "combined":
+    for reference, family in [
+        ("adaptive", ("codec_all",)), ("balance", ("unbuffered", "buffered")),
+        ("sliced", ("coalesced", "direct", "direct_coalesced")),
+    ]:
+        if name in family and reference in ledger:
+            require(files == ledger[reference], f"{name} altered a byte-equivalent store")
+    if "adaptive" in ledger and NAMES[name][2] == "all":
         for perm in ("spo", "pso", "osp"):
             require(ledger["adaptive"][perm] == files[perm], f"unexpected adaptive {perm} drift")
 
@@ -237,6 +277,7 @@ def trial(args):
                     releases={k: {exe: sha256(release / exe) for exe in EXECUTABLES}
                               for k, release in releases.items()},
                     policies={arm: NAMES[arm] for arm in args.arms},
+                    settings={arm: settings(arm) for arm in args.arms}, frame_windows=args.frame_windows,
                     builds=list(schedule(args.arms, args.blocks)), query_blocks=args.query_blocks,
                     runs=args.runs, threads=int(os.environ["RAYON_NUM_THREADS"]), builders=args.builders,
                     cache_mib=args.cache_mb, memory_mib=args.memory_mb, build_mib=args.build_memory,
@@ -255,7 +296,7 @@ def trial(args):
             directory = Path(work) / str(i)
             directory.mkdir()
             _, sharing, encoding = NAMES[arm]
-            with controls(sharing, encoding, directory):
+            with controls(sharing, encoding, directory, settings(arm)["build"]):
                 data = build(args, directory, releases[arm], arm)
             emit(dict(kind="build", block=block, arm=arm, **data))
             parity(ledger, arm, data["files"])
@@ -266,8 +307,11 @@ def trial(args):
                 print(mode, block, arm, flush=True)
                 for name, text in queries:
                     tag = dict(kind="query", block=block, arm=arm, query=name)
-                    with controls("off", "off", work):
+                    with controls("off", "off", work, settings(arm)["query"]):
                         drain(args, releases[arm], snapshots[arm], mode, text, tag, answers, emit)
+        if args.frame_windows:
+            checks = verify_samples(snapshots, args.frame_windows)
+            (args.output / "frames.json").write_text(json.dumps(checks, indent=2) + "\n")
         for arm, db in snapshots.items():
             require(ledger[arm] == store_files(db, 4), "base changed during run")
     require(boot_id() == boot, "boot changed")
@@ -284,7 +328,8 @@ def main():
     p.add_argument("suite")
     p.add_argument("expected_triples", type=int)
     p.add_argument("output", type=Path)
-    for name in ("main", "share", "fast", "adaptive", "work"):
+    p.add_argument("--frame-windows", type=int, default=0, help="sample paired two-frame windows after timing")
+    for name in ("main", "share", "fast", "adaptive", "codec", "chunks", "slice", "direct", "work"):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--arms", nargs="+", choices=NAMES, required=True)
     for field, default in [("builders", 4), ("blocks", 1), ("query-blocks", 1), ("interval", 25),
@@ -293,7 +338,7 @@ def main():
         p.add_argument("--" + field, type=int, default=default)
     a = p.parse_args()
     a.startup_timeout = 300
-    require(min(a.runs, a.interval, a.blocks, a.builders) > 0 and a.query_blocks >= 0, "bad trial settings")
+    require(min(a.runs, a.interval, a.blocks, a.builders) > 0 and min(a.query_blocks, a.frame_windows) >= 0, "bad trial settings")
     trial(a)
 
 
