@@ -11,8 +11,9 @@ From the checkout root, set A and B to the release binaries and run
 
 Each JSON report compares four and six default-budget orders, plus four
 orders at 65 MiB. For 100M triples use --pattern partial --rows 100000000
-or another grid pattern. Unique pairs use 2 * rows + 1 dictionary terms,
-so the builder's 100M-term limit allows at most 49,999,999 unique pairs.
+or another grid pattern. Unique pairs use 2 * rows + 1 dictionary terms.
+To cross the former 100M-term ceiling, use --pattern unique --rows 50000000
+with a current external builder. Older binaries reject this input.
 
 The predicate is constant. The unique pattern orders both endpoints by
 increasing ID. The ordered pattern repeats diagonal pairs. The late pattern

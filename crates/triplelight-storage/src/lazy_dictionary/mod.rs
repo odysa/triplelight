@@ -1275,8 +1275,8 @@ impl Iterator for Rows {
 }
 
 
-/// Opens a legacy `RDFDIC01` dictionary (the external build's term file) and returns it with its record count.
-fn open_legacy(path: &Path) -> io::Result<(std::io::BufReader<File>, u64)> {
+/// Both writers stage their records in RDFDIC01. The header count is untrusted.
+fn read_legacy_header(path: &Path) -> io::Result<(std::io::BufReader<File>, u64)> {
     use std::io::Read;
     let mut input = std::io::BufReader::with_capacity(256 * 1024, File::open(path)?);
     let mut header = [0u8; 8];
@@ -1285,11 +1285,7 @@ fn open_legacy(path: &Path) -> io::Result<(std::io::BufReader<File>, u64)> {
         return Err(bad("invalid legacy dictionary"));
     }
     input.read_exact(&mut header)?;
-    let count = u64::from_le_bytes(header);
-    if count > 100_000_000 {
-        return Err(bad("dictionary count too large"));
-    }
-    Ok((input, count))
+    Ok((input, u64::from_le_bytes(header)))
 }
 /// One decoded legacy record. Reuse both buffers across reads, retaining the canonical
 /// bytes in `text` for the two-file builder.
@@ -1327,15 +1323,25 @@ fn read_legacy_record(
     }
     Ok((id, term))
 }
-/// Unified conversion for a legacy dictionary already in strictly increasing term-text order (the external build
+/// Validate the external writer's staging file against its independently counted
+/// distinct terms. Each record has an ID, a length and nonempty text.
+fn check_staging_count(count: u64, expected: u64, bytes: u64) -> io::Result<()> {
+    if count != expected || count > 1 << 60 || bytes < 16 || count > (bytes - 16) / 17 {
+        return Err(bad("invalid staged dictionary count"));
+    }
+    Ok(())
+}
+
+/// Unified conversion for a dictionary already in strictly increasing term-text order (the external build
 /// writes it that way). Term text starts with `"` (literal), `<` (IRI) or `_` (blank node), so each kind is one
 /// contiguous run of the file. The unified file wants ID order, which is kind 1, 2, 3 and, inside a kind, the same
 /// text order: the runs are read back in that order. No sort is involved; `write_index` rejects any term that
 /// breaks the order or its kind. Returns the identity and whether an RDF 1.2 manifest is required.
-pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
+pub(super) fn convert_unified(legacy: &Path, dir: &Path, expected: u64) -> io::Result<([u8; 32], bool)> {
     use std::io::{BufReader, Read, Seek, SeekFrom};
-    let legacy = dir.join("dictionary");
-    let (mut input, count) = open_legacy(&legacy)?;
+    let (mut input, count) = read_legacy_header(legacy)?;
+    let bytes = input.get_ref().metadata()?.len();
+    check_staging_count(count, expected, bytes)?;
     // Pass 1: locate each kind's contiguous run using a reusable buffer (skipping full Term parsing here; Pass 2
     // performs the complete UTF-8, Term::from_str, and canonicalness validation on every record).
     let mut runs: Vec<(u64, u64, u64)> = Vec::new(); // (kind, byte offset, records)
@@ -1354,12 +1360,15 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
         if len == 0 || len > MAX_TERM {
             return Err(bad("dictionary term too long"));
         }
+        offset = offset.checked_add(16 + len as u64).ok_or_else(|| bad("dictionary offset overflow"))?;
+        if offset > bytes {
+            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated dictionary term"));
+        }
         let prefix_len = len.min(scratch.len());
         input.read_exact(&mut scratch[..prefix_len])?;
         if len > prefix_len {
             input.seek_relative((len - prefix_len) as i64)?;
         }
-        offset += 16 + len as u64;
         let kind = id_kind(id);
         if text_kind(&scratch[..prefix_len]) != Some(kind) {
             return Err(bad("dictionary term disagrees with its kind"));
@@ -1375,7 +1384,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
         }
     }
     let mut extra = [0u8; 1];
-    if input.read(&mut extra)? != 0 {
+    if offset != bytes || input.read(&mut extra)? != 0 {
         return Err(bad("dictionary trailing bytes"));
     }
     runs.sort_by_key(|r| r.0);
@@ -1424,7 +1433,7 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
     });
     write_index(&path, Order::Unified, rows)?;
     let identity = checked_identity(&path, Order::Unified)?;
-    std::fs::remove_file(&legacy)?;
+    std::fs::remove_file(legacy)?;
     Ok((identity, rdf12))
 }
 
@@ -1433,7 +1442,10 @@ pub(super) fn convert_unified(dir: &Path) -> io::Result<([u8; 32], bool)> {
 pub(super) fn convert_legacy(dir: &Path) -> io::Result<([u8; 32], [u8; 32])> {
     use super::external_sort::ExternalSort;
     use std::io::Read;
-    let (mut input, count) = open_legacy(&dir.join("dictionary"))?;
+    let (mut input, count) = read_legacy_header(&dir.join("dictionary"))?;
+    if count > 100_000_000 {
+        return Err(bad("dictionary count too large"));
+    }
     let mut by_term = ExternalSort::new(dir, 128 * 1024 * 1024, TERM_RECORD_MAX)?;
     let mut by_id = ExternalSort::new(dir, 128 * 1024 * 1024, ID_RECORD_MAX)?;
     let mut canonical = String::new();

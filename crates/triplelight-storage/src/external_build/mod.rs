@@ -264,13 +264,14 @@ impl Builder {
         // FixedSort allocates its first run only when the direct table does not fit.
         let mut mapping = FixedSort::<17>::new(&scratch, mapping_budget)?;
         mapping.sort_parallel();
+        let dictionary = dir.join(FILES[0]);
         let mut dict = BufWriter::with_capacity(
             256 * 1024,
             OpenOptions::new()
                 .read(true)
                 .write(true)
                 .create_new(true)
-                .open(dir.join(FILES[0]))?,
+                .open(&dictionary)?,
         );
         dict.write_all(b"RDFDIC01")?;
         dict.write_all(&0u64.to_le_bytes())?;
@@ -385,7 +386,7 @@ impl Builder {
         drop(triples);
         drop(assignments);
         checkpoint(2)?;
-        let (dictionary_identity, rdf12) = super::lazy_dictionary::convert_unified(dir)?;
+        let (dictionary_identity, rdf12) = super::lazy_dictionary::convert_unified(&dictionary, dir, unique)?;
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
