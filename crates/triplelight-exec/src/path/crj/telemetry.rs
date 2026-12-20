@@ -1,7 +1,7 @@
 //! Aggregate diagnostics never contain graph IDs. The separate, bounded
 //! replay stream is for private tiny fixtures only and is off by default.
 use super::index::Space;
-use super::protocol::{Config, Counts, Mode, Pair, Proof};
+use super::protocol::{Config, Counts, Mode, Opening, Pair, Proof};
 use crate::{model::TermId, path::Walk};
 use std::{fs::{File, OpenOptions}, io::{self, Write}, path::Path, time::Instant};
 
@@ -108,6 +108,9 @@ pub(super) struct Meter {
     rounds: u64,
     deferred: u64,
     repaid: u64,
+    exclusions: [u64; 2],
+    fence_counts: u64,
+    max_lag: u32,
     events: u64,
     seeks: u64,
     counts: u64,
@@ -229,6 +232,20 @@ impl Meter {
 
     pub(super) fn repay(&mut self) { self.repaid += 1 }
 
+    pub(super) fn defer_lag(&mut self, pending: u32) {
+        self.defer();
+        self.max_lag = self.max_lag.max(pending);
+    }
+
+    pub(super) fn exclude(&mut self, counted: bool) { self.exclusions[usize::from(counted)] += 1 }
+
+    pub(super) fn fence_count(&mut self) { self.fence_counts += 1 }
+
+    #[cfg(test)]
+    pub(super) fn fences(&self) -> ([u64; 2], u64, u32) {
+        (self.exclusions, self.fence_counts, self.max_lag)
+    }
+
     pub(super) fn round(&mut self, space: &Space<'_>) {
         if self.rounds.is_multiple_of(256) { space.check() }
         self.rounds += 1;
@@ -284,6 +301,11 @@ impl Meter {
             if let Mode::Deferred(_) = mode {
                 use std::fmt::Write;
                 write!(&mut product, ",\"deferred\":{},\"repaid\":{}", self.deferred, self.repaid).unwrap();
+                if let Mode::Deferred(Opening::Fence { .. }) = mode {
+                    let [free, degree] = self.exclusions;
+                    write!(&mut product, ",\"fence_free\":{free},\"fence_degree\":{degree},\"fence_counts\":{},\"max_lag\":{}",
+                        self.fence_counts, self.max_lag).unwrap();
+                }
             }
             let [gap_hits, walk_hits] = self.return_reuses;
             let pruned_edges = self.pruned_edges;

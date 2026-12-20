@@ -6,7 +6,10 @@ use crate::model::TermId;
 pub(super) type Pair = (TermId, TermId);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
+pub(super) enum Opening {
+    Forward, Reverse, Reuse, Degree, Direct,
+    Fence { reverse: bool, degree: bool },
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
@@ -29,6 +32,10 @@ impl Mode {
             "defer-reuse" => Self::Deferred(Opening::Reuse),
             "defer-degree" => Self::Deferred(Opening::Degree),
             "defer-direct" => Self::Deferred(Opening::Direct),
+            "fence-free-forward" => Self::Deferred(Opening::Fence { reverse: false, degree: false }),
+            "fence-free-reverse" => Self::Deferred(Opening::Fence { reverse: true, degree: false }),
+            "fence-degree-forward" => Self::Deferred(Opening::Fence { reverse: false, degree: true }),
+            "fence-degree-reverse" => Self::Deferred(Opening::Fence { reverse: true, degree: true }),
             _ => return None,
         })
     }
@@ -48,6 +55,10 @@ impl Mode {
             Self::Deferred(Opening::Reuse) => "defer-reuse",
             Self::Deferred(Opening::Degree) => "defer-degree",
             Self::Deferred(Opening::Direct) => "defer-direct",
+            Self::Deferred(Opening::Fence { reverse: false, degree: false }) => "fence-free-forward",
+            Self::Deferred(Opening::Fence { reverse: true, degree: false }) => "fence-free-reverse",
+            Self::Deferred(Opening::Fence { reverse: false, degree: true }) => "fence-degree-forward",
+            Self::Deferred(Opening::Fence { reverse: true, degree: true }) => "fence-degree-reverse",
             // A factor-specific rule requested through the pair API only.
             Self::Hub => "hub",
             Self::Two => "two",
