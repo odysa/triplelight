@@ -16,6 +16,18 @@ class Workloads(unittest.TestCase):
         self.data = generate(self.root, "tiny", [4])
         self.cases = {c["family"]: c for c in self.data["cases"]}
 
+    def test_dependencies_hold_back_decisive_postings(self):
+        sizes = SIZES["dependencies"]
+        data = generate(self.root.parent / "dependencies", "dependencies", sizes)
+        self.assertEqual(len(data["cases"]), 10 * len(sizes))
+        for case in data["cases"]:
+            family, n = case["family"], case["n"]
+            expected = n - (family == "two-cycles-hole")
+            self.assertEqual(case["pairs"], expected)
+            self.assertEqual(case["rows"], expected * (2 if family.startswith("wheel-") else 1))
+            empty = family.startswith("two-cycles") or family.endswith("-closed")
+            self.assertEqual(case["typed"][0], 0 if empty else case["rows"])
+
     def test_truth_from_serialized_edges_and_values(self):
         # Floyd-Warshall, initially *without* the identity relation so
         # nonempty returns require actual cycles (including a self-loop).

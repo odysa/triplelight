@@ -2,7 +2,8 @@
 //! either commit one proof or find a sink of the live dependency graph.
 //! This graph is implicit. Only arcs of the current DFS are retained.
 use super::super::Verdict;
-use super::spokes::{Facts, MAX_CONTACTS, WIDTH};
+use super::spokes::{Facts, MAX_CONTACTS, Outcome, Plan, WIDTH};
+use super::super::protocol::Contacts;
 use super::{END, Mark, Meter, NonZeroU32, Pair, Proof, Searches, Side, Space, Table};
 use std::ops::Range;
 
@@ -26,6 +27,10 @@ impl<'a> Links<'a> {
 }
 
 impl Facts for Links<'_> {
+    fn linked(&self) -> bool { self.len != 0 }
+
+    fn singleton(&self, meter: &mut Meter) { meter.sink_round(2, 1) }
+
     fn probe(&mut self, pair: Pair, _: bool, meter: &mut Meter) -> Option<bool> {
         let answer = self.table.find(pair).and_then(|id| {
             let answer = self.table.answer(id);
@@ -208,7 +213,7 @@ impl Trail {
 
 impl Searches<'_> {
     pub(in super::super) fn schedule(
-        &mut self, table: &mut Table<Verdict>, wide: bool, meter: &mut Meter, space: &mut Space<'_>,
+        &mut self, table: &mut Table<Verdict>, wide: bool, solo: bool, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<()> {
         let mut trail = Trail::new(table.len(), space)?;
         let width = if wide { WIDTH } else { 1 };
@@ -225,10 +230,17 @@ impl Searches<'_> {
                 let r = self.reverse.open(pair.1, false, space)?;
                 let roots = (f,r);
                 let mut links = Links::new(table);
-                let proof = self.trivial(pair, meter)
+                let mut proof = self.trivial(pair, meter)
                     .or_else(|| self.known(pair, f, r, &mut None, space))
-                    .or_else(|| self.new_meeting(roots, marks, space).then_some(Proof::Meet))
-                    .or_else(|| self.seed_proof(roots, width, &mut links, meter, space));
+                    .or_else(|| self.new_meeting(roots, marks, space).then_some(Proof::Meet));
+                if proof.is_none() {
+                    let plan = Plan::new(pair, self.p?, roots, wide, Contacts::Both);
+                    match self.survey(plan, &mut links, solo, meter, space)? {
+                        Outcome::Proven(answer) => proof = Some(answer),
+                        Outcome::Restart => break,
+                        Outcome::Pending => {}
+                    }
+                }
                 if let Some(proof) = proof {
                     meter.decide(pair, proof, space)?;
                     table.commit(ordinal, proof.yes());

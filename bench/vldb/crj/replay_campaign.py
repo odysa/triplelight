@@ -52,7 +52,7 @@ def fixture(folder, spec):
         returns.generate(folder, spec["sizes"])
     elif "families" in spec:
         products.generate(folder, spec["sizes"], spec["families"])
-    elif spec["split"] in ("rectangle", "postings", "tails", "tradeoff", "residuals", "assistance", "spokes"):
+    elif spec["split"] in ("rectangle", "postings", "tails", "tradeoff", "residuals", "assistance", "spokes", "dependencies"):
         generate.generate(folder, spec["split"], generate.SIZES[spec["split"]])
     else:
         registered = json.loads((WORKLOADS / "registration.json").read_bytes())["splits"][spec["split"]]

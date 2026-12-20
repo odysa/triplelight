@@ -11,6 +11,8 @@ pub(super) const MAX_CONTACTS: usize = WIDTH * (WIDTH + 2);
 /// directory. An offline demand table must look up even unopened roles.
 pub(super) trait Facts {
     fn probe(&mut self, pair: Pair, opened: bool, meter: &mut Meter) -> Option<bool>;
+    fn linked(&self) -> bool { false }
+    fn singleton(&self, _meter: &mut Meter) {}
 }
 
 impl Facts for Earlier<'_> {
@@ -22,18 +24,23 @@ impl Facts for Earlier<'_> {
     }
 }
 
-pub(super) struct Plan<'a> {
+pub(super) enum Outcome {
+    Proven(Proof),
+    Pending,
+    Restart,
+}
+
+pub(super) struct Plan {
     pair: Pair,
     predicate: TermId,
     roots: (u32, u32),
     width: usize,
     contacts: Contacts,
-    earlier: Earlier<'a>,
 }
 
-impl<'a> Plan<'a> {
-    pub(super) fn new(pair: Pair, predicate: TermId, roots: (u32, u32), wide: bool, contacts: Contacts, earlier: Earlier<'a>) -> Self {
-        Self { pair, predicate, roots, contacts, width: if wide { WIDTH } else { 1 }, earlier }
+impl Plan {
+    pub(super) fn new(pair: Pair, predicate: TermId, roots: (u32, u32), wide: bool, contacts: Contacts) -> Self {
+        Self { pair, predicate, roots, contacts, width: if wide { WIDTH } else { 1 } }
     }
 }
 
@@ -181,18 +188,18 @@ impl Searches<'_> {
         }
     }
 
-    pub(super) fn seed_proof(&self, roots: (u32, u32), width: usize, facts: &mut impl Facts,
-        meter: &mut Meter, space: &Space<'_>) -> Option<Proof> {
-        self.cut(roots, width, Contacts::Both, space).proof((0, 0), facts, meter)
-    }
-
-    pub(super) fn spokes(&mut self, plan: Plan<'_>, meter: &mut Meter, space: &mut Space<'_>) -> Option<Proof> {
-        let Plan { pair, predicate, roots: (f, r), width, contacts, mut earlier } = plan;
-        if self.forward.intersects(f, &self.reverse, r, space) { return Some(Proof::Meet) }
+    /// A singleton with no pending contact remains a sink until a new
+    /// neighbor introduces a dependency. No other root is opened or
+    /// proved during the run. The incremental cut is valid throughout.
+    pub(super) fn survey(&mut self, plan: Plan, facts: &mut impl Facts, run: bool,
+        meter: &mut Meter, space: &mut Space<'_>) -> Option<Outcome> {
+        let Plan { pair, predicate, roots: (f, r), width, contacts } = plan;
         let mut cut = self.cut((f, r), width, contacts, space);
-        if let Some(proof) = cut.proof((0, 0), &mut earlier, meter) { return Some(proof) }
+        if let Some(proof) = cut.proof((0, 0), facts, meter) { return Some(Outcome::Proven(proof)) }
+        if !run || facts.linked() { return Some(Outcome::Pending) }
         loop {
             meter.round(space);
+            facts.singleton(meter);
             let x = self.forward.step_seed(f, (predicate, width), pair, false, meter, space)?;
             let y = self.reverse.step_seed(r, (predicate, width), pair, true, meter, space)?;
             let live = !cut.left.closed || !cut.right.closed;
@@ -201,11 +208,16 @@ impl Searches<'_> {
                 cut.left.advance(x.map(|v| (v, self.forward.lookup(v).is_some())), width);
                 cut.right.advance(y.map(|v| (v, self.reverse.lookup(v).is_some())), width);
             }
-            if let Some(proof) = self.known(pair, f, r, &mut None, space) { return Some(proof) }
+            if let Some(proof) = self.known(pair, f, r, &mut None, space) { return Some(Outcome::Proven(proof)) }
             if x.is_some_and(|v| self.reverse.has(r, v)) || y.is_some_and(|v| self.forward.has(f, v)) {
-                return Some(Proof::Meet)
+                return Some(Outcome::Proven(Proof::Meet))
             }
-            if live && let Some(proof) = cut.proof(old, &mut earlier, meter) { return Some(proof) }
+            if live && let Some(proof) = cut.proof(old, facts, meter) {
+                return Some(Outcome::Proven(proof))
+            }
+            // The parent chain could now have a proof at the same
+            // shared role. Rebuild it before looking for another sink.
+            if facts.linked() { return Some(Outcome::Restart) }
         }
     }
 }

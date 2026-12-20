@@ -291,20 +291,22 @@ impl<'g> Crj<'g> {
     /// One bit per original row avoids a second hash lookup on replay.
     fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize), input: u64) -> bool {
         let n = rows.len();
+        let started = self.meter.begin();
         let complete = self.meter.reserve_rows(&mut self.space, input).is_some() && self.filter(rows, slots).is_some();
         if !complete { self.failure.get_or_insert("capacity"); }
+        self.meter.filter_elapsed(started);
         self.finish(n);
         complete
     }
 
     /// Enumerate only demands present in the current bag. Commit answers
     /// in proof order. Replay the immutable bag in its original order.
-    fn schedule(&mut self, rows: &[Row], (a,b): (usize,usize), wide: bool) -> Option<()> {
+    fn group(&mut self, rows: &[Row], (a,b): (usize,usize)) -> Option<()> {
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
             self.verdicts.intern(Verdict { pair: (row[a], row[b]), yes: None }, &mut self.space)?;
         }
-        self.searches.schedule(&mut self.verdicts, wide, &mut self.meter, &mut self.space)
+        Some(())
     }
 
     fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
@@ -312,16 +314,21 @@ impl<'g> Crj<'g> {
         let mut accept = Vec::new();
         self.space.grow(&mut accept, n)?;
         accept.resize(n, 0u64);
-        if let Mode::Sink { wide } = self.mode {
+        if let Mode::Sink { wide, solo } = self.mode {
             let started = self.meter.begin();
-            let result = self.schedule(rows, (a,b), wide);
+            self.group(rows, (a,b))?;
+            self.meter.grouped(started);
+            let started = self.meter.begin();
+            let result = self.searches.schedule(&mut self.verdicts, wide, solo, &mut self.meter, &mut self.space);
             self.meter.end(started);
             result?;
+            let started = self.meter.begin();
             for (i, row) in rows.iter().enumerate() {
                 if i.is_multiple_of(4096) { self.check() }
                 let id = self.verdicts.find((row[a], row[b]))?;
                 if self.verdicts.answer(id)? { accept[i / 64] |= 1 << (i % 64) }
             }
+            self.meter.replayed(started);
         } else {
             for (i, row) in rows.iter().enumerate() {
                 if self.test(row[a], row[b])? { accept[i / 64] |= 1 << (i % 64) }
@@ -458,8 +465,8 @@ mod tests {
                 for zero in [false, true] {
                     // Scheduling can expose proofs in a different order from
                     // the row stream. Carry an extra payload through duplicates.
-                    for wide in [false, true] {
-                        let cfg = options(Mode::Sink { wide });
+                    for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
+                        let cfg = options(Mode::Sink { wide, solo });
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
                         let mut rows = Vec::new();
@@ -681,8 +688,8 @@ mod tests {
         edges.extend([[10,8,11],[10,8,13],[10,8,17], [11,8,12],[11,8,14],[11,8,16],
             [12,8,10],[12,8,15],[12,8,17]]);
         let graph = Triples::new(&edges);
-        for wide in [false, true] {
-            let cfg = options(Mode::Sink { wide });
+        for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
+            let cfg = options(Mode::Sink { wide, solo });
             let input: Vec<_> = [10,11,12,11].map(|v| vec![TermId(v), TermId(16)]).into();
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
             let mut rows = input.clone();
@@ -704,8 +711,8 @@ mod tests {
     #[test]
     fn sink_mutual_negative_dependencies_need_real_exhaustion() {
         let graph = Triples::new(&[[1,8,2],[2,8,1],[3,8,4],[4,8,3]]);
-        for wide in [false, true] {
-            let cfg = options(Mode::Sink { wide });
+        for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
+            let cfg = options(Mode::Sink { wide, solo });
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
             let mut rows = vec![vec![TermId(1), TermId(3)], vec![TermId(2), TermId(4)]];
             assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
@@ -717,7 +724,7 @@ mod tests {
 
     #[test]
     fn sink_never_consumes_a_missing_predicate_or_partially_streamed_demand() {
-        let cfg = options(Mode::Sink { wide: false });
+        let cfg = options(Mode::Sink { wide: false, solo: false });
         let graph = Triples::new(&[[1,3,2]]);
         let mut walk = link(false, true);
         walk.predicate = None;

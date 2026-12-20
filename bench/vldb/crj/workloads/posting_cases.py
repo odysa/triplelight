@@ -176,3 +176,40 @@ def spokes(graph, n):
     graph.edges.update((s, x) for s in starts)
     graph.edges.update((x, t) for t in targets)
     yield Batch("meeting-before-rectangle", n, [(x, x), *zip(starts, targets)])
+
+
+def dependencies(graph, n):
+    """Live dependency cycles, late evidence, dead ends and a long DFS chain."""
+    for flavor in ("first", "last", "closed"):
+        # A common target is a single reverse role. Every source first
+        # reveals the next demanded source. Losing rows cannot expose
+        # their last edge until all earlier distractors have been read.
+        blockers = graph.fresh(n * n)
+        cycle = graph.fresh(n)
+        leaves = [graph.fresh(n - 2) for _ in cycle]
+        t, dead = graph.fresh(2)
+        winner = {"first": 0, "last": n - 1, "closed": None}[flavor]
+        graph.edges.update((v, t) for v in blockers)
+        for i, s in enumerate(cycle):
+            graph.edges.add((s, cycle[(i + 1) % n]))
+            graph.edges.update((s, v) for v in leaves[i])
+            graph.edges.add((s, t if i == winner else dead))
+        rows = [(v, t) for v in cycle]
+        yield Batch("wheel-" + flavor, n, rows + rows, control="order")
+        yield Batch("inverse-" + flavor, n, [(t, v) for v in cycle], inverse=True)
+
+    # Neither component reaches the other. Every queried pair has a
+    # successor in both directions. A cross citation alone closes no proof.
+    a, b = graph.fresh(n), graph.fresh(n)
+    graph.path(a + a[:1])
+    graph.path(b + b[:1])
+    pairs = list(zip(a, reversed(b)))
+    yield Batch("two-cycles", n, pairs)
+    yield Batch("two-cycles-hole", n, pairs[:-1])
+    chain = graph.fresh(n)
+    goal, = graph.fresh(1)
+    graph.path(chain + [goal])
+    graph.edges.update((v, goal) for v in graph.fresh(2*n))
+    chain_rows = [(s, goal) for s in chain]
+    yield Batch("chain-late", n, chain_rows)
+    yield Batch("chain-early", n, chain_rows[::-1])

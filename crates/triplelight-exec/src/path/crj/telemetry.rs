@@ -129,6 +129,9 @@ pub(super) struct Meter {
     seeks: u64,
     counts: u64,
     edges: u64,
+    filter_ns: u128,
+    group_ns: u128,
+    replay_ns: u128,
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
@@ -171,6 +174,18 @@ impl Meter {
 
     /// Separate already materialized solution mappings from incremental
     /// filter scratch. The input remains live throughout speculative replay.
+    pub(super) fn filter_elapsed(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.filter_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn grouped(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.group_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn replayed(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.replay_ns = t.elapsed().as_nanos() }
+    }
+
     pub(super) fn reserve_rows(&mut self, space: &mut Space<'_>, bytes: u64) -> Option<()> {
         space.input(bytes)?;
         self.input_bytes = bytes;
@@ -363,6 +378,11 @@ impl Meter {
             if self.input_bytes != 0 {
                 use std::fmt::Write;
                 write!(&mut product, ",\"input_bytes\":{},\"scratch_bytes\":{}", self.input_bytes, peak - self.input_bytes).unwrap();
+            }
+            if self.filter_ns != 0 {
+                use std::fmt::Write;
+                write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
+                    self.filter_ns, self.group_ns, self.replay_ns).unwrap();
             }
             if self.factor_request != 0 {
                 use std::fmt::Write;

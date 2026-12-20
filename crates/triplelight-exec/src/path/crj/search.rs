@@ -437,8 +437,12 @@ impl<'g> Searches<'g> {
         let p = self.p?;
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
         if let Mode::Spokes { wide, contacts } = mode {
-            let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts, earlier?);
-            return self.spokes(plan, meter, space);
+            if self.forward.intersects(f, &self.reverse, r, space) { return Some(Proof::Meet) }
+            let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts);
+            return match self.survey(plan, &mut earlier?, true, meter, space)? {
+                spokes::Outcome::Proven(proof) => Some(proof),
+                _ => None,
+            };
         }
         if let Mode::Assist(policy) = mode {
             return self.assisted(pair, p, (f, r), (policy, earlier), meter, space);
