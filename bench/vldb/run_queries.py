@@ -121,6 +121,9 @@ def run(url, pid, queries, out, runs, clear=False):
 
 
 def load_queries(suite):
+    if suite == "synthetic:grouped-filters":
+        from workload import grouped_filters
+        return grouped_filters()
     if suite == "synthetic:grouped-slices":
         from workload import grouped_slices
         return grouped_slices()
