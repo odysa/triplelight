@@ -6,6 +6,7 @@ mod assist;
 mod deferred;
 mod postings;
 mod spokes;
+mod sink;
 
 use super::Earlier;
 use super::labels::Labels;
@@ -416,19 +417,24 @@ impl<'g> Searches<'g> {
         None
     }
 
-    pub(super) fn resolve(
-        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
-    ) -> Option<Proof> {
-        let (s, t) = pair;
-        let f = self.forward.open(s, mode == Mode::Independent, space)?;
-        let r = self.reverse.open(t, mode == Mode::Independent, space)?;
+    fn trivial(&mut self, (s, t): Pair, meter: &mut Meter) -> Option<Proof> {
         if s == t && let Some((out, incoming)) = &mut self.domain {
             let mut incident = |probe: &mut dyn Probe| {
                 meter.probe(false, || probe.count(&[s])).unwrap_or_else(|e| storage_failure(e)) > 0
             };
             return Some(Proof::Zero(incident(&mut **out) || incident(&mut **incoming)))
         }
-        let Some(p) = self.p else { return Some(Proof::Zero(false)) };
+        self.p.is_none().then_some(Proof::Zero(false))
+    }
+
+    pub(super) fn resolve(
+        &mut self, pair: Pair, mode: Mode, mut hub: Option<Hub<'_>>, earlier: Option<Earlier<'_>>, meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<Proof> {
+        let (s, t) = pair;
+        let f = self.forward.open(s, mode == Mode::Independent, space)?;
+        let r = self.reverse.open(t, mode == Mode::Independent, space)?;
+        if let Some(proof) = self.trivial(pair, meter) { return Some(proof) }
+        let p = self.p?;
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
         if let Mode::Spokes { wide, contacts } = mode {
             let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts, earlier?);

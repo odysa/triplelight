@@ -51,7 +51,7 @@ pub(super) enum Contacts { Axis, Cross, Both }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
-    Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
+    Sink { wide: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -62,7 +62,7 @@ pub(super) enum Mode {
 
 impl Mode {
     pub(super) fn cites(self) -> bool {
-        matches!(self, Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
+        matches!(self, Self::Sink { .. } | Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
     }
 
     pub(super) fn frontier(self) -> Option<usize> {
@@ -106,6 +106,8 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "sink1" => Self::Sink { wide: false },
+            "sink4" => Self::Sink { wide: true },
             "spokes1" => Self::Spokes { wide: false, contacts: Contacts::Both },
             "spokes4" => Self::Spokes { wide: true, contacts: Contacts::Both },
             "seed-axis1" => Self::Spokes { wide: false, contacts: Contacts::Axis },
@@ -139,6 +141,8 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::Sink { wide: false } => "sink1",
+            Self::Sink { wide: true } => "sink4",
             Self::Spokes { wide: false, contacts: Contacts::Both } => "spokes1",
             Self::Spokes { wide: true, contacts: Contacts::Both } => "spokes4",
             Self::Spokes { wide: false, contacts: Contacts::Axis } => "seed-axis1",
