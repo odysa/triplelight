@@ -3,8 +3,10 @@ import io
 import json
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import dispatch
+from worker import worker_env
 from test_protocol import Fixture
 
 
@@ -45,6 +47,25 @@ class Dispatch(Fixture):
                       record(strategy="paired"), record()[:-1]]:
             with self.assertRaises(ValueError):
                 list(dispatch.batches(io.BytesIO(value), "observe"))
+
+    def test_private_replay_controls_are_isolated_per_worker(self):
+        inherited = {"TL_CRJ": "forward", "TL_CRJ_TRACE": "old", "TL_CRJ_STRIP": "60",
+                     "TL_CRJ_STRIP_RETIRE": "1", "TRIPLELIGHT_PORT": "5000", "RAYON_NUM_THREADS": "2"}
+        args = SimpleNamespace(crj="paired", factor="two", strip=3, trace_factor_path=self.root / "weights")
+        with patch.dict("os.environ", inherited, clear=True):
+            baseline = {"RAYON_NUM_THREADS": "2"}
+            self.assertEqual(worker_env(SimpleNamespace()), baseline)
+            timed = dict(baseline, TL_CRJ="paired", TL_CRJ_FACTOR="two", TL_CRJ_STRIP="3")
+            self.assertEqual(worker_env(args), timed)
+            args.trace_path = self.root / "trace"
+            args.strip_retire = True
+            self.assertEqual(worker_env(args), dict(timed, TL_CRJ_TRACE=str(args.trace_path),
+                                                    TL_CRJ_TRACE_FACTORS=str(args.trace_factor_path),
+                                                    TL_CRJ_STRIP_RETIRE="1"))
+            for slots in (0, 1, True, "4"):
+                args.strip = slots
+                with self.assertRaises(ValueError):
+                    worker_env(args)
 
     def test_timed_run_creates_no_sidecar(self):
         args = SimpleNamespace(output=self.root, crj="paired", dispatch_log=False)

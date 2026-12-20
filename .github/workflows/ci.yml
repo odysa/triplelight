@@ -38,6 +38,9 @@ jobs:
         run: |
           python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
           python3 -B -m unittest discover -s bench/vldb/crj/twolabel -t .
+          python3 -B -m unittest discover -s bench/vldb/crj/strips -t .
+          python3 -B -m bench.vldb.crj.strips.retention > "$RUNNER_TEMP/crj-retention.json"
+          cmp bench/results/crj-strips/retention.json "$RUNNER_TEMP/crj-retention.json"
           python3 -B -m bench.vldb.crj.oracle.exhaustive > "$RUNNER_TEMP/crj-counts.json"
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
       - name: Verify reachability workloads, trial receipts and reference framing

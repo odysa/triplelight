@@ -1,0 +1,10 @@
+{
+  "local_transitions": 2000,
+  "matrices": 160000,
+  "schedules": 1440000,
+  "adjacent_policy_pairs": 1920000,
+  "strict_pairs": 306189,
+  "terminal_beats_restart": 5313,
+  "carry_beats_terminal": 88470,
+  "violations": 0
+}
