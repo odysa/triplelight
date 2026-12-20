@@ -1,0 +1,85 @@
+{
+  "scope": "Only the specified object mapping. No release equivalence or query execution.",
+  "dataset": "10.5281/zenodo.13741626",
+  "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+  "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+  "expected_triples": 1253567798,
+  "expected_subjects": 92498623,
+  "mapping": "derived-55-v1",
+  "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f",
+  "mapped_objects": 55,
+  "mapped_triples": 56,
+  "affected_predicates": 8,
+  "source_commit": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "full_manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "gate_manifest_sha256": "3a1a1a09571d6b3e4a863e248e21a55375d9b730fa86074139b74acd5a9d891a",
+  "identical_positive_trees": 1609,
+  "positive_predicates": 366,
+  "affected_in_positive_trees": 4,
+  "positive_tree_hashes_sha256": "68a285bd53cc00ed474aeffb74903b51894a620e5647b9e0c130301db5ddf376",
+  "cases_sha256": "626b9c59365d0fef37a26e53ec3b2c04ae48f792a8f8c16bee1f221ed2529b45",
+  "full": {
+    "all": {
+      "selected": 2658,
+      "nullable_operator": 1016,
+      "disjoint_positive_fragment": 1582,
+      "variable_predicate": 33,
+      "affected_predicate": 27
+    },
+    "c2rpqs": {
+      "selected": 539,
+      "nullable_operator": 486,
+      "disjoint_positive_fragment": 53
+    },
+    "single_bgps": {
+      "selected": 280,
+      "disjoint_positive_fragment": 261,
+      "variable_predicate": 19
+    },
+    "multiple_bgps": {
+      "selected": 681,
+      "disjoint_positive_fragment": 662,
+      "variable_predicate": 12,
+      "affected_predicate": 7
+    },
+    "paths": {
+      "selected": 660,
+      "nullable_operator": 530,
+      "disjoint_positive_fragment": 130
+    },
+    "opts": {
+      "selected": 498,
+      "disjoint_positive_fragment": 476,
+      "affected_predicate": 20,
+      "variable_predicate": 2
+    }
+  },
+  "gate": {
+    "all": {
+      "selected": 30,
+      "nullable_operator": 10,
+      "disjoint_positive_fragment": 20
+    },
+    "c2rpqs": {
+      "selected": 6,
+      "nullable_operator": 6
+    },
+    "single_bgps": {
+      "selected": 6,
+      "disjoint_positive_fragment": 6
+    },
+    "multiple_bgps": {
+      "selected": 6,
+      "disjoint_positive_fragment": 6
+    },
+    "paths": {
+      "selected": 6,
+      "nullable_operator": 4,
+      "disjoint_positive_fragment": 2
+    },
+    "opts": {
+      "selected": 6,
+      "disjoint_positive_fragment": 6
+    }
+  }
+}

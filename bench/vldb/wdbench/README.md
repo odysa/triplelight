@@ -255,6 +255,12 @@ bitmaps, one offset per triple, one offset per distinct subject-predicate
 pair and one count per predicate. With up to 31 bits per offset, allow
 about 9.4 GiB after the build. Measure actual space on the target machine.
 
+### Check sensitivity to the object mapping
+
+The [mapping sensitivity audit](sensitivity.md) classifies patterns using
+the affected predicates and two independent parsers. This structural
+check leaves typed answer coverage and graph-variant labels unchanged.
+
 ### Verify the derived graph
 
 Use the explicit FOQ index and pass the exact [mapping](variant.json)
