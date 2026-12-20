@@ -353,3 +353,27 @@ the six `balance` prices that pass this test. On V5, this saves 7.11%,
 adaptive frames the savings drop to 0.12%, 0% and 0.04%. These are
 achievable savings within a sampled menu. An unobserved candidate could
 do better. No additional runtime switch was introduced for this policy.
+
+### Follow-up on full-build variance
+
+A [second, paired run](paired-builds.jsonl) directly followed up on the
+71 CPU increases. It used the two release builders at `00898dcb` and
+`34002a85`, alternating ABBA BAAB. In each position the order was BSBM
+prefix, sparse grid and wide, each with V5, adaptive all and adaptive
+balance at rate 1,000. Each position used a new build directory. Every
+one of the 72 runs passed native verification and matched its earlier full
+store byte for byte. For each mode, the following medians use the 12
+after-to-before ratios at adjacent process positions with the same input.
+
+| Mode | Wall time change | CPU time change | Peak RSS change | Sampled temp peak change |
+| --- | ---: | ---: | ---: | ---: |
+| V5 | −1.35% | +3.32% | −0.37% | 0% |
+| Adaptive | −6.60% | +4.38% | −4.26% | 0% |
+| Adaptive balance | +2.89% | +1.97% | +0.56% | 0% |
+
+Every mode recorded higher CPU in eight of twelve pairs, including V5
+whose encoding algorithm was unchanged. The small build pilot therefore
+does not resolve a throughput benefit. Larger, dedicated ingestion trials
+are needed to separate codec work from parsing, sorting, writing and host
+load. The default and forced adaptive balance release suites both passed
+all 252 active storage tests, with six ignored tests in each invocation.
