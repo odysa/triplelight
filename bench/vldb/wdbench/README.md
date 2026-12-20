@@ -23,12 +23,13 @@ the reserved prefix followed by its base-ten object ID. Check the source
 hash, substitution counts and absence of collisions during conversion.
 Record the resulting snapshot hash. No substitution is made in an answer.
 
-The Java worker reads the original graph. Its comparisons to the
-derived graph have `cross_variant=true` in the candidate receipt. These
-are diagnostics only. Report every mismatch, including those caused by
-the mapping. Agreement on a query does not prove graph equivalence.
-An independent engine loaded with the same derived data must supply
-the same mapping hash for a within-variant comparison.
+By default the Java worker queries the original graph. Its comparisons
+to the derived graph have `cross_variant=true` in the candidate receipt.
+These are diagnostics only. Report every mismatch, including those
+caused by the mapping. Agreement on a query does not prove graph
+equivalence. For verification of the derived base, [query the same
+variant in Java](#verify-the-derived-graph). The two receipts must
+identify the same source and mapping hashes.
 
 The [upstream query revision](https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab)
 is pinned by commit and five SHA-256 checksums. The upstream README attributes
@@ -180,7 +181,7 @@ javac --release 17 -cp "$tool/lib/*" -d "$tool/classes" "$w/jena/"*.java
 python3 "$w/reference.py" "$src" "$hdt" "$work/jena-gate" \
     --tool "$tool" --suite gate --heap-mb 1536 --timeout 60 --grace 2 \
     --max-rows 100000 --max-bytes 33554432
-python3 "$w/run.py" "$src" "$store" "$work/verified-gate" \
+python3 "$w/run.py" "$src" "$store" "$work/cross-variant-gate" \
     --http "$http" --ids "$ids" --suite gate \
     --reference "$work/jena-gate/reference.json"
 ```
@@ -244,6 +245,44 @@ before filesystem and buffer overhead. The serialized index has two
 bitmaps, one offset per triple, one offset per distinct subject-predicate
 pair and one count per predicate. With up to 31 bits per offset, allow
 about 9.4 GiB after the build. Measure actual space on the target machine.
+
+### Verify the derived graph
+
+Use the explicit FOQ index and pass the exact [mapping](variant.json)
+to the reference driver. Keep the original results in a separate
+directory. Set `--suite full` on both commands to run all 2,658 cases.
+
+```sh
+python3 "$w/reference.py" "$src" "$hdt" "$work/derived-gate" \
+    --tool "$tool" --index "$work/foq" --variant "$w/variant.json" \
+    --suite gate --heap-mb 1536 --timeout 60 --grace 2 \
+    --max-rows 100000 --max-bytes 33554432
+python3 "$w/run.py" "$src" "$store" "$work/checked-derived-gate" \
+    --http "$http" --ids "$ids" --suite gate \
+    --reference "$work/derived-gate/reference.json"
+```
+
+[HdtVariant](jena/HdtVariant.java) presents a read-only dictionary
+to HDT-Jena. Both graph lookups and optimized numeric joins use that
+dictionary. Object lookup accepts each replacement and hides its original
+spelling. Decoding an affected object ID produces the replacement before
+ARQ evaluates joins, filters and paths. The original HDT and index remain
+unchanged. The reference driver never opens a TripleLight store.
+
+For the Zenodo graph, the driver pins the mapping SHA-256 and checks
+the source checksum and triple count. At startup each JVM verifies
+that the 55 object IDs are distinct, outside the shared range and
+recoverable from the source dictionary. It checks the old tag and
+rejects replacement strings present in any dictionary role. It then
+enumerates all affected reverse hits and verifies 56 distinct triples
+by forward lookup. Keep the importer's full collision audit as separate
+evidence. The Java checks cover the named entries and their incidences.
+
+Check `graph_variant=derived-55-v1`, `mapping_sha256`, `mapped_terms=55`
+and `mapped_triples=56` in the reference and `cross_variant=false` in
+the candidate receipt. Compare complete typed bags only. The fixture
+tests independently materialize a converted graph and check every triple,
+constant lookups, shared bindings, joins, OPTIONAL and property paths.
 
 ## Offline tests
 

@@ -131,10 +131,10 @@ class Worker:
             if self.mode == "http":
                 count = self.http_count()
             else:
-                ready, value = self.proc.stdout.readline(128).split()
-                if ready != b"ready":
-                    raise RuntimeError("embedded process did not start")
-                count = int(value)
+                fields = self.proc.stdout.readline(128).split()
+                if len(fields) != 2 or fields[0] != b"ready" or not fields[1].isdigit():
+                    raise RuntimeError(f"{self.mode} worker failed startup verification")
+                count = int(fields[1])
             if count != args.expected_triples:
                 raise RuntimeError(f"wrong store cardinality ({count})")
             if self.proc.poll() is not None:
