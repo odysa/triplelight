@@ -1,0 +1,230 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "closed-counts",
+    "workload_sha256": "8b6ca368ec1c34c37f0c00fe93a90ec56377b78e73509e2539750659a6d23f17",
+    "graph_sha256": "59cde2411bde529c5b6a803ebae64ae141473fcd2716d811d481b21aa4600c57"
+  },
+  "expected_triples": 518144,
+  "query_sha256": {
+    "dense-64-1": "e45e2981dcbeb6b2610ea43ba6a7fb9bdbc2ae379fca3848826df1f1b0334776",
+    "dense-64-3": "00e235eeb9c5d07d85974b5677b291005b008942d7ae147d0fe1315d08f84d5a",
+    "dense-64-6": "5bf58e57af34ed2073742870b751b937ddcb40c1dcec7239eff631d6fcfb7105",
+    "bridge-64-1": "9596bdc36675c5557439f5ae70ff54123194fc7cc7add90372f5248d9a82d50d",
+    "bridge-64-3": "3aef69e427166aed5115d3f8bce13d501cc1dc5048f5db7e3d32480d53586d17",
+    "bridge-64-6": "be2700714e68584bdd34ab7bb79857b4e33ff6e903475a177cf05b39ab5e9dfd",
+    "dag-64-1": "54f3265258969ca9753d378bf40f8c90bb466b78de09193a6cf7f5df1d9c4381",
+    "dag-64-3": "147c5d9eefeb122ba75729fb72af63a209d15e81704aff7d6929d4e4cdbc0df6",
+    "dag-64-6": "ee31807f451a849f747d5bc9f03ea732f42af0efd3133854d85d8bccd375ba19",
+    "order-64-1": "3a84d1cbcf181d83818239671be7183e70f62a06ec8d1b429120c61e1a2d0789",
+    "order-64-3": "2539224ea362bf0f5311a5f311f2bf5ff0561926ef9ff85758c86dda62c4921e",
+    "order-64-6": "6f0e50283b7e3251573893f226e89d8d922906252c8984a238629645f5c78afb",
+    "dense-192-1": "36ef06c5bbb8acb4149f7e08c0cf0703c7ecf2b10cb07e80f8f3fc144540e036",
+    "dense-192-3": "da4947a6ee75f32a43bcd7a6ba36e5eab8521c6707e6f6b9deaaabeb628f51b7",
+    "dense-192-6": "a331d381d42f4ce9597c8f6d7708190d7e8c6cff9539a1209c54461846a03556",
+    "bridge-192-1": "d17ea75be575a678cf555fe72cf439611c28f3a340f7680fadee69920b9cb769",
+    "bridge-192-3": "d49af78af70b326de97bb1d104948fea61fda9a952036fcb8587b55ec4075d4f",
+    "bridge-192-6": "24ff30aa7713547f5861272fc521332d48e1b465349510a3fdb3ddea57905860",
+    "dag-192-1": "302c1d6dcb2bd38fd90bac8b4cae4af846cd2e0302b92f1074d3e2a018954478",
+    "dag-192-3": "cf81cd8be1f48347a096b4c4e9fc395d3bd14c581a52299c960575e09eb4c9af",
+    "dag-192-6": "fbc7a62710bf4c3b2fb163843ec2403812d5fb93237fa428379226fd81768180",
+    "order-192-1": "6c5ab9383c693e31a3326fd86c60be5c3b0bb3067185e0a4bef800f906f7af54",
+    "order-192-3": "1517ef9205774e8898315f1f88e1eb21fe029a4ce47728ad63781eecf6a8bc4f",
+    "order-192-6": "1103a6d1f2d353e677a0227f6fec64e5c2e039bca5c29489b22e9f21e9501710",
+    "dense-384-1": "6bf9333bce5fccfeeff05387a04f8a5b74b58c3912f936791837d400fbcd5bac",
+    "dense-384-3": "5f34f5c28b09d44cb02b091cbc3fd06fb407567c4563fd1fc74f2850d03b3520",
+    "dense-384-6": "be8f6b1fcca9760b39dd58364ef8a587a9fc0cc71200e03a8dcfdf6dbf0587f1",
+    "bridge-384-1": "74c5b9b11c54b2a0fa3343b19f179fb021b6e15cd8f1918845b67ec257c14e04",
+    "bridge-384-3": "d1077826cd546ffe53f715b81ab11900efda62f8b56d1fe21870e61ba6d7e44f",
+    "bridge-384-6": "e9b7dcf86138ab04ee621893b678bd856d3acd0ed9de3fb041b8697b6fb6f0bd",
+    "dag-384-1": "bab85bd2d54b1e018640134d2e36f9ec16c665c6d709c314fda9a2722856e78f",
+    "dag-384-3": "d02eff1f2c62f59b37edfa246e18bb541f39e89242d0a2259b7507e76512601c",
+    "dag-384-6": "d6f4c43cbbdf039e5aebe95a9401aba217cf379cb1b741434ec6b48024c810c3",
+    "order-384-1": "3939021de56b02891c72b89beba36e6fc238c708ec0c8ee7bbc2ea22e5c2f8ef",
+    "order-384-3": "a76edb9d2225404cc09c498e266f61bafe2f9c6813875636aa7abab6a6cac0e9",
+    "order-384-6": "896b814c12af1cc04d369befc1f75d89374c4775c559193c5b9917a57110b3c0"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "eaa348ecaa7f2799bfe0d0d20b08c44ed11552aeb0c38a158891b09c2d6c3f73",
+    "release": "5838c181cb078f6633a2c8b7302f9be1791f9682eca8957a7432e9fa6bc8f615"
+  },
+  "store": "aaba426eb9116b09cc06ad19869c2181d7598a888110fcd2244072e2ba3844d3",
+  "cache_mib": 128,
+  "memory_mib": 128,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T16:35:20Z",
+  "runs": 3,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "closed-count"
+    ],
+    [
+      0,
+      "closed-packed"
+    ],
+    [
+      0,
+      "closed-grouped"
+    ],
+    [
+      0,
+      "closed-interval"
+    ],
+    [
+      0,
+      "closed-regular"
+    ],
+    [
+      0,
+      "closed-compressed"
+    ],
+    [
+      0,
+      "closed-compressed"
+    ],
+    [
+      0,
+      "closed-regular"
+    ],
+    [
+      0,
+      "closed-interval"
+    ],
+    [
+      0,
+      "closed-grouped"
+    ],
+    [
+      0,
+      "closed-packed"
+    ],
+    [
+      0,
+      "closed-count"
+    ],
+    [
+      1,
+      "closed-packed"
+    ],
+    [
+      1,
+      "closed-grouped"
+    ],
+    [
+      1,
+      "closed-interval"
+    ],
+    [
+      1,
+      "closed-regular"
+    ],
+    [
+      1,
+      "closed-compressed"
+    ],
+    [
+      1,
+      "closed-count"
+    ],
+    [
+      1,
+      "closed-count"
+    ],
+    [
+      1,
+      "closed-compressed"
+    ],
+    [
+      1,
+      "closed-regular"
+    ],
+    [
+      1,
+      "closed-interval"
+    ],
+    [
+      1,
+      "closed-grouped"
+    ],
+    [
+      1,
+      "closed-packed"
+    ]
+  ],
+  "policy_controls": {
+    "closed-count": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "count",
+      "bridge": null
+    },
+    "closed-packed": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "packed",
+      "bridge": null
+    },
+    "closed-grouped": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "grouped",
+      "bridge": null
+    },
+    "closed-interval": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "interval",
+      "bridge": null
+    },
+    "closed-regular": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "regular",
+      "bridge": null
+    },
+    "closed-compressed": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": "compressed",
+      "bridge": null
+    }
+  },
+  "factor_policy": {}
+}

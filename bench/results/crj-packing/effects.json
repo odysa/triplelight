@@ -1,0 +1,1674 @@
+{
+  "small": {
+    "ids": {
+      "diagnostic": {
+        "main": {
+          "ok": 42
+        },
+        "disabled": {
+          "ok": 42
+        },
+        "closed-components": {
+          "ok": 42
+        },
+        "closed-count": {
+          "ok": 42
+        },
+        "closed-packed": {
+          "ok": 42
+        },
+        "closed-grouped": {
+          "ok": 42
+        },
+        "closed-interval": {
+          "ok": 42
+        },
+        "closed-regular": {
+          "ok": 42
+        },
+        "closed-compressed": {
+          "ok": 42
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 0.868171,
+          "wins": 5,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.788769,
+            "ring-3-2": 0.887739,
+            "ring-3-3": 0.876703,
+            "loops-3-2": 0.891824,
+            "loops-3-3": 0.856569,
+            "hub-3-2": 0.92353,
+            "hub-3-3": 0.83571,
+            "dense-3-2": 0.864886,
+            "dense-3-3": 0.786809,
+            "bridge-3-1": 0.914444,
+            "bridge-3-2": 0.679551,
+            "bridge-3-3": 0.85292,
+            "order-3-1": 0.827017,
+            "order-3-2": 0.808585,
+            "order-3-3": 0.890368,
+            "dag-3-1": 0.79151,
+            "dag-3-2": 0.863835,
+            "dag-3-3": 0.997854,
+            "ring-5-1": 0.949308,
+            "ring-5-2": 0.809273,
+            "ring-5-3": 0.757375,
+            "loops-5-1": 0.852433,
+            "loops-5-2": 0.797824,
+            "loops-5-3": 0.743673,
+            "hub-5-1": 0.998639,
+            "hub-5-2": 0.640212,
+            "hub-5-3": 0.85751,
+            "dense-5-1": 0.865075,
+            "dense-5-3": 0.890639,
+            "bridge-5-1": 0.802105,
+            "bridge-5-2": 0.757231,
+            "bridge-5-3": 0.923237,
+            "order-5-1": 0.978461,
+            "order-5-3": 0.803247,
+            "dag-5-1": 0.850382,
+            "dag-5-2": 0.94463,
+            "dag-5-3": 0.85878
+          },
+          "largest_gain": "loops-3-1"
+        },
+        "count/grouped": {
+          "geomean": 0.835138,
+          "wins": 0,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.773382,
+            "ring-3-2": 0.812164,
+            "ring-3-3": 0.771954,
+            "loops-3-1": 0.982598,
+            "loops-3-2": 0.786378,
+            "loops-3-3": 0.845688,
+            "hub-3-1": 0.94988,
+            "hub-3-2": 0.856934,
+            "hub-3-3": 0.792134,
+            "dense-3-1": 0.92874,
+            "dense-3-2": 0.964351,
+            "dense-3-3": 0.792816,
+            "bridge-3-1": 0.889277,
+            "bridge-3-2": 0.768246,
+            "bridge-3-3": 0.852517,
+            "order-3-1": 0.711901,
+            "order-3-2": 0.815962,
+            "order-3-3": 0.854031,
+            "dag-3-1": 0.720009,
+            "dag-3-2": 0.727805,
+            "dag-3-3": 0.909962,
+            "ring-5-1": 0.865374,
+            "ring-5-2": 0.782682,
+            "ring-5-3": 0.765537,
+            "loops-5-1": 0.83056,
+            "loops-5-2": 0.839574,
+            "loops-5-3": 0.842953,
+            "hub-5-1": 0.91287,
+            "hub-5-2": 0.626131,
+            "hub-5-3": 0.829751,
+            "dense-5-1": 0.728892,
+            "dense-5-2": 0.995708,
+            "dense-5-3": 0.929278,
+            "bridge-5-1": 0.853834,
+            "bridge-5-2": 0.709913,
+            "bridge-5-3": 0.851319,
+            "order-5-1": 0.991106,
+            "order-5-2": 0.826908,
+            "order-5-3": 0.80344,
+            "dag-5-1": 0.893943,
+            "dag-5-2": 0.935526,
+            "dag-5-3": 0.934524
+          },
+          "largest_gain": "dense-5-2"
+        },
+        "grouped/interval": {
+          "geomean": 0.914081,
+          "wins": 5,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.977402,
+            "ring-3-2": 0.895527,
+            "ring-3-3": 0.932163,
+            "loops-3-1": 0.997672,
+            "loops-3-3": 0.986789,
+            "hub-3-1": 0.9202,
+            "hub-3-2": 0.973333,
+            "dense-3-1": 0.895125,
+            "dense-3-2": 0.853844,
+            "dense-3-3": 0.830459,
+            "bridge-3-1": 0.841394,
+            "bridge-3-2": 0.782664,
+            "bridge-3-3": 0.873844,
+            "order-3-1": 0.969965,
+            "order-3-2": 0.892502,
+            "order-3-3": 0.913478,
+            "dag-3-2": 0.923483,
+            "dag-3-3": 0.845401,
+            "ring-5-1": 0.880968,
+            "ring-5-3": 0.885783,
+            "loops-5-1": 0.988892,
+            "loops-5-2": 0.876901,
+            "loops-5-3": 0.813689,
+            "hub-5-1": 0.960144,
+            "hub-5-2": 0.970664,
+            "hub-5-3": 0.997753,
+            "dense-5-2": 0.944709,
+            "dense-5-3": 0.86532,
+            "bridge-5-1": 0.825586,
+            "bridge-5-2": 0.88728,
+            "bridge-5-3": 0.852189,
+            "order-5-1": 0.909437,
+            "order-5-2": 0.967961,
+            "order-5-3": 0.912138,
+            "dag-5-1": 0.817745,
+            "dag-5-2": 0.902636,
+            "dag-5-3": 0.843088
+          },
+          "largest_gain": "ring-5-2"
+        },
+        "grouped/regular": {
+          "geomean": 1.046704,
+          "wins": 29,
+          "ties": 0,
+          "losses": {
+            "loops-3-3": 0.991731,
+            "dense-3-2": 0.922231,
+            "bridge-3-1": 0.895266,
+            "bridge-3-2": 0.840308,
+            "ring-5-1": 0.980907,
+            "loops-5-1": 0.970449,
+            "loops-5-3": 0.978701,
+            "hub-5-3": 0.962706,
+            "dense-5-3": 0.941629,
+            "order-5-3": 0.9721,
+            "dag-5-1": 0.915149,
+            "dag-5-2": 0.93168,
+            "dag-5-3": 0.869195
+          },
+          "largest_gain": "ring-3-3"
+        },
+        "regular/compressed": {
+          "geomean": 0.982478,
+          "wins": 17,
+          "ties": 0,
+          "losses": {
+            "ring-3-2": 0.96559,
+            "ring-3-3": 0.935207,
+            "loops-3-1": 0.860984,
+            "hub-3-1": 0.883231,
+            "hub-3-2": 0.898193,
+            "dense-3-1": 0.983942,
+            "dense-3-2": 0.981712,
+            "bridge-3-1": 0.937392,
+            "bridge-3-2": 0.965632,
+            "order-3-1": 0.994872,
+            "order-3-2": 0.949183,
+            "order-3-3": 0.873078,
+            "dag-3-1": 0.873617,
+            "dag-3-2": 0.77845,
+            "dag-3-3": 0.991104,
+            "ring-5-1": 0.919988,
+            "ring-5-2": 0.792332,
+            "ring-5-3": 0.899777,
+            "loops-5-2": 0.81476,
+            "hub-5-1": 0.995065,
+            "dense-5-2": 0.985378,
+            "bridge-5-1": 0.985059,
+            "bridge-5-3": 0.958456,
+            "order-5-2": 0.892796,
+            "dag-5-1": 0.973812
+          },
+          "largest_gain": "order-5-3"
+        },
+        "interval/compressed": {
+          "geomean": 1.125025,
+          "wins": 38,
+          "ties": 0,
+          "losses": {
+            "bridge-3-1": 0.997411,
+            "dag-3-1": 0.988561,
+            "ring-5-2": 0.947969,
+            "loops-5-1": 0.991808
+          },
+          "largest_gain": "dense-3-3"
+        },
+        "count/compressed": {
+          "geomean": 0.858826,
+          "wins": 4,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.92396,
+            "ring-3-2": 0.878771,
+            "ring-3-3": 0.891213,
+            "loops-3-1": 0.984952,
+            "loops-3-2": 0.853399,
+            "loops-3-3": 0.902476,
+            "hub-3-1": 0.913994,
+            "hub-3-2": 0.878202,
+            "hub-3-3": 0.832164,
+            "dense-3-1": 0.917902,
+            "dense-3-2": 0.87309,
+            "dense-3-3": 0.881262,
+            "bridge-3-1": 0.746294,
+            "bridge-3-2": 0.623377,
+            "bridge-3-3": 0.979507,
+            "order-3-1": 0.809929,
+            "order-3-2": 0.8539,
+            "order-3-3": 0.80923,
+            "dag-3-1": 0.730656,
+            "dag-3-2": 0.687825,
+            "dag-3-3": 0.91711,
+            "ring-5-1": 0.780933,
+            "ring-5-2": 0.765143,
+            "ring-5-3": 0.810661,
+            "loops-5-1": 0.814606,
+            "loops-5-2": 0.757438,
+            "loops-5-3": 0.872035,
+            "hub-5-2": 0.776419,
+            "hub-5-3": 0.841918,
+            "dense-5-1": 0.797586,
+            "bridge-5-1": 0.851652,
+            "bridge-5-2": 0.773759,
+            "bridge-5-3": 0.869104,
+            "order-5-2": 0.906454,
+            "order-5-3": 0.915674,
+            "dag-5-1": 0.796667,
+            "dag-5-2": 0.959829,
+            "dag-5-3": 0.857443
+          },
+          "largest_gain": "order-5-1"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "main": {
+          "ok": 42
+        },
+        "disabled": {
+          "ok": 42
+        },
+        "closed-components": {
+          "ok": 42
+        },
+        "closed-count": {
+          "ok": 42
+        },
+        "closed-packed": {
+          "ok": 42
+        },
+        "closed-grouped": {
+          "ok": 42
+        },
+        "closed-interval": {
+          "ok": 42
+        },
+        "closed-regular": {
+          "ok": 42
+        },
+        "closed-compressed": {
+          "ok": 42
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 0.98073,
+          "wins": 13,
+          "ties": 0,
+          "losses": {
+            "ring-3-3": 0.979557,
+            "loops-3-1": 0.95528,
+            "loops-3-2": 0.99378,
+            "loops-3-3": 0.939734,
+            "hub-3-1": 0.965588,
+            "hub-3-2": 0.994091,
+            "hub-3-3": 0.96663,
+            "dense-3-3": 0.987296,
+            "bridge-3-1": 0.965211,
+            "bridge-3-2": 0.990833,
+            "bridge-3-3": 0.998281,
+            "order-3-1": 0.989607,
+            "dag-3-2": 0.998855,
+            "dag-3-3": 0.962188,
+            "ring-5-1": 0.966601,
+            "loops-5-2": 0.985285,
+            "hub-5-2": 0.944916,
+            "hub-5-3": 0.964343,
+            "dense-5-1": 0.92091,
+            "dense-5-2": 0.960309,
+            "dense-5-3": 0.905565,
+            "bridge-5-1": 0.944726,
+            "bridge-5-2": 0.866047,
+            "order-5-1": 0.90267,
+            "order-5-2": 0.983141,
+            "order-5-3": 0.944569,
+            "dag-5-1": 0.975603,
+            "dag-5-2": 0.980074,
+            "dag-5-3": 0.972046
+          },
+          "largest_gain": "dag-3-1"
+        },
+        "count/grouped": {
+          "geomean": 0.989026,
+          "wins": 18,
+          "ties": 0,
+          "losses": {
+            "ring-3-2": 0.941184,
+            "loops-3-1": 0.948466,
+            "loops-3-3": 0.954442,
+            "hub-3-1": 0.98455,
+            "hub-3-2": 0.979342,
+            "dense-3-1": 0.979283,
+            "dense-3-2": 0.98759,
+            "bridge-3-1": 0.970699,
+            "bridge-3-3": 0.985888,
+            "ring-5-1": 0.950985,
+            "hub-5-2": 0.974321,
+            "hub-5-3": 0.978912,
+            "dense-5-1": 0.89044,
+            "dense-5-2": 0.946623,
+            "dense-5-3": 0.930422,
+            "bridge-5-1": 0.937793,
+            "bridge-5-2": 0.898985,
+            "bridge-5-3": 0.955913,
+            "order-5-1": 0.886272,
+            "order-5-2": 0.976665,
+            "order-5-3": 0.897306,
+            "dag-5-1": 0.955597,
+            "dag-5-2": 0.993475,
+            "dag-5-3": 0.960185
+          },
+          "largest_gain": "ring-5-3"
+        },
+        "grouped/interval": {
+          "geomean": 0.980814,
+          "wins": 14,
+          "ties": 0,
+          "losses": {
+            "ring-3-2": 0.98569,
+            "ring-3-3": 0.948734,
+            "loops-3-2": 0.9392,
+            "loops-3-3": 0.962571,
+            "hub-3-1": 0.90118,
+            "hub-3-2": 0.940599,
+            "hub-3-3": 0.977784,
+            "dense-3-3": 0.999822,
+            "bridge-3-1": 0.966396,
+            "bridge-3-2": 0.975952,
+            "bridge-3-3": 0.995184,
+            "order-3-1": 0.932197,
+            "order-3-2": 0.998921,
+            "order-3-3": 0.924105,
+            "dag-3-1": 0.964711,
+            "dag-3-3": 0.973134,
+            "ring-5-2": 0.959071,
+            "ring-5-3": 0.897895,
+            "loops-5-1": 0.968033,
+            "loops-5-2": 0.902592,
+            "loops-5-3": 0.981684,
+            "hub-5-1": 0.99532,
+            "hub-5-3": 0.994729,
+            "dense-5-3": 0.953632,
+            "bridge-5-1": 0.996935,
+            "bridge-5-2": 0.943797,
+            "bridge-5-3": 0.999026,
+            "order-5-2": 0.946048
+          },
+          "largest_gain": "dense-3-1"
+        },
+        "grouped/regular": {
+          "geomean": 1.022101,
+          "wins": 29,
+          "ties": 0,
+          "losses": {
+            "ring-3-3": 0.98331,
+            "loops-3-2": 0.995052,
+            "loops-3-3": 0.989577,
+            "hub-3-1": 0.981988,
+            "dense-3-3": 0.996181,
+            "bridge-3-1": 0.976306,
+            "order-3-3": 0.987889,
+            "ring-5-3": 0.96748,
+            "dense-5-2": 0.997216,
+            "dense-5-3": 0.967736,
+            "bridge-5-2": 0.984539,
+            "order-5-2": 0.959106,
+            "dag-5-1": 0.997678
+          },
+          "largest_gain": "bridge-3-3"
+        },
+        "regular/compressed": {
+          "geomean": 0.979716,
+          "wins": 11,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.918266,
+            "ring-3-2": 0.959136,
+            "ring-3-3": 0.987018,
+            "loops-3-1": 0.981745,
+            "loops-3-2": 0.996286,
+            "hub-3-2": 0.937684,
+            "dense-3-3": 0.984442,
+            "bridge-3-1": 0.991268,
+            "bridge-3-2": 0.962351,
+            "bridge-3-3": 0.914586,
+            "order-3-1": 0.982262,
+            "order-3-2": 0.933768,
+            "order-3-3": 0.967606,
+            "dag-3-1": 0.982165,
+            "dag-3-2": 0.997205,
+            "dag-3-3": 0.951511,
+            "ring-5-1": 0.992383,
+            "ring-5-2": 0.959048,
+            "ring-5-3": 0.933187,
+            "loops-5-1": 0.903456,
+            "loops-5-2": 0.943795,
+            "loops-5-3": 0.948128,
+            "dense-5-1": 0.965966,
+            "bridge-5-1": 0.968408,
+            "bridge-5-2": 0.991332,
+            "bridge-5-3": 0.992941,
+            "order-5-1": 0.976278,
+            "order-5-3": 0.949994,
+            "dag-5-1": 0.980594,
+            "dag-5-2": 0.956738,
+            "dag-5-3": 0.972744
+          },
+          "largest_gain": "hub-3-1"
+        },
+        "interval/compressed": {
+          "geomean": 1.020958,
+          "wins": 29,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.963081,
+            "dense-3-3": 0.980857,
+            "bridge-3-3": 0.991289,
+            "order-3-2": 0.969439,
+            "dag-3-2": 0.998306,
+            "dag-3-3": 0.991186,
+            "loops-5-1": 0.991865,
+            "bridge-5-1": 0.997327,
+            "order-5-1": 0.952228,
+            "order-5-3": 0.973417,
+            "dag-5-1": 0.939993,
+            "dag-5-2": 0.976867,
+            "dag-5-3": 0.980051
+          },
+          "largest_gain": "hub-3-1"
+        },
+        "count/compressed": {
+          "geomean": 0.99038,
+          "wins": 20,
+          "ties": 0,
+          "losses": {
+            "ring-3-1": 0.996509,
+            "ring-3-2": 0.950779,
+            "loops-3-1": 0.975736,
+            "loops-3-3": 0.970059,
+            "hub-3-2": 0.940538,
+            "dense-3-3": 0.982906,
+            "bridge-3-1": 0.939424,
+            "bridge-3-3": 0.972593,
+            "ring-5-3": 0.99491,
+            "loops-5-1": 0.974242,
+            "dense-5-1": 0.913559,
+            "dense-5-2": 0.961303,
+            "dense-5-3": 0.908964,
+            "bridge-5-1": 0.932419,
+            "bridge-5-2": 0.877413,
+            "bridge-5-3": 0.97043,
+            "order-5-1": 0.869877,
+            "order-5-2": 0.98625,
+            "order-5-3": 0.885741,
+            "dag-5-1": 0.934876,
+            "dag-5-2": 0.972791,
+            "dag-5-3": 0.967321
+          },
+          "largest_gain": "hub-5-1"
+        }
+      }
+    },
+    "totals": {
+      "count": {
+        "scc_bytes": 8736,
+        "support_bytes": 6288,
+        "component_bytes": 0,
+        "support_seeks": 249,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 1218
+      },
+      "packed": {
+        "scc_bytes": 2184,
+        "support_bytes": 6288,
+        "component_bytes": 0,
+        "support_seeks": 249,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 1218
+      },
+      "grouped": {
+        "scc_bytes": 8736,
+        "support_bytes": 0,
+        "component_bytes": 6072,
+        "support_seeks": 249,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 213,
+        "multiplicity": 1218
+      },
+      "interval": {
+        "scc_bytes": 8736,
+        "support_bytes": 0,
+        "component_bytes": 3864,
+        "support_seeks": 144,
+        "degree_probes": 93,
+        "interval_proofs": 93,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 1218
+      },
+      "regular": {
+        "scc_bytes": 8736,
+        "support_bytes": 0,
+        "component_bytes": 1344,
+        "support_seeks": 279,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 21,
+        "sparse_targets": 36,
+        "multiplicity": 1218
+      },
+      "compressed": {
+        "scc_bytes": 8736,
+        "support_bytes": 0,
+        "component_bytes": 1056,
+        "support_seeks": 162,
+        "degree_probes": 105,
+        "interval_proofs": 105,
+        "regular_components": 21,
+        "sparse_targets": 0,
+        "multiplicity": 1218
+      }
+    }
+  },
+  "dense": {
+    "ids": {
+      "diagnostic": {
+        "closed-count": {
+          "ok": 36
+        },
+        "closed-packed": {
+          "ok": 36
+        },
+        "closed-grouped": {
+          "ok": 36
+        },
+        "closed-interval": {
+          "ok": 36
+        },
+        "closed-regular": {
+          "ok": 36
+        },
+        "closed-compressed": {
+          "ok": 36
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 1.002156,
+          "wins": 15,
+          "ties": 0,
+          "losses": {
+            "dense-64-3": 0.960662,
+            "dense-64-6": 0.964072,
+            "bridge-64-1": 0.993567,
+            "bridge-64-3": 0.999334,
+            "bridge-64-6": 0.994367,
+            "dag-64-6": 0.970406,
+            "order-64-3": 0.99511,
+            "dense-192-1": 0.998165,
+            "dense-192-3": 0.988034,
+            "dag-192-1": 0.999703,
+            "dag-192-6": 0.98058,
+            "order-192-3": 0.982398,
+            "order-192-6": 0.996507,
+            "dense-384-1": 0.972126,
+            "dense-384-3": 0.976783,
+            "dense-384-6": 0.998909,
+            "bridge-384-1": 0.97256,
+            "bridge-384-6": 0.992409,
+            "dag-384-1": 0.980927,
+            "dag-384-6": 0.996577,
+            "order-384-6": 0.97139
+          },
+          "largest_gain": "dag-64-3"
+        },
+        "count/grouped": {
+          "geomean": 0.971052,
+          "wins": 14,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.923979,
+            "dense-64-3": 0.919666,
+            "dense-64-6": 0.885986,
+            "bridge-64-1": 0.943213,
+            "bridge-64-3": 0.936354,
+            "bridge-64-6": 0.914613,
+            "dag-64-6": 0.980173,
+            "order-64-6": 0.985554,
+            "dense-192-1": 0.936471,
+            "dense-192-3": 0.903812,
+            "dense-192-6": 0.876966,
+            "bridge-192-1": 0.98238,
+            "bridge-192-3": 0.967684,
+            "bridge-192-6": 0.91939,
+            "order-192-3": 0.987308,
+            "dense-384-1": 0.946261,
+            "dense-384-3": 0.890019,
+            "dense-384-6": 0.874728,
+            "bridge-384-1": 0.961313,
+            "bridge-384-3": 0.969236,
+            "bridge-384-6": 0.922425,
+            "order-384-6": 0.991667
+          },
+          "largest_gain": "dag-64-1"
+        },
+        "grouped/interval": {
+          "geomean": 1.256113,
+          "wins": 15,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.967907,
+            "dense-64-3": 0.933186,
+            "dense-64-6": 0.906111,
+            "bridge-64-1": 0.972407,
+            "bridge-64-3": 0.941718,
+            "bridge-64-6": 0.922715,
+            "dag-64-1": 0.951351,
+            "order-64-1": 0.993569,
+            "dense-192-1": 0.97011,
+            "dense-192-3": 0.974363,
+            "dense-192-6": 0.985041,
+            "bridge-192-1": 0.986507,
+            "bridge-192-3": 0.990558,
+            "bridge-192-6": 0.965575,
+            "dag-192-1": 0.980914,
+            "order-192-1": 0.994309,
+            "order-192-6": 0.993548,
+            "dag-384-1": 0.992206,
+            "dag-384-3": 0.986288,
+            "order-384-1": 0.994254,
+            "order-384-3": 0.999493
+          },
+          "largest_gain": "dense-384-6"
+        },
+        "grouped/regular": {
+          "geomean": 1.096252,
+          "wins": 29,
+          "ties": 0,
+          "losses": {
+            "dag-192-3": 0.982213,
+            "dag-192-6": 0.988805,
+            "order-192-1": 0.997738,
+            "order-192-6": 0.993742,
+            "dag-384-3": 0.992961,
+            "dag-384-6": 0.994273,
+            "order-384-6": 0.985617
+          },
+          "largest_gain": "dense-384-6"
+        },
+        "regular/compressed": {
+          "geomean": 1.234822,
+          "wins": 14,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.942398,
+            "dense-64-3": 0.998377,
+            "bridge-64-1": 0.950844,
+            "bridge-64-3": 0.981084,
+            "bridge-64-6": 0.966681,
+            "dag-64-3": 0.934098,
+            "dag-64-6": 0.999722,
+            "order-64-1": 0.980116,
+            "order-64-3": 0.985165,
+            "dense-192-1": 0.964413,
+            "dense-192-3": 0.940859,
+            "dense-192-6": 0.970261,
+            "bridge-192-1": 0.941094,
+            "bridge-192-3": 0.936634,
+            "bridge-192-6": 0.957062,
+            "dag-192-1": 0.983457,
+            "dag-192-3": 0.998134,
+            "dag-192-6": 0.986293,
+            "order-192-1": 0.987487,
+            "dag-384-1": 0.976706,
+            "dag-384-3": 0.993585,
+            "dag-384-6": 0.994735
+          },
+          "largest_gain": "dense-384-3"
+        },
+        "interval/compressed": {
+          "geomean": 1.077671,
+          "wins": 29,
+          "ties": 0,
+          "losses": {
+            "order-64-1": 0.991325,
+            "dag-192-3": 0.980334,
+            "dag-192-6": 0.973923,
+            "order-192-1": 0.990893,
+            "order-192-3": 0.998147,
+            "dense-384-6": 0.994597,
+            "dag-384-6": 0.983979
+          },
+          "largest_gain": "dense-64-6"
+        },
+        "count/compressed": {
+          "geomean": 1.31449,
+          "wins": 31,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.985052,
+            "dense-192-1": 0.999158,
+            "dag-192-1": 0.993144,
+            "dag-192-6": 0.994972,
+            "dag-384-6": 0.993671
+          },
+          "largest_gain": "dense-384-6"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "closed-count": {
+          "ok": 36
+        },
+        "closed-packed": {
+          "ok": 36
+        },
+        "closed-grouped": {
+          "ok": 36
+        },
+        "closed-interval": {
+          "ok": 36
+        },
+        "closed-regular": {
+          "ok": 36
+        },
+        "closed-compressed": {
+          "ok": 36
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 0.991202,
+          "wins": 16,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.997941,
+            "bridge-64-1": 0.879791,
+            "order-64-3": 0.958161,
+            "order-64-6": 0.903012,
+            "bridge-192-1": 0.994416,
+            "dag-192-6": 0.973533,
+            "order-192-1": 0.951271,
+            "order-192-3": 0.984016,
+            "order-192-6": 0.999073,
+            "dense-384-1": 0.907991,
+            "dense-384-3": 0.95222,
+            "dense-384-6": 0.990406,
+            "bridge-384-1": 0.957333,
+            "bridge-384-3": 0.990662,
+            "dag-384-1": 0.981317,
+            "dag-384-3": 0.970415,
+            "dag-384-6": 0.971747,
+            "order-384-1": 0.992102,
+            "order-384-3": 0.982383,
+            "order-384-6": 0.988691
+          },
+          "largest_gain": "dag-64-1"
+        },
+        "count/grouped": {
+          "geomean": 0.968905,
+          "wins": 7,
+          "ties": 0,
+          "losses": {
+            "dense-64-3": 0.989742,
+            "dense-64-6": 0.946968,
+            "bridge-64-1": 0.940171,
+            "bridge-64-3": 0.934503,
+            "order-64-1": 0.960382,
+            "order-64-3": 0.902948,
+            "order-64-6": 0.887993,
+            "dense-192-1": 0.993654,
+            "dense-192-3": 0.96532,
+            "dense-192-6": 0.915105,
+            "bridge-192-1": 0.920973,
+            "bridge-192-6": 0.939292,
+            "dag-192-1": 0.974384,
+            "dag-192-3": 0.996992,
+            "dag-192-6": 0.970164,
+            "order-192-1": 0.984452,
+            "order-192-3": 0.977672,
+            "order-192-6": 0.990343,
+            "dense-384-1": 0.921641,
+            "dense-384-3": 0.928955,
+            "dense-384-6": 0.877138,
+            "bridge-384-1": 0.973384,
+            "bridge-384-3": 0.951297,
+            "bridge-384-6": 0.908668,
+            "dag-384-1": 0.985466,
+            "dag-384-3": 0.947854,
+            "dag-384-6": 0.978572,
+            "order-384-1": 0.992172,
+            "order-384-3": 0.986466
+          },
+          "largest_gain": "dag-64-6"
+        },
+        "grouped/interval": {
+          "geomean": 1.217481,
+          "wins": 18,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.970201,
+            "dense-64-3": 0.942563,
+            "dense-64-6": 0.945829,
+            "bridge-64-1": 0.931241,
+            "bridge-64-6": 0.97685,
+            "dag-64-1": 0.907096,
+            "dag-64-3": 0.983019,
+            "dense-192-1": 0.940324,
+            "dense-192-3": 0.937932,
+            "dense-192-6": 0.93024,
+            "bridge-192-1": 0.964439,
+            "bridge-192-3": 0.966674,
+            "bridge-192-6": 0.975408,
+            "dag-192-3": 0.98658,
+            "order-192-1": 0.998727,
+            "order-384-1": 0.97958,
+            "order-384-3": 0.982457,
+            "order-384-6": 0.977248
+          },
+          "largest_gain": "dense-384-6"
+        },
+        "grouped/regular": {
+          "geomean": 1.099304,
+          "wins": 30,
+          "ties": 0,
+          "losses": {
+            "dag-64-6": 0.988794,
+            "dag-384-3": 0.99446,
+            "dag-384-6": 0.994004,
+            "order-384-1": 0.993443,
+            "order-384-3": 0.959691,
+            "order-384-6": 0.964318
+          },
+          "largest_gain": "dense-192-1"
+        },
+        "regular/compressed": {
+          "geomean": 1.1948,
+          "wins": 16,
+          "ties": 0,
+          "losses": {
+            "dense-64-1": 0.975478,
+            "dense-64-6": 0.984452,
+            "bridge-64-3": 0.957674,
+            "dag-64-1": 0.96229,
+            "dag-64-3": 0.968708,
+            "order-64-1": 0.981972,
+            "order-64-3": 0.960044,
+            "order-64-6": 0.929455,
+            "dense-192-1": 0.955249,
+            "dense-192-3": 0.949091,
+            "dense-192-6": 0.975499,
+            "bridge-192-1": 0.959353,
+            "bridge-192-3": 0.94926,
+            "bridge-192-6": 0.971106,
+            "dag-192-1": 0.963057,
+            "dag-192-3": 0.978924,
+            "dag-192-6": 0.99644,
+            "order-192-1": 0.995245,
+            "dag-384-3": 0.974238,
+            "dag-384-6": 0.981511
+          },
+          "largest_gain": "dense-384-6"
+        },
+        "interval/compressed": {
+          "geomean": 1.078824,
+          "wins": 30,
+          "ties": 0,
+          "losses": {
+            "dag-64-6": 0.982361,
+            "order-64-3": 0.955594,
+            "dag-192-1": 0.989861,
+            "dense-384-3": 0.979706,
+            "dag-384-3": 0.960836,
+            "dag-384-6": 0.969836
+          },
+          "largest_gain": "dense-192-1"
+        },
+        "count/compressed": {
+          "geomean": 1.272607,
+          "wins": 22,
+          "ties": 0,
+          "losses": {
+            "bridge-64-1": 0.943742,
+            "bridge-64-3": 0.999442,
+            "order-64-1": 0.999435,
+            "order-64-3": 0.944882,
+            "order-64-6": 0.904115,
+            "dag-192-1": 0.988947,
+            "dag-192-3": 0.997343,
+            "dag-192-6": 0.995,
+            "order-192-1": 0.983673,
+            "order-192-3": 0.995651,
+            "dag-384-3": 0.918319,
+            "dag-384-6": 0.95472,
+            "order-384-3": 0.975691,
+            "order-384-6": 0.985644
+          },
+          "largest_gain": "dense-384-6"
+        }
+      }
+    },
+    "totals": {
+      "count": {
+        "scc_bytes": 429072,
+        "support_bytes": 12090144,
+        "component_bytes": 0,
+        "support_seeks": 847872,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 1260181913562535808
+      },
+      "packed": {
+        "scc_bytes": 107268,
+        "support_bytes": 12090144,
+        "component_bytes": 0,
+        "support_seeks": 847872,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 1260181913562535808
+      },
+      "grouped": {
+        "scc_bytes": 429072,
+        "support_bytes": 0,
+        "component_bytes": 10068768,
+        "support_seeks": 847872,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 847872,
+        "multiplicity": 1260181913562535808
+      },
+      "interval": {
+        "scc_bytes": 429072,
+        "support_bytes": 0,
+        "component_bytes": 3777312,
+        "support_seeks": 302592,
+        "degree_probes": 3840,
+        "interval_proofs": 1728,
+        "regular_components": 0,
+        "sparse_targets": 294912,
+        "multiplicity": 1260181913562535808
+      },
+      "regular": {
+        "scc_bytes": 429072,
+        "support_bytes": 0,
+        "component_bytes": 0,
+        "support_seeks": 847872,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 27,
+        "sparse_targets": 0,
+        "multiplicity": 1260181913562535808
+      },
+      "compressed": {
+        "scc_bytes": 429072,
+        "support_bytes": 0,
+        "component_bytes": 0,
+        "support_seeks": 302592,
+        "degree_probes": 3840,
+        "interval_proofs": 1728,
+        "regular_components": 27,
+        "sparse_targets": 0,
+        "multiplicity": 1260181913562535808
+      }
+    }
+  },
+  "sparse": {
+    "ids": {
+      "diagnostic": {
+        "closed-count": {
+          "ok": 12
+        },
+        "closed-packed": {
+          "ok": 12
+        },
+        "closed-grouped": {
+          "ok": 12
+        },
+        "closed-interval": {
+          "ok": 12
+        },
+        "closed-regular": {
+          "ok": 12
+        },
+        "closed-compressed": {
+          "ok": 12
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 1.020321,
+          "wins": 8,
+          "ties": 0,
+          "losses": {
+            "hub-65535-2": 0.990826,
+            "hub-65535-4": 0.999893,
+            "loops-65536-2": 0.991727,
+            "loops-65536-4": 0.989555
+          },
+          "largest_gain": "ring-65536-2"
+        },
+        "count/grouped": {
+          "geomean": 1.282609,
+          "wins": 12,
+          "ties": 0,
+          "losses": {},
+          "largest_gain": "loops-65536-4"
+        },
+        "grouped/interval": {
+          "geomean": 0.98046,
+          "wins": 8,
+          "ties": 0,
+          "losses": {
+            "hub-65535-2": 0.873641,
+            "hub-65535-4": 0.883386,
+            "hub-65536-2": 0.952693,
+            "hub-65536-4": 0.963254
+          },
+          "largest_gain": "ring-65535-4"
+        },
+        "grouped/regular": {
+          "geomean": 1.000557,
+          "wins": 8,
+          "ties": 0,
+          "losses": {
+            "hub-65535-2": 0.931196,
+            "hub-65535-4": 0.936985,
+            "hub-65536-2": 0.940803,
+            "hub-65536-4": 0.939197
+          },
+          "largest_gain": "ring-65535-4"
+        },
+        "regular/compressed": {
+          "geomean": 0.978123,
+          "wins": 5,
+          "ties": 0,
+          "losses": {
+            "ring-65535-2": 0.983839,
+            "ring-65535-4": 0.981639,
+            "loops-65535-2": 0.993919,
+            "hub-65535-2": 0.884545,
+            "hub-65535-4": 0.888634,
+            "ring-65536-2": 0.989924,
+            "ring-65536-4": 0.97285
+          },
+          "largest_gain": "hub-65536-4"
+        },
+        "interval/compressed": {
+          "geomean": 0.998171,
+          "wins": 7,
+          "ties": 0,
+          "losses": {
+            "loops-65535-4": 0.996864,
+            "hub-65535-2": 0.942818,
+            "hub-65535-4": 0.942551,
+            "hub-65536-2": 0.9997,
+            "hub-65536-4": 0.996162
+          },
+          "largest_gain": "ring-65535-4"
+        },
+        "count/compressed": {
+          "geomean": 1.255248,
+          "wins": 10,
+          "ties": 0,
+          "losses": {
+            "hub-65535-2": 0.980885,
+            "hub-65535-4": 0.990789
+          },
+          "largest_gain": "ring-65536-2"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "closed-count": {
+          "ok": 12
+        },
+        "closed-packed": {
+          "ok": 12
+        },
+        "closed-grouped": {
+          "ok": 12
+        },
+        "closed-interval": {
+          "ok": 12
+        },
+        "closed-regular": {
+          "ok": 12
+        },
+        "closed-compressed": {
+          "ok": 12
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 0.997252,
+          "wins": 5,
+          "ties": 0,
+          "losses": {
+            "loops-65535-2": 0.996961,
+            "hub-65535-4": 0.988108,
+            "ring-65536-2": 0.979092,
+            "loops-65536-2": 0.995903,
+            "loops-65536-4": 0.983516,
+            "hub-65536-2": 0.997979,
+            "hub-65536-4": 0.979834
+          },
+          "largest_gain": "ring-65536-4"
+        },
+        "count/grouped": {
+          "geomean": 1.260763,
+          "wins": 12,
+          "ties": 0,
+          "losses": {},
+          "largest_gain": "ring-65536-4"
+        },
+        "grouped/interval": {
+          "geomean": 0.974129,
+          "wins": 6,
+          "ties": 0,
+          "losses": {
+            "ring-65535-4": 0.997311,
+            "loops-65535-4": 0.982284,
+            "hub-65535-2": 0.872038,
+            "hub-65535-4": 0.884956,
+            "hub-65536-2": 0.938271,
+            "hub-65536-4": 0.95342
+          },
+          "largest_gain": "ring-65536-2"
+        },
+        "grouped/regular": {
+          "geomean": 0.988545,
+          "wins": 5,
+          "ties": 0,
+          "losses": {
+            "loops-65535-4": 0.983018,
+            "hub-65535-2": 0.925927,
+            "hub-65535-4": 0.931866,
+            "loops-65536-2": 0.998145,
+            "loops-65536-4": 0.994973,
+            "hub-65536-2": 0.920455,
+            "hub-65536-4": 0.923417
+          },
+          "largest_gain": "ring-65536-4"
+        },
+        "regular/compressed": {
+          "geomean": 0.98148,
+          "wins": 6,
+          "ties": 0,
+          "losses": {
+            "ring-65535-2": 0.983647,
+            "hub-65535-2": 0.883869,
+            "hub-65535-4": 0.894753,
+            "ring-65536-2": 0.979135,
+            "loops-65536-2": 0.993258,
+            "loops-65536-4": 0.99936
+          },
+          "largest_gain": "hub-65536-4"
+        },
+        "interval/compressed": {
+          "geomean": 0.996005,
+          "wins": 6,
+          "ties": 0,
+          "losses": {
+            "hub-65535-2": 0.938489,
+            "hub-65535-4": 0.942182,
+            "loops-65536-2": 0.985082,
+            "loops-65536-4": 0.991741,
+            "hub-65536-2": 0.995122,
+            "hub-65536-4": 0.99735
+          },
+          "largest_gain": "ring-65536-4"
+        },
+        "count/compressed": {
+          "geomean": 1.22324,
+          "wins": 10,
+          "ties": 0,
+          "losses": {
+            "hub-65535-2": 0.986037,
+            "hub-65535-4": 0.993196
+          },
+          "largest_gain": "ring-65536-4"
+        }
+      }
+    },
+    "totals": {
+      "count": {
+        "scc_bytes": 44039856,
+        "support_bytes": 20971568,
+        "component_bytes": 0,
+        "support_seeks": 1310694,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 562928479436794
+      },
+      "packed": {
+        "scc_bytes": 16514988,
+        "support_bytes": 20971568,
+        "component_bytes": 0,
+        "support_seeks": 1310694,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 562928479436794
+      },
+      "grouped": {
+        "scc_bytes": 44039856,
+        "support_bytes": 0,
+        "component_bytes": 27262944,
+        "support_seeks": 1310694,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 786418,
+        "multiplicity": 562928479436794
+      },
+      "interval": {
+        "scc_bytes": 44039856,
+        "support_bytes": 0,
+        "component_bytes": 22020064,
+        "support_seeks": 655356,
+        "degree_probes": 524284,
+        "interval_proofs": 524282,
+        "regular_components": 0,
+        "sparse_targets": 131068,
+        "multiplicity": 562928479436794
+      },
+      "regular": {
+        "scc_bytes": 44039856,
+        "support_bytes": 0,
+        "component_bytes": 14680048,
+        "support_seeks": 1572840,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 4,
+        "sparse_targets": 524276,
+        "multiplicity": 562928479436794
+      },
+      "compressed": {
+        "scc_bytes": 44039856,
+        "support_bytes": 0,
+        "component_bytes": 11534320,
+        "support_seeks": 786436,
+        "degree_probes": 524292,
+        "interval_proofs": 524288,
+        "regular_components": 4,
+        "sparse_targets": 131068,
+        "multiplicity": 562928479436794
+      }
+    }
+  },
+  "pressure": {
+    "ids": {
+      "diagnostic": {
+        "main": {
+          "memory_limit": 16
+        },
+        "disabled": {
+          "memory_limit": 16
+        },
+        "closed-components": {
+          "memory_limit": 8,
+          "ok": 8
+        },
+        "closed-count": {
+          "ok": 16
+        },
+        "closed-packed": {
+          "ok": 16
+        },
+        "closed-grouped": {
+          "ok": 16
+        },
+        "closed-interval": {
+          "ok": 16
+        },
+        "closed-regular": {
+          "ok": 16
+        },
+        "closed-compressed": {
+          "ok": 16
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 0.989492,
+          "wins": 7,
+          "ties": 0,
+          "losses": {
+            "dense-128-2": 0.862857,
+            "bridge-128-2": 0.994522,
+            "order-128-2": 0.990999,
+            "order-128-6": 0.949559,
+            "dag-128-6": 0.948436,
+            "dense-256-2": 0.987602,
+            "bridge-256-6": 0.9382,
+            "order-256-2": 0.979563,
+            "dag-256-2": 0.986347
+          },
+          "largest_gain": "bridge-128-6"
+        },
+        "count/grouped": {
+          "geomean": 0.960879,
+          "wins": 4,
+          "ties": 0,
+          "losses": {
+            "dense-128-2": 0.977757,
+            "dense-128-6": 0.906329,
+            "bridge-128-2": 0.928183,
+            "bridge-128-6": 0.806463,
+            "dag-128-6": 0.96531,
+            "dense-256-2": 0.972502,
+            "dense-256-6": 0.909451,
+            "bridge-256-6": 0.849849,
+            "order-256-2": 0.998034,
+            "order-256-6": 0.96263,
+            "dag-256-2": 0.965121,
+            "dag-256-6": 0.967551
+          },
+          "largest_gain": "order-128-2"
+        },
+        "grouped/interval": {
+          "geomean": 1.234145,
+          "wins": 8,
+          "ties": 0,
+          "losses": {
+            "dense-128-2": 0.950496,
+            "dense-128-6": 0.910116,
+            "bridge-128-2": 0.939024,
+            "order-128-2": 0.860254,
+            "order-128-6": 0.954093,
+            "dag-128-2": 0.978659,
+            "dag-128-6": 0.965958,
+            "order-256-2": 0.99651
+          },
+          "largest_gain": "dense-256-6"
+        },
+        "grouped/regular": {
+          "geomean": 1.135113,
+          "wins": 13,
+          "ties": 0,
+          "losses": {
+            "order-128-6": 0.975757,
+            "dag-128-6": 0.989196,
+            "dag-256-2": 0.932755
+          },
+          "largest_gain": "bridge-128-6"
+        },
+        "regular/compressed": {
+          "geomean": 1.207673,
+          "wins": 8,
+          "ties": 0,
+          "losses": {
+            "bridge-128-2": 0.970621,
+            "bridge-128-6": 0.973696,
+            "order-128-6": 0.921083,
+            "dag-128-2": 0.969969,
+            "dag-128-6": 0.991225,
+            "order-256-2": 0.98421,
+            "order-256-6": 0.980777,
+            "dag-256-6": 0.973837
+          },
+          "largest_gain": "dense-256-6"
+        },
+        "interval/compressed": {
+          "geomean": 1.110765,
+          "wins": 12,
+          "ties": 0,
+          "losses": {
+            "order-128-6": 0.941998,
+            "dense-256-2": 0.810907,
+            "order-256-6": 0.990732,
+            "dag-256-2": 0.933942
+          },
+          "largest_gain": "dense-128-6"
+        },
+        "count/compressed": {
+          "geomean": 1.317216,
+          "wins": 12,
+          "ties": 0,
+          "losses": {
+            "order-128-6": 0.911774,
+            "dag-128-6": 0.946501,
+            "order-256-6": 0.995813,
+            "dag-256-2": 0.905498
+          },
+          "largest_gain": "dense-256-6"
+        }
+      }
+    },
+    "http": {
+      "diagnostic": {
+        "main": {
+          "memory_limit": 16
+        },
+        "disabled": {
+          "memory_limit": 16
+        },
+        "closed-components": {
+          "memory_limit": 8,
+          "ok": 8
+        },
+        "closed-count": {
+          "ok": 16
+        },
+        "closed-packed": {
+          "ok": 16
+        },
+        "closed-grouped": {
+          "ok": 16
+        },
+        "closed-interval": {
+          "ok": 16
+        },
+        "closed-regular": {
+          "ok": 16
+        },
+        "closed-compressed": {
+          "ok": 16
+        }
+      },
+      "timed": {
+        "count/packed": {
+          "geomean": 1.021641,
+          "wins": 11,
+          "ties": 0,
+          "losses": {
+            "bridge-128-2": 0.988667,
+            "bridge-128-6": 0.965613,
+            "dag-128-2": 0.957031,
+            "dense-256-6": 0.974234,
+            "order-256-2": 0.970815
+          },
+          "largest_gain": "dense-128-6"
+        },
+        "count/grouped": {
+          "geomean": 0.98253,
+          "wins": 9,
+          "ties": 0,
+          "losses": {
+            "dense-128-6": 0.788689,
+            "bridge-128-2": 0.973171,
+            "order-128-6": 0.720242,
+            "dag-128-2": 0.994682,
+            "dense-256-2": 0.94947,
+            "dense-256-6": 0.867312,
+            "bridge-256-6": 0.996147
+          },
+          "largest_gain": "bridge-128-6"
+        },
+        "grouped/interval": {
+          "geomean": 1.223568,
+          "wins": 9,
+          "ties": 0,
+          "losses": {
+            "dense-128-2": 0.921539,
+            "bridge-128-6": 0.821393,
+            "order-128-2": 0.975654,
+            "dag-128-2": 0.959002,
+            "dag-128-6": 0.995295,
+            "order-256-2": 0.929742,
+            "dag-256-2": 0.974732
+          },
+          "largest_gain": "dense-256-6"
+        },
+        "grouped/regular": {
+          "geomean": 1.128095,
+          "wins": 12,
+          "ties": 0,
+          "losses": {
+            "order-128-2": 0.978773,
+            "dag-128-2": 0.693668,
+            "order-256-2": 0.977266,
+            "dag-256-2": 0.924807
+          },
+          "largest_gain": "dense-128-6"
+        },
+        "regular/compressed": {
+          "geomean": 1.184462,
+          "wins": 10,
+          "ties": 0,
+          "losses": {
+            "dense-128-2": 0.984785,
+            "dense-128-6": 0.942978,
+            "bridge-128-2": 0.981875,
+            "bridge-128-6": 0.952528,
+            "order-128-6": 0.975527,
+            "dag-256-6": 0.991889
+          },
+          "largest_gain": "dense-256-6"
+        },
+        "interval/compressed": {
+          "geomean": 1.092041,
+          "wins": 13,
+          "ties": 0,
+          "losses": {
+            "dag-128-2": 0.776251,
+            "dense-256-2": 0.963977,
+            "dag-256-2": 0.955854
+          },
+          "largest_gain": "dense-128-6"
+        },
+        "count/compressed": {
+          "geomean": 1.312843,
+          "wins": 14,
+          "ties": 0,
+          "losses": {
+            "dag-128-2": 0.740468,
+            "dag-256-2": 0.95964
+          },
+          "largest_gain": "dense-256-6"
+        }
+      }
+    },
+    "totals": {
+      "count": {
+        "scc_bytes": 171584,
+        "support_bytes": 2015360,
+        "component_bytes": 0,
+        "support_seeks": 245760,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 73755240014807808
+      },
+      "packed": {
+        "scc_bytes": 42896,
+        "support_bytes": 2015360,
+        "component_bytes": 0,
+        "support_seeks": 245760,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 0,
+        "multiplicity": 73755240014807808
+      },
+      "grouped": {
+        "scc_bytes": 171584,
+        "support_bytes": 0,
+        "component_bytes": 1684608,
+        "support_seeks": 245760,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 0,
+        "sparse_targets": 245760,
+        "multiplicity": 73755240014807808
+      },
+      "interval": {
+        "scc_bytes": 171584,
+        "support_bytes": 0,
+        "component_bytes": 636032,
+        "support_seeks": 84992,
+        "degree_probes": 1536,
+        "interval_proofs": 768,
+        "regular_components": 0,
+        "sparse_targets": 81920,
+        "multiplicity": 73755240014807808
+      },
+      "regular": {
+        "scc_bytes": 171584,
+        "support_bytes": 0,
+        "component_bytes": 0,
+        "support_seeks": 245760,
+        "degree_probes": 0,
+        "interval_proofs": 0,
+        "regular_components": 12,
+        "sparse_targets": 0,
+        "multiplicity": 73755240014807808
+      },
+      "compressed": {
+        "scc_bytes": 171584,
+        "support_bytes": 0,
+        "component_bytes": 0,
+        "support_seeks": 84992,
+        "degree_probes": 1536,
+        "interval_proofs": 768,
+        "regular_components": 12,
+        "sparse_targets": 0,
+        "multiplicity": 73755240014807808
+      }
+    }
+  }
+}
