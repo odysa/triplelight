@@ -158,3 +158,100 @@ its intended logical consistency check. The compatibility test now checks
 the exact version requested. The corruption test first materializes the
 same POS contents independently, leaving the original logical rejection
 assertion intact. The projection tests separately exercise stale donors.
+
+## Pricing complete and partial donors
+
+Commit `00898dcb` adds two optional policies. The [format guide](../../bench/vldb/adaptive_frames.md)
+gives their cost, proof, limitations and replay commands. The
+[raw per-frame choices](price-sample.csv.gz) and
+[aggregate counts](price-summary.csv) cover 1,024 POS frames selected with
+the same seed and strata as the interval census above. For each codec
+the replay re-encoded the unique endpoint frames and verified all 12
+policy/rate combinations against the actual POS rows. The compressed CSV
+contains 73,728 such choices and 6,144 local controls. File offsets in the
+temporary OSP sample differ from the original file, but the source frame
+lengths and checksums used for each alternative are exact. Eligibility
+uses the original interval boundaries. This experiment samples an existing
+billion-triple store. It does not rebuild that store in alternate formats.
+
+At one expected decoded-cache miss per POS frame, `budget` chooses between
+local and complete references. `balance` also admits a single borrowed
+endpoint. Each table cell gives **stored POS bytes / requested POS + OSP
+bytes** across the selected frames, excluding the unchanged directory.
+The rightmost column counts partial donors selected from spans too wide
+for a complete reference.
+
+| Source | Codec | Local | Budget | Balance | Partial donors | Of which wide |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| LUBM-100 | V5 | 572,288 / 572,288 | 487,955 / 628,614 | 318,122 / 676,990 | 669 | 139 |
+| BSBM | V5 | 599,200 / 599,200 | 481,871 / 684,351 | 356,093 / 679,294 | 583 | 14 |
+| WDBench | V5 | 955,776 / 955,776 | 777,392 / 1,087,497 | 569,136 / 1,103,202 | 547 | 17 |
+| LUBM-100 | Adaptive | 319,490 / 319,490 | 312,227 / 324,355 | 235,492 / 364,450 | 279 | 63 |
+| BSBM | Adaptive | 384,099 / 384,099 | 379,821 / 387,469 | 268,154 / 442,137 | 387 | 8 |
+| WDBench | Adaptive | 773,182 / 773,182 | 737,946 / 804,414 | 466,739 / 902,313 | 553 | 13 |
+
+On BSBM V5 the partial policy improves both dimensions relative to the
+complete-reference control. On the other five combinations the extra
+storage reduction costs more requested bytes. Every selected frame obeyed
+the expected monotonicity in price, and every `balance` choice matched or
+improved the objective of `budget` at the same price.
+
+On WDBench the adaptive local POS payload is 773,182 bytes. Taking every
+complete reference stores 289,789 bytes and requests 1,338,343 bytes. A
+rate of 250 in the partial policy improves both of these totals. A higher
+price makes the trade-off milder. The table reports the whole sweep, using
+the adaptive local payload as denominator.
+
+| Reads per 1,000 | Stored bytes | Requested bytes | Space reduction | Extra requested bytes |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 245,593 | 1,535,261 | 68.24% | 98.56% |
+| 250 | 280,454 | 1,237,631 | 63.73% | 60.07% |
+| 500 | 337,369 | 1,078,628 | 56.37% | 39.51% |
+| 1,000 | 466,739 | 902,313 | 39.63% | 16.70% |
+| 2,000 | 572,071 | 825,313 | 26.01% | 6.74% |
+| 6,000 | 716,735 | 779,115 | 7.30% | 0.77% |
+
+### Complete pilot builds and actual read counters
+
+The [91 build receipts](balanced-builds.jsonl) repeat the five preceding
+inputs and add two adversarial ones. To regenerate the extra inputs, run
+this Python fragment in a scratch directory.
+
+```python
+for name in ["offset", "wide"]:
+    with open(name + ".nt", "w") as stream:
+        for i in range(65537):
+            j = i % 768
+            selected = i > 0 if name == "offset" else (1 <= j <= 255 and j != 128 or 512 <= j <= 513)
+            p = 1 if selected else 2
+            stream.write(f"<urn:s{(i * 1009) % 65537:05d}> <urn:p{p}> <urn:o{i:05d}> .\n")
+```
+
+Use the same build flags, monitoring interval and verification procedure
+as above, with `layout_trials.py` at `7aa175b3`. The `share`, `adaptive` and
+`reads_per_k` fields give the environment values for every build. An
+absent rate means the policy ignores it. Each input runs in the order
+recorded, followed by one invocation of the POS probe over all 13 stores.
+All native verifications passed. The independent Python reader checked
+all four permutations, 23,855,468 ordered row comparisons and dictionary
+equality against matching V5 controls. All [182 scan digests](balanced-reads.csv)
+agreed within input. Every first-pass request count in bytes matched the
+predicted totals from the POS descriptors and trailer lengths. Every
+second pass fit in the decoded cache and requested no payload bytes.
+
+| Input and codec | Policy | POS payload B | Requested B | Complete store B | First scan µs |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Wide, V5 | Local | 211,995 | 211,995 | 1,487,824 | 596 |
+| Wide, V5 | Budget 1,000 | 78,035 | 229,080 | 1,353,864 | 762 |
+| Wide, V5 | Balance 1,000 | 11,228 | 162,273 | 1,287,057 | 808 |
+| Offset, adaptive | Local | 106,635 | 106,635 | 1,260,739 | 530 |
+| Offset, adaptive | Budget 1,000 | 106,249 | 106,683 | 1,260,353 | 566 |
+| Offset, adaptive | Balance 1,000 | 11,269 | 117,635 | 1,165,373 | 804 |
+
+The wide V5 case improves both space and request bytes but **still took
+longer** in this single first scan. The extra donor reads, CRCs, decoding
+and recombination are outside the byte objective. On the sparse grid the
+zero-price adaptive policy buys just 2,406 bytes of POS savings while
+raising requests from 147,267 to 290,653 bytes. At rate 250 and above it
+chooses entirely inline frames. These examples justify exposing the rate
+as an explicit experimental control. They do not justify a default change.

@@ -1,0 +1,160 @@
+//! Replay a deterministic sample of existing POS blocks against freshly
+//! encoded OSP endpoints. Keep the original ranks for eligibility, even
+//! if compacting the sample makes distant frames physically adjacent.
+use super::{
+    BLOCK_ROWS, DiskIndex, Format, IndexVersion, Policy, balance, shared, write_index_format,
+};
+use crate::model::TermId;
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeSet, env, fs, fs::File, path::PathBuf};
+
+type Key = [TermId; 3];
+
+fn sample(pos: &DiskIndex<3>, osp: &DiskIndex<3>) -> Vec<(u64, Vec<Key>, u64, u64)> {
+    let locate = |[p, o, s]: Key| {
+        let range = osp.range(&[o, s, p]).unwrap();
+        assert_eq!(range.end - range.start, 1);
+        range.start
+    };
+    let blocks = pos.block_count() as u64;
+    let n = blocks.min(1024);
+    // Exactly the same disjoint windows as verify_frames.py with seed 44.
+    (0..n)
+        .map(|i| {
+            let start = blocks * i / n;
+            let width = blocks * (i + 1) / n - start;
+            let draw = Sha256::digest(format!("44/{i}"));
+            let id = start + u64::from_le_bytes(draw[..8].try_into().unwrap()) % width;
+            let rows = pos.read_block(id).unwrap();
+            let first = locate(rows[0]);
+            let last = locate(*rows.last().unwrap());
+            (id, rows, first, last)
+        })
+        .collect()
+}
+
+fn full_reference(
+    donor: &DiskIndex<3>,
+    rows: &[Key],
+    first: u64,
+    last: u64,
+    wide: bool,
+) -> Option<Vec<u8>> {
+    if wide {
+        return None;
+    }
+    let span = (last - first + 1) as usize;
+    if rows[0][0] == rows.last().unwrap()[0] {
+        assert!(span >= rows.len());
+        if span > rows.len() {
+            return Some(donor.filtered_reference(first, span).to_vec());
+        }
+    } else if span != rows.len()
+        || rows
+            .iter()
+            .enumerate()
+            .any(|(i, &[p, o, s])| donor.get(first + i as u64).unwrap() != [o, s, p])
+    {
+        return None;
+    }
+    Some(donor.reference(first, span).to_vec())
+}
+
+fn endpoint_hits(donor: &DiskIndex<3>, first: u64, last: u64, predicate: TermId) -> balance::Edges {
+    let mut edges = balance::Edges::default();
+    for id in [first / BLOCK_ROWS, last / BLOCK_ROWS] {
+        let source = donor.read_block(id).unwrap();
+        for (i, row) in source.iter().enumerate() {
+            let rank = id * BLOCK_ROWS + i as u64;
+            if (first..=last).contains(&rank) && row[2] == predicate {
+                edges.observe(first, rank);
+            }
+        }
+    }
+    edges
+}
+
+#[test]
+#[ignore]
+fn projected_pos_prices() {
+    let dir = PathBuf::from(env::var_os("TL_FRAME_DIR").expect("set TL_FRAME_DIR"));
+    let pos = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+    let osp = DiskIndex::<3>::open(dir.join("osp")).unwrap();
+    assert_eq!(pos.len(), osp.len());
+    assert!(!pos.is_empty());
+    let selected = sample(&pos, &osp);
+    let ids: Vec<_> = selected
+        .iter()
+        .flat_map(|(_, _, a, b)| [a / BLOCK_ROWS, b / BLOCK_ROWS])
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let compact = |rank: u64| {
+        let id = ids.binary_search(&(rank / BLOCK_ROWS)).unwrap();
+        id as u64 * BLOCK_ROWS + rank % BLOCK_ROWS
+    };
+    let count = (ids.len() as u64 - 1) * BLOCK_ROWS
+        + (osp.len() - ids.last().unwrap() * BLOCK_ROWS).min(BLOCK_ROWS);
+    let path = env::temp_dir().join(format!("tl-osp-sample-{}", std::process::id()));
+    eprintln!("codec,block,rows,span,policy,reads_per_k,kind,stored,source");
+    for (name, version, codec) in [
+        ("v5", IndexVersion::V5, Format::Rotated),
+        ("all", IndexVersion::V6(Policy::All), Format::Adaptive),
+    ] {
+        let rows = ids
+            .iter()
+            .flat_map(|&id| osp.read_block(id).unwrap().into_iter().map(Ok));
+        write_index_format(File::create_new(&path).unwrap(), count, rows, version).unwrap();
+        let donor = DiskIndex::<3>::open(&path).unwrap();
+        let file = File::open(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        for &(id, ref rows, a, b) in &selected {
+            let n = rows.len();
+            let wide = a > b || b / BLOCK_ROWS > a / BLOCK_ROWS + 1;
+            let (first, last) = (compact(a), compact(b));
+            let whole = full_reference(&donor, rows, first, last, wide);
+            let edges = (rows[0][0] == rows[n - 1][0] && first / BLOCK_ROWS != last / BLOCK_ROWS)
+                .then(|| endpoint_hits(&donor, first, last, rows[0][0]));
+            let scope = match whole.as_ref().map(Vec::len) {
+                Some(shared::REFERENCE) => "contiguous",
+                Some(shared::FILTER_REFERENCE) => "interrupted",
+                _ if edges.is_some() => "wide",
+                _ => "mixed",
+            };
+            let local = version.encode(rows).unwrap().len();
+            eprintln!("{name},{id},{n},{scope},local,0,inline,{local},0");
+            let mut decoded = Vec::<Key>::new();
+            for policy in ["budget", "balance"] {
+                let mut prev = (0, usize::MAX);
+                for rate in [0, 250, 500, 1000, 2000, 6000] {
+                    let donors = edges
+                        .as_ref()
+                        .filter(|_| policy == "balance")
+                        .and_then(|e| e.donors(&donor, first, last));
+                    let data =
+                        balance::choose(rate, rows, version, whole.as_deref(), donors).unwrap();
+                    let nbytes =
+                        |at| u16::from_le_bytes(data[at..at + 2].try_into().unwrap()) as usize;
+                    let stored = data.len();
+                    let (kind, source) = if stored < 27 {
+                        shared::project(&file, &data, n, codec, &mut decoded).unwrap();
+                        ("whole", nbytes(10) + nbytes(16))
+                    } else if balance::has_donor(&data) {
+                        balance::project(&file, &data, n, codec, &mut decoded).unwrap();
+                        (
+                            if data[24] == 254 { "prefix" } else { "suffix" },
+                            nbytes(stored - 7),
+                        )
+                    } else {
+                        codec.decode_into(&data, n, &mut decoded).unwrap();
+                        ("inline", 0)
+                    };
+                    assert_eq!(&decoded, rows);
+                    assert!(stored <= local && prev.0 <= stored && prev.1 >= stored + source);
+                    prev = (stored, stored + source);
+                    eprintln!("{name},{id},{n},{scope},{policy},{rate},{kind},{stored},{source}");
+                }
+            }
+        }
+    }
+}

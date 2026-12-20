@@ -192,3 +192,149 @@ The second may still miss if the working set exceeds that cache. Neither
 pass flushes the operating system page cache. Hashing and index opening
 are excluded from scan time. This is an embedded storage probe. Measure
 SPARQL latency and HTTP throughput separately.
+
+## Pricing a POS projection
+
+The `filter` policy minimizes POS payload bytes among complete references
+and materialized frames. For a query workload, a second consideration is
+the extra data requested on each decoded POS cache miss. Two more external
+builder modes expose the trade-off without changing the query API.
+
+* `TL_SHARED_POS=budget` compares the full reference with a local frame.
+* `TL_SHARED_POS=balance` adds up to two choices, each borrowing part of
+  a block from a single OSP frame and storing the rest locally.
+
+Both read `TL_POS_READS_PER_K` as an unsigned 32-bit integer from 0 to
+4,294,967,295. The default 1,000 assigns one uncached POS access per frame
+over the chosen horizon. Zero prices storage alone. Other modes ignore the
+setting. An invalid rate in these two modes fails the build. The rate is
+a writer input. Reopening a store requires no matching environment setting.
+
+### Candidates and correctness
+
+For a homogeneous predicate spanning more than one OSP frame, scatter
+counts how many rows come from the first and last contributing frames.
+This needs two u16 counters and a u32 source block number per unfinished
+POS frame. Of the two possible partial representations, one borrows the
+prefix from the first frame and stores the suffix. The other stores the
+prefix and borrows the suffix from the last frame. There may be arbitrarily
+many intervening frames. A mixed-predicate block never uses a partial
+reference. The existing rule for a complete contiguous reference still
+applies to mixed blocks.
+
+Before pricing, the selection considers only whether a complete
+reference is representable.
+
+```mermaid
+flowchart LR
+  S[Stable OSP scatter] --> D{Complete interval?}
+  D -->|yes| R[Reference]
+  D -->|no| L[Local POS frame]
+```
+
+With pricing, the inline fragment and referenced endpoint reconstruct a
+single POS frame under the original logical directory key.
+
+```mermaid
+flowchart LR
+  S[Stable OSP scatter] --> E[Endpoint counts]
+  E --> P[Prefix donor and inline suffix]
+  E --> T[Inline prefix and suffix donor]
+  S --> W[Complete reference if eligible]
+  S --> L[Local POS frame]
+  P --> M[Minimum priced bytes]
+  T --> M
+  W --> M
+  L --> M
+  M --> C[POS payload CRC and logical directory]
+```
+
+The `budget` writer uses the existing filtered versions. The `balance`
+writer uses `RDFPOS05` for V5 and `RDFPOS06` for adaptive sources. The
+reader opens the sibling OSP for these two headers even if the chosen
+payloads are entirely local. Partial frames encode the nonempty inline
+fragment normally and replace its first lane width, necessarily zero for a
+constant predicate, with 254 for a borrowed prefix or 255 for a borrowed
+suffix. Both markers are invalid ordinary first-lane encodings. The final
+17 bytes have the following little-endian layout.
+
+| Offset in trailer | Type | Meaning |
+| ---: | --- | --- |
+| 0 | u64 | OSP source byte offset |
+| 8 | u8 | First borrowed ordinal for a prefix or last for a suffix |
+| 9 | u8 | Donor row count minus one |
+| 10 | u16 | Donor payload length |
+| 12 | u32 | Donor CRC-32C |
+| 16 | u8 | Borrowed row count, at least one and less than the POS frame count |
+
+The reader restores the constant lane width, decodes the inline fragment
+and takes its predicate. After checking the complete donor CRC it selects
+that predicate from the cut through the end of a prefix donor, or from the
+start through the cut of a suffix donor. The cut itself must match the
+predicate. A prefix donor must be a full source frame. For each fixed
+predicate, POS and OSP impose the same order on object-subject pairs.
+Thus every matching row from the cut to the interior boundary belongs to
+this POS block, since its opposite endpoint is in a different physical
+frame. Concatenating in the indicated order restores every row exactly
+once. The decoder checks the count, nonzero IDs, strict order and final key.
+
+### Scope of the optimum
+
+Let `s` be the POS bytes of one candidate, including any descriptor or
+trailer, `d` its requested OSP bytes per cache miss, and `r` the read rate.
+The integer objective in units of one thousandth of a byte is
+
+```text
+C = 1000 s + r (s + d)
+```
+
+The writer compares exact encoded lengths. It can omit an alternative
+when its minimum possible cost, using the required frame header and
+trailer, cannot win. Ties favor fewer donor bytes and then the first
+candidate in the order local, whole, prefix, suffix. The OSP source and
+all directory sizes are fixed, so each choice affects just one summand.
+Summing independent minima gives the exact optimum over this candidate
+set. This argument also holds for a distinct rate per frame, though the
+current experiment supplies a single rate for the entire POS index.
+
+For local size `L`, every selected frame satisfies
+`(1000 + r) s + r d ≤ (1000 + r) L`. Hence `s ≤ L`. For positive rates,
+requested bytes per miss also satisfy `s + d ≤ L + (1000/r)(L − s)`.
+To see monotonicity, compare the optima for `r₁ < r₂` at both prices.
+Adding the two optimality inequalities cancels the storage terms and
+gives `(r₂ − r₁)((s₂ + d₂) − (s₁ + d₁)) ≤ 0`. Thus requested bytes cannot
+rise as the rate increases, and stored bytes cannot fall. The tests check
+both properties on the actual encoded payloads.
+
+The model prices bytes requested by the existing POS reader. It ignores
+the per-read cost of seeking, CPU work for decoding, checksums and
+filtering, hot predicates, page granularity, prefetch, shared page-cache
+hits and any future reuse of decoded donors across requests. A uniform
+rate does not predict query latency. The search excludes arbitrary
+subsequences, interior donors, multiple donors for a partial reference,
+joint cache placement and alternative block boundaries. These omissions
+matter when a workload is skewed or scan-intensive.
+
+### Reproduction
+
+```sh
+for policy in budget balance; do
+  TL_ADAPTIVE=all TL_SHARED_POS="$policy" TL_POS_READS_PER_K=1000 \
+    "$TL" build-disk "$INPUT" "$WORK/$policy" --build-external --orders=4
+  "$TL" verify "$WORK/$policy"
+  python3 bench/vldb/verify_frames.py "$WORK/v5" "$WORK/$policy"
+done
+TRIPLELIGHT_TRACE_BLOCK_CACHE=1 cargo run --release --locked --example pos_projection_probe -- \
+  "$WORK/v5" "$WORK/budget" "$WORK/balance"
+TL_FRAME_DIR="$WORK/v5" cargo test --locked --release -p triplelight-storage --lib \
+  projected_pos_prices -- --ignored --nocapture
+```
+
+The ignored test uses the same logical frames as `pos_intervals.py` with
+its default seed 44 and 1,024 strata. It locates each endpoint in the
+original OSP index and re-encodes the unique contributing endpoint frames
+into a small temporary OSP file for each codec. Remapping their offsets
+never changes eligibility, since the original span determines whether
+a complete reference is possible. It checks all decoded choices against
+the actual POS rows. Its CSV rows report payload sizes, excluding the
+unchanged directory. There is no timing inference from the sampled file.

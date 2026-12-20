@@ -20,6 +20,8 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 mod reader;
 #[cfg(test)]
 mod adaptive_bench;
+#[cfg(test)]
+mod price_bench;
 
 const MAGIC_V2: &[u8; 8] = b"RDFIDX02";
 const MAGIC_V3: &[u8; 8] = b"RDFIDX03";
