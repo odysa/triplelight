@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Handwritten aggregate stress queries over unmodified UBA and WatDiv output."""
 import argparse
+from collections import Counter
+from itertools import cycle
 import json
 import os
 from pathlib import Path
@@ -17,6 +19,23 @@ from reference import PHASES, oracle
 # cache event parser as the controlled admission experiment.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "admission"))
 from run import canonical, compare, replay, sha256
+
+
+PRIME = 16
+MIX = 84
+
+
+def interleave(queries, ratio):
+    """Fill the cache with the first pair, then keep testing both pairs."""
+    names = list(dict.fromkeys(q["phase"] for q in queries))
+    old, new = (cycle([q for q in queries if q["phase"] == name]) for name in names)
+    steps = Counter()
+    for i in range(PRIME + MIX):
+        priming = i < PRIME
+        revisit = (i - PRIME + 1) % (ratio + 1) == 0
+        q = next(old if priming or revisit else new)
+        steps[q["phase"]] += 1
+        yield dict(q, step=steps[q["phase"]], stage="prime" if priming else "mix")
 
 
 def matching_pair(trace):
@@ -47,6 +66,9 @@ def experiment(args, work):
                   selective_first=args.selective_first, coverage_requirement=args.coverage)
     report.update(oracle(args.dataset, args.input, work / "reference.sqlite", canonical,
                          args.levels, args.selective_first))
+    if args.interleave:
+        report["interleave"] = args.interleave
+        report["queries"] = list(interleave(report["queries"], args.interleave))
     queries = report["queries"]
     for q in queries:
         print(q["phase"], q["step"], q["label"], "weighted" if q["weighted"] else "basic",
@@ -78,6 +100,8 @@ def experiment(args, work):
         if args.candidate:
             a, b = (pair["runs"][k]["samples"] for k in "AB")
             pair["overall"] = compare(a, b)
+            if args.interleave:
+                pair["mix"] = compare(a[PRIME:], b[PRIME:])
             pair["phases"] = {}
             for phase in report["phases"]:
                 indices = [i for i, q in enumerate(queries) if q["phase"] == phase]
@@ -116,6 +140,8 @@ def main():
     parser.add_argument("--store", type=Path, help="reuse a matching disk base with a MANIFEST")
     parser.add_argument("--levels", type=int, default=4, help="label support ranks per phase (default 4)")
     parser.add_argument("--selective-first", action="store_true", help="start each phase at the rare end")
+    parser.add_argument("--interleave", type=int, metavar="N",
+                        help="prime the first pair, then issue N requests to the second per revisit")
     parser.add_argument("--trials", type=int, default=2, help="fresh processes in AB, BA order (default 2)")
     parser.add_argument("--cache-mib", type=int, default=6144, help="server cache budget (default 6144 MiB)")
     parser.add_argument("--oracle-only", action="store_true", help="generate and check the query set without a server")
@@ -125,6 +151,8 @@ def main():
     coverage.add_argument("--require-no-pair", dest="coverage", action="store_const", const="control",
                           help="require a traced control with no paired projections on B (or A alone)")
     args = parser.parse_args()
+    if args.interleave is not None and not 1 <= args.interleave < MIX:
+        parser.error(f"--interleave needs 1 to {MIX - 1} requests before each revisit")
     if args.levels < 2 or args.trials < 1 or args.cache_mib < 1:
         parser.error("need at least 2 levels and positive --trials and --cache-mib")
     if args.oracle_only and (args.binary or args.candidate or args.store or args.coverage):

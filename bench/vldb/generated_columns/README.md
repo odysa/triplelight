@@ -44,6 +44,39 @@ python3 "$M" watdiv "$D/watdiv-sf100.nt" watdiv-control.json \
     --binary "$B" --cache-mib 1 --require-no-pair
 ~~~
 
+## Interleaved demand
+
+Use `--interleave N` to study whether a rare revisit keeps the first pair
+resident under sustained demand for the second. This optional pressure test
+cycles the original query texts independently for each pair. It starts with
+16 requests for the first pair, then schedules N requests for the second
+before each revisit to the first. The mix always stops after 84 requests,
+possibly partway through a cycle. N can range from 1 to 83. The default
+workload uses each query text once.
+
+For example, run balanced demand (42 requests per pair in the mix) and
+skewed demand (80 for advising, 4 for enrollment) with the same budget.
+
+~~~sh
+for N in 1 20
+do
+    python3 "$M" lubm "$D/lubm100.nt" "lubm-mix-$N.json" \
+        --binary "$A" --candidate "$B" --trials 4 --interleave "$N" --cache-mib 1400
+done
+~~~
+
+Check the traced payloads before interpreting a run as contention. The
+example budget allows either UBA pair but leaves too little room for all
+three projections on the registered LUBM100 base. Different bases or
+versions can have different sizes. Count admissions and evictions as well
+as requests receiving both projections. A change in coverage need not
+translate into a latency win when the two joins have different costs.
+
+Each `queries` entry has a `stage` of `prime` or `mix` and a one-based
+`step` within its pair. Trial `overall` includes all 100 requests. Trial
+`mix` restarts the cumulative comparison at request 17. Each phase's
+comparison follows its own subsequence including any priming requests.
+
 ## Query selection and reference answers
 
 Each query groups by the object of a key edge. A second edge with the same

@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from measure import canonical, coverage_error
+from measure import canonical, coverage_error, interleave
 from reference import SCHEMA, TYPE, UB, WS, oracle, rank_order
 
 
@@ -87,6 +87,19 @@ class GeneratedTest(unittest.TestCase):
                 run("lubm", [line.format(TYPE)])
         with self.assertRaisesRegex(ValueError, "missing required predicate"):
             run("watdiv", [nt("u", WS + "likes", "p")])
+
+    def test_interleaving_keeps_a_fixed_request_budget(self):
+        queries = [dict(phase=p, step=i, query=f"{p}{i}") for p in ("left", "right") for i in (1, 2)]
+        for ratio, expected in [(1, 42), (20, 80)]:
+            schedule = list(interleave(queries, ratio))
+            self.assertEqual(len(schedule), 100)
+            self.assertTrue(all(q["phase"] == "left" and q["stage"] == "prime" for q in schedule[:16]))
+            self.assertTrue(all(q["stage"] == "mix" for q in schedule[16:]))
+            self.assertEqual(schedule[16 + ratio]["phase"], "left")
+            new = [q for q in schedule if q["phase"] == "right"]
+            self.assertEqual([q["step"] for q in new], list(range(1, expected + 1)))
+            self.assertEqual([q["query"] for q in new[:3]], ["right1", "right2", "right1"])
+        self.assertNotIn("stage", queries[0])
 
     def test_anchors_and_traces(self):
         self.assertEqual(list(rank_order(10, 4, False)), [0, 9, 3, 6])
