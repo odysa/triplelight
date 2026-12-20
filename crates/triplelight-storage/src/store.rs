@@ -535,9 +535,9 @@ pub struct Store {
     _directory_lock: File,
     #[cfg(test)]
     fail_at: Mutex<Option<String>>,
-    /// Waits in `flush_until` that ended on the safety timeout while a leader was still marked leading (tests).
+    /// One-shot test rendezvous under the pending lock before a follower parks.
     #[cfg(test)]
-    timeout_wakes: std::sync::atomic::AtomicU64,
+    before_wait: Mutex<Option<std::sync::mpsc::Sender<std::time::Instant>>>,
 }
 
 /// `records`: how many records `buf` holds; `leading`: a leader is flushing (`group_commit`).
@@ -613,7 +613,7 @@ impl Store {
             #[cfg(test)]
             fail_at: Mutex::new(None),
             #[cfg(test)]
-            timeout_wakes: std::sync::atomic::AtomicU64::new(0),
+            before_wait: Mutex::new(None),
         })
     }
 
@@ -665,7 +665,7 @@ impl Store {
             #[cfg(test)]
             fail_at: Mutex::new(None),
             #[cfg(test)]
-            timeout_wakes: std::sync::atomic::AtomicU64::new(0),
+            before_wait: Mutex::new(None),
         })
     }
 
