@@ -1,6 +1,7 @@
 //! Property paths: multiplicity of fixed-length paths, set semantics of `*` / `+` / `?`, zero-length matches,
 //! cycles and self-loops, and every combination of bound and unbound endpoints.
 mod closed;
+mod closed_count;
 
 use triplelight::exec::{query, QueryResult};
 use triplelight::storage::MemorySnapshot;
