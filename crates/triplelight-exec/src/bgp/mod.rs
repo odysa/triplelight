@@ -2,6 +2,7 @@
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 mod degree;
 mod flat;
+mod spokes;
 mod triangle;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
 use super::{storage_failure, UNBOUND};
@@ -235,24 +236,40 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// Greedy order with exact index counts, evaluated by index nested-loop joins.
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
-    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> Vec<TermId> {
+        self.eval_greedy_with(pats, leaves, false, rows, post, trace)
+    }
+
+    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let w = self.w;
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
         let mut bound = self.bound_in_every_row(&rows);
+        let mut sampled_steps = 0usize;
         while !remaining.is_empty() && !rows.is_empty() {
-            let sample = rows[..w].to_vec();
             let is_bound_leaf = |pi: usize| {
                 leaves.contains(&pi) && matches!(pats[pi][0], Slot::Var(v) if bound.contains(&v))
             };
-            // A bound output-only leaf unlocks neither a filter nor another join. On
-            // equal estimated fanout, let the other pattern reduce the input first.
-            let (k, _, _) = remaining.iter().enumerate()
-                .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], &bound, &sample)))
-                .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
-                    .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap();
+            let choice = if sample {
+                self.choose_spoke(pats, &remaining, &bound, &mut rows, trace.as_deref_mut())
+            } else { None };
+            let k = if let Some(k) = choice {
+                sampled_steps += 1;
+                if rows.is_empty() { break }
+                k
+            } else {
+                // A bound output-only leaf unlocks neither a filter nor another join. On
+                // equal estimated fanout, let the other pattern reduce the input first.
+                remaining.iter().enumerate()
+                    .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], &bound, &rows[..w])))
+                    .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
+                        .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
+            };
             let pi = remaining.remove(k);
             rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+        }
+        if sampled_steps > 0 && let Some(trace) = trace {
+            trace.note("sampled_steps", sampled_steps);
         }
         rows
     }
