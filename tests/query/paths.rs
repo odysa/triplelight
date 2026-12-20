@@ -176,13 +176,17 @@ fn fixed_endpoint_frontier_preserves_discovery_order_and_unbound_columns() {
     assert!(run("?x", ":outside (:r|:p)+ ?x").is_empty());
 }
 
-#[test]
-fn a_sorted_first_level_needs_no_hash_table_or_pair_list() {
+fn sorted_sinks() -> MemorySnapshot {
     use std::fmt::Write;
-    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
     let mut data = String::new();
     for i in 0..512 { writeln!(data, "<urn:start> <urn:p> <urn:n{i}> .").unwrap(); }
-    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    MemorySnapshot::from_ntriples(data.as_bytes()).unwrap()
+}
+
+#[test]
+fn a_sorted_first_level_needs_no_hash_table_or_pair_list() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let snap = sorted_sinks();
     // 512 rows and one ID per queue entry fit. Adding the pair list
     // or a second copy of the first adjacency would cross the budget.
     let q = "SELECT DISTINCT ?x WHERE { <urn:start> <urn:p>+ ?x }";
@@ -195,6 +199,37 @@ fn a_sorted_first_level_needs_no_hash_table_or_pair_list() {
     let QueryResult::Solutions { rows, .. } = run(22000).unwrap() else { panic!("SELECT") };
     assert_eq!(rows.len(), 512);
     assert_eq!(run(1024).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+}
+
+#[test]
+fn one_projected_path_returns_its_ids_without_materializing_rows() {
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, query_with};
+    let graph = sorted_sinks();
+    let run = |select: &str, body: &str, bytes| {
+        let budget = MemoryBudget::new(bytes);
+        let opts = Options { memory_budget: Some(&budget), raw_ids: true, ..Default::default() };
+        let text = format!("PREFIX : <urn:> SELECT {select} WHERE {{ {body} }}");
+        let result = query_with(&graph, &text, &opts);
+        assert_eq!(budget.used(), 0);
+        result.map(|r| match r { QueryResult::Ids(ids) => ids, _ => panic!("raw SELECT") })
+    };
+    let body = ":start :p+ ?x";
+    let direct = run("?x", body, 4096).unwrap();
+    assert_eq!(direct.len(), 512);
+    assert_eq!(direct.ids.len(), 512);
+    assert!(direct.scratch.is_empty());
+    assert_eq!(run("*", "?x (^:p)+ :start", 4096).unwrap().ids, direct.ids);
+    assert_eq!(run("?x", body, 4095).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("?x ?other", body, 4096).unwrap_err().kind, QueryErrorKind::ResourceLimit);
+    assert_eq!(run("(?x AS ?v)", body, 1 << 20).unwrap().ids, direct.ids);
+    let missing = run("?other", body, 1 << 20).unwrap();
+    assert_eq!(missing.ids, vec![triplelight::exec::UNBOUND; 512]);
+
+    let unknown = run("?x", ":outside (:p|^:p)* ?x", 4096).unwrap();
+    assert_eq!(unknown.len(), 1);
+    assert_eq!(unknown.scratch[&unknown.ids[0]].to_string(), "<urn:outside>");
+    let QueryResult::Solutions { rows, .. } = unknown.decode(&graph) else { panic!("decoded SELECT") };
+    assert_eq!(rows[0][0].as_ref().unwrap().to_string(), "<urn:outside>");
 }
 
 #[test]
@@ -349,6 +384,11 @@ fn anchored_membership_uses_only_the_active_snapshot() {
         let QueryResult::Solutions { rows, .. } = query_dataset_with(ds, ds, &q, &Default::default()).unwrap() else { panic!("SELECT") };
         rows.into_iter().map(|r| r[0].as_ref().unwrap().to_string()).collect::<Vec<_>>()
     };
+    let forward = ":a :p+ ?x";
+    assert_eq!(evaluate(&old, "", "", forward), ["<urn:b>", "<urn:c>", "<urn:goal>"]);
+    assert_eq!(evaluate(&edited, "", "", forward), ["<urn:b>"]);
+    assert_eq!(evaluate(&edited, "FROM :left FROM :right", "", forward), ["<urn:b>", "<urn:goal>"]);
+    assert!(evaluate(&edited, "FROM NAMED :left", "", forward).is_empty());
     let values = "VALUES ?x { :a :b :c :new :a } ?x :p+ :goal";
     assert_eq!(evaluate(&edited, "", "", values), ["<urn:c>", "<urn:new>"]);
     assert_eq!(evaluate(&edited, "", "GRAPH ?g", values), ["<urn:b>"]);

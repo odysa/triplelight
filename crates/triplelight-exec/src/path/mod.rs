@@ -549,6 +549,30 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 }
 
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    /// A single projected endpoint is already a flat ID column in
+    /// discovery order. Leave aliases, hidden terms and modifiers to
+    /// normal projection. The identity can be a query-local scratch ID.
+    pub(super) fn try_path_ids(&self, pattern: &GraphPattern) -> Option<crate::IdSolutions> {
+        let GraphPattern::Project { inner, variables } = pattern else { return None };
+        let [projected] = variables.as_slice() else { return None };
+        let GraphPattern::Path { subject, path, object } = inner.as_ref() else { return None };
+        use TermPattern::{Literal, NamedNode, Variable};
+        match (subject, object) {
+            (Variable(v), NamedNode(_) | Literal(_)) | (NamedNode(_) | Literal(_), Variable(v)) if v == projected => {}
+            _ => return None,
+        }
+        self.check();
+        let (_, walk) = frontier::Expansion::compile(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?)?;
+        let project = plan_trace::operator(pattern, 1);
+        let path = plan_trace::operator(inner, 1);
+        let ids = self.frontier(&walk);
+        let rows = ids.len();
+        path.finish(rows);
+        let scratch = self.collect_scratch(&ids);
+        project.finish(rows);
+        Some(crate::IdSolutions { vars: variables.clone(), ids: ids.values, rows, scratch })
+    }
+
     fn frontier(&self, walk: &frontier::Expansion) -> PathBuffer<'a, TermId> {
         let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
         let order = on_data!(self, |g| walk.walk(g, self.terms(), self.reserve(0), || self.check()));
