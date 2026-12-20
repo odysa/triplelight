@@ -24,7 +24,6 @@ struct Edge {
 
 #[derive(Clone, Copy)]
 struct Unary {
-    pat: usize,
     perm: Perm,
     prefix: [TermId; 2],
     rows: u64,
@@ -59,7 +58,6 @@ impl Triangle {
                     let pos = order.iter().position(|&v| v == i)?;
                     if filters[pos]
                         .replace(Unary {
-                            pat,
                             perm,
                             prefix: [p, q],
                             rows,
@@ -191,17 +189,10 @@ impl Neighbors {
         }
         let probe = &mut probes[edge.pat];
         let prefix = [edge.pred, id];
-        // Use the exact range count to avoid collecting high-degree lists.
-        let n = probe.count(&prefix).unwrap_or_else(|e| storage_failure(e));
-        let fits = n <= LIST_LIMIT as u64;
+        let fits = probe
+            .collect_tail(&prefix, LIST_LIMIT, &mut self.ids)
+            .unwrap_or_else(|e| storage_failure(e));
         self.last = Some((id, fits));
-        self.ids.clear();
-        if fits && n != 0 {
-            self.ids.reserve_exact((n as usize).next_power_of_two());
-            probe
-                .visit(&prefix, &mut |v| self.ids.push(v))
-                .unwrap_or_else(|e| storage_failure(e));
-        }
         fits.then_some(&self.ids)
     }
 }
@@ -266,66 +257,66 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
             .par_chunks(CHUNK)
             .map(|pairs| {
                 let mut probes = self.make_probes(plans);
+                let mut late = plan.late_filter.map(|u| (u, self.snap.probe(u.perm)));
                 let mut current = row.map_or_else(|| vec![UNBOUND; self.w], |r| r.to_vec());
                 let (mut left, mut right) = (Neighbors::default(), Neighbors::default());
                 let mut out = Vec::new();
                 let mut count = 0;
-                for &(a, b) in pairs {
+                for (i, &(a, b)) in pairs.iter().enumerate() {
                     self.check();
                     current[order[0]] = a;
                     current[order[1]] = b;
-                    let xs = left.load(&mut probes, plan.left, a);
-                    if matches!(xs, Some([])) {
-                        continue;
-                    }
-                    let ys = xs.and_then(|_| right.load(&mut probes, plan.right, b));
-                    let (Some(xs), Some(ys)) = (xs, ys) else {
-                        current[order[2]] = UNBOUND;
-                        if row.is_some() {
-                            self.lf_depth(
-                                plans,
-                                counts,
-                                order,
-                                2,
-                                &mut current,
-                                &mut probes,
-                                &mut out,
-                            );
-                        } else {
-                            count = checked_count(
-                                count,
-                                self.lf_count_depth(
-                                    plans,
-                                    counts,
-                                    order,
-                                    2,
-                                    &mut current,
-                                    &mut probes,
-                                ),
-                            );
+                    if let Some(xs) = left.load(&mut probes, plan.left, a) {
+                        if xs.is_empty() {
+                            continue;
                         }
-                        continue;
-                    };
-                    intersect(xs, ys, |c| {
-                        let keep = match plan.late_filter {
-                            Some(u) => {
-                                probes[u.pat]
-                                    .seek(&u.prefix, c)
-                                    .unwrap_or_else(|e| storage_failure(e))
-                                    == Some(c)
+                        let mut emit = |c| {
+                            let keep = match &mut late {
+                                Some((u, probe)) => {
+                                    probe
+                                        .seek(&u.prefix, c)
+                                        .unwrap_or_else(|e| storage_failure(e))
+                                        == Some(c)
+                                }
+                                None => domain.contains(c),
+                            };
+                            if !keep {
+                                return;
                             }
-                            None => domain.contains(c),
+                            if row.is_some() {
+                                current[order[2]] = c;
+                                out.extend_from_slice(&current);
+                            } else {
+                                count = checked_count(count, 1);
+                            }
                         };
-                        if !keep {
-                            return;
+                        // Consecutive pairs can share one short right list.
+                        // A failed admission (a hub) still allows a fused probe.
+                        let reuse = match right.last {
+                            Some((prev, fits)) if prev == b => fits,
+                            _ => pairs.get(i + 1).is_some_and(|&(_, next)| next == b),
+                        };
+                        if !reuse
+                            && probes[plan.right.pat]
+                                .intersect_tail(&[plan.right.pred, b], xs, &mut emit)
+                                .unwrap_or_else(|e| storage_failure(e))
+                        {
+                            continue;
                         }
-                        if row.is_some() {
-                            current[order[2]] = c;
-                            out.extend_from_slice(&current);
-                        } else {
-                            count = checked_count(count, 1);
+                        if let Some(ys) = right.load(&mut probes, plan.right, b) {
+                            intersect(xs, ys, emit);
+                            continue;
                         }
-                    });
+                    }
+                    current[order[2]] = UNBOUND;
+                    if row.is_some() {
+                        self.lf_depth(plans, counts, order, 2, &mut current, &mut probes, &mut out);
+                    } else {
+                        count = checked_count(
+                            count,
+                            self.lf_count_depth(plans, counts, order, 2, &mut current, &mut probes),
+                        );
+                    }
                 }
                 (out, count)
             })
