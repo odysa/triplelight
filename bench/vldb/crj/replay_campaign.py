@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import bridges, closed_counts, closed_walks, products, returns, supports
+from workloads import bridges, closed_counts, closed_walks, domains, products, returns, supports
 
 
 def unpack(root, destination):
@@ -35,7 +35,9 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if spec["split"] == "closed-counts":
+    if spec["split"] == "domains":
+        domains.generate(folder, spec["sizes"], spec["families"])
+    elif spec["split"] == "closed-counts":
         closed_counts.generate(folder, spec["sizes"], spec["links"], spec["families"])
     elif spec["split"] == "bridges":
         bridges.generate(folder, spec["sizes"])
@@ -65,6 +67,14 @@ def check_fixture(run, rows, reference, digest):
             "wrong request or case order")
     for samples in rows.values():
         for sample in samples:
+            for result in sample.get("domain_stats", []):
+                case = cases[sample["id"]]
+                if result["complete"]:
+                    require(result["width"] == case["width"] and result["rows"] == case["demands"],
+                            "wrong endpoint domain")
+                    require(result["emitted"] == case["typed"][0], "changed multiplicity")
+                    pivots = case["pairs"] if result["strategy"] == "bits" else case["demands"]
+                    require(result["pivots"] == pivots, "wrong demand count")
             for result in sample.get("factor_stats", []):
                 case = cases[sample["id"]]
                 require(result["count"] == case["expected_count"], "wrong factor count")
