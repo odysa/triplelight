@@ -1,28 +1,272 @@
-//! Bounded, second-touch admission for reusable PSO columns. No query text,
-//! filters, joins or aggregates survive a request. A busy builder never stalls
-//! another query: it can still use the ordinary index.
+//! Bounded second-touch admission for exact PSO projections. Only predicate
+//! metadata and complete columns survive a request. Other readers keep using
+//! the index while one caller stages a prospective replacement.
+//!
+//! Two touches can fill free space. Replacing a resident takes a third
+//! touch and higher recent demand (or a tie at saturation). Among eligible
+//! victims, evict the least recently used first.
+//! Eviction is per predicate. A caller holding the first half of a pair
+//! pins that projection while looking up the second half.
 use crate::disk_index::DiskIndex;
 use crate::model::TermId;
 use std::io;
-use std::sync::{Arc, Mutex};
-use triplelight_core::column::FunctionalColumn;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use triplelight_core::column::PredicateColumn;
+
+const MIN_ROWS: usize = 4096;
+const MAX_RESIDENT: usize = 256;
+// Keep room for probation even if every resident slot is in use.
+const MAX_ENTRIES: usize = 2 * MAX_RESIDENT;
+const MAX_HEAT: u8 = 5;
 
 enum State {
-    Seen,
-    Rejected,
-    Ready(Arc<FunctionalColumn>),
+    Candidate,
+    // A failed direct proof still allows one attempt with pages enabled.
+    Rejected {
+        segmented: bool,
+    },
+    Ready {
+        column: Arc<PredicateColumn>,
+        direct: bool,
+    },
+}
+
+struct Entry {
+    predicate: TermId,
+    state: State,
+    last: u64,
+    heat: u8,
+    rows: u64,
+    // Remember a staged payload's exact size even if a pin delayed admission.
+    bytes: usize,
+}
+
+impl Entry {
+    fn score(&self, now: u64) -> u8 {
+        // Halve popularity after each 64 probes of inactivity. A new working
+        // set can also catch up quickly because heat saturates.
+        self.heat >> ((now - self.last) / 64).min(3)
+    }
+
+    fn touch(&mut self, now: u64) {
+        self.heat = (self.score(now) + 1).min(MAX_HEAT);
+        self.last = now;
+    }
+
+    fn trace(&self, status: &str, resident: usize, reason: &str) {
+        static ENABLED: OnceLock<bool> = OnceLock::new();
+        if *ENABLED.get_or_init(|| std::env::var_os("TRIPLELIGHT_TRACE_PLAN").is_some()) {
+            eprintln!(
+                "column_cache status={status} predicate={} bytes={} resident={resident} rows={} reason={reason}",
+                self.predicate.0, self.bytes, self.rows
+            );
+        }
+    }
 }
 
 #[derive(Default)]
 struct Directory {
-    entries: Vec<(TermId, State)>,
+    entries: Vec<Entry>,
+    clock: u64,
+    resident: usize,
     bytes: usize,
+}
+
+enum Probe {
+    Hit(Arc<PredicateColumn>),
+    Build(usize),
+    Miss,
+}
+
+impl Directory {
+    fn probe(&mut self, predicate: TermId, segmented: bool, busy: bool) -> Probe {
+        self.clock = self.clock.saturating_add(1);
+        let Some(slot) = self.entries.iter().position(|e| e.predicate == predicate) else {
+            let entry = Entry {
+                predicate,
+                state: State::Candidate,
+                last: self.clock,
+                heat: 1,
+                rows: 0,
+                bytes: 0,
+            };
+            if busy {
+                entry.trace("busy", self.bytes, "builder");
+                return Probe::Miss;
+            }
+            if self.entries.len() == MAX_ENTRIES {
+                let oldest = self
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| !matches!(e.state, State::Ready { .. }))
+                    .min_by_key(|(_, e)| e.last)
+                    .expect("room reserved for probation")
+                    .0;
+                self.entries.swap_remove(oldest);
+            }
+            entry.trace("seen", self.bytes, "first");
+            self.entries.push(entry);
+            return Probe::Miss;
+        };
+        let entry = &mut self.entries[slot];
+        match &entry.state {
+            State::Ready { column, direct } => {
+                let hit = column.clone();
+                // A point probe cannot use a paged column. Return the complete
+                // projection but do not count that lookup as evidence of reuse.
+                if *direct || segmented {
+                    entry.touch(self.clock);
+                    entry.trace("hit", self.bytes, "resident");
+                } else {
+                    entry.trace("hit", self.bytes, "point_fallback");
+                }
+                return Probe::Hit(hit);
+            }
+            State::Rejected { segmented: tried } if *tried || !segmented => {
+                entry.trace("rejected", self.bytes, "cached");
+                return Probe::Miss;
+            }
+            _ => {}
+        }
+        if busy {
+            entry.trace("busy", self.bytes, "builder");
+            return Probe::Miss;
+        }
+        entry.touch(self.clock);
+        if entry.heat < 2 {
+            entry.trace("seen", self.bytes, "cold");
+            return Probe::Miss;
+        }
+        Probe::Build(slot)
+    }
+
+    // No state changes until a complete, unpinned victim set has been found.
+    // Check a cheap lower bound before scanning and the exact size afterwards,
+    // since readers can acquire pins or warm a victim while the builder runs.
+    fn victims(&self, slot: usize, need: usize, limit: usize) -> Result<Vec<usize>, &'static str> {
+        let mut room = limit - self.bytes;
+        if room >= need && self.resident < MAX_RESIDENT {
+            return Ok(Vec::new());
+        }
+        let candidate = &self.entries[slot];
+        let heat = candidate.score(self.clock);
+        if heat <= 2 {
+            return Err("probation");
+        }
+        let mut candidates = Vec::new();
+        let mut pinned = 0;
+        for (i, e) in self.entries.iter().enumerate() {
+            let State::Ready { column, .. } = &e.state else {
+                continue;
+            };
+            let score = e.score(self.clock);
+            if Arc::strong_count(column) != 1 || column.pinned() {
+                pinned += e.bytes;
+            } else if e.last < candidate.last && (score < heat || heat == MAX_HEAT) {
+                // Recency protects a newly active partner that has not yet
+                // accumulated as many hits as a previous working set.
+                candidates.push((e.last, i));
+            }
+        }
+        candidates.sort_unstable();
+        let mut victims = Vec::new();
+        for (_, i) in candidates {
+            room += self.entries[i].bytes;
+            victims.push(i);
+            if room >= need {
+                return Ok(victims);
+            }
+        }
+        Err(if limit - pinned < need {
+            "pinned"
+        } else {
+            "frequency"
+        })
+    }
+
+    fn prepare(&mut self, slot: usize, rows: u64, max_rows: u64, limit: usize) -> Option<usize> {
+        let entry = &mut self.entries[slot];
+        entry.rows = rows;
+        if rows > max_rows {
+            entry.trace("cap", self.bytes, "work");
+            return None;
+        }
+        if rows < MIN_ROWS as u64 || rows > (limit / 4) as u64 {
+            entry.state = State::Rejected { segmented: true };
+            let reason = if rows < MIN_ROWS as u64 {
+                "small"
+            } else {
+                "size"
+            };
+            entry.trace("rejected", self.bytes, reason);
+            return None;
+        }
+        let rows = rows as usize;
+        let need = entry.bytes.max(rows * 4);
+        if let Err(reason) = self.victims(slot, need, limit) {
+            self.entries[slot].trace("budget", self.bytes, reason);
+            return None;
+        }
+        Some(rows)
+    }
+
+    fn finish(
+        &mut self,
+        slot: usize,
+        staged: Option<(Arc<PredicateColumn>, usize)>,
+        segmented: bool,
+        limit: usize,
+    ) -> Option<Arc<PredicateColumn>> {
+        let Some((column, bytes)) = staged else {
+            self.entries[slot].state = State::Rejected { segmented };
+            let reason = if segmented { "encoding" } else { "direct" };
+            self.entries[slot].trace("rejected", self.bytes, reason);
+            return None;
+        };
+        self.entries[slot].bytes = bytes;
+        let victims = match self.victims(slot, bytes, limit) {
+            Ok(v) => v,
+            Err(reason) => {
+                self.entries[slot].trace("budget", self.bytes, reason);
+                return None;
+            }
+        };
+        for i in victims {
+            let old = &mut self.entries[i];
+            old.state = State::Candidate;
+            old.heat = 0;
+            self.resident -= 1;
+            self.bytes -= old.bytes;
+            old.trace("evict", self.bytes, "replacement");
+        }
+        self.bytes += bytes;
+        self.resident += 1;
+        let direct = column.functional().is_some();
+        self.entries[slot].state = State::Ready {
+            column: column.clone(),
+            direct,
+        };
+        self.entries[slot].trace("ready", self.bytes, if direct { "direct" } else { "paged" });
+        Some(column)
+    }
+}
+
+// The directory mutex serializes acquisition. Release on all exits, including
+// cancellation, without holding a lock through a range lookup or scan.
+struct Builder<'a>(&'a AtomicBool);
+
+impl Drop for Builder<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
 }
 
 pub(super) struct Columns {
     limit: usize,
     directory: Mutex<Directory>,
-    builder: Mutex<()>,
+    building: AtomicBool,
 }
 
 impl Columns {
@@ -30,7 +274,7 @@ impl Columns {
         Self {
             limit,
             directory: Mutex::default(),
-            builder: Mutex::default(),
+            building: AtomicBool::new(false),
         }
     }
 
@@ -40,63 +284,274 @@ impl Columns {
         predicate: TermId,
         max_rows: u64,
         check: &dyn Fn(),
-    ) -> io::Result<Option<Arc<FunctionalColumn>>> {
-        const MIN_ROWS: usize = 4096;
+        segmented: bool,
+    ) -> io::Result<Option<Arc<PredicateColumn>>> {
         let mut dir = self.directory.lock().unwrap();
-        let slot = dir.entries.iter().position(|(id, _)| *id == predicate);
-        match slot.map(|i| &dir.entries[i].1) {
-            Some(State::Ready(column)) => return Ok(Some(column.clone())),
-            Some(State::Rejected) => return Ok(None),
-            _ => {}
-        }
-        // Cancellation can unwind through this exclusive token. The directory
-        // is unlocked during I/O and no partially built data is shared.
-        let _builder = match self.builder.try_lock() {
-            Ok(token) => token,
-            Err(std::sync::TryLockError::WouldBlock) => return Ok(None),
-            Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+        let busy = self.building.load(Ordering::Acquire);
+        let slot = match dir.probe(predicate, segmented, busy) {
+            Probe::Hit(column) => return Ok(Some(column)),
+            Probe::Miss => return Ok(None),
+            Probe::Build(slot) => slot,
         };
-        let available = self.limit - dir.bytes;
-        if available < MIN_ROWS * 4 {
-            return Ok(None);
-        }
-        let Some(slot) = slot else {
-            // Age out metadata for one-off and rejected probes. The builder
-            // token keeps slots stable until the active column is published.
-            if dir.entries.len() == 256 {
-                let Some(old) = dir
-                    .entries
-                    .iter()
-                    .position(|(_, s)| !matches!(s, State::Ready(_)))
-                else {
-                    return Ok(None);
-                };
-                dir.entries.remove(old);
-            }
-            dir.entries.push((predicate, State::Seen));
-            return Ok(None);
-        };
+        self.building.store(true, Ordering::Relaxed);
+        let _builder = Builder(&self.building);
         drop(dir);
 
         let range = index.range(&[predicate])?;
-        if range.end - range.start > max_rows {
-            return Ok(None);
-        }
-        let rows = usize::try_from(range.end - range.start).unwrap_or(usize::MAX);
-        let column = if rows >= MIN_ROWS && rows <= available / 4 {
-            let batches = super::scan_positions(index, range).inspect(|_| check());
-            FunctionalColumn::encode(batches, rows, available)?.map(Arc::new)
-        } else {
-            None
-        };
-        let mut dir = self.directory.lock().unwrap();
-        dir.entries[slot].1 = match &column {
-            Some(c) => {
-                dir.bytes += c.heap_bytes();
-                State::Ready(c.clone())
+        let rows = self.directory.lock().unwrap().prepare(
+            slot,
+            range.end - range.start,
+            max_rows,
+            self.limit,
+        );
+        let Some(rows) = rows else { return Ok(None) };
+
+        // One unpublished candidate may temporarily use up to one additional
+        // allowance plus encoder scratch. Charge retained payloads, including
+        // pinned columns, against the original limit. Never evict on failure.
+        let batches = super::scan_positions(index, range).inspect(|_| check());
+        let staged = PredicateColumn::encode(batches, rows, self.limit, segmented)?.map(|column| {
+            let bytes = column.heap_bytes();
+            (Arc::new(column), bytes)
+        });
+        check();
+        Ok(self
+            .directory
+            .lock()
+            .unwrap()
+            .finish(slot, staged, segmented, self.limit))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ONE: usize = MIN_ROWS * 4 + 2 * 8;
+    const DOUBLE: u64 = 5;
+    const WIDE: u64 = 6;
+    const MULTI: u64 = 7;
+
+    fn index(name: &str) -> DiskIndex {
+        let path = std::env::temp_dir().join(format!("columns-{name}-{}", std::process::id()));
+        let mut rows = Vec::new();
+        for p in 1..=MULTI {
+            let count = if p == DOUBLE { MIN_ROWS * 2 } else { MIN_ROWS };
+            for s in 1..=count as u64 {
+                let value = if p == WIDE { s } else { 1 };
+                rows.push([TermId(p), TermId(s), TermId(value)]);
             }
-            None => State::Rejected,
+        }
+        rows.push([TermId(MULTI), TermId(MIN_ROWS as u64), TermId(2)]);
+        let mut bytes = Vec::new();
+        crate::disk_index::write_index(&mut bytes, rows.into_iter()).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+        let index = DiskIndex::open(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        index
+    }
+
+    fn no_scan() {
+        panic!("unexpected scan")
+    }
+
+    fn probe(cache: &Columns, index: &DiskIndex, p: u64) -> Option<Arc<PredicateColumn>> {
+        cache.get(index, TermId(p), u64::MAX, &|| {}, true).unwrap()
+    }
+
+    fn warm(cache: &Columns, index: &DiskIndex, p: u64) -> Arc<PredicateColumn> {
+        for _ in 1..MAX_HEAT {
+            probe(cache, index, p);
+        }
+        probe(cache, index, p).unwrap()
+    }
+
+    fn residents(cache: &Columns) -> Vec<u64> {
+        let dir = cache.directory.lock().unwrap();
+        let mut ids = Vec::new();
+        let mut total = 0;
+        for e in &dir.entries {
+            if let State::Ready { column, .. } = &e.state {
+                ids.push(e.predicate.0);
+                total += column.heap_bytes();
+            }
+        }
+        assert_eq!(dir.bytes, total);
+        assert!(total <= cache.limit);
+        assert_eq!(dir.resident, ids.len());
+        assert!(dir.entries.len() <= MAX_ENTRIES);
+        ids.sort_unstable();
+        ids
+    }
+
+    #[test]
+    fn burst_resistance_then_working_set_shift() {
+        let index = index("shift");
+        let cache = Columns::new(2 * ONE);
+        warm(&cache, &index, 1);
+        warm(&cache, &index, 2);
+        for p in [3, 4] {
+            for _ in 0..2 {
+                assert!(
+                    cache
+                        .get(&index, TermId(p), u64::MAX, &no_scan, true)
+                        .unwrap()
+                        .is_none()
+                );
+            }
+        }
+        assert_eq!(residents(&cache), [1, 2]);
+        warm(&cache, &index, 3);
+        warm(&cache, &index, 4);
+        assert_eq!(residents(&cache), [3, 4]);
+        // Metadata churn cannot evict a resident. Its popularity does age.
+        for p in 10..(MAX_ENTRIES + 20) as u64 {
+            assert!(probe(&cache, &index, p).is_none());
+        }
+        assert_eq!(residents(&cache), [3, 4]);
+        assert!(probe(&cache, &index, 1).is_none());
+        assert!(probe(&cache, &index, 1).is_none());
+        assert!(probe(&cache, &index, 1).is_some());
+        assert_eq!(residents(&cache), [1, 4]);
+    }
+
+    #[test]
+    fn a_shift_retains_the_recently_admitted_half_of_a_pair() {
+        let index = index("pair");
+        let cache = Columns::new(3 * ONE);
+        warm(&cache, &index, 1);
+        warm(&cache, &index, 2);
+        // Only predicate 3 fits without eviction. As DOUBLE earns admission
+        // it should displace the old pair, even though 3 has one fewer hit.
+        for _ in 1..MAX_HEAT {
+            assert!(probe(&cache, &index, DOUBLE).is_none());
+            probe(&cache, &index, 3);
+        }
+        assert_eq!(residents(&cache), [1, 2, 3]);
+        assert!(probe(&cache, &index, DOUBLE).is_some());
+        assert_eq!(residents(&cache), [3, DOUBLE]);
+    }
+
+    #[test]
+    fn outer_point_lookup_and_overlay_handles_pin_their_payloads() {
+        let index = index("pins");
+        let cache = Columns::new(2 * ONE);
+        let direct = warm(&cache, &index, 1).functional().unwrap();
+        let outer = warm(&cache, &index, 2);
+        for _ in 0..MAX_HEAT {
+            assert!(
+                cache
+                    .get(&index, TermId(3), u64::MAX, &no_scan, true)
+                    .unwrap()
+                    .is_none()
+            );
+        }
+        let patched = outer
+            .patched(&[[TermId(2), TermId(1), TermId(2)]], &[], &|| {})
+            .unwrap();
+        drop(outer);
+        assert!(
+            cache
+                .get(&index, TermId(3), u64::MAX, &no_scan, true)
+                .unwrap()
+                .is_none()
+        );
+        drop(patched);
+        assert!(probe(&cache, &index, 3).is_some());
+        assert_eq!(residents(&cache), [1, 3]);
+        assert_eq!(direct.get(TermId(1)), Some(TermId(1)));
+        drop(direct);
+        warm(&cache, &index, 4);
+        assert_eq!(residents(&cache), [3, 4]);
+    }
+
+    #[test]
+    fn failed_build_and_late_pin_do_not_evict_a_partial_victim_set() {
+        let index = index("late-pin");
+        let cache = Columns::new(2 * ONE);
+        warm(&cache, &index, 1);
+        warm(&cache, &index, 2);
+        // The code array fits but the value dictionary does not.
+        for _ in 0..MAX_HEAT {
+            assert!(probe(&cache, &index, WIDE).is_none());
+        }
+        assert_eq!(residents(&cache), [1, 2]);
+        for _ in 1..MAX_HEAT {
+            assert!(probe(&cache, &index, DOUBLE).is_none());
+        }
+        let pin = OnceLock::new();
+        let check = || {
+            pin.get_or_init(|| {
+                // While the scan is running, a reader can use either victim.
+                // Another builder gets the ordinary PSO fallback immediately.
+                assert!(probe(&cache, &index, DOUBLE).is_none());
+                probe(&cache, &index, 1).unwrap()
+            });
         };
-        Ok(column)
+        assert!(
+            cache
+                .get(&index, TermId(DOUBLE), u64::MAX, &check, true)
+                .unwrap()
+                .is_none()
+        );
+        assert!(pin.get().is_some());
+        assert_eq!(residents(&cache), [1, 2]);
+        drop(pin);
+        assert!(probe(&cache, &index, DOUBLE).is_some());
+        assert_eq!(residents(&cache), [DOUBLE]);
+    }
+
+    #[test]
+    fn cancellation_after_staging_preserves_the_previous_working_set() {
+        let index = index("cancel");
+        let cache = Columns::new(ONE);
+        warm(&cache, &index, 1);
+        for _ in 1..MAX_HEAT {
+            assert!(probe(&cache, &index, 2).is_none());
+        }
+        let checked = std::cell::Cell::new(false);
+        let interrupt = || {
+            if checked.replace(true) {
+                panic!("cancel after the one-batch scan");
+            }
+        };
+        let cancelled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            cache.get(&index, TermId(2), u64::MAX, &interrupt, true)
+        }));
+        assert!(cancelled.is_err());
+        assert_eq!(residents(&cache), [1]);
+        assert!(probe(&cache, &index, 2).is_some());
+        assert_eq!(residents(&cache), [2]);
+    }
+
+    #[test]
+    fn a_direct_rejection_allows_one_paged_upgrade() {
+        let index = index("upgrade");
+        let cache = Columns::new(2 * ONE);
+        let p = TermId(MULTI);
+        assert!(
+            cache
+                .get(&index, p, u64::MAX, &no_scan, false)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(&index, p, u64::MAX, &|| {}, false)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            cache
+                .get(&index, p, u64::MAX, &no_scan, false)
+                .unwrap()
+                .is_none()
+        );
+        assert!(cache.get(&index, p, 1, &no_scan, true).unwrap().is_none());
+        let paged = probe(&cache, &index, MULTI).unwrap();
+        assert!(paged.functional().is_none());
+        let hit = cache.get(&index, p, 0, &no_scan, false).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&paged, &hit));
+        assert_eq!(residents(&cache), [MULTI]);
     }
 }
