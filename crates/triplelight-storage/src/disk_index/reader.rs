@@ -25,7 +25,7 @@ where
         Ok(rows)
     }
     /// Reads, checksums, decodes and validates one block directly into `out`, reusing its allocation (no caching).
-    pub(super) fn read_block_into(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {
+    pub(crate) fn read_block_into(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {
         timed_read(READ_INDEX, || self.read_block_into_untimed(id, out))
     }
     fn read_block_into_untimed(&self, id: u64, out: &mut Vec<[TermId; N]>) -> io::Result<()> {

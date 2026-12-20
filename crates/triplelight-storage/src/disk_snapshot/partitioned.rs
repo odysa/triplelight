@@ -1,7 +1,11 @@
 //! Exact verification when a full SPO index does not fit its cache share.
-//! Partition each other order by SPO block boundaries, using one bounded
-//! in-memory sort per partition. The scratch checksum detects damaged work
-//! files. Equality is established exclusively by comparing every sorted row.
+//! External comparisons partition an order by SPO block boundaries, using
+//! one bounded sort per partition. The scratch checksum detects damaged
+//! work files. With few enough predicates, only SPO and OSP need an external
+//! comparison. The remaining orders match their predicate runs directly.
+//! Equality always requires an exact comparison of every sorted row.
+
+mod predicate_runs;
 
 use crate::{
     base_format::compact_id,
@@ -64,20 +68,46 @@ pub(super) fn verify(
         || {
             orders
                 .par_iter()
-                .try_for_each(|(_, index)| index.visit_uncached(0..index.block_count(), |_| Ok(())))
+                .map(|(perm, index)| {
+                    if *perm == Perm::Pso {
+                        predicate_runs::Runs::read(index)
+                    } else {
+                        index.visit_uncached(0..index.block_count(), |_| Ok(()))?;
+                        Ok(None)
+                    }
+                })
+                .collect::<io::Result<Vec<_>>>()
         },
     );
     let plan = plan?;
-    checked?;
+    let runs = checked?.into_iter().flatten().next();
     if orders.iter().any(|(_, index)| index.len() != spo.len()) {
         return Err(bad("permutation row counts differ"));
     }
-    for &(perm, index) in orders {
-        if plan.compact {
-            plan.check::<12>(index, perm)?;
-        } else {
-            plan.check::<24>(index, perm)?;
+    let find = |wanted| {
+        orders
+            .iter()
+            .find(|(p, _)| *p == wanted)
+            .map(|(_, index)| *index)
+    };
+    if let (Some(runs), Some(pso), Some(pos), Some(osp)) =
+        (runs, find(Perm::Pso), find(Perm::Pos), find(Perm::Osp))
+    {
+        // SPO == OSP connects both families. Filtering a fixed predicate
+        // preserves (S,O) order in SPO and SOP, and (O,S) in OSP and OPS.
+        plan.compare(osp, Perm::Osp)?;
+        runs.compare::<1, 2>(spo, pso)?;
+        runs.compare::<2, 1>(osp, pos)?;
+        if let Some(sop) = find(Perm::Sop) {
+            runs.compare::<2, 1>(sop, pso)?;
         }
+        if let Some(ops) = find(Perm::Ops) {
+            runs.compare::<1, 2>(ops, pos)?;
+        }
+        return Ok(());
+    }
+    for &(perm, index) in orders {
+        plan.compare(index, perm)?;
     }
     Ok(())
 }
@@ -120,6 +150,14 @@ impl<'a> Plan<'a> {
             bounds,
             compact: compact_id(used).is_some(),
         })
+    }
+
+    fn compare(&self, index: &DiskIndex, perm: Perm) -> io::Result<()> {
+        if self.compact {
+            self.check::<12>(index, perm)
+        } else {
+            self.check::<24>(index, perm)
+        }
     }
 
     fn check<const W: usize>(&self, index: &DiskIndex, perm: Perm) -> io::Result<()> {
@@ -318,6 +356,62 @@ mod tests {
     }
 
     #[test]
+    fn filtered_predicates_connect_four_and_six_orders_or_fall_back_exactly() {
+        let root = std::env::temp_dir().join(format!("rdf-verify-runs-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let base = root.join("base");
+        fs::create_dir(&base).unwrap();
+        let file = private_file(&root, &base).unwrap();
+        let mut rows = rows();
+        // 17 predicates in 9 blocks exceeds the cursor limit. Reducing to
+        // three gives non-aligned run boundaries spanning several blocks.
+        for grouped in [false, true] {
+            if grouped {
+                for (i, row) in rows.iter_mut().enumerate() {
+                    row[1] = TermId((1 << 60) | (i % 3) as u64);
+                }
+                // Predicate cursors use exact full-width IDs regardless of
+                // the narrower external representation supported by the base.
+                rows[0][2] = TermId(u64::MAX);
+            }
+            let indexes = Perm::ALL.map(|perm| index(&base.join(format!("{perm:?}")), &rows, perm));
+            let [spo, _, pso, _, _, _] = &indexes;
+            assert_eq!(predicate_runs::Runs::read(pso).unwrap().is_some(), grouped);
+            let all: Vec<_> = Perm::ALL.into_iter().zip(&indexes).skip(1).collect();
+            let required: Vec<_> = all
+                .iter()
+                .copied()
+                .filter(|(p, _)| !matches!(p, Perm::Sop | Perm::Ops))
+                .collect();
+            verify(&file, spo, &required).unwrap();
+            verify(&file, spo, &all).unwrap();
+
+            // Each altered file has valid checksums, row count and order.
+            // The predicate boundary also changes in the grouped case.
+            let mut changed = rows.clone();
+            if grouped {
+                changed[1][1] = changed[0][1];
+            } else {
+                changed[1][2].0 += 1;
+            }
+            for perm in Perm::ALL {
+                let wrong = index(&base.join("wrong"), &changed, perm);
+                let reference = if perm == Perm::Spo { &wrong } else { spo };
+                let other = all
+                    .iter()
+                    .map(|&(p, good)| (p, if p == perm { &wrong } else { good }))
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    verify(&file, reference, &other).unwrap_err().kind(),
+                    ErrorKind::InvalidData,
+                    "{perm:?}"
+                );
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn all_permutations_match_across_partitions_in_both_widths() {
         let root = std::env::temp_dir().join(format!("rdf-part-check-{}", std::process::id()));
         let base = root.join("base");
@@ -366,6 +460,8 @@ mod tests {
         let empty = index(&base.join("empty"), &[], Perm::Spo);
         let plan = Plan::reference(&file, &empty, 1).unwrap();
         plan.check::<12>(&empty, Perm::Pos).unwrap();
+        let orders = [Perm::Pso, Perm::Pos, Perm::Osp].map(|p| (p, &empty));
+        verify(&file, &empty, &orders).unwrap();
 
         let keys = rows();
         let spo = index(&base.join("spo"), &keys, Perm::Spo);
