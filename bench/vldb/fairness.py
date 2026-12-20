@@ -20,7 +20,7 @@ import tempfile
 import time
 from urllib.parse import urlencode
 
-from http_cost import ANSWERS, drain, ready, server_usage, stop
+from http_cost import ANSWERS, drain, linux_peak, ready, server_usage, stop
 from modes import sha256
 from run_queries import canonical, load_queries
 
@@ -230,13 +230,16 @@ def main():
                         sample = slow(work, proc, port, args.stalled, args.idle_ms, report["answers"])
                         # Three point probes, one complete Q14 and deliberately partial requests.
                         attempts = 4 + args.stalled + sample["disconnects"]
-                        usage = server_usage(stop(proc), attempts)
-                        del usage["server_cpu_ms_per_request"]
                         summary = sample["held_point_ms"]
                     else:
                         sample = concurrent(work, port, n, name, args.rounds)
-                        usage = server_usage(stop(proc), len(sample["warmup"]) + len(sample["samples"]))
+                        attempts = len(sample["warmup"]) + len(sample["samples"])
                         summary = sample["queries"]
+                    # Linux wait4 also sees validation memory inherited before exec.
+                    peak = linux_peak(proc.pid)
+                    usage = server_usage(stop(proc), attempts, peak)
+                    if name == "slow":
+                        del usage["server_cpu_ms_per_request"]
                 sample.update(usage)
                 row[tag].append(sample)
                 print(key, tag, summary, usage["server_peak_kib"], "KiB", flush=True)

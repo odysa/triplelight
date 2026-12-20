@@ -93,6 +93,8 @@ Inspect both held RSS and the whole-process peak. Two probes per binary are
 individual observations, insufficient for tail percentiles.
 
 The report includes executable, query, driver, client and manifest hashes. Server
-CPU and peak KiB come from `wait4` over the process lifetime, including startup
-and warm-ups. The optional `.gz` suffix compresses the same JSON data and raw
+CPU comes from `wait4` over the process lifetime, including startup and
+warm-ups. Linux uses the server's `VmHWM` before shutdown for peak KiB. The
+separate `wait4_peak_kib` may include the driver's memory before exec. On
+macOS the driver reports the `wait4` peak. The optional `.gz` suffix compresses the same JSON data and raw
 samples. Check `complete` before interpreting a partially completed run.
