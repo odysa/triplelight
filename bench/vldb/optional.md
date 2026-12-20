@@ -17,6 +17,8 @@ python3 bench/vldb/optional.py run "$work" "$work/unlimited.json" \
   --binary "$base/triplelight" --candidate "$candidate/triplelight" --runs 5
 python3 bench/vldb/optional.py run "$work" "$work/budgeted.json" \
   --binary "$base/triplelight" --candidate "$candidate/triplelight" --runs 5 --query-memory-mib 64
+python3 bench/vldb/optional.py pressure "$work" "$work/pressure.json" \
+  --binary "$base/triplelight" --candidate "$candidate/triplelight" --copies 4 16 64 --runs 3
 python3 bench/vldb/modes.py "$work/queries" "$work/store" "$work/modes.json" \
   --baseline "$base" --release "$candidate" --runs 5
 python3 bench/vldb/optional.py verify-modes "$work" "$work/modes.json"
@@ -60,3 +62,22 @@ high-water mark in KiB, including startup, indexes and response buffers.
 Use the separate `modes.py` ABBA run for timing comparisons across HTTP, owned
 and ID results. It runs the original full queries without a memory limit. Its
 `queries[name].answer` should equal `answers[name].bag` in the fixture manifest.
+
+
+## Rejection curve
+
+`pressure` repeats the refusal and recovery check on one fresh server per
+sample. It alternates binary order by trial. At 20,000 items the default
+4, 16 and 64 input mappings imply 80,000, 320,000 and 1,280,000 output rows.
+Choose increasing positive counts. The command checks that input mappings and
+their output headers fit in 1 MiB and that the smallest complete answer exceeds
+it. Older binaries may build the entire result before enforcing a limit, so
+consider the expected number of rows before increasing the scale.
+
+The printed columns are binary, zero-based trial, expected rows, child peak
+KiB and milliseconds to drain the refusal. Server startup and the recovery
+lookup are outside this timer. `child_peak_kib` is the child process peak over
+its lifetime, measured by a fresh parent with one child on Linux or macOS.
+On Linux use `ready_peak_kib` and `refusal_peak_kib` for cumulative server
+high-water marks at readiness and immediately after the error, before the
+recovery lookup. These two fields are null on macOS.

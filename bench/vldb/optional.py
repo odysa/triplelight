@@ -3,9 +3,12 @@
 import argparse
 import hashlib
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import subprocess
+import sys
+import time
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -157,12 +160,15 @@ def peak_kib(pid):
     return None
 
 
-def refusal(binary, directory, n):
+def refusal(binary, directory, n, copies=None):
     # At least 65,536 results, even on small fixtures. Use a separate
     # server so this stress check cannot warm the timed process.
-    copies = (65536 + n - 1) // n
+    if copies is None:
+        copies = (65536 + n - 1) // n
     q = f"{PREFIX} SELECT * WHERE {{ VALUES ?tag {{ {':same ' * copies} }} OPTIONAL {{ ?r :key ?k }} }}"
     with server(binary, directory / "store", True, query_memory_mib=1) as (url, pid):
+        ready = peak_kib(pid)
+        start = time.perf_counter_ns()
         try:
             request(url, q)
         except HTTPError as error:
@@ -171,11 +177,15 @@ def refusal(binary, directory, n):
                 raise
         else:
             raise RuntimeError("expected a 1 MiB memory refusal")
+        elapsed = (time.perf_counter_ns() - start) / 1e6
+        rejected = peak_kib(pid)
         follow_up = canonical(request(url, f"{PREFIX} SELECT ?k WHERE {{ :r0 :key ?k }}"), False)
         if follow_up != expected(["k"], [("k0",)]):
             raise RuntimeError("incorrect answer after a memory refusal")
         return dict(memory_mib=1, status=503, message=message, follow_up=follow_up,
-                    expected_rows=copies * n, server_peak_kib=peak_kib(pid))
+                    expected_rows=copies * n, server_peak_kib=peak_kib(pid),
+                    query_sha256=hashlib.sha256(q.encode()).hexdigest(), refusal_ms=elapsed,
+                    ready_peak_kib=ready, refusal_peak_kib=rejected)
 
 
 def check_case(url, query, oracle, runs):
@@ -200,9 +210,51 @@ def verify_modes(info, report):
         raise RuntimeError("modes report does not match the typed oracle")
 
 
+def validate_pressure(items, copies):
+    if not copies or copies[0] <= 0 or copies != sorted(set(copies)):
+        raise ValueError("copies must be positive and strictly increasing")
+    # SELECT * has three slots. Check that the input and a second vector
+    # of headers fit but even the smallest complete answer exceeds 1 MiB.
+    headers = max(4, 1 << (copies[-1] - 1).bit_length())
+    if 48 * copies[-1] + 24 * headers > 1 << 20:
+        raise ValueError("too many copies for the input to fit 1 MiB")
+    if 48 * items * copies[0] <= 1 << 20:
+        raise ValueError("smallest product must exceed 1 MiB")
+
+
+def pressure_point(binary, directory, n, copies):
+    # A fresh worker has exactly one server child. This isolates the
+    # child high-water mark even on macOS, where /proc is unavailable.
+    import resource
+    point = refusal(binary, directory, n, copies)
+    rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    point["child_peak_kib"] = rss // 1024 if sys.platform == "darwin" else rss
+    return point
+
+
+def pressure(args, info):
+    items = info["dataset"]["items"]
+    validate_pressure(items, args.copies)
+    binaries = [("base", args.binary)]
+    if args.candidate:
+        binaries.append(("candidate", args.candidate))
+    report = dict(dataset=info["dataset"], stats=True, memory_mib=1, runs=args.runs,
+                  platform=sys.platform, rayon_threads=os.getenv("RAYON_NUM_THREADS"),
+                  binaries={label: hashlib.sha256(path.read_bytes()).hexdigest()
+                            for label, path in binaries}, samples=[])
+    with multiprocessing.get_context("spawn").Pool(1, maxtasksperchild=1) as worker:
+        for copies in args.copies:
+            for trial in range(args.runs):
+                for label, binary in binaries if trial % 2 == 0 else reversed(binaries):
+                    sample = worker.apply(pressure_point, (binary, args.directory, items, copies))
+                    sample.update(label=label, copies=copies, trial=trial)
+                    report["samples"].append(sample)
+                    print(label, trial, sample["expected_rows"], sample["child_peak_kib"],
+                          round(sample["refusal_ms"], 3), flush=True)
+    args.report.write_text(json.dumps(report, indent=2) + "\n")
+
+
 def run(args, info):
-    if hashlib.sha256((args.directory / "store/MANIFEST").read_bytes()).hexdigest() != info["dataset"]["manifest_sha256"]:
-        raise RuntimeError("store manifest changed")
     report = dict(dataset=info["dataset"], query_memory_mib=args.query_memory_mib, stats=True,
                   rayon_threads=os.getenv("RAYON_NUM_THREADS"), runs=args.runs, engines={})
     orders = {}
@@ -235,14 +287,18 @@ def main():
     make = sub.add_parser("prepare")
     compare = sub.add_parser("run")
     check = sub.add_parser("verify-modes")
-    for cmd in (make, compare, check):
+    curve = sub.add_parser("pressure")
+    for cmd in (make, compare, check, curve):
         cmd.add_argument("directory", type=Path)
-    for cmd in (make, compare):
+    for cmd in (make, compare, curve):
         cmd.add_argument("--binary", type=Path, required=True)
     make.add_argument("--items", type=int, default=20000)
-    check.add_argument("report", type=Path)
-    compare.add_argument("report", type=Path)
-    compare.add_argument("--candidate", type=Path)
+    for cmd in (compare, check, curve):
+        cmd.add_argument("report", type=Path)
+    for cmd in (compare, curve):
+        cmd.add_argument("--candidate", type=Path)
+    curve.add_argument("--copies", type=int, nargs="+", default=[4, 16, 64])
+    curve.add_argument("--runs", type=int, default=3)
     compare.add_argument("--query-memory-mib", type=int)
     compare.add_argument("--runs", type=int, default=5)
     args = parser.parse_args()
@@ -257,6 +313,13 @@ def main():
         print(f"{len(info['answers'])} typed answers match")
     elif args.runs < 1:
         parser.error("--runs must be positive")
+    elif hashlib.sha256((args.directory / "store/MANIFEST").read_bytes()).hexdigest() != info["dataset"]["manifest_sha256"]:
+        parser.error("store manifest changed")
+    elif args.mode == "pressure":
+        try:
+            pressure(args, info)
+        except ValueError as error:
+            parser.error(str(error))
     else:
         run(args, info)
 

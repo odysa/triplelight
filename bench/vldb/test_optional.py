@@ -33,6 +33,12 @@ class Fixture(unittest.TestCase):
         for r, k in data["control"]:
             self.assertEqual(got[r, k], max(bs[r], 1) * max(cs[k], 1))
 
+    def test_pressure_requires_a_small_input_and_an_oversized_product(self):
+        optional.validate_pressure(20000, [4, 16, 64])
+        for copies in ([], [0], [-1], [4, 4], [16, 4], [1], [4, 65536]):
+            with self.subTest(copies=copies), self.assertRaises(ValueError):
+                optional.validate_pressure(20000, copies)
+
     def test_verify_modes(self):
         info = {"dataset": {"manifest_sha256": "store"}, "answers": {
             "q": {"query_sha256": "query", "bag": [1, "typed"]}}}
