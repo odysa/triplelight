@@ -1,6 +1,7 @@
 //! A chronological certificate through the original seed posting.
 //! Every previous verdict is final. A positive can bridge a partial
 //! posting, but only complete, untruncated cuts can prove a negative.
+use super::super::protocol::Contacts;
 use super::{Earlier, Meter, Pair, Proof, Searches, Side, Space, TermId, UNBOUND};
 
 const WIDTH: usize = 4;
@@ -10,12 +11,13 @@ pub(super) struct Plan<'a> {
     predicate: TermId,
     roots: (u32, u32),
     width: usize,
+    contacts: Contacts,
     earlier: Earlier<'a>,
 }
 
 impl<'a> Plan<'a> {
-    pub(super) fn new(pair: Pair, predicate: TermId, roots: (u32, u32), wide: bool, earlier: Earlier<'a>) -> Self {
-        Self { pair, predicate, roots, width: if wide { WIDTH } else { 1 }, earlier }
+    pub(super) fn new(pair: Pair, predicate: TermId, roots: (u32, u32), wide: bool, contacts: Contacts, earlier: Earlier<'a>) -> Self {
+        Self { pair, predicate, roots, contacts, width: if wide { WIDTH } else { 1 }, earlier }
     }
 }
 
@@ -89,6 +91,7 @@ impl Window {
 }
 
 struct Cut {
+    contacts: Contacts,
     left: Window,
     right: Window,
     crossed: bool,
@@ -100,12 +103,14 @@ impl Cut {
     /// nonempty cycle. All remaining paths need a nonempty middle.
     fn proof(&mut self, (old_l, old_r): (usize, usize), earlier: Earlier<'_>, meter: &mut Meter) -> Option<Proof> {
         let (l, r) = (&mut self.left, &mut self.right);
-        if l.extend(old_l, r.seed, false, earlier, meter) || r.extend(old_r, l.seed, true, earlier, meter) {
+        let axes = self.contacts != Contacts::Cross;
+        if axes && (l.extend(old_l, r.seed, false, earlier, meter) || r.extend(old_r, l.seed, true, earlier, meter)) {
             return Some(Proof::Relay)
         }
         // Check each pair of spokes at most once. Keeping just a
         // conjunction means no rectangle of pairs is materialized.
-        for i in 0..l.len {
+        let cross = self.contacts != Contacts::Axis;
+        for i in 0..if cross { l.len } else { 0 } {
             let start = if i < old_l { old_r } else { 0 };
             for j in start..r.len {
                 let (u, v) = (l.values[i], r.values[j]);
@@ -122,8 +127,8 @@ impl Cut {
                 self.crossed &= answer == Some(false);
             }
         }
-        if (l.complete() && l.excluded) || (r.complete() && r.excluded) { return Some(Proof::Seal) }
-        if l.complete() && r.complete() && self.crossed {
+        if axes && ((l.complete() && l.excluded) || (r.complete() && r.excluded)) { return Some(Proof::Seal) }
+        if cross && l.complete() && r.complete() && self.crossed {
             meter.rectangle(false);
             return Some(Proof::Seal)
         }
@@ -133,9 +138,10 @@ impl Cut {
 
 impl Searches<'_> {
     pub(super) fn spokes(&mut self, plan: Plan<'_>, meter: &mut Meter, space: &mut Space<'_>) -> Option<Proof> {
-        let Plan { pair, predicate, roots: (f, r), width, earlier } = plan;
+        let Plan { pair, predicate, roots: (f, r), width, contacts, earlier } = plan;
         if self.forward.intersects(f, &self.reverse, r, space) { return Some(Proof::Meet) }
         let mut cut = Cut {
+            contacts,
             left: Window::load(&self.forward, f, width, space),
             right: Window::load(&self.reverse, r, width, space),
             crossed: true,

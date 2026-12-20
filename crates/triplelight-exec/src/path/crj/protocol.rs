@@ -47,8 +47,11 @@ impl Assistance {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Contacts { Axis, Cross, Both }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
-    Spokes { wide: bool }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
+    Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -103,8 +106,12 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
-            "spokes1" => Self::Spokes { wide: false },
-            "spokes4" => Self::Spokes { wide: true },
+            "spokes1" => Self::Spokes { wide: false, contacts: Contacts::Both },
+            "spokes4" => Self::Spokes { wide: true, contacts: Contacts::Both },
+            "seed-axis1" => Self::Spokes { wide: false, contacts: Contacts::Axis },
+            "seed-axis4" => Self::Spokes { wide: true, contacts: Contacts::Axis },
+            "seed-cross1" => Self::Spokes { wide: false, contacts: Contacts::Cross },
+            "seed-cross4" => Self::Spokes { wide: true, contacts: Contacts::Cross },
             "cited4" => Self::Cited,
             "cited16" => Self::WideCited,
             "guarded-cited" => Self::Assist(Assistance::Cited),
@@ -132,8 +139,12 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
-            Self::Spokes { wide: false } => "spokes1",
-            Self::Spokes { wide: true } => "spokes4",
+            Self::Spokes { wide: false, contacts: Contacts::Both } => "spokes1",
+            Self::Spokes { wide: true, contacts: Contacts::Both } => "spokes4",
+            Self::Spokes { wide: false, contacts: Contacts::Axis } => "seed-axis1",
+            Self::Spokes { wide: true, contacts: Contacts::Axis } => "seed-axis4",
+            Self::Spokes { wide: false, contacts: Contacts::Cross } => "seed-cross1",
+            Self::Spokes { wide: true, contacts: Contacts::Cross } => "seed-cross4",
             Self::Cited => "cited4",
             Self::WideCited => "cited16",
             Self::Assist(Assistance::Cited) => "guarded-cited",

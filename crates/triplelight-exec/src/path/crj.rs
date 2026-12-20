@@ -391,7 +391,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 mod tests {
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
-    use super::protocol::Assistance;
+    use super::protocol::{Assistance, Contacts};
     use crate::storage::{Dictionary, StorageError};
     use triplelight_rdf::{Term, TermRef};
     use super::*;
@@ -430,7 +430,12 @@ mod tests {
                     for mode in [
                         Mode::Assist(Assistance::Paired), Mode::Assist(Assistance::Meeting),
                         Mode::Assist(Assistance::Half), Mode::Assist(Assistance::Quarter),
-                        Mode::Spokes { wide: false }, Mode::Spokes { wide: true },
+                        Mode::Spokes { wide: false, contacts: Contacts::Both },
+                        Mode::Spokes { wide: true, contacts: Contacts::Both },
+                        Mode::Spokes { wide: false, contacts: Contacts::Axis },
+                        Mode::Spokes { wide: true, contacts: Contacts::Axis },
+                        Mode::Spokes { wide: false, contacts: Contacts::Cross },
+                        Mode::Spokes { wide: true, contacts: Contacts::Cross },
                         Mode::Cited, Mode::WideCited, Mode::Assist(Assistance::Cited),
                         Mode::Frontier, Mode::WideFrontier, Mode::Assist(Assistance::Guarded),
                         Mode::Assist(Assistance::GuardedQuarter), Mode::Assist(Assistance::GuardedSparse),
@@ -614,7 +619,7 @@ mod tests {
         // Shift the seven-vertex example by one to leave zero unbound.
         let g = Triples::new(&[[1,8,2], [1,8,3], [1,8,6], [3,8,4], [4,8,7], [5,8,7], [6,8,7]]);
         for (wide, expected) in [(false, [2,8,8,8]), (true, [2,6,8,10])] {
-            let cfg = options(Mode::Spokes { wide });
+            let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
             let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
             let cumulative = [(3,4), (1,7), (1,6), (6,7)].map(|(s,t)| {
                 assert_eq!(b.test(TermId(s), TermId(t)), Some(true));
@@ -628,7 +633,7 @@ mod tests {
     fn spoke_cuts_do_not_confuse_a_meeting_with_a_nonempty_cycle() {
         let g = Triples::new(&[[1,8,2], [2,8,3]]);
         for wide in [false, true] {
-            let cfg = options(Mode::Spokes { wide });
+            let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
             let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
             assert_eq!(b.test(TermId(2), TermId(2)), Some(false));
             assert_eq!(b.test(TermId(1), TermId(3)), Some(true));
@@ -645,7 +650,7 @@ mod tests {
             if yes { edges.push([2,8,50]); }
             let g = Triples::new(&edges);
             for wide in [false, true] {
-                let cfg = options(Mode::Spokes { wide });
+                let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
                 let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
                 assert_eq!(b.test(TermId(2), TermId(50)), Some(yes));
                 let paid = b.meter.work().0;
@@ -664,7 +669,7 @@ mod tests {
         edges.extend((2..=5).map(|v| [1,8,v]));
         let g = Triples::new(&edges);
         for wide in [false, true] {
-            let cfg = options(Mode::Spokes { wide });
+            let cfg = options(Mode::Spokes { wide, contacts: Contacts::Both });
             let mut b = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
             for u in 2..=5 { assert_eq!(b.test(TermId(u), TermId(50)), Some(false)); }
             assert_eq!(b.test(TermId(1), TermId(100)), Some(true));

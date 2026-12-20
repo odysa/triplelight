@@ -430,8 +430,8 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-        if let Mode::Spokes { wide } = mode {
-            let plan = spokes::Plan::new(pair, p, (f, r), wide, earlier?);
+        if let Mode::Spokes { wide, contacts } = mode {
+            let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts, earlier?);
             return self.spokes(plan, meter, space);
         }
         if let Mode::Assist(policy) = mode {
