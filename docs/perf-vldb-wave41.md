@@ -153,8 +153,25 @@ The successive binaries are `7de717ef`, `6c6d3874`, `16e5c7b6` and
 dictionary reads from `7b694be4` and cursor buffer reuse from `988a24d1`.
 It keeps the newer ordinary dictionary decoder and split index modules
 of `920ed25e`, uses typed cursor blocks for Rust 1.100 and leaves the
-builder untouched. The numbers above describe their listed development
-revisions. They do not establish the performance of the extra changes.
+builder untouched.
+
+The [integration check](../bench/results/vldb-wave41/final.json) compares
+`ef84fdb3` → `cc6b0e00` on the same five inputs. This measures the combined
+effect of the integration and both additional changes.
+
+| Input | Ordinary wall s | Scratch wall s | Scratch CPU s | Scratch peak RSS MiB |
+|---|---:|---:|---:|---:|
+| BSBM-like | 21.553 → 21.768 | 3.315 → 3.295 | 4.123 → 4.065 | 93.1 → 90.4 |
+| LUBM-like | 6.236 → 6.093 | 4.060 → 3.790 | 6.354 → 5.239 | 90.8 → 90.8 |
+| WatDiv-like | 5.117 → 4.841 | 1.615 → 1.576 | 2.384 → 2.172 | 101.0 → 100.3 |
+| Predicate grid | 12.390 → 10.943 | 3.323 → 3.360 | 3.603 → 3.646 | 98.6 → 86.6 |
+| Fallback grid | 3.582 → 3.521 | 1.593 → 1.561 | 1.707 → 1.714 | 62.8 → 64.6 |
+
+On the six-order predicate grid the integrated build used 12.0 MiB less
+peak RSS with scratch. Elapsed time rose 1.1%. LUBM-like scratch verification
+used 18% less CPU. Looking only at the integrated binary in this interleaved
+comparison, the LUBM-like case now took 3.790 s with scratch versus 6.093 s
+without.
 
 ## Protocol and scope
 
@@ -171,7 +188,8 @@ One binary runs ordinary, scratch, scratch, ordinary. Two binaries run
 ordinary A B, scratch A B B A, ordinary B A. Each comparison uses the
 median of two measurements per side, their arithmetic mean. This is a
 single ABBA block per input, without confidence intervals. Small differences
-are inconclusive. All 140 child processes across four reports share one boot digest. Every successful child had zero exit status,
+are inconclusive. All 180 child processes across five reports share one boot digest.
+Every child had zero exit status,
 the exact expected file-size receipt, empty stderr and an empty scratch
 directory on return. Raw reports retain SHA-256 identities and every sample.
 The only sanitization replaces the boot UUID with its SHA-256 digest.
