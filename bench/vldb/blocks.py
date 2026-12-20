@@ -44,12 +44,12 @@ def peer_store_hash(args):
     return hashlib.sha256((identity + version).encode()).hexdigest()
 
 
-def checked(source, ordered, verifier=None):
-    if verifier is not None:
+def checked(source, ordered, verifier=None, *, qlever=False):
+    if verifier is not None and not qlever:
         from fast_select import canonical
         return canonical(source, ordered, binary=verifier, **LIMITS)
     with (source.open("rb") if isinstance(source, Path) else io.BytesIO(source)) as stream:
-        return verify(stream, ordered=ordered, **LIMITS)["typed"]
+        return verify(stream, ordered=ordered, qlever=qlever, **LIMITS)["typed"]
 
 
 def clear_cache(url):
@@ -67,7 +67,7 @@ def clear_cache(url):
     return state
 
 
-def http_passes(endpoint, queries, verifier, results, clear=False):
+def http_passes(endpoint, queries, verifier, results, *, qlever=False):
     target = urlsplit(endpoint)
     if target.scheme != "http" or target.hostname != "127.0.0.1" or not target.port:
         raise ValueError("local HTTP endpoint required")
@@ -76,7 +76,7 @@ def http_passes(endpoint, queries, verifier, results, clear=False):
             args = urlencode({"query": text}).encode()
             headers = {"Accept": "application/sparql-results+json",
                        "Content-Type": "application/x-www-form-urlencoded"}
-            state = clear_cache(target) if clear else None
+            state = clear_cache(target) if qlever else None
             with closing(http.client.HTTPConnection(target.hostname, target.port, timeout=180)) as conn:
                 start = time.perf_counter_ns()
                 conn.request("POST", target.path, args, headers)
@@ -87,7 +87,7 @@ def http_passes(endpoint, queries, verifier, results, clear=False):
                     ns = time.perf_counter_ns() - start
                     if reply.headers.get_content_type() not in {"application/sparql-results+json", "application/json"}:
                         raise ValueError("expected JSON SELECT result")
-            result = checked(body, "ORDER BY" in text.upper(), verifier)
+            result = checked(body, "ORDER BY" in text.upper(), verifier, qlever=qlever)
             results.append(dict(name=name, sample=sample, ns=ns, answer=result, bytes=len(body),
                                 wire_sha256=hashlib.sha256(body).hexdigest(), cache_after_clear=state))
             del body
@@ -180,7 +180,7 @@ def qlever(args, queries, record, budget):
             record["ready"] = monitor.snapshot()
             record["controls"] = monitor.controls
             record["cpus"] = sorted(os.sched_getaffinity(pid))
-        http_passes(url, queries, args.verifier, record["samples"], clear=True)
+        http_passes(url, queries, args.verifier, record["samples"], qlever=True)
         if budget:
             record["resources"] = monitor.snapshot()
 

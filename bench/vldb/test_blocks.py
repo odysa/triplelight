@@ -8,6 +8,27 @@ HASH = "b" * 64
 ANSWER = [3, HASH]
 
 
+class QLeverMetadata(unittest.TestCase):
+    def test_only_the_pinned_extension_is_accepted(self):
+        from blocks import checked, Rejected
+
+        plain = b'{"head":{"vars":["x"]},"results":{"bindings":[{}]}}'
+        meta = b'"meta":{"query-time-ms":32,"result-size-total":1,"warnings":[]}'
+        body = plain[:-1] + b"," + meta + b"}"
+        expected = checked(plain, False)
+        self.assertEqual(checked(body, False, qlever=True), expected)
+        self.assertEqual(checked(b"{" + meta + b"," + plain[1:], False, qlever=True), expected)
+        with self.assertRaises(Rejected):
+            checked(body, False)
+        for bad in (plain, body + b"{}", body.replace(meta, meta + b"," + meta),
+                    body.replace(b":32", b":true"), body.replace(b":32", b":-1"),
+                    body.replace(b":1,", b":2,"), body.replace(b":1,", b":true,"),
+                    body.replace(b":[]", b':["partial"]'), body.replace(b'"warnings"', b'"extra"'),
+                    body.replace(b'[{}]', b'[{"y":{"type":"literal","value":"x"}}]')):
+            with self.subTest(body=bad), self.assertRaises(Rejected):
+                checked(bad, False, qlever=True)
+
+
 class Blocks(unittest.TestCase):
     def setUp(self):
         self.hashes = {"q": HASH, "r": "a" * 64, "repeat": HASH}

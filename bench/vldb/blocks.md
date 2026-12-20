@@ -99,6 +99,15 @@ manages its own group cleanup. Each QLever request starts with a
 verified empty result cache. Clearing and checking use separate untimed
 connections. Structural caches and pages can still be warm.
 
+The pinned QLever server adds a top-level `meta` object. Only its arm
+uses the Python stream verifier with this extension enabled, even when
+the compact IRI verifier is available. The object must contain a
+nonnegative integer `query-time-ms`, an integer `result-size-total`
+equal to the number of bindings and an empty list of `warnings`.
+An unknown field, duplicate key or missing object fails the arm.
+The wire checksum and elapsed time cover the original response.
+The server's reported time has no role in the comparison.
+
 The optional reference triple consists of a TripleLight load receipt,
 independent engine metadata and typed answer file in the format of
 [Wave 22](../results/vldb-wave22). For example, use
