@@ -12,6 +12,13 @@ use crate::id_hash::IdMap;
 const NONE: usize = usize::MAX;
 const PENDING: usize = 0;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::path) enum Strategy {
+    Retire,
+    Hub,
+    Matching,
+}
+
 struct Axis {
     keys: Vec<TermId>,
     mass: Vec<u64>,
@@ -160,7 +167,7 @@ pub(crate) fn count_product(
     mut batch: Crj<'_>,
     left: &[TermId],
     right: &[TermId],
-    hub: bool,
+    strategy: Strategy,
 ) -> Option<u64> {
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
@@ -171,7 +178,7 @@ pub(crate) fn count_product(
     let sources = Axis::new(left, || batch.check());
     let targets = Axis::new(right, || batch.check());
     let total = Partition::new(&targets, || batch.check())
-        .discharge(&mut batch, &sources, &targets, hub);
+        .discharge(&mut batch, &sources, &targets, strategy);
     if let Some(tally) = &total {
         batch.record_product(
             [&sources.keys, &targets.keys],
@@ -189,9 +196,26 @@ impl Partition {
         batch: &mut Crj<'_>,
         sources: &Axis,
         targets: &Axis,
-        hub: bool,
+        strategy: Strategy,
     ) -> Option<Tally> {
         let outside = |v| !sources.rank.contains_key(&v) && !targets.rank.contains_key(&v);
+        let hub = strategy != Strategy::Retire;
+        if strategy == Strategy::Matching {
+            // Zip distinct endpoints, resolve each pivot completely, and
+            // retain its paired prefixes. No output is paid in this pass.
+            // Pending columns are initially linked in target rank order.
+            let mut previous = NONE;
+            for (j, (&s, &t)) in sources.keys.iter().zip(&targets.keys).enumerate() {
+                let mark = &mut self.columns[j].mark;
+                batch.test_hub(s, t, &mut None, mark, outside)?;
+                if let Some(key) = batch.first_outside(t, true, mark, outside) {
+                    self.detach(j, previous, targets.mass[j]);
+                    self.classify(j, key, targets.mass[j]);
+                } else {
+                    previous = j;
+                }
+            }
+        }
         let mut tally = Tally::default();
         for (i, &s) in sources.keys.iter().enumerate() {
             batch.check();
@@ -200,7 +224,13 @@ impl Partition {
             }
             let mut cursor = 0;
             let mut left = None;
-            let mut label = None;
+            // A primed source is revisited only once. The prefix
+            // scanned here is already covered by matching work.
+            let mut label = if strategy == Strategy::Matching {
+                batch.first_outside(s, false, &mut left, outside)
+            } else {
+                None
+            };
             let mut paid = NONE;
             loop {
                 let id = self.active.get(cursor).copied().unwrap_or(PENDING);
@@ -355,14 +385,14 @@ mod tests {
                         expected += u64::from(reach[a.0 as usize - 1] & (1 << (b.0 - 1)) != 0);
                     }
                 }
-                for hub in [false, true] {
+                for plan in [Strategy::Retire, Strategy::Hub, Strategy::Matching] {
                     let budget = MemoryBudget::new(1 << 18);
                     let batch =
                         Crj::new(&graph, positive(inverse), &cfg, Some(&budget), 0, None).unwrap();
                     assert_eq!(
-                        count_product(batch, &left, &right, hub),
+                        count_product(batch, &left, &right, plan),
                         Some(expected),
-                        "{bits} {inverse} {hub}"
+                        "{bits} {inverse} {plan:?}"
                     );
                     assert_eq!(budget.used(), 0);
                 }
@@ -387,10 +417,18 @@ mod tests {
         let sources = Axis::new(&keys(0), || {});
         let targets = Axis::new(&keys(n), || {});
         let result = Partition::new(&targets, || {})
-            .discharge(&mut batch, &sources, &targets, true)
+            .discharge(&mut batch, &sources, &targets, Strategy::Hub)
             .unwrap();
         assert_eq!(result.answers, 9 * n * n);
         assert_eq!(result.bulk, 9 * (n - 1) * (n - 1));
         assert_eq!(batch.calls, 2 * n as usize - 1);
+        let mut matched = Crj::new(&graph, positive(false), &cfg, None, 0, None).unwrap();
+        let result = Partition::new(&targets, || {})
+            .discharge(&mut matched, &sources, &targets, Strategy::Matching)
+            .unwrap();
+        assert_eq!(result.answers, 9 * n * n);
+        assert_eq!(result.bulk, result.answers);
+        assert_eq!(matched.meter.work().0, 2 * n);
+        assert_eq!(matched.calls, n as usize);
     }
 }

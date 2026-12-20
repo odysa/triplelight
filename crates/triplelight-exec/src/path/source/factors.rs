@@ -18,16 +18,16 @@ use std::sync::OnceLock;
 #[derive(Copy, Clone)]
 enum Policy {
     Filter,
-    Retire,
-    Hub,
+    Count(rectangle::Strategy),
 }
 
 fn policy() -> Option<Policy> {
     static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
     *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
         Ok("1") => Some(Policy::Filter),
-        Ok("retire") => Some(Policy::Retire),
-        Ok("hub") => Some(Policy::Hub),
+        Ok("retire") => Some(Policy::Count(rectangle::Strategy::Retire)),
+        Ok("hub") => Some(Policy::Count(rectangle::Strategy::Hub)),
+        Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
         _ => None,
     })
 }
@@ -267,10 +267,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let GraphPattern::Join { left, right } = inner else {
             return None;
         };
-        let hub = match policy()? {
-            Policy::Filter => return None,
-            Policy::Retire => false,
-            Policy::Hub => true,
+        let Policy::Count(strategy) = policy()? else {
+            return None;
         };
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
@@ -311,6 +309,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let sources = self.read_axis(p, k, n.try_into().ok()?)?;
         let targets = self.read_axis(q, h, m.try_into().ok()?)?;
-        rectangle::count_product(batch, &sources, &targets, hub)
+        rectangle::count_product(batch, &sources, &targets, strategy)
     }
 }
