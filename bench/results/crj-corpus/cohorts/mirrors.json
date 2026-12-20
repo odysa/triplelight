@@ -1,6 +1,6 @@
 {
   "format": "crj-mirror-v1",
-  "cohort_report_sha256": "e5050e57112c658a53ad0915b8c16938ba3bd2c63c8f0a8e73f4aec4b151966f",
+  "cohort_report_sha256": "7e443e3a935458202ac93c61b3859c67c0f8368e6fe91ccf7e2459a832c8db7d",
   "timing": {
     "http": {
       "common": [
@@ -9822,13 +9822,1745 @@
       "unclocked_ceiling_ns": 175147470912
     }
   },
-  "large_cap": {},
+  "large_cap": {
+    "ids": {
+      "main": {
+        "same_binary": true,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "timeout/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          }
+        }
+      },
+      "forward": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_rows/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 179,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3539,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3703,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3643,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 799,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 666390,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 916,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3643,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1493,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1493,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "reverse": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_rows/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 10692218,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 4597,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 4640,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 4598,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 895,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 6012308,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 705,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 4598,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1435,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1438,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "heuristic": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_rows/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 179,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 4964,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 5070,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 4968,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 930,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 582062,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 940,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 4968,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1810,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1764,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "independent": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_rows/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 173874,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 23770,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 25694,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 24280,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 1730,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 16474440,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 2660,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 24280,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 6464,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 6692,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "paired": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_rows/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 358,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3460,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3508,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 978,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 648254,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 1092,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1756,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1692,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "meeting": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_rows/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 358,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3396,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3438,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3400,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 904,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 647158,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 1092,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3400,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1748,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1684,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "matching": {
+        "same_binary": null,
+        "hdt_matches": 10,
+        "transitions": {},
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 358,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3460,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3508,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 978,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 648254,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 1092,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1756,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1692,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          }
+        }
+      }
+    },
+    "http": {
+      "main": {
+        "same_binary": true,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "timeout/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 0,
+            "strategies": [],
+            "factor_records": null
+          }
+        }
+      },
+      "forward": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_bytes/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 179,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3539,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3703,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3643,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 799,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 666390,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 916,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3643,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1493,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1493,
+            "strategies": [
+              "forward"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "reverse": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_bytes/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 10692218,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 4597,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 4640,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 4598,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 895,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 6012308,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 705,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 4598,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1435,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1438,
+            "strategies": [
+              "reverse"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "heuristic": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_bytes/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 179,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 4964,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 5070,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 4968,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 930,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 582062,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 940,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 4968,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1810,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1764,
+            "strategies": [
+              "heuristic"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "independent": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_bytes/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 173874,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 23770,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 25694,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 24280,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 1730,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 16474440,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 2660,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 24280,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 6464,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 6692,
+            "strategies": [
+              "independent"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "paired": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_bytes/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 358,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3460,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3508,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 978,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 648254,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 1092,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1756,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1692,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "meeting": {
+        "same_binary": false,
+        "hdt_matches": 10,
+        "transitions": {
+          "ok/ok": 9,
+          "oversized_bytes/ok": 1
+        },
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 358,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3396,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3438,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3400,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 904,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 647158,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 1092,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3400,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1748,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1684,
+            "strategies": [
+              "meeting"
+            ],
+            "factor_records": null
+          }
+        }
+      },
+      "matching": {
+        "same_binary": null,
+        "hdt_matches": 10,
+        "transitions": {},
+        "changed_work": {},
+        "by_query": {
+          "c2rpqs/234": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 1328,
+            "events": 358,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/129": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 53123,
+            "events": 3460,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/133": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65747,
+            "events": 3508,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/125": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 58724,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/126": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 5883715,
+            "events": 978,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/143": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 149585107,
+            "events": 648254,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/124": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 65,
+            "events": 1092,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/132": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 55647,
+            "events": 3468,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/127": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 2876,
+            "events": 1756,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          },
+          "c2rpqs/123": {
+            "status": "ok",
+            "hdt_match": true,
+            "response_bytes": 3709,
+            "events": 1692,
+            "strategies": [
+              "paired"
+            ],
+            "factor_records": 0
+          }
+        }
+      }
+    }
+  },
   "ledger_tsv_sha256": {
     "http": "198c9ff1f367c01fa06184b209129f6d2218fe55193b84c4b59c0a1e1f52c4c4",
     "ids": "ae6b9234db8b8184a92d46201e4ca33335cc798fd8c30bf7ae30e6e0311273e6"
   },
-  "pending": [
-    "answers-crjmain-crj2-http",
-    "answers-crjmain-crj2-ids"
-  ]
+  "pending": []
 }
