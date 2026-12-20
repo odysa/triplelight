@@ -191,17 +191,10 @@ impl Neighbors {
         }
         let probe = &mut probes[edge.pat];
         let prefix = [edge.pred, id];
-        // Use the exact range count to avoid collecting high-degree lists.
-        let n = probe.count(&prefix).unwrap_or_else(|e| storage_failure(e));
-        let fits = n <= LIST_LIMIT as u64;
+        let fits = probe
+            .collect_tail(&prefix, LIST_LIMIT, &mut self.ids)
+            .unwrap_or_else(|e| storage_failure(e));
         self.last = Some((id, fits));
-        self.ids.clear();
-        if fits && n != 0 {
-            self.ids.reserve_exact((n as usize).next_power_of_two());
-            probe
-                .visit(&prefix, &mut |v| self.ids.push(v))
-                .unwrap_or_else(|e| storage_failure(e));
-        }
         fits.then_some(&self.ids)
     }
 }

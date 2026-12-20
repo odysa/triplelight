@@ -86,6 +86,20 @@ pub trait Probe {
     fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
         visit_by_seek(self, prefix, emit)
     }
+    /// Replace `out` with the sorted final IDs when the prefix fits.
+    /// Returns false with an empty buffer on overflow. On I/O error the
+    /// caller must discard any partial output. Disks can fuse the size
+    /// check with a single walk instead of locating the prefix twice.
+    fn collect_tail(&mut self, prefix: &[TermId; 2], limit: usize, out: &mut Vec<TermId>) -> Result<bool, StorageError> {
+        out.clear();
+        let rows = self.count(prefix)?;
+        if rows > limit as u64 { return Ok(false) }
+        if rows != 0 {
+            out.reserve(rows as usize);
+            self.visit(prefix, &mut |id| out.push(id))?;
+        }
+        Ok(true)
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError>;
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError>;
 }

@@ -294,6 +294,13 @@ impl triplelight_core::storage::Probe for OverlayProbe<'_> {
         }
         Ok(())
     }
+    fn collect_tail(&mut self, prefix: &[TermId; 2], limit: usize, out: &mut Vec<TermId>) -> Result<bool, StorageError> {
+        if self.0.delta.untouched(self.1, prefix) { return self.2.collect_tail(prefix, limit, out); }
+        out.clear();
+        if self.0.count(self.1, prefix)? > limit as u64 { return Ok(false) }
+        self.visit(prefix, &mut |id| out.push(id))?;
+        Ok(true)
+    }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError> { self.0.count(self.1, prefix) }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> { self.0.seek(self.1, prefix, target) }
 }

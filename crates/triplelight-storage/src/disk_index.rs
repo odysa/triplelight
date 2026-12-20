@@ -557,6 +557,21 @@ impl Cursor<'_, 3> {
     /// Locate the prefix once per block. The cursor pins the decoded block,
     /// so a callback can freely reenter the index through another cursor.
     pub(super) fn visit_tail(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> io::Result<()> {
+        self.walk_tail(prefix, None, |id| { emit(id); true }).map(|_| ())
+    }
+
+    pub(super) fn bounded_tail(&mut self, prefix: &[TermId; 2], limit: usize, out: &mut Vec<TermId>) -> io::Result<bool> {
+        out.clear();
+        let fits = self.walk_tail(prefix, Some(limit), |id| {
+            if out.len() == limit { return false }
+            out.push(id);
+            true
+        })?;
+        if !fits { out.clear(); }
+        Ok(fits)
+    }
+
+    fn walk_tail(&mut self, prefix: &[TermId; 2], mut limit: Option<usize>, mut emit: impl FnMut(TermId) -> bool) -> io::Result<bool> {
         let mut low = [prefix[0], prefix[1], TermId(0)];
         loop {
             let Some(start) = self.index.with_block_for(
@@ -566,14 +581,23 @@ impl Cursor<'_, 3> {
                     let at = find_row_from(rows, start, |r| row_lt(r, &low));
                     (at, at)
                 },
-            )? else { return Ok(()) };
+            )? else { return Ok(true) };
             let (_, rows) = self.hint.rows.as_ref().expect("a cursor retains its block");
+            // If a group spans blocks, reject a hub before walking all
+            // of them. The group contains the first excess row whenever
+            // the directory key at the end of that block still matches.
+            if let Some(cap) = limit.take()
+                && rows.last().unwrap()[..2] == *prefix
+                && let Some(past) = (self.hint.block as u64 * BLOCK_ROWS + start as u64).checked_add(cap as u64)
+                && past < self.index.rows
+                && self.index.last_keys[(past / BLOCK_ROWS) as usize][..2] == *prefix
+            { return Ok(false) }
             for row in &rows[start..] {
-                if row[..2] != *prefix { return Ok(()); }
-                emit(row[2]);
+                if row[..2] != *prefix { return Ok(true); }
+                if !emit(row[2]) { return Ok(false) }
                 self.hint.offset += 1;
             }
-            let Some(next) = rows.last().unwrap()[2].0.checked_add(1) else { return Ok(()) };
+            let Some(next) = rows.last().unwrap()[2].0.checked_add(1) else { return Ok(true) };
             low[2] = TermId(next);
         }
     }
@@ -1643,6 +1667,16 @@ mod tests {
                 got.push(id);
             }).unwrap();
             assert_eq!(got, rows.iter().filter(|r| r[..2] == prefix).map(|r| r[2]).collect::<Vec<_>>());
+        }
+        let mut values = vec![TermId(99)];
+        for s in [2, 1, 2, 0, 3, 4] {
+            let prefix = [TermId(1), TermId(s)];
+            let expected: Vec<_> = rows.iter().filter(|r| r[..2] == prefix).map(|r| r[2]).collect();
+            for limit in [0, 1, 8, 255, 256, 300, 512, 1022, 1023, 1024, usize::MAX] {
+                let fits = outer.bounded_tail(&prefix, limit, &mut values).unwrap();
+                assert_eq!(fits, expected.len() <= limit);
+                assert_eq!(values.as_slice(), if fits { &expected[..] } else { &[] });
+            }
         }
         std::fs::remove_file(path).unwrap();
     }
