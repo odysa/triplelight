@@ -167,3 +167,6 @@ controls. They omit timings, process RSS, scheduler overhead, network
 costs and output materialization from the price model. They establish
 neither a speedup nor an offline competitive ratio. They cover ten
 queries and cannot estimate full-corpus performance.
+
+The [same-boot ablation](crj-passive-relay.md) isolates closed-region
+reuse, relay and posting storage in HTTP and embedded Rust.

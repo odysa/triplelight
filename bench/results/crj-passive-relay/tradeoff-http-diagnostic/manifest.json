@@ -1,0 +1,174 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "tradeoff",
+    "workload_sha256": "8819e93bfc05acbdb666ae18d9ac6783d0ac64096ba547b6816102915e2720ea",
+    "graph_sha256": "2d90af4770e54aa491f8275aa9a68b369dfe201d6fe4fd0b55183094b7c389e1"
+  },
+  "expected_triples": 5344,
+  "query_sha256": {
+    "tradeoff-forward-16": "3445b87cb5adfd443ba3132ee76bc906a59ad3b80c4e20b570706036b474b2ee",
+    "tradeoff-reverse-16": "6beb95c5953e4a96f7dc88a1d3b570eecce51d275abe9312f87a9e485514e4bb",
+    "tradeoff-forward-64": "6421f3337bd1bbc8b37871a3b789165452556b3b8b3658073e467e36e7ec7d39",
+    "tradeoff-reverse-64": "da9ea09bc244013f1d1424dcb1da9562503638afeb5580ade0a28a218182e47d",
+    "tradeoff-forward-256": "48f25c6bac625a968f70f192bb603b563d7dfd30a1970d94bfac11af72474bde",
+    "tradeoff-reverse-256": "70ca7663d010211d03c4986737ec912ec3fcbd75278f3c5f0efec4bb90160ade"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "http",
+  "binaries": {
+    "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+    "release": "7dcce9eeb62e774d6420710708d3713d4a471a16c17f0fe4e55fa452cb7308f7"
+  },
+  "store": "7ea53e093f31919be3ee03a749e5291b9a92d051e1c9540922c9344a1b9be797",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T19:31:44Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "closure-paired"
+    ],
+    [
+      0,
+      "relay-paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "closure-meeting"
+    ],
+    [
+      0,
+      "relay-meeting"
+    ],
+    [
+      0,
+      "union-meeting"
+    ],
+    [
+      0,
+      "seal-meeting"
+    ],
+    [
+      0,
+      "arena-seal-meeting"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "paired": {
+      "crj": "paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "closure-paired": {
+      "crj": "closure-paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "relay-paired": {
+      "crj": "relay-paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "closure-meeting": {
+      "crj": "closure-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "relay-meeting": {
+      "crj": "relay-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "union-meeting": {
+      "crj": "union-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "seal-meeting": {
+      "crj": "seal-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "arena-seal-meeting": {
+      "crj": "arena-seal-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    }
+  },
+  "factor_policy": {}
+}

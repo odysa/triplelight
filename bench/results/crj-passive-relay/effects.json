@@ -1,0 +1,2402 @@
+{
+  "tiny": {
+    "totals": {
+      "paired": {
+        "events": 296,
+        "edges": 167,
+        "rounds": 148,
+        "seeks": 296,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-paired": {
+        "events": 296,
+        "edges": 167,
+        "rounds": 148,
+        "seeks": 296,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-paired": {
+        "events": 284,
+        "edges": 155,
+        "rounds": 142,
+        "seeks": 284,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 3,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "meeting": {
+        "events": 202,
+        "edges": 108,
+        "rounds": 101,
+        "seeks": 202,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-meeting": {
+        "events": 202,
+        "edges": 108,
+        "rounds": 101,
+        "seeks": 202,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-meeting": {
+        "events": 202,
+        "edges": 108,
+        "rounds": 101,
+        "seeks": 202,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "union-meeting": {
+        "events": 201,
+        "edges": 108,
+        "rounds": 91,
+        "seeks": 182,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 182,
+        "edge_items": 95,
+        "reused": 19,
+        "reused_edges": 13
+      },
+      "seal-meeting": {
+        "events": 201,
+        "edges": 108,
+        "rounds": 91,
+        "seeks": 182,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 182,
+        "edge_items": 95,
+        "reused": 19,
+        "reused_edges": 13
+      },
+      "arena-seal-meeting": {
+        "events": 201,
+        "edges": 108,
+        "rounds": 91,
+        "seeks": 182,
+        "counts": 10,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 182,
+        "edge_items": 95,
+        "reused": 19,
+        "reused_edges": 13
+      }
+    }
+  },
+  "train": {
+    "totals": {
+      "paired": {
+        "events": 127848,
+        "edges": 90117,
+        "rounds": 63924,
+        "seeks": 127848,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-paired": {
+        "events": 127848,
+        "edges": 90117,
+        "rounds": 63924,
+        "seeks": 127848,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-paired": {
+        "events": 110544,
+        "edges": 72813,
+        "rounds": 55272,
+        "seeks": 110544,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 165,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "meeting": {
+        "events": 39978,
+        "edges": 20406,
+        "rounds": 19989,
+        "seeks": 39978,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-meeting": {
+        "events": 39978,
+        "edges": 20406,
+        "rounds": 19989,
+        "seeks": 39978,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-meeting": {
+        "events": 39978,
+        "edges": 20406,
+        "rounds": 19989,
+        "seeks": 39978,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "union-meeting": {
+        "events": 39975,
+        "edges": 20406,
+        "rounds": 2796,
+        "seeks": 5592,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 5592,
+        "edge_items": 3048,
+        "reused": 34383,
+        "reused_edges": 17358
+      },
+      "seal-meeting": {
+        "events": 39975,
+        "edges": 20406,
+        "rounds": 2796,
+        "seeks": 5592,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 5592,
+        "edge_items": 3048,
+        "reused": 34383,
+        "reused_edges": 17358
+      },
+      "arena-seal-meeting": {
+        "events": 39975,
+        "edges": 20406,
+        "rounds": 2796,
+        "seeks": 5592,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 5592,
+        "edge_items": 3048,
+        "reused": 34383,
+        "reused_edges": 17358
+      }
+    }
+  },
+  "held": {
+    "totals": {
+      "paired": {
+        "events": 500136,
+        "edges": 354885,
+        "rounds": 250068,
+        "seeks": 500136,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-paired": {
+        "events": 500136,
+        "edges": 354885,
+        "rounds": 250068,
+        "seeks": 500136,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-paired": {
+        "events": 430584,
+        "edges": 285333,
+        "rounds": 215292,
+        "seeks": 430584,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 333,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "meeting": {
+        "events": 149682,
+        "edges": 75678,
+        "rounds": 74841,
+        "seeks": 149682,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-meeting": {
+        "events": 149682,
+        "edges": 75678,
+        "rounds": 74841,
+        "seeks": 149682,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-meeting": {
+        "events": 149682,
+        "edges": 75678,
+        "rounds": 74841,
+        "seeks": 149682,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "union-meeting": {
+        "events": 149679,
+        "edges": 75678,
+        "rounds": 5511,
+        "seeks": 11022,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 11022,
+        "edge_items": 6015,
+        "reused": 138657,
+        "reused_edges": 69663
+      },
+      "seal-meeting": {
+        "events": 149679,
+        "edges": 75678,
+        "rounds": 5511,
+        "seeks": 11022,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 11022,
+        "edge_items": 6015,
+        "reused": 138657,
+        "reused_edges": 69663
+      },
+      "arena-seal-meeting": {
+        "events": 149679,
+        "edges": 75678,
+        "rounds": 5511,
+        "seeks": 11022,
+        "counts": 30,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 11022,
+        "edge_items": 6015,
+        "reused": 138657,
+        "reused_edges": 69663
+      }
+    },
+    "ids": {
+      "paired/closure-paired": {
+        "geomean": 0.990058,
+        "wins": 23,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.994724,
+          "mixed-16": 0.983697,
+          "disjoint-16": 0.900341,
+          "direct-16": 0.991734,
+          "sorted-16": 0.990765,
+          "geometric-16": 0.87514,
+          "hub-16": 0.975351,
+          "anchor-16": 0.966135,
+          "nonempty-return-16": 0.932555,
+          "absent-link-16": 0.984337,
+          "empty-column-64": 0.984388,
+          "empty-row-64": 0.967035,
+          "cross-64": 0.910164,
+          "mixed-late-center-64": 0.953455,
+          "dense-64": 0.993986,
+          "one-slot-64": 0.995003,
+          "disjoint-64": 0.90735,
+          "long-inverse-64": 0.974585,
+          "nonempty-return-64": 0.893122,
+          "identity-64": 0.953569,
+          "absent-link-64": 0.877841,
+          "empty-column-256": 0.98098,
+          "mixed-256": 0.981548,
+          "mixed-late-center-256": 0.98458,
+          "dense-256": 0.993009,
+          "one-slot-256": 0.991489,
+          "disjoint-256": 0.961409,
+          "geometric-256": 0.933245,
+          "long-inverse-256": 0.974082,
+          "hub-256": 0.987905,
+          "nonempty-return-256": 0.967359
+        },
+        "largest_gain": "identity-256"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 1.018039,
+        "wins": 27,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.949118,
+          "mixed-16": 0.960284,
+          "mixed-late-center-16": 0.932699,
+          "dense-16": 0.962287,
+          "one-slot-16": 0.990279,
+          "disjoint-16": 0.996612,
+          "duplicates-16": 0.995105,
+          "sorted-16": 0.96166,
+          "cross-64": 0.971563,
+          "mixed-64": 0.944137,
+          "mixed-late-center-64": 0.955757,
+          "direct-64": 0.987169,
+          "duplicates-64": 0.99432,
+          "sorted-64": 0.957256,
+          "geometric-64": 0.921283,
+          "long-inverse-64": 0.96649,
+          "hub-64": 0.988673,
+          "empty-column-256": 0.949635,
+          "empty-row-256": 0.958207,
+          "mixed-late-center-256": 0.996883,
+          "dense-256": 0.985697,
+          "duplicates-256": 0.994282,
+          "sorted-256": 0.992285,
+          "geometric-256": 0.921571,
+          "long-inverse-256": 0.965872,
+          "anchor-256": 0.959855,
+          "absent-link-256": 0.926278
+        },
+        "largest_gain": "absent-link-64"
+      },
+      "paired/relay-paired": {
+        "geomean": 0.990732,
+        "wins": 22,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.968934,
+          "empty-row-16": 0.874972,
+          "cross-16": 0.954974,
+          "mixed-16": 0.952751,
+          "mixed-late-center-16": 0.947743,
+          "one-slot-16": 0.992962,
+          "disjoint-16": 0.895874,
+          "sorted-16": 0.986169,
+          "geometric-16": 0.96634,
+          "long-inverse-16": 0.971042,
+          "hub-16": 0.974319,
+          "nonempty-return-16": 0.890155,
+          "identity-16": 0.960529,
+          "absent-link-16": 0.971929,
+          "cross-64": 0.948057,
+          "mixed-late-center-64": 0.944226,
+          "one-slot-64": 0.994916,
+          "disjoint-64": 0.930962,
+          "direct-64": 0.986455,
+          "sorted-64": 0.984331,
+          "geometric-64": 0.972081,
+          "long-inverse-64": 0.822553,
+          "anchor-64": 0.926463,
+          "nonempty-return-64": 0.914318,
+          "cross-256": 0.993252,
+          "mixed-256": 0.978092,
+          "mixed-late-center-256": 0.953418,
+          "one-slot-256": 0.993791,
+          "disjoint-256": 0.937942,
+          "geometric-256": 0.859706,
+          "long-inverse-256": 0.87291,
+          "nonempty-return-256": 0.931219
+        },
+        "largest_gain": "dense-256"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 1.000681,
+        "wins": 21,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.900587,
+          "empty-row-16": 0.879613,
+          "cross-16": 0.945454,
+          "mixed-16": 0.968541,
+          "mixed-late-center-16": 0.889058,
+          "one-slot-16": 0.992592,
+          "disjoint-16": 0.995038,
+          "sorted-16": 0.995362,
+          "long-inverse-16": 0.931055,
+          "hub-16": 0.998943,
+          "nonempty-return-16": 0.954534,
+          "identity-16": 0.940772,
+          "absent-link-16": 0.987395,
+          "mixed-64": 0.991583,
+          "mixed-late-center-64": 0.990321,
+          "one-slot-64": 0.999913,
+          "direct-64": 0.970413,
+          "duplicates-64": 0.977968,
+          "sorted-64": 0.965933,
+          "geometric-64": 0.957576,
+          "long-inverse-64": 0.844004,
+          "anchor-64": 0.908094,
+          "cross-256": 0.971116,
+          "mixed-256": 0.996479,
+          "mixed-late-center-256": 0.968351,
+          "disjoint-256": 0.975591,
+          "direct-256": 0.976129,
+          "duplicates-256": 0.99851,
+          "sorted-256": 0.995307,
+          "geometric-256": 0.921201,
+          "long-inverse-256": 0.896137,
+          "anchor-256": 0.982705,
+          "nonempty-return-256": 0.962641
+        },
+        "largest_gain": "dense-256"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 1.019036,
+        "wins": 26,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.916131,
+          "cross-16": 0.981152,
+          "mixed-16": 0.962435,
+          "mixed-late-center-16": 0.934116,
+          "dense-16": 0.985585,
+          "one-slot-16": 0.999907,
+          "sorted-16": 0.984297,
+          "geometric-16": 0.977198,
+          "long-inverse-16": 0.998564,
+          "anchor-16": 0.99359,
+          "nonempty-return-16": 0.977441,
+          "mixed-64": 0.991651,
+          "mixed-late-center-64": 0.963451,
+          "dense-64": 0.980572,
+          "duplicates-64": 0.984032,
+          "sorted-64": 0.994172,
+          "geometric-64": 0.985021,
+          "long-inverse-64": 0.907345,
+          "nonempty-return-64": 0.919062,
+          "empty-column-256": 0.994802,
+          "empty-row-256": 0.968202,
+          "dense-256": 0.999003,
+          "disjoint-256": 0.972718,
+          "duplicates-256": 0.985394,
+          "sorted-256": 0.99898,
+          "geometric-256": 0.901896,
+          "long-inverse-256": 0.910596,
+          "absent-link-256": 0.954527
+        },
+        "largest_gain": "absent-link-16"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 1.000979,
+        "wins": 30,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.965244,
+          "cross-16": 0.952068,
+          "geometric-16": 0.91175,
+          "long-inverse-16": 0.988178,
+          "hub-16": 0.941205,
+          "anchor-16": 0.928134,
+          "nonempty-return-16": 0.866593,
+          "identity-16": 0.985092,
+          "dense-64": 0.947283,
+          "one-slot-64": 0.99662,
+          "disjoint-64": 0.974001,
+          "duplicates-64": 0.989653,
+          "long-inverse-64": 0.938804,
+          "anchor-64": 0.993682,
+          "nonempty-return-64": 0.912837,
+          "absent-link-64": 0.769796,
+          "mixed-256": 0.99924,
+          "one-slot-256": 0.989861,
+          "disjoint-256": 0.956599,
+          "duplicates-256": 0.991061,
+          "geometric-256": 0.978651,
+          "long-inverse-256": 0.942771,
+          "hub-256": 0.983696,
+          "identity-256": 0.957978
+        },
+        "largest_gain": "absent-link-16"
+      },
+      "main/meeting": {
+        "geomean": 2.207339,
+        "wins": 44,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.977592,
+          "empty-row-16": 0.969666,
+          "disjoint-16": 0.992147,
+          "direct-16": 0.992503,
+          "absent-link-16": 0.878315,
+          "one-slot-64": 0.943891,
+          "disjoint-64": 0.912189,
+          "anchor-64": 0.983784,
+          "one-slot-256": 0.91817,
+          "absent-link-256": 0.987096
+        },
+        "largest_gain": "dense-256"
+      },
+      "main/relay-meeting": {
+        "geomean": 2.249358,
+        "wins": 48,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.888341,
+          "one-slot-64": 0.966297,
+          "disjoint-64": 0.942545,
+          "one-slot-256": 0.94718,
+          "disjoint-256": 0.979695,
+          "absent-link-256": 0.94221
+        },
+        "largest_gain": "dense-256"
+      },
+      "meeting/union-meeting": {
+        "geomean": 0.986305,
+        "wins": 24,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.872836,
+          "cross-16": 0.906131,
+          "mixed-16": 0.847836,
+          "mixed-late-center-16": 0.75493,
+          "dense-16": 0.907228,
+          "one-slot-16": 0.990045,
+          "disjoint-16": 0.935065,
+          "duplicates-16": 0.947001,
+          "sorted-16": 0.9976,
+          "empty-column-64": 0.979155,
+          "empty-row-64": 0.9719,
+          "mixed-64": 0.918733,
+          "mixed-late-center-64": 0.82634,
+          "disjoint-64": 0.876175,
+          "direct-64": 0.990903,
+          "duplicates-64": 0.992451,
+          "sorted-64": 0.964127,
+          "geometric-64": 0.810627,
+          "hub-64": 0.962031,
+          "nonempty-return-64": 0.856058,
+          "empty-column-256": 0.951941,
+          "empty-row-256": 0.989002,
+          "mixed-256": 0.945094,
+          "mixed-late-center-256": 0.873282,
+          "dense-256": 0.984769,
+          "disjoint-256": 0.956309,
+          "sorted-256": 0.995081,
+          "geometric-256": 0.693953,
+          "hub-256": 0.972782,
+          "anchor-256": 0.924885
+        },
+        "largest_gain": "nonempty-return-16"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 1.003607,
+        "wins": 31,
+        "ties": 0,
+        "losses": {
+          "cross-16": 0.99089,
+          "mixed-late-center-16": 0.972539,
+          "disjoint-16": 0.951245,
+          "direct-16": 0.961288,
+          "sorted-16": 0.976279,
+          "geometric-16": 0.857734,
+          "anchor-16": 0.924646,
+          "nonempty-return-16": 0.838816,
+          "identity-16": 0.96304,
+          "dense-64": 0.967976,
+          "one-slot-64": 0.998834,
+          "direct-64": 0.963712,
+          "long-inverse-64": 0.956187,
+          "hub-64": 0.96247,
+          "dense-256": 0.987929,
+          "one-slot-256": 0.998312,
+          "disjoint-256": 0.922923,
+          "duplicates-256": 0.991321,
+          "sorted-256": 0.990577,
+          "long-inverse-256": 0.982321,
+          "hub-256": 0.955285,
+          "nonempty-return-256": 0.948925,
+          "identity-256": 0.922778
+        },
+        "largest_gain": "nonempty-return-64"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 0.955114,
+        "wins": 13,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.836246,
+          "cross-16": 0.996115,
+          "mixed-16": 0.964995,
+          "dense-16": 0.981666,
+          "one-slot-16": 0.955614,
+          "disjoint-16": 0.951206,
+          "direct-16": 0.853233,
+          "duplicates-16": 0.967015,
+          "sorted-16": 0.980498,
+          "long-inverse-16": 0.950606,
+          "hub-16": 0.870215,
+          "anchor-16": 0.966139,
+          "nonempty-return-16": 0.739285,
+          "identity-16": 0.930144,
+          "absent-link-16": 0.820624,
+          "empty-column-64": 0.944642,
+          "cross-64": 0.970208,
+          "mixed-64": 0.973515,
+          "dense-64": 0.996823,
+          "one-slot-64": 0.996875,
+          "disjoint-64": 0.9471,
+          "direct-64": 0.974867,
+          "duplicates-64": 0.997831,
+          "sorted-64": 0.96065,
+          "geometric-64": 0.909974,
+          "long-inverse-64": 0.981689,
+          "anchor-64": 0.981572,
+          "nonempty-return-64": 0.790756,
+          "identity-64": 0.834033,
+          "absent-link-64": 0.878344,
+          "empty-column-256": 0.964158,
+          "empty-row-256": 0.926421,
+          "cross-256": 0.986913,
+          "dense-256": 0.961121,
+          "one-slot-256": 0.996362,
+          "direct-256": 0.951218,
+          "duplicates-256": 0.96943,
+          "long-inverse-256": 0.982057,
+          "nonempty-return-256": 0.902899,
+          "identity-256": 0.791422,
+          "absent-link-256": 0.829035
+        },
+        "largest_gain": "mixed-late-center-16"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 1.077853,
+        "wins": 48,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.967119,
+          "duplicates-64": 0.991391,
+          "long-inverse-64": 0.816459,
+          "duplicates-256": 0.999229,
+          "sorted-256": 0.998442,
+          "long-inverse-256": 0.765336
+        },
+        "largest_gain": "identity-256"
+      }
+    },
+    "http": {
+      "paired/closure-paired": {
+        "geomean": 1.010075,
+        "wins": 32,
+        "ties": 0,
+        "losses": {
+          "cross-16": 0.946575,
+          "absent-link-16": 0.978023,
+          "empty-column-64": 0.950231,
+          "empty-row-64": 0.895351,
+          "cross-64": 0.948455,
+          "mixed-late-center-64": 0.96368,
+          "dense-64": 0.999444,
+          "direct-64": 0.948623,
+          "long-inverse-64": 0.986599,
+          "hub-64": 0.98734,
+          "anchor-64": 0.99018,
+          "identity-64": 0.977896,
+          "mixed-256": 0.998362,
+          "mixed-late-center-256": 0.991974,
+          "dense-256": 0.996583,
+          "sorted-256": 0.975968,
+          "geometric-256": 0.988048,
+          "long-inverse-256": 0.964819,
+          "hub-256": 0.992868,
+          "nonempty-return-256": 0.969979,
+          "identity-256": 0.977149,
+          "absent-link-256": 0.957443
+        },
+        "largest_gain": "disjoint-64"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 1.017122,
+        "wins": 34,
+        "ties": 0,
+        "losses": {
+          "mixed-16": 0.992929,
+          "duplicates-16": 0.977471,
+          "long-inverse-16": 0.994793,
+          "hub-16": 0.997711,
+          "anchor-16": 0.948555,
+          "nonempty-return-16": 0.886224,
+          "one-slot-64": 0.994093,
+          "disjoint-64": 0.978161,
+          "direct-64": 0.958707,
+          "sorted-64": 0.991435,
+          "long-inverse-64": 0.958052,
+          "anchor-64": 0.957617,
+          "identity-64": 0.900493,
+          "empty-row-256": 0.992147,
+          "cross-256": 0.996705,
+          "one-slot-256": 0.987852,
+          "direct-256": 0.965604,
+          "geometric-256": 0.974174,
+          "long-inverse-256": 0.990203,
+          "nonempty-return-256": 0.995518
+        },
+        "largest_gain": "cross-64"
+      },
+      "paired/relay-paired": {
+        "geomean": 1.019615,
+        "wins": 30,
+        "ties": 0,
+        "losses": {
+          "mixed-late-center-16": 0.963573,
+          "duplicates-16": 0.991673,
+          "hub-16": 0.961804,
+          "anchor-16": 0.982938,
+          "identity-16": 0.97806,
+          "empty-column-64": 0.985208,
+          "cross-64": 0.991018,
+          "direct-64": 0.97581,
+          "long-inverse-64": 0.847597,
+          "hub-64": 0.997432,
+          "anchor-64": 0.951057,
+          "identity-64": 0.982401,
+          "absent-link-64": 0.979825,
+          "empty-column-256": 0.891173,
+          "empty-row-256": 0.983368,
+          "mixed-late-center-256": 0.996767,
+          "duplicates-256": 0.991919,
+          "sorted-256": 0.988338,
+          "long-inverse-256": 0.896395,
+          "hub-256": 0.978549,
+          "anchor-256": 0.989234,
+          "nonempty-return-256": 0.92261,
+          "identity-256": 0.972927,
+          "absent-link-256": 0.934579
+        },
+        "largest_gain": "dense-64"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 1.009445,
+        "wins": 27,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.986758,
+          "mixed-late-center-16": 0.91893,
+          "disjoint-16": 0.989897,
+          "duplicates-16": 0.944037,
+          "geometric-16": 0.957881,
+          "long-inverse-16": 0.974487,
+          "hub-16": 0.947066,
+          "anchor-16": 0.969785,
+          "identity-16": 0.966366,
+          "duplicates-64": 0.960497,
+          "geometric-64": 0.982986,
+          "long-inverse-64": 0.859109,
+          "anchor-64": 0.960489,
+          "nonempty-return-64": 0.994771,
+          "absent-link-64": 0.946186,
+          "empty-column-256": 0.859575,
+          "empty-row-256": 0.960442,
+          "cross-256": 0.991131,
+          "one-slot-256": 0.993624,
+          "disjoint-256": 0.996333,
+          "duplicates-256": 0.987441,
+          "long-inverse-256": 0.929081,
+          "hub-256": 0.985579,
+          "anchor-256": 0.980926,
+          "nonempty-return-256": 0.951165,
+          "identity-256": 0.995679,
+          "absent-link-256": 0.97612
+        },
+        "largest_gain": "dense-64"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 0.999781,
+        "wins": 27,
+        "ties": 0,
+        "losses": {
+          "cross-16": 0.964622,
+          "mixed-late-center-16": 0.983478,
+          "geometric-16": 0.94469,
+          "long-inverse-16": 0.94851,
+          "hub-16": 0.988846,
+          "anchor-16": 0.961775,
+          "nonempty-return-16": 0.974114,
+          "identity-16": 0.948701,
+          "absent-link-16": 0.991368,
+          "empty-column-64": 0.980504,
+          "dense-64": 0.988492,
+          "disjoint-64": 0.957153,
+          "direct-64": 0.976937,
+          "sorted-64": 0.997476,
+          "long-inverse-64": 0.947506,
+          "nonempty-return-64": 0.991265,
+          "identity-64": 0.985293,
+          "empty-column-256": 0.989069,
+          "empty-row-256": 0.9724,
+          "duplicates-256": 0.954284,
+          "sorted-256": 0.967494,
+          "geometric-256": 0.92135,
+          "long-inverse-256": 0.905496,
+          "hub-256": 0.922094,
+          "anchor-256": 0.962815,
+          "nonempty-return-256": 0.92408,
+          "absent-link-256": 0.987197
+        },
+        "largest_gain": "absent-link-64"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 0.982951,
+        "wins": 20,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.991386,
+          "empty-row-16": 0.969893,
+          "cross-16": 0.926248,
+          "mixed-late-center-16": 0.921695,
+          "dense-16": 0.987985,
+          "disjoint-16": 0.952248,
+          "direct-16": 0.94074,
+          "sorted-16": 0.949856,
+          "geometric-16": 0.925255,
+          "long-inverse-16": 0.953475,
+          "hub-16": 0.991115,
+          "identity-16": 0.939081,
+          "absent-link-16": 0.976505,
+          "empty-column-64": 0.949526,
+          "empty-row-64": 0.970165,
+          "cross-64": 0.93317,
+          "mixed-64": 0.969574,
+          "dense-64": 0.957106,
+          "disjoint-64": 0.978523,
+          "long-inverse-64": 0.988992,
+          "nonempty-return-64": 0.928086,
+          "empty-column-256": 0.967668,
+          "empty-row-256": 0.980097,
+          "mixed-late-center-256": 0.987234,
+          "disjoint-256": 0.989361,
+          "duplicates-256": 0.942404,
+          "sorted-256": 0.95298,
+          "geometric-256": 0.945776,
+          "long-inverse-256": 0.914455,
+          "hub-256": 0.915448,
+          "anchor-256": 0.913318,
+          "nonempty-return-256": 0.92824,
+          "identity-256": 0.99547,
+          "absent-link-256": 0.954374
+        },
+        "largest_gain": "anchor-64"
+      },
+      "main/meeting": {
+        "geomean": 1.585433,
+        "wins": 38,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.935596,
+          "empty-row-16": 0.91174,
+          "cross-16": 0.951516,
+          "one-slot-16": 0.951172,
+          "disjoint-16": 0.96053,
+          "direct-16": 0.97584,
+          "duplicates-16": 0.748624,
+          "absent-link-16": 0.992787,
+          "empty-row-64": 0.992582,
+          "cross-64": 0.929488,
+          "disjoint-64": 0.901263,
+          "anchor-64": 0.98966,
+          "absent-link-64": 0.903662,
+          "disjoint-256": 0.836992,
+          "direct-256": 0.908279,
+          "anchor-256": 0.944153
+        },
+        "largest_gain": "dense-256"
+      },
+      "main/relay-meeting": {
+        "geomean": 1.585085,
+        "wins": 40,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.985683,
+          "empty-row-16": 0.940587,
+          "cross-16": 0.917854,
+          "disjoint-16": 0.997496,
+          "duplicates-16": 0.74968,
+          "anchor-16": 0.989189,
+          "absent-link-16": 0.984216,
+          "empty-column-64": 0.985879,
+          "cross-64": 0.953434,
+          "disjoint-64": 0.862647,
+          "absent-link-64": 0.990883,
+          "disjoint-256": 0.88743,
+          "direct-256": 0.919077,
+          "anchor-256": 0.909044
+        },
+        "largest_gain": "dense-256"
+      },
+      "meeting/union-meeting": {
+        "geomean": 1.000389,
+        "wins": 27,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.996197,
+          "cross-16": 0.8154,
+          "mixed-16": 0.93606,
+          "mixed-late-center-16": 0.961826,
+          "disjoint-16": 0.936303,
+          "direct-16": 0.983138,
+          "duplicates-16": 0.933838,
+          "sorted-16": 0.98847,
+          "geometric-16": 0.958672,
+          "long-inverse-16": 0.999615,
+          "hub-16": 0.955277,
+          "anchor-16": 0.912512,
+          "nonempty-return-16": 0.946065,
+          "identity-16": 0.939704,
+          "absent-link-16": 0.987447,
+          "empty-row-64": 0.98644,
+          "mixed-late-center-64": 0.944111,
+          "disjoint-64": 0.979816,
+          "direct-64": 0.981183,
+          "identity-64": 0.974868,
+          "mixed-256": 0.982311,
+          "mixed-late-center-256": 0.943662,
+          "one-slot-256": 0.979845,
+          "disjoint-256": 0.992638,
+          "sorted-256": 0.992713,
+          "geometric-256": 0.83156,
+          "nonempty-return-256": 0.980595
+        },
+        "largest_gain": "long-inverse-256"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 1.006503,
+        "wins": 25,
+        "ties": 0,
+        "losses": {
+          "empty-row-16": 0.955819,
+          "direct-16": 0.99576,
+          "long-inverse-16": 0.999673,
+          "hub-16": 0.983781,
+          "empty-column-64": 0.990202,
+          "empty-row-64": 0.993246,
+          "cross-64": 0.991905,
+          "mixed-64": 0.963005,
+          "mixed-late-center-64": 0.999197,
+          "dense-64": 0.986516,
+          "disjoint-64": 0.983882,
+          "geometric-64": 0.965969,
+          "long-inverse-64": 0.978695,
+          "hub-64": 0.964496,
+          "nonempty-return-64": 0.970375,
+          "identity-64": 0.997223,
+          "absent-link-64": 0.992323,
+          "empty-column-256": 0.974826,
+          "empty-row-256": 0.988642,
+          "cross-256": 0.9686,
+          "dense-256": 0.973778,
+          "disjoint-256": 0.996599,
+          "direct-256": 0.967664,
+          "duplicates-256": 0.997649,
+          "long-inverse-256": 0.991017,
+          "hub-256": 0.974207,
+          "anchor-256": 0.969619,
+          "identity-256": 0.998422,
+          "absent-link-256": 0.977638
+        },
+        "largest_gain": "cross-16"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 1.004451,
+        "wins": 31,
+        "ties": 0,
+        "losses": {
+          "dense-16": 0.985019,
+          "disjoint-16": 0.970429,
+          "anchor-16": 0.997726,
+          "nonempty-return-16": 0.910605,
+          "absent-link-16": 0.945989,
+          "empty-row-64": 0.978352,
+          "dense-64": 0.984436,
+          "one-slot-64": 0.990434,
+          "direct-64": 0.956081,
+          "sorted-64": 0.975619,
+          "geometric-64": 0.905045,
+          "anchor-64": 0.970304,
+          "nonempty-return-64": 0.995859,
+          "absent-link-64": 0.960539,
+          "empty-column-256": 0.993988,
+          "mixed-256": 0.99818,
+          "dense-256": 0.980234,
+          "one-slot-256": 0.983625,
+          "direct-256": 0.960577,
+          "duplicates-256": 0.994048,
+          "long-inverse-256": 0.978168,
+          "nonempty-return-256": 0.918279,
+          "identity-256": 0.936847
+        },
+        "largest_gain": "mixed-16"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 0.988536,
+        "wins": 22,
+        "ties": 0,
+        "losses": {
+          "empty-column-16": 0.996925,
+          "empty-row-16": 0.995009,
+          "cross-16": 0.925585,
+          "mixed-16": 0.954288,
+          "direct-16": 0.971898,
+          "duplicates-16": 0.976789,
+          "sorted-16": 0.988123,
+          "geometric-16": 0.905938,
+          "long-inverse-16": 0.925534,
+          "hub-16": 0.973642,
+          "anchor-16": 0.972937,
+          "identity-16": 0.944073,
+          "empty-column-64": 0.919463,
+          "cross-64": 0.967926,
+          "mixed-64": 0.983616,
+          "dense-64": 0.990209,
+          "one-slot-64": 0.98389,
+          "disjoint-64": 0.979822,
+          "duplicates-64": 0.994797,
+          "long-inverse-64": 0.885497,
+          "hub-64": 0.973369,
+          "nonempty-return-64": 0.926684,
+          "empty-column-256": 0.97074,
+          "empty-row-256": 0.948408,
+          "cross-256": 0.991242,
+          "duplicates-256": 0.955354,
+          "sorted-256": 0.961363,
+          "long-inverse-256": 0.794707,
+          "hub-256": 0.866833,
+          "anchor-256": 0.885975,
+          "nonempty-return-256": 0.949041,
+          "absent-link-256": 0.945723
+        },
+        "largest_gain": "geometric-64"
+      }
+    }
+  },
+  "tails": {
+    "totals": {
+      "paired": {
+        "events": 285264,
+        "edges": 213195,
+        "rounds": 142632,
+        "seeks": 285264,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-paired": {
+        "events": 145512,
+        "edges": 108711,
+        "rounds": 72756,
+        "seeks": 145512,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-paired": {
+        "events": 145512,
+        "edges": 108711,
+        "rounds": 72756,
+        "seeks": 145512,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "meeting": {
+        "events": 285264,
+        "edges": 213363,
+        "rounds": 142632,
+        "seeks": 285264,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-meeting": {
+        "events": 76296,
+        "edges": 56967,
+        "rounds": 38148,
+        "seeks": 76296,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-meeting": {
+        "events": 76296,
+        "edges": 56967,
+        "rounds": 38148,
+        "seeks": 76296,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "union-meeting": {
+        "events": 215388,
+        "edges": 126183,
+        "rounds": 38148,
+        "seeks": 76296,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 76296,
+        "edge_items": 56967,
+        "reused": 139092,
+        "reused_edges": 69216
+      },
+      "seal-meeting": {
+        "events": 76296,
+        "edges": 56967,
+        "rounds": 38148,
+        "seeks": 76296,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 76296,
+        "edge_items": 56967,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "arena-seal-meeting": {
+        "events": 76296,
+        "edges": 56967,
+        "rounds": 38148,
+        "seeks": 76296,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 76296,
+        "edge_items": 56967,
+        "reused": 0,
+        "reused_edges": 0
+      }
+    },
+    "ids": {
+      "paired/closure-paired": {
+        "geomean": 1.717694,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.971374,
+          "private-sinks-32": 0.954653,
+          "cheap-misses-32": 0.973472,
+          "private-sinks-128": 0.953362,
+          "shared-hits-128": 0.970369
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 2.117787,
+        "wins": 12,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.957893,
+          "cheap-misses-32": 0.946383,
+          "private-sinks-128": 0.942598
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "paired/relay-paired": {
+        "geomean": 1.615036,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.900846,
+          "private-sinks-32": 0.786853,
+          "shared-hits-32": 0.873262,
+          "private-sinks-128": 0.863186,
+          "shared-hits-128": 0.916653
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 0.940235,
+        "wins": 4,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.919691,
+          "private-sinks-8": 0.927394,
+          "shared-hits-8": 0.91457,
+          "shared-sources-32": 0.920967,
+          "private-sinks-32": 0.824229,
+          "shared-hits-32": 0.871635,
+          "shared-sinks-128": 0.892431,
+          "shared-sources-128": 0.923411,
+          "private-sinks-128": 0.905412,
+          "shared-hits-128": 0.944644,
+          "cheap-misses-128": 0.90471
+        },
+        "largest_gain": "shared-sources-8"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 2.075029,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.936502,
+          "private-sinks-32": 0.919693,
+          "cheap-misses-32": 0.968856,
+          "private-sinks-128": 0.92974
+        },
+        "largest_gain": "shared-sinks-128"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 0.97981,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.977669,
+          "cheap-misses-8": 0.900374,
+          "shared-sinks-32": 0.925284,
+          "shared-sources-32": 0.978728,
+          "private-sinks-32": 0.914068,
+          "shared-hits-32": 0.988486,
+          "shared-sources-128": 0.955157,
+          "private-sinks-128": 0.986359,
+          "shared-hits-128": 0.960063,
+          "cheap-misses-128": 0.932162
+        },
+        "largest_gain": "shared-sinks-8"
+      },
+      "main/meeting": {
+        "geomean": 1.02772,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.874525,
+          "private-sinks-8": 0.760322,
+          "cheap-misses-8": 0.92306,
+          "shared-sinks-32": 0.580199,
+          "private-sinks-32": 0.597134,
+          "shared-sinks-128": 0.422369,
+          "private-sinks-128": 0.451147
+        },
+        "largest_gain": "cheap-misses-128"
+      },
+      "main/relay-meeting": {
+        "geomean": 2.132548,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.712043,
+          "cheap-misses-8": 0.958806,
+          "private-sinks-32": 0.54918,
+          "private-sinks-128": 0.419449
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "meeting/union-meeting": {
+        "geomean": 0.943976,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.932193,
+          "private-sinks-8": 0.825915,
+          "shared-hits-8": 0.984312,
+          "cheap-misses-8": 0.841539,
+          "private-sinks-32": 0.637146,
+          "cheap-misses-32": 0.395622,
+          "private-sinks-128": 0.529602,
+          "cheap-misses-128": 0.160972
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 1.840885,
+        "wins": 13,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.900385,
+          "private-sinks-128": 0.961612
+        },
+        "largest_gain": "cheap-misses-128"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 1.067718,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "shared-sources-8": 0.90647,
+          "cheap-misses-8": 0.947729,
+          "cheap-misses-32": 0.931888,
+          "cheap-misses-128": 0.997976
+        },
+        "largest_gain": "private-sinks-128"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 1.118355,
+        "wins": 15,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "private-sinks-128"
+      }
+    },
+    "http": {
+      "paired/closure-paired": {
+        "geomean": 1.368025,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.997253,
+          "shared-hits-8": 0.943487,
+          "private-sinks-32": 0.950288,
+          "shared-hits-32": 0.778019,
+          "private-sinks-128": 0.861001,
+          "shared-hits-128": 0.98192,
+          "cheap-misses-128": 0.942193
+        },
+        "largest_gain": "shared-sinks-128"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 1.647719,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.960507,
+          "private-sinks-32": 0.987072,
+          "cheap-misses-32": 0.990309,
+          "private-sinks-128": 0.869544
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "paired/relay-paired": {
+        "geomean": 1.348806,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.982848,
+          "private-sinks-8": 0.92733,
+          "cheap-misses-8": 0.978637,
+          "private-sinks-32": 0.933686,
+          "shared-hits-32": 0.787949,
+          "private-sinks-128": 0.834445,
+          "shared-hits-128": 0.947242,
+          "cheap-misses-128": 0.938284
+        },
+        "largest_gain": "shared-sinks-128"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 0.985951,
+        "wins": 4,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.985555,
+          "private-sinks-8": 0.904537,
+          "cheap-misses-8": 0.967359,
+          "shared-sinks-32": 0.948961,
+          "shared-sources-32": 0.97692,
+          "private-sinks-32": 0.98253,
+          "cheap-misses-32": 0.982919,
+          "shared-sinks-128": 0.991754,
+          "private-sinks-128": 0.969157,
+          "shared-hits-128": 0.964683,
+          "cheap-misses-128": 0.995851
+        },
+        "largest_gain": "shared-hits-8"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 1.632777,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.971702,
+          "private-sinks-32": 0.933607,
+          "cheap-misses-32": 0.963094,
+          "private-sinks-128": 0.884462,
+          "cheap-misses-128": 0.979361
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 0.990931,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.992541,
+          "shared-sources-8": 0.969831,
+          "shared-hits-8": 0.986712,
+          "private-sinks-32": 0.945835,
+          "cheap-misses-32": 0.972519,
+          "shared-sinks-128": 0.854252,
+          "cheap-misses-128": 0.961654
+        },
+        "largest_gain": "shared-hits-32"
+      },
+      "main/meeting": {
+        "geomean": 0.990609,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.977767,
+          "private-sinks-8": 0.952162,
+          "cheap-misses-8": 0.904493,
+          "shared-sinks-32": 0.759742,
+          "private-sinks-32": 0.736883,
+          "shared-sinks-128": 0.389888,
+          "shared-sources-128": 0.97353,
+          "private-sinks-128": 0.459289
+        },
+        "largest_gain": "cheap-misses-128"
+      },
+      "main/relay-meeting": {
+        "geomean": 1.617443,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.925218,
+          "cheap-misses-8": 0.989041,
+          "private-sinks-32": 0.687959,
+          "private-sinks-128": 0.406223
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "meeting/union-meeting": {
+        "geomean": 0.988644,
+        "wins": 9,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.977878,
+          "shared-hits-8": 0.955814,
+          "private-sinks-32": 0.485608,
+          "cheap-misses-32": 0.692328,
+          "private-sinks-128": 0.566496,
+          "cheap-misses-128": 0.275645
+        },
+        "largest_gain": "shared-sources-128"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 1.450587,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "shared-sources-8": 0.97294,
+          "private-sinks-32": 0.985161,
+          "shared-hits-32": 0.836332,
+          "private-sinks-128": 0.90235
+        },
+        "largest_gain": "shared-sinks-128"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 1.075748,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "private-sinks-8": 0.876681,
+          "shared-hits-8": 0.957654,
+          "cheap-misses-32": 0.998981,
+          "shared-sinks-128": 0.795695,
+          "cheap-misses-128": 0.97875
+        },
+        "largest_gain": "private-sinks-32"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 1.058358,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "shared-sinks-8": 0.975665,
+          "cheap-misses-8": 0.991601,
+          "cheap-misses-32": 0.974833,
+          "shared-sinks-128": 0.995911,
+          "cheap-misses-128": 0.991791
+        },
+        "largest_gain": "private-sinks-128"
+      }
+    }
+  },
+  "tradeoff": {
+    "totals": {
+      "paired": {
+        "events": 38720,
+        "edges": 28032,
+        "rounds": 19360,
+        "seeks": 38720,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-paired": {
+        "events": 37388,
+        "edges": 27366,
+        "rounds": 18694,
+        "seeks": 37388,
+        "counts": 0,
+        "sealed": 666,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-paired": {
+        "events": 37388,
+        "edges": 27366,
+        "rounds": 18694,
+        "seeks": 37388,
+        "counts": 0,
+        "sealed": 666,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "meeting": {
+        "events": 38720,
+        "edges": 28032,
+        "rounds": 19360,
+        "seeks": 38720,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-meeting": {
+        "events": 37388,
+        "edges": 27366,
+        "rounds": 18694,
+        "seeks": 37388,
+        "counts": 0,
+        "sealed": 666,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-meeting": {
+        "events": 37388,
+        "edges": 27366,
+        "rounds": 18694,
+        "seeks": 37388,
+        "counts": 0,
+        "sealed": 666,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "union-meeting": {
+        "events": 267410,
+        "edges": 138940,
+        "rounds": 2694,
+        "seeks": 5388,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 5388,
+        "edge_items": 3864,
+        "reused": 262022,
+        "reused_edges": 135076
+      },
+      "seal-meeting": {
+        "events": 27262,
+        "edges": 19196,
+        "rounds": 2694,
+        "seeks": 5388,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 5388,
+        "edge_items": 3864,
+        "reused": 21874,
+        "reused_edges": 15332
+      },
+      "arena-seal-meeting": {
+        "events": 27262,
+        "edges": 19196,
+        "rounds": 2694,
+        "seeks": 5388,
+        "counts": 0,
+        "sealed": 660,
+        "relayed": 0,
+        "items": 5388,
+        "edge_items": 3864,
+        "reused": 21874,
+        "reused_edges": 15332
+      }
+    },
+    "ids": {
+      "paired/closure-paired": {
+        "geomean": 0.97127,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.920676,
+          "tradeoff-reverse-16": 0.909197,
+          "tradeoff-reverse-64": 0.938531
+        },
+        "largest_gain": "tradeoff-forward-64"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 1.177137,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.966649
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "paired/relay-paired": {
+        "geomean": 0.953106,
+        "wins": 1,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.897779,
+          "tradeoff-reverse-16": 0.899753,
+          "tradeoff-reverse-64": 0.973295,
+          "tradeoff-forward-256": 0.970047,
+          "tradeoff-reverse-256": 0.969032
+        },
+        "largest_gain": "tradeoff-forward-64"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 0.981299,
+        "wins": 1,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.97513,
+          "tradeoff-reverse-16": 0.989614,
+          "tradeoff-forward-64": 0.974711,
+          "tradeoff-forward-256": 0.964995,
+          "tradeoff-reverse-256": 0.948599
+        },
+        "largest_gain": "tradeoff-reverse-64"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 1.074189,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.87265,
+          "tradeoff-reverse-16": 0.951888,
+          "tradeoff-reverse-64": 0.929924
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 0.912543,
+        "wins": 0,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.806772,
+          "tradeoff-reverse-16": 0.984729,
+          "tradeoff-forward-64": 0.92323,
+          "tradeoff-reverse-64": 0.92099,
+          "tradeoff-forward-256": 0.938353,
+          "tradeoff-reverse-256": 0.911008
+        },
+        "largest_gain": "tradeoff-reverse-16"
+      },
+      "main/meeting": {
+        "geomean": 1.029312,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.810929,
+          "tradeoff-reverse-64": 0.719109,
+          "tradeoff-reverse-256": 0.376854
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "main/relay-meeting": {
+        "geomean": 1.105675,
+        "wins": 2,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.986088,
+          "tradeoff-reverse-16": 0.771913,
+          "tradeoff-reverse-64": 0.668717,
+          "tradeoff-reverse-256": 0.511736
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "meeting/union-meeting": {
+        "geomean": 0.469426,
+        "wins": 0,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.752145,
+          "tradeoff-reverse-16": 0.689986,
+          "tradeoff-forward-64": 0.486059,
+          "tradeoff-reverse-64": 0.449384,
+          "tradeoff-forward-256": 0.326497,
+          "tradeoff-reverse-256": 0.289118
+        },
+        "largest_gain": "tradeoff-forward-16"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 2.468281,
+        "wins": 6,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 0.991437,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.8279
+        },
+        "largest_gain": "tradeoff-forward-16"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 0.93509,
+        "wins": 2,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-64": 0.970433,
+          "tradeoff-reverse-64": 0.933946,
+          "tradeoff-forward-256": 0.682478,
+          "tradeoff-reverse-256": 0.75825
+        },
+        "largest_gain": "tradeoff-reverse-16"
+      }
+    },
+    "http": {
+      "paired/closure-paired": {
+        "geomean": 0.981904,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.917255,
+          "tradeoff-forward-64": 0.973541,
+          "tradeoff-reverse-256": 0.975209
+        },
+        "largest_gain": "tradeoff-reverse-16"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 0.989566,
+        "wins": 2,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.924532,
+          "tradeoff-forward-64": 0.995677,
+          "tradeoff-reverse-64": 0.997722,
+          "tradeoff-reverse-256": 0.971301
+        },
+        "largest_gain": "tradeoff-forward-16"
+      },
+      "paired/relay-paired": {
+        "geomean": 1.000253,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-64": 0.992853,
+          "tradeoff-forward-256": 0.975829,
+          "tradeoff-reverse-256": 0.981844
+        },
+        "largest_gain": "tradeoff-reverse-16"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 1.018687,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-256": 0.974873
+        },
+        "largest_gain": "tradeoff-forward-16"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 0.986632,
+        "wins": 2,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.955171,
+          "tradeoff-forward-64": 0.967316,
+          "tradeoff-forward-256": 0.999336,
+          "tradeoff-reverse-256": 0.973541
+        },
+        "largest_gain": "tradeoff-forward-16"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 0.997035,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.985814,
+          "tradeoff-forward-64": 0.971516,
+          "tradeoff-forward-256": 0.98383
+        },
+        "largest_gain": "tradeoff-reverse-16"
+      },
+      "main/meeting": {
+        "geomean": 1.0433,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.979127,
+          "tradeoff-reverse-64": 0.637319,
+          "tradeoff-reverse-256": 0.503834
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "main/relay-meeting": {
+        "geomean": 1.029353,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.990252,
+          "tradeoff-reverse-64": 0.640184,
+          "tradeoff-reverse-256": 0.490504
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "meeting/union-meeting": {
+        "geomean": 0.578872,
+        "wins": 0,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.990082,
+          "tradeoff-reverse-16": 0.862821,
+          "tradeoff-forward-64": 0.682696,
+          "tradeoff-reverse-64": 0.851339,
+          "tradeoff-forward-256": 0.265951,
+          "tradeoff-reverse-256": 0.284953
+        },
+        "largest_gain": "tradeoff-forward-16"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 1.774552,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-16": 0.975935
+        },
+        "largest_gain": "tradeoff-reverse-256"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 1.020157,
+        "wins": 4,
+        "ties": 0,
+        "losses": {
+          "tradeoff-reverse-64": 0.877693,
+          "tradeoff-reverse-256": 0.951614
+        },
+        "largest_gain": "tradeoff-forward-256"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 0.941492,
+        "wins": 2,
+        "ties": 0,
+        "losses": {
+          "tradeoff-forward-16": 0.971161,
+          "tradeoff-forward-64": 0.964897,
+          "tradeoff-forward-256": 0.84276,
+          "tradeoff-reverse-256": 0.827405
+        },
+        "largest_gain": "tradeoff-reverse-16"
+      }
+    }
+  },
+  "residuals": {
+    "totals": {
+      "paired": {
+        "events": 418338,
+        "edges": 329121,
+        "rounds": 209169,
+        "seeks": 418338,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-paired": {
+        "events": 392130,
+        "edges": 311733,
+        "rounds": 196065,
+        "seeks": 392130,
+        "counts": 0,
+        "sealed": 84,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-paired": {
+        "events": 173226,
+        "edges": 136509,
+        "rounds": 86613,
+        "seeks": 173226,
+        "counts": 0,
+        "sealed": 84,
+        "relayed": 420,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "meeting": {
+        "events": 355506,
+        "edges": 266877,
+        "rounds": 177753,
+        "seeks": 355506,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "closure-meeting": {
+        "events": 320226,
+        "edges": 240501,
+        "rounds": 160113,
+        "seeks": 320226,
+        "counts": 0,
+        "sealed": 84,
+        "relayed": 0,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "relay-meeting": {
+        "events": 76458,
+        "edges": 57465,
+        "rounds": 38229,
+        "seeks": 76458,
+        "counts": 0,
+        "sealed": 84,
+        "relayed": 504,
+        "items": 0,
+        "edge_items": 0,
+        "reused": 0,
+        "reused_edges": 0
+      },
+      "union-meeting": {
+        "events": 181878,
+        "edges": 93249,
+        "rounds": 4125,
+        "seeks": 8250,
+        "counts": 0,
+        "sealed": 0,
+        "relayed": 0,
+        "items": 8250,
+        "edge_items": 6225,
+        "reused": 173628,
+        "reused_edges": 87024
+      },
+      "seal-meeting": {
+        "events": 168774,
+        "edges": 88965,
+        "rounds": 4125,
+        "seeks": 8250,
+        "counts": 0,
+        "sealed": 84,
+        "relayed": 0,
+        "items": 8250,
+        "edge_items": 6225,
+        "reused": 160524,
+        "reused_edges": 82740
+      },
+      "arena-seal-meeting": {
+        "events": 168774,
+        "edges": 88965,
+        "rounds": 4125,
+        "seeks": 8250,
+        "counts": 0,
+        "sealed": 84,
+        "relayed": 0,
+        "items": 8250,
+        "edge_items": 6225,
+        "reused": 160524,
+        "reused_edges": 82740
+      }
+    },
+    "ids": {
+      "paired/closure-paired": {
+        "geomean": 0.998381,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.981864,
+          "primed-forward-32": 0.945469,
+          "primed-reverse-32": 0.927357,
+          "unprimed-32": 0.960506,
+          "primed-forward-128": 0.965887,
+          "primed-reverse-128": 0.916346,
+          "unprimed-128": 0.953385
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 1.02669,
+        "wins": 6,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.970133,
+          "primed-reverse-8": 0.947262,
+          "primed-reverse-32": 0.984073,
+          "primed-forward-128": 0.981365,
+          "primed-reverse-128": 0.965732,
+          "unprimed-128": 0.977115
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "paired/relay-paired": {
+        "geomean": 2.044084,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.881838,
+          "pending-branch-8": 0.993299,
+          "unprimed-32": 0.890148,
+          "unprimed-128": 0.913077
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 2.047399,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.811509,
+          "pending-branch-8": 0.986785,
+          "unprimed-32": 0.926749,
+          "unprimed-128": 0.957722
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 2.592397,
+        "wins": 9,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.937893,
+          "unprimed-32": 0.911486,
+          "unprimed-128": 0.938274
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 2.525005,
+        "wins": 9,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.927264,
+          "unprimed-32": 0.898756,
+          "unprimed-128": 0.960249
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "main/meeting": {
+        "geomean": 1.480034,
+        "wins": 12,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "primed-reverse-128"
+      },
+      "main/relay-meeting": {
+        "geomean": 3.836835,
+        "wins": 11,
+        "ties": 0,
+        "losses": {
+          "unprimed-128": 0.988776
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "meeting/union-meeting": {
+        "geomean": 1.478797,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.986722,
+          "primed-reverse-8": 0.971183
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 0.990916,
+        "wins": 6,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.974728,
+          "primed-reverse-8": 0.87375,
+          "unprimed-8": 0.925876,
+          "primed-forward-32": 0.971237,
+          "primed-forward-128": 0.895012,
+          "primed-reverse-128": 0.953655
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 1.013326,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.968866,
+          "unprimed-32": 0.993973,
+          "primed-reverse-128": 0.968677,
+          "unprimed-128": 0.960393,
+          "pending-branch-128": 0.985898
+        },
+        "largest_gain": "primed-reverse-8"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 1.74585,
+        "wins": 9,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.904607,
+          "unprimed-32": 0.599364,
+          "unprimed-128": 0.446497
+        },
+        "largest_gain": "primed-reverse-128"
+      }
+    },
+    "http": {
+      "paired/closure-paired": {
+        "geomean": 1.017388,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.967533,
+          "primed-forward-32": 0.936934,
+          "primed-reverse-32": 0.930851,
+          "unprimed-32": 0.983754,
+          "primed-forward-128": 0.93269
+        },
+        "largest_gain": "pending-branch-32"
+      },
+      "meeting/closure-meeting": {
+        "geomean": 1.089842,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "primed-reverse-8": 0.986134,
+          "pending-branch-8": 0.940068
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "paired/relay-paired": {
+        "geomean": 1.64118,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.94228,
+          "pending-branch-8": 0.949316,
+          "unprimed-32": 0.915036,
+          "unprimed-128": 0.89236
+        },
+        "largest_gain": "primed-forward-128"
+      },
+      "closure-paired/relay-paired": {
+        "geomean": 1.613132,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "unprimed-8": 0.939435,
+          "pending-branch-8": 0.92583,
+          "unprimed-32": 0.930147,
+          "unprimed-128": 0.889502
+        },
+        "largest_gain": "primed-forward-128"
+      },
+      "meeting/relay-meeting": {
+        "geomean": 1.990397,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.967443,
+          "primed-reverse-8": 0.926636,
+          "unprimed-32": 0.99579,
+          "unprimed-128": 0.949077
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "closure-meeting/relay-meeting": {
+        "geomean": 1.826316,
+        "wins": 7,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.950029,
+          "primed-reverse-8": 0.939665,
+          "unprimed-8": 0.979427,
+          "unprimed-32": 0.916973,
+          "unprimed-128": 0.805408
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "main/meeting": {
+        "geomean": 1.186541,
+        "wins": 8,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.976473,
+          "primed-forward-32": 0.86619,
+          "primed-forward-128": 0.857711,
+          "unprimed-128": 0.868907
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "main/relay-meeting": {
+        "geomean": 2.361687,
+        "wins": 10,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.944682,
+          "unprimed-128": 0.82466
+        },
+        "largest_gain": "primed-reverse-128"
+      },
+      "meeting/union-meeting": {
+        "geomean": 1.504483,
+        "wins": 12,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "unprimed-128"
+      },
+      "union-meeting/seal-meeting": {
+        "geomean": 0.964115,
+        "wins": 3,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.916075,
+          "primed-reverse-8": 0.924548,
+          "unprimed-8": 0.929957,
+          "pending-branch-8": 0.946143,
+          "primed-forward-32": 0.911726,
+          "primed-reverse-32": 0.937312,
+          "unprimed-32": 0.947802,
+          "primed-forward-128": 0.926654,
+          "primed-reverse-128": 0.97449
+        },
+        "largest_gain": "pending-branch-128"
+      },
+      "seal-meeting/arena-seal-meeting": {
+        "geomean": 0.98524,
+        "wins": 5,
+        "ties": 0,
+        "losses": {
+          "primed-forward-8": 0.98352,
+          "primed-reverse-8": 0.995581,
+          "unprimed-8": 0.929233,
+          "primed-forward-128": 0.926079,
+          "primed-reverse-128": 0.921018,
+          "unprimed-128": 0.946481,
+          "pending-branch-128": 0.984142
+        },
+        "largest_gain": "primed-forward-32"
+      },
+      "arena-seal-meeting/relay-meeting": {
+        "geomean": 1.392776,
+        "wins": 9,
+        "ties": 0,
+        "losses": {
+          "primed-reverse-8": 0.965088,
+          "unprimed-32": 0.733967,
+          "unprimed-128": 0.425318
+        },
+        "largest_gain": "primed-forward-128"
+      }
+    }
+  }
+}

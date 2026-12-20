@@ -1,0 +1,180 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "residuals",
+    "workload_sha256": "d5867164ab7d823254f2063e574db5bf239a1e7d368d86a16171d7b43cc71d3d",
+    "graph_sha256": "99f5315303448d079516418c7660be4218ebd170cac5166a78265dbaa0687094"
+  },
+  "expected_triples": 176484,
+  "query_sha256": {
+    "primed-forward-8": "692b62eec2a7096d43ec441c0980e1931de547899ec2f5535be0adab742cd350",
+    "primed-reverse-8": "f2f7e1fbba88cdbfd757f1da491b3a85a43f24049b74a00c34f48fc05adb65b7",
+    "unprimed-8": "a5f9c99536546eb292d5697e9d1a612749deb16b5d05d134d79c1444dd2d8fe8",
+    "pending-branch-8": "b14cbd9aec29240516c10cbbb5d0f8cf60bcb15ae9335bd6a9c643271278558a",
+    "primed-forward-32": "1b63a9e866b5b44125249a09c394a24c34d8ec668c0f584903416f66cf5a0b2d",
+    "primed-reverse-32": "d1704d3af582507b0c2eae10254b8a0fe50b818c8994d53122cbfbebb86a0839",
+    "unprimed-32": "63d3564d1c0ef6e1948561a1a9ca93bc151dc6d24002d6cf2709b252f1f3a6cc",
+    "pending-branch-32": "7e24280d99bef38f090ef12996ebeea9fd6c16ee491cb882d9b37ad352db976f",
+    "primed-forward-128": "0a4ae4c9870cdde0d3ec1e01c753e3d5f17de423aeb286712147d3671b189029",
+    "primed-reverse-128": "4d6100826fff3e6825744bbce8c69aad5a0e7100aab4227b8ebdd6a0bd479817",
+    "unprimed-128": "a9697e1fa129dcd9b9c76444d263d2691b8561c35086fe83cbf07355a8abe2d1",
+    "pending-branch-128": "01cf8c60b76138617c4515cac2317b0449e4acce1def8dfe9ecf234245854ddf"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "http",
+  "binaries": {
+    "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+    "release": "7dcce9eeb62e774d6420710708d3713d4a471a16c17f0fe4e55fa452cb7308f7"
+  },
+  "store": "4173e6bab9a1f16aefa7af5d77e9fc062d80f9a643ca686b53fe743cd66cfb84",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T19:32:02Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "closure-paired"
+    ],
+    [
+      0,
+      "relay-paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "closure-meeting"
+    ],
+    [
+      0,
+      "relay-meeting"
+    ],
+    [
+      0,
+      "union-meeting"
+    ],
+    [
+      0,
+      "seal-meeting"
+    ],
+    [
+      0,
+      "arena-seal-meeting"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "paired": {
+      "crj": "paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "closure-paired": {
+      "crj": "closure-paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "relay-paired": {
+      "crj": "relay-paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "closure-meeting": {
+      "crj": "closure-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "relay-meeting": {
+      "crj": "relay-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "union-meeting": {
+      "crj": "union-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "seal-meeting": {
+      "crj": "seal-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    },
+    "arena-seal-meeting": {
+      "crj": "arena-seal-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "support": null,
+      "closed": null
+    }
+  },
+  "factor_policy": {}
+}

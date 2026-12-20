@@ -1,0 +1,127 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+      "release": "7dcce9eeb62e774d6420710708d3713d4a471a16c17f0fe4e55fa452cb7308f7"
+    },
+    "ids": {
+      "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+      "release": "13b2067c4cf309e36c85b4e9d00a72e62f825413e85c9baa189258f46b85a82d"
+    }
+  },
+  "fixtures": {
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "paired",
+        "closure-paired",
+        "relay-paired",
+        "meeting",
+        "closure-meeting",
+        "relay-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "arena-seal-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "residuals": {
+      "split": "residuals",
+      "arms": [
+        "main",
+        "paired",
+        "closure-paired",
+        "relay-paired",
+        "meeting",
+        "closure-meeting",
+        "relay-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "arena-seal-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tails": {
+      "split": "tails",
+      "arms": [
+        "main",
+        "paired",
+        "closure-paired",
+        "relay-paired",
+        "meeting",
+        "closure-meeting",
+        "relay-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "arena-seal-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "paired",
+        "closure-paired",
+        "relay-paired",
+        "meeting",
+        "closure-meeting",
+        "relay-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "arena-seal-meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "tradeoff": {
+      "split": "tradeoff",
+      "arms": [
+        "main",
+        "paired",
+        "closure-paired",
+        "relay-paired",
+        "meeting",
+        "closure-meeting",
+        "relay-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "arena-seal-meeting"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "paired",
+        "closure-paired",
+        "relay-paired",
+        "meeting",
+        "closure-meeting",
+        "relay-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "arena-seal-meeting"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    }
+  }
+}

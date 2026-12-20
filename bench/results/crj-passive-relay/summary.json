@@ -1,0 +1,6126 @@
+{
+  "held-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 540,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 28643328,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 39043072,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500136,
+          "edges": 354885,
+          "rounds": 250068,
+          "seeks": 500136,
+          "scheduler_ns": 50588997,
+          "probe_ns": 29483543,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 38981632,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500136,
+          "edges": 354885,
+          "rounds": 250068,
+          "seeks": 500136,
+          "scheduler_ns": 50356422,
+          "probe_ns": 29302515,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 39006208,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 430584,
+          "edges": 285333,
+          "rounds": 215292,
+          "seeks": 430584,
+          "scheduler_ns": 45411631,
+          "probe_ns": 25862597,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32481280,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 14249456,
+          "probe_ns": 10170973,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32686080,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 14462277,
+          "probe_ns": 10296464,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32768000,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 15871467,
+          "probe_ns": 10181789,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32501760,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13589291,
+          "probe_ns": 3003180,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 32624640,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13726198,
+          "probe_ns": 2993944,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 30560256,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 16036219,
+          "probe_ns": 2677834,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ]
+  },
+  "held-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 8640,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 28819456,
+        "p50_ms": 0.364849,
+        "p95_ms": 29.918371,
+        "p99_ms": 332.19326,
+        "serial_qps": 83.24501253751721,
+        "sum_query_medians_ms": 638.92686425,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 34795520,
+        "p50_ms": 0.221757,
+        "p95_ms": 24.245131,
+        "p99_ms": 171.922034,
+        "serial_qps": 207.43168925472227,
+        "sum_query_medians_ms": 250.6702655,
+        "paired_gm_by_block": [
+          2.02825297,
+          1.90385652
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 34877440,
+        "p50_ms": 0.214044,
+        "p95_ms": 24.537225,
+        "p99_ms": 174.711623,
+        "serial_qps": 205.90208822456643,
+        "sum_query_medians_ms": 253.08018675,
+        "paired_gm_by_block": [
+          1.82314988,
+          2.08184044
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 33341440,
+        "p50_ms": 0.215328,
+        "p95_ms": 18.701014,
+        "p99_ms": 172.969549,
+        "serial_qps": 208.07873825330296,
+        "sum_query_medians_ms": 250.1584915,
+        "paired_gm_by_block": [
+          1.96276168,
+          1.9267442
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 32649216,
+        "p50_ms": 0.211953,
+        "p95_ms": 3.90439,
+        "p99_ms": 174.995967,
+        "serial_qps": 234.50236189005653,
+        "sum_query_medians_ms": 221.20556375,
+        "paired_gm_by_block": [
+          2.12791003,
+          2.29517077
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 32755712,
+        "p50_ms": 0.216644,
+        "p95_ms": 3.852071,
+        "p99_ms": 171.344348,
+        "serial_qps": 241.31388897069542,
+        "sum_query_medians_ms": 214.39791175,
+        "paired_gm_by_block": [
+          2.20472246,
+          2.29043654
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 32800768,
+        "p50_ms": 0.210177,
+        "p95_ms": 3.870904,
+        "p99_ms": 173.571868,
+        "serial_qps": 239.42450719460595,
+        "sum_query_medians_ms": 216.95549075,
+        "paired_gm_by_block": [
+          2.20878104,
+          2.29423787
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 33845248,
+        "p50_ms": 0.21854,
+        "p95_ms": 3.847319,
+        "p99_ms": 173.698041,
+        "serial_qps": 242.70351890281339,
+        "sum_query_medians_ms": 214.00456825,
+        "paired_gm_by_block": [
+          2.12897369,
+          2.22627862
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 33931264,
+        "p50_ms": 0.222688,
+        "p95_ms": 3.857522,
+        "p99_ms": 174.396618,
+        "serial_qps": 241.0764481274735,
+        "sum_query_medians_ms": 214.5269805,
+        "paired_gm_by_block": [
+          2.14657474,
+          2.22355159
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 32706560,
+        "p50_ms": 0.224066,
+        "p95_ms": 3.842872,
+        "p99_ms": 175.214007,
+        "serial_qps": 240.5490529460727,
+        "sum_query_medians_ms": 215.69746625,
+        "paired_gm_by_block": [
+          2.10021288,
+          2.07625689
+        ]
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "empty-column-16": 0.07690375,
+        "empty-row-16": 0.0618545,
+        "cross-16": 0.0953705,
+        "mixed-16": 0.23029725,
+        "mixed-late-center-16": 0.22649325,
+        "dense-16": 0.349405,
+        "one-slot-16": 0.192565,
+        "disjoint-16": 0.08610425,
+        "direct-16": 0.0931965,
+        "duplicates-16": 0.3362945,
+        "sorted-16": 0.36175525,
+        "geometric-16": 0.1404165,
+        "long-inverse-16": 0.20230225,
+        "hub-16": 0.13956375,
+        "anchor-16": 0.07319425,
+        "nonempty-return-16": 0.06775925,
+        "identity-16": 0.06901475,
+        "absent-link-16": 0.047234,
+        "empty-column-64": 0.19509175,
+        "empty-row-64": 0.17173925,
+        "cross-64": 0.31582425,
+        "mixed-64": 2.23498825,
+        "mixed-late-center-64": 2.2239295,
+        "dense-64": 7.3487565,
+        "one-slot-64": 3.69098975,
+        "disjoint-64": 0.2360235,
+        "direct-64": 0.247882,
+        "duplicates-64": 1.2555935,
+        "sorted-64": 1.38198175,
+        "geometric-64": 0.45111575,
+        "long-inverse-64": 2.0885115,
+        "hub-64": 0.971592,
+        "anchor-64": 0.1625615,
+        "nonempty-return-64": 0.14879125,
+        "identity-64": 0.14488825,
+        "absent-link-64": 0.055315,
+        "empty-column-256": 0.64946175,
+        "empty-row-256": 0.643962,
+        "cross-256": 1.20544175,
+        "mixed-256": 29.9083675,
+        "mixed-late-center-256": 29.84326975,
+        "dense-256": 331.97803025,
+        "one-slot-256": 164.7245215,
+        "disjoint-256": 0.94293525,
+        "direct-256": 0.97744075,
+        "duplicates-256": 4.919285,
+        "sorted-256": 5.473011,
+        "geometric-256": 1.71664125,
+        "long-inverse-256": 28.572647,
+        "hub-256": 8.7880245,
+        "anchor-256": 0.57926375,
+        "nonempty-return-256": 0.93776425,
+        "identity-256": 0.83923075,
+        "absent-link-256": 0.0522665
+      },
+      "paired": {
+        "empty-column-16": 0.067417,
+        "empty-row-16": 0.057786,
+        "cross-16": 0.09043125,
+        "mixed-16": 0.100282,
+        "mixed-late-center-16": 0.11115725,
+        "dense-16": 0.193128,
+        "one-slot-16": 0.180918,
+        "disjoint-16": 0.079716,
+        "direct-16": 0.08923,
+        "duplicates-16": 0.233773,
+        "sorted-16": 0.25328525,
+        "geometric-16": 0.07498725,
+        "long-inverse-16": 0.183942,
+        "hub-16": 0.08154225,
+        "anchor-16": 0.0726195,
+        "nonempty-return-16": 0.0532435,
+        "identity-16": 0.0513525,
+        "absent-link-16": 0.0507935,
+        "empty-column-64": 0.17052925,
+        "empty-row-64": 0.1566075,
+        "cross-64": 0.28210925,
+        "mixed-64": 0.3083635,
+        "mixed-late-center-64": 0.32461175,
+        "dense-64": 1.44027425,
+        "one-slot-64": 3.81611175,
+        "disjoint-64": 0.23512125,
+        "direct-64": 0.2189875,
+        "duplicates-64": 0.8315105,
+        "sorted-64": 0.97226125,
+        "geometric-64": 0.13725125,
+        "long-inverse-64": 1.5814485,
+        "hub-64": 0.19980225,
+        "anchor-64": 0.1504425,
+        "nonempty-return-64": 0.064261,
+        "identity-64": 0.05281175,
+        "absent-link-64": 0.04917225,
+        "empty-column-256": 0.572559,
+        "empty-row-256": 0.555151,
+        "cross-256": 1.0570475,
+        "mixed-256": 1.1139285,
+        "mixed-late-center-256": 1.194818,
+        "dense-256": 24.72292475,
+        "one-slot-256": 172.8211715,
+        "disjoint-256": 0.89335,
+        "direct-256": 0.90976175,
+        "duplicates-256": 3.2519615,
+        "sorted-256": 3.782783,
+        "geometric-256": 0.2818625,
+        "long-inverse-256": 24.9607485,
+        "hub-256": 0.7445085,
+        "anchor-256": 0.5650555,
+        "nonempty-return-256": 0.103201,
+        "identity-256": 0.06159625,
+        "absent-link-256": 0.06055525
+      },
+      "closure-paired": {
+        "empty-column-16": 0.0626615,
+        "empty-row-16": 0.0580925,
+        "cross-16": 0.08952975,
+        "mixed-16": 0.101944,
+        "mixed-late-center-16": 0.10427425,
+        "dense-16": 0.18219475,
+        "one-slot-16": 0.1808505,
+        "disjoint-16": 0.08853975,
+        "direct-16": 0.08997375,
+        "duplicates-16": 0.2284015,
+        "sorted-16": 0.25564625,
+        "geometric-16": 0.085686,
+        "long-inverse-16": 0.1763675,
+        "hub-16": 0.083603,
+        "anchor-16": 0.075165,
+        "nonempty-return-16": 0.05709425,
+        "identity-16": 0.05029625,
+        "absent-link-16": 0.05160175,
+        "empty-column-64": 0.17323375,
+        "empty-row-64": 0.161946,
+        "cross-64": 0.30995425,
+        "mixed-64": 0.3040835,
+        "mixed-late-center-64": 0.3404585,
+        "dense-64": 1.44898875,
+        "one-slot-64": 3.83527775,
+        "disjoint-64": 0.25912975,
+        "direct-64": 0.21542625,
+        "duplicates-64": 0.798566,
+        "sorted-64": 0.9540895,
+        "geometric-64": 0.13520325,
+        "long-inverse-64": 1.62268975,
+        "hub-64": 0.19652875,
+        "anchor-64": 0.14745975,
+        "nonempty-return-64": 0.071951,
+        "identity-64": 0.05538325,
+        "absent-link-64": 0.056015,
+        "empty-column-256": 0.58366,
+        "empty-row-256": 0.5519655,
+        "cross-256": 1.033489,
+        "mixed-256": 1.13486925,
+        "mixed-late-center-256": 1.213531,
+        "dense-256": 24.8969815,
+        "one-slot-256": 174.30468925,
+        "disjoint-256": 0.929209,
+        "direct-256": 0.8836885,
+        "duplicates-256": 3.24312225,
+        "sorted-256": 3.758489,
+        "geometric-256": 0.302024,
+        "long-inverse-256": 25.624896,
+        "hub-256": 0.7536235,
+        "anchor-256": 0.540467,
+        "nonempty-return-256": 0.10668325,
+        "identity-256": 0.05202975,
+        "absent-link-256": 0.058462
+      },
+      "relay-paired": {
+        "empty-column-16": 0.0695785,
+        "empty-row-16": 0.06604325,
+        "cross-16": 0.094695,
+        "mixed-16": 0.10525525,
+        "mixed-late-center-16": 0.11728625,
+        "dense-16": 0.1654885,
+        "one-slot-16": 0.18220025,
+        "disjoint-16": 0.08898125,
+        "direct-16": 0.08708325,
+        "duplicates-16": 0.2265875,
+        "sorted-16": 0.2568375,
+        "geometric-16": 0.07759925,
+        "long-inverse-16": 0.1894275,
+        "hub-16": 0.0836915,
+        "anchor-16": 0.068509,
+        "nonempty-return-16": 0.05981375,
+        "identity-16": 0.05346275,
+        "absent-link-16": 0.0522605,
+        "empty-column-64": 0.17052475,
+        "empty-row-64": 0.15409,
+        "cross-64": 0.29756575,
+        "mixed-64": 0.30666475,
+        "mixed-late-center-64": 0.343786,
+        "dense-64": 1.2288235,
+        "one-slot-64": 3.83561025,
+        "disjoint-64": 0.25255725,
+        "direct-64": 0.2219945,
+        "duplicates-64": 0.81655625,
+        "sorted-64": 0.9877385,
+        "geometric-64": 0.14119325,
+        "long-inverse-64": 1.9226095,
+        "hub-64": 0.1896215,
+        "anchor-64": 0.16238375,
+        "nonempty-return-64": 0.070283,
+        "identity-64": 0.051213,
+        "absent-link-64": 0.04705425,
+        "empty-column-256": 0.56288025,
+        "empty-row-256": 0.54972925,
+        "cross-256": 1.0642285,
+        "mixed-256": 1.138879,
+        "mixed-late-center-256": 1.25319375,
+        "dense-256": 19.1361655,
+        "one-slot-256": 173.90091825,
+        "disjoint-256": 0.9524575,
+        "direct-256": 0.905299,
+        "duplicates-256": 3.24796075,
+        "sorted-256": 3.776211,
+        "geometric-256": 0.327859,
+        "long-inverse-256": 28.59485775,
+        "hub-256": 0.742618,
+        "anchor-256": 0.54997875,
+        "nonempty-return-256": 0.1108235,
+        "identity-256": 0.05066075,
+        "absent-link-256": 0.0487005
+      },
+      "meeting": {
+        "empty-column-16": 0.0786665,
+        "empty-row-16": 0.0637895,
+        "cross-16": 0.08776875,
+        "mixed-16": 0.0987165,
+        "mixed-late-center-16": 0.1008635,
+        "dense-16": 0.1052105,
+        "one-slot-16": 0.1863935,
+        "disjoint-16": 0.08678575,
+        "direct-16": 0.0939005,
+        "duplicates-16": 0.22313,
+        "sorted-16": 0.25032625,
+        "geometric-16": 0.08148925,
+        "long-inverse-16": 0.13712925,
+        "hub-16": 0.08227325,
+        "anchor-16": 0.06533675,
+        "nonempty-return-16": 0.051626,
+        "identity-16": 0.05205125,
+        "absent-link-16": 0.053778,
+        "empty-column-64": 0.1659455,
+        "empty-row-64": 0.1599835,
+        "cross-64": 0.2908385,
+        "mixed-64": 0.3022575,
+        "mixed-late-center-64": 0.330347,
+        "dense-64": 0.3462445,
+        "one-slot-64": 3.91039675,
+        "disjoint-64": 0.258744,
+        "direct-64": 0.22546275,
+        "duplicates-64": 0.8260995,
+        "sorted-64": 0.957794,
+        "geometric-64": 0.12861,
+        "long-inverse-64": 0.97607675,
+        "hub-64": 0.195087,
+        "anchor-64": 0.165241,
+        "nonempty-return-64": 0.0521885,
+        "identity-64": 0.0538995,
+        "absent-link-64": 0.05240675,
+        "empty-column-256": 0.55081075,
+        "empty-row-256": 0.54052125,
+        "cross-256": 1.06583475,
+        "mixed-256": 1.1490715,
+        "mixed-late-center-256": 1.22604675,
+        "dense-256": 1.813991,
+        "one-slot-256": 179.405235,
+        "disjoint-256": 0.93622,
+        "direct-256": 0.89275075,
+        "duplicates-256": 3.326342,
+        "sorted-256": 3.78059575,
+        "geometric-256": 0.26222275,
+        "long-inverse-256": 13.4953635,
+        "hub-256": 0.742828,
+        "anchor-256": 0.54368875,
+        "nonempty-return-256": 0.06714425,
+        "identity-256": 0.05708925,
+        "absent-link-256": 0.05294975
+      },
+      "closure-meeting": {
+        "empty-column-16": 0.06668225,
+        "empty-row-16": 0.06720925,
+        "cross-16": 0.085167,
+        "mixed-16": 0.10279925,
+        "mixed-late-center-16": 0.1081415,
+        "dense-16": 0.10933375,
+        "one-slot-16": 0.18822325,
+        "disjoint-16": 0.08708075,
+        "direct-16": 0.0823335,
+        "duplicates-16": 0.2242275,
+        "sorted-16": 0.2603065,
+        "geometric-16": 0.0760315,
+        "long-inverse-16": 0.135703,
+        "hub-16": 0.073734,
+        "anchor-16": 0.0610325,
+        "nonempty-return-16": 0.04577125,
+        "identity-16": 0.045246,
+        "absent-link-16": 0.046301,
+        "empty-column-64": 0.16357775,
+        "empty-row-64": 0.15969375,
+        "cross-64": 0.29935125,
+        "mixed-64": 0.3201415,
+        "mixed-late-center-64": 0.34563925,
+        "dense-64": 0.33449025,
+        "one-slot-64": 3.80681575,
+        "disjoint-64": 0.24390025,
+        "direct-64": 0.22839325,
+        "duplicates-64": 0.83081825,
+        "sorted-64": 1.00056175,
+        "geometric-64": 0.13959875,
+        "long-inverse-64": 1.009919,
+        "hub-64": 0.197322,
+        "anchor-64": 0.15192275,
+        "nonempty-return-64": 0.051835,
+        "identity-64": 0.05054075,
+        "absent-link-64": 0.03812375,
+        "empty-column-256": 0.58002375,
+        "empty-row-256": 0.5640965,
+        "cross-256": 1.0484615,
+        "mixed-256": 1.13638075,
+        "mixed-late-center-256": 1.22988075,
+        "dense-256": 1.84031375,
+        "one-slot-256": 172.14722675,
+        "disjoint-256": 0.92070525,
+        "direct-256": 0.82043175,
+        "duplicates-256": 3.34547075,
+        "sorted-256": 3.80999125,
+        "geometric-256": 0.28453875,
+        "long-inverse-256": 13.97221325,
+        "hub-256": 0.71802625,
+        "anchor-256": 0.56642775,
+        "nonempty-return-256": 0.064977,
+        "identity-256": 0.05361325,
+        "absent-link-256": 0.057164
+      },
+      "relay-meeting": {
+        "empty-column-16": 0.06391825,
+        "empty-row-16": 0.06962925,
+        "cross-16": 0.08945475,
+        "mixed-16": 0.1025695,
+        "mixed-late-center-16": 0.1079775,
+        "dense-16": 0.10674925,
+        "one-slot-16": 0.18641075,
+        "disjoint-16": 0.07700375,
+        "direct-16": 0.07549775,
+        "duplicates-16": 0.2218025,
+        "sorted-16": 0.25431975,
+        "geometric-16": 0.08339075,
+        "long-inverse-16": 0.1373265,
+        "hub-16": 0.07834,
+        "anchor-16": 0.06575825,
+        "nonempty-return-16": 0.0528175,
+        "identity-16": 0.04593075,
+        "absent-link-16": 0.0384955,
+        "empty-column-64": 0.15635475,
+        "empty-row-64": 0.14513525,
+        "cross-64": 0.2846775,
+        "mixed-64": 0.30480225,
+        "mixed-late-center-64": 0.342879,
+        "dense-64": 0.35310475,
+        "one-slot-64": 3.819727,
+        "disjoint-64": 0.25041075,
+        "direct-64": 0.225436,
+        "duplicates-64": 0.839505,
+        "sorted-64": 0.9634085,
+        "geometric-64": 0.13056575,
+        "long-inverse-64": 1.07575075,
+        "hub-64": 0.19034275,
+        "anchor-64": 0.15288875,
+        "nonempty-return-64": 0.0567845,
+        "identity-64": 0.049885,
+        "absent-link-64": 0.0495245,
+        "empty-column-256": 0.553689,
+        "empty-row-256": 0.5582735,
+        "cross-256": 1.045876,
+        "mixed-256": 1.137245,
+        "mixed-late-center-256": 1.22297525,
+        "dense-256": 1.815802,
+        "one-slot-256": 173.910564,
+        "disjoint-256": 0.962478,
+        "direct-256": 0.80350075,
+        "duplicates-256": 3.37564625,
+        "sorted-256": 3.78445625,
+        "geometric-256": 0.290746,
+        "long-inverse-256": 14.82036575,
+        "hub-256": 0.729927,
+        "anchor-256": 0.52651575,
+        "nonempty-return-256": 0.057418,
+        "identity-256": 0.055965,
+        "absent-link-256": 0.05547225
+      },
+      "union-meeting": {
+        "empty-column-16": 0.07558925,
+        "empty-row-16": 0.073083,
+        "cross-16": 0.096861,
+        "mixed-16": 0.1164335,
+        "mixed-late-center-16": 0.1336065,
+        "dense-16": 0.11596925,
+        "one-slot-16": 0.18826775,
+        "disjoint-16": 0.0928125,
+        "direct-16": 0.07874875,
+        "duplicates-16": 0.2356175,
+        "sorted-16": 0.2509285,
+        "geometric-16": 0.0802395,
+        "long-inverse-16": 0.1333695,
+        "hub-16": 0.082064,
+        "anchor-16": 0.062025,
+        "nonempty-return-16": 0.0375775,
+        "identity-16": 0.0469865,
+        "absent-link-16": 0.04412475,
+        "empty-column-64": 0.16947825,
+        "empty-row-64": 0.164609,
+        "cross-64": 0.28648225,
+        "mixed-64": 0.32899375,
+        "mixed-late-center-64": 0.39977125,
+        "dense-64": 0.342342,
+        "one-slot-64": 3.82331575,
+        "disjoint-64": 0.29531075,
+        "direct-64": 0.2275325,
+        "duplicates-64": 0.83238325,
+        "sorted-64": 0.99343175,
+        "geometric-64": 0.158655,
+        "long-inverse-64": 0.824447,
+        "hub-64": 0.2027865,
+        "anchor-64": 0.15638625,
+        "nonempty-return-64": 0.06096375,
+        "identity-64": 0.0536505,
+        "absent-link-64": 0.04742625,
+        "empty-column-256": 0.57861875,
+        "empty-row-256": 0.54653225,
+        "cross-256": 1.06427875,
+        "mixed-256": 1.21582725,
+        "mixed-late-center-256": 1.403953,
+        "dense-256": 1.8420465,
+        "one-slot-256": 174.3207395,
+        "disjoint-256": 0.978993,
+        "direct-256": 0.8674345,
+        "duplicates-256": 3.2415495,
+        "sorted-256": 3.79928575,
+        "geometric-256": 0.377868,
+        "long-inverse-256": 10.942107,
+        "hub-256": 0.76361225,
+        "anchor-256": 0.5878445,
+        "nonempty-return-256": 0.05694525,
+        "identity-256": 0.05538975,
+        "absent-link-256": 0.04927275
+      },
+      "seal-meeting": {
+        "empty-column-16": 0.06389525,
+        "empty-row-16": 0.07092475,
+        "cross-16": 0.0977515,
+        "mixed-16": 0.1067485,
+        "mixed-late-center-16": 0.137379,
+        "dense-16": 0.114407,
+        "one-slot-16": 0.18548275,
+        "disjoint-16": 0.0975695,
+        "direct-16": 0.08192,
+        "duplicates-16": 0.22439625,
+        "sorted-16": 0.2570255,
+        "geometric-16": 0.09354825,
+        "long-inverse-16": 0.13314825,
+        "hub-16": 0.08190025,
+        "anchor-16": 0.06707975,
+        "nonempty-return-16": 0.04479825,
+        "identity-16": 0.04878975,
+        "absent-link-16": 0.04241825,
+        "empty-column-64": 0.1663295,
+        "empty-row-64": 0.16034325,
+        "cross-64": 0.28588225,
+        "mixed-64": 0.317782,
+        "mixed-late-center-64": 0.38770975,
+        "dense-64": 0.353668,
+        "one-slot-64": 3.82777975,
+        "disjoint-64": 0.2773985,
+        "direct-64": 0.2361,
+        "duplicates-64": 0.8304725,
+        "sorted-64": 0.95041775,
+        "geometric-64": 0.147922,
+        "long-inverse-64": 0.86222375,
+        "hub-64": 0.21069375,
+        "anchor-64": 0.15492125,
+        "nonempty-return-64": 0.0487145,
+        "identity-64": 0.04835725,
+        "absent-link-64": 0.046249,
+        "empty-column-256": 0.560618,
+        "empty-row-256": 0.533783,
+        "cross-256": 1.0553305,
+        "mixed-256": 1.18493825,
+        "mixed-late-center-256": 1.3682085,
+        "dense-256": 1.864554,
+        "one-slot-256": 174.61541925,
+        "disjoint-256": 1.06075275,
+        "direct-256": 0.8643535,
+        "duplicates-256": 3.2699295,
+        "sorted-256": 3.83542825,
+        "geometric-256": 0.36077725,
+        "long-inverse-256": 11.13903875,
+        "hub-256": 0.79935525,
+        "anchor-256": 0.584085,
+        "nonempty-return-256": 0.06001025,
+        "identity-256": 0.060025,
+        "absent-link-256": 0.048226
+      },
+      "arena-seal-meeting": {
+        "empty-column-16": 0.07640725,
+        "empty-row-16": 0.06733975,
+        "cross-16": 0.09813275,
+        "mixed-16": 0.11062075,
+        "mixed-late-center-16": 0.12178725,
+        "dense-16": 0.11654375,
+        "one-slot-16": 0.194098,
+        "disjoint-16": 0.1025745,
+        "direct-16": 0.09601125,
+        "duplicates-16": 0.2320505,
+        "sorted-16": 0.26213775,
+        "geometric-16": 0.0887455,
+        "long-inverse-16": 0.14006675,
+        "hub-16": 0.094115,
+        "anchor-16": 0.06943075,
+        "nonempty-return-16": 0.06059675,
+        "identity-16": 0.052454,
+        "absent-link-16": 0.05169025,
+        "empty-column-64": 0.17607675,
+        "empty-row-64": 0.15988325,
+        "cross-64": 0.29466075,
+        "mixed-64": 0.3264275,
+        "mixed-late-center-64": 0.3789005,
+        "dense-64": 0.35479525,
+        "one-slot-64": 3.8397795,
+        "disjoint-64": 0.2928925,
+        "direct-64": 0.242187,
+        "duplicates-64": 0.8322775,
+        "sorted-64": 0.98934825,
+        "geometric-64": 0.16255625,
+        "long-inverse-64": 0.87830625,
+        "hub-64": 0.20636775,
+        "anchor-64": 0.15782975,
+        "nonempty-return-64": 0.061605,
+        "identity-64": 0.05798,
+        "absent-link-64": 0.05265475,
+        "empty-column-256": 0.58145875,
+        "empty-row-256": 0.5761775,
+        "cross-256": 1.06932425,
+        "mixed-256": 1.17733225,
+        "mixed-late-center-256": 1.36354125,
+        "dense-256": 1.9399785,
+        "one-slot-256": 175.2530255,
+        "disjoint-256": 1.02739825,
+        "direct-256": 0.9086805,
+        "duplicates-256": 3.373043,
+        "sorted-256": 3.77855875,
+        "geometric-256": 0.3369655,
+        "long-inverse-256": 11.3425525,
+        "hub-256": 0.7416345,
+        "anchor-256": 0.5279845,
+        "nonempty-return-256": 0.066464,
+        "identity-256": 0.0758445,
+        "absent-link-256": 0.05817125
+      }
+    }
+  },
+  "held-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 540,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 68399104,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 73924608,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500136,
+          "edges": 354885,
+          "rounds": 250068,
+          "seeks": 500136,
+          "scheduler_ns": 51755011,
+          "probe_ns": 29036282,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 74944512,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 500136,
+          "edges": 354885,
+          "rounds": 250068,
+          "seeks": 500136,
+          "scheduler_ns": 51827787,
+          "probe_ns": 28814140,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 74936320,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 430584,
+          "edges": 285333,
+          "rounds": 215292,
+          "seeks": 430584,
+          "scheduler_ns": 47236353,
+          "probe_ns": 25631343,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 70672384,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 15313621,
+          "probe_ns": 10268149,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 70848512,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 15740997,
+          "probe_ns": 10351277,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 70660096,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "seeks": 149682,
+          "scheduler_ns": 16555879,
+          "probe_ns": 10423732,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 73003008,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13478852,
+          "probe_ns": 3086854,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 72867840,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 13589327,
+          "probe_ns": 3014592,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 71184384,
+        "events": {
+          "rows": 10176,
+          "pairs": 4821,
+          "events": 149679,
+          "edges": 75678,
+          "rounds": 5511,
+          "seeks": 11022,
+          "scheduler_ns": 16733505,
+          "probe_ns": 3035358,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ]
+  },
+  "held-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 8640,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 85188608,
+        "p50_ms": 0.892418,
+        "p95_ms": 30.962766,
+        "p99_ms": 352.545395,
+        "serial_qps": 76.50468329050358,
+        "sum_query_medians_ms": 699.23038025,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 87986176,
+        "p50_ms": 0.725318,
+        "p95_ms": 25.271379,
+        "p99_ms": 169.912108,
+        "serial_qps": 189.15518824430677,
+        "sum_query_medians_ms": 280.46328525,
+        "paired_gm_by_block": [
+          1.43545214,
+          1.46150378
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 88010752,
+        "p50_ms": 0.723322,
+        "p95_ms": 25.405385,
+        "p99_ms": 168.206687,
+        "serial_qps": 190.12811775586383,
+        "sum_query_medians_ms": 278.9855335,
+        "paired_gm_by_block": [
+          1.4648488,
+          1.46042202
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 86364160,
+        "p50_ms": 0.717076,
+        "p95_ms": 19.84757,
+        "p99_ms": 168.518095,
+        "serial_qps": 192.0208500506115,
+        "sum_query_medians_ms": 275.913685,
+        "paired_gm_by_block": [
+          1.47761116,
+          1.47647406
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 90398720,
+        "p50_ms": 0.71639,
+        "p95_ms": 5.396256,
+        "p99_ms": 168.367907,
+        "serial_qps": 219.10524016741607,
+        "sum_query_medians_ms": 240.93943125,
+        "paired_gm_by_block": [
+          1.59815552,
+          1.57287563
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 90447872,
+        "p50_ms": 0.701288,
+        "p95_ms": 5.30985,
+        "p99_ms": 169.243002,
+        "serial_qps": 218.0084519885154,
+        "sum_query_medians_ms": 242.23903575,
+        "paired_gm_by_block": [
+          1.6171722,
+          1.608053
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 90554368,
+        "p50_ms": 0.703627,
+        "p95_ms": 5.832893,
+        "p99_ms": 168.424579,
+        "serial_qps": 217.00773233345217,
+        "sum_query_medians_ms": 242.58142,
+        "paired_gm_by_block": [
+          1.60876773,
+          1.56295477
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 91021312,
+        "p50_ms": 0.742477,
+        "p95_ms": 5.368558,
+        "p99_ms": 167.588251,
+        "serial_qps": 217.405990848945,
+        "sum_query_medians_ms": 242.0350305,
+        "paired_gm_by_block": [
+          1.60809206,
+          1.56625711
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 89931776,
+        "p50_ms": 0.718797,
+        "p95_ms": 5.410412,
+        "p99_ms": 167.675992,
+        "serial_qps": 221.55622368197768,
+        "sum_query_medians_ms": 237.95706425,
+        "paired_gm_by_block": [
+          1.6011574,
+          1.5914612
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 864
+        },
+        "completed": 54,
+        "hwm_bytes": 88842240,
+        "p50_ms": 0.718642,
+        "p95_ms": 5.376411,
+        "p99_ms": 170.178989,
+        "serial_qps": 219.74652680339202,
+        "sum_query_medians_ms": 240.788584,
+        "paired_gm_by_block": [
+          1.60384635,
+          1.60321012
+        ]
+      }
+    },
+    "common": [
+      "empty-column-16",
+      "empty-row-16",
+      "cross-16",
+      "mixed-16",
+      "mixed-late-center-16",
+      "dense-16",
+      "one-slot-16",
+      "disjoint-16",
+      "direct-16",
+      "duplicates-16",
+      "sorted-16",
+      "geometric-16",
+      "long-inverse-16",
+      "hub-16",
+      "anchor-16",
+      "nonempty-return-16",
+      "identity-16",
+      "absent-link-16",
+      "empty-column-64",
+      "empty-row-64",
+      "cross-64",
+      "mixed-64",
+      "mixed-late-center-64",
+      "dense-64",
+      "one-slot-64",
+      "disjoint-64",
+      "direct-64",
+      "duplicates-64",
+      "sorted-64",
+      "geometric-64",
+      "long-inverse-64",
+      "hub-64",
+      "anchor-64",
+      "nonempty-return-64",
+      "identity-64",
+      "absent-link-64",
+      "empty-column-256",
+      "empty-row-256",
+      "cross-256",
+      "mixed-256",
+      "mixed-late-center-256",
+      "dense-256",
+      "one-slot-256",
+      "disjoint-256",
+      "direct-256",
+      "duplicates-256",
+      "sorted-256",
+      "geometric-256",
+      "long-inverse-256",
+      "hub-256",
+      "anchor-256",
+      "nonempty-return-256",
+      "identity-256",
+      "absent-link-256"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "empty-column-16": 0.8720585,
+        "empty-row-16": 0.42862375,
+        "cross-16": 0.5258495,
+        "mixed-16": 0.62993475,
+        "mixed-late-center-16": 0.646086,
+        "dense-16": 0.75514175,
+        "one-slot-16": 0.57832325,
+        "disjoint-16": 0.4624865,
+        "direct-16": 0.48612025,
+        "duplicates-16": 0.79998875,
+        "sorted-16": 1.17225325,
+        "geometric-16": 0.55162375,
+        "long-inverse-16": 0.619446,
+        "hub-16": 0.53423975,
+        "anchor-16": 0.4603255,
+        "nonempty-return-16": 0.4277715,
+        "identity-16": 0.44315925,
+        "absent-link-16": 0.3983065,
+        "empty-column-64": 0.600123,
+        "empty-row-64": 0.583271,
+        "cross-64": 0.73172575,
+        "mixed-64": 2.67607525,
+        "mixed-late-center-64": 2.68837875,
+        "dense-64": 8.18869725,
+        "one-slot-64": 4.4141435,
+        "disjoint-64": 0.640778,
+        "direct-64": 0.73249275,
+        "duplicates-64": 2.22616675,
+        "sorted-64": 1.9300875,
+        "geometric-64": 0.8898595,
+        "long-inverse-64": 2.6383925,
+        "hub-64": 1.468435,
+        "anchor-64": 0.61415625,
+        "nonempty-return-64": 0.568282,
+        "identity-64": 0.54804525,
+        "absent-link-64": 0.4071455,
+        "empty-column-256": 1.42123875,
+        "empty-row-256": 1.1672425,
+        "cross-256": 1.6887045,
+        "mixed-256": 30.89887725,
+        "mixed-late-center-256": 30.893036,
+        "dense-256": 352.45673225,
+        "one-slot-256": 175.5466925,
+        "disjoint-256": 1.41521575,
+        "direct-256": 1.6198005,
+        "duplicates-256": 6.57974175,
+        "sorted-256": 6.47237725,
+        "geometric-256": 2.33027825,
+        "long-inverse-256": 29.3357645,
+        "hub-256": 9.50635475,
+        "anchor-256": 1.18115975,
+        "nonempty-return-256": 1.53835575,
+        "identity-256": 1.3890645,
+        "absent-link-256": 0.45174975
+      },
+      "paired": {
+        "empty-column-16": 0.9415675,
+        "empty-row-16": 0.480152,
+        "cross-16": 0.53951875,
+        "mixed-16": 0.53976925,
+        "mixed-late-center-16": 0.5127745,
+        "dense-16": 0.618525,
+        "one-slot-16": 0.6048515,
+        "disjoint-16": 0.49590925,
+        "direct-16": 0.49935225,
+        "duplicates-16": 1.095991,
+        "sorted-16": 0.805558,
+        "geometric-16": 0.49239225,
+        "long-inverse-16": 0.6112755,
+        "hub-16": 0.496121,
+        "anchor-16": 0.457113,
+        "nonempty-return-16": 0.440286,
+        "identity-16": 0.409158,
+        "absent-link-16": 0.41743475,
+        "empty-column-64": 0.5833655,
+        "empty-row-64": 0.57178525,
+        "cross-64": 0.73320225,
+        "mixed-64": 0.7913875,
+        "mixed-late-center-64": 0.79507175,
+        "dense-64": 2.4275575,
+        "one-slot-64": 4.42251725,
+        "disjoint-64": 0.93569875,
+        "direct-64": 0.7136705,
+        "duplicates-64": 1.965882,
+        "sorted-64": 1.75285675,
+        "geometric-64": 0.59319575,
+        "long-inverse-64": 2.08311825,
+        "hub-64": 0.7437305,
+        "anchor-64": 0.60395375,
+        "nonempty-return-64": 0.4705265,
+        "identity-64": 0.42638825,
+        "absent-link-64": 0.4279365,
+        "empty-column-256": 1.10816725,
+        "empty-row-256": 1.0797975,
+        "cross-256": 1.6646715,
+        "mixed-256": 1.747054,
+        "mixed-late-center-256": 1.82702425,
+        "dense-256": 25.91648425,
+        "one-slot-256": 170.43217575,
+        "disjoint-256": 1.586602,
+        "direct-256": 1.8072845,
+        "duplicates-256": 5.41804675,
+        "sorted-256": 5.112678,
+        "geometric-256": 0.801922,
+        "long-inverse-256": 26.40405,
+        "hub-256": 1.44924925,
+        "anchor-256": 1.2199075,
+        "nonempty-return-256": 0.53490475,
+        "identity-256": 0.44089225,
+        "absent-link-256": 0.41277975
+      },
+      "closure-paired": {
+        "empty-column-16": 0.91690525,
+        "empty-row-16": 0.46071325,
+        "cross-16": 0.5699695,
+        "mixed-16": 0.535134,
+        "mixed-late-center-16": 0.4890175,
+        "dense-16": 0.59378125,
+        "one-slot-16": 0.57427275,
+        "disjoint-16": 0.45747975,
+        "direct-16": 0.46120075,
+        "duplicates-16": 1.04334375,
+        "sorted-16": 0.77000075,
+        "geometric-16": 0.46940725,
+        "long-inverse-16": 0.584897,
+        "hub-16": 0.4885185,
+        "anchor-16": 0.4509965,
+        "nonempty-return-16": 0.4210685,
+        "identity-16": 0.404266,
+        "absent-link-16": 0.42681475,
+        "empty-column-64": 0.61391975,
+        "empty-row-64": 0.638616,
+        "cross-64": 0.77304925,
+        "mixed-64": 0.7772525,
+        "mixed-late-center-64": 0.82503725,
+        "dense-64": 2.428907,
+        "one-slot-64": 4.27896075,
+        "disjoint-64": 0.779488,
+        "direct-64": 0.75232225,
+        "duplicates-64": 1.884913,
+        "sorted-64": 1.718608,
+        "geometric-64": 0.57077525,
+        "long-inverse-64": 2.11141275,
+        "hub-64": 0.7532665,
+        "anchor-64": 0.6099435,
+        "nonempty-return-64": 0.46794075,
+        "identity-64": 0.43602625,
+        "absent-link-64": 0.41324475,
+        "empty-column-256": 1.0688755,
+        "empty-row-256": 1.054623,
+        "cross-256": 1.642773,
+        "mixed-256": 1.7499205,
+        "mixed-late-center-256": 1.8418065,
+        "dense-256": 26.00533225,
+        "one-slot-256": 168.44844675,
+        "disjoint-256": 1.55151525,
+        "direct-256": 1.757045,
+        "duplicates-256": 5.39358875,
+        "sorted-256": 5.23856875,
+        "geometric-256": 0.81162225,
+        "long-inverse-256": 27.366834,
+        "hub-256": 1.45966,
+        "anchor-256": 1.20966175,
+        "nonempty-return-256": 0.55146,
+        "identity-256": 0.4512025,
+        "absent-link-256": 0.43112725
+      },
+      "relay-paired": {
+        "empty-column-16": 0.92921025,
+        "empty-row-16": 0.4544885,
+        "cross-16": 0.51130925,
+        "mixed-16": 0.5048495,
+        "mixed-late-center-16": 0.5321595,
+        "dense-16": 0.57232575,
+        "one-slot-16": 0.5592785,
+        "disjoint-16": 0.46214875,
+        "direct-16": 0.45688025,
+        "duplicates-16": 1.105194,
+        "sorted-16": 0.7669785,
+        "geometric-16": 0.49004775,
+        "long-inverse-16": 0.60021025,
+        "hub-16": 0.51582325,
+        "anchor-16": 0.46504775,
+        "nonempty-return-16": 0.40821225,
+        "identity-16": 0.4183365,
+        "absent-link-16": 0.4069675,
+        "empty-column-64": 0.59212425,
+        "empty-row-64": 0.567015,
+        "cross-64": 0.73984775,
+        "mixed-64": 0.7461425,
+        "mixed-late-center-64": 0.77046725,
+        "dense-64": 1.65436125,
+        "one-slot-64": 4.24438,
+        "disjoint-64": 0.71320125,
+        "direct-64": 0.73136225,
+        "duplicates-64": 1.9624345,
+        "sorted-64": 1.6639395,
+        "geometric-64": 0.5806545,
+        "long-inverse-64": 2.45767675,
+        "hub-64": 0.74564525,
+        "anchor-64": 0.6350345,
+        "nonempty-return-64": 0.4704005,
+        "identity-64": 0.43402675,
+        "absent-link-64": 0.43674775,
+        "empty-column-256": 1.243493,
+        "empty-row-256": 1.09806,
+        "cross-256": 1.65747375,
+        "mixed-256": 1.73060925,
+        "mixed-late-center-256": 1.83295,
+        "dense-256": 20.261438,
+        "one-slot-256": 169.5294115,
+        "disjoint-256": 1.557225,
+        "direct-256": 1.6272375,
+        "duplicates-256": 5.4621865,
+        "sorted-256": 5.17300375,
+        "geometric-256": 0.7910335,
+        "long-inverse-256": 29.4558235,
+        "hub-256": 1.481018,
+        "anchor-256": 1.2331835,
+        "nonempty-return-256": 0.5797735,
+        "identity-256": 0.45316075,
+        "absent-link-256": 0.4416745
+      },
+      "meeting": {
+        "empty-column-16": 0.93208825,
+        "empty-row-16": 0.47011625,
+        "cross-16": 0.55264375,
+        "mixed-16": 0.51030925,
+        "mixed-late-center-16": 0.51689375,
+        "dense-16": 0.54937975,
+        "one-slot-16": 0.608011,
+        "disjoint-16": 0.481491,
+        "direct-16": 0.49815575,
+        "duplicates-16": 1.0686125,
+        "sorted-16": 0.82346425,
+        "geometric-16": 0.482974,
+        "long-inverse-16": 0.54307425,
+        "hub-16": 0.48713675,
+        "anchor-16": 0.447568,
+        "nonempty-return-16": 0.39764775,
+        "identity-16": 0.41466175,
+        "absent-link-16": 0.4012005,
+        "empty-column-64": 0.596851,
+        "empty-row-64": 0.58763,
+        "cross-64": 0.787235,
+        "mixed-64": 0.800558,
+        "mixed-late-center-64": 0.80326225,
+        "dense-64": 0.84672525,
+        "one-slot-64": 4.3403595,
+        "disjoint-64": 0.7109775,
+        "direct-64": 0.694509,
+        "duplicates-64": 2.04057175,
+        "sorted-64": 1.704785,
+        "geometric-64": 0.58098625,
+        "long-inverse-64": 1.514025,
+        "hub-64": 0.759749,
+        "anchor-64": 0.620573,
+        "nonempty-return-64": 0.473849,
+        "identity-64": 0.41948,
+        "absent-link-64": 0.45055075,
+        "empty-column-256": 1.0974525,
+        "empty-row-256": 1.08207075,
+        "cross-256": 1.678848,
+        "mixed-256": 1.785049,
+        "mixed-late-center-256": 1.885616,
+        "dense-256": 2.31434375,
+        "one-slot-256": 168.489742,
+        "disjoint-256": 1.6908355,
+        "direct-256": 1.78337325,
+        "duplicates-256": 5.31702675,
+        "sorted-256": 5.35480675,
+        "geometric-256": 0.73427875,
+        "long-inverse-256": 14.6663495,
+        "hub-256": 1.51264775,
+        "anchor-256": 1.25102625,
+        "nonempty-return-256": 0.48142875,
+        "identity-256": 0.45813325,
+        "absent-link-256": 0.438297
+      },
+      "closure-meeting": {
+        "empty-column-16": 0.87710425,
+        "empty-row-16": 0.44197875,
+        "cross-16": 0.5306585,
+        "mixed-16": 0.5139435,
+        "mixed-late-center-16": 0.484422,
+        "dense-16": 0.50670675,
+        "one-slot-16": 0.5940265,
+        "disjoint-16": 0.44150725,
+        "direct-16": 0.4554785,
+        "duplicates-16": 1.093242,
+        "sorted-16": 0.7541265,
+        "geometric-16": 0.47303825,
+        "long-inverse-16": 0.54591675,
+        "hub-16": 0.48825425,
+        "anchor-16": 0.47184175,
+        "nonempty-return-16": 0.44869875,
+        "identity-16": 0.410457,
+        "absent-link-16": 0.39518575,
+        "empty-column-64": 0.57799425,
+        "empty-row-64": 0.5590075,
+        "cross-64": 0.71617375,
+        "mixed-64": 0.7713815,
+        "mixed-late-center-64": 0.79955925,
+        "dense-64": 0.8198405,
+        "one-slot-64": 4.36614875,
+        "disjoint-64": 0.7268515,
+        "direct-64": 0.72442225,
+        "duplicates-64": 1.99869475,
+        "sorted-64": 1.7195125,
+        "geometric-64": 0.56398925,
+        "long-inverse-64": 1.580316,
+        "hub-64": 0.73075675,
+        "anchor-64": 0.64803875,
+        "nonempty-return-64": 0.44364775,
+        "identity-64": 0.4658335,
+        "absent-link-64": 0.4220195,
+        "empty-column-256": 1.07370725,
+        "empty-row-256": 1.090636,
+        "cross-256": 1.68439875,
+        "mixed-256": 1.73036475,
+        "mixed-late-center-256": 1.81964675,
+        "dense-256": 2.1652535,
+        "one-slot-256": 170.5617425,
+        "disjoint-256": 1.577769,
+        "direct-256": 1.84689875,
+        "duplicates-256": 5.25083425,
+        "sorted-256": 5.274472,
+        "geometric-256": 0.75374525,
+        "long-inverse-256": 14.811454,
+        "hub-256": 1.501744,
+        "anchor-256": 1.18671325,
+        "nonempty-return-256": 0.48359625,
+        "identity-256": 0.44156025,
+        "absent-link-256": 0.42372425
+      },
+      "relay-meeting": {
+        "empty-column-16": 0.8847255,
+        "empty-row-16": 0.45569825,
+        "cross-16": 0.572912,
+        "mixed-16": 0.506487,
+        "mixed-late-center-16": 0.5255775,
+        "dense-16": 0.512869,
+        "one-slot-16": 0.56455925,
+        "disjoint-16": 0.4636475,
+        "direct-16": 0.4841705,
+        "duplicates-16": 1.0671065,
+        "sorted-16": 0.7939375,
+        "geometric-16": 0.5112515,
+        "long-inverse-16": 0.572555,
+        "hub-16": 0.4926315,
+        "anchor-16": 0.46535625,
+        "nonempty-return-16": 0.408215,
+        "identity-16": 0.43708375,
+        "absent-link-16": 0.404694,
+        "empty-column-64": 0.6087185,
+        "empty-row-64": 0.5761985,
+        "cross-64": 0.76746325,
+        "mixed-64": 0.79558825,
+        "mixed-late-center-64": 0.7918675,
+        "dense-64": 0.85658275,
+        "one-slot-64": 4.3304255,
+        "disjoint-64": 0.74280475,
+        "direct-64": 0.7109045,
+        "duplicates-64": 1.9514145,
+        "sorted-64": 1.709098,
+        "geometric-64": 0.554701,
+        "long-inverse-64": 1.59790525,
+        "hub-64": 0.70749925,
+        "anchor-64": 0.58545175,
+        "nonempty-return-64": 0.4780245,
+        "identity-64": 0.4257415,
+        "absent-link-64": 0.4108915,
+        "empty-column-256": 1.10958175,
+        "empty-row-256": 1.11278325,
+        "cross-256": 1.6259825,
+        "mixed-256": 1.725606,
+        "mixed-late-center-256": 1.843177,
+        "dense-256": 2.1625695,
+        "one-slot-256": 168.47103575,
+        "disjoint-256": 1.59473525,
+        "direct-256": 1.76242025,
+        "duplicates-256": 5.5717455,
+        "sorted-256": 5.534717,
+        "geometric-256": 0.79696,
+        "long-inverse-256": 16.19702525,
+        "hub-256": 1.64044775,
+        "anchor-256": 1.29934225,
+        "nonempty-return-256": 0.52098175,
+        "identity-256": 0.44356975,
+        "absent-link-256": 0.44398125
+      },
+      "union-meeting": {
+        "empty-column-16": 0.93564625,
+        "empty-row-16": 0.43713225,
+        "cross-16": 0.6777575,
+        "mixed-16": 0.54516725,
+        "mixed-late-center-16": 0.53740875,
+        "dense-16": 0.53843,
+        "one-slot-16": 0.602245,
+        "disjoint-16": 0.514247,
+        "direct-16": 0.50669975,
+        "duplicates-16": 1.14432275,
+        "sorted-16": 0.83306975,
+        "geometric-16": 0.50379475,
+        "long-inverse-16": 0.5432835,
+        "hub-16": 0.509943,
+        "anchor-16": 0.49047925,
+        "nonempty-return-16": 0.4203175,
+        "identity-16": 0.4412685,
+        "absent-link-16": 0.40630075,
+        "empty-column-64": 0.58134,
+        "empty-row-64": 0.595708,
+        "cross-64": 0.752111,
+        "mixed-64": 0.7737585,
+        "mixed-late-center-64": 0.850813,
+        "dense-64": 0.82373525,
+        "one-slot-64": 4.309769,
+        "disjoint-64": 0.7256235,
+        "direct-64": 0.70782825,
+        "duplicates-64": 2.00027025,
+        "sorted-64": 1.7022825,
+        "geometric-64": 0.564279,
+        "long-inverse-64": 1.3926925,
+        "hub-64": 0.6909645,
+        "anchor-64": 0.59981375,
+        "nonempty-return-64": 0.42807425,
+        "identity-64": 0.43029425,
+        "absent-link-64": 0.4197545,
+        "empty-column-256": 1.0436875,
+        "empty-row-256": 1.0512145,
+        "cross-256": 1.60466425,
+        "mixed-256": 1.81719375,
+        "mixed-late-center-256": 1.99819075,
+        "dense-256": 2.26058125,
+        "one-slot-256": 171.95546375,
+        "disjoint-256": 1.703375,
+        "direct-256": 1.645403,
+        "duplicates-256": 5.27886675,
+        "sorted-256": 5.39411375,
+        "geometric-256": 0.88301325,
+        "long-inverse-256": 12.4777635,
+        "hub-256": 1.4497035,
+        "anchor-256": 1.185035,
+        "nonempty-return-256": 0.4909555,
+        "identity-256": 0.443786,
+        "absent-link-256": 0.415394
+      },
+      "seal-meeting": {
+        "empty-column-16": 0.90136125,
+        "empty-row-16": 0.45733775,
+        "cross-16": 0.554926,
+        "mixed-16": 0.54019525,
+        "mixed-late-center-16": 0.528221,
+        "dense-16": 0.507539,
+        "one-slot-16": 0.597213,
+        "disjoint-16": 0.48713,
+        "direct-16": 0.5088575,
+        "duplicates-16": 1.096648,
+        "sorted-16": 0.806649,
+        "geometric-16": 0.49241125,
+        "long-inverse-16": 0.54346125,
+        "hub-16": 0.51835,
+        "anchor-16": 0.451733,
+        "nonempty-return-16": 0.4003305,
+        "identity-16": 0.42242375,
+        "absent-link-16": 0.40462075,
+        "empty-column-64": 0.5870925,
+        "empty-row-64": 0.599759,
+        "cross-64": 0.758249,
+        "mixed-64": 0.8034835,
+        "mixed-late-center-64": 0.851497,
+        "dense-64": 0.8349945,
+        "one-slot-64": 4.2199065,
+        "disjoint-64": 0.737511,
+        "direct-64": 0.70336525,
+        "duplicates-64": 1.99388275,
+        "sorted-64": 1.68999125,
+        "geometric-64": 0.5841585,
+        "long-inverse-64": 1.42301,
+        "hub-64": 0.71639975,
+        "anchor-64": 0.59373575,
+        "nonempty-return-64": 0.44114325,
+        "identity-64": 0.4314925,
+        "absent-link-64": 0.423002,
+        "empty-column-256": 1.07063975,
+        "empty-row-256": 1.063291,
+        "cross-256": 1.65668375,
+        "mixed-256": 1.8050085,
+        "mixed-late-center-256": 1.9769835,
+        "dense-256": 2.32145525,
+        "one-slot-256": 167.922455,
+        "disjoint-256": 1.7091875,
+        "direct-256": 1.700386,
+        "duplicates-256": 5.29130575,
+        "sorted-256": 5.34433275,
+        "geometric-256": 0.85872125,
+        "long-inverse-256": 12.590871,
+        "hub-256": 1.488085,
+        "anchor-256": 1.2221655,
+        "nonempty-return-256": 0.4540275,
+        "identity-256": 0.4444875,
+        "absent-link-256": 0.4248955
+      },
+      "arena-seal-meeting": {
+        "empty-column-16": 0.882005,
+        "empty-row-16": 0.453424,
+        "cross-16": 0.53027875,
+        "mixed-16": 0.48333425,
+        "mixed-late-center-16": 0.52589975,
+        "dense-16": 0.51525825,
+        "one-slot-16": 0.58104725,
+        "disjoint-16": 0.501974,
+        "direct-16": 0.47056425,
+        "duplicates-16": 1.04233825,
+        "sorted-16": 0.78450775,
+        "geometric-16": 0.463162,
+        "long-inverse-16": 0.52991925,
+        "hub-16": 0.4796465,
+        "anchor-16": 0.4527625,
+        "nonempty-return-16": 0.43963125,
+        "identity-16": 0.412639,
+        "absent-link-16": 0.42772225,
+        "empty-column-64": 0.559694,
+        "empty-row-64": 0.61302975,
+        "cross-64": 0.7428475,
+        "mixed-64": 0.78255325,
+        "mixed-late-center-64": 0.8188805,
+        "dense-64": 0.84819625,
+        "one-slot-64": 4.2606625,
+        "disjoint-64": 0.7278165,
+        "direct-64": 0.73567525,
+        "duplicates-64": 1.9412605,
+        "sorted-64": 1.732225,
+        "geometric-64": 0.645447,
+        "long-inverse-64": 1.414941,
+        "hub-64": 0.6886575,
+        "anchor-64": 0.61190675,
+        "nonempty-return-64": 0.44297775,
+        "identity-64": 0.4282635,
+        "absent-link-64": 0.44037975,
+        "empty-column-256": 1.077115,
+        "empty-row-256": 1.05537275,
+        "cross-256": 1.6117415,
+        "mixed-256": 1.8083005,
+        "mixed-late-center-256": 1.96245825,
+        "dense-256": 2.36826575,
+        "one-slot-256": 170.7178975,
+        "disjoint-256": 1.69229375,
+        "direct-256": 1.77017225,
+        "duplicates-256": 5.32299,
+        "sorted-256": 5.32087025,
+        "geometric-256": 0.8357405,
+        "long-inverse-256": 12.87189175,
+        "hub-256": 1.42199475,
+        "anchor-256": 1.15118425,
+        "nonempty-return-256": 0.494433,
+        "identity-256": 0.47445025,
+        "absent-link-256": 0.4198835
+      }
+    }
+  },
+  "residuals-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 19701760,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 34635776,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 418338,
+          "edges": 329121,
+          "rounds": 209169,
+          "seeks": 418338,
+          "scheduler_ns": 45138885,
+          "probe_ns": 26404391,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 34799616,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 392130,
+          "edges": 311733,
+          "rounds": 196065,
+          "seeks": 392130,
+          "scheduler_ns": 43057776,
+          "probe_ns": 23586291,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 26247168,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 173226,
+          "edges": 136509,
+          "rounds": 86613,
+          "seeks": 173226,
+          "scheduler_ns": 18751669,
+          "probe_ns": 11374855,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 34713600,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 355506,
+          "edges": 266877,
+          "rounds": 177753,
+          "seeks": 355506,
+          "scheduler_ns": 40344939,
+          "probe_ns": 21623890,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 32665600,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 320226,
+          "edges": 240501,
+          "rounds": 160113,
+          "seeks": 320226,
+          "scheduler_ns": 37267735,
+          "probe_ns": 18506147,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 24211456,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 76458,
+          "edges": 57465,
+          "rounds": 38229,
+          "seeks": 76458,
+          "scheduler_ns": 9665276,
+          "probe_ns": 5646513,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 26370048,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 181878,
+          "edges": 93249,
+          "rounds": 4125,
+          "seeks": 8250,
+          "scheduler_ns": 18346744,
+          "probe_ns": 2340095,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 30535680,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 168774,
+          "edges": 88965,
+          "rounds": 4125,
+          "seeks": 8250,
+          "scheduler_ns": 18154639,
+          "probe_ns": 2274948,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 32636928,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 168774,
+          "edges": 88965,
+          "rounds": 4125,
+          "seeks": 8250,
+          "scheduler_ns": 19456534,
+          "probe_ns": 2031748,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "primed-forward-8",
+      "primed-reverse-8",
+      "unprimed-8",
+      "pending-branch-8",
+      "primed-forward-32",
+      "primed-reverse-32",
+      "unprimed-32",
+      "pending-branch-32",
+      "primed-forward-128",
+      "primed-reverse-128",
+      "unprimed-128",
+      "pending-branch-128"
+    ]
+  },
+  "residuals-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 22323200,
+        "p50_ms": 0.705183,
+        "p95_ms": 26.253286,
+        "p99_ms": 26.924724,
+        "serial_qps": 158.076371966705,
+        "sum_query_medians_ms": 73.597866,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 38920192,
+        "p50_ms": 0.626065,
+        "p95_ms": 16.572827,
+        "p99_ms": 17.329516,
+        "serial_qps": 244.29304473475912,
+        "sum_query_medians_ms": 46.79053375,
+        "paired_gm_by_block": [
+          1.38724623,
+          1.43969157
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 34971648,
+        "p50_ms": 0.667907,
+        "p95_ms": 14.333997,
+        "p99_ms": 15.034865,
+        "serial_qps": 247.91418604707695,
+        "sum_query_medians_ms": 45.867451,
+        "paired_gm_by_block": [
+          1.41575618,
+          1.4051108
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 32694272,
+        "p50_ms": 0.209092,
+        "p95_ms": 9.518964,
+        "p99_ms": 10.323561,
+        "serial_qps": 485.325355411341,
+        "sum_query_medians_ms": 22.811848,
+        "paired_gm_by_block": [
+          2.88508485,
+          2.89563687
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 36958208,
+        "p50_ms": 0.621593,
+        "p95_ms": 17.287279,
+        "p99_ms": 17.891567,
+        "serial_qps": 257.2196698260798,
+        "sum_query_medians_ms": 44.27555175,
+        "paired_gm_by_block": [
+          1.46407898,
+          1.49595715
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 34803712,
+        "p50_ms": 0.614027,
+        "p95_ms": 13.553128,
+        "p99_ms": 14.116778,
+        "serial_qps": 276.43168133434926,
+        "sum_query_medians_ms": 41.018267,
+        "paired_gm_by_block": [
+          1.55950841,
+          1.48182142
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 28467200,
+        "p50_ms": 0.235836,
+        "p95_ms": 8.017343,
+        "p99_ms": 8.492945,
+        "serial_qps": 822.0984352578015,
+        "sum_query_medians_ms": 12.6264985,
+        "paired_gm_by_block": [
+          3.86763962,
+          3.81089213
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 26435584,
+        "p50_ms": 0.416767,
+        "p95_ms": 7.553866,
+        "p99_ms": 7.603291,
+        "serial_qps": 522.3899829282954,
+        "sum_query_medians_ms": 20.90084375,
+        "paired_gm_by_block": [
+          2.19542633,
+          2.18142683
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 30572544,
+        "p50_ms": 0.425644,
+        "p95_ms": 6.586384,
+        "p99_ms": 6.796851,
+        "serial_qps": 532.4037229114141,
+        "sum_query_medians_ms": 20.45901475,
+        "paired_gm_by_block": [
+          2.20438873,
+          2.13371253
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 32677888,
+        "p50_ms": 0.418088,
+        "p95_ms": 6.764298,
+        "p99_ms": 6.898845,
+        "serial_qps": 522.1556971690154,
+        "sum_query_medians_ms": 20.575767,
+        "paired_gm_by_block": [
+          2.21108813,
+          2.18542805
+        ]
+      }
+    },
+    "common": [
+      "primed-forward-8",
+      "primed-reverse-8",
+      "unprimed-8",
+      "pending-branch-8",
+      "primed-forward-32",
+      "primed-reverse-32",
+      "unprimed-32",
+      "pending-branch-32",
+      "primed-forward-128",
+      "primed-reverse-128",
+      "unprimed-128",
+      "pending-branch-128"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "primed-forward-8": 0.116735,
+        "primed-reverse-8": 0.17266375,
+        "unprimed-8": 0.096239,
+        "pending-branch-8": 0.2497565,
+        "primed-forward-32": 0.661168,
+        "primed-reverse-32": 1.80750425,
+        "unprimed-32": 0.65316975,
+        "pending-branch-32": 2.17792975,
+        "primed-forward-128": 8.170776,
+        "primed-reverse-128": 25.053113,
+        "unprimed-128": 7.96254875,
+        "pending-branch-128": 26.47626225
+      },
+      "paired": {
+        "primed-forward-8": 0.11280925,
+        "primed-reverse-8": 0.10634375,
+        "unprimed-8": 0.0981085,
+        "pending-branch-8": 0.1649825,
+        "primed-forward-32": 0.64267025,
+        "primed-reverse-32": 0.613286,
+        "unprimed-32": 0.58203975,
+        "pending-branch-32": 1.0825725,
+        "primed-forward-128": 9.001688,
+        "primed-reverse-128": 8.940759,
+        "unprimed-128": 8.608601,
+        "pending-branch-128": 16.83667325
+      },
+      "closure-paired": {
+        "primed-forward-8": 0.114893,
+        "primed-reverse-8": 0.1026615,
+        "unprimed-8": 0.090284,
+        "pending-branch-8": 0.1639005,
+        "primed-forward-32": 0.67973675,
+        "primed-reverse-32": 0.661327,
+        "unprimed-32": 0.60597175,
+        "pending-branch-32": 1.026329,
+        "primed-forward-128": 9.319606,
+        "primed-reverse-128": 9.75697275,
+        "unprimed-128": 9.029513,
+        "pending-branch-128": 14.31625575
+      },
+      "relay-paired": {
+        "primed-forward-8": 0.08757525,
+        "primed-reverse-8": 0.091296,
+        "unprimed-8": 0.1112545,
+        "pending-branch-8": 0.1660955,
+        "primed-forward-32": 0.18472375,
+        "primed-reverse-32": 0.17201325,
+        "unprimed-32": 0.6538685,
+        "pending-branch-32": 0.85908775,
+        "primed-forward-128": 0.69907175,
+        "primed-reverse-128": 0.62490125,
+        "unprimed-128": 9.4281165,
+        "pending-branch-128": 9.733844
+      },
+      "meeting": {
+        "primed-forward-8": 0.10792025,
+        "primed-reverse-8": 0.0938415,
+        "unprimed-8": 0.0865185,
+        "pending-branch-8": 0.178912,
+        "primed-forward-32": 0.61160875,
+        "primed-reverse-32": 0.605325,
+        "unprimed-32": 0.564365,
+        "pending-branch-32": 1.1838835,
+        "primed-forward-128": 7.76735675,
+        "primed-reverse-128": 8.12937275,
+        "unprimed-128": 7.555853,
+        "pending-branch-128": 17.39059475
+      },
+      "closure-meeting": {
+        "primed-forward-8": 0.11124275,
+        "primed-reverse-8": 0.099066,
+        "unprimed-8": 0.085538,
+        "pending-branch-8": 0.16374125,
+        "primed-forward-32": 0.610108,
+        "primed-reverse-32": 0.61512225,
+        "unprimed-32": 0.556483,
+        "pending-branch-32": 1.03243625,
+        "primed-forward-128": 7.9148515,
+        "primed-reverse-128": 8.41783775,
+        "unprimed-128": 7.73281825,
+        "pending-branch-128": 13.679022
+      },
+      "relay-meeting": {
+        "primed-forward-8": 0.0824725,
+        "primed-reverse-8": 0.08031625,
+        "unprimed-8": 0.09224775,
+        "pending-branch-8": 0.1306075,
+        "primed-forward-32": 0.19690125,
+        "primed-reverse-32": 0.1857895,
+        "unprimed-32": 0.6191705,
+        "pending-branch-32": 0.3541725,
+        "primed-forward-128": 0.70299625,
+        "primed-reverse-128": 0.652679,
+        "unprimed-128": 8.052932,
+        "pending-branch-128": 1.4762135
+      },
+      "union-meeting": {
+        "primed-forward-8": 0.1093725,
+        "primed-reverse-8": 0.096626,
+        "unprimed-8": 0.08422675,
+        "pending-branch-8": 0.16602475,
+        "primed-forward-32": 0.41820725,
+        "primed-reverse-32": 0.4440045,
+        "unprimed-32": 0.37215475,
+        "pending-branch-32": 0.80859475,
+        "primed-forward-128": 3.7034825,
+        "primed-reverse-128": 3.6275035,
+        "unprimed-128": 3.5049055,
+        "pending-branch-128": 7.565741
+      },
+      "seal-meeting": {
+        "primed-forward-8": 0.11220825,
+        "primed-reverse-8": 0.11058775,
+        "unprimed-8": 0.09096975,
+        "pending-branch-8": 0.16371,
+        "primed-forward-32": 0.43059225,
+        "primed-reverse-32": 0.41839275,
+        "unprimed-32": 0.368872,
+        "pending-branch-32": 0.742012,
+        "primed-forward-128": 4.137912,
+        "primed-reverse-128": 3.80378925,
+        "unprimed-128": 3.4531975,
+        "pending-branch-128": 6.62677125
+      },
+      "arena-seal-meeting": {
+        "primed-forward-8": 0.115814,
+        "primed-reverse-8": 0.099672,
+        "unprimed-8": 0.083448,
+        "pending-branch-8": 0.162963,
+        "primed-forward-32": 0.4279125,
+        "primed-reverse-32": 0.412078,
+        "unprimed-32": 0.3711085,
+        "pending-branch-32": 0.73130525,
+        "primed-forward-128": 3.9275115,
+        "primed-reverse-128": 3.926789,
+        "unprimed-128": 3.5956075,
+        "pending-branch-128": 6.72155775
+      }
+    }
+  },
+  "residuals-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 120,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 38998016,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 75173888,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 418338,
+          "edges": 329121,
+          "rounds": 209169,
+          "seeks": 418338,
+          "scheduler_ns": 47310803,
+          "probe_ns": 26256918,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 68788224,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 392130,
+          "edges": 311733,
+          "rounds": 196065,
+          "seeks": 392130,
+          "scheduler_ns": 44703646,
+          "probe_ns": 23658556,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 56127488,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 173226,
+          "edges": 136509,
+          "rounds": 86613,
+          "seeks": 173226,
+          "scheduler_ns": 20165933,
+          "probe_ns": 11361748,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 75071488,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 355506,
+          "edges": 266877,
+          "rounds": 177753,
+          "seeks": 355506,
+          "scheduler_ns": 46684568,
+          "probe_ns": 21651907,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 73007104,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 320226,
+          "edges": 240501,
+          "rounds": 160113,
+          "seeks": 320226,
+          "scheduler_ns": 41833823,
+          "probe_ns": 19102969,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 45748224,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 76458,
+          "edges": 57465,
+          "rounds": 38229,
+          "seeks": 76458,
+          "scheduler_ns": 10564432,
+          "probe_ns": 5603713,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 60227584,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 181878,
+          "edges": 93249,
+          "rounds": 4125,
+          "seeks": 8250,
+          "scheduler_ns": 20489544,
+          "probe_ns": 2523128,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 60215296,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 168774,
+          "edges": 88965,
+          "rounds": 4125,
+          "seeks": 8250,
+          "scheduler_ns": 19873491,
+          "probe_ns": 2465843,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 12
+        },
+        "completed": 12,
+        "hwm_bytes": 62660608,
+        "events": {
+          "rows": 1017,
+          "pairs": 849,
+          "events": 168774,
+          "edges": 88965,
+          "rounds": 4125,
+          "seeks": 8250,
+          "scheduler_ns": 19744859,
+          "probe_ns": 2067605,
+          "counts": 0,
+          "eligible": 12,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "primed-forward-8",
+      "primed-reverse-8",
+      "unprimed-8",
+      "pending-branch-8",
+      "primed-forward-32",
+      "primed-reverse-32",
+      "unprimed-32",
+      "pending-branch-32",
+      "primed-forward-128",
+      "primed-reverse-128",
+      "unprimed-128",
+      "pending-branch-128"
+    ]
+  },
+  "residuals-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 1920,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 45359104,
+        "p50_ms": 1.258241,
+        "p95_ms": 27.51129,
+        "p99_ms": 27.980527,
+        "serial_qps": 145.97574092620445,
+        "sum_query_medians_ms": 80.99232725,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 106434560,
+        "p50_ms": 1.101829,
+        "p95_ms": 17.988674,
+        "p99_ms": 18.851199,
+        "serial_qps": 202.2311196019095,
+        "sum_query_medians_ms": 57.81708975,
+        "paired_gm_by_block": [
+          1.20558651,
+          1.23523589
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 87838720,
+        "p50_ms": 1.177372,
+        "p95_ms": 15.205025,
+        "p99_ms": 16.224861,
+        "serial_qps": 210.852312268321,
+        "sum_query_medians_ms": 55.33835725,
+        "paired_gm_by_block": [
+          1.22624782,
+          1.25696611
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 89841664,
+        "p50_ms": 1.068822,
+        "p95_ms": 11.251212,
+        "p99_ms": 11.776734,
+        "serial_qps": 371.6825301544875,
+        "sum_query_medians_ms": 30.9666215,
+        "paired_gm_by_block": [
+          1.93928971,
+          2.07072516
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 106471424,
+        "p50_ms": 1.170796,
+        "p95_ms": 18.991572,
+        "p99_ms": 22.016446,
+        "serial_qps": 198.85105105519378,
+        "sum_query_medians_ms": 58.5619615,
+        "paired_gm_by_block": [
+          1.25306293,
+          1.12994376
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 94003200,
+        "p50_ms": 1.11474,
+        "p95_ms": 14.51869,
+        "p99_ms": 14.8862,
+        "serial_qps": 232.81540318736285,
+        "sum_query_medians_ms": 50.07138425,
+        "paired_gm_by_block": [
+          1.24967553,
+          1.33984741
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 81223680,
+        "p50_ms": 0.940897,
+        "p95_ms": 9.932935,
+        "p99_ms": 13.338049,
+        "serial_qps": 521.7984377427246,
+        "sum_query_medians_ms": 21.892545,
+        "paired_gm_by_block": [
+          2.33447223,
+          2.39147192
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 89653248,
+        "p50_ms": 0.980393,
+        "p95_ms": 8.511374,
+        "p99_ms": 8.79121,
+        "serial_qps": 391.58627930625596,
+        "sum_query_medians_ms": 29.102464,
+        "paired_gm_by_block": [
+          1.77226859,
+          1.79942878
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 95928320,
+        "p50_ms": 1.081605,
+        "p95_ms": 7.657076,
+        "p99_ms": 8.595036,
+        "serial_qps": 392.83377889277097,
+        "sum_query_medians_ms": 28.9528815,
+        "paired_gm_by_block": [
+          1.67094881,
+          1.77423438
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 192
+        },
+        "completed": 12,
+        "hwm_bytes": 89698304,
+        "p50_ms": 1.000201,
+        "p95_ms": 7.671936,
+        "p99_ms": 9.100575,
+        "serial_qps": 380.7468672907931,
+        "sum_query_medians_ms": 30.04852725,
+        "paired_gm_by_block": [
+          1.62644607,
+          1.77004913
+        ]
+      }
+    },
+    "common": [
+      "primed-forward-8",
+      "primed-reverse-8",
+      "unprimed-8",
+      "pending-branch-8",
+      "primed-forward-32",
+      "primed-reverse-32",
+      "unprimed-32",
+      "pending-branch-32",
+      "primed-forward-128",
+      "primed-reverse-128",
+      "unprimed-128",
+      "pending-branch-128"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "primed-forward-8": 0.9254565,
+        "primed-reverse-8": 0.61471575,
+        "unprimed-8": 0.5027875,
+        "pending-branch-8": 0.742969,
+        "primed-forward-32": 1.1174175,
+        "primed-reverse-32": 2.29133425,
+        "unprimed-32": 1.166037,
+        "pending-branch-32": 3.01814975,
+        "primed-forward-128": 8.7992485,
+        "primed-reverse-128": 25.47575275,
+        "unprimed-128": 8.83174975,
+        "pending-branch-128": 27.506709
+      },
+      "paired": {
+        "primed-forward-8": 0.9420955,
+        "primed-reverse-8": 0.52070075,
+        "unprimed-8": 0.4834225,
+        "pending-branch-8": 0.636258,
+        "primed-forward-32": 1.106006,
+        "primed-reverse-32": 1.0884965,
+        "unprimed-32": 1.0606405,
+        "pending-branch-32": 2.37062125,
+        "primed-forward-128": 10.648706,
+        "primed-reverse-128": 10.7727755,
+        "unprimed-128": 10.08642775,
+        "pending-branch-128": 18.1009395
+      },
+      "closure-paired": {
+        "primed-forward-8": 0.97370875,
+        "primed-reverse-8": 0.519651,
+        "unprimed-8": 0.481963,
+        "pending-branch-8": 0.62051725,
+        "primed-forward-32": 1.180453,
+        "primed-reverse-32": 1.16935675,
+        "unprimed-32": 1.078156,
+        "pending-branch-32": 1.85335925,
+        "primed-forward-128": 11.4172005,
+        "primed-reverse-128": 10.44051025,
+        "unprimed-128": 10.054127,
+        "pending-branch-128": 15.5493545
+      },
+      "relay-paired": {
+        "primed-forward-8": 0.93986825,
+        "primed-reverse-8": 0.498941,
+        "unprimed-8": 0.513035,
+        "pending-branch-8": 0.670228,
+        "primed-forward-32": 0.67078375,
+        "primed-reverse-32": 0.6614945,
+        "unprimed-32": 1.159124,
+        "pending-branch-32": 1.67783825,
+        "primed-forward-128": 1.219511,
+        "primed-reverse-128": 1.25633625,
+        "unprimed-128": 11.303096,
+        "pending-branch-128": 10.3963655
+      },
+      "meeting": {
+        "primed-forward-8": 0.9477545,
+        "primed-reverse-8": 0.5007655,
+        "unprimed-8": 0.4934195,
+        "pending-branch-8": 0.676993,
+        "primed-forward-32": 1.290038,
+        "primed-reverse-32": 1.1442755,
+        "unprimed-32": 1.117198,
+        "pending-branch-32": 2.52895875,
+        "primed-forward-128": 10.2589845,
+        "primed-reverse-128": 9.98170025,
+        "unprimed-128": 10.16420325,
+        "pending-branch-128": 19.45767075
+      },
+      "closure-meeting": {
+        "primed-forward-8": 0.930694,
+        "primed-reverse-8": 0.5078065,
+        "unprimed-8": 0.4789185,
+        "pending-branch-8": 0.7201535,
+        "primed-forward-32": 1.20494925,
+        "primed-reverse-32": 1.080522,
+        "unprimed-32": 1.02877075,
+        "pending-branch-32": 1.9322795,
+        "primed-forward-128": 9.978048,
+        "primed-reverse-128": 9.017315,
+        "unprimed-128": 8.6255745,
+        "pending-branch-128": 14.56635275
+      },
+      "relay-meeting": {
+        "primed-forward-8": 0.9796485,
+        "primed-reverse-8": 0.5404125,
+        "unprimed-8": 0.48897825,
+        "pending-branch-8": 0.61506525,
+        "primed-forward-32": 0.628549,
+        "primed-reverse-32": 0.605856,
+        "unprimed-32": 1.12192075,
+        "pending-branch-32": 0.88591275,
+        "primed-forward-128": 1.547587,
+        "primed-reverse-128": 1.59511325,
+        "unprimed-128": 10.70956775,
+        "pending-branch-128": 2.173934
+      },
+      "union-meeting": {
+        "primed-forward-8": 0.923351,
+        "primed-reverse-8": 0.48006325,
+        "unprimed-8": 0.43471375,
+        "pending-branch-8": 0.62329625,
+        "primed-forward-32": 0.863593,
+        "primed-reverse-32": 0.84384025,
+        "unprimed-32": 0.790144,
+        "pending-branch-32": 1.7017535,
+        "primed-forward-128": 4.95673175,
+        "primed-reverse-128": 4.5130105,
+        "unprimed-128": 4.42582525,
+        "pending-branch-128": 8.5461415
+      },
+      "seal-meeting": {
+        "primed-forward-8": 1.00794275,
+        "primed-reverse-8": 0.51924125,
+        "unprimed-8": 0.467456,
+        "pending-branch-8": 0.658776,
+        "primed-forward-32": 0.947207,
+        "primed-reverse-32": 0.9002765,
+        "unprimed-32": 0.833659,
+        "pending-branch-32": 1.641732,
+        "primed-forward-128": 5.3490625,
+        "primed-reverse-128": 4.631153,
+        "unprimed-128": 4.311197,
+        "pending-branch-128": 7.6851785
+      },
+      "arena-seal-meeting": {
+        "primed-forward-8": 1.02483175,
+        "primed-reverse-8": 0.52154575,
+        "unprimed-8": 0.50305575,
+        "pending-branch-8": 0.64006575,
+        "primed-forward-32": 0.90761175,
+        "primed-reverse-32": 0.8782175,
+        "unprimed-32": 0.82345275,
+        "pending-branch-32": 1.581429,
+        "primed-forward-128": 5.77603175,
+        "primed-reverse-128": 5.02829875,
+        "unprimed-128": 4.5549755,
+        "pending-branch-128": 7.80901125
+      }
+    }
+  },
+  "tails-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 150,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 20393984,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 34701312,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213195,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 29693453,
+          "probe_ns": 15956025,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 32608256,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 145512,
+          "edges": 108711,
+          "rounds": 72756,
+          "seeks": 145512,
+          "scheduler_ns": 16130002,
+          "probe_ns": 8856366,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 32567296,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 145512,
+          "edges": 108711,
+          "rounds": 72756,
+          "seeks": 145512,
+          "scheduler_ns": 17486412,
+          "probe_ns": 8568694,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 34729984,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213363,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 34280910,
+          "probe_ns": 16538335,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 28422144,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 9968270,
+          "probe_ns": 5205712,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 24150016,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 10009074,
+          "probe_ns": 5192532,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 34631680,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 215388,
+          "edges": 126183,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 29983745,
+          "probe_ns": 5452919,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 32583680,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 17956600,
+          "probe_ns": 5426793,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 32632832,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 13988218,
+          "probe_ns": 5767958,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ]
+  },
+  "tails-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 2400,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 22544384,
+        "p50_ms": 0.365653,
+        "p95_ms": 9.608708,
+        "p99_ms": 10.155494,
+        "serial_qps": 444.8597545270795,
+        "sum_query_medians_ms": 31.66659375,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34721792,
+        "p50_ms": 0.509737,
+        "p95_ms": 7.14254,
+        "p99_ms": 7.922336,
+        "serial_qps": 457.0462210310108,
+        "sum_query_medians_ms": 30.1304065,
+        "paired_gm_by_block": [
+          1.06811968,
+          1.11665639
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34709504,
+        "p50_ms": 0.198342,
+        "p95_ms": 7.415716,
+        "p99_ms": 8.494422,
+        "serial_qps": 733.0950690188847,
+        "sum_query_medians_ms": 18.17607575,
+        "paired_gm_by_block": [
+          1.89464747,
+          1.85467938
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34693120,
+        "p50_ms": 0.182453,
+        "p95_ms": 7.858053,
+        "p99_ms": 8.833304,
+        "serial_qps": 685.5223029082819,
+        "sum_query_medians_ms": 19.7494915,
+        "paired_gm_by_block": [
+          1.82261032,
+          1.70692631
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34729984,
+        "p50_ms": 0.55542,
+        "p95_ms": 8.30099,
+        "p99_ms": 8.748741,
+        "serial_qps": 401.3968279575531,
+        "sum_query_medians_ms": 34.73793675,
+        "paired_gm_by_block": [
+          1.00722768,
+          1.0498256
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34705408,
+        "p50_ms": 0.187295,
+        "p95_ms": 7.844191,
+        "p99_ms": 9.388609,
+        "serial_qps": 1005.54257862512,
+        "sum_query_medians_ms": 12.80080375,
+        "paired_gm_by_block": [
+          2.22374472,
+          2.13293526
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34750464,
+        "p50_ms": 0.178262,
+        "p95_ms": 8.173884,
+        "p99_ms": 9.650361,
+        "serial_qps": 977.3245713796493,
+        "sum_query_medians_ms": 13.0775555,
+        "paired_gm_by_block": [
+          2.21104291,
+          2.0641342
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 47353856,
+        "p50_ms": 0.411821,
+        "p95_ms": 14.167222,
+        "p99_ms": 15.834758,
+        "serial_qps": 427.9185501828535,
+        "sum_query_medians_ms": 32.32852625,
+        "paired_gm_by_block": [
+          0.98103373,
+          0.95916457
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 49438720,
+        "p50_ms": 0.206555,
+        "p95_ms": 14.175374,
+        "p99_ms": 18.434758,
+        "serial_qps": 615.187111928435,
+        "sum_query_medians_ms": 20.6795525,
+        "paired_gm_by_block": [
+          1.77784095,
+          1.79471157
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 34775040,
+        "p50_ms": 0.209262,
+        "p95_ms": 10.16417,
+        "p99_ms": 11.22987,
+        "serial_qps": 844.8119061256838,
+        "sum_query_medians_ms": 15.5889955,
+        "paired_gm_by_block": [
+          1.96172072,
+          1.85747097
+        ]
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "shared-sinks-8": 0.07386525,
+        "shared-sources-8": 0.09519,
+        "private-sinks-8": 0.0678625,
+        "shared-hits-8": 0.1620435,
+        "cheap-misses-8": 0.0683955,
+        "shared-sinks-32": 0.32399475,
+        "shared-sources-32": 0.72643225,
+        "private-sinks-32": 0.34566925,
+        "shared-hits-32": 0.92924125,
+        "cheap-misses-32": 0.332509,
+        "shared-sinks-128": 3.2703415,
+        "shared-sources-128": 8.65012225,
+        "private-sinks-128": 3.477664,
+        "shared-hits-128": 9.87002,
+        "cheap-misses-128": 3.27324275
+      },
+      "paired": {
+        "shared-sinks-8": 0.09190575,
+        "shared-sources-8": 0.0908685,
+        "private-sinks-8": 0.07987175,
+        "shared-hits-8": 0.15759225,
+        "cheap-misses-8": 0.07080975,
+        "shared-sinks-32": 0.51529275,
+        "shared-sources-32": 0.52089175,
+        "private-sinks-32": 0.5003185,
+        "shared-hits-32": 0.67755225,
+        "cheap-misses-32": 0.1520025,
+        "shared-sinks-128": 6.47405825,
+        "shared-sources-128": 6.294654,
+        "private-sinks-128": 6.81679475,
+        "shared-hits-128": 7.12609925,
+        "cheap-misses-128": 0.5616945
+      },
+      "closure-paired": {
+        "shared-sinks-8": 0.065499,
+        "shared-sources-8": 0.064535,
+        "private-sinks-8": 0.0822255,
+        "shared-hits-8": 0.13864625,
+        "cheap-misses-8": 0.06436775,
+        "shared-sinks-32": 0.163751,
+        "shared-sources-32": 0.15603325,
+        "private-sinks-32": 0.52408425,
+        "shared-hits-32": 0.67628975,
+        "cheap-misses-32": 0.15614475,
+        "shared-sinks-128": 0.55597875,
+        "shared-sources-128": 0.5308975,
+        "private-sinks-128": 7.15026775,
+        "shared-hits-128": 7.34370075,
+        "cheap-misses-128": 0.5036545
+      },
+      "relay-paired": {
+        "shared-sinks-8": 0.0712185,
+        "shared-sources-8": 0.060036,
+        "private-sinks-8": 0.088663,
+        "shared-hits-8": 0.15159725,
+        "cheap-misses-8": 0.0613775,
+        "shared-sinks-32": 0.16129925,
+        "shared-sources-32": 0.16942325,
+        "private-sinks-32": 0.6358475,
+        "shared-hits-32": 0.77588675,
+        "cheap-misses-32": 0.14822375,
+        "shared-sinks-128": 0.6229935,
+        "shared-sources-128": 0.57493075,
+        "private-sinks-128": 7.89724975,
+        "shared-hits-128": 7.77404225,
+        "cheap-misses-128": 0.5567025
+      },
+      "meeting": {
+        "shared-sinks-8": 0.08446325,
+        "shared-sources-8": 0.093388,
+        "private-sinks-8": 0.089255,
+        "shared-hits-8": 0.138772,
+        "cheap-misses-8": 0.0740965,
+        "shared-sinks-32": 0.55841975,
+        "shared-sources-32": 0.56853375,
+        "private-sinks-32": 0.578881,
+        "shared-hits-32": 0.7115025,
+        "cheap-misses-32": 0.1442995,
+        "shared-sinks-128": 7.7428565,
+        "shared-sources-128": 7.4629015,
+        "private-sinks-128": 7.7085,
+        "shared-hits-128": 8.22159675,
+        "cheap-misses-128": 0.56047075
+      },
+      "closure-meeting": {
+        "shared-sinks-8": 0.06732975,
+        "shared-sources-8": 0.0660705,
+        "private-sinks-8": 0.0931785,
+        "shared-hits-8": 0.125221,
+        "cheap-misses-8": 0.06422725,
+        "shared-sinks-32": 0.159029,
+        "shared-sources-32": 0.15668575,
+        "private-sinks-32": 0.57534,
+        "shared-hits-32": 0.31821225,
+        "cheap-misses-32": 0.15247475,
+        "shared-sinks-128": 0.5838665,
+        "shared-sources-128": 0.5304545,
+        "private-sinks-128": 8.17793375,
+        "shared-hits-128": 1.227922,
+        "cheap-misses-128": 0.50285825
+      },
+      "relay-meeting": {
+        "shared-sinks-8": 0.062635,
+        "shared-sources-8": 0.06256375,
+        "private-sinks-8": 0.09530675,
+        "shared-hits-8": 0.124127,
+        "cheap-misses-8": 0.071334,
+        "shared-sinks-32": 0.1718705,
+        "shared-sources-32": 0.16009125,
+        "private-sinks-32": 0.62942825,
+        "shared-hits-32": 0.32191875,
+        "cheap-misses-32": 0.148938,
+        "shared-sinks-128": 0.56449975,
+        "shared-sources-128": 0.55535825,
+        "private-sinks-128": 8.29102875,
+        "shared-hits-128": 1.279002,
+        "cheap-misses-128": 0.5394535
+      },
+      "union-meeting": {
+        "shared-sinks-8": 0.090607,
+        "shared-sources-8": 0.08577525,
+        "private-sinks-8": 0.108068,
+        "shared-hits-8": 0.14098375,
+        "cheap-misses-8": 0.08804875,
+        "shared-sinks-32": 0.37862225,
+        "shared-sources-32": 0.3606535,
+        "private-sinks-32": 0.908553,
+        "shared-hits-32": 0.5375765,
+        "cheap-misses-32": 0.36474125,
+        "shared-sinks-128": 3.57257725,
+        "shared-sources-128": 3.4372755,
+        "private-sinks-128": 14.555263,
+        "shared-hits-128": 4.2179805,
+        "cheap-misses-128": 3.48180075
+      },
+      "seal-meeting": {
+        "shared-sinks-8": 0.08641675,
+        "shared-sources-8": 0.06953075,
+        "private-sinks-8": 0.12002425,
+        "shared-hits-8": 0.129821,
+        "cheap-misses-8": 0.0745275,
+        "shared-sinks-32": 0.198506,
+        "shared-sources-32": 0.1826205,
+        "private-sinks-32": 0.89572425,
+        "shared-hits-32": 0.36370225,
+        "cheap-misses-32": 0.16815375,
+        "shared-sinks-128": 0.67602375,
+        "shared-sources-128": 0.625222,
+        "private-sinks-128": 15.13632,
+        "shared-hits-128": 1.37491725,
+        "cheap-misses-128": 0.5780425
+      },
+      "arena-seal-meeting": {
+        "shared-sinks-8": 0.07153475,
+        "shared-sources-8": 0.076705,
+        "private-sinks-8": 0.1097285,
+        "shared-hits-8": 0.12586,
+        "cheap-misses-8": 0.078638,
+        "shared-sinks-32": 0.19423875,
+        "shared-sources-32": 0.17287,
+        "private-sinks-32": 0.721357,
+        "shared-hits-32": 0.3371675,
+        "cheap-misses-32": 0.18044425,
+        "shared-sinks-128": 0.63910425,
+        "shared-sources-128": 0.59693075,
+        "private-sinks-128": 10.39848975,
+        "shared-hits-128": 1.306712,
+        "cheap-misses-128": 0.579215
+      }
+    }
+  },
+  "tails-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 150,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 38969344,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 70762496,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213195,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 31265218,
+          "probe_ns": 16327599,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 54091776,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 145512,
+          "edges": 108711,
+          "rounds": 72756,
+          "seeks": 145512,
+          "scheduler_ns": 16402421,
+          "probe_ns": 8891269,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 54034432,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 145512,
+          "edges": 108711,
+          "rounds": 72756,
+          "seeks": 145512,
+          "scheduler_ns": 17205584,
+          "probe_ns": 8739534,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 72949760,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 285264,
+          "edges": 213363,
+          "rounds": 142632,
+          "seeks": 285264,
+          "scheduler_ns": 34675419,
+          "probe_ns": 16027974,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 47616000,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 9835933,
+          "probe_ns": 5309403,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 47849472,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 10249634,
+          "probe_ns": 5481707,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 72871936,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 215388,
+          "edges": 126183,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 33426691,
+          "probe_ns": 5610783,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 51892224,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 17372786,
+          "probe_ns": 5630092,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 15
+        },
+        "completed": 15,
+        "hwm_bytes": 47919104,
+        "events": {
+          "rows": 1176,
+          "pairs": 1008,
+          "events": 76296,
+          "edges": 56967,
+          "rounds": 38148,
+          "seeks": 76296,
+          "scheduler_ns": 12476975,
+          "probe_ns": 5655386,
+          "counts": 0,
+          "eligible": 15,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ]
+  },
+  "tails-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 2400,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 55771136,
+        "p50_ms": 0.936459,
+        "p95_ms": 10.693026,
+        "p99_ms": 11.623403,
+        "serial_qps": 361.9283055133824,
+        "sum_query_medians_ms": 39.96440875,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 89833472,
+        "p50_ms": 0.961758,
+        "p95_ms": 8.468862,
+        "p99_ms": 8.951091,
+        "serial_qps": 352.5558025618091,
+        "sum_query_medians_ms": 40.662591,
+        "paired_gm_by_block": [
+          1.0402735,
+          1.0610716
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 79331328,
+        "p50_ms": 0.896396,
+        "p95_ms": 8.737015,
+        "p99_ms": 9.545676,
+        "serial_qps": 515.1789344661713,
+        "sum_query_medians_ms": 27.5759935,
+        "paired_gm_by_block": [
+          1.43542207,
+          1.43944374
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 79339520,
+        "p50_ms": 0.928424,
+        "p95_ms": 9.068245,
+        "p99_ms": 9.475566,
+        "serial_qps": 506.29066004469234,
+        "sum_query_medians_ms": 28.2323185,
+        "paired_gm_by_block": [
+          1.40773677,
+          1.42669061
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 94203904,
+        "p50_ms": 1.01277,
+        "p95_ms": 9.856433,
+        "p99_ms": 11.743572,
+        "serial_qps": 312.5349561666946,
+        "sum_query_medians_ms": 46.03809425,
+        "paired_gm_by_block": [
+          1.0161491,
+          0.96679085
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 74887168,
+        "p50_ms": 0.850493,
+        "p95_ms": 9.67934,
+        "p99_ms": 10.801125,
+        "serial_qps": 641.4210812338953,
+        "sum_query_medians_ms": 21.857222,
+        "paired_gm_by_block": [
+          1.63079016,
+          1.63423601
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 75132928,
+        "p50_ms": 0.827636,
+        "p95_ms": 9.848826,
+        "p99_ms": 10.259088,
+        "serial_qps": 639.701515841332,
+        "sum_query_medians_ms": 21.87326875,
+        "paired_gm_by_block": [
+          1.63186626,
+          1.60360046
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 108818432,
+        "p50_ms": 1.007138,
+        "p95_ms": 15.043125,
+        "p99_ms": 17.137812,
+        "serial_qps": 336.7493190493801,
+        "sum_query_medians_ms": 42.40168275,
+        "paired_gm_by_block": [
+          0.98795532,
+          0.97146971
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 127823872,
+        "p50_ms": 0.885791,
+        "p95_ms": 16.334854,
+        "p99_ms": 18.237667,
+        "serial_qps": 463.3023033012235,
+        "sum_query_medians_ms": 30.92235025,
+        "paired_gm_by_block": [
+          1.40123585,
+          1.44105305
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 240
+        },
+        "completed": 15,
+        "hwm_bytes": 81235968,
+        "p50_ms": 0.841647,
+        "p95_ms": 11.753131,
+        "p99_ms": 12.700147,
+        "serial_qps": 574.6486782347723,
+        "sum_query_medians_ms": 24.64071975,
+        "paired_gm_by_block": [
+          1.56912405,
+          1.49093402
+        ]
+      }
+    },
+    "common": [
+      "shared-sinks-8",
+      "shared-sources-8",
+      "private-sinks-8",
+      "shared-hits-8",
+      "cheap-misses-8",
+      "shared-sinks-32",
+      "shared-sources-32",
+      "private-sinks-32",
+      "shared-hits-32",
+      "cheap-misses-32",
+      "shared-sinks-128",
+      "shared-sources-128",
+      "private-sinks-128",
+      "shared-hits-128",
+      "cheap-misses-128"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "shared-sinks-8": 0.9212895,
+        "shared-sources-8": 0.5437955,
+        "private-sinks-8": 0.4495685,
+        "shared-hits-8": 0.61161225,
+        "cheap-misses-8": 0.4266215,
+        "shared-sinks-32": 0.762715,
+        "shared-sources-32": 1.09450925,
+        "private-sinks-32": 0.73455975,
+        "shared-hits-32": 1.7493315,
+        "cheap-misses-32": 0.769888,
+        "shared-sinks-128": 3.7631265,
+        "shared-sources-128": 9.21403675,
+        "private-sinks-128": 4.06372575,
+        "shared-hits-128": 10.9800365,
+        "cheap-misses-128": 3.8795925
+      },
+      "paired": {
+        "shared-sinks-8": 0.9059305,
+        "shared-sources-8": 0.47230975,
+        "private-sinks-8": 0.46904125,
+        "shared-hits-8": 0.58288075,
+        "cheap-misses-8": 0.446733,
+        "shared-sinks-32": 0.961959,
+        "shared-sources-32": 0.920083,
+        "private-sinks-32": 0.91939,
+        "shared-hits-32": 1.2220475,
+        "cheap-misses-32": 0.608113,
+        "shared-sinks-128": 8.32626925,
+        "shared-sources-128": 7.87738825,
+        "private-sinks-128": 7.69472775,
+        "shared-hits-128": 8.192245,
+        "cheap-misses-128": 1.063473
+      },
+      "closure-paired": {
+        "shared-sinks-8": 0.9084255,
+        "shared-sources-8": 0.45300825,
+        "private-sinks-8": 0.45751275,
+        "shared-hits-8": 0.617794,
+        "cheap-misses-8": 0.441585,
+        "shared-sinks-32": 0.5671225,
+        "shared-sources-32": 0.550094,
+        "private-sinks-32": 0.96748575,
+        "shared-hits-32": 1.5707175,
+        "cheap-misses-32": 0.590994,
+        "shared-sinks-128": 1.022082,
+        "shared-sources-128": 1.0204135,
+        "private-sinks-128": 8.9369515,
+        "shared-hits-128": 8.34308675,
+        "cheap-misses-128": 1.1287205
+      },
+      "relay-paired": {
+        "shared-sinks-8": 0.92174025,
+        "shared-sources-8": 0.44218375,
+        "private-sinks-8": 0.50579775,
+        "shared-hits-8": 0.57921225,
+        "cheap-misses-8": 0.456485,
+        "shared-sinks-32": 0.59762475,
+        "shared-sources-32": 0.56309,
+        "private-sinks-32": 0.98468875,
+        "shared-hits-32": 1.55092175,
+        "cheap-misses-32": 0.60126425,
+        "shared-sinks-128": 1.03057975,
+        "shared-sources-128": 0.99541675,
+        "private-sinks-128": 9.221367,
+        "shared-hits-128": 8.64852325,
+        "cheap-misses-128": 1.13342325
+      },
+      "meeting": {
+        "shared-sinks-8": 0.942238,
+        "shared-sources-8": 0.5035785,
+        "private-sinks-8": 0.47215525,
+        "shared-hits-8": 0.570846,
+        "cheap-misses-8": 0.47166925,
+        "shared-sinks-32": 1.0039135,
+        "shared-sources-32": 0.99559225,
+        "private-sinks-32": 0.99684675,
+        "shared-hits-32": 1.219796,
+        "cheap-misses-32": 0.5619755,
+        "shared-sinks-128": 9.6518135,
+        "shared-sources-128": 9.4645685,
+        "private-sinks-128": 8.847867,
+        "shared-hits-128": 9.24506075,
+        "cheap-misses-128": 1.0901735
+      },
+      "closure-meeting": {
+        "shared-sinks-8": 0.88795175,
+        "shared-sources-8": 0.428929,
+        "private-sinks-8": 0.491569,
+        "shared-hits-8": 0.55185525,
+        "cheap-misses-8": 0.439858,
+        "shared-sinks-32": 0.57323175,
+        "shared-sources-32": 0.54787175,
+        "private-sinks-32": 1.0099025,
+        "shared-hits-32": 0.83563325,
+        "cheap-misses-32": 0.567475,
+        "shared-sinks-128": 1.188077,
+        "shared-sources-128": 1.02695675,
+        "private-sinks-128": 10.17529125,
+        "shared-hits-128": 2.06215625,
+        "cheap-misses-128": 1.0704635
+      },
+      "relay-meeting": {
+        "shared-sinks-8": 0.89462475,
+        "shared-sources-8": 0.442272,
+        "private-sinks-8": 0.48590525,
+        "shared-hits-8": 0.559287,
+        "cheap-misses-8": 0.43134875,
+        "shared-sinks-32": 0.55980325,
+        "shared-sources-32": 0.53639775,
+        "private-sinks-32": 1.067737,
+        "shared-hits-32": 0.7947665,
+        "cheap-misses-32": 0.5835105,
+        "shared-sinks-128": 1.3907805,
+        "shared-sources-128": 1.00064575,
+        "private-sinks-128": 10.0036715,
+        "shared-hits-128": 2.00937,
+        "cheap-misses-128": 1.11314825
+      },
+      "union-meeting": {
+        "shared-sinks-8": 0.91563475,
+        "shared-sources-8": 0.4692355,
+        "private-sinks-8": 0.4828365,
+        "shared-hits-8": 0.59723525,
+        "cheap-misses-8": 0.4601435,
+        "shared-sinks-32": 0.7657585,
+        "shared-sources-32": 0.812089,
+        "private-sinks-32": 2.05278,
+        "shared-hits-32": 1.00202575,
+        "cheap-misses-32": 0.8117185,
+        "shared-sinks-128": 4.97681275,
+        "shared-sources-128": 3.97439775,
+        "private-sinks-128": 15.61859875,
+        "shared-hits-128": 5.50742175,
+        "cheap-misses-128": 3.9549945
+      },
+      "seal-meeting": {
+        "shared-sinks-8": 0.877231,
+        "shared-sources-8": 0.482286,
+        "private-sinks-8": 0.478871,
+        "shared-hits-8": 0.58434525,
+        "cheap-misses-8": 0.44371025,
+        "shared-sinks-32": 0.6044885,
+        "shared-sources-32": 0.60846625,
+        "private-sinks-32": 2.0837005,
+        "shared-hits-32": 1.19812,
+        "cheap-misses-32": 0.56824575,
+        "shared-sinks-128": 1.10211125,
+        "shared-sources-128": 1.1150635,
+        "private-sinks-128": 17.30880275,
+        "shared-hits-128": 2.3863585,
+        "cheap-misses-128": 1.08054975
+      },
+      "arena-seal-meeting": {
+        "shared-sinks-8": 0.872854,
+        "shared-sources-8": 0.46954325,
+        "private-sinks-8": 0.546232,
+        "shared-hits-8": 0.61018425,
+        "cheap-misses-8": 0.42772575,
+        "shared-sinks-32": 0.57303775,
+        "shared-sources-32": 0.59895275,
+        "private-sinks-32": 1.244993,
+        "shared-hits-32": 0.82564525,
+        "cheap-misses-32": 0.56882525,
+        "shared-sinks-128": 1.38509325,
+        "shared-sources-128": 1.06632625,
+        "private-sinks-128": 12.18984125,
+        "shared-hits-128": 2.15745575,
+        "cheap-misses-128": 1.10401
+      }
+    }
+  },
+  "tiny-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 180,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 14073856,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13807616,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 296,
+          "edges": 167,
+          "rounds": 148,
+          "seeks": 296,
+          "scheduler_ns": 51883,
+          "probe_ns": 42544,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13791232,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 296,
+          "edges": 167,
+          "rounds": 148,
+          "seeks": 296,
+          "scheduler_ns": 59389,
+          "probe_ns": 41590,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13750272,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 284,
+          "edges": 155,
+          "rounds": 142,
+          "seeks": 284,
+          "scheduler_ns": 55436,
+          "probe_ns": 39296,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13651968,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 44183,
+          "probe_ns": 34702,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13570048,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 48479,
+          "probe_ns": 35417,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13606912,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 58083,
+          "probe_ns": 38800,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13668352,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 68793,
+          "probe_ns": 35496,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13713408,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 70570,
+          "probe_ns": 35016,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 13746176,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 73162,
+          "probe_ns": 33589,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-4",
+      "empty-row-4",
+      "cross-4",
+      "mixed-4",
+      "mixed-late-center-4",
+      "dense-4",
+      "one-slot-4",
+      "disjoint-4",
+      "direct-4",
+      "duplicates-4",
+      "sorted-4",
+      "geometric-4",
+      "long-inverse-4",
+      "hub-4",
+      "anchor-4",
+      "nonempty-return-4",
+      "identity-4",
+      "absent-link-4"
+    ]
+  },
+  "tiny-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 180,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28381184,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28585984,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 296,
+          "edges": 167,
+          "rounds": 148,
+          "seeks": 296,
+          "scheduler_ns": 60688,
+          "probe_ns": 54651,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28901376,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 296,
+          "edges": 167,
+          "rounds": 148,
+          "seeks": 296,
+          "scheduler_ns": 62392,
+          "probe_ns": 52345,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28721152,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 284,
+          "edges": 155,
+          "rounds": 142,
+          "seeks": 284,
+          "scheduler_ns": 64616,
+          "probe_ns": 463280,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28704768,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 51910,
+          "probe_ns": 51695,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28545024,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 56131,
+          "probe_ns": 54223,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28721152,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "seeks": 202,
+          "scheduler_ns": 56418,
+          "probe_ns": 389218,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28864512,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 85001,
+          "probe_ns": 45645,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28684288,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 82705,
+          "probe_ns": 49088,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 18
+        },
+        "completed": 18,
+        "hwm_bytes": 28508160,
+        "events": {
+          "rows": 144,
+          "pairs": 87,
+          "events": 201,
+          "edges": 108,
+          "rounds": 91,
+          "seeks": 182,
+          "scheduler_ns": 329091,
+          "probe_ns": 51571,
+          "counts": 10,
+          "eligible": 16,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-4",
+      "empty-row-4",
+      "cross-4",
+      "mixed-4",
+      "mixed-late-center-4",
+      "dense-4",
+      "one-slot-4",
+      "disjoint-4",
+      "direct-4",
+      "duplicates-4",
+      "sorted-4",
+      "geometric-4",
+      "long-inverse-4",
+      "hub-4",
+      "anchor-4",
+      "nonempty-return-4",
+      "identity-4",
+      "absent-link-4"
+    ]
+  },
+  "tradeoff-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 60,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 15294464,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 17412096,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 38720,
+          "edges": 28032,
+          "rounds": 19360,
+          "seeks": 38720,
+          "scheduler_ns": 3515918,
+          "probe_ns": 2081977,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 17395712,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 3584073,
+          "probe_ns": 1969393,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 17309696,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 3930364,
+          "probe_ns": 1982197,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 17465344,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 38720,
+          "edges": 28032,
+          "rounds": 19360,
+          "seeks": 38720,
+          "scheduler_ns": 3985355,
+          "probe_ns": 2047899,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 17330176,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 4191315,
+          "probe_ns": 1942606,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 17494016,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 4193951,
+          "probe_ns": 2044894,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 25915392,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 267410,
+          "edges": 138940,
+          "rounds": 2694,
+          "seeks": 5388,
+          "scheduler_ns": 26184285,
+          "probe_ns": 489401,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 19398656,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 27262,
+          "edges": 19196,
+          "rounds": 2694,
+          "seeks": 5388,
+          "scheduler_ns": 3723437,
+          "probe_ns": 451427,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 15314944,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 27262,
+          "edges": 19196,
+          "rounds": 2694,
+          "seeks": 5388,
+          "scheduler_ns": 3225437,
+          "probe_ns": 416605,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "tradeoff-forward-16",
+      "tradeoff-reverse-16",
+      "tradeoff-forward-64",
+      "tradeoff-reverse-64",
+      "tradeoff-forward-256",
+      "tradeoff-reverse-256"
+    ]
+  },
+  "tradeoff-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 960,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 17735680,
+        "p50_ms": 0.338961,
+        "p95_ms": 10.851425,
+        "p99_ms": 11.137851,
+        "serial_qps": 420.88299112048537,
+        "sum_query_medians_ms": 13.47000625,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19513344,
+        "p50_ms": 0.412555,
+        "p95_ms": 2.590659,
+        "p99_ms": 2.70446,
+        "serial_qps": 937.1889948083113,
+        "sum_query_medians_ms": 5.77526925,
+        "paired_gm_by_block": [
+          1.3027448,
+          1.30835246
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19517440,
+        "p50_ms": 0.419713,
+        "p95_ms": 2.545775,
+        "p99_ms": 2.585019,
+        "serial_qps": 946.7870315266537,
+        "sum_query_medians_ms": 5.7439445,
+        "paired_gm_by_block": [
+          1.2739811,
+          1.26233874
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19640320,
+        "p50_ms": 0.41773,
+        "p95_ms": 2.681867,
+        "p99_ms": 2.760246,
+        "serial_qps": 917.3186902090563,
+        "sum_query_medians_ms": 5.951099,
+        "paired_gm_by_block": [
+          1.26674617,
+          1.22229579
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19529728,
+        "p50_ms": 0.44766,
+        "p95_ms": 8.458094,
+        "p99_ms": 17.573638,
+        "serial_qps": 528.0595401213075,
+        "sum_query_medians_ms": 8.90841275,
+        "paired_gm_by_block": [
+          1.20569341,
+          0.91786839
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19550208,
+        "p50_ms": 0.42604,
+        "p95_ms": 2.816947,
+        "p99_ms": 2.850773,
+        "serial_qps": 874.7361971791458,
+        "sum_query_medians_ms": 6.25826125,
+        "paired_gm_by_block": [
+          1.19481897,
+          1.2296505
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19496960,
+        "p50_ms": 0.466483,
+        "p95_ms": 3.020547,
+        "p99_ms": 3.240352,
+        "serial_qps": 807.2359735742335,
+        "sum_query_medians_ms": 6.7751295,
+        "paired_gm_by_block": [
+          1.14308138,
+          1.07225219
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 30113792,
+        "p50_ms": 0.985113,
+        "p95_ms": 13.312409,
+        "p99_ms": 14.870581,
+        "serial_qps": 210.15794516691412,
+        "sum_query_medians_ms": 27.47890925,
+        "paired_gm_by_block": [
+          0.47582609,
+          0.49075175
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 19496960,
+        "p50_ms": 0.457064,
+        "p95_ms": 2.449824,
+        "p99_ms": 2.554374,
+        "serial_qps": 981.8866460961415,
+        "sum_query_medians_ms": 5.28087575,
+        "paired_gm_by_block": [
+          1.17310792,
+          1.21249983
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 15310848,
+        "p50_ms": 0.451007,
+        "p95_ms": 2.050824,
+        "p99_ms": 2.112456,
+        "serial_qps": 997.6697206630091,
+        "sum_query_medians_ms": 5.198357,
+        "paired_gm_by_block": [
+          1.1867756,
+          1.17904678
+        ]
+      }
+    },
+    "common": [
+      "tradeoff-forward-16",
+      "tradeoff-reverse-16",
+      "tradeoff-forward-64",
+      "tradeoff-reverse-64",
+      "tradeoff-forward-256",
+      "tradeoff-reverse-256"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "tradeoff-forward-16": 0.1282535,
+        "tradeoff-reverse-16": 0.0839745,
+        "tradeoff-forward-64": 0.90788,
+        "tradeoff-reverse-64": 0.31744475,
+        "tradeoff-forward-256": 10.68800375,
+        "tradeoff-reverse-256": 1.34444975
+      },
+      "paired": {
+        "tradeoff-forward-16": 0.09648225,
+        "tradeoff-reverse-16": 0.09468375,
+        "tradeoff-forward-64": 0.42408225,
+        "tradeoff-reverse-64": 0.41577075,
+        "tradeoff-forward-256": 2.5365975,
+        "tradeoff-reverse-256": 2.20765275
+      },
+      "closure-paired": {
+        "tradeoff-forward-16": 0.104795,
+        "tradeoff-reverse-16": 0.10414,
+        "tradeoff-forward-64": 0.4075185,
+        "tradeoff-reverse-64": 0.4430015,
+        "tradeoff-forward-256": 2.52338625,
+        "tradeoff-reverse-256": 2.16110325
+      },
+      "relay-paired": {
+        "tradeoff-forward-16": 0.10746775,
+        "tradeoff-reverse-16": 0.105233,
+        "tradeoff-forward-64": 0.4180915,
+        "tradeoff-reverse-64": 0.42717875,
+        "tradeoff-forward-256": 2.61492275,
+        "tradeoff-reverse-256": 2.27820525
+      },
+      "meeting": {
+        "tradeoff-forward-16": 0.1134995,
+        "tradeoff-reverse-16": 0.1035535,
+        "tradeoff-forward-64": 0.48242125,
+        "tradeoff-reverse-64": 0.4414415,
+        "tradeoff-forward-256": 4.1999385,
+        "tradeoff-reverse-256": 3.5675585
+      },
+      "closure-meeting": {
+        "tradeoff-forward-16": 0.10493125,
+        "tradeoff-reverse-16": 0.10712625,
+        "tradeoff-forward-64": 0.43026375,
+        "tradeoff-reverse-64": 0.43720025,
+        "tradeoff-forward-256": 2.78531025,
+        "tradeoff-reverse-256": 2.3934295
+      },
+      "relay-meeting": {
+        "tradeoff-forward-16": 0.130063,
+        "tradeoff-reverse-16": 0.1087875,
+        "tradeoff-forward-64": 0.46604175,
+        "tradeoff-reverse-64": 0.474707,
+        "tradeoff-forward-256": 2.96829675,
+        "tradeoff-reverse-256": 2.6272335
+      },
+      "union-meeting": {
+        "tradeoff-forward-16": 0.150901,
+        "tradeoff-reverse-16": 0.1500805,
+        "tradeoff-forward-64": 0.99251625,
+        "tradeoff-reverse-64": 0.982326,
+        "tradeoff-forward-256": 12.86363725,
+        "tradeoff-reverse-256": 12.33944825
+      },
+      "seal-meeting": {
+        "tradeoff-forward-16": 0.139853,
+        "tradeoff-reverse-16": 0.12683825,
+        "tradeoff-forward-64": 0.46180175,
+        "tradeoff-reverse-64": 0.44970325,
+        "tradeoff-forward-256": 2.07864075,
+        "tradeoff-reverse-256": 2.02403875
+      },
+      "arena-seal-meeting": {
+        "tradeoff-forward-16": 0.13164175,
+        "tradeoff-reverse-16": 0.15320475,
+        "tradeoff-forward-64": 0.4522625,
+        "tradeoff-reverse-64": 0.44335075,
+        "tradeoff-forward-256": 2.0257965,
+        "tradeoff-reverse-256": 1.99210075
+      }
+    }
+  },
+  "tradeoff-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 60,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 32415744,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 36958208,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 38720,
+          "edges": 28032,
+          "rounds": 19360,
+          "seeks": 38720,
+          "scheduler_ns": 3659841,
+          "probe_ns": 2175489,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 36777984,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 3688909,
+          "probe_ns": 1935276,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 37040128,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 3827311,
+          "probe_ns": 2016465,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 36872192,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 38720,
+          "edges": 28032,
+          "rounds": 19360,
+          "seeks": 38720,
+          "scheduler_ns": 4146128,
+          "probe_ns": 2142911,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 37015552,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 4192108,
+          "probe_ns": 1930729,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 35852288,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 37388,
+          "edges": 27366,
+          "rounds": 18694,
+          "seeks": 37388,
+          "scheduler_ns": 4390597,
+          "probe_ns": 2103271,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 53596160,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 267410,
+          "edges": 138940,
+          "rounds": 2694,
+          "seeks": 5388,
+          "scheduler_ns": 27362978,
+          "probe_ns": 557374,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 43302912,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 27262,
+          "edges": 19196,
+          "rounds": 2694,
+          "seeks": 5388,
+          "scheduler_ns": 5171933,
+          "probe_ns": 467639,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 6
+        },
+        "completed": 6,
+        "hwm_bytes": 39157760,
+        "events": {
+          "rows": 672,
+          "pairs": 672,
+          "events": 27262,
+          "edges": 19196,
+          "rounds": 2694,
+          "seeks": 5388,
+          "scheduler_ns": 4019008,
+          "probe_ns": 480624,
+          "counts": 0,
+          "eligible": 6,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "tradeoff-forward-16",
+      "tradeoff-reverse-16",
+      "tradeoff-forward-64",
+      "tradeoff-reverse-64",
+      "tradeoff-forward-256",
+      "tradeoff-reverse-256"
+    ]
+  },
+  "tradeoff-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 960,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 40947712,
+        "p50_ms": 1.263367,
+        "p95_ms": 11.36175,
+        "p99_ms": 12.761762,
+        "serial_qps": 338.6291514981579,
+        "sum_query_medians_ms": 17.08851725,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "paired": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62083072,
+        "p50_ms": 1.193921,
+        "p95_ms": 3.577945,
+        "p99_ms": 3.59231,
+        "serial_qps": 556.0199995760347,
+        "sum_query_medians_ms": 10.719686,
+        "paired_gm_by_block": [
+          1.09891687,
+          1.08736982
+        ]
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62197760,
+        "p50_ms": 1.207956,
+        "p95_ms": 3.596125,
+        "p99_ms": 3.649523,
+        "serial_qps": 549.7542483977527,
+        "sum_query_medians_ms": 10.8998955,
+        "paired_gm_by_block": [
+          1.07930689,
+          1.06722082
+        ]
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62308352,
+        "p50_ms": 1.197872,
+        "p95_ms": 3.636497,
+        "p99_ms": 3.689276,
+        "serial_qps": 548.5436774855733,
+        "sum_query_medians_ms": 10.83491675,
+        "paired_gm_by_block": [
+          1.07767118,
+          1.10940974
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62279680,
+        "p50_ms": 1.240916,
+        "p95_ms": 3.880787,
+        "p99_ms": 3.963546,
+        "serial_qps": 523.6813583386721,
+        "sum_query_medians_ms": 11.51867525,
+        "paired_gm_by_block": [
+          1.02730213,
+          1.05837887
+        ]
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62095360,
+        "p50_ms": 1.254519,
+        "p95_ms": 3.904157,
+        "p99_ms": 4.144305,
+        "serial_qps": 515.3240665135357,
+        "sum_query_medians_ms": 11.583514,
+        "paired_gm_by_block": [
+          1.01865531,
+          1.04531355
+        ]
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62291968,
+        "p50_ms": 1.248712,
+        "p95_ms": 4.035839,
+        "p99_ms": 4.122653,
+        "serial_qps": 506.9697604155969,
+        "sum_query_medians_ms": 11.6616945,
+        "paired_gm_by_block": [
+          1.03973444,
+          1.01848429
+        ]
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 78970880,
+        "p50_ms": 1.711028,
+        "p95_ms": 14.647611,
+        "p99_ms": 14.822496,
+        "serial_qps": 181.18658961649902,
+        "sum_query_medians_ms": 32.3291505,
+        "paired_gm_by_block": [
+          0.60545571,
+          0.60166177
+        ]
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 70660096,
+        "p50_ms": 1.273354,
+        "p95_ms": 3.991512,
+        "p99_ms": 4.222933,
+        "serial_qps": 537.4823025553723,
+        "sum_query_medians_ms": 10.725033,
+        "paired_gm_by_block": [
+          1.07113581,
+          1.07168194
+        ]
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 96
+        },
+        "completed": 6,
+        "hwm_bytes": 62189568,
+        "p50_ms": 1.236063,
+        "p95_ms": 3.353551,
+        "p99_ms": 3.457329,
+        "serial_qps": 572.7346518925945,
+        "sum_query_medians_ms": 10.3644665,
+        "paired_gm_by_block": [
+          1.11177736,
+          1.07420446
+        ]
+      }
+    },
+    "common": [
+      "tradeoff-forward-16",
+      "tradeoff-reverse-16",
+      "tradeoff-forward-64",
+      "tradeoff-reverse-64",
+      "tradeoff-forward-256",
+      "tradeoff-reverse-256"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "tradeoff-forward-16": 0.953745,
+        "tradeoff-reverse-16": 0.50596925,
+        "tradeoff-forward-64": 1.684055,
+        "tradeoff-reverse-64": 0.79414325,
+        "tradeoff-forward-256": 11.27157275,
+        "tradeoff-reverse-256": 1.879032
+      },
+      "paired": {
+        "tradeoff-forward-16": 0.92491575,
+        "tradeoff-reverse-16": 0.49816125,
+        "tradeoff-forward-64": 1.1907645,
+        "tradeoff-reverse-64": 1.23259325,
+        "tradeoff-forward-256": 3.4444195,
+        "tradeoff-reverse-256": 3.42883175
+      },
+      "closure-paired": {
+        "tradeoff-forward-16": 1.008352,
+        "tradeoff-reverse-16": 0.48830775,
+        "tradeoff-forward-64": 1.2231275,
+        "tradeoff-reverse-64": 1.223064,
+        "tradeoff-forward-256": 3.4410465,
+        "tradeoff-reverse-256": 3.51599775
+      },
+      "relay-paired": {
+        "tradeoff-forward-16": 0.9244225,
+        "tradeoff-reverse-16": 0.48430725,
+        "tradeoff-forward-64": 1.199336,
+        "tradeoff-reverse-64": 1.2048785,
+        "tradeoff-forward-256": 3.529737,
+        "tradeoff-reverse-256": 3.4922355
+      },
+      "meeting": {
+        "tradeoff-forward-16": 0.974077,
+        "tradeoff-reverse-16": 0.4880445,
+        "tradeoff-forward-64": 1.253467,
+        "tradeoff-reverse-64": 1.24606825,
+        "tradeoff-forward-256": 3.8275555,
+        "tradeoff-reverse-256": 3.729463
+      },
+      "closure-meeting": {
+        "tradeoff-forward-16": 0.9399845,
+        "tradeoff-reverse-16": 0.527883,
+        "tradeoff-forward-64": 1.258909,
+        "tradeoff-reverse-64": 1.248913,
+        "tradeoff-forward-256": 3.76816775,
+        "tradeoff-reverse-256": 3.83965675
+      },
+      "relay-meeting": {
+        "tradeoff-forward-16": 0.95351125,
+        "tradeoff-reverse-16": 0.51095,
+        "tradeoff-forward-64": 1.29581925,
+        "tradeoff-reverse-64": 1.240493,
+        "tradeoff-forward-256": 3.83009875,
+        "tradeoff-reverse-256": 3.83082225
+      },
+      "union-meeting": {
+        "tradeoff-forward-16": 0.98383475,
+        "tradeoff-reverse-16": 0.565638,
+        "tradeoff-forward-64": 1.83605425,
+        "tradeoff-reverse-64": 1.46365675,
+        "tradeoff-forward-256": 14.3919535,
+        "tradeoff-reverse-256": 13.08801325
+      },
+      "seal-meeting": {
+        "tradeoff-forward-16": 0.96776025,
+        "tradeoff-reverse-16": 0.5795855,
+        "tradeoff-forward-64": 1.2861395,
+        "tradeoff-reverse-64": 1.09736275,
+        "tradeoff-forward-256": 3.77790975,
+        "tradeoff-reverse-256": 3.01627525
+      },
+      "arena-seal-meeting": {
+        "tradeoff-forward-16": 0.9260125,
+        "tradeoff-reverse-16": 0.54034525,
+        "tradeoff-forward-64": 1.2503315,
+        "tradeoff-reverse-64": 1.25028025,
+        "tradeoff-forward-256": 3.2278555,
+        "tradeoff-reverse-256": 3.1696415
+      }
+    }
+  },
+  "train-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 540,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 22405120,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24281088,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127848,
+          "edges": 90117,
+          "rounds": 63924,
+          "seeks": 127848,
+          "scheduler_ns": 12241444,
+          "probe_ns": 7471636,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 28577792,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127848,
+          "edges": 90117,
+          "rounds": 63924,
+          "seeks": 127848,
+          "scheduler_ns": 12143864,
+          "probe_ns": 7533014,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24375296,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 110544,
+          "edges": 72813,
+          "rounds": 55272,
+          "seeks": 110544,
+          "scheduler_ns": 10873773,
+          "probe_ns": 6542941,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24363008,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 3984230,
+          "probe_ns": 2853472,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24281088,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 3934438,
+          "probe_ns": 2848029,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24272896,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 4331273,
+          "probe_ns": 3006697,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24297472,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3872846,
+          "probe_ns": 1113116,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24244224,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3813763,
+          "probe_ns": 1133041,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 24297472,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 4118255,
+          "probe_ns": 1127217,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-8",
+      "empty-row-8",
+      "cross-8",
+      "mixed-8",
+      "mixed-late-center-8",
+      "dense-8",
+      "one-slot-8",
+      "disjoint-8",
+      "direct-8",
+      "duplicates-8",
+      "sorted-8",
+      "geometric-8",
+      "long-inverse-8",
+      "hub-8",
+      "anchor-8",
+      "nonempty-return-8",
+      "identity-8",
+      "absent-link-8",
+      "empty-column-32",
+      "empty-row-32",
+      "cross-32",
+      "mixed-32",
+      "mixed-late-center-32",
+      "dense-32",
+      "one-slot-32",
+      "disjoint-32",
+      "direct-32",
+      "duplicates-32",
+      "sorted-32",
+      "geometric-32",
+      "long-inverse-32",
+      "hub-32",
+      "anchor-32",
+      "nonempty-return-32",
+      "identity-32",
+      "absent-link-32",
+      "empty-column-128",
+      "empty-row-128",
+      "cross-128",
+      "mixed-128",
+      "mixed-late-center-128",
+      "dense-128",
+      "one-slot-128",
+      "disjoint-128",
+      "direct-128",
+      "duplicates-128",
+      "sorted-128",
+      "geometric-128",
+      "long-inverse-128",
+      "hub-128",
+      "anchor-128",
+      "nonempty-return-128",
+      "identity-128",
+      "absent-link-128"
+    ]
+  },
+  "train-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 540,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 62308352,
+        "events": {}
+      },
+      "paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 53977088,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127848,
+          "edges": 90117,
+          "rounds": 63924,
+          "seeks": 127848,
+          "scheduler_ns": 12070340,
+          "probe_ns": 7373513,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 51896320,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 127848,
+          "edges": 90117,
+          "rounds": 63924,
+          "seeks": 127848,
+          "scheduler_ns": 12251192,
+          "probe_ns": 7416504,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-paired": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 58437632,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 110544,
+          "edges": 72813,
+          "rounds": 55272,
+          "seeks": 110544,
+          "scheduler_ns": 11872144,
+          "probe_ns": 6542379,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 64483328,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 3920539,
+          "probe_ns": 3428223,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "closure-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 64462848,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 4037461,
+          "probe_ns": 3413583,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "relay-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 63430656,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "seeks": 39978,
+          "scheduler_ns": 4278731,
+          "probe_ns": 3350530,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "union-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 53956608,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 4036830,
+          "probe_ns": 1317862,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 54243328,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 3862230,
+          "probe_ns": 1259968,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      },
+      "arena-seal-meeting": {
+        "status": {
+          "ok": 54
+        },
+        "completed": 54,
+        "hwm_bytes": 60555264,
+        "events": {
+          "rows": 5130,
+          "pairs": 2463,
+          "events": 39975,
+          "edges": 20406,
+          "rounds": 2796,
+          "seeks": 5592,
+          "scheduler_ns": 4025864,
+          "probe_ns": 1634997,
+          "counts": 30,
+          "eligible": 48,
+          "fallback": 0
+        }
+      }
+    },
+    "common": [
+      "empty-column-8",
+      "empty-row-8",
+      "cross-8",
+      "mixed-8",
+      "mixed-late-center-8",
+      "dense-8",
+      "one-slot-8",
+      "disjoint-8",
+      "direct-8",
+      "duplicates-8",
+      "sorted-8",
+      "geometric-8",
+      "long-inverse-8",
+      "hub-8",
+      "anchor-8",
+      "nonempty-return-8",
+      "identity-8",
+      "absent-link-8",
+      "empty-column-32",
+      "empty-row-32",
+      "cross-32",
+      "mixed-32",
+      "mixed-late-center-32",
+      "dense-32",
+      "one-slot-32",
+      "disjoint-32",
+      "direct-32",
+      "duplicates-32",
+      "sorted-32",
+      "geometric-32",
+      "long-inverse-32",
+      "hub-32",
+      "anchor-32",
+      "nonempty-return-32",
+      "identity-32",
+      "absent-link-32",
+      "empty-column-128",
+      "empty-row-128",
+      "cross-128",
+      "mixed-128",
+      "mixed-late-center-128",
+      "dense-128",
+      "one-slot-128",
+      "disjoint-128",
+      "direct-128",
+      "duplicates-128",
+      "sorted-128",
+      "geometric-128",
+      "long-inverse-128",
+      "hub-128",
+      "anchor-128",
+      "nonempty-return-128",
+      "identity-128",
+      "absent-link-128"
+    ]
+  }
+}
