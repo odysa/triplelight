@@ -28,3 +28,10 @@ def posting_cases(graph, n):
     # solution duplicates and leave some targets unreachable.
     pairs = list(zip(starts, leaves))
     yield Batch("shared-hits", n, pairs + pairs + list(zip(starts, targets)), control="order")
+
+    # Only the first target is expensive in reverse. A search through
+    # all free cached suffixes may perform far more CPU work than eager
+    # pairing, even as it reduces the number of physical reads.
+    short = graph.fresh(n-1)
+    graph.edges.update(zip(graph.fresh(n-1), short))
+    yield Batch("cheap-misses", n, list(zip(starts, targets[:1] + short)))

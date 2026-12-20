@@ -108,6 +108,7 @@ pub(super) struct Meter {
     rounds: u64,
     deferred: u64,
     repaid: u64,
+    sealed: u64,
     reused: u64,
     reused_edges: u64,
     events: u64,
@@ -263,6 +264,7 @@ impl Meter {
     }
 
     pub(super) fn decide(&mut self, pair: Pair, proof: Proof, space: &mut Space<'_>) -> Option<()> {
+        self.sealed += u64::from(matches!(proof, Proof::Seal));
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
             if n == 4096 { self.trace = None; return Some(()) }
@@ -294,7 +296,11 @@ impl Meter {
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
             }
-            if let Mode::Shared { .. } = mode {
+            if let Mode::Seal { .. } = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"sealed\":{}", self.sealed).unwrap();
+            }
+            if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

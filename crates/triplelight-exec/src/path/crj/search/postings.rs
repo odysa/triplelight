@@ -2,7 +2,7 @@
 //! The local key is (vertex, previous neighbor). Graph, predicate and
 //! orientation are constant in a Side. UNBOUND means list start in
 //! the key, or end of list in the value. Every real term remains valid.
-use super::{Meter, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
+use super::{Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
     key: Pair,
@@ -55,14 +55,24 @@ impl Searches<'_> {
         pair: Pair,
         predicate: TermId,
         (f, r): (u32, u32),
-        (meeting, advance): (bool, bool),
+        mode: Mode,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Proof> {
+        let (meeting, advance, seal) = match mode {
+            Mode::Shared { meeting, advance } => (meeting, advance, false),
+            Mode::Seal { meeting } => (meeting, true, true),
+            _ => unreachable!(),
+        };
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet);
         }
+        let mut changed = seal;
         loop {
+            if changed && (self.forward.excludes(f, pair.1) || self.reverse.excludes(r, pair.0)) {
+                return Some(Proof::Seal);
+            }
+            changed = false;
             let left = self.forward.cached(f);
             let right = self.reverse.cached(r);
             // The control keeps the original logical round boundaries.
@@ -85,6 +95,10 @@ impl Searches<'_> {
                     None => continue,
                 };
                 arrival[i] = side.deliver(root, value, pair, i == 1, meter, space)?;
+                if seal && value.is_none() {
+                    side.remember(root);
+                    changed = true;
+                }
                 if cached.is_some() {
                     meter.reuse(value.is_some(), space);
                 }

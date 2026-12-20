@@ -97,10 +97,11 @@ struct Side<'g> {
     roots: Table<Cursor>,
     seen: Table<Arrival>,
     postings: Table<postings::Item>,
+    seal: Option<u32>,
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new() } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new(), seal: None } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -218,6 +219,28 @@ impl<'g> Side<'g> {
         None
     }
 
+    /// A fully expanded root defines a closed set of vertices and
+    /// postings. Retain only the largest such set by stable root ID.
+    fn remember(&mut self, root: u32) {
+        let done = self.roots.get(root);
+        if done.done() && done.len > 0
+            && self.seal.is_none_or(|old| self.roots.get(old).len < done.len)
+        {
+            self.seal = Some(root);
+        }
+    }
+
+    /// Known direct answers must be checked first. If the sole pending
+    /// vertex belongs to a closed set that excludes the goal, no future
+    /// expansion can reach it. Leave this cursor intact for other goals.
+    fn excludes(&self, root: u32, goal: TermId) -> bool {
+        let Some(old) = self.seal else { return false };
+        let pending = self.roots.get(root);
+        if pending.next != END || pending.done() { return false }
+        let contains = |v| self.roots.get(old).root == v || self.has(old, v);
+        contains(pending.node) && !contains(goal)
+    }
+
     /// Compare progress without exposing either cursor to the scheduler.
     fn further(&self, id: u32, other: &Self, there: u32) -> bool {
         self.roots.get(id).work > other.roots.get(there).work
@@ -309,8 +332,8 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-        if let Mode::Shared { meeting, advance } = mode {
-            return self.shared(pair, p, (f, r), (meeting, advance), meter, space);
+        if matches!(mode, Mode::Shared { .. } | Mode::Seal { .. }) {
+            return self.shared(pair, p, (f, r), mode, meter, space);
         }
         if let Mode::Deferred(opening) = mode {
             let pivot = deferred::Pivot::new(pair, p, (f, r), opening);

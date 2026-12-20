@@ -400,6 +400,7 @@ mod tests {
             for inverse in [false, true] {
                 for zero in [false, true] {
                     use protocol::Opening::*;
+                    let mut purchased = [[(0,0,0); 12]; 2];
                     let mut reference = [[(0,0,0,0); 12]; 2];
                     for mode in [
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
@@ -409,6 +410,7 @@ mod tests {
                         Mode::Shared { meeting: true, advance: false },
                         Mode::Shared { meeting: false, advance: true },
                         Mode::Shared { meeting: true, advance: true },
+                        Mode::Seal { meeting: false }, Mode::Seal { meeting: true },
                     ] {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
@@ -430,10 +432,16 @@ mod tests {
                                     assert!(items <= events && edge_items <= edges && seeks <= items);
                                     if advance {
                                         assert_eq!(items, 2 * rounds);
+                                        purchased[usize::from(meeting)][step] = (items, seeks, edge_items);
                                     } else {
                                         let control = reference[usize::from(meeting)][step];
                                         assert_eq!((events, rounds, edges), (control.0, control.1, control.3));
                                     }
+                                }
+                                Mode::Seal { meeting } => {
+                                    let (items, edge_items) = batch.meter.purchases();
+                                    assert_eq!((items, work.2, edge_items), purchased[usize::from(meeting)][step]);
+                                    assert_eq!(items, 2 * work.1);
                                 }
                                 Mode::Deferred(policy) => {
                                     let (events, rounds, seeks, edges) = work;
@@ -474,8 +482,8 @@ mod tests {
         }
         let graph = Triples::new(&edges);
         for meeting in [false, true] {
-            for advance in [false, true] {
-                let cfg = options(Mode::Shared { meeting, advance });
+            for (advance, seal) in [(false, false), (true, false), (true, true)] {
+                let cfg = options(if seal { Mode::Seal { meeting } } else { Mode::Shared { meeting, advance } });
                 let budget = MemoryBudget::new(4 << 20);
                 let mut batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
                 for i in 1..=n {
@@ -488,6 +496,12 @@ mod tests {
                 if advance {
                     assert_eq!(rounds, forward);
                     assert_eq!(items, 2*forward);
+                    if seal {
+                        // Each later source stops at the first shared hub.
+                        assert_eq!(events, items);
+                        // A new goal inside the retained cone still resumes.
+                        assert_eq!(batch.test(TermId(n), TermId(2*n+1)), Some(true));
+                    }
                 } else {
                     assert_eq!(rounds, n*(2*n+3));
                     assert_eq!(events, 2*rounds);
