@@ -24,6 +24,9 @@ use std::sync::OnceLock;
 enum Policy {
     Scalar,
     Bits,
+    Span,
+    Byte,
+    Packed,
 }
 
 fn policy() -> Option<Policy> {
@@ -31,6 +34,9 @@ fn policy() -> Option<Policy> {
     *CHOICE.get_or_init(|| match std::env::var("TL_CRJ_DOMAIN").as_deref() {
         Ok("scalar") => Some(Policy::Scalar),
         Ok("bits") => Some(Policy::Bits),
+        Ok("span") => Some(Policy::Span),
+        Ok("byte") => Some(Policy::Byte),
+        Ok("packed") => Some(Policy::Packed),
         _ => None,
     })
 }
@@ -149,7 +155,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             };
             plan.evaluate(&scope, self.row_bytes(), input, batch, &mut stats)
         });
-        stats.report(plan.policy, result.is_some(), batch.count);
+        stats.report(&plan, result.is_some(), batch.count);
         result
     }
 }
@@ -166,14 +172,31 @@ impl Plan {
         let graph = ctx.graph;
         let palette = Palette::read(graph, self.labels)?;
         stats.width = palette.width;
-        let layout = Layout::plan(self.label_edges)?;
+        let mut layout = Layout::plan(self.label_edges)?;
+        if matches!(self.policy, Policy::Span | Policy::Packed) {
+            let mut probe = graph.probe(Perm::Pso);
+            layout.fit_span(|from| {
+                ctx.check();
+                stats.span_seeks += 1;
+                probe
+                    .seek(&[self.labels], from)
+                    .unwrap_or_else(|e| storage_failure(e))
+            });
+        }
+        if matches!(self.policy, Policy::Byte | Policy::Packed) {
+            layout.fit_bytes(palette.width);
+        }
+        stats.span_pages = layout.span_pages();
+        stats.code_width = layout.code_width();
         let width = self.link_edges.clamp(128, 65536) as usize;
         let bytes = layout
             .bytes()
             .checked_add((width as u64) * 8 + row_bytes * 2)?;
+        stats.requested = bytes;
+        stats.row_bytes = row_bytes;
         let _held = ctx.budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
         stats.reserved = bytes;
-        let mut column = layout.allocate()?;
+        let mut column = layout.allocate(|| ctx.check())?;
         let mut group = Vec::new();
         group.try_reserve_exact(width).ok()?;
         if group.capacity() != width {
@@ -193,6 +216,7 @@ impl Plan {
                     word |= cache.1;
                 }
                 stats.subjects += 1;
+                stats.multi += usize::from(members.len() > 1);
                 column.append(key, word)
             },
             || ctx.check(),
@@ -320,7 +344,7 @@ impl Relations {
     ) -> Option<u128> {
         let mut need = match policy {
             Policy::Scalar => labels,
-            Policy::Bits => labels & !self.seen[i],
+            Policy::Bits | Policy::Span | Policy::Byte | Policy::Packed => labels & !self.seen[i],
         };
         while need != 0 {
             let j = take(&mut need);
@@ -337,6 +361,12 @@ impl Relations {
 struct Stats {
     width: usize,
     reserved: u64,
+    requested: u64,
+    row_bytes: u64,
+    span_pages: usize,
+    span_seeks: usize,
+    code_width: u64,
+    multi: usize,
     subjects: usize,
     groups: usize,
     pivots: usize,
@@ -344,18 +374,28 @@ struct Stats {
 }
 
 impl Stats {
-    fn report(&self, policy: Policy, complete: bool, rows: usize) {
+    fn report(&self, plan: &Plan, complete: bool, rows: usize) {
         use std::io::Write;
         let Some(path) = std::env::var_os("TL_CRJ_DOMAIN_LOG") else {
             return;
         };
-        let strategy = match policy {
+        let strategy = match plan.policy {
             Policy::Scalar => "scalar",
             Policy::Bits => "bits",
+            Policy::Span => "span",
+            Policy::Byte => "byte",
+            Policy::Packed => "packed",
         };
-        let result = std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut file|
-           writeln!(file,"{{\"strategy\":\"{strategy}\",\"complete\":{complete},\"rows\":{rows},\"width\":{},\"reserved\":{},\"subjects\":{},\"groups\":{},\"pivots\":{},\"emitted\":{}}}",
-           self.width,self.reserved,self.subjects,self.groups,self.pivots,self.emitted));
+        let result = std::fs::OpenOptions::new().create(true).append(true).open(path).and_then(|mut file| {
+            writeln!(file,
+                "{{\"strategy\":\"{strategy}\",\"complete\":{complete},\"rows\":{rows},\
+                 \"width\":{},\"reserved\":{},\"subjects\":{},\"groups\":{},\"pivots\":{},\"emitted\":{},\
+                 \"label_edges\":{},\"link_edges\":{},\"row_bytes\":{},\"requested\":{},\
+                 \"span_pages\":{},\"span_seeks\":{},\"code_width\":{},\"multi\":{}}}",
+                self.width, self.reserved, self.subjects, self.groups, self.pivots, self.emitted,
+                plan.label_edges, plan.link_edges, self.row_bytes, self.requested,
+                self.span_pages, self.span_seeks, self.code_width, self.multi)
+        });
         if let Err(e) = result {
             eprintln!("TL_CRJ_DOMAIN_LOG write failed: {e}")
         }
