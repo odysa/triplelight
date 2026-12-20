@@ -103,12 +103,14 @@ def _explore(start, inspect):
     return solved, ()
 
 
-def run(graph, rows, plus, inverse, width, *, charge=None, limit=2_000_000, visits=8_000_000):
+def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, limit=2_000_000, visits=8_000_000):
     """Answers are inserted in proof order. The caller replays its original rows."""
     if type(width) is not int or width < 1:
         raise ValueError("expected a positive integral width")
     if any(type(v) is not int or v < 0 for v in (limit, visits)):
         raise ValueError("expected nonnegative sink limits")
+    if finance is not None and charge is not None:
+        raise ValueError("unit-cost token rows require unconditional progress")
     demands = list(dict.fromkeys(rows))
     index = {pair: i for i, pair in enumerate(demands)}
     answers = [None] * len(demands)
@@ -147,20 +149,24 @@ def run(graph, rows, plus, inverse, width, *, charge=None, limit=2_000_000, visi
             s, t = demands[i]
             roots["f", s] = sources[s]
             roots["r", t] = targets[t]
-        if stats.events + len(roots) > limit:
+        selected = roots.keys() if finance is None else finance(roots)
+        if not selected:
+            raise ArithmeticError("an unresolved component made no progress")
+        if stats.events + len(selected) > limit:
             raise LimitExceeded("sink_events")
         if charge is not None:
             charge(tuple(sink), tuple((role, v, cursor.length+1) for (role, v), cursor in roots.items()))
         stats.rounds += 1
-        stats.events += len(roots)
+        stats.events += len(selected)
         stats.cycle_rounds += len(sink) > 1
         stats.scc_members += len(sink)
         stats.max_scc = max(stats.max_scc, len(sink))
         stats.max_roots = max(stats.max_roots, len(roots))
-        for cursor in roots.values():
-            neighbor, _ = cursor.advance(width)
+        for key in selected:
+            neighbor, _ = roots[key].advance(width)
             stats.edges += neighbor is not None
-    if not 2*stats.rounds <= stats.events <= stats.max_roots*stats.rounds:
+    min_progress = 2 if finance is None else 1
+    if not min_progress*stats.rounds <= stats.events <= stats.max_roots*stats.rounds:
         raise ArithmeticError("invalid exposure charge")
     if stats.probes != stats.citation_miss+stats.citation_no+stats.citation_yes:
         raise ArithmeticError("incorrect number of inspected contacts")

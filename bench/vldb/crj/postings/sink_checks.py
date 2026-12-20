@@ -10,7 +10,7 @@ from .sink import run
 from .spoke_checks import _available, _states
 
 
-def orders(graph, rows, plus, inverse, width, *, cap=7):
+def orders(graph, rows, plus, inverse, width, *, cap=7, objective=minimum):
     """Literal prefix-pair enumeration with cached staircases per earlier set."""
     requests = list(dict.fromkeys(rows))
     if len(requests) > cap:
@@ -44,7 +44,7 @@ def orders(graph, rows, plus, inverse, width, *, cap=7):
             if key not in cache:
                 cache[key] = certificate(certs, pair)
             certs[pair] = cache[key]
-        yield order, minimum(certs)
+        yield order, objective(certs)
 
 
 def check(graph, rows, plus, inverse, width):
