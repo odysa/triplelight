@@ -87,6 +87,27 @@ fn print_query<E: std::fmt::Display>(query: impl FnOnce() -> Result<triplelight:
     }
 }
 
+/// The process-wide cache parser checks the size and sets it before any
+/// snapshot opens. Validate the command's option names and multiplicity here.
+fn verify_arguments(args: &[String]) -> Option<(&str, Option<&str>)> {
+    let (directory, options) = args.split_first()?;
+    let mut options = options.iter().map(String::as_str);
+    let mut scratch = None;
+    let mut cache = false;
+    while let Some(flag) = options.next() {
+        let (name, value) = match flag.split_once('=') {
+            Some(pair) => pair,
+            None => (flag, options.next()?),
+        };
+        match name {
+            "--cache-mb" if !cache => cache = true,
+            "--scratch" if scratch.is_none() && !value.is_empty() && !value.starts_with("--") => scratch = Some(value),
+            _ => return None,
+        }
+    }
+    Some((directory, scratch))
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     for (i, arg) in args.iter().enumerate() {
@@ -114,12 +135,23 @@ fn main() {
 
     match args.get(1).map(String::as_str) {
         Some("verify") => {
-            if args.len() != 3 { eprintln!("usage: triplelight verify <directory>"); std::process::exit(2); }
-            let result=DiskSnapshot::open(&args[2]).and_then(|s|s.verify());
+            let usage = "usage: triplelight verify <directory> [--cache-mb=N] [--scratch=<temporary-directory>]";
+            if matches!(&args[2..], [help] if help == "--help" || help == "-h") {
+                println!("{usage}\n    --cache-mb  Override the decoded block cache target in MiB.\n    --scratch  Existing directory outside the snapshot. Uses 12 bytes per triple or 24 for wide IDs.");
+                return;
+            }
+            let Some((directory, scratch)) = verify_arguments(&args[2..]) else {
+                eprintln!("{usage}");
+                std::process::exit(2);
+            };
+            let result = DiskSnapshot::open(directory).and_then(|s| match scratch {
+                Some(dir) => s.verify_with_scratch(dir),
+                None => s.verify(),
+            });
             if let Err(e)=result { eprintln!("verification failed: {e}"); std::process::exit(1); }
             println!("snapshot verified");
             // File sizes, so a receipt shows what each order and the dictionary cost (task #73).
-            let mut files: Vec<_> = std::fs::read_dir(&args[2]).expect("read snapshot directory").filter_map(Result::ok)
+            let mut files: Vec<_> = std::fs::read_dir(directory).expect("read snapshot directory").filter_map(Result::ok)
                 .filter_map(|e| Some((e.file_name().into_string().ok()?, e.metadata().ok()?.len()))).collect();
             files.sort();
             for (name, bytes) in files { println!("{name} {bytes} bytes") }
@@ -129,6 +161,7 @@ fn main() {
                 println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6]\n\
                     --parallel-load=N  Defaults to available cores. Set 1 for serial ingestion.\n\
                     External N-Triples parsing uses up to 8 workers within the build budget.\n\
+                    N-Triples pipes use one reader. On Unix, pipe decompressed input via /dev/stdin.\n\
                     Index construction uses up to N workers, one per retained order (4 or 6).\n\
                     --build-memory-mb=N  Advisory strategy/run-buffer target, not a process RSS limit.\n\
                     Temporary files, caches, allocator overhead and concurrent work add memory.\n\

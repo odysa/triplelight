@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import statistics as stats
@@ -31,9 +32,9 @@ def query_hashes(queries):
 
 
 def order(peer):
-    """A process never spans blocks. Both arms have three starts in each position."""
+    """A process never spans blocks. Both arms start in each position equally often."""
     arms = ["triplelight", peer] if peer else ["triplelight"]
-    return [arms if i % 2 == 0 else arms[::-1] for i in range(6)]
+    return [arms if i % 2 == 0 else arms[::-1] for i in range(12 if peer == "six" else 6)]
 
 
 def reference(receipt, info, results, hashes, base_hash):
@@ -54,8 +55,37 @@ def load_reference(files, hashes, base_hash):
     return reference(*(json.loads(p.read_text()) for p in files), hashes, base_hash)
 
 
+def validate_layouts(meta):
+    """Require byte-identical common files in the two sealed disk bases."""
+    files = meta["layouts"]
+    require(files.keys() == {"four", "six"}, "missing layout receipts")
+    common = {"dictionary.unified", "spo", "pso", "pos", "osp"}
+    for label, manifest in [("four", "manifest_sha256"), ("six", "peer_store_sha256")]:
+        expected = common | {"MANIFEST"} | ({"sop", "ops"} if label == "six" else set())
+        require(files[label].keys() == expected, "different permutations")
+        for entry in files[label].values():
+            require(sha(entry["sha256"]) and type(entry["bytes"]) is int and entry["bytes"] > 0,
+                    "invalid layout file")
+        require(files[label]["MANIFEST"]["sha256"] == meta[manifest], "different layout manifest")
+    require(meta["manifest_sha256"] != meta["peer_store_sha256"], "identical layout manifests")
+    require(all(files["four"][k] == files["six"][k] for k in common), "common file changed")
+    require(meta["binaries"]["six"] == meta["binaries"]["triplelight"], "different layout binaries")
+
+
+def layout_interval(ratios):
+    """A5. Exponentiate a paired 90% t interval on log suite-time ratios."""
+    require(len(ratios) == 12 and min(ratios) > 0, "need all twelve pairs")
+    logs = [math.log(r) for r in ratios]
+    mu = stats.mean(logs)
+    # t(11) at 0.95, tested by integrating the density after x = sqrt(11) tan(theta).
+    radius = 1.795884818703669 * stats.stdev(logs) / math.sqrt(12)
+    low, high = math.exp(mu - radius), math.exp(mu + radius)
+    return dict(six_over_four=math.exp(mu), low90=low, high90=high,
+                inside_margin=0.90 < low and high < 1.10)
+
+
 def distribution(data):
-    require(len(data) == 6 and min(data) > 0, "expected six positive observations")
+    require(len(data) in (6, 12) and min(data) > 0, "expected six or twelve positive observations")
     q1, median, q3 = stats.quantiles(data, n=4, method="inclusive")
     return dict(samples=data, median=median, q1=q1, q3=q3, iqr=q3 - q1, low=min(data), high=max(data))
 
@@ -79,8 +109,8 @@ def validate(meta, hashes):
     require(sha(meta["manifest_sha256"]), "bad manifest")
     peer = meta["peer"]
     mode = meta["mode"]
-    require(mode in ("http", "owned", "ids") and peer in (None, "oxigraph", "qlever", "fuseki"), "bad arms")
-    require(not (peer and mode == "ids" or peer in ("qlever", "fuseki") and mode != "http"), "different interfaces")
+    require(mode in ("http", "owned", "ids") and peer in (None, "oxigraph", "qlever", "fuseki", "six"), "bad arms")
+    require(not (peer and mode == "ids" or peer in ("qlever", "fuseki", "six") and mode != "http"), "different interfaces")
     schedule = order(peer)
     require(meta["order"] == schedule and set(meta["binaries"]) == set(schedule[0]), "unbalanced arms")
     for k, v in meta["binaries"].items():
@@ -89,6 +119,9 @@ def validate(meta, hashes):
             require(v == QLEVER, "different image")
         else:
             require(sha(v), "bad executable digest")
+    if peer == "six":
+        validate_layouts(meta)
+        require(meta.get("rechecked") is True, "missing layout postcheck")
     if peer == "fuseki":
         require(sha(meta["fuseki_sha256"]), "missing server jar")
     if peer:
@@ -169,6 +202,8 @@ def reduce_starts(meta, rows, hashes, expected=None):
         per_query[name] = result
     out.update(queries=per_query, all_labels=compare(times, list(hashes)),
                distinct_text=compare(times, list(unique.values())))
+    if meta["peer"] == "six":
+        out["layout_interval"] = layout_interval(out["all_labels"]["ratio_of_sums"]["samples"])
     return out
 
 

@@ -10,6 +10,32 @@ fn disk_snapshot_cli_survives_process_restart() {
     assert!(built.status.success(),"{}",String::from_utf8_lossy(&built.stderr));
     let verify=Command::new(exe).arg("verify").arg(&snapshot).output().unwrap();
     assert!(verify.status.success(),"{}",String::from_utf8_lossy(&verify.stderr));
+    let scratch = root.join("verification scratch");
+    std::fs::create_dir(&scratch).unwrap();
+    let marker = scratch.join("existing");
+    std::fs::write(&marker, b"preserve").unwrap();
+    let run = |args: &[&str]| Command::new(exe).arg("verify").arg(&snapshot).args(args).output().unwrap();
+    for result in [
+        run(&["--scratch", scratch.to_str().unwrap()]),
+        run(&[&format!("--scratch={}", scratch.display())]),
+        run(&["--cache-mb=128"]),
+        run(&["--cache-mb", "1", "--scratch", scratch.to_str().unwrap()]),
+        run(&[&format!("--scratch={}", scratch.display()), "--cache-mb=128"]),
+    ] {
+        assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+        assert_eq!(result.stdout, verify.stdout);
+    }
+    for arg in ["--scratch", "--scratch=", "--unknown", "--cache-mb", "--cache-mb=0", "--cache-mb=bad"] {
+        assert_eq!(run(&[arg]).status.code(), Some(2));
+    }
+    for flags in [["--cache-mb=2", "--cache-mb=3"], ["--scratch=a", "--scratch=b"], ["--scratch", "--cache-mb=128"]] {
+        assert_eq!(run(&flags).status.code(), Some(2));
+    }
+    for invalid in [&snapshot, &marker, &root.join("missing")] {
+        assert_eq!(run(&["--scratch", invalid.to_str().unwrap()]).status.code(), Some(1));
+    }
+    assert_eq!(std::fs::read(marker).unwrap(), b"preserve");
+    assert_eq!(std::fs::read_dir(scratch).unwrap().count(), 1);
     let query="SELECT ?s ?o WHERE { ?s <urn:p> ?o } ORDER BY ?s";
     let memory=Command::new(exe).arg("query").arg(&nt).arg(query).arg("--parallel-load=1").output().unwrap();
     for _ in 0..2 {
@@ -152,5 +178,53 @@ fn build_disk_reports_invalid_options_and_data_without_panicking() {
     }
     run("bad.nt", "--parallel-load=4", 1, "disk build failed");
     run("bad.ttl", "--parallel-load=4", 2, "N-Triples only");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn piped_triples_are_read_once_and_build_the_same_indexes() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let root = std::env::temp_dir().join(format!("triplelight-piped-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let exe = env!("CARGO_BIN_EXE_triplelight");
+    let data = b"<urn:s> <urn:p> <urn:x> .\r\n<urn:s> <urn:p> <urn:x> .\n<urn:z> <urn:p> \"a\"@en .";
+    let nt = root.join("input.nt");
+    std::fs::write(&nt, data).unwrap();
+    let pipe = |args: &[&str], bytes: &[u8]| {
+        let mut child = Command::new(exe).args(args).current_dir(&root)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(bytes).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    for orders in ["--orders=4", "--orders=6"] {
+        let expected = root.join(format!("regular{orders}"));
+        let actual = root.join(format!("piped{orders}"));
+        let full = Command::new(exe).arg("build-disk").arg(&nt).arg(&expected)
+            .args([orders, "--parallel-load=1", "--build-external"]).output().unwrap();
+        assert!(full.status.success(), "{}", String::from_utf8_lossy(&full.stderr));
+        let streamed = pipe(&["build-disk", "/dev/stdin", actual.to_str().unwrap(), orders, "--parallel-load=4"], data);
+        assert!(streamed.status.success(), "{}", String::from_utf8_lossy(&streamed.stderr));
+        assert!(String::from_utf8_lossy(&streamed.stderr).contains("external sort"));
+        for file in std::fs::read_dir(&expected).unwrap() {
+            let entry = file.unwrap();
+            assert_eq!(std::fs::read(entry.path()).unwrap(), std::fs::read(actual.join(entry.file_name())).unwrap());
+        }
+        assert!(Command::new(exe).arg("verify").arg(&actual).output().unwrap().status.success());
+    }
+    // Cross the reader buffer boundary, including a final partial line.
+    let mut large = b"<urn:t> <urn:p> <urn:o> .\n".repeat(12_000);
+    large.extend_from_slice(b"<urn:final> <urn:p> <urn:o> .");
+    let parsed = pipe(&["query", "/dev/stdin", "SELECT ?s WHERE { ?s <urn:p> ?o }", "--parallel-load=4"], &large);
+    assert!(parsed.status.success() && String::from_utf8_lossy(&parsed.stdout).contains("urn:final"));
+    large.extend_from_slice(b"\ninvalid");
+    let bad = pipe(&["build-disk", "/dev/stdin", "malformed", "--parallel-load=4"], &large);
+    assert!(!bad.status.success());
+    assert!(!root.join("malformed/MANIFEST").exists());
+    let count = pipe(&["query", "/dev/stdin", "SELECT ?s WHERE { ?s <urn:p> ?o }", "--parallel-load=4"], data);
+    assert!(count.status.success(), "{}", String::from_utf8_lossy(&count.stderr));
+    let text = String::from_utf8(count.stdout).unwrap();
+    assert!(text.contains("urn:s") && text.contains("urn:z"), "{text}");
     std::fs::remove_dir_all(root).unwrap();
 }
