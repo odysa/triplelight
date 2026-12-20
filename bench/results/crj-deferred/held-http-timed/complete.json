@@ -1,0 +1,9 @@
+{
+  "counts": {
+    "ok": 8640
+  },
+  "digests": {
+    "manifest.json": "3661820ec7e96c84260f04a5ea03b366f5d4d816371c912f81f79ef62baa938b",
+    "samples.jsonl": "e61e26c41028837ee6cab07a4b840939dd4327b8d2b38ac0a7475480d96c0486"
+  }
+}
