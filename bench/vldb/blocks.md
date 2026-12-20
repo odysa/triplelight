@@ -207,3 +207,27 @@ favors four orders. The interval must fall strictly inside [0.90, 1.10]
 to pass the numerical check. Inspect each block and the log differences
 for model suitability before making any equivalence claim. Retain the
 six-block protocol for all other peers.
+
+## Replay a collection of same-boot reports
+
+[block_table.py](block_table.py) checks each recorded summary against
+the original starts, queries, source receipt and independent answers.
+It also checks that the same host controls, verifier and executables
+were used throughout. Supply one reference per dataset and include
+all attempt directories. The last path component labels each attempt
+and must be unique.
+
+```bash
+python3 bench/vldb/block_table.py \
+  --reference "$queries" "$receipt" "$engine_info" "$answers" \
+  "$work/blocks/http" "$work/blocks/owned" "$work/blocks/ids"
+```
+
+Use controlled Linux starts with saved references for this check.
+Repeat the four-argument reference option for another dataset. Results
+are kept separate per directory. An incomplete pair appears with
+failure counts and no time estimates. The command writes the JSON
+table and exits with status 1 if any attempt is incomplete. Invalid or
+inconsistent evidence raises an error before the table is written.
+See [Wave 50](../../docs/perf-vldb-wave50.md) for an example with
+three datasets and failed attempts.
