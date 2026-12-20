@@ -267,6 +267,76 @@ unsafe fn crc32c_x86_64(mut bytes: &[u8]) -> u32 {
     !crc32
 }
 
+/// In a full frame with two constant leading keys the last column is
+/// strictly ascending. The 256 offsets have no padding at any bit width.
+/// Restrict this projection to plain FOR lanes. The ordinary decoder
+/// handles mixed tags, wide deltas and older formats.
+pub(super) fn plain_tail(bytes: &[u8]) -> bool {
+    matches!(bytes.get(24..27), Some([0, 0, 8..=32]))
+}
+
+/// Consume one checked frame as aligned nonempty 64-bit ID masks. Validate
+/// all 256 offsets, including the order and upper fence, before publication.
+/// The caller discards all accumulated words on any error.
+pub(super) fn tail_words(
+    bytes: &[u8], previous: Option<[TermId; 3]>, last: [TermId; 3],
+    add: &mut impl FnMut(u64, u64) -> io::Result<()>,
+) -> io::Result<()> {
+    const DENSE: [u8; 256] = {
+        let mut bytes = [0; 256];
+        let mut i = 0;
+        while i < 256 {
+            bytes[i] = i as u8;
+            i += 1;
+        }
+        bytes
+    };
+    if !plain_tail(bytes) || previous.is_some_and(|p| p >= last) { return Err(invalid("invalid packed tail")) }
+    let [a,b,base] = std::array::from_fn(|i| u64::from_le_bytes(bytes[i*8..i*8+8].try_into().unwrap()));
+    let width = bytes[26] as usize;
+    let body = &bytes[27..];
+    if width * 32 != body.len() || a == 0 || b == 0 || [TermId(a),TermId(b)] != last[..2] {
+        return Err(invalid("invalid packed tail header"));
+    }
+    if width == 8 {
+        // 256 distinct ascending bytes have exactly one encoding.
+        if body != DENSE || base == 0 || base.checked_add(255) != Some(last[2].0)
+            || previous.is_some_and(|p| p >= [last[0],last[1],TermId(base)])
+        {
+            return Err(invalid("invalid dense tail"));
+        }
+        let word = base >> 6;
+        let first = u64::MAX << (base & 63);
+        add(word, first)?;
+        for i in 1..4 { add(word + i, u64::MAX)? }
+        if first != u64::MAX { add(word + 4, !first)? }
+        return Ok(());
+    }
+    let limit = last[2].0.checked_sub(base).ok_or_else(|| invalid("invalid packed tail fence"))?;
+    let mut prev = previous.filter(|p| p[..2] == last[..2]).map_or(0, |p| p[2].0);
+    let mask = (1u64 << width)-1;
+    let (mut word, mut bits) = (0,0);
+    for i in 0..256 {
+        let bit = i * width;
+        let start = (bit/8).min(body.len()-8);
+        let lane = u64::from_le_bytes(body[start..start+8].try_into().unwrap());
+        let delta = (lane >> (bit-start*8)) & mask;
+        if delta > limit { return Err(invalid("invalid packed tail offset")) }
+        let x = base + delta;
+        if x <= prev { return Err(invalid("unsorted packed tail")) }
+        prev = x;
+        let next = x >> 6;
+        if next != word {
+            if bits != 0 { add(word,bits)? }
+            word = next;
+            bits = 0;
+        }
+        bits |= 1 << (x & 63);
+    }
+    if prev != last[2].0 { return Err(invalid("invalid packed tail fence")) }
+    add(word,bits)
+}
+
 /// `rotate`: the file's format allows tag-rotated columns (`RDFIDX04`/`RDFQIX02`); older blocks never set the flag.
 pub(super) fn decode_into<const N: usize>(
     data: &[u8],

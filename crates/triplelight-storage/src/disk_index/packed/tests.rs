@@ -1,0 +1,345 @@
+use super::*;
+use crate::{
+    block_codec,
+    disk_index::{IndexVersion, write_index_format, write_index_v2},
+};
+use std::{
+    cell::Cell,
+    fs,
+    io::ErrorKind,
+    os::unix::fs::FileExt,
+    panic::{AssertUnwindSafe, catch_unwind},
+};
+
+fn key(i: u64) -> Key {
+    [TermId(1), TermId(i)]
+}
+type Row = [TermId; 3];
+
+fn rows(i: u64, ids: impl Iterator<Item = u64>) -> impl Iterator<Item = Row> {
+    ids.map(move |x| [TermId(1), TermId(i), TermId(x)])
+}
+
+fn index(
+    data: &[Row],
+    version: Option<IndexVersion>,
+    mode: Mode,
+    limit: usize,
+) -> (DiskIndex, fs::File) {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "packed-tail-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .read(true)
+        .create_new(true)
+        .open(&path)
+        .unwrap();
+    match version {
+        Some(v) => write_index_format(
+            &mut file,
+            data.len() as u64,
+            data.iter().copied().map(Ok),
+            v,
+        ),
+        None => write_index_v2(&mut file, data.iter().copied()),
+    }
+    .unwrap();
+    let mut result = DiskIndex::<3>::open(&path).unwrap();
+    fs::remove_file(path).unwrap();
+    result.packed = Some(Box::new(Pool::new(mode, limit)));
+    (result, file)
+}
+
+fn pair(index: &DiskIndex) -> impl ExactSizeIterator<Item = (&DiskIndex, Key)> {
+    [(index, key(1)), (index, key(2))].into_iter()
+}
+
+#[test]
+fn all_widths_and_extreme_ids_roundtrip_and_reject_corruption() {
+    for width in 8..=32 {
+        let step = 1u64 << (width - 8);
+        for start in [1, 64, 113, u64::MAX - 255 * step] {
+            let data: Vec<_> = rows(1, (0..256).map(|i| start + i * step)).collect();
+            let bytes = block_codec::encode(&data, false).unwrap();
+            assert!(block_codec::plain_tail(&bytes));
+            assert_eq!(bytes[26], width);
+            let mut actual = vec![];
+            let last = data[255];
+            block_codec::tail_words(&bytes, None, last, &mut |word, mut bits| {
+                while bits != 0 {
+                    actual.push(TermId((word << 6) + u64::from(bits.trailing_zeros())));
+                    bits &= bits - 1;
+                }
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(actual, data.iter().map(|r| r[2]).collect::<Vec<_>>());
+            let fails = |buf: &[u8], prev, end| {
+                let e = block_codec::tail_words(buf, prev, end, &mut |_, _| Ok(())).unwrap_err();
+                assert_eq!(e.kind(), ErrorKind::InvalidData);
+            };
+            fails(&bytes, Some(data[0]), last);
+            fails(&bytes, Some([TermId(2), TermId(1), TermId(1)]), last);
+            fails(&bytes, None, data[254]);
+            fails(&bytes[..bytes.len() - 1], None, last);
+            fails(&bytes[..26], None, last);
+            let mut bad = bytes.clone();
+            bad[27..35].fill(0);
+            fails(&bad, None, last);
+            let mut bad = bytes.clone();
+            bad[16..24].fill(0xff);
+            fails(&bad, None, last);
+            let mut bad = bytes.clone();
+            bad[8..16].fill(0);
+            fails(&bad, None, last);
+            let mut bad = bytes.clone();
+            bad[26] |= 0x80;
+            fails(&bad, None, last);
+        }
+    }
+}
+
+#[test]
+fn overlap_across_unaligned_blocks_all_versions_and_modes() {
+    let data: Vec<_> = rows(1, 15..2280)
+        .chain(rows(2, (117..2510).step_by(2)))
+        .chain(rows(3, (80..2487).step_by(3)))
+        .collect();
+    for mode in [Mode::Decoded, Mode::Stream, Mode::Reuse, Mode::Full] {
+        for v in [
+            None,
+            Some(IndexVersion::V3),
+            Some(IndexVersion::V4),
+            Some(IndexVersion::V5),
+        ] {
+            let (idx, _) = index(&data, v, mode, 1 << 19);
+            for n in 2u32..=8 {
+                let lists = || (0..n).map(|i| (&idx, key(u64::from(i % 3 + 1))));
+                let expected = (117..2280)
+                    .step_by(2)
+                    .filter(|x| n == 2 || (x - 80) % 3 == 0)
+                    .map(TermId)
+                    .collect::<Vec<_>>();
+                let mut seen = vec![];
+                let count =
+                    DiskIndex::intersect_tails(lists(), &|| {}, Some(&mut |x| seen.push(x)))
+                        .unwrap();
+                assert_eq!(seen, expected);
+                assert_eq!(count, Some(expected.len() as u64));
+                assert_eq!(
+                    DiskIndex::intersect_tails(lists(), &|| {}, None).unwrap(),
+                    count
+                );
+            }
+            let pool = idx.packed.as_ref().unwrap();
+            assert_eq!(
+                pool.lookup(key(1)).unwrap().is_some(),
+                matches!(mode, Mode::Reuse | Mode::Full)
+            );
+            idx.clear_cache().unwrap();
+            assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+        }
+    }
+}
+
+#[test]
+fn disjoint_mixed_indexes_and_skew_are_safe() {
+    let a: Vec<_> = rows(1, 1..1025)
+        .chain(rows(2, 1..60000))
+        .chain(rows(3, (1..45000).step_by(70)))
+        .collect();
+    let b: Vec<_> = rows(1, 2000..3200)
+        .chain(rows(2, (1..1025).step_by(2)))
+        .collect();
+    let (idx, _) = index(&a, Some(IndexVersion::V5), Mode::Full, 1 << 19);
+    let (other, _) = index(&b, Some(IndexVersion::V5), Mode::Full, 1 << 19);
+    for k in [2, 3, 4] {
+        let plans = [(&idx, key(1)), (&idx, key(k))];
+        assert_eq!(
+            DiskIndex::intersect_tails(plans.into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap(),
+            None
+        );
+        assert!(
+            idx.packed
+                .as_ref()
+                .unwrap()
+                .lookup(key(1))
+                .unwrap()
+                .is_none()
+        );
+    }
+    for (k, n) in [(1, 0), (2, 512)] {
+        let plans = [(&idx, key(1)), (&other, key(k))];
+        assert_eq!(
+            DiskIndex::intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
+            Some(n)
+        );
+    }
+    assert_eq!(
+        DiskIndex::intersect_tails([(&idx, key(1)); 9].into_iter(), &|| {}, None).unwrap(),
+        None
+    );
+    assert_eq!(
+        DiskIndex::intersect_tails([(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
+        None
+    );
+    let (tiny, _) = index(&b, Some(IndexVersion::V5), Mode::Full, 128);
+    assert_eq!(
+        DiskIndex::intersect_tails(pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn resident_successor_filter_and_collection_agree_with_cursor_across_long_gap() {
+    let origin = u64::MAX - 24575;
+    let xs: Vec<u64> = (origin..origin + 1500)
+        .chain((u64::MAX - 1024..=u64::MAX).step_by(4))
+        .collect();
+    let data: Vec<_> = rows(1, xs.iter().copied())
+        .chain(rows(2, xs.iter().copied()))
+        .collect();
+    let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
+    let expected = xs.iter().copied().map(TermId).collect::<Vec<_>>();
+    assert_eq!(
+        DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+        Some(xs.len() as u64)
+    );
+    let mut probe = idx.query_probe();
+    let mut baseline = idx.cursor();
+    let targets = std::iter::once(TermId(0))
+        .chain((origin - 1..=u64::MAX).step_by(7).map(TermId))
+        .collect::<Vec<_>>();
+    for k in [1, 2, 3, 1] {
+        let prefix = key(k);
+        for &t in targets.iter().chain(targets.iter().rev()) {
+            assert_eq!(
+                probe.seek(&prefix, t).unwrap(),
+                baseline.seek(&prefix, t).unwrap()
+            );
+        }
+        assert_eq!(
+            probe.count(&prefix).unwrap(),
+            baseline.count(&prefix).unwrap()
+        );
+    }
+    let mut out = vec![TermId(0)];
+    assert!(!probe.collect_tail(&key(1), xs.len() - 1, &mut out).unwrap());
+    assert!(out.is_empty());
+    assert!(probe.collect_tail(&key(1), xs.len(), &mut out).unwrap());
+    assert_eq!(out, expected);
+    out.clear();
+    assert!(
+        probe
+            .intersect_tail(&key(1), &targets, &mut |x| out.push(x))
+            .unwrap()
+    );
+    assert_eq!(
+        out,
+        targets
+            .into_iter()
+            .filter(|x| expected.binary_search(x).is_ok())
+            .collect::<Vec<_>>()
+    );
+    out.clear();
+    probe
+        .visit(&key(1), &mut |x| {
+            if out.is_empty() {
+                idx.clear_cache().unwrap();
+            }
+            out.push(x)
+        })
+        .unwrap();
+    assert_eq!(out, expected);
+    let pool = idx.packed.as_ref().unwrap();
+    assert!(pool.available.load(Ordering::Relaxed) < pool.limit);
+    drop(probe);
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn malformed_frames_and_cancellation_never_publish_partial_masks() {
+    let data: Vec<_> = rows(1, 1..4097).chain(rows(2, 1..4097)).collect();
+    let (mut idx, file) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 18);
+    let pool = idx.packed.as_ref().unwrap();
+    let calls = Cell::new(0);
+    assert!(
+        catch_unwind(AssertUnwindSafe(|| {
+            let _ = DiskIndex::intersect_tails(
+                pair(&idx),
+                &|| {
+                    calls.set(calls.get() + 1);
+                    assert!(calls.get() < 4);
+                },
+                None,
+            );
+        }))
+        .is_err()
+    );
+    assert!(pool.lookup(key(1)).unwrap().is_none());
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+
+    assert_eq!(
+        DiskIndex::intersect_tails(pair(&idx), &|| {}, None).unwrap(),
+        Some(4096)
+    );
+    let b = idx.blocks[3];
+    let mut dirty = vec![0; b.length as usize];
+    file.read_exact_at(&mut dirty, b.offset).unwrap();
+    dirty[90] ^= 0x01;
+    file.write_all_at(&dirty, b.offset).unwrap();
+    idx.clear_cache().unwrap();
+    let run = |index: &DiskIndex| {
+        DiskIndex::intersect_tails(pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
+    };
+    let err = run(&idx);
+    assert!(err.to_string().contains("checksum"));
+    assert!(pool.lookup(key(1)).unwrap().is_none());
+    idx.blocks[3].checksum = block_codec::crc32c(&dirty);
+    assert_eq!(run(&idx).kind(), ErrorKind::InvalidData);
+    assert!(pool.lookup(key(1)).unwrap().is_none());
+}
+
+#[test]
+fn eviction_and_clear_respect_pinned_charges_and_racing_readers() {
+    let data: Vec<_> = (1..=48).flat_map(|k| rows(k, 1..1025)).collect();
+    let (idx, _) = index(&data, Some(IndexVersion::V5), Mode::Full, 1 << 15);
+    let pool = idx.packed.as_ref().unwrap();
+    let seed = idx
+        .project(idx.plan(key(1)).unwrap().unwrap(), &|| {})
+        .unwrap()
+        .unwrap();
+    std::thread::scope(|s| {
+        for start in [2, 13] {
+            let index = &idx;
+            s.spawn(move || {
+                for k in start..48 {
+                    let plans = [(index, key(k)), (index, key(k + 1))];
+                    assert_eq!(
+                        DiskIndex::intersect_tails(plans.into_iter(), &|| {}, None).unwrap(),
+                        Some(1024)
+                    );
+                }
+            });
+        }
+    });
+    assert!(Arc::ptr_eq(&pool.lookup(key(1)).unwrap().unwrap(), &seed));
+    idx.clear_cache().unwrap();
+    assert_eq!(
+        pool.available.load(Ordering::Relaxed),
+        pool.limit - seed._charge.bytes
+    );
+    drop(seed);
+    let plan = idx.plan(key(2)).unwrap().unwrap();
+    let pending = idx
+        .project(plan, &|| idx.clear_cache().unwrap())
+        .unwrap()
+        .unwrap();
+    assert!(pool.lookup(key(2)).unwrap().is_none());
+    drop(pending);
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}

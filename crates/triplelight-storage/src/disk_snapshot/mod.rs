@@ -834,10 +834,23 @@ impl Snapshot for DiskSnapshot {
     fn seek(&self, perm: Perm, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError> {
         super::derived_order::seek(self, perm, prefix, target)
     }
+    fn intersect_tails(
+        &self, lists: &[(Perm, [TermId; 2])], check: &dyn Fn(),
+        emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> io::Result<Option<u64>> {
+        if !self.index(Perm::Pso).has_packed_tails() { return Ok(None) }
+        DiskIndex::intersect_tails(lists.iter().map(|&(perm, [x, y])| {
+            if let Some(index) = self.kept(perm) { return (index, [x, y]) }
+            // A two-key tail on a derived order has the same sorted
+            // values as its first-two-columns-swapped twin.
+            let twin = super::derived_order::route(perm).0;
+            (self.index(twin), [y, x])
+        }), check, emit)
+    }
     /// A kept order resumes each search from the previous probe's block; a derived order answers as `count` / `seek`.
     fn probe(&self, perm: Perm) -> Box<dyn triplelight_core::storage::Probe + '_> {
         match self.kept(perm) {
-            Some(index) => Box::new(index.cursor()),
+            Some(index) => index.query_probe(),
             None => Box::new(Derived(self, perm)),
         }
     }
