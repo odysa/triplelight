@@ -553,6 +553,62 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         self.extend_merge(pat, &sorted)
     }
 
+    /// A unary restriction on the subject of a binary edge preserves PSO
+    /// order in either greedy join order. Align the two scans before making
+    /// rows, so only the matching triples consume the result budget.
+    fn filtered_edge(
+        &self, pats: &[[Slot; 3]], empty: &[TermId], trace: Option<&mut Trace>,
+    ) -> Option<(Vec<TermId>, &'static str)> {
+        let budget = self.budget?;
+        let [left, right] = pats else { return None };
+        let (edge, (v, (perm, prefix)), edge_at) = if let Some(key) = member_key(left) {
+            (right, key, 1)
+        } else {
+            (left, member_key(right)?, 0)
+        };
+        let [Slot::Var(s), Slot::Const(Some(p)), Slot::Var(o)] = *edge else { return None };
+        if s != v || s == o { return None }
+        let n = self.count(Perm::Pso, &[p]);
+        let m = self.count(perm, &prefix);
+        if n.min(m) < MERGE_MIN_ROWS as u64 || n.max(m) > n.min(m).saturating_mul(PROBE_ROWS) {
+            // Keep the ordinary probe strategy on small or asymmetric
+            // inputs. Both greedy estimates are already exact here.
+            let lead = if n == m { 0 } else if n < m { edge_at } else { 1 - edge_at };
+            let out = self.eval_order(pats, &[lead, 1 - lead], empty.to_vec(), &mut |_, _| {}, trace);
+            return Some((out, "greedy"));
+        }
+        let mut keys = self.snap.scan(perm, &prefix).flat_map(|batch| {
+            self.check();
+            let [_, _, ids] = batch.unwrap_or_else(|e| storage_failure(e)).cols;
+            ids
+        });
+        let mut out = Vec::new();
+        let mut row = empty.to_vec();
+        let Some(mut allowed) = keys.next() else { return Some((out, "filtered-edge")) };
+        'edges: for batch in self.snap.scan_from(Perm::Pso, &[p], allowed) {
+            self.check();
+            let [_, subjects, objects] = batch.unwrap_or_else(|e| storage_failure(e)).cols;
+            for (x, y) in subjects.into_iter().zip(objects) {
+                while allowed < x {
+                    let Some(next) = keys.next() else { break 'edges };
+                    allowed = next;
+                }
+                if allowed != x { continue }
+                if out.capacity() - out.len() < self.w {
+                    self.check_budget(out.len().saturating_add(self.w));
+                    let capacity = n.saturating_mul(self.w as u64).min(budget.available() / 8);
+                    let room = usize::try_from(capacity).unwrap_or(usize::MAX).saturating_sub(out.len());
+                    out.reserve_exact(out.len().max(self.w * CHECK_ROWS).min(room));
+                }
+                row[s] = x;
+                row[o] = y;
+                out.extend_from_slice(&row);
+            }
+        }
+        self.check_budget(out.len());
+        Some((out, "filtered-edge"))
+    }
+
     /// A fully bound unary pattern can only filter. Under a query budget,
     /// compact sorted rows in place instead of holding both input and output.
     /// Consume a key once for all its duplicates and keep their input order.

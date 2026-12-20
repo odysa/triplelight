@@ -324,6 +324,10 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                     out = bgp.eval_greedy(&remaining, &[], out, &mut post, None);
                 }
                 (out, if self.force_wide_tables { "wide-forced" } else { "wide-auto" })
+            } else if unbound_start && filters.is_empty() && self.stats.is_none() && selection.is_none()
+                && let Some(result) = bgp.filtered_edge(&pats, &flat, tr.as_mut())
+            {
+                result
             } else if self.wcoj
                 && unbound_start
                 && pats.len() >= 3
@@ -690,6 +694,7 @@ mod flat_select_tests {
     use triplelight_rdf::{Literal, NamedNode, TermRef};
 
     struct MemSnap {
+        fail: Option<Perm>,
         terms: Vec<Term>,
         ids: HashMap<Term, TermId>,
         by_perm: Vec<(Perm, Vec<[TermId; 3]>)>,
@@ -722,7 +727,7 @@ mod flat_select_tests {
                 rows.dedup();
                 (perm, rows)
             }).collect();
-            Self { terms, ids, by_perm }
+            Self { terms, ids, by_perm, fail: None }
         }
 
         fn matching(&self, perm: Perm, prefix: &[TermId]) -> Vec<[TermId; 3]> {
@@ -751,6 +756,7 @@ mod flat_select_tests {
 
     impl Snapshot for MemSnap {
         fn scan<'b>(&'b self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'b> {
+            if self.fail == Some(perm) { return Box::new(std::iter::once(Err(StorageError::other("scan failed")))) }
             let mut b = TripleBatch::default();
             for r in self.matching(perm, prefix) {
                 for (i, id) in r.into_iter().enumerate() { b.cols[i].push(id); }
@@ -818,6 +824,44 @@ mod flat_select_tests {
             assert_eq!(flat_sol.vars, vars, "vars mismatch for: {sparql}");
             assert_eq!(flat_sol.rows, rows.len(), "row count mismatch for: {sparql}");
             assert_eq!(flat_sol.ids, ids, "ids mismatch for: {sparql}");
+        }
+    }
+
+    #[test]
+    fn filtered_edge_observes_slices_and_propagates_scan_failures() {
+        let mut triples = Vec::new();
+        for i in 0..8192 {
+            let key = iri(&format!("urn:k{i}"));
+            triples.push((key.clone(), iri("urn:edge"), int(i)));
+            if i % 2 == 0 {
+                triples.push((key, iri("urn:member"), int(1)));
+            }
+        }
+        let mut snap = MemSnap::new(&triples);
+        let sql = "SELECT ?o ?s WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o } OFFSET 7 LIMIT 19";
+        let budget = crate::MemoryBudget::new(1 << 20);
+        let opts = Options { memory_budget: Some(&budget), ..Options::default() };
+        let (answer, trace) = plan_trace::capture(|| query_with(&snap, sql, &opts).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+        let QueryResult::Solutions { rows: expected, .. } = query(&snap, sql).unwrap() else { unreachable!() };
+        assert!(trace.iter().any(|t| t.contains("strategy=filtered-edge")), "{trace:?}");
+        assert_eq!(rows.len(), 19);
+        assert_eq!(rows, expected);
+
+        // Selecting the path source during the first scan keeps one row.
+        // Materializing the 4096-row join before that selection cannot fit.
+        let path_sql = "SELECT ?o ?s WHERE { ?s <urn:member> 1 . ?s <urn:edge> ?o . ?s <urn:edge>* <urn:k0> }";
+        let tight = crate::MemoryBudget::new(32768);
+        let limited = Options { memory_budget: Some(&tight), ..Options::default() };
+        let (answer, trace) = plan_trace::capture(|| query_with(&snap, path_sql, &limited).unwrap());
+        let QueryResult::Solutions { rows, .. } = answer else { unreachable!() };
+        assert!(trace.iter().any(|t| t.contains("path-membership")), "{trace:?}");
+        assert_eq!(rows, vec![vec![Some(int(0)), Some(iri("urn:k0"))]]);
+
+        for perm in [Perm::Pso, Perm::Pos] {
+            snap.fail = Some(perm);
+            let err = query_with(&snap, sql, &opts).err().unwrap();
+            assert_eq!(err.kind, crate::QueryErrorKind::Storage);
         }
     }
 

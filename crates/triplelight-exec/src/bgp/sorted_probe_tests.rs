@@ -916,6 +916,55 @@ fn over_budget_parallel_probe_stops_before_reading_the_entire_input() {
 }
 
 #[test]
+fn filtered_edge_keeps_subject_runs_and_admits_only_matching_rows() {
+    let mut triples = Vec::new();
+    let n = MERGE_MIN_ROWS as u64;
+    for i in 1..=n {
+        triples.push([i, 10, 2 * i]);
+        triples.push([i, 10, 2 * i + 1]);
+        triples.push([2 * i, 11, 12]);
+        triples.push([12, 13, 2 * i]);
+        triples.push([i + n, 14, 12]);
+    }
+    let snap = Triples::new(&triples);
+    let plan = Bgp { snap: &snap, w: 4, ranges: None, sorted_probe: true, interrupt: None, budget: None };
+    let empty = [UNBOUND; 4];
+    let v = Slot::Var;
+    let c = |x| Slot::Const(Some(TermId(x)));
+    let edge = [v(2), c(10), v(0)];
+    let guard = [v(2), c(11), c(12)];
+    let budget = crate::MemoryBudget::new(n * 32);
+    let bounded = Bgp { budget: Some(&budget), ..plan };
+    for member in [guard, [c(12), c(13), v(2)]] {
+        let patterns = [edge, member];
+        let expected = plan.eval_order(&patterns, &[0, 1], empty.to_vec(), &mut |_, _| {}, None);
+        assert_eq!(expected.len(), n as usize * 4);
+        assert_eq!(expected, plan.eval_order(&patterns, &[1, 0], empty.to_vec(), &mut |_, _| {}, None));
+        assert_eq!(expected, bounded.filtered_edge(&patterns, &empty, None).unwrap().0);
+        assert_eq!(expected, bounded.filtered_edge(&[member, edge], &empty, None).unwrap().0);
+    }
+    assert!(bounded.filtered_edge(&[edge, [v(2), c(14), c(12)]], &empty, None).unwrap().0.is_empty());
+    for other in [[v(0), c(10), v(2)], [v(2), c(10), v(2)], [v(2), v(1), v(0)]] {
+        assert!(bounded.filtered_edge(&[other, guard], &empty, None).is_none());
+    }
+    let reserve = budget.try_charge(1).unwrap();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        bounded.filtered_edge(&[edge, guard], &empty, None)
+    }));
+    let stop = result.unwrap_err().downcast::<crate::OverBudgetStop>().unwrap().0;
+    assert_eq!((stop.requested, stop.available), (n * 32, n * 32 - 1));
+    drop(reserve);
+    let stop = crate::Interrupt::new();
+    stop.cancel();
+    let cancelled = Bgp { interrupt: Some(&stop), ..bounded };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        cancelled.filtered_edge(&[edge, guard], &empty, None)
+    }));
+    assert!(result.unwrap_err().is::<crate::Interrupted>());
+    assert_eq!(budget.used(), 0);
+}
+
+#[test]
 fn sorted_membership_compacts_only_bound_keys_and_preserves_duplicate_order() {
     let mut edges = Vec::new();
     for key in (1..=MERGE_MIN_ROWS as u64).filter(|k| k % 3 == 1) {
