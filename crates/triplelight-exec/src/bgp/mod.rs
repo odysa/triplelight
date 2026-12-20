@@ -1,5 +1,6 @@
 //! Basic-graph-pattern evaluation over flat row buffers (`w` IDs per row, no per-row allocation), parallelized
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
+mod degree;
 mod flat;
 mod triangle;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
@@ -969,6 +970,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         {
             return Some(StarPlan::Short([a, b]));
         }
+        if self.budget.is_none()
+            && let Some(star) = degree::Star::build(self.snap, &counted, center, &|| self.check())
+        {
+            return Some(StarPlan::Degrees(star));
+        }
         let (counts, pats): (Vec<u64>, Vec<[Slot; 3]>) = counted.into_iter().unzip();
         let mut order = vec![center];
         for p in &pats { order.extend(vars_of(p).into_iter().filter(|&v| v != center)) }
@@ -1039,13 +1045,15 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     }
 
     /// Solutions of a star BGP (`pattern::star_center`), and how many distinct center values they have, without
-    /// enumerating the leaves. The candidates are the leapfrog intersection of the most selective pattern and every
+    /// enumerating the leaves. Dense subject stars align whole degree columns. Otherwise candidates are the
+    /// leapfrog intersection of the most selective pattern and every
     /// pattern with no leaf; each pattern with leaves is probed with one range count per candidate (zero drops it), and
     /// a candidate contributes the product of those counts. Split across rayon workers
     /// like `count_leapfrog`.
     pub fn count_star(&self, pats: &[[Slot; 3]], center: usize) -> (u64, u64) {
         let plan = match self.star_plan(pats, center) {
             Some(StarPlan::General(plan)) => plan,
+            Some(StarPlan::Degrees(star)) => return star.count(&|| self.check()),
             Some(StarPlan::Short(pair)) => {
                 let mut n = 0u64;
                 self.intersect_short(pair, |_| n += 1);
@@ -1095,6 +1103,9 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     pub(crate) fn project_star_center(&self, pats: &[[Slot; 3]], center: usize, distinct: bool) -> Vec<TermId> {
         let plan = match self.star_plan(pats, center) {
             Some(StarPlan::General(plan)) => plan,
+            Some(StarPlan::Degrees(star)) => {
+                return star.project(distinct, &|| self.check(), |out, c, n| self.append_center(out, c, n));
+            }
             Some(StarPlan::Short(pair)) => {
                 let mut ids = Vec::new();
                 self.intersect_short(pair, |id| ids.push(id));
@@ -1125,11 +1136,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
                 if distinct {
                     out.push(c);
                 } else {
-                    let mult = usize::try_from(product).unwrap_or_else(|_| {
-                        storage_failure(std::io::Error::new(std::io::ErrorKind::InvalidData, "star projection multiplicity overflow"))
-                    });
-                    self.check_budget(out.len().saturating_add(mult));
-                    out.resize(out.len() + mult, c);
+                    self.append_center(&mut out, c, product);
                 }
             }
             out
@@ -1147,6 +1154,19 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             self.check_budget(out.len());
             out
         }
+    }
+
+    /// Keep a high-fanout expansion interruptible, including a single surviving subject.
+    fn append_center(&self, out: &mut Vec<TermId>, center: TermId, n: u64) {
+        let end = usize::try_from(n).ok().and_then(|n| out.len().checked_add(n))
+            .filter(|&end| end <= isize::MAX as usize / size_of::<TermId>())
+            .unwrap_or_else(|| storage_failure(std::io::Error::new(std::io::ErrorKind::InvalidData, "star projection multiplicity overflow")));
+        self.check_budget(end);
+        while end - out.len() > PAR_STAR_CHUNK {
+            self.check();
+            out.resize(out.len() + PAR_STAR_CHUNK, center);
+        }
+        out.resize(end, center);
     }
 
     /// How many values every sorted center list `(perm, [constant, constant, _])` holds, the first being the smallest.
@@ -1364,6 +1384,7 @@ fn unary_key(pat: &[Slot; 3], center: usize) -> Option<UnaryKey> {
 
 enum StarPlan {
     Short([UnaryKey; 2]),
+    Degrees(degree::Star),
     General(StarJoin),
 }
 
