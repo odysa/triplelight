@@ -68,6 +68,53 @@ fn fixed_length_paths_keep_duplicates() {
 }
 
 #[test]
+fn alternatives_keep_duplicate_edges_when_a_suffix_selects_either_column() {
+    use std::fmt::Write;
+    use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, plan_trace, query_with};
+    let mut data = String::new();
+    for i in 0..384 {
+        writeln!(data, "<urn:s{i}> <urn:p> <urn:t{i}> .").unwrap();
+        writeln!(data, "<urn:t{i}> <urn:q> <urn:s{i}> .").unwrap();
+        writeln!(data, "<urn:t{i}> <urn:broad> <urn:goal> .").unwrap();
+    }
+    for i in [1, 11, 23] {
+        writeln!(data, "<urn:t{i}> <urn:tag> <urn:goal> .").unwrap();
+        writeln!(data, "<urn:s{i}> <urn:tag> <urn:goal> .").unwrap();
+    }
+    // Include a repeated object with a later subject to require an
+    // ordered merge from the object index, and a smaller arm to scan.
+    data.push_str("<urn:s99> <urn:p> <urn:t1> .\n<urn:s23> <urn:small> <urn:t1> .\n");
+    let graph = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let eval = |body: &str, bytes| {
+        let q = format!("PREFIX : <urn:> SELECT ?s ?t WHERE {{ {body} }}");
+        let budget = MemoryBudget::new(bytes);
+        let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+        let (result, trace) = plan_trace::capture(|| query_with(&graph, &q, &opts));
+        assert_eq!(budget.used(), 0);
+        result.map(|r| {
+            let QueryResult::Solutions { rows, .. } = r else { panic!("SELECT") };
+            (rows, trace.iter().any(|s| s.contains("strategy=path-choice-join ")))
+        })
+    };
+    let choice = "?s (:p|^:q|:absent|:p|:small) ?t";
+    let union = "{ ?s :p ?t } UNION { ?t :q ?s } UNION { ?s :p ?t } UNION { ?s :small ?t }";
+    let raw = eval(choice, 52000).unwrap().0;
+    assert_eq!(raw.len(), 1155);
+    assert_eq!(raw, eval(union, 1 << 20).unwrap().0);
+    assert_eq!(eval(&format!("{choice} . ?t :broad+ :goal"), 4096).unwrap_err().kind,
+               QueryErrorKind::ResourceLimit);
+    for tail in ["?t :tag+ :goal", "?t :tag :goal", "?s :tag* :goal", ":goal (^:tag)+ ?s", "?s :missing* :absent"] {
+        let (rows, used) = eval(&format!("{choice} . {tail}"), 4096).unwrap();
+        assert!(used, "{tail}");
+        let expected = eval(&format!("{{ {union} }} {tail}"), 1 << 20).unwrap().0;
+        assert_eq!(rows, expected, "{tail}");
+        let (rev, used) = eval(&format!("?t ^(:p|^:q|:absent|:p|:small) ?s . {tail}"), 4096).unwrap();
+        assert!(used, "{tail}");
+        assert_eq!(rev, expected, "{tail}");
+    }
+}
+
+#[test]
 fn inverse_and_negated_sets() {
     assert_eq!(rows("SELECT ?x WHERE { :a ^:p ?x }"), v(&["<c>"]));
     assert_eq!(rows("SELECT ?x WHERE { :y ^:s/^:r ?x }"), v(&["<a>", "<a>"]));
