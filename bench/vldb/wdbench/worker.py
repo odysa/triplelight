@@ -86,6 +86,31 @@ def embedded(proc, query, cap, mode="ids"):
     return result, body
 
 
+def worker_env(args):
+    """No experiment options or trace destinations leak from the parent."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_CRJ"))}
+    if not getattr(args, "crj", None):
+        return env
+    env["TL_CRJ"] = args.crj
+    if getattr(args, "dispatch_path", None):
+        env["TL_CRJ_LOG"] = str(args.dispatch_path)
+    if getattr(args, "trace_path", None):
+        env["TL_CRJ_TRACE"] = str(args.trace_path)
+    if getattr(args, "factor", None):
+        env["TL_CRJ_FACTOR"] = args.factor
+        if getattr(args, "factor_path", None):
+            env["TL_CRJ_FACTOR_LOG"] = str(args.factor_path)
+        if "TL_CRJ_TRACE" in env and getattr(args, "trace_factor_path", None):
+            env["TL_CRJ_TRACE_FACTORS"] = str(args.trace_factor_path)
+        if getattr(args, "strip", None) is not None:
+            if type(args.strip) is not int or args.strip < 2:
+                raise ValueError("a strip needs at least two cursor slots")
+            env["TL_CRJ_STRIP"] = str(args.strip)
+            if getattr(args, "strip_retire", False):
+                env["TL_CRJ_STRIP_RETIRE"] = "1"
+    return env
+
+
 class Worker:
     def __init__(self, mode, binary, args, scratch):
         self.mode = mode
@@ -104,15 +129,7 @@ class Worker:
 
     def start(self):
         args = self.args
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_CRJ"))}
-        if getattr(args, "crj", None):
-            env["TL_CRJ"] = args.crj
-            if getattr(args, "factor", None):
-                env["TL_CRJ_FACTOR"] = args.factor
-                if getattr(args, "factor_path", None):
-                    env["TL_CRJ_FACTOR_LOG"] = str(args.factor_path)
-            if getattr(args, "dispatch_path", None):
-                env["TL_CRJ_LOG"] = str(args.dispatch_path)
+        env = worker_env(args)
         env.update(TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_SCRATCH_DIR=self.scratch)
         if self.mode == "http":
             with socket.socket() as sock:
