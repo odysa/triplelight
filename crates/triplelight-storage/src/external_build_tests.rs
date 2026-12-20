@@ -200,6 +200,10 @@ fn failure_after_each_early_deletion_publishes_no_manifest() {
         assert!(result.is_err(), "phase {phase} should fail");
         assert!(!out.join("MANIFEST").exists(), "phase {phase} must not publish a manifest");
         assert!(DiskSnapshot::open(&out).is_err(), "phase {phase} must not open as a snapshot");
+        for entry in fs::read_dir(&out).unwrap() {
+            let name = entry.unwrap().file_name();
+            assert!(!name.to_string_lossy().starts_with('.'), "left behind {name:?}");
+        }
         let out = dir.join("parallel");
         fail_at_on_this_thread(phase);
         let result = from_nt_parallel_with(&out, Some(&input), 4, Dedup::Map(4096));
@@ -208,8 +212,7 @@ fn failure_after_each_early_deletion_publishes_no_manifest() {
         assert!(!out.join("MANIFEST").exists());
         for entry in fs::read_dir(&out).unwrap() {
             let name = entry.unwrap().file_name();
-            let name = name.to_string_lossy();
-            assert!(!name.starts_with(".rows-") && !name.starts_with(".rdf-"), "left behind {name}");
+            assert!(!name.to_string_lossy().starts_with('.'), "left behind {name:?}");
         }
         fs::remove_dir_all(dir).unwrap();
     }

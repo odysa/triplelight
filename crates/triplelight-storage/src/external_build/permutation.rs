@@ -100,7 +100,8 @@ where
 {
     const { assert!(W == 8 * N || W == 4 * N) };
     let width = W / N;
-    let mut sorter = FixedSort::<W>::new(dir, balanced_budget::<W>(count, run_budget))?;
+    let scratch = raw.parent().ok_or_else(|| bad("missing permutation scratch directory"))?;
+    let mut sorter = FixedSort::<W>::new(scratch, balanced_budget::<W>(count, run_budget))?;
     let mut input = BufReader::with_capacity(256 * 1024, File::open(raw)?);
     let mut row = [0u8; W];
     let mut key = [0u8; W];

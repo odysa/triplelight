@@ -157,8 +157,9 @@ impl Builder {
         self.terms.finish_shard(workers)?;
         Ok(ParsedShard { terms: self.terms, triples: self.triples, rows })
     }
-    /// The final sorter owns row scratch across worker failures and dictionary errors.
-    fn row_scratch(&self) -> &Path { self.terms.scratch_dir() }
+    /// Nest all temporary files under the final sorter. If a worker cannot
+    /// clean up under descriptor pressure, its parent retries after all joins.
+    fn scratch_dir(&self) -> &Path { self.terms.scratch_dir() }
     /// Fold each finished worker's runs and row metadata into one dictionary merge.
     fn combine(&mut self, results: Vec<io::Result<ParsedShard>>, dedup: bool, workers: usize) -> io::Result<()> {
         self.dedup_rows = dedup.then(|| Vec::with_capacity(results.len()));
@@ -253,13 +254,14 @@ impl Builder {
         Ok(())
     }
     fn finish(mut self, dir: &Path) -> io::Result<()> {
+        let scratch = self.scratch_dir().to_path_buf();
         // The last merge is not written out: records stream straight from the runs into the dictionary pass.
         let mut stream = self.terms.finish_stream()?;
         let direct_budget = MEMORY.min(budget_mb().saturating_mul(1_048_576));
         let mut direct = self.dedup_rows.as_deref().and_then(|shards| DirectMap::new(shards, direct_budget));
         // FixedSort allocates its first run only when the direct table does not fit.
         let mapping_budget = if self.dedup_rows.is_some() { direct_budget } else { MEMORY };
-        let mut mapping = FixedSort::<17>::new(dir, mapping_budget)?;
+        let mut mapping = FixedSort::<17>::new(&scratch, mapping_budget)?;
         mapping.sort_parallel();
         let mut dict = BufWriter::with_capacity(
             256 * 1024,
@@ -316,8 +318,8 @@ impl Builder {
         checkpoint(1)?;
         let mut assignments = mapping.finish_stream()?;
         let layout = permutation::TripleLayout::for_terms(unique);
-        let raw = dir.join(".triples.raw");
-        let quad_raw = dir.join(".quads.raw");
+        let raw = scratch.join(".triples.raw");
+        let quad_raw = scratch.join(".quads.raw");
         let mut triples = BufWriter::with_capacity(
             1 << 20,
             OpenOptions::new().write(true).create_new(true).open(&raw)?,
@@ -577,17 +579,17 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     boundaries.push(size);
     fs::create_dir(dir)?;
     let mut combined = Builder::new(dir)?;
-    let row_scratch = combined.row_scratch();
+    let scratch = combined.scratch_dir();
     let results = std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for (shard, limits) in boundaries.windows(2).enumerate() {
             let (start, end) = (limits[0], limits[1]);
             handles.push(scope.spawn(move || {
-                let mut b = Builder::with_budget(dir, worker_budget)?;
+                let mut b = Builder::with_budget(scratch, worker_budget)?;
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
                 let input = BufReader::with_capacity(256 * 1024, file.take(end - start));
                 if let Some(map_bytes) = dedup {
-                    let shard_rows = intern::parse(row_scratch, shard, &mut b, input, map_bytes, end - start)?;
+                    let shard_rows = intern::parse(scratch, shard, &mut b, input, map_bytes, end - start)?;
                     return b.finish_shard(shards, Some(shard_rows));
                 }
                 for t in triplelight_core::ntriples::read_ntriples(input) {
@@ -1022,7 +1024,8 @@ mod tests {
         fs::write(root.join("spo"), b"collision").unwrap();
         assert!(builder.finish(&root).is_err());
         assert!(!root.join("MANIFEST").exists());
-        assert!(!fs::read_dir(&root).unwrap().any(|entry| entry.unwrap().file_name().to_string_lossy().starts_with(".rdf-sort-")));
+        assert_eq!(fs::read(root.join("spo")).unwrap(), b"collision");
+        assert!(!fs::read_dir(&root).unwrap().any(|entry| entry.unwrap().file_name().to_string_lossy().starts_with('.')));
         fs::remove_dir_all(root).unwrap();
     }
 }
