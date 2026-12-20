@@ -1,8 +1,10 @@
 //! Embedded Oxigraph comparator for bench/vldb/modes.py's owned SELECT mode.
+#[path = "../../passes.rs"]
+mod passes;
+
 use oxigraph::sparql::results::{QueryResultsFormat, QueryResultsSerializer};
 use oxigraph::sparql::{QueryResults, QuerySolution, SparqlEvaluator, Variable};
 use oxigraph::store::Store;
-use std::collections::HashSet;
 use std::error::Error;
 use std::fs::{self, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -67,36 +69,33 @@ impl Answer {
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().collect();
     let [_, store, mode, runs, output, files @ ..] = args.as_slice() else {
-        return Err("usage: oxigraph-embedded-bench STORE owned RUNS OUTPUT QUERY.rq ...".into());
+        return Err(
+            "usage: oxigraph-embedded-bench STORE owned RUNS|passes OUTPUT QUERY.rq ...".into(),
+        );
     };
-    let runs = runs.parse::<usize>()?;
-    if mode != "owned" || runs == 0 || files.is_empty() {
-        return Err("need owned mode, positive sample count and at least one SELECT".into());
+    if mode != "owned" {
+        return Err("need owned mode".into());
     }
-    let samples = runs.checked_add(2).ok_or("too many samples")?;
+    let mut schedule = passes::Passes::new(files, runs)?;
     let started = Instant::now();
     let store = Store::open_read_only(store)?;
     eprintln!("Oxigraph read-only open in {:?}", started.elapsed());
     let output = Path::new(output);
     fs::create_dir(output)?;
 
-    for (index, file) in files.iter().enumerate() {
-        let text = fs::read_to_string(file)?;
-        let mut seen = HashSet::new();
-        for sample in 0..samples {
-            let start = Instant::now();
-            let answer = Answer::query(&store, &text)?;
-            let count = answer.rows.len();
-            let ns = start.elapsed().as_nanos();
-
-            if seen.insert(answer.fingerprint()) {
-                answer.export(&output.join(format!("{index}-{sample}.json")))?;
-            }
-            let before_drop = Instant::now();
-            drop(answer);
-            let drop_ns = before_drop.elapsed().as_nanos();
-            println!("{index} {sample} {count} {ns} {drop_ns}");
+    for (index, sample) in schedule.turns() {
+        let text = &schedule.requests[index];
+        let start = Instant::now();
+        let answer = Answer::query(&store, text)?;
+        let count = answer.rows.len();
+        let ns = start.elapsed().as_nanos();
+        if schedule.export(index, || answer.fingerprint()) {
+            answer.export(&output.join(format!("{index}-{sample}.json")))?;
         }
+        let before_drop = Instant::now();
+        drop(answer);
+        let drop_ns = before_drop.elapsed().as_nanos();
+        println!("{index} {sample} {count} {ns} {drop_ns}");
     }
     Ok(())
 }
