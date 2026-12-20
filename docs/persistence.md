@@ -2,8 +2,8 @@
 
 This page describes how TripleLight stores data on disk: the commands, the store directory and its write-ahead log,
 the immutable base formats, how bases are built, opened and verified, and the block cache. The code is in
-`crates/triplelight-storage` (`store.rs`, `disk_snapshot/`, `disk_index.rs`, `lazy_dictionary.rs`,
-`external_build.rs`).
+`crates/triplelight-storage` (`store.rs`, `disk_snapshot/`, `disk_index.rs`, `lazy_dictionary/mod.rs`,
+`external_build/mod.rs`).
 
 ## Commands
 
@@ -152,19 +152,30 @@ failure is returned as a storage error. Keep base files immutable while open: a 
 served even if the file changes underneath it. The checksums detect accidental corruption; they do not authenticate
 files.
 
-`triplelight verify` (`DiskSnapshot::verify`) is exhaustive and is not done at open. It re-reads every block of every
-kept order; checks that every order holds the same triples and that every ID resolves in the dictionary; checks the
-dictionary's ordering (one pass for the unified file); and for named graphs checks every quad order and the catalog's
-counts. At BSBM-100M it takes 8 min 41 s (#55). It then prints each file in the base with its size in bytes.
+`triplelight verify` (`DiskSnapshot::verify`) rereads every kept order, including
+the RDF 1.2 parts table where present. It checks equality across orders, ID
+resolution, dictionary ordering, named-graph quad orders and catalog counts.
+It then prints the base file sizes. This exhaustive pass runs on demand.
+
+When the SPO cache can hold all its decoded blocks and a directory of subject
+runs, verification pins the blocks and indexes each subject's range by two
+adjacent offsets. An exact binary search compares predicate and object within
+that range. Only one pass may pin a given index at a time. Wide ID ranges,
+overlapping passes and insufficient space retain the ordinary membership
+probe. Validation still rereads the on-disk bytes.
 
 ## Block cache
 
-Decoded blocks are cached in memory. The cache target is one quarter of physical memory (macOS `hw.memsize`, Linux
-`MemTotal`), or 256 MiB if that cannot be read; `--cache-mb=N` overrides it on the command line. The target is per
-base, not per process, and is divided into shares: the dictionary gets three, and each order file the base keeps gets
-one. A six-order base has 9 shares (15 with the six quad orders); a four-order base has 7 (11 with four quad orders),
-so each of its indexes gets a larger part of the same target. Memory is
-allocated as blocks are cached. At least one block per cache shard, allocator overhead and metadata fall outside the
-target.
+The decoded block cache targets one quarter of physical memory (macOS
+`hw.memsize`, Linux `MemTotal`) or 256 MiB if unknown. Commands that support
+`--cache-mb=N` can override it. The standalone `verify` command uses the
+default. Each open base has its own target. The dictionary receives three
+shares, each retained triple or quad order receives one, and RDFSNAP7 adds
+one share for the parts table. Without that table a four-order base has seven
+shares (eleven with four quad orders) and a six-order base has nine (fifteen
+with six quad orders). The PSO share also funds predicate projections.
+
+Blocks are allocated on demand. A minimum of one block per shard, allocator
+overhead and metadata fall outside the target.
 
 A fresh process starts with an empty block cache, but the operating system's page cache may still hold the files.
