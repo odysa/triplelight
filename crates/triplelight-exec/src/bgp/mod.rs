@@ -1,6 +1,7 @@
 //! Basic-graph-pattern evaluation over flat row buffers (`w` IDs per row, no per-row allocation), parallelized
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 pub(super) mod scan;
+pub(super) mod sorted_runs;
 mod anchor;
 mod degree;
 mod expansion;
