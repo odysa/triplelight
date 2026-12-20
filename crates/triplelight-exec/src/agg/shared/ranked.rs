@@ -150,46 +150,14 @@ impl<'a> Ranking<'a> {
                 })
                 .collect();
         }
-        // A failed HAVING test is a property of the pair too. Cache it
-        // separately from an eligible group whose score is unbound.
-        // Reserve a small square of the 4096 entries for exact direct
-        // addressing. Sparse or large counts still use full-width keys.
-        const SIDE: usize = 16;
-        let mut small = [[None; SIDE]; SIDE];
-        let mut memo: FastMap<(u64, u64), Option<usize>> = FastMap::default();
-        let mut scores = Vec::new();
-        // Dense groups have a tight upper bound. Limit speculative space
-        // for sparse or almost-disjoint inputs to two MiB on 64-bit hosts.
-        let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 17));
-        for (i, (key, l, r)) in pairs.enumerate() {
-            if i.is_multiple_of(4096) {
-                check();
-            }
-            if per_group && !accepts(key, l, r) {
-                continue;
-            }
-            let mut evaluate = || {
-                (per_group || accepts(key, l, r)).then(|| {
-                    let next = scores.len();
-                    scores.push((l, r, score(self.expression, l, r)));
-                    next
-                })
-            };
-            let code = if (l | r) < SIDE as u64 {
-                *small[l as usize][r as usize].get_or_insert_with(evaluate)
-            } else if let Some(&slot) = memo.get(&(l, r)) {
-                slot
-            } else {
-                let slot = evaluate();
-                if memo.len() < 4096 - SIDE * SIDE {
-                    memo.insert((l, r), slot);
-                }
-                slot
-            };
-            if let Some(code) = code {
-                groups.push((key, code));
-            }
-        }
+        // Dispatch once, keeping the per-group test out of the hot
+        // loop for count-only HAVING (and the no-filter case).
+        let score = |l, r| score(self.expression, l, r);
+        let Scored { groups, scores } = if per_group {
+            score_groups::<true>(pairs, score, &mut check, accepts)
+        } else {
+            score_groups::<false>(pairs, score, &mut check, accepts)
+        };
         let decode = |id| (id != UNBOUND).then(|| resolve(id));
         let id = |i: usize, k: usize| {
             if k == 0 {
@@ -234,4 +202,58 @@ impl<'a> Ranking<'a> {
             })
             .collect()
     }
+}
+
+struct Scored {
+    groups: Vec<(TermId, usize)>,
+    scores: Vec<(u64, u64, TermId)>,
+}
+
+fn score_groups<const BY_KEY: bool>(
+    pairs: impl Iterator<Item = (TermId, u64, u64)>,
+    mut score: impl FnMut(u64, u64) -> TermId,
+    mut check: impl FnMut(),
+    mut accepts: impl FnMut(TermId, u64, u64) -> bool,
+) -> Scored {
+    // Only count-only tests may cache a rejection for the pair.
+    // An unbound score on an accepted group stays eligible.
+    // Reserve a small square of the 4096 entries for exact direct
+    // addressing. Sparse or large counts still use full-width keys.
+    const SIDE: usize = 16;
+    let mut small = [[None; SIDE]; SIDE];
+    let mut memo: FastMap<(u64, u64), Option<usize>> = FastMap::default();
+    let mut scores = Vec::new();
+    // Dense groups have a tight upper bound. Limit speculative space
+    // for sparse or almost-disjoint inputs to two MiB on 64-bit hosts.
+    let mut groups = Vec::with_capacity(pairs.size_hint().1.unwrap_or(0).min(1 << 17));
+    for (i, (key, l, r)) in pairs.enumerate() {
+        if i.is_multiple_of(4096) {
+            check();
+        }
+        if BY_KEY && !accepts(key, l, r) {
+            continue;
+        }
+        let mut evaluate = || {
+            (BY_KEY || accepts(key, l, r)).then(|| {
+                let next = scores.len();
+                scores.push((l, r, score(l, r)));
+                next
+            })
+        };
+        let code = if (l | r) < SIDE as u64 {
+            *small[l as usize][r as usize].get_or_insert_with(evaluate)
+        } else if let Some(&slot) = memo.get(&(l, r)) {
+            slot
+        } else {
+            let slot = evaluate();
+            if memo.len() < 4096 - SIDE * SIDE {
+                memo.insert((l, r), slot);
+            }
+            slot
+        };
+        if let Some(code) = code {
+            groups.push((key, code));
+        }
+    }
+    Scored { groups, scores }
 }
