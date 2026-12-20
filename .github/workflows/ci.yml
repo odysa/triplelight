@@ -72,6 +72,10 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_corpus*.py'
           python3 -B bench/vldb/crj/corpus.py bench/results/crj-corpus --verify bench/results/crj-corpus/summary.json
           python3 -B bench/vldb/crj/corpus_cohort.py bench/results/crj-corpus --verify bench/results/crj-corpus/cohorts/summary.json
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-bridges > "$RUNNER_TEMP/crj-bridges.json"
+          cmp bench/results/crj-bridges/summary.json "$RUNNER_TEMP/crj-bridges.json"
+          python3 -B bench/vldb/crj/bridge_effects.py bench/results/crj-bridges > "$RUNNER_TEMP/bridge-effects.json"
+          cmp bench/results/crj-bridges/effects.json "$RUNNER_TEMP/bridge-effects.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

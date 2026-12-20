@@ -44,19 +44,21 @@ class CheckTrials(unittest.TestCase):
     def test_independent_variants(self):
         for arm in ("retire", "hub", "two"):
             self.assertEqual(controls(arm + "+@13"), dict(crj="paired", factor=arm, strip=13,
-                                                         strip_retire=True, diagonal=None, support=None, closed=None))
+                                                         strip_retire=True, diagonal=None, support=None, closed=None, bridge=None))
             self.assertFalse(controls(arm + "@2")["strip_retire"])
         for arm in ("matching@8", "retire@1", "two@02", "hub+@0", "diagonal-all", "paired@2"):
             with self.assertRaises(ValueError):
                 controls(arm)
         self.assertEqual(controls("auto"), dict(crj="auto", factor=None, strip=None,
-                                               strip_retire=False, diagonal=None, support=None, closed=None))
+                                               strip_retire=False, diagonal=None, support=None, closed=None, bridge=None))
         self.assertEqual(controls("integrated"), dict(controls("auto"), support="bits", closed="components"))
         self.assertIsNone(controls("meeting")["support"])
         self.assertIsNone(controls("disabled")["closed"])
+        self.assertEqual(controls("extended"), dict(controls("integrated"), bridge="bits"))
+        self.assertEqual(controls("bridge-scalar")["bridge"],"scalar")
         self.assertEqual(controls("support-bits")["support"], "bits")
         self.assertEqual(controls("closed-vertices")["crj"], "meeting")
-        for arm in ("support-unknown", "closed-invalid", "support-"):
+        for arm in ("support-unknown", "closed-invalid", "support-", "bridge-off"):
             with self.assertRaises(ValueError):
                 controls(arm)
         self.assertEqual(controls("diagonal-walk")["crj"], "meeting")
@@ -66,7 +68,7 @@ class CheckTrials(unittest.TestCase):
 
     def test_legacy_controls_only_as_a_complete_inactive_extension(self):
         settings = {"main": controls("main")}
-        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support")}}
+        legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support", "bridge")}}
         check_settings(settings, legacy)
         with self.assertRaises(ValueError):
             check_settings({"integrated": controls("integrated")}, legacy)

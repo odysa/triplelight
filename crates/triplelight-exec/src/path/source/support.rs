@@ -2,155 +2,34 @@
 //! supported key, expand its incident edge once and replay the matching
 //! seed bits. A pair's internal path witnesses never multiply its result.
 //! Distinct intermediate bindings still own separate solution occurrences.
+mod frontier;
+
 use super::factors::axis;
 use crate::{
-    Ctx, Row,
-    id_hash::IdMap,
+    Ctx, Row, UNBOUND,
     model::{Perm, TermId},
     path::{Endpoint, Walk},
     pattern::Slot,
+    plan_trace,
     sparql::{GraphPattern, TermPattern, TriplePattern},
     storage::Snapshot,
-    storage_failure,
+    triple_term_free,
 };
-use std::{collections::VecDeque, sync::OnceLock};
+use std::sync::OnceLock;
 
-fn width() -> Option<usize> {
-    static MODE: OnceLock<Option<usize>> = OnceLock::new();
-    *MODE.get_or_init(|| match std::env::var("TL_CRJ_SUPPORT").as_deref() {
+fn batch_size(bridge: bool) -> Option<usize> {
+    static SUP: OnceLock<Option<usize>> = OnceLock::new();
+    static BRIDGE: OnceLock<Option<usize>> = OnceLock::new();
+    let (mode, name) = if bridge {
+        (&BRIDGE, "TL_CRJ_BRIDGE")
+    } else {
+        (&SUP, "TL_CRJ_SUPPORT")
+    };
+    *mode.get_or_init(|| match std::env::var(name).as_deref() {
         Ok("scalar") => Some(1),
         Ok("bits") => Some(64),
         _ => None,
     })
-}
-
-#[derive(Default)]
-struct Mark {
-    // For plus the initial bit has permission to expand, but is only
-    // an answer after an edge brings it back to its starting vertex.
-    reached: u64,
-    sent: u64,
-    pending: u64,
-}
-
-#[derive(Default)]
-struct Supports {
-    marks: IdMap<Mark>,
-    todo: VecDeque<TermId>,
-    limit: usize,
-    remaining: usize,
-    events: usize,
-    lists: usize,
-    probes: usize,
-    outputs: usize,
-}
-
-impl Supports {
-    fn add(&mut self, key: TermId, bits: u64, hit: bool) -> Option<()> {
-        if self.marks.len() == self.limit && !self.marks.contains_key(&key) {
-            return None;
-        }
-        let mark = self.marks.entry(key).or_default();
-        if hit {
-            mark.reached |= bits;
-        }
-        let delta = bits & !mark.sent;
-        if delta != 0 {
-            if mark.pending == 0 {
-                self.todo.push_back(key);
-            }
-            mark.pending |= delta;
-        }
-        Some(())
-    }
-
-    fn propagate<S: Snapshot + ?Sized>(
-        &mut self,
-        graph: &S,
-        seeds: &[TermId],
-        walk: &Walk,
-        check: impl Fn(),
-    ) -> Option<()> {
-        self.marks.clear();
-        for (i, &seed) in seeds.iter().enumerate() {
-            self.add(seed, 1 << i, walk.zero)?;
-        }
-        let perm = if walk.reverse { Perm::Pos } else { Perm::Pso };
-        while let Some(next) = self.todo.pop_front() {
-            check();
-            let mark = self.marks.get_mut(&next)?;
-            let delta = std::mem::take(&mut mark.pending);
-            mark.sent |= delta;
-            let Some(p) = walk.predicate else { continue };
-            self.lists += 1;
-            self.remaining = self.remaining.checked_sub(1)?;
-            for batch in graph.scan(perm, &[p, next]) {
-                check();
-                let batch = batch.unwrap_or_else(|e| storage_failure(e));
-                self.remaining = self.remaining.checked_sub(batch.len())?;
-                self.events += batch.len();
-                for &node in &batch.cols[2] {
-                    self.add(node, delta, true)?;
-                }
-            }
-        }
-        Some(())
-    }
-
-    /// Deliver one occurrence per (seed, reached vertex, incident leaf).
-    /// A support mask has to be complete before its leaf list is opened.
-    /// Batch-local marks and queue storage are reused on the next call.
-    fn extend<S: Snapshot + ?Sized>(
-        &mut self,
-        graph: &S,
-        walk: &Walk,
-        seeds: &[TermId],
-        (order, predicate): (Perm, TermId),
-        check: impl Fn(),
-        mut emit: impl FnMut(TermId, TermId, TermId),
-    ) -> Option<()> {
-        self.propagate(graph, seeds, walk, &check)?;
-        let mut edge = graph.probe(order);
-        for (&mid, mark) in &self.marks {
-            if mark.reached == 0 {
-                continue;
-            }
-            check();
-            self.probes += 1;
-            edge.visit(&[predicate, mid], &mut |value| {
-                let mut bits = mark.reached;
-                while bits != 0 {
-                    if self.outputs.is_multiple_of(4096) {
-                        check()
-                    }
-                    let seed = seeds[bits.trailing_zeros() as usize];
-                    bits &= bits - 1;
-                    emit(seed, mid, value);
-                    self.outputs += 1;
-                }
-            })
-            .unwrap_or_else(|e| storage_failure(e));
-        }
-        Some(())
-    }
-
-    fn report(&self, width: usize, seeds: usize, complete: bool) {
-        use std::io::Write;
-        let Some(file) = std::env::var_os("TL_CRJ_SUPPORT_LOG") else {
-            return;
-        };
-        if let Ok(mut out) = std::fs::OpenOptions::new()
-            .append(true)
-            .create(true)
-            .open(file)
-        {
-            let line = format!(
-                r#"{{"v":1,"width":{width},"seeds":{seeds},"edges":{},"lists":{},"probes":{},"output":{},"complete":{complete}}}"#,
-                self.events, self.lists, self.probes, self.outputs
-            );
-            let _ = writeln!(out, "{line}");
-        }
-    }
 }
 
 struct Arm {
@@ -192,7 +71,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         last: &GraphPattern,
         input: &Row,
     ) -> Option<Vec<Row>> {
-        let width = width()?;
+        let width = batch_size(false)?;
         if !(2..=3).contains(&patterns.len()) {
             return None;
         }
@@ -257,31 +136,22 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         // capacity rounding and overlap during a hash table resize.
         let limit = (available / (8 * 192)).min(1 << 17) as usize;
         let _space = self.reserve(limit as u64 * 192);
-        let mut state = Supports {
-            limit,
-            remaining: 1 << 24,
-            ..Supports::default()
-        };
         let mut out = self.list(self.row_bytes());
         let mut row = input.clone();
-        let complete = on_data!(self, |g| seeds.chunks(width).try_for_each(|chunk| {
-            state.extend(
-                g,
-                &walk,
-                chunk,
-                (arm.order, arm.edge),
-                || self.check(),
-                |target, middle, leaf| {
-                    row[seed] = target;
-                    row[arm.key] = middle;
-                    row[arm.leaf] = leaf;
-                    out.push_with(|| row.clone());
-                },
-            )
-        }));
-        state.report(width, seeds.len(), complete.is_some());
-        complete?;
-        drop(state);
+        on_data!(self, |g| frontier::incident(
+            g,
+            (limit, width),
+            &seeds,
+            &walk,
+            (arm.order, arm.edge),
+            || self.check(),
+            |target, middle, leaf| {
+                row[seed] = target;
+                row[arm.key] = middle;
+                row[arm.leaf] = leaf;
+                out.push_with(|| row.clone());
+            },
+        ))?;
         drop(_space);
         // Release the staged output charge before the ordinary BGP joins
         // take ownership and account for the input rows themselves.
@@ -300,93 +170,160 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         Some(rows)
     }
 }
+struct Chain {
+    seed: usize,
+    first: (TermId, Walk),
+    middle: Walk,
+    near: Arm,
+    far: Arm,
+    last: (TermId, Walk),
+}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::bgp::sorted_probe_tests::Triples;
-
-    fn state(limit: usize) -> Supports {
-        Supports {
-            limit,
-            remaining: 1 << 16,
-            ..Supports::default()
-        }
-    }
-
-    fn walk(reverse: bool, zero: bool) -> Walk {
-        Walk {
-            predicate: Some(TermId(8)),
-            reverse,
-            zero,
-            once: false,
-        }
-    }
-
-    #[test]
-    fn batched_support_preserves_all_reachability_bits_and_never_adds_work() {
-        let seeds = [TermId(1), TermId(2), TermId(3)];
-        for mask in 0..512 {
-            let mut edges = Vec::new();
-            let mut closure = [0u8; 3];
-            for (i, row) in closure.iter_mut().enumerate() {
-                for j in 0..3 {
-                    if mask & (1 << (3 * i + j)) != 0 {
-                        edges.push([i as u64 + 1, 8, j as u64 + 1]);
-                        *row |= 1 << j;
-                    }
-                }
+impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    fn connect_legs(
+        &self,
+        [anchor, link, guard]: [&GraphPattern; 3],
+        edges: &[[Slot; 3]; 2],
+    ) -> Option<Chain> {
+        let GraphPattern::Path {
+            subject,
+            path,
+            object,
+        } = link
+        else {
+            return None;
+        };
+        let column = |t: &TermPattern| {
+            if !matches!(t, TermPattern::Variable(_) | TermPattern::BlankNode(_)) {
+                return None;
             }
-            for k in 0..3 {
-                let reach = closure[k];
-                for row in &mut closure {
-                    if *row & (1 << k) != 0 {
-                        *row |= reach;
-                    }
-                }
+            let Endpoint::Column(i) = self.endpoint(t)? else {
+                return None;
+            };
+            Some(i)
+        };
+        let (left, right) = (column(subject)?, column(object)?);
+        if left == right {
+            return None;
+        }
+        let (seed, key, first) = if let Some(first) = self.suffix(anchor, left) {
+            (left, right, first)
+        } else {
+            (right, left, self.suffix(anchor, right)?)
+        };
+        let middle = Walk::from_path(&self.resolve_path(path), seed == right)?;
+        if first.1.once || middle.once {
+            return None;
+        }
+        for i in 0..2 {
+            let Some(near) = Arm::resolve(&edges[i], key, seed) else {
+                continue;
+            };
+            let Some(far) = Arm::resolve(&edges[1 - i], near.leaf, seed) else {
+                continue;
+            };
+            if far.leaf == key {
+                continue;
             }
-            let g = Triples::new(&edges);
-            for reverse in [false, true] {
-                for zero in [false, true] {
-                    let w = walk(reverse, zero);
-                    let mut group = state(3);
-                    group.propagate(&g, &seeds, &w, || {}).unwrap();
-                    let mut scalar = state(3);
-                    for (i, seed) in seeds.iter().enumerate() {
-                        scalar
-                            .propagate(&g, std::slice::from_ref(seed), &w, || {})
-                            .unwrap();
-                        for (j, key) in seeds.iter().enumerate() {
-                            let (a, b) = if reverse { (j, i) } else { (i, j) };
-                            let expected = zero && a == b || closure[a] & (1 << b) != 0;
-                            assert_eq!(group.marks[key].reached & (1 << i) != 0, expected);
-                            assert_eq!(
-                                scalar.marks.get(key).is_some_and(|m| m.reached != 0),
-                                expected
-                            );
-                        }
-                    }
-                    assert!(group.events <= scalar.events && group.lists <= scalar.lists);
-                }
+            let Some(last) = self.suffix(guard, far.leaf) else {
+                continue;
+            };
+            if !last.1.once {
+                return Some(Chain {
+                    seed,
+                    first,
+                    middle,
+                    near,
+                    far,
+                    last,
+                });
             }
         }
+        None
     }
+    pub(super) fn anchored_chain(
+        &self,
+        bgp: &GraphPattern,
+        paths: [&GraphPattern; 3],
+        input: &[Row],
+    ) -> Option<Vec<Row>> {
+        let width = batch_size(true)?;
+        let GraphPattern::Bgp { patterns } = bgp else {
+            return None;
+        };
+        let [a, b] = patterns.as_slice() else {
+            return None;
+        };
+        if input.len() != 1
+            || input[0].iter().any(|&x| x != UNBOUND)
+            || self.force_wide_tables
+            || !triple_term_free(patterns)
+            || !paths.iter().all(|p| matches!(p, GraphPattern::Path { .. }))
+        {
+            return None;
+        }
+        let edges = [self.slots(a), self.slots(b)];
+        let chain = [
+            [0, 1, 2],
+            [2, 1, 0],
+            [0, 2, 1],
+            [1, 2, 0],
+            [1, 0, 2],
+            [2, 0, 1],
+        ]
+        .into_iter()
+        .find_map(|order| self.connect_legs(order.map(|i| paths[i]), &edges))?;
+        let mut row = input[0].clone();
+        let mut output = self.list(self.row_bytes());
+        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
+        // One table of marks plus two sorted projections of term IDs.
+        let available = self.budget.map_or(u64::MAX, |b| b.available());
+        let limit = (available / (4 * 208)).min(1 << 17) as usize;
+        if limit == 0 {
+            return None;
+        }
+        let _space = self.reserve(limit as u64 * 208);
+        on_data!(self, |g| chain.run(
+            g,
+            (limit, width),
+            || self.check(),
+            &mut row,
+            |row| output.push_with(|| row.clone())
+        ))?;
+        if let Some(mut tr) = trace {
+            tr.note("width", width);
+            tr.finish("anchored-chain", output.len());
+        }
+        Some(output.values)
+    }
+}
 
-    #[test]
-    fn high_bit_and_exhaustion_guards() {
-        let seeds: Vec<_> = (1..=64).map(TermId).collect();
-        let mut edges: Vec<_> = (1..=64).map(|i| [i, 8, 65]).collect();
-        edges.extend([[65, 8, 66], [66, 8, 65]]);
-        let g = Triples::new(&edges);
-        let w = walk(false, false);
-        let mut group = state(66);
-        group.propagate(&g, &seeds, &w, || {}).unwrap();
-        assert_eq!(group.marks[&TermId(65)].reached, u64::MAX);
-        assert_eq!(group.marks[&TermId(66)].reached, u64::MAX);
-        assert_eq!((group.lists, group.events), (66, 66));
-        assert!(state(65).propagate(&g, &seeds, &w, || {}).is_none());
-        let mut short = state(66);
-        short.remaining = 131;
-        assert!(short.propagate(&g, &seeds, &w, || {}).is_none());
+impl Chain {
+    /// Compile slots only once for the projection at the join boundary.
+    /// The traversal cannot see the context or choose an algebraic plan.
+    fn run<S: Snapshot + ?Sized>(
+        self,
+        graph: &S,
+        limits: (usize, usize),
+        check: impl Fn(),
+        row: &mut Row,
+        mut emit: impl FnMut(&Row),
+    ) -> Option<()> {
+        let slots = [self.seed, self.near.key, self.near.leaf, self.far.leaf];
+        let legs = [self.near, self.far].map(|arm| (arm.order, arm.edge));
+        frontier::through(
+            graph,
+            limits,
+            [self.first, self.last],
+            self.middle,
+            legs,
+            check,
+            |ids| {
+                for (slot, value) in slots.into_iter().zip(ids) {
+                    row[slot] = value;
+                }
+                emit(row);
+            },
+        )
     }
 }

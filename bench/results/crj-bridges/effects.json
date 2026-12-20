@@ -1,0 +1,302 @@
+{
+  "bridges": {
+    "diagnostic": {
+      "bridge-scalar": {
+        "edges": 82129,
+        "lists": 24709,
+        "probes": 40456,
+        "output": 34572
+      },
+      "bridge-bits": {
+        "edges": 10833,
+        "lists": 6373,
+        "probes": 2824,
+        "output": 34572
+      },
+      "extended": {
+        "edges": 10833,
+        "lists": 6373,
+        "probes": 2824,
+        "output": 34572
+      }
+    },
+    "ids": {
+      "main/meeting": {
+        "geomean": 6.150309,
+        "wins": 32,
+        "ties": 0,
+        "losses": {
+          "reversed-8": 0.987592
+        },
+        "largest_gain": "staggered-129"
+      },
+      "meeting/bridge-scalar": {
+        "geomean": 3.168087,
+        "wins": 30,
+        "ties": 0,
+        "losses": {
+          "reject-8": 0.996856,
+          "reversed-64": 0.831565,
+          "reversed-129": 0.769089
+        },
+        "largest_gain": "absent-129"
+      },
+      "bridge-scalar/bridge-bits": {
+        "geomean": 1.442249,
+        "wins": 29,
+        "ties": 0,
+        "losses": {
+          "disjoint-64": 0.847315,
+          "identity-64": 0.971636,
+          "disjoint-129": 0.893985,
+          "identity-129": 0.908211
+        },
+        "largest_gain": "reject-129"
+      },
+      "main/bridge-bits": {
+        "geomean": 28.101813,
+        "wins": 33,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "wide-129"
+      },
+      "integrated/extended": {
+        "geomean": 4.544164,
+        "wins": 33,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "absent-129"
+      }
+    },
+    "http": {
+      "main/meeting": {
+        "geomean": 4.557629,
+        "wins": 33,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "staggered-129"
+      },
+      "meeting/bridge-scalar": {
+        "geomean": 2.171666,
+        "wins": 31,
+        "ties": 0,
+        "losses": {
+          "reversed-64": 0.880168,
+          "reversed-129": 0.790195
+        },
+        "largest_gain": "wide-129"
+      },
+      "bridge-scalar/bridge-bits": {
+        "geomean": 1.16764,
+        "wins": 24,
+        "ties": 0,
+        "losses": {
+          "shared-8": 0.985928,
+          "disjoint-8": 0.907815,
+          "staggered-8": 0.962482,
+          "identity-8": 0.999884,
+          "repeated-8": 0.991892,
+          "disjoint-64": 0.971516,
+          "identity-64": 0.988457,
+          "disjoint-129": 0.930214,
+          "identity-129": 0.923304
+        },
+        "largest_gain": "reject-129"
+      },
+      "main/bridge-bits": {
+        "geomean": 11.556889,
+        "wins": 33,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "wide-129"
+      },
+      "integrated/extended": {
+        "geomean": 2.599735,
+        "wins": 33,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "wide-129"
+      }
+    }
+  },
+  "counts": {
+    "diagnostic": {
+      "ring-3-1": 3,
+      "ring-3-2": 3,
+      "ring-3-3": 3,
+      "loops-3-1": 3,
+      "loops-3-2": 3,
+      "loops-3-3": 3,
+      "hub-3-1": 4,
+      "hub-3-2": 6,
+      "hub-3-3": 8,
+      "dense-3-1": 9,
+      "dense-3-2": 27,
+      "dense-3-3": 81,
+      "bridge-3-1": 5,
+      "bridge-3-2": 9,
+      "bridge-3-3": 17,
+      "order-3-1": 3,
+      "order-3-2": 3,
+      "order-3-3": 3,
+      "dag-3-1": 0,
+      "dag-3-2": 0,
+      "dag-3-3": 0,
+      "ring-5-1": 5,
+      "ring-5-2": 5,
+      "ring-5-3": 5,
+      "loops-5-1": 5,
+      "loops-5-2": 5,
+      "loops-5-3": 5,
+      "hub-5-1": 8,
+      "hub-5-2": 20,
+      "hub-5-3": 32,
+      "dense-5-1": 25,
+      "dense-5-2": 125,
+      "dense-5-3": 625,
+      "bridge-5-1": 13,
+      "bridge-5-2": 35,
+      "bridge-5-3": 97,
+      "order-5-1": 5,
+      "order-5-2": 5,
+      "order-5-3": 5,
+      "dag-5-1": 0,
+      "dag-5-2": 0,
+      "dag-5-3": 0
+    },
+    "ids": {
+      "main/closed-components": {
+        "geomean": 1.763897,
+        "wins": 42,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "dense-5-3"
+      },
+      "closed-components/closed-count": {
+        "geomean": 1.128788,
+        "wins": 36,
+        "ties": 0,
+        "losses": {
+          "ring-3-3": 0.996563,
+          "loops-3-3": 0.976982,
+          "hub-3-2": 0.931334,
+          "dense-3-3": 0.954492,
+          "order-3-3": 0.976664,
+          "bridge-5-1": 0.983601
+        },
+        "largest_gain": "dense-5-3"
+      },
+      "main/closed-count": {
+        "geomean": 1.991065,
+        "wins": 42,
+        "ties": 0,
+        "losses": {},
+        "largest_gain": "dense-5-3"
+      }
+    },
+    "http": {
+      "main/closed-components": {
+        "geomean": 1.110868,
+        "wins": 33,
+        "ties": 0,
+        "losses": {
+          "ring-3-2": 0.977817,
+          "loops-3-1": 0.997987,
+          "hub-3-1": 0.969264,
+          "bridge-3-1": 0.963987,
+          "order-3-1": 0.983265,
+          "dag-3-1": 0.974352,
+          "dag-3-2": 0.976455,
+          "dag-3-3": 0.955064,
+          "hub-5-1": 0.999803
+        },
+        "largest_gain": "dense-5-3"
+      },
+      "closed-components/closed-count": {
+        "geomean": 1.046206,
+        "wins": 29,
+        "ties": 0,
+        "losses": {
+          "ring-3-3": 0.991028,
+          "loops-3-2": 0.988434,
+          "loops-3-3": 0.981364,
+          "hub-3-2": 0.959528,
+          "hub-3-3": 0.997143,
+          "bridge-3-2": 0.986195,
+          "bridge-3-3": 0.98832,
+          "loops-5-1": 0.997057,
+          "loops-5-3": 0.997529,
+          "dense-5-2": 0.979557,
+          "order-5-3": 0.968874,
+          "dag-5-1": 0.972881,
+          "dag-5-3": 0.958385
+        },
+        "largest_gain": "dense-5-3"
+      },
+      "main/closed-count": {
+        "geomean": 1.162197,
+        "wins": 36,
+        "ties": 0,
+        "losses": {
+          "ring-3-3": 0.995049,
+          "loops-3-3": 0.998095,
+          "hub-3-2": 0.959604,
+          "bridge-3-1": 0.994263,
+          "order-3-1": 0.993077,
+          "dag-3-1": 0.98287
+        },
+        "largest_gain": "dense-5-3"
+      }
+    }
+  },
+  "pressure": {
+    "diagnostic": {
+      "dense-128-2": 2097152,
+      "dense-128-6": 562949953421312,
+      "bridge-128-2": 524288,
+      "bridge-128-6": 8796093022208,
+      "order-128-2": 128,
+      "order-128-6": 128,
+      "dag-128-2": 0,
+      "dag-128-6": 0,
+      "dense-256-2": 16777216,
+      "dense-256-6": 72057594037927936,
+      "bridge-256-2": 4194304,
+      "bridge-256-6": 1125899906842624,
+      "order-256-2": 256,
+      "order-256-6": 256,
+      "dag-256-2": 0,
+      "dag-256-6": 0
+    },
+    "ids": {
+      "main": {
+        "memory_limit": 16
+      },
+      "disabled": {
+        "memory_limit": 16
+      },
+      "closed-components": {
+        "memory_limit": 8,
+        "ok": 8
+      },
+      "closed-count": {
+        "ok": 16
+      }
+    },
+    "http": {
+      "main": {
+        "memory_limit": 16
+      },
+      "disabled": {
+        "memory_limit": 16
+      },
+      "closed-components": {
+        "memory_limit": 8,
+        "ok": 8
+      },
+      "closed-count": {
+        "ok": 16
+      }
+    }
+  }
+}

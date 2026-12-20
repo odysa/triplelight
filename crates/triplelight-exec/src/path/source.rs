@@ -18,6 +18,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             GraphPattern::Join { left, right } if matches!(right.as_ref(), GraphPattern::Path { .. }) => (left.as_ref(), Some(right.as_ref())),
             _ => (left, None),
         };
+        if let GraphPattern::Join { left: bgp, right: anchor } = base {
+            return self.anchored_chain(bgp, [anchor, first?, right], input);
+        }
         let GraphPattern::Bgp { patterns } = base else { return None };
         if patterns.is_empty() || !triple_term_free(patterns)
             || input.len() != 1 || input[0].iter().any(|&id| id != UNBOUND)

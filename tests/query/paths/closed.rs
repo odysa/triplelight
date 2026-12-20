@@ -142,5 +142,32 @@ fn a_return_can_only_use_the_active_snapshot() {
             panic!("{q}")
         };
         assert_eq!(rows.len(), n);
+
+        // The aggregate sees the same active graph as row enumeration.
+        // A shared edge in two merged graphs contributes once.
+        let count = q
+            .replace("SELECT ?x", "SELECT (COUNT(*) AS ?n)")
+            .replace(":p+", ":p*");
+        let (answer, trace) = plan_trace::capture(|| {
+            query_dataset_with(ds, ds, &count, &Options::default()).unwrap()
+        });
+        let QueryResult::Solutions { rows, vars } = answer else {
+            panic!("{count}")
+        };
+        assert_eq!(vars.len(), 1);
+        assert_eq!(rows.len(), 1);
+        let Some(Term::Literal(value)) = &rows[0][0] else {
+            panic!("{count}")
+        };
+        assert_eq!(value.value(), n.to_string());
+        assert_eq!(value.datatype(), triplelight_rdf::vocab::xsd::INTEGER);
+        if std::env::var("TL_CRJ_CLOSED").as_deref() == Ok("count")
+            && std::env::var_os("TL_CRJ_STRIP").is_none()
+        {
+            assert!(
+                trace.join(" ").contains("strategy=closed-count"),
+                "{trace:?}"
+            );
+        }
     }
 }
