@@ -95,3 +95,14 @@ def check_fixture(run, rows):
             if policy != "off":
                 summary["ordered"] += 1
     return summary
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+    from pathlib import Path
+
+    from check_trials import inspect
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    print(json.dumps(check_fixture(*inspect(parser.parse_args().root)), indent=2))
