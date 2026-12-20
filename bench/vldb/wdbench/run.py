@@ -21,6 +21,17 @@ DATASET = "10.5281/zenodo.13741626"
 TRIPLES = 1_253_567_798
 
 
+def graph(fixture):
+    if fixture:
+        return {"dataset": "fixture", "graph_variant": "fixture"}
+    raw = Path(__file__).with_name("variant.json").read_bytes()
+    plan = json.loads(raw)
+    if (plan["dataset"], plan["expected_triples"]) != (DATASET, TRIPLES):
+        raise ValueError("unexpected source or graph cardinality")
+    return dict(dataset=DATASET, graph_variant=plan["variant"], source_hdt_sha256=plan["hdt_sha256"],
+                mapping_sha256=digest(raw))
+
+
 def unique_object(pairs):
     value = dict(pairs)
     if len(value) != len(pairs):
@@ -70,6 +81,17 @@ def reference(path, receipt):
         raise ValueError("reference dataset or query revision differs")
     if "expected_triples" in data and data["expected_triples"] != receipt["expected_triples"]:
         raise ValueError("reference graph size differs")
+    if receipt["dataset"] == DATASET:
+        if data.get("hdt_sha256") != receipt["source_hdt_sha256"]:
+            raise ValueError("reference HDT checksum differs")
+        ref_variant = data.get("graph_variant", "original-hdt")
+        if ref_variant == receipt["graph_variant"]:
+            if data.get("mapping_sha256") != receipt["mapping_sha256"]:
+                raise ValueError("reference variant mapping differs")
+        elif ref_variant != "original-hdt":
+            raise ValueError("unknown reference graph variant")
+        receipt["reference_variant"] = ref_variant
+        receipt["cross_variant"] = ref_variant != receipt["graph_variant"]
     matching = {}
     for key, sha in receipt["query_sha256"].items():
         if key not in data["answers"]:
@@ -121,7 +143,7 @@ def run(args):
     args.expected_triples = TRIPLES if args.fixture_triples is None else args.fixture_triples
     boot = Path("/proc/sys/kernel/random/boot_id")
     receipt.update(
-        dataset=DATASET if args.fixture_triples is None else "fixture",
+        **graph(args.fixture_triples is not None),
         expected_triples=args.expected_triples, graph_check="cardinality only",
         manifest_sha256=digest((args.store / "MANIFEST").read_bytes()),
         binaries={k: digest(v.read_bytes()) for k, v in binaries.items()},

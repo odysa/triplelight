@@ -76,7 +76,7 @@ def validate(parser, args):
 
 def identity(args):
     fixture = args.fixture_triples is not None
-    return dict(dataset="fixture" if fixture else DATASET,
+    return dict(dataset="fixture" if fixture else DATASET, graph_variant="fixture" if fixture else "original-hdt",
                 expected_triples=args.expected_triples, expected_subjects=args.expected_subjects or None,
                 timestamp=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), heap_mib=args.heap_mb,
                 artifacts_sha256=artifacts(args.tool), **identify(args.store, fixture))
