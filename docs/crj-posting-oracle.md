@@ -3101,3 +3101,53 @@ two shared tail and width four it spends 74 deliveries versus 60 for
 python3 -B -m unittest bench.vldb.crj.postings.test_cycles
 python3 -B -m bench.vldb.crj.postings.cycle_checks | cmp - "$r/signs/cycles.json"
 ```
+
+### Cycle worker replay
+
+The [independent reconstruction](../bench/vldb/crj/postings/cycle_dispatch.py)
+repeats the first-pop DFS and checks the witness set at every collective
+exclusion. It replays the frozen ten batches at each width, with the
+ordinary answers as a separate check. The [170 runs](../bench/results/crj-posting-oracle/signs/runs.jsonl)
+of worker `58e8aa9a49cecc5c8e2157014d5375e004054af2` match their typed
+HDT witnesses. The five controls reproduce the earlier results. Each
+of the 120 new runs matches the [forecasts](../bench/results/crj-posting-oracle/signs/predictions.jsonl)
+including counters for reads, offers, contacts, transfers and exclusions.
+
+| Rule | Width 1 deliveries | Width 4 deliveries | Width 4 rounds | Width 4 DFS visits |
+|---|---:|---:|---:|---:|
+| Ordinary sink | 561,578 | 541,232 | 270,504 | 723,387 |
+| Transfer | 561,578 | 541,232 | 270,504 | 723,383 |
+| Descent | 561,578 | 541,256 | 270,567 | 723,371 |
+| Both | 561,578 | 541,256 | 270,567 | 723,369 |
+| Permanent anchor | 561,802 | 541,456 | 270,728 | 723,712 |
+| Reserve | 561,746 | 541,346 | 270,654 | 723,542 |
+
+All differences in these delivery counts come from `c2rpqs/143`.
+Transfer alone saves four frame visits at each width and no deliveries.
+At width four, one simultaneous group discharges three negative demands.
+With both rules, one receives the explicit proof and two receive transfers.
+Earlier resolution changes the subsequent schedule. It adds 24 deliveries
+against the ordinary sink. The reserve spends 84 and 54 representative
+rounds at widths one and four, respectively. Neither improves deliveries.
+
+Under $(4,1)$ component bidding, width one retains 503,140 deliveries
+and 105,370 reads. Width four changes from 490,869 to 490,922 deliveries
+and from 104,898 to 104,907 reads, adding 89 price units. In the priced
+schema `sink_roles` counts offers and `full_rounds` includes every bid
+round, even if only one role advances. The delivery-only bound on $F$
+does not apply to those rounds. These are logical measurements. None
+of these comparisons establishes a wall-time improvement.
+
+```sh
+s=bench.vldb.crj.postings.cycle_dispatch
+python3 -B -m "$s" report
+# Optional private reconstruction from the original meeting transcripts.
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/cycle-predictions.jsonl"
+cmp "$PRIVATE/cycle-predictions.jsonl" "$r/signs/predictions.jsonl"
+# Build the worker at the revision above before capturing the 17 arms.
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/cycle-worker"
+python3 -B -m "$s" project "$PRIVATE/cycle-predictions.jsonl" "$WORKER" \
+    "$PRIVATE/cycle-worker/probe" --revision 58e8aa9a49cecc5c8e2157014d5375e004054af2 \
+    > "$PRIVATE/cycle-runs.jsonl"
+```
