@@ -1,7 +1,7 @@
 # Bounded cursor residency for factorized Competitive Reachability Joins
 
-This note describes the measured research branches. These controls apply to
-[the candidate engine](https://github.com/odysa/triplelight/tree/a26b5d53539ffef63c1755adf1945eb862224341).
+The current executor includes the opt-in [product schedules](crj-scheduling.md).
+The bounded replays below used [the candidate engine](https://github.com/odysa/triplelight/tree/a26b5d53539ffef63c1755adf1945eb862224341).
 See [the independent replay commands](../bench/vldb/crj/strips/README.md) for
 the driver. Nothing here enables a production planner rule.
 

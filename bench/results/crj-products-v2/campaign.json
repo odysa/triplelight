@@ -1,0 +1,102 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "f69453d54310e470b1eaea3ca6def6fd273a1ed32fad68e3ac3f5a19203dd81a",
+      "release": "7837442aba8ca2693a1d023d74af7ca5dcf22639fdc7b6ae945e713c3a7a175d"
+    },
+    "ids": {
+      "main": "38cf868518dfd49cc421f8b8eedf90d5427719463c64561f82aa8fd6905d9dad",
+      "release": "5150012e5c6777a6220f9ae634384b2d054785276b6a531fb126a65950b83595"
+    }
+  },
+  "fixtures": {
+    "labels": {
+      "split": "products",
+      "arms": [
+        "hub",
+        "matching",
+        "two",
+        "two_matched"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        128,
+        512,
+        2048,
+        4096
+      ],
+      "families": [
+        "common",
+        "decoy"
+      ]
+    },
+    "scale": {
+      "split": "products",
+      "arms": [
+        "main",
+        "paired",
+        "filter",
+        "retire",
+        "hub",
+        "matching",
+        "two",
+        "two_matched"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        512,
+        2048,
+        4096
+      ],
+      "families": [
+        "common",
+        "decoy",
+        "split",
+        "negative",
+        "diagonal",
+        "skew",
+        "inverse"
+      ]
+    },
+    "small": {
+      "split": "products",
+      "arms": [
+        "main",
+        "disabled",
+        "paired",
+        "meeting",
+        "filter",
+        "retire",
+        "hub",
+        "matching",
+        "two",
+        "two_matched"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        16,
+        128,
+        256
+      ],
+      "families": [
+        "common",
+        "decoy",
+        "split",
+        "diagonal",
+        "negative",
+        "skew",
+        "inverse"
+      ]
+    }
+  }
+}

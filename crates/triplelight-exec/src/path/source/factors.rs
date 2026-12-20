@@ -28,6 +28,8 @@ fn policy() -> Option<Policy> {
         Ok("retire") => Some(Policy::Count(rectangle::Strategy::Retire)),
         Ok("hub") => Some(Policy::Count(rectangle::Strategy::Hub)),
         Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
+        Ok("two") => Some(Policy::Count(rectangle::Strategy::Two)),
+        Ok("two_matched") => Some(Policy::Count(rectangle::Strategy::TwoMatched)),
         _ => None,
     })
 }
@@ -146,7 +148,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         path: &GraphPattern,
         input: &[Row],
     ) -> Option<Vec<Row>> {
-        if policy().is_none() || patterns.len() < 2 {
+        if policy().is_none() || patterns.len() < 2 || rectangle::strip_slots().is_some() {
             return None;
         }
         let GraphPattern::Path {
@@ -302,13 +304,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let batch = self.crj_pairs(path)?;
         let (n, m) = (self.count(p, &k), self.count(q, &h));
-        let bytes = rectangle::factor_reservation(n, m)?;
-        let _held = match self.budget {
-            Some(b) => Some(b.try_charge(bytes).ok()?),
-            None => None,
-        };
-        let sources = self.read_axis(p, k, n.try_into().ok()?)?;
-        let targets = self.read_axis(q, h, m.try_into().ok()?)?;
-        rectangle::count_product(batch, &sources, &targets, strategy)
+        rectangle::count_product(batch, [n, m], strategy, rectangle::strip_slots(), || {
+            let sources = self.read_axis(p, k, n.try_into().ok()?)?;
+            let targets = self.read_axis(q, h, m.try_into().ok()?)?;
+            Some([sources, targets])
+        })
     }
 }

@@ -1,5 +1,7 @@
 # Factorized demands for competitive reachability
 
+See also [two-label and bounded product schedules](crj-scheduling.md) for a follow-up experiment.
+
 ## Why the producer matters
 
 A reachability filter can do very little graph work and still run out of

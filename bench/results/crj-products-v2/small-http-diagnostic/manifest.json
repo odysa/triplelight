@@ -1,0 +1,104 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "products",
+    "workload_sha256": "95eeada97b6b5468b2623c579412b6b16af0ecc37fcfc0ad98991d671315f6c0",
+    "graph_sha256": "fb1e1398932b324549295f729cb7c7fdbc197cbf87d1cdab118e4f66dbaa3bc5"
+  },
+  "expected_triples": 10900,
+  "query_sha256": {
+    "common-16": "d6e4ccac32247a9cd8eb2a321d37529520067220cb6929b531d8fcb3a7a7f500",
+    "decoy-16": "8093789e45690a13139532d63c3b975faf2d029d151ad16c96426f2063787e7e",
+    "split-16": "d51fc0fbc209db727c29159fc336c80026c3aae6a5a2da5bac8aeb4c6fb2fbab",
+    "diagonal-16": "3d92485fe28cc4a25c1be645117e7f841e45dd887cc905867ca8c8ec1a5f8ad7",
+    "negative-16": "64138cd1b0683d791c2c1eba5c56c7e5d520cc5eab8c9f7a785dcfb7fea815f7",
+    "skew-16": "bb3ea082fa21fd6c6287a8a8c6d4faf5be0ce304172920a12e42d293ee9281c0",
+    "inverse-16": "dc68c92c8594361d52019cc32c1e90ee705b5e673ecd42f830605ad22ef6bb0c",
+    "common-128": "080fd6b456951f7d3b26966b0f483af3f1e8b49aa2d4f950f0107081de59cd16",
+    "decoy-128": "004306184b34e8117d8d499038e12458d411c6f9bcdc1d30e63e329a6a3bfb23",
+    "split-128": "6af133fafaea80f862886fde10ee8516c1df06945334647cc4539a56edd38de1",
+    "diagonal-128": "12aa0372cabe612b2ddf6af7891c45e3af9cc239cb29c9eae42b41c0ee63ec39",
+    "negative-128": "5152db71680d88f5630f3e764e6467f8774ad62e0071ed2b61ad275b56726197",
+    "skew-128": "592f5fbef87846c007badf77695f6fb7524adc52263fe4c7831558d16e64e73b",
+    "inverse-128": "af061c73c5cc74ef42e3121dccc253fd392b9828cc85b48e1062be9815701748",
+    "common-256": "c8d5fe8549db0ad96713988fceee56d3a5453bab1499d4c984daeef9f0fbada3",
+    "decoy-256": "537aa52bc914c48568020ac847ee8f6165f7ca99aded3e34b89f498bbe31fe00",
+    "split-256": "7500032389e1cdd87a8be5c123df651f3c1c4720740cd00f91b3f51ed48ba526",
+    "diagonal-256": "08b29b249ef83c8df74765031e8ab6bb2268f35ddeaedd79bf5984d5d9fb0640",
+    "negative-256": "bf54146782f8aa11124b350134df516cfcd659615aa727f278cbbe1d2f2f17db",
+    "skew-256": "25244482727e83793a99fb208b119237ece245ceb1b7208e740fc544210e694d",
+    "inverse-256": "4db875ec5bffe4c9418073d92547619e773969742f80d271837a73618e15309f"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "http",
+  "binaries": {
+    "main": "f69453d54310e470b1eaea3ca6def6fd273a1ed32fad68e3ac3f5a19203dd81a",
+    "release": "7837442aba8ca2693a1d023d74af7ca5dcf22639fdc7b6ae945e713c3a7a175d"
+  },
+  "store": "9139445b2bc6b3de2fbcc9ea528bea26f6b9427b5eb5dda3024a75f1a116ceef",
+  "cache_mib": 6144,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T14:56:28Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "filter"
+    ],
+    [
+      0,
+      "retire"
+    ],
+    [
+      0,
+      "hub"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "two"
+    ],
+    [
+      0,
+      "two_matched"
+    ]
+  ],
+  "factor_policy": {
+    "filter": "1",
+    "retire": "retire",
+    "hub": "hub",
+    "matching": "matching",
+    "two": "two",
+    "two_matched": "two_matched"
+  }
+}

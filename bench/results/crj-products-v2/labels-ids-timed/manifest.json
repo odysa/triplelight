@@ -1,0 +1,145 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "products",
+    "workload_sha256": "0608470b33bd0a08279a6a6f8922596f0eee7783ca9d75d917ed8ce27cbe5e83",
+    "graph_sha256": "3361ccd66503433a32c6cf41a810b61e99678e74e6e86bc592b8d5cb762bf810"
+  },
+  "expected_triples": 67840,
+  "query_sha256": {
+    "common-128": "080fd6b456951f7d3b26966b0f483af3f1e8b49aa2d4f950f0107081de59cd16",
+    "decoy-128": "004306184b34e8117d8d499038e12458d411c6f9bcdc1d30e63e329a6a3bfb23",
+    "common-512": "b93c7138ed86ddf6b24edd7b2a024bf3e34ad23f7a8e3326c274eb649114d6d1",
+    "decoy-512": "933de1617e9a8381d0151e5280463250335cc22779e27888314b6433b58eb988",
+    "common-2048": "6978650ea75cc6f8384f81720c91d6db7923064c4f6f24336152f3c76d4d2a16",
+    "decoy-2048": "0b082a91b6e9520f1dd3226e128951ca0a6ce8e086f568e8af84dfb6cdf5dd3a",
+    "common-4096": "08f231f560da43a54f1b4436cb17a61a7b3c97b1a8f17e0bd9ec1e4681986c2a",
+    "decoy-4096": "09c3f365406d770ffd84ad146b40e951d9b1ef6ceca9b6a083a074386f6042b6"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "38cf868518dfd49cc421f8b8eedf90d5427719463c64561f82aa8fd6905d9dad",
+    "release": "5150012e5c6777a6220f9ae634384b2d054785276b6a531fb126a65950b83595"
+  },
+  "store": "8247efd1ceb8dcefd0ed8569fd4b7df18f6947291d355a727336190b6a20fcf3",
+  "cache_mib": 6144,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 8,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T15:13:40Z",
+  "runs": 5,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "hub"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "two"
+    ],
+    [
+      0,
+      "two_matched"
+    ],
+    [
+      0,
+      "two_matched"
+    ],
+    [
+      0,
+      "two"
+    ],
+    [
+      0,
+      "matching"
+    ],
+    [
+      0,
+      "hub"
+    ],
+    [
+      1,
+      "matching"
+    ],
+    [
+      1,
+      "two"
+    ],
+    [
+      1,
+      "two_matched"
+    ],
+    [
+      1,
+      "hub"
+    ],
+    [
+      1,
+      "hub"
+    ],
+    [
+      1,
+      "two_matched"
+    ],
+    [
+      1,
+      "two"
+    ],
+    [
+      1,
+      "matching"
+    ],
+    [
+      2,
+      "two"
+    ],
+    [
+      2,
+      "two_matched"
+    ],
+    [
+      2,
+      "hub"
+    ],
+    [
+      2,
+      "matching"
+    ],
+    [
+      2,
+      "matching"
+    ],
+    [
+      2,
+      "hub"
+    ],
+    [
+      2,
+      "two_matched"
+    ],
+    [
+      2,
+      "two"
+    ]
+  ],
+  "factor_policy": {
+    "hub": "hub",
+    "matching": "matching",
+    "two": "two",
+    "two_matched": "two_matched"
+  }
+}
