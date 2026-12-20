@@ -468,6 +468,82 @@ mod tests {
     }
 
     #[test]
+    fn skewed_star_matches_materialized_join_with_late_selectivity() {
+        let mut seed = 0x637a_19a8_8e10_0445u64;
+        let mut random = |n: u64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed % n
+        };
+        let n = PAR_STAR_MIN_CANDIDATES as u64;
+        let mut triples = Vec::new();
+        for i in 0..n {
+            let s = u64::MAX - 3 * (n - i - 1);
+            // Two independent smaller edges overlap over a sparse domain.
+            let a = [0, 1, 1, 2, 2][random(5) as usize];
+            let b = [0, 1, 1, 2, 2][random(5) as usize];
+            let c = 5 + random(3);
+            let d = if i > n * 7 / 8 { random(3) } else { 0 };
+            for (p, degree) in [(100, a), (101, b), (102, c), (103, d)] {
+                triples.extend((1..=degree).map(|o| [s, p, o]));
+            }
+        }
+        // The largest edge rejects nearly every subject after the first
+        // probe succeeded. Its high-degree subject is outside the overlap.
+        triples.extend((1..=8 * n).map(|o| [1, 103, o]));
+        let snap = Triples::new(&triples);
+        let bgp = Bgp {
+            w: 6,
+            ..join(&snap)
+        };
+        for extra in [100, 102, 103] {
+            let patterns = [
+                outgoing(103, 0),
+                outgoing(101, 1),
+                outgoing(102, 2),
+                outgoing(100, 4),
+                outgoing(extra, 5),
+            ];
+            let Some(StarPlan::Degrees(star)) = bgp.star_plan(&patterns, 3) else {
+                panic!("expected hybrid plan")
+            };
+            assert_eq!(star.columns.len(), 2);
+            assert_eq!(
+                star.probes,
+                [
+                    (TermId(102), 1 + usize::from(extra == 102)),
+                    (TermId(103), 1 + usize::from(extra == 103))
+                ]
+            );
+            // Fully enumerate the ordinary join, applying the most selective
+            // edge early to keep the reference intermediate small.
+            let rows = bgp.eval_order(
+                &patterns,
+                &[3, 0, 1, 2, 4],
+                vec![crate::UNBOUND; 6],
+                &mut |_, _| {},
+                None,
+            );
+            let mut bag: Vec<_> = rows.as_chunks::<6>().0.iter().map(|r| r[3]).collect();
+            bag.sort_unstable();
+            assert!(!bag.is_empty());
+            let count = bag.len() as u64;
+            assert_eq!(
+                star.project(&snap, false, &|| {}, |out, s, n| bgp
+                    .append_center(out, s, n)),
+                bag
+            );
+            bag.dedup();
+            assert_eq!(
+                star.project(&snap, true, &|| {}, |_, _, _| unreachable!()),
+                bag
+            );
+            assert_eq!(star.count(&snap, &|| {}), (count, bag.len() as u64));
+        }
+    }
+
+    #[test]
     fn a_missing_probe_annuls_even_an_overflowing_partial_product() {
         let triples = (1..=5000).map(|o| [1, 102, o]).collect::<Vec<_>>();
         let snap = Triples::new(&triples);
