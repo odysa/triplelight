@@ -95,20 +95,12 @@ pub(super) fn verify(
     {
         // PSO == POS connects the two families. Filtering a fixed predicate
         // preserves (S,O) order in SPO and SOP, and (O,S) in OSP and OPS.
-        let mut buffer = if plan.compact {
-            plan.transpose::<8>(&runs, pso, pos)?
+        let optional = [find(Perm::Sop), find(Perm::Ops)];
+        return if plan.compact {
+            plan.check_runs::<8>(&runs, pso, pos, osp, optional)
         } else {
-            plan.transpose::<16>(&runs, pso, pos)?
+            plan.check_runs::<16>(&runs, pso, pos, osp, optional)
         };
-        runs.compare::<1, 2>(spo, pso, &mut buffer)?;
-        runs.compare::<2, 1>(osp, pos, &mut buffer)?;
-        if let Some(sop) = find(Perm::Sop) {
-            runs.compare::<2, 1>(sop, pso, &mut buffer)?;
-        }
-        if let Some(ops) = find(Perm::Ops) {
-            runs.compare::<1, 2>(ops, pos, &mut buffer)?;
-        }
-        return Ok(());
     }
     for &(perm, index) in orders {
         plan.compare(index, perm)?;
@@ -156,6 +148,28 @@ impl<'a> Plan<'a> {
             bounds,
             compact: compact_id(used).is_some(),
         })
+    }
+
+    /// The transposition and cursor comparisons share one checked pair
+    /// representation, even when a candidate order contains an oversized ID.
+    fn check_runs<const W: usize>(
+        &self,
+        runs: &predicate_runs::Runs,
+        pso: &DiskIndex,
+        pos: &DiskIndex,
+        osp: &DiskIndex,
+        [sop, ops]: [Option<&DiskIndex>; 2],
+    ) -> io::Result<()> {
+        let mut buffer = self.transpose::<W>(runs, pso, pos)?;
+        runs.compare::<W, 1>(self.reference, pso, &mut buffer)?;
+        runs.compare::<W, 2>(osp, pos, &mut buffer)?;
+        if let Some(sop) = sop {
+            runs.compare::<W, 2>(sop, pso, &mut buffer)?;
+        }
+        if let Some(ops) = ops {
+            runs.compare::<W, 1>(ops, pos, &mut buffer)?;
+        }
+        Ok(())
     }
 
     /// Check the exact predicate from the PSO directory on both sides before
@@ -537,6 +551,33 @@ mod tests {
     }
 
     #[test]
+    fn compact_cursors_reject_projected_ids_with_hidden_high_bits() {
+        let root = std::env::temp_dir().join(format!("rdf-cursor-width-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let rows = vec![[TermId(1), TermId(2), TermId(3)]];
+        let mut wrong = rows.clone();
+        wrong[0][2].0 |= 1 << 40;
+        let spo = index(&root.join("spo"), &rows, Perm::Spo);
+        let pso = index(&root.join("pso"), &rows, Perm::Pso);
+        let bad_spo = index(&root.join("bad_spo"), &wrong, Perm::Spo);
+        let bad_pso = index(&root.join("bad_pso"), &wrong, Perm::Pso);
+        let runs = predicate_runs::Runs::read(&pso).unwrap().unwrap();
+        let mut buffer = Vec::new();
+        runs.compare::<8, 1>(&spo, &pso, &mut buffer).unwrap();
+        assert_eq!(buffer.len(), BLOCK_ROWS as usize * 8);
+        for (input, reference) in [(&bad_spo, &pso), (&spo, &bad_pso)] {
+            let err = runs
+                .compare::<8, 1>(input, reference, &mut buffer)
+                .unwrap_err();
+            assert_eq!(err.kind(), ErrorKind::InvalidData);
+        }
+        runs.compare::<16, 1>(&bad_spo, &bad_pso, &mut buffer)
+            .unwrap();
+        assert_eq!(buffer.len(), BLOCK_ROWS as usize * 16);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn filtered_predicates_connect_four_and_six_orders_or_fall_back_exactly() {
         let root = std::env::temp_dir().join(format!("rdf-verify-runs-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
@@ -551,8 +592,8 @@ mod tests {
                 for (i, row) in rows.iter_mut().enumerate() {
                     row[1] = TermId((1 << 60) | (i % 3) as u64);
                 }
-                // Predicate cursors use exact full-width IDs regardless of
-                // the narrower external representation supported by the base.
+                // An oversized endpoint in SPO selects full-width pairs
+                // for both the transposition and the cursor comparisons.
                 rows[0][2] = TermId(u64::MAX);
             }
             let indexes = Perm::ALL.map(|perm| index(&base.join(format!("{perm:?}")), &rows, perm));

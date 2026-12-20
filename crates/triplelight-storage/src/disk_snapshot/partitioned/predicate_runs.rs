@@ -3,18 +3,13 @@
 //! predicate. Likewise OSP and OPS project to POS's (object, subject) run.
 //! One cursor per predicate suffices to compare every row without sorting.
 
-use super::{BLOCK_ROWS, DiskIndex, Key, TermId, WRITE_BUFFERS, disagree};
+use super::{BLOCK_ROWS, DiskIndex, Key, TermId, WRITE_BUFFERS, disagree, encode};
 use std::{collections::HashMap, io};
 
 // Budget one full decoded block per cursor, leaving one eighth for metadata
 // and input buffers. Retaining only the two varying fields lets the actual
 // storage for the active rows fit back into a compact partition's sort area.
 const MAX_RUNS: usize = WRITE_BUFFERS / 8 * 7 / (BLOCK_ROWS as usize * size_of::<Key>());
-type Pair = [u8; 16];
-
-fn pair(a: TermId, b: TermId) -> Pair {
-    ((u128::from(a.0) << 64) | u128::from(b.0)).to_ne_bytes()
-}
 
 pub(super) struct Runs(Vec<(TermId, u64)>);
 
@@ -61,25 +56,25 @@ impl Runs {
         })
     }
 
-    /// `input` is ordered by S or O first. P and OTHER select the predicate
-    /// and the remaining field. `reference` is the corresponding PSO or POS.
+    /// `input` is ordered by S or O first. P selects its predicate column
+    /// and 3 - P the other endpoint. The reference is PSO or POS.
     /// Reusing the PSO run boundaries for POS is safe even if POS is corrupt:
     /// every comparison includes P and each run must be exhausted exactly.
-    pub(super) fn compare<const P: usize, const OTHER: usize>(
+    pub(super) fn compare<const W: usize, const P: usize>(
         &self,
         input: &DiskIndex,
         reference: &DiskIndex,
         buffer: &mut Vec<u8>,
     ) -> io::Result<()> {
-        const { assert!((P == 1 && OTHER == 2) || (P == 2 && OTHER == 1)) };
-        let bytes = self.0.len() * BLOCK_ROWS as usize * size_of::<Pair>();
+        const { assert!(P == 1 || P == 2) };
+        let bytes = self.0.len() * BLOCK_ROWS as usize * W;
         if buffer.len() < bytes {
             buffer
                 .try_reserve_exact(bytes - buffer.len())
                 .map_err(io::Error::other)?;
             buffer.resize(bytes, 0);
         }
-        let (pairs, _) = buffer[..bytes].as_chunks_mut::<16>();
+        let (pairs, _) = buffer[..bytes].as_chunks_mut::<W>();
         let mut lookup = HashMap::with_capacity(self.0.len());
         let mut runs = Vec::with_capacity(self.0.len());
         let mut next = 0;
@@ -105,7 +100,11 @@ impl Runs {
                 if runs[current].predicate != row[P] {
                     current = *lookup.get(&row[P]).ok_or_else(disagree)?;
                 }
-                runs[current].compare(reference, &mut block, pair(row[0], row[OTHER]))?;
+                runs[current].compare(
+                    reference,
+                    &mut block,
+                    encode::<W, 2>([row[0], row[3 - P]])?,
+                )?;
             }
             Ok(())
         })?;
@@ -116,20 +115,20 @@ impl Runs {
     }
 }
 
-struct Cursor<'a> {
+struct Cursor<'a, const W: usize> {
     predicate: TermId,
     next: u64,
     end: u64,
     loaded: u64,
-    rows: &'a mut [Pair],
+    rows: &'a mut [[u8; W]],
 }
 
-impl Cursor<'_> {
+impl<const W: usize> Cursor<'_, W> {
     fn compare(
         &mut self,
         reference: &DiskIndex,
         block: &mut Vec<Key>,
-        row: Pair,
+        row: [u8; W],
     ) -> io::Result<()> {
         if self.next == self.end {
             return Err(disagree());
@@ -145,7 +144,7 @@ impl Cursor<'_> {
                 if p != self.predicate {
                     return Err(disagree());
                 }
-                *slot = pair(a, b);
+                *slot = encode::<W, 2>([a, b])?;
             }
             self.loaded += take as u64;
         }
