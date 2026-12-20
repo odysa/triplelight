@@ -986,6 +986,11 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             for (j, s) in key[..k].iter().enumerate() { if let Slot::Const(id) = s { prefix[j] = id.unwrap() } }
             (*perm, prefix, k)
         }).collect();
+        // With many candidates a few seeks can prove the entire join empty,
+        // including mixed subject/object stars that cannot use degree columns.
+        if counts[0] >= PAR_STAR_MIN_CANDIDATES as u64 && self.disjoint_centers(&prefixes) {
+            return None;
+        }
         // A pattern whose only variable is the center (`?c p o`) is a sorted list of exactly the centers it admits:
         // the leapfrog intersects those, skipping ahead in each, and only the patterns with leaves are probed.
         let (lists, probes): (Vec<usize>, Vec<usize>) = (0..plans.len()).partition(|&i| prefixes[i].2 == 2);
@@ -999,6 +1004,26 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
             probes: probes.into_iter().map(|i| prefixes[i]).collect(),
             lead_is_probe,
         }))
+    }
+
+    /// Every common center must be at least the successor seen so far. A
+    /// second sweep gives earlier lists the bound from the last list. Stop
+    /// there even when the prefixes have holes. Skip derived one-key orders
+    /// which could need an entire regroup just to return one successor.
+    fn disjoint_centers(&self, prefixes: &[(Perm, [TermId; 3], usize)]) -> bool {
+        let mut lower = TermId(0);
+        for _ in 0..2 {
+            let start = lower;
+            for &(perm, key, k) in prefixes {
+                if k == 1 && matches!(perm, Perm::Sop | Perm::Ops) { continue }
+                self.check();
+                let next = self.snap.seek(perm, &key[..k], lower).unwrap_or_else(|e| storage_failure(e));
+                let Some(id) = next else { return true };
+                lower = id;
+            }
+            if lower == start { break }
+        }
+        false
     }
 
     /// Distinct ascending centers from `plan.lists`. When there is only one list, scans it sequentially instead of

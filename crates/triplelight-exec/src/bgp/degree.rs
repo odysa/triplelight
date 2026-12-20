@@ -293,17 +293,26 @@ mod tests {
         let snap = Triples::new(&triples);
         let bgp = join(&snap);
         let left = outgoing(101, 0);
-        for right in [
-            outgoing(100, 1),
-            outgoing(102, 1),
-            outgoing(103, 1),
-            [Slot::Var(1), Slot::Const(Some(TermId(103))), Slot::Var(3)],
-        ] {
-            assert!(matches!(
-                bgp.star_plan(&[left, right], 3),
-                Some(StarPlan::General(_))
-            ));
+        let inbound = [Slot::Var(1), Slot::Const(Some(TermId(103))), Slot::Var(3)];
+        for right in [outgoing(100, 1), outgoing(103, 1), inbound] {
+            for pair in [[left, right], [right, left]] {
+                assert!(bgp.star_plan(&pair, 3).is_none());
+                assert_eq!(bgp.count_star(&pair, 3), (0, 0));
+                assert!(bgp.project_star_center(&pair, 3, false).is_empty());
+            }
         }
+        // Wide sparse spans intersect, but only after aligning over holes.
+        let sparse = [left, outgoing(102, 1)];
+        assert!(matches!(
+            bgp.star_plan(&sparse, 3),
+            Some(StarPlan::General(_))
+        ));
+        let matches = 3 * n / 5 - 2 * n / 5;
+        assert_eq!(bgp.count_star(&sparse, 3), (matches, matches));
+        // Both sides contain n at an inclusive endpoint. Its large outgoing
+        // degree prevents encoding but must be retained by ordinary probes.
+        let touching = [outgoing(100, 0), inbound];
+        assert_eq!(bgp.count_star(&touching, 3), (n + 255, n));
         for rows in [5 * n, MAX_ROWS] {
             assert!(
                 Star::build(&snap, &[(n, left), (rows, outgoing(102, 1))], 3, &|| {}).is_none()
