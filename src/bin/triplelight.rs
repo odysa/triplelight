@@ -44,28 +44,48 @@ mod server;
 #[path = "shell/mod.rs"]
 mod shell;
 
-pub(crate) fn load(path: &str, args: &[String]) -> Backend {
+fn load_workers(path: &str, args: &[String]) -> usize {
+    let configured = args.iter().find_map(|arg| match arg.as_str() {
+        "--parallel-load" => Some(""),
+        _ => arg.strip_prefix("--parallel-load="),
+    });
+    let Some(value) = configured else {
+        return std::thread::available_parallelism().map_or(1, |n| n.get());
+    };
+    let Some(workers) = value.parse::<usize>().ok().filter(|&n| n > 0) else {
+        eprintln!("--parallel-load requires a positive integer");
+        std::process::exit(2);
+    };
+    if path.ends_with(".ttl") && workers > 1 {
+        eprintln!("parallel loader supports N-Triples only"); std::process::exit(2);
+    }
+    workers
+}
+
+fn load_memory(path: &str, workers: usize) -> std::io::Result<MemorySnapshot> {
     let t = Instant::now();
+    let s = if !path.ends_with(".ttl") && workers > 1 {
+        MemorySnapshot::from_ntriples_parallel_file(path, workers)?
+    } else {
+        let f = std::io::BufReader::new(std::fs::File::open(path)?);
+        if path.ends_with(".ttl") { MemorySnapshot::from_turtle(f) } else { MemorySnapshot::from_ntriples(f) }?
+    };
+    eprintln!("loaded {path} in {:.2}s", t.elapsed().as_secs_f64());
+    Ok(s)
+}
+
+pub(crate) fn load(path: &str, args: &[String]) -> Backend {
     if args.iter().any(|a| a == "--disk") {
+        let t = Instant::now();
         let snap = DiskSnapshot::open(path).expect("open disk snapshot");
         eprintln!("opened disk snapshot {path} in {:.2}s", t.elapsed().as_secs_f64());
         return Backend::Disk(snap);
     }
-    let configured = args.iter().find_map(|arg| arg.strip_prefix("--parallel-load="));
-    let workers = configured.map(|v| v.parse::<usize>().expect("parallel-load requires a nonzero integer"))
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
-    if workers == 0 { eprintln!("parallel-load requires a nonzero integer"); std::process::exit(2); }
-    if path.ends_with(".ttl") && configured.is_some() && workers > 1 {
-        eprintln!("parallel loader supports N-Triples only"); std::process::exit(2);
-    }
-    let s = if !path.ends_with(".ttl") && workers > 1 {
-        MemorySnapshot::from_ntriples_parallel_file(path, workers).expect("parallel parse")
-    } else {
-        let f = std::io::BufReader::new(std::fs::File::open(path).expect("open data file"));
-        if path.ends_with(".ttl") { MemorySnapshot::from_turtle(f) } else { MemorySnapshot::from_ntriples(f) }.expect("parse")
-    };
-    eprintln!("loaded {path} in {:.2}s", t.elapsed().as_secs_f64());
-    Backend::Memory(s)
+    let source = load_memory(path, load_workers(path, args)).unwrap_or_else(|e| {
+        eprintln!("could not load {path}: {e}");
+        std::process::exit(1);
+    });
+    Backend::Memory(source)
 }
 
 /// `--entailment=simple|rdfs` (default simple): the regime `query` matches graph patterns under (#108).
@@ -125,8 +145,9 @@ fn main() {
         Some("build-disk") => {
             if args.iter().skip(2).any(|arg| arg == "--help" || arg == "-h") {
                 println!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N] [--build-memory-mb=N] [--build-external] [--orders=4|6]\n\
-                    --parallel-load=N  Ingestion workers; defaults to available cores, 1 forces serial.\n\
-                    External N-Triples parsing uses at most 8 workers and 3 index builders.\n\
+                    --parallel-load=N  Defaults to available cores. Set 1 for serial ingestion.\n\
+                    External N-Triples parsing uses up to 8 workers within the build budget.\n\
+                    Index construction uses up to N workers, one per retained order (4 or 6).\n\
                     --build-memory-mb=N  Advisory strategy/run-buffer target, not a process RSS limit.\n\
                     Temporary files, caches, allocator overhead and concurrent work add memory.\n\
                     --build-external  Force the scratch-backed N-Triples builder.\n\
@@ -138,19 +159,20 @@ fn main() {
                 eprintln!("usage: triplelight build-disk <source.nt|source.ttl> <new-directory> [--parallel-load=N]");
                 std::process::exit(2);
             }
-            if args[2].ends_with(".ttl") {
+            let workers = load_workers(&args[2], &args);
+            let result = if args[2].ends_with(".ttl") {
                 // Turtle takes the in-memory path, which writes all six orders, so a smaller order set can't be honoured.
                 if args.iter().any(|a| a.starts_with("--orders=") && a != "--orders=6") {
                     eprintln!("--orders=4 needs N-Triples input; Turtle builds keep all six orders");
                     std::process::exit(2);
                 }
-                let Backend::Memory(source) = load(&args[2], &args) else { unreachable!() };
-                DiskSnapshot::create(&args[3], &source).expect("create disk snapshot");
+                load_memory(&args[2], workers).and_then(|source| DiskSnapshot::create(&args[3], &source))
             } else {
-                let workers = args.iter().find_map(|arg| arg.strip_prefix("--parallel-load="))
-                    .map(|v| v.parse::<usize>().expect("parallel-load requires a nonzero integer"))
-                    .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
-                triplelight::storage::build_disk_snapshot_with_workers(&args[3], Some(std::path::Path::new(&args[2])), workers).expect("create disk snapshot");
+                triplelight::storage::build_disk_snapshot_with_workers(&args[3], Some(std::path::Path::new(&args[2])), workers)
+            };
+            if let Err(e) = result {
+                eprintln!("disk build failed: {e}");
+                std::process::exit(1);
             }
         }
         Some("query") => {
