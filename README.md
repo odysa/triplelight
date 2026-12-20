@@ -99,6 +99,11 @@ TLS-terminating proxy.
 
 A query body declared over 16 MiB is refused with 413 before any of it is read.
 
+For mixed traffic with slow readers, `serve` and `serve-store` accept `--isolate-streams`.
+This lets up to four extra writers finish eligible large JSON responses when the query
+workers are busy. It can increase memory use and large-response latency. Setting
+`--query-memory-mb` keeps writes on query workers. See the [HTTP measurements](docs/perf-vldb-wave31.md).
+
 Query the server with any SPARQL client, for example:
 
 ```sh
