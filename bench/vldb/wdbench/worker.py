@@ -1,4 +1,4 @@
-"""Supervise one stats-off TripleLight process. No query or server text goes to a report."""
+"""Supervise one HTTP or pipe worker. No query or server text goes to a report."""
 from contextlib import contextmanager
 import http.client
 import json
@@ -71,27 +71,27 @@ def post(port, query, cap, timeout):
 
 # The helper emits one length-delimited body per successful SELECT. Engine
 # errors are fixed identifiers, never exception strings or partial results.
-ID_STATUSES = {"ok", "timeout", "memory_limit", "unsupported", "syntax", "storage_error",
-               "unexpected_result", "error", "oversized_rows", "oversized_bytes"}
+PIPE_STATUSES = {"ok", "timeout", "memory_limit", "unsupported", "syntax", "storage_error",
+                 "unexpected_result", "error", "oversized_rows", "oversized_bytes"}
 
 
-def embedded(proc, query, cap):
+def embedded(proc, query, cap, mode="ids"):
     proc.stdin.write(query + b"\n")
     proc.stdin.flush()
     status, ns, rows, size = proc.stdout.readline(128).decode("ascii").split()
     ns, rows, size = int(ns), int(rows), int(size)
-    if (status not in ID_STATUSES or min(ns, rows, size) < 0 or size > cap
+    if (status not in PIPE_STATUSES or min(ns, rows, size) < 0 or size > cap
             or (status == "ok") != (size > 0)):
         raise ValueError
-    result = {"status": status, "ids_ns": ns}
+    result = {"status": status, f"{mode}_ns": ns}
     if status != "ok":
-        if status in {"oversized_bytes", "oversized_rows"}:
+        if mode == "ids" and status in {"oversized_bytes", "oversized_rows"}:
             result["id_rows"] = rows
         return result, None
     body = proc.stdout.read(size)
     if len(body) != size:
         raise EOFError
-    result["id_rows"] = rows
+    result["id_rows" if mode == "ids" else f"{mode}_rows"] = rows
     return result, body
 
 
@@ -104,6 +104,11 @@ class Worker:
         self.proc = None
         self.starts = 0
         self.wall_limit = args.timeout + args.grace
+
+    def pipe_command(self):
+        args = self.args
+        return [self.binary, args.store, str(args.cache_mb), str(args.timeout),
+                str(args.memory_mb), str(args.max_rows), str(args.max_bytes)]
 
     def start(self):
         args = self.args
@@ -118,8 +123,7 @@ class Worker:
                        f"--query-timeout={args.timeout}"]
             stream = subprocess.DEVNULL
         else:
-            command = [self.binary, args.store, str(args.cache_mb), str(args.timeout),
-                       str(args.memory_mb), str(args.max_rows), str(args.max_bytes)]
+            command = self.pipe_command()
             stream = subprocess.PIPE
         self.proc = subprocess.Popen(command, stdin=stream, stdout=stream, stderr=subprocess.DEVNULL, env=env)
         self.starts += 1
@@ -178,7 +182,7 @@ class Worker:
                 if self.mode == "http":
                     result, body = post(self.port, query, self.args.max_bytes, self.wall_limit)
                 else:
-                    result, body = embedded(self.proc, query, self.args.max_bytes)
+                    result, body = embedded(self.proc, query, self.args.max_bytes, self.mode)
             result.update(wall_ns=time.perf_counter_ns() - started, start=self.starts)
             return result, body
         except (DeadlineExceeded, TimeoutError):
@@ -196,9 +200,9 @@ class Worker:
 
 
 @contextmanager
-def session(mode, binary, args):
+def session(mode, binary, args, worker_type=Worker):
     with tempfile.TemporaryDirectory(prefix="wdbench-") as scratch:
-        worker = Worker(mode, binary, args, scratch)
+        worker = worker_type(mode, binary, args, scratch)
         try:
             yield worker
         finally:

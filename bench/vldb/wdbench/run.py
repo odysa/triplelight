@@ -28,7 +28,7 @@ def unique_object(pairs):
     return value
 
 
-def check_body(body, variables, max_rows, id_rows):
+def check_body(body, variables, max_rows, reported_rows):
     """Only complete, fully typed bags enter a comparison."""
     try:
         document = json.loads(body, object_pairs_hook=unique_object)
@@ -36,7 +36,7 @@ def check_body(body, variables, max_rows, id_rows):
         rows = document["results"]["bindings"]
         if not isinstance(names, list) or len(names) != len(variables) or set(names) != variables:
             return {"status": "invalid_answer"}
-        if not isinstance(rows, list) or (id_rows is not None and id_rows != len(rows)):
+        if not isinstance(rows, list) or (reported_rows is not None and reported_rows != len(rows)):
             return {"status": "invalid_answer"}
         if len(rows) > max_rows:
             return {"status": "oversized_rows", "observed_rows": len(rows)}
@@ -68,6 +68,8 @@ def reference(path, receipt):
     data = json.loads(raw, object_pairs_hook=unique_object)
     if data["dataset"] != receipt["dataset"] or data["source_commit"] != receipt["source_commit"]:
         raise ValueError("reference dataset or query revision differs")
+    if "expected_triples" in data and data["expected_triples"] != receipt["expected_triples"]:
+        raise ValueError("reference graph size differs")
     matching = {}
     for key, sha in receipt["query_sha256"].items():
         if key not in data["answers"]:

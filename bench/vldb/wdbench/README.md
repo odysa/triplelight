@@ -142,6 +142,58 @@ case also returns 2 when no mismatch occurred. When a reference is supplied
 this flag requires all reference answers to match. The default permits
 incomplete coverage so a timeout does not suppress the remaining cases.
 
+## Independent answers from Apache Jena
+
+Set `hdt` to the uncompressed source HDT. The reference worker uses
+[HDT-Jena 3.0.10](https://central.sonatype.com/artifact/org.rdfhdt/hdt-jena/3.0.10)
+with Apache Jena ARQ 4.3.2 to query that file directly. It does not use the
+TripleLight importer, parser, planner or executor. Use a fresh private build
+directory, Maven and JDK 17 or 21. Resolve dependencies once before the run.
+The following steps use Maven Central for the build. Execution is local.
+
+```sh
+tool="$work/jena"
+mkdir -p "$tool/lib" "$tool/classes"
+mvn -B -ntp -f "$w/jena/pom.xml" -Dmaven.repo.local="$tool/m2" \
+    -Dmaven.artifact.threads=2 \
+    org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy-dependencies \
+    -DincludeScope=runtime -DoutputDirectory="$tool/lib"
+javac --release 17 -cp "$tool/lib/*" -d "$tool/classes" "$w/jena/"*.java
+
+python3 "$w/reference.py" "$src" "$hdt" "$work/jena-gate" \
+    --tool "$tool" --suite gate --heap-mb 1536 --timeout 60 --grace 2 \
+    --max-rows 100000 --max-bytes 33554432
+python3 "$w/run.py" "$src" "$store" "$work/verified-gate" \
+    --http "$http" --ids "$ids" --suite gate \
+    --reference "$work/jena-gate/reference.json"
+```
+
+For the full run, select `--suite full` on both commands and use fresh
+output directories. Keep `java -version` with the run metadata. Before
+querying, the reference runner verifies the [Zenodo](https://zenodo.org/records/13741626)
+file checksum and records a SHA-256. Each fresh worker verifies
+1,253,567,798 triples and 92,498,623 subjects. `mapHDT` opens the file
+read-only and creates no index. Reverse lookups may require linear scans.
+Budget for timeouts on the real graph.
+
+One JVM processes cases in manifest order with two active processors.
+`--heap-mb` caps Java heap only. Allow memory for mapped pages, JVM native
+allocations and a Python process parsing one response at a time. `jena_ns`
+covers parsing, execution, consumption and SPARQL JSON serialization.
+Use this arm for validation. The results include first-use overhead and
+Jena uses different JSON whitespace, so the same byte budget can reject
+different answers. A wall deadline covers the exchange. A stuck or exited
+JVM produces a failed observation and is replaced for the next query.
+
+`reference.json` includes artifact hashes, graph identity, budgets,
+coverage and typed digests for complete answers. `samples.jsonl` retains
+each attempt. No failed, interrupted or oversized answer enters the
+reference. `--require-complete` makes missing answers fail the command.
+Preserve all mismatches for analysis. A disagreement alone cannot identify
+which engine is correct. In particular, check discrepancies on nullable
+path sequences against the [SPARQL path semantics](https://www.w3.org/TR/sparql11-query/#propertypaths)
+when a term occurs only as a predicate or is absent from the graph.
+
 ## Offline tests
 
 The fixtures use invented patterns and a tiny local graph. No network or
@@ -150,5 +202,6 @@ labelled checks on small test stores.
 
 ```sh
 cargo test --locked --release --manifest-path "$w/Cargo.toml" --target-dir "$work/build"
-WDBENCH_HTTP="$http" WDBENCH_IDS="$ids" python3 "$w/test_protocol.py" -v
+WDBENCH_HTTP="$http" WDBENCH_IDS="$ids" WDBENCH_REFERENCE="$tool" \
+    python3 -m unittest discover -s "$w" -v
 ```
