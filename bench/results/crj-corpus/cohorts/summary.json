@@ -1,0 +1,2581 @@
+{
+  "format": "crj-cohort-report-v1",
+  "packs_sha256": {
+    "audit-crjmain-crj1-http": "8f119f684f81c705d585165f88ff950b805a0cd0ed4c02842fd59a952001df82",
+    "audit-crjmain-crj1-ids": "4fcd6a6bdcc81d5dae6b66d2de9a7d7594b172d2647117d1973ddcd3fe724919"
+  },
+  "controls_sha256": {
+    "full-crjobserve-ids-observe": "9994fd01835a9ff1a82ff0624d9c8dc599348d914e3b83974874946cfcc6ce2e",
+    "full-crjmain-ids-base": "5f14a473872cfbba682ef8bc4595b2603cda149cfa09081778f8ce1da2ac00a8",
+    "full-crjmain-http-base": "daa9ee94529da88c7ab1ae23b99ff2387ca3ba7d293ee82979f3da2fc7a8b380"
+  },
+  "reference_sha256": "8137214ea35e989659e3e8205b624ed244a4c79a59ebe356b948a3cf1a8b81da",
+  "prefixes_sha256": "e2a890354bd1ec404516e60f67ea3908decc75dcf91c8ac59a4d070c4012b161",
+  "campaigns": {
+    "audit-crjmain-crj1-http": {
+      "arms": {
+        "main": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 1,
+            "timeout": 1
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "timeout": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 5749768192,
+          "peak_cgroup_bytes": 6702043136,
+          "starts": 2,
+          "oom_kills": 0,
+          "work": {
+            "batches": 0,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 0,
+            "by_query": {},
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0,
+            "rows": 0,
+            "pairs": 0
+          },
+          "common_work": {
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0
+          }
+        },
+        "disabled": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 1,
+            "timeout": 1
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "timeout": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 5691060224,
+          "peak_cgroup_bytes": 6708879360,
+          "starts": 2,
+          "oom_kills": 0,
+          "work": {
+            "batches": 0,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 0,
+            "by_query": {},
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0,
+            "rows": 0,
+            "pairs": 0
+          },
+          "common_work": {
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0
+          }
+        },
+        "forward": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 4421480448,
+          "peak_cgroup_bytes": 6726201344,
+          "starts": 3,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 763067192,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 179,
+                "edges": 108,
+                "rounds": 179,
+                "seeks": 179,
+                "counts": 0,
+                "scheduler_ns": 132832,
+                "probe_ns": 411831
+              },
+              "c2rpqs/129": {
+                "events": 3539,
+                "edges": 2031,
+                "rounds": 3539,
+                "seeks": 3539,
+                "counts": 0,
+                "scheduler_ns": 434273,
+                "probe_ns": 1528928
+              },
+              "c2rpqs/133": {
+                "events": 3703,
+                "edges": 2122,
+                "rounds": 3703,
+                "seeks": 3703,
+                "counts": 0,
+                "scheduler_ns": 528658,
+                "probe_ns": 1171199
+              },
+              "c2rpqs/125": {
+                "events": 3643,
+                "edges": 2090,
+                "rounds": 3643,
+                "seeks": 3643,
+                "counts": 0,
+                "scheduler_ns": 466074,
+                "probe_ns": 1237397
+              },
+              "c2rpqs/126": {
+                "events": 799,
+                "edges": 472,
+                "rounds": 799,
+                "seeks": 799,
+                "counts": 0,
+                "scheduler_ns": 107883,
+                "probe_ns": 299019
+              },
+              "c2rpqs/143": {
+                "events": 666390,
+                "edges": 377135,
+                "rounds": 666390,
+                "seeks": 666390,
+                "counts": 0,
+                "scheduler_ns": 175200488,
+                "probe_ns": 195522914
+              },
+              "c2rpqs/124": {
+                "events": 916,
+                "edges": 537,
+                "rounds": 916,
+                "seeks": 916,
+                "counts": 0,
+                "scheduler_ns": 90450,
+                "probe_ns": 476940
+              },
+              "c2rpqs/132": {
+                "events": 3643,
+                "edges": 2090,
+                "rounds": 3643,
+                "seeks": 3643,
+                "counts": 0,
+                "scheduler_ns": 555103,
+                "probe_ns": 1280941
+              },
+              "c2rpqs/127": {
+                "events": 1493,
+                "edges": 868,
+                "rounds": 1493,
+                "seeks": 1493,
+                "counts": 0,
+                "scheduler_ns": 175548,
+                "probe_ns": 307739
+              },
+              "c2rpqs/123": {
+                "events": 1493,
+                "edges": 868,
+                "rounds": 1493,
+                "seeks": 1493,
+                "counts": 0,
+                "scheduler_ns": 142198,
+                "probe_ns": 284997
+              }
+            },
+            "events": 685798,
+            "edges": 388321,
+            "rounds": 685798,
+            "seeks": 685798,
+            "counts": 0,
+            "scheduler_ns": 177833507,
+            "probe_ns": 202521905,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 19408,
+            "edges": 11186,
+            "rounds": 19408,
+            "seeks": 19408,
+            "counts": 0,
+            "scheduler_ns": 2633019,
+            "probe_ns": 6998991
+          }
+        },
+        "reverse": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 4477628416,
+          "peak_cgroup_bytes": 6708068352,
+          "starts": 3,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 853834552,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 10692218,
+                "edges": 5685504,
+                "rounds": 10692218,
+                "seeks": 10692218,
+                "counts": 0,
+                "scheduler_ns": 1738926379,
+                "probe_ns": 1047385431
+              },
+              "c2rpqs/129": {
+                "events": 4597,
+                "edges": 2507,
+                "rounds": 4597,
+                "seeks": 4597,
+                "counts": 0,
+                "scheduler_ns": 617360,
+                "probe_ns": 2274318
+              },
+              "c2rpqs/133": {
+                "events": 4640,
+                "edges": 2524,
+                "rounds": 4640,
+                "seeks": 4640,
+                "counts": 0,
+                "scheduler_ns": 612990,
+                "probe_ns": 1597446
+              },
+              "c2rpqs/125": {
+                "events": 4598,
+                "edges": 2507,
+                "rounds": 4598,
+                "seeks": 4598,
+                "counts": 0,
+                "scheduler_ns": 616779,
+                "probe_ns": 1502186
+              },
+              "c2rpqs/126": {
+                "events": 895,
+                "edges": 508,
+                "rounds": 895,
+                "seeks": 895,
+                "counts": 0,
+                "scheduler_ns": 98134,
+                "probe_ns": 249052
+              },
+              "c2rpqs/143": {
+                "events": 6012308,
+                "edges": 3059475,
+                "rounds": 6012308,
+                "seeks": 6012308,
+                "counts": 0,
+                "scheduler_ns": 1011530688,
+                "probe_ns": 726205472
+              },
+              "c2rpqs/124": {
+                "events": 705,
+                "edges": 377,
+                "rounds": 705,
+                "seeks": 705,
+                "counts": 0,
+                "scheduler_ns": 74720,
+                "probe_ns": 379305
+              },
+              "c2rpqs/132": {
+                "events": 4598,
+                "edges": 2507,
+                "rounds": 4598,
+                "seeks": 4598,
+                "counts": 0,
+                "scheduler_ns": 636205,
+                "probe_ns": 2172804
+              },
+              "c2rpqs/127": {
+                "events": 1435,
+                "edges": 782,
+                "rounds": 1435,
+                "seeks": 1435,
+                "counts": 0,
+                "scheduler_ns": 143136,
+                "probe_ns": 358918
+              },
+              "c2rpqs/123": {
+                "events": 1438,
+                "edges": 782,
+                "rounds": 1438,
+                "seeks": 1438,
+                "counts": 0,
+                "scheduler_ns": 147345,
+                "probe_ns": 394065
+              }
+            },
+            "events": 16727432,
+            "edges": 8757473,
+            "rounds": 16727432,
+            "seeks": 16727432,
+            "counts": 0,
+            "scheduler_ns": 2753403736,
+            "probe_ns": 1782518997,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 10715124,
+            "edges": 5697998,
+            "rounds": 10715124,
+            "seeks": 10715124,
+            "counts": 0,
+            "scheduler_ns": 1741873048,
+            "probe_ns": 1056313525
+          }
+        },
+        "heuristic": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 4427014144,
+          "peak_cgroup_bytes": 6717792256,
+          "starts": 3,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 759831352,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 179,
+                "edges": 108,
+                "rounds": 179,
+                "seeks": 179,
+                "counts": 2,
+                "scheduler_ns": 472882,
+                "probe_ns": 451924
+              },
+              "c2rpqs/129": {
+                "events": 4964,
+                "edges": 2811,
+                "rounds": 4964,
+                "seeks": 4964,
+                "counts": 152,
+                "scheduler_ns": 656093,
+                "probe_ns": 3990324
+              },
+              "c2rpqs/133": {
+                "events": 5070,
+                "edges": 2870,
+                "rounds": 5070,
+                "seeks": 5070,
+                "counts": 162,
+                "scheduler_ns": 747947,
+                "probe_ns": 2253120
+              },
+              "c2rpqs/125": {
+                "events": 4968,
+                "edges": 2813,
+                "rounds": 4968,
+                "seeks": 4968,
+                "counts": 156,
+                "scheduler_ns": 697609,
+                "probe_ns": 2021993
+              },
+              "c2rpqs/126": {
+                "events": 930,
+                "edges": 545,
+                "rounds": 930,
+                "seeks": 930,
+                "counts": 84,
+                "scheduler_ns": 126021,
+                "probe_ns": 393164
+              },
+              "c2rpqs/143": {
+                "events": 582062,
+                "edges": 326156,
+                "rounds": 582062,
+                "seeks": 582062,
+                "counts": 40892,
+                "scheduler_ns": 186825388,
+                "probe_ns": 248481790
+              },
+              "c2rpqs/124": {
+                "events": 940,
+                "edges": 533,
+                "rounds": 940,
+                "seeks": 940,
+                "counts": 26,
+                "scheduler_ns": 96929,
+                "probe_ns": 649076
+              },
+              "c2rpqs/132": {
+                "events": 4968,
+                "edges": 2813,
+                "rounds": 4968,
+                "seeks": 4968,
+                "counts": 156,
+                "scheduler_ns": 605742,
+                "probe_ns": 2189221
+              },
+              "c2rpqs/127": {
+                "events": 1810,
+                "edges": 1027,
+                "rounds": 1810,
+                "seeks": 1810,
+                "counts": 56,
+                "scheduler_ns": 196861,
+                "probe_ns": 487746
+              },
+              "c2rpqs/123": {
+                "events": 1764,
+                "edges": 1005,
+                "rounds": 1764,
+                "seeks": 1764,
+                "counts": 54,
+                "scheduler_ns": 194882,
+                "probe_ns": 475506
+              }
+            },
+            "events": 607655,
+            "edges": 340681,
+            "rounds": 607655,
+            "seeks": 607655,
+            "counts": 41740,
+            "scheduler_ns": 190620354,
+            "probe_ns": 261393864,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 25593,
+            "edges": 14525,
+            "rounds": 25593,
+            "seeks": 25593,
+            "counts": 848,
+            "scheduler_ns": 3794966,
+            "probe_ns": 12912074
+          }
+        },
+        "independent": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 4430143488,
+          "peak_cgroup_bytes": 6707625984,
+          "starts": 3,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 754564920,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 173874,
+                "edges": 116477,
+                "rounds": 86937,
+                "seeks": 173874,
+                "counts": 0,
+                "scheduler_ns": 11290973,
+                "probe_ns": 46309082
+              },
+              "c2rpqs/129": {
+                "events": 23770,
+                "edges": 13821,
+                "rounds": 11885,
+                "seeks": 23770,
+                "counts": 0,
+                "scheduler_ns": 1710995,
+                "probe_ns": 9200235
+              },
+              "c2rpqs/133": {
+                "events": 25694,
+                "edges": 14931,
+                "rounds": 12847,
+                "seeks": 25694,
+                "counts": 0,
+                "scheduler_ns": 1855833,
+                "probe_ns": 7243014
+              },
+              "c2rpqs/125": {
+                "events": 24280,
+                "edges": 14130,
+                "rounds": 12140,
+                "seeks": 24280,
+                "counts": 0,
+                "scheduler_ns": 1776905,
+                "probe_ns": 6457353
+              },
+              "c2rpqs/126": {
+                "events": 1730,
+                "edges": 1109,
+                "rounds": 865,
+                "seeks": 1730,
+                "counts": 0,
+                "scheduler_ns": 134944,
+                "probe_ns": 522544
+              },
+              "c2rpqs/143": {
+                "events": 16474440,
+                "edges": 10666140,
+                "rounds": 8237220,
+                "seeks": 16474440,
+                "counts": 0,
+                "scheduler_ns": 1090875679,
+                "probe_ns": 3754199641
+              },
+              "c2rpqs/124": {
+                "events": 2660,
+                "edges": 1531,
+                "rounds": 1330,
+                "seeks": 2660,
+                "counts": 0,
+                "scheduler_ns": 185478,
+                "probe_ns": 1256963
+              },
+              "c2rpqs/132": {
+                "events": 24280,
+                "edges": 14130,
+                "rounds": 12140,
+                "seeks": 24280,
+                "counts": 0,
+                "scheduler_ns": 1729349,
+                "probe_ns": 6984845
+              },
+              "c2rpqs/127": {
+                "events": 6464,
+                "edges": 3760,
+                "rounds": 3232,
+                "seeks": 6464,
+                "counts": 0,
+                "scheduler_ns": 434361,
+                "probe_ns": 1227685
+              },
+              "c2rpqs/123": {
+                "events": 6692,
+                "edges": 3895,
+                "rounds": 3346,
+                "seeks": 6692,
+                "counts": 0,
+                "scheduler_ns": 463912,
+                "probe_ns": 1265972
+              }
+            },
+            "events": 16763884,
+            "edges": 10849924,
+            "rounds": 8381942,
+            "seeks": 16763884,
+            "counts": 0,
+            "scheduler_ns": 1110458429,
+            "probe_ns": 3834667334,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 289444,
+            "edges": 183784,
+            "rounds": 144722,
+            "seeks": 289444,
+            "counts": 0,
+            "scheduler_ns": 19582750,
+            "probe_ns": 80467693
+          }
+        },
+        "paired": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 4433670144,
+          "peak_cgroup_bytes": 6710345728,
+          "starts": 3,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 764115768,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 358,
+                "edges": 281,
+                "rounds": 179,
+                "seeks": 358,
+                "counts": 0,
+                "scheduler_ns": 536806,
+                "probe_ns": 500571
+              },
+              "c2rpqs/129": {
+                "events": 3460,
+                "edges": 1947,
+                "rounds": 1730,
+                "seeks": 3460,
+                "counts": 0,
+                "scheduler_ns": 518309,
+                "probe_ns": 3782691
+              },
+              "c2rpqs/133": {
+                "events": 3508,
+                "edges": 1971,
+                "rounds": 1754,
+                "seeks": 3508,
+                "counts": 0,
+                "scheduler_ns": 492708,
+                "probe_ns": 1819611
+              },
+              "c2rpqs/125": {
+                "events": 3468,
+                "edges": 1951,
+                "rounds": 1734,
+                "seeks": 3468,
+                "counts": 0,
+                "scheduler_ns": 546526,
+                "probe_ns": 1658988
+              },
+              "c2rpqs/126": {
+                "events": 978,
+                "edges": 581,
+                "rounds": 489,
+                "seeks": 978,
+                "counts": 0,
+                "scheduler_ns": 104306,
+                "probe_ns": 406992
+              },
+              "c2rpqs/143": {
+                "events": 648254,
+                "edges": 403345,
+                "rounds": 324127,
+                "seeks": 648254,
+                "counts": 0,
+                "scheduler_ns": 229305215,
+                "probe_ns": 270668908
+              },
+              "c2rpqs/124": {
+                "events": 1092,
+                "edges": 625,
+                "rounds": 546,
+                "seeks": 1092,
+                "counts": 0,
+                "scheduler_ns": 111105,
+                "probe_ns": 919499
+              },
+              "c2rpqs/132": {
+                "events": 3468,
+                "edges": 1951,
+                "rounds": 1734,
+                "seeks": 3468,
+                "counts": 0,
+                "scheduler_ns": 517262,
+                "probe_ns": 2341072
+              },
+              "c2rpqs/127": {
+                "events": 1756,
+                "edges": 1009,
+                "rounds": 878,
+                "seeks": 1756,
+                "counts": 0,
+                "scheduler_ns": 180783,
+                "probe_ns": 531485
+              },
+              "c2rpqs/123": {
+                "events": 1692,
+                "edges": 974,
+                "rounds": 846,
+                "seeks": 1692,
+                "counts": 0,
+                "scheduler_ns": 179973,
+                "probe_ns": 514689
+              }
+            },
+            "events": 668034,
+            "edges": 414635,
+            "rounds": 334017,
+            "seeks": 668034,
+            "counts": 0,
+            "scheduler_ns": 232492993,
+            "probe_ns": 283144506,
+            "rows": 27227058,
+            "pairs": 416443,
+            "oracle": {
+              "matched": [
+                "c2rpqs/234",
+                "c2rpqs/129",
+                "c2rpqs/133",
+                "c2rpqs/125",
+                "c2rpqs/126",
+                "c2rpqs/143",
+                "c2rpqs/124",
+                "c2rpqs/132",
+                "c2rpqs/127",
+                "c2rpqs/123"
+              ],
+              "total_opt": 410929,
+              "aggregate_ratio": "668034/410929",
+              "complete": true
+            }
+          },
+          "common_work": {
+            "events": 19780,
+            "edges": 11290,
+            "rounds": 9890,
+            "seeks": 19780,
+            "counts": 0,
+            "scheduler_ns": 3187778,
+            "probe_ns": 12475598
+          }
+        },
+        "meeting": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_bytes": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_bytes": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 4428849152,
+          "peak_cgroup_bytes": 6708920320,
+          "starts": 3,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 764115768,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 358,
+                "edges": 281,
+                "rounds": 179,
+                "seeks": 358,
+                "counts": 0,
+                "scheduler_ns": 512077,
+                "probe_ns": 489843
+              },
+              "c2rpqs/129": {
+                "events": 3396,
+                "edges": 1907,
+                "rounds": 1698,
+                "seeks": 3396,
+                "counts": 0,
+                "scheduler_ns": 552579,
+                "probe_ns": 4289715
+              },
+              "c2rpqs/133": {
+                "events": 3438,
+                "edges": 1925,
+                "rounds": 1719,
+                "seeks": 3438,
+                "counts": 0,
+                "scheduler_ns": 551870,
+                "probe_ns": 1669223
+              },
+              "c2rpqs/125": {
+                "events": 3400,
+                "edges": 1908,
+                "rounds": 1700,
+                "seeks": 3400,
+                "counts": 0,
+                "scheduler_ns": 551407,
+                "probe_ns": 1610902
+              },
+              "c2rpqs/126": {
+                "events": 904,
+                "edges": 538,
+                "rounds": 452,
+                "seeks": 904,
+                "counts": 0,
+                "scheduler_ns": 138233,
+                "probe_ns": 382283
+              },
+              "c2rpqs/143": {
+                "events": 647158,
+                "edges": 402522,
+                "rounds": 323579,
+                "seeks": 647158,
+                "counts": 0,
+                "scheduler_ns": 272103955,
+                "probe_ns": 292198975
+              },
+              "c2rpqs/124": {
+                "events": 1092,
+                "edges": 625,
+                "rounds": 546,
+                "seeks": 1092,
+                "counts": 0,
+                "scheduler_ns": 113057,
+                "probe_ns": 794437
+              },
+              "c2rpqs/132": {
+                "events": 3400,
+                "edges": 1908,
+                "rounds": 1700,
+                "seeks": 3400,
+                "counts": 0,
+                "scheduler_ns": 588547,
+                "probe_ns": 2030436
+              },
+              "c2rpqs/127": {
+                "events": 1748,
+                "edges": 1004,
+                "rounds": 874,
+                "seeks": 1748,
+                "counts": 0,
+                "scheduler_ns": 186064,
+                "probe_ns": 467928
+              },
+              "c2rpqs/123": {
+                "events": 1684,
+                "edges": 971,
+                "rounds": 842,
+                "seeks": 1684,
+                "counts": 0,
+                "scheduler_ns": 186173,
+                "probe_ns": 506184
+              }
+            },
+            "events": 666578,
+            "edges": 413589,
+            "rounds": 333289,
+            "seeks": 666578,
+            "counts": 0,
+            "scheduler_ns": 275483962,
+            "probe_ns": 304439926,
+            "rows": 27227058,
+            "pairs": 416443,
+            "oracle": {
+              "matched": [
+                "c2rpqs/234",
+                "c2rpqs/129",
+                "c2rpqs/133",
+                "c2rpqs/125",
+                "c2rpqs/126",
+                "c2rpqs/143",
+                "c2rpqs/124",
+                "c2rpqs/132",
+                "c2rpqs/127",
+                "c2rpqs/123"
+              ],
+              "total_opt": 409593,
+              "aggregate_ratio": "666578/409593",
+              "complete": true
+            }
+          },
+          "common_work": {
+            "events": 19420,
+            "edges": 11067,
+            "rounds": 9710,
+            "seeks": 19420,
+            "counts": 0,
+            "scheduler_ns": 3380007,
+            "probe_ns": 12240951
+          }
+        }
+      },
+      "utc_seconds": {
+        "receipt": 1797784289,
+        "started": 1797784289,
+        "complete": 1797785226
+      },
+      "attempts": 224,
+      "elapsed_s": 937,
+      "submitted_per_s": 0.239061,
+      "typed_per_s": 0.11953,
+      "source": "83c9f768a2339058bbb1a0d44c41803fffdf7194",
+      "common_links": [
+        "c2rpqs/234",
+        "c2rpqs/129",
+        "c2rpqs/133",
+        "c2rpqs/125",
+        "c2rpqs/126",
+        "c2rpqs/124",
+        "c2rpqs/132",
+        "c2rpqs/127",
+        "c2rpqs/123"
+      ]
+    },
+    "audit-crjmain-crj1-ids": {
+      "arms": {
+        "main": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 1,
+            "timeout": 1
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "timeout": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 6044434432,
+          "peak_cgroup_bytes": 6719406080,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 0,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 0,
+            "by_query": {},
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0,
+            "rows": 0,
+            "pairs": 0
+          },
+          "common_work": {
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0
+          }
+        },
+        "disabled": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 1,
+            "timeout": 1
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "timeout": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 0,
+          "process_hwm_bytes": 6039842816,
+          "peak_cgroup_bytes": 6719225856,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 0,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 0,
+            "by_query": {},
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0,
+            "rows": 0,
+            "pairs": 0
+          },
+          "common_work": {
+            "events": 0,
+            "edges": 0,
+            "rounds": 0,
+            "seeks": 0,
+            "counts": 0,
+            "scheduler_ns": 0,
+            "probe_ns": 0
+          }
+        },
+        "forward": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 1,
+          "process_hwm_bytes": 5794553856,
+          "peak_cgroup_bytes": 6412689408,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 763067192,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 179,
+                "edges": 108,
+                "rounds": 179,
+                "seeks": 179,
+                "counts": 0,
+                "scheduler_ns": 146001,
+                "probe_ns": 491783
+              },
+              "c2rpqs/129": {
+                "events": 3539,
+                "edges": 2031,
+                "rounds": 3539,
+                "seeks": 3539,
+                "counts": 0,
+                "scheduler_ns": 448754,
+                "probe_ns": 1600372
+              },
+              "c2rpqs/133": {
+                "events": 3703,
+                "edges": 2122,
+                "rounds": 3703,
+                "seeks": 3703,
+                "counts": 0,
+                "scheduler_ns": 464350,
+                "probe_ns": 1108221
+              },
+              "c2rpqs/125": {
+                "events": 3643,
+                "edges": 2090,
+                "rounds": 3643,
+                "seeks": 3643,
+                "counts": 0,
+                "scheduler_ns": 477330,
+                "probe_ns": 1200893
+              },
+              "c2rpqs/126": {
+                "events": 799,
+                "edges": 472,
+                "rounds": 799,
+                "seeks": 799,
+                "counts": 0,
+                "scheduler_ns": 89842,
+                "probe_ns": 255468
+              },
+              "c2rpqs/143": {
+                "events": 666390,
+                "edges": 377135,
+                "rounds": 666390,
+                "seeks": 666390,
+                "counts": 0,
+                "scheduler_ns": 193776264,
+                "probe_ns": 216978720
+              },
+              "c2rpqs/124": {
+                "events": 916,
+                "edges": 537,
+                "rounds": 916,
+                "seeks": 916,
+                "counts": 0,
+                "scheduler_ns": 104301,
+                "probe_ns": 501358
+              },
+              "c2rpqs/132": {
+                "events": 3643,
+                "edges": 2090,
+                "rounds": 3643,
+                "seeks": 3643,
+                "counts": 0,
+                "scheduler_ns": 440539,
+                "probe_ns": 1380750
+              },
+              "c2rpqs/127": {
+                "events": 1493,
+                "edges": 868,
+                "rounds": 1493,
+                "seeks": 1493,
+                "counts": 0,
+                "scheduler_ns": 149474,
+                "probe_ns": 309450
+              },
+              "c2rpqs/123": {
+                "events": 1493,
+                "edges": 868,
+                "rounds": 1493,
+                "seeks": 1493,
+                "counts": 0,
+                "scheduler_ns": 146610,
+                "probe_ns": 318839
+              }
+            },
+            "events": 685798,
+            "edges": 388321,
+            "rounds": 685798,
+            "seeks": 685798,
+            "counts": 0,
+            "scheduler_ns": 196243465,
+            "probe_ns": 224145854,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 19408,
+            "edges": 11186,
+            "rounds": 19408,
+            "seeks": 19408,
+            "counts": 0,
+            "scheduler_ns": 2467201,
+            "probe_ns": 7167134
+          }
+        },
+        "reverse": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 1,
+          "process_hwm_bytes": 5949337600,
+          "peak_cgroup_bytes": 6559129600,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 853834552,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 10692218,
+                "edges": 5685504,
+                "rounds": 10692218,
+                "seeks": 10692218,
+                "counts": 0,
+                "scheduler_ns": 1810831167,
+                "probe_ns": 1007567260
+              },
+              "c2rpqs/129": {
+                "events": 4597,
+                "edges": 2507,
+                "rounds": 4597,
+                "seeks": 4597,
+                "counts": 0,
+                "scheduler_ns": 618814,
+                "probe_ns": 2464737
+              },
+              "c2rpqs/133": {
+                "events": 4640,
+                "edges": 2524,
+                "rounds": 4640,
+                "seeks": 4640,
+                "counts": 0,
+                "scheduler_ns": 631562,
+                "probe_ns": 1880256
+              },
+              "c2rpqs/125": {
+                "events": 4598,
+                "edges": 2507,
+                "rounds": 4598,
+                "seeks": 4598,
+                "counts": 0,
+                "scheduler_ns": 571443,
+                "probe_ns": 1744367
+              },
+              "c2rpqs/126": {
+                "events": 895,
+                "edges": 508,
+                "rounds": 895,
+                "seeks": 895,
+                "counts": 0,
+                "scheduler_ns": 107183,
+                "probe_ns": 241952
+              },
+              "c2rpqs/143": {
+                "events": 6012308,
+                "edges": 3059475,
+                "rounds": 6012308,
+                "seeks": 6012308,
+                "counts": 0,
+                "scheduler_ns": 1110784274,
+                "probe_ns": 711580098
+              },
+              "c2rpqs/124": {
+                "events": 705,
+                "edges": 377,
+                "rounds": 705,
+                "seeks": 705,
+                "counts": 0,
+                "scheduler_ns": 74729,
+                "probe_ns": 191683
+              },
+              "c2rpqs/132": {
+                "events": 4598,
+                "edges": 2507,
+                "rounds": 4598,
+                "seeks": 4598,
+                "counts": 0,
+                "scheduler_ns": 938329,
+                "probe_ns": 1717349
+              },
+              "c2rpqs/127": {
+                "events": 1435,
+                "edges": 782,
+                "rounds": 1435,
+                "seeks": 1435,
+                "counts": 0,
+                "scheduler_ns": 158310,
+                "probe_ns": 356911
+              },
+              "c2rpqs/123": {
+                "events": 1438,
+                "edges": 782,
+                "rounds": 1438,
+                "seeks": 1438,
+                "counts": 0,
+                "scheduler_ns": 161348,
+                "probe_ns": 377709
+              }
+            },
+            "events": 16727432,
+            "edges": 8757473,
+            "rounds": 16727432,
+            "seeks": 16727432,
+            "counts": 0,
+            "scheduler_ns": 2924877159,
+            "probe_ns": 1728122322,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 10715124,
+            "edges": 5697998,
+            "rounds": 10715124,
+            "seeks": 10715124,
+            "counts": 0,
+            "scheduler_ns": 1814092885,
+            "probe_ns": 1016542224
+          }
+        },
+        "heuristic": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 1,
+          "process_hwm_bytes": 6028312576,
+          "peak_cgroup_bytes": 6674767872,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 759831352,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 179,
+                "edges": 108,
+                "rounds": 179,
+                "seeks": 179,
+                "counts": 2,
+                "scheduler_ns": 134088,
+                "probe_ns": 497775
+              },
+              "c2rpqs/129": {
+                "events": 4964,
+                "edges": 2811,
+                "rounds": 4964,
+                "seeks": 4964,
+                "counts": 152,
+                "scheduler_ns": 641020,
+                "probe_ns": 2610951
+              },
+              "c2rpqs/133": {
+                "events": 5070,
+                "edges": 2870,
+                "rounds": 5070,
+                "seeks": 5070,
+                "counts": 162,
+                "scheduler_ns": 658073,
+                "probe_ns": 2044986
+              },
+              "c2rpqs/125": {
+                "events": 4968,
+                "edges": 2813,
+                "rounds": 4968,
+                "seeks": 4968,
+                "counts": 156,
+                "scheduler_ns": 635307,
+                "probe_ns": 1913144
+              },
+              "c2rpqs/126": {
+                "events": 930,
+                "edges": 545,
+                "rounds": 930,
+                "seeks": 930,
+                "counts": 84,
+                "scheduler_ns": 113769,
+                "probe_ns": 424781
+              },
+              "c2rpqs/143": {
+                "events": 582062,
+                "edges": 326156,
+                "rounds": 582062,
+                "seeks": 582062,
+                "counts": 40892,
+                "scheduler_ns": 180511952,
+                "probe_ns": 233652742
+              },
+              "c2rpqs/124": {
+                "events": 940,
+                "edges": 533,
+                "rounds": 940,
+                "seeks": 940,
+                "counts": 26,
+                "scheduler_ns": 116216,
+                "probe_ns": 522845
+              },
+              "c2rpqs/132": {
+                "events": 4968,
+                "edges": 2813,
+                "rounds": 4968,
+                "seeks": 4968,
+                "counts": 156,
+                "scheduler_ns": 621491,
+                "probe_ns": 2167478
+              },
+              "c2rpqs/127": {
+                "events": 1810,
+                "edges": 1027,
+                "rounds": 1810,
+                "seeks": 1810,
+                "counts": 56,
+                "scheduler_ns": 181732,
+                "probe_ns": 472386
+              },
+              "c2rpqs/123": {
+                "events": 1764,
+                "edges": 1005,
+                "rounds": 1764,
+                "seeks": 1764,
+                "counts": 54,
+                "scheduler_ns": 185488,
+                "probe_ns": 473451
+              }
+            },
+            "events": 607655,
+            "edges": 340681,
+            "rounds": 607655,
+            "seeks": 607655,
+            "counts": 41740,
+            "scheduler_ns": 183799136,
+            "probe_ns": 244780539,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 25593,
+            "edges": 14525,
+            "rounds": 25593,
+            "seeks": 25593,
+            "counts": 848,
+            "scheduler_ns": 3287184,
+            "probe_ns": 11127797
+          }
+        },
+        "independent": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 1,
+          "process_hwm_bytes": 5706031104,
+          "peak_cgroup_bytes": 6269419520,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 754564920,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 173874,
+                "edges": 116477,
+                "rounds": 86937,
+                "seeks": 173874,
+                "counts": 0,
+                "scheduler_ns": 11297053,
+                "probe_ns": 46952700
+              },
+              "c2rpqs/129": {
+                "events": 23770,
+                "edges": 13821,
+                "rounds": 11885,
+                "seeks": 23770,
+                "counts": 0,
+                "scheduler_ns": 1649527,
+                "probe_ns": 6737254
+              },
+              "c2rpqs/133": {
+                "events": 25694,
+                "edges": 14931,
+                "rounds": 12847,
+                "seeks": 25694,
+                "counts": 0,
+                "scheduler_ns": 1751875,
+                "probe_ns": 6871868
+              },
+              "c2rpqs/125": {
+                "events": 24280,
+                "edges": 14130,
+                "rounds": 12140,
+                "seeks": 24280,
+                "counts": 0,
+                "scheduler_ns": 1759841,
+                "probe_ns": 7173895
+              },
+              "c2rpqs/126": {
+                "events": 1730,
+                "edges": 1109,
+                "rounds": 865,
+                "seeks": 1730,
+                "counts": 0,
+                "scheduler_ns": 146611,
+                "probe_ns": 509180
+              },
+              "c2rpqs/143": {
+                "events": 16474440,
+                "edges": 10666140,
+                "rounds": 8237220,
+                "seeks": 16474440,
+                "counts": 0,
+                "scheduler_ns": 1094092479,
+                "probe_ns": 3842543409
+              },
+              "c2rpqs/124": {
+                "events": 2660,
+                "edges": 1531,
+                "rounds": 1330,
+                "seeks": 2660,
+                "counts": 0,
+                "scheduler_ns": 188185,
+                "probe_ns": 834556
+              },
+              "c2rpqs/132": {
+                "events": 24280,
+                "edges": 14130,
+                "rounds": 12140,
+                "seeks": 24280,
+                "counts": 0,
+                "scheduler_ns": 1698592,
+                "probe_ns": 6605017
+              },
+              "c2rpqs/127": {
+                "events": 6464,
+                "edges": 3760,
+                "rounds": 3232,
+                "seeks": 6464,
+                "counts": 0,
+                "scheduler_ns": 423067,
+                "probe_ns": 1241726
+              },
+              "c2rpqs/123": {
+                "events": 6692,
+                "edges": 3895,
+                "rounds": 3346,
+                "seeks": 6692,
+                "counts": 0,
+                "scheduler_ns": 454372,
+                "probe_ns": 1276781
+              }
+            },
+            "events": 16763884,
+            "edges": 10849924,
+            "rounds": 8381942,
+            "seeks": 16763884,
+            "counts": 0,
+            "scheduler_ns": 1113461602,
+            "probe_ns": 3920746386,
+            "rows": 27227058,
+            "pairs": 416443
+          },
+          "common_work": {
+            "events": 289444,
+            "edges": 183784,
+            "rounds": 144722,
+            "seeks": 289444,
+            "counts": 0,
+            "scheduler_ns": 19369123,
+            "probe_ns": 78202977
+          }
+        },
+        "paired": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 1,
+          "process_hwm_bytes": 5637509120,
+          "peak_cgroup_bytes": 6239629312,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 764115768,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 358,
+                "edges": 281,
+                "rounds": 179,
+                "seeks": 358,
+                "counts": 0,
+                "scheduler_ns": 174366,
+                "probe_ns": 520326
+              },
+              "c2rpqs/129": {
+                "events": 3460,
+                "edges": 1947,
+                "rounds": 1730,
+                "seeks": 3460,
+                "counts": 0,
+                "scheduler_ns": 473273,
+                "probe_ns": 2534577
+              },
+              "c2rpqs/133": {
+                "events": 3508,
+                "edges": 1971,
+                "rounds": 1754,
+                "seeks": 3508,
+                "counts": 0,
+                "scheduler_ns": 490319,
+                "probe_ns": 1828841
+              },
+              "c2rpqs/125": {
+                "events": 3468,
+                "edges": 1951,
+                "rounds": 1734,
+                "seeks": 3468,
+                "counts": 0,
+                "scheduler_ns": 481628,
+                "probe_ns": 1815262
+              },
+              "c2rpqs/126": {
+                "events": 978,
+                "edges": 581,
+                "rounds": 489,
+                "seeks": 978,
+                "counts": 0,
+                "scheduler_ns": 110843,
+                "probe_ns": 408972
+              },
+              "c2rpqs/143": {
+                "events": 648254,
+                "edges": 403345,
+                "rounds": 324127,
+                "seeks": 648254,
+                "counts": 0,
+                "scheduler_ns": 229016589,
+                "probe_ns": 277339850
+              },
+              "c2rpqs/124": {
+                "events": 1092,
+                "edges": 625,
+                "rounds": 546,
+                "seeks": 1092,
+                "counts": 0,
+                "scheduler_ns": 104130,
+                "probe_ns": 613669
+              },
+              "c2rpqs/132": {
+                "events": 3468,
+                "edges": 1951,
+                "rounds": 1734,
+                "seeks": 3468,
+                "counts": 0,
+                "scheduler_ns": 451599,
+                "probe_ns": 1727261
+              },
+              "c2rpqs/127": {
+                "events": 1756,
+                "edges": 1009,
+                "rounds": 878,
+                "seeks": 1756,
+                "counts": 0,
+                "scheduler_ns": 171913,
+                "probe_ns": 528265
+              },
+              "c2rpqs/123": {
+                "events": 1692,
+                "edges": 974,
+                "rounds": 846,
+                "seeks": 1692,
+                "counts": 0,
+                "scheduler_ns": 171016,
+                "probe_ns": 507996
+              }
+            },
+            "events": 668034,
+            "edges": 414635,
+            "rounds": 334017,
+            "seeks": 668034,
+            "counts": 0,
+            "scheduler_ns": 231645676,
+            "probe_ns": 287825019,
+            "rows": 27227058,
+            "pairs": 416443,
+            "oracle": {
+              "matched": [
+                "c2rpqs/234",
+                "c2rpqs/129",
+                "c2rpqs/133",
+                "c2rpqs/125",
+                "c2rpqs/126",
+                "c2rpqs/143",
+                "c2rpqs/124",
+                "c2rpqs/132",
+                "c2rpqs/127",
+                "c2rpqs/123"
+              ],
+              "total_opt": 410929,
+              "aggregate_ratio": "668034/410929",
+              "complete": true
+            }
+          },
+          "common_work": {
+            "events": 19780,
+            "edges": 11290,
+            "rounds": 9890,
+            "seeks": 19780,
+            "counts": 0,
+            "scheduler_ns": 2629087,
+            "probe_ns": 10485169
+          }
+        },
+        "meeting": {
+          "attempts": 28,
+          "statuses": {
+            "ok": 14,
+            "memory_limit": 12,
+            "oversized_rows": 2
+          },
+          "failures": {
+            "c2rpqs/308": {
+              "memory_limit": 1
+            },
+            "paths/447": {
+              "memory_limit": 1
+            },
+            "paths/652": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/273": {
+              "memory_limit": 1
+            },
+            "c2rpqs/304": {
+              "memory_limit": 1
+            },
+            "c2rpqs/313": {
+              "memory_limit": 1
+            },
+            "paths/201": {
+              "memory_limit": 1
+            },
+            "c2rpqs/6": {
+              "memory_limit": 1
+            },
+            "paths/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/462": {
+              "memory_limit": 1
+            },
+            "c2rpqs/143": {
+              "oversized_rows": 1
+            },
+            "c2rpqs/217": {
+              "memory_limit": 1
+            },
+            "c2rpqs/152": {
+              "memory_limit": 1
+            },
+            "c2rpqs/296": {
+              "memory_limit": 1
+            }
+          },
+          "hdt_matches": 9,
+          "hdt_count_only": 1,
+          "process_hwm_bytes": 5747003392,
+          "peak_cgroup_bytes": 6314487808,
+          "starts": 1,
+          "oom_kills": 0,
+          "work": {
+            "batches": 10,
+            "changed_shapes": [],
+            "multiple": [],
+            "fallback": [],
+            "peak_bytes": 764115768,
+            "by_query": {
+              "c2rpqs/234": {
+                "events": 358,
+                "edges": 281,
+                "rounds": 179,
+                "seeks": 358,
+                "counts": 0,
+                "scheduler_ns": 179364,
+                "probe_ns": 520454
+              },
+              "c2rpqs/129": {
+                "events": 3396,
+                "edges": 1907,
+                "rounds": 1698,
+                "seeks": 3396,
+                "counts": 0,
+                "scheduler_ns": 523593,
+                "probe_ns": 2473942
+              },
+              "c2rpqs/133": {
+                "events": 3438,
+                "edges": 1925,
+                "rounds": 1719,
+                "seeks": 3438,
+                "counts": 0,
+                "scheduler_ns": 515447,
+                "probe_ns": 1666009
+              },
+              "c2rpqs/125": {
+                "events": 3400,
+                "edges": 1908,
+                "rounds": 1700,
+                "seeks": 3400,
+                "counts": 0,
+                "scheduler_ns": 559700,
+                "probe_ns": 1743277
+              },
+              "c2rpqs/126": {
+                "events": 904,
+                "edges": 538,
+                "rounds": 452,
+                "seeks": 904,
+                "counts": 0,
+                "scheduler_ns": 109961,
+                "probe_ns": 400199
+              },
+              "c2rpqs/143": {
+                "events": 647158,
+                "edges": 402522,
+                "rounds": 323579,
+                "seeks": 647158,
+                "counts": 0,
+                "scheduler_ns": 273525630,
+                "probe_ns": 288741495
+              },
+              "c2rpqs/124": {
+                "events": 1092,
+                "edges": 625,
+                "rounds": 546,
+                "seeks": 1092,
+                "counts": 0,
+                "scheduler_ns": 114958,
+                "probe_ns": 557148
+              },
+              "c2rpqs/132": {
+                "events": 3400,
+                "edges": 1908,
+                "rounds": 1700,
+                "seeks": 3400,
+                "counts": 0,
+                "scheduler_ns": 528091,
+                "probe_ns": 1883475
+              },
+              "c2rpqs/127": {
+                "events": 1748,
+                "edges": 1004,
+                "rounds": 874,
+                "seeks": 1748,
+                "counts": 0,
+                "scheduler_ns": 195865,
+                "probe_ns": 511044
+              },
+              "c2rpqs/123": {
+                "events": 1684,
+                "edges": 971,
+                "rounds": 842,
+                "seeks": 1684,
+                "counts": 0,
+                "scheduler_ns": 207926,
+                "probe_ns": 545974
+              }
+            },
+            "events": 666578,
+            "edges": 413589,
+            "rounds": 333289,
+            "seeks": 666578,
+            "counts": 0,
+            "scheduler_ns": 276460535,
+            "probe_ns": 299043017,
+            "rows": 27227058,
+            "pairs": 416443,
+            "oracle": {
+              "matched": [
+                "c2rpqs/234",
+                "c2rpqs/129",
+                "c2rpqs/133",
+                "c2rpqs/125",
+                "c2rpqs/126",
+                "c2rpqs/143",
+                "c2rpqs/124",
+                "c2rpqs/132",
+                "c2rpqs/127",
+                "c2rpqs/123"
+              ],
+              "total_opt": 409593,
+              "aggregate_ratio": "666578/409593",
+              "complete": true
+            }
+          },
+          "common_work": {
+            "events": 19420,
+            "edges": 11067,
+            "rounds": 9710,
+            "seeks": 19420,
+            "counts": 0,
+            "scheduler_ns": 2934905,
+            "probe_ns": 10301522
+          }
+        }
+      },
+      "utc_seconds": {
+        "receipt": 1797783432,
+        "started": 1797783432,
+        "complete": 1797784283
+      },
+      "attempts": 224,
+      "elapsed_s": 851,
+      "submitted_per_s": 0.26322,
+      "typed_per_s": 0.13161,
+      "source": "83c9f768a2339058bbb1a0d44c41803fffdf7194",
+      "common_links": [
+        "c2rpqs/234",
+        "c2rpqs/129",
+        "c2rpqs/133",
+        "c2rpqs/125",
+        "c2rpqs/126",
+        "c2rpqs/124",
+        "c2rpqs/132",
+        "c2rpqs/127",
+        "c2rpqs/123"
+      ]
+    }
+  },
+  "issues": {},
+  "pending": [
+    "answers-crjmain-crj2-http",
+    "answers-crjmain-crj2-ids",
+    "timing-crjmain-crj1-http",
+    "timing-crjmain-crj1-ids"
+  ]
+}
