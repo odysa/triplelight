@@ -189,9 +189,10 @@ fn main() -> io::Result<()> {
     }
     let derived = args.last().is_some_and(|x| x == "--wdbench-13741626");
     let [_, input, output, workers, expected] = &args[..args.len() - usize::from(derived)] else {
-        return Err(bad(
-            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]",
-        ));
+        return Err(bad(concat!(
+            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES [--wdbench-13741626]\n",
+            "       triplelight-import-hdt --compare-wdbench FILE.hdt < direct.nt"
+        )));
     };
     let parse = |x: &std::ffi::OsStr| x.to_string_lossy().parse::<usize>().map_err(bad);
     import(
