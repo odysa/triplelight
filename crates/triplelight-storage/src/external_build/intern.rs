@@ -59,7 +59,9 @@ impl Shard {
         })
     }
 
-    fn intern(&mut self, b: &mut Builder, term: &str) -> io::Result<u64> {
+    /// Return the scratch reference for this occurrence. Zero introduces
+    /// the next dense ID. A reuse names an earlier ID by backward distance.
+    fn intern(&mut self, b: &mut Builder, term: &str) -> io::Result<u32> {
         let text = term.as_bytes();
         if text.len() > MAX_TERM || text.contains(&0) {
             return Err(bad("invalid or oversized encoded RDF term"));
@@ -70,8 +72,10 @@ impl Shard {
         {
             // Only pending records can hit, so even on enormous inputs this
             // distance never exceeds the number of entries in one sort run.
-            self.lookback = self.lookback.max(self.next - local);
-            return Ok(local);
+            let distance = self.next - local;
+            self.lookback = self.lookback.max(distance);
+            return u32::try_from(distance)
+                .map_err(|_| bad("dedup reference exceeds scratch width"));
         }
         #[cfg(feature = "rdf-12")]
         if term.starts_with("<<(") {
@@ -87,7 +91,7 @@ impl Shard {
         if let Some(entry) = self.hints.get_mut(slot) {
             *entry = hint;
         }
-        Ok(local)
+        Ok(0)
     }
     fn finish(self, rows: std::path::PathBuf, triples: u64) -> DedupShard {
         if std::env::var_os("TRIPLELIGHT_DEDUP_TRACE").is_some() {
@@ -139,10 +143,11 @@ pub(super) fn parse(
     let mut triples = 0;
     triplelight_core::ntriples::for_each_ntriples_raw(input, |s, p, o| {
         triples = b.count_local_row()?;
-        for term in [s, p, o] {
-            rows.write_all(&keys.intern(b, term)?.to_be_bytes())?;
+        let mut row = [[0; 4]; 3];
+        for (field, term) in row.iter_mut().zip([s, p, o]) {
+            *field = keys.intern(b, term)?.to_be_bytes();
         }
-        Ok(())
+        rows.write_all(row.as_flattened())
     })?;
     rows.flush()?;
     Ok(keys.finish(path, triples))
@@ -157,12 +162,14 @@ mod tests {
     fn lookback_covers_only_the_longest_reuse() {
         let mut b = Builder::new(&std::env::temp_dir()).unwrap();
         let mut shard = Shard::new(1, 4096, 4096).unwrap();
-        for (text, id) in [("A", 0), ("B", 1), ("C", 2), ("A", 0), ("C", 2)] {
-            assert_eq!(shard.intern(&mut b, text).unwrap(), id);
+        shard.next = u64::from(u32::MAX);
+        for (text, code) in [("A", 0), ("B", 0), ("C", 0), ("A", 3), ("C", 1)] {
+            assert_eq!(shard.intern(&mut b, text).unwrap(), code);
         }
         assert_eq!(shard.lookback, 3);
+        assert_eq!(shard.next, (1u64 << 32) + 2);
         b.terms.finish().unwrap();
-        assert_eq!(shard.intern(&mut b, "A").unwrap(), 3);
+        assert_eq!(shard.intern(&mut b, "A").unwrap(), 0);
         assert_eq!(shard.lookback, 3);
     }
 
@@ -170,8 +177,8 @@ mod tests {
     fn collisions_and_stale_hints_never_alias_terms() {
         let mut b = Builder::new(&std::env::temp_dir()).unwrap();
         let mut shard = Shard::new(7, size_of::<u32>(), 4096).unwrap();
-        for (text, id) in [("A", 0), ("A", 0), ("B", 1), ("A", 2), ("A", 2)] {
-            assert_eq!(shard.intern(&mut b, text).unwrap(), id);
+        for (text, code) in [("A", 0), ("A", 1), ("B", 0), ("A", 0), ("A", 1)] {
+            assert_eq!(shard.intern(&mut b, text).unwrap(), code);
         }
         // The third record of a fresh run can be an RDF 1.2 part whose text
         // matches the previous hint. It has no valid row assignment.
@@ -182,8 +189,8 @@ mod tests {
         for _ in 0..3 {
             b.terms.push_slice(&part).unwrap();
         }
-        assert_eq!(shard.intern(&mut b, "A").unwrap(), 3);
-        assert_eq!(shard.intern(&mut b, "A").unwrap(), 3);
+        assert_eq!(shard.intern(&mut b, "A").unwrap(), 0);
+        assert_eq!(shard.intern(&mut b, "A").unwrap(), 1);
         assert!(shard.intern(&mut b, "A\0").is_err());
         shard.next = LOCALS;
         let err = shard.intern(&mut b, "B").unwrap_err();
