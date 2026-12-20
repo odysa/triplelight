@@ -59,6 +59,10 @@ impl<'g> Side<'g> {
         Some(id)
     }
 
+    fn count(&self) -> usize { self.roots.len() }
+
+    fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
+
     fn has(&self, root: u32, endpoint: TermId) -> bool {
         self.seen.find((root, endpoint)).is_some()
     }
@@ -105,6 +109,9 @@ impl<'g> Side<'g> {
     }
 
     fn intersects(&self, id: u32, other: &Self, there: u32, space: &Space<'_>) -> bool {
+        if self.roots.get(id).len > other.roots.get(there).len {
+            return other.intersects(there, self, id, space)
+        }
         let mut i = self.roots.get(id).first;
         let mut n = 0usize;
         while i != END {
@@ -134,12 +141,12 @@ impl<'g> Searches<'g> {
         }
     }
 
-    pub(super) fn counts(&self) -> (usize, usize) { (self.forward.roots.len(), self.reverse.roots.len()) }
+    pub(super) fn counts(&self) -> (usize, usize) { (self.forward.count(), self.reverse.count()) }
 
     fn known(&self, pair: Pair, f: u32, r: u32) -> Option<Proof> {
         if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
         if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
-        if self.forward.roots.get(f).done() || self.reverse.roots.get(r).done() { return Some(Proof::Exhaust) }
+        if self.forward.exhausted(f) || self.reverse.exhausted(r) { return Some(Proof::Exhaust) }
         None
     }
 
@@ -159,11 +166,8 @@ impl<'g> Searches<'g> {
         if let Some(proof) = self.known(pair, f, r) { return Some(proof) }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
-        if mode == Mode::Meeting {
-            let hit = if self.forward.roots.get(f).len <= self.reverse.roots.get(r).len {
-                self.forward.intersects(f, &self.reverse, r, space)
-            } else { self.reverse.intersects(r, &self.forward, f, space) };
-            if hit { return Some(Proof::Meet) }
+        if mode == Mode::Meeting && self.forward.intersects(f, &self.reverse, r, space) {
+            return Some(Proof::Meet)
         }
         let directions = match mode {
             Mode::Forward => (true, false),
