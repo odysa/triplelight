@@ -11,9 +11,11 @@ import struct
 import sys
 
 if __package__:
+    from . import pos_endpoint
     from .pos_coalescing import extent
     from .verify_frames import BLOCK, PARTIAL, PIECE, REFERENCE, ROW, Index, check, crc32c, decode, windows
 else:
+    import pos_endpoint
     from pos_coalescing import extent
     from verify_frames import BLOCK, PARTIAL, PIECE, REFERENCE, ROW, Index, check, crc32c, decode, windows
 
@@ -95,7 +97,7 @@ def expected_menu(donor, rows, ranks, first, last, local):
     return scope, expected
 
 
-def validate(label, source, pos, donor, stream, writer, codec):
+def validate(label, source, pos, donor, stream, writer, codec, endpoints=None):
     magic, blocks, sources = HEADER.unpack(stream.read(HEADER.size))
     check(magic == b"TLCHOI01" and blocks == min(1024, pos.blocks), "wrong frame sample")
     check(0 < sources == donor.blocks <= 2 * blocks, "wrong OSP sample count")
@@ -128,7 +130,17 @@ def validate(label, source, pos, donor, stream, writer, codec):
             check(costs == (read, calls, combined, requests), "wrong source bytes or calls")
             if i == 0:
                 check(kind == "inline", "missing local frame")
-                scope, menu = expected_menu(donor, expected, ranks, first, last, data)
+                local = data
+                scope, menu = expected_menu(donor, expected, ranks, first, last, local)
+            if endpoints and kind in ("prefix", "suffix"):
+                encoded = pos_endpoint.encode(donor, expected, local, data)
+                if encoded:
+                    wire, size_read = encoded
+                    rebuilt = pos_endpoint.read(wire, len(expected), expected[-1], donor)
+                    check(rebuilt == expected, f"{label}/{codec}/{block}/{kind} wrong endpoint rows")
+                    name = "first" if kind == "prefix" else "last"
+                    endpoints.writerow([label, codec, block, name, int(scope == "wide"), data[-1],
+                                        len(wire), size_read, int(size_read > 0), crc32c(wire)])
             writer.writerow([label, codec, block, len(actual), scope, kind, size, *costs, crc])
             kinds.append(kind)
             verified += len(actual)
@@ -147,6 +159,10 @@ def run(args):
     writer.writerow(["suite", "codec", "block", "rows", "span", "kind", "stored", "source", "calls",
                      "combined_source", "combined_calls", "crc32c"])
     with ExitStack() as stack:
+        endpoints = None
+        if args.endpoints:
+            endpoints = csv.writer(stack.enter_context(args.endpoints.open("x")), lineterminator="\n")
+            endpoints.writerow(["suite", "codec", "block", "kind", "wide", "hits", "stored", "source", "calls", "crc"])
         pos = Index(args.store / "pos", stack)
         osp = Index(args.store / "osp", stack)
         check(pos.magic == osp.magic == b"RDFIDX05" and pos.count == osp.count, "expected V5 inputs")
@@ -156,7 +172,7 @@ def run(args):
             with ExitStack() as files, (base / "options").open("rb") as stream:
                 donor = Index(base / "osp", files)
                 check(donor.adaptive == (codec == "all"), "wrong source encoding")
-                reports.append(validate(args.label, osp, pos, donor, stream, writer, codec))
+                reports.append(validate(args.label, osp, pos, donor, stream, writer, codec, endpoints))
         for key in ["source_rows_sha256", "pos_rows_sha256", "source_rows", "source_blocks"]:
             check(reports[0][key] == reports[1][key], "mismatched V5 and adaptive samples")
         receipt = dict(suite=args.label, status="ok", pos_identity=pos.identity,
@@ -170,6 +186,7 @@ def main():
     parser.add_argument("export", type=Path)
     parser.add_argument("--label", required=True)
     parser.add_argument("--receipt", type=Path, required=True)
+    parser.add_argument("--endpoints", type=Path, help="emit checked single-interval alternatives")
     run(parser.parse_args())
 
 

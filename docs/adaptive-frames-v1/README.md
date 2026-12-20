@@ -805,3 +805,79 @@ python3 bench/vldb/pos_queries.py "$RELEASE" bsbm.nt "$STORES/bsbm" \
 R=docs/adaptive-frames-v1
 python3 bench/vldb/pos_query_summary.py "$R/cap-builds.jsonl.gz" "$R/cap-queries.jsonl.gz"
 ```
+
+## Packed endpoint and three-resource guard
+
+This [offline experiment](../../bench/vldb/pos_guard.md) adds two
+physical variants to the verified menu. Each borrows one packed OSP
+subject interval and retains the object sequence and remaining subjects
+locally. The first prototype incorrectly interpreted the partial marker
+at offset 24 as a predicate width. Its residual-length assertion failed
+before recording results. Restoring the original zero width fixed the
+split. The original action checksums, bytes, decoded identities and row
+receipts all reproduced in the corrected run.
+
+The [additional checksums and costs](endpoint-actions.csv.gz) include
+12,271 physical candidates and 3,141,376 reconstructed row positions.
+One additional WDBench adaptive candidate was unavailable because its
+OSP subject lane used a local dictionary. Each sampled store contributes
+1,024 stratified logical POS frames, covering the same ranks in V5 and
+adaptive versions. These choices refer to compact copies of the original
+OSP donors. The absolute offsets and CRCs are specific to that export.
+
+The [full sweep](endpoint-guard.csv) covers three datasets, two codecs,
+three candidate scopes, six read rates and three call caps, totaling
+324 settings. Every setting retains four plans. Base uses the original
+menu. Raw minimizes the same objective over the enlarged menu. Local
+allows only per-frame replacements that preserve the three resources.
+Guard searches for a feasible price at the actual baseline call count,
+with fallback if necessary. The [scalar oracle audit](endpoint-oracles.csv.gz)
+checks all 324 raw optima and all 1,720 guard probes against a separate
+quadratic call-count dynamic program. The
+[proof, limitations and replay commands](../../bench/vldb/pos_guard.md)
+describe the deterministic price rule and its lower bound.
+
+Each row below covers 108 settings. Last adds only a packed suffix. Window
+also admits a packed prefix when the donor frames are adjacent. Both
+preserves prefix information across arbitrarily distant OSP frames.
+A resource regression increases at least one of stored POS bytes, total
+requested bytes, or OSP calls over one POS cache miss per frame.
+
+| Scope | Raw regressions | Guard score wins | Guard strict wins on all three | Exact by dual bound | Guard fallbacks | Local beats guard |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Last | 57 | 95 | 23 | 65 | 3 | 2 |
+| Window | 53 | 95 | 29 | 67 | 3 | 2 |
+| Both | 58 | 97 | 26 | 67 | 1 | 1 |
+| Total | 168 | 287 | 78 | 199 | 7 | 5 |
+
+The guard had zero resource regressions. It used a median of one oracle
+evaluation and a maximum of 16. Seven price searches found no feasible
+witness. Five of these cases improved with simple local replacement.
+Taking the better protected plan yields a worst relative upper bound of
+0.146% above the exact constrained optimum across all 324 settings,
+0.025% for Window and 0.017% for Both. These are worst certified gaps,
+not measurements of how far the integer optima actually lie.
+
+Here are the adaptive results for Both at read rate 1,000. Cells give
+stored POS payload bytes / requested bytes / donor calls over the sample.
+K counts calls across 1,024 frames. Exclude the identical directory
+cost from both byte totals.
+
+| Store | K | Base | Guard | Selected price |
+| --- | ---: | ---: | ---: | ---: |
+| BSBM | 512 | 227,843 / 419,216 / 512 | 227,672 / 412,982 / 512 | 903 |
+| BSBM | 1,024 | 219,728 / 413,697 / 1,023 | 214,656 / 413,596 / 966 | 1,055 |
+| BSBM | 2,048 | 219,695 / 413,729 / 1,025 | 214,519 / 413,726 / 967 | 1,045 |
+| LUBM | 512 | 204,580 / 350,361 / 512 | 200,860 / 340,543 / 512 | 1,000 |
+| LUBM | 1,024 | 178,621 / 361,882 / 1,024 | 174,199 / 352,007 / 1,024 | 1,000 |
+| LUBM | 2,048 | 178,815 / 361,565 / 1,046 | 173,600 / 352,562 / 1,046 | 1,000 |
+| WDBench | 512 | 405,774 / 852,076 / 512 | 405,758 / 844,989 / 512 | 716 |
+| WDBench | 1,024 | 361,172 / 836,115 / 1,024 | 360,136 / 823,957 / 1,024 | 1,000 |
+| WDBench | 2,048 | 351,821 / 834,430 / 1,398 | 343,319 / 829,957 / 1,363 | 1,000 |
+
+The raw WDBench plan at K = 512 stores 420,852 bytes while requesting
+827,025. It improves the joint score and raises stored bytes by 15,078.
+The protected alternative saves only 16 stored bytes on the same 262,144
+sampled rows. Such a small saving is unlikely to pay for an expensive
+search at build time. These samples omit page reuse, query skew, collector
+overhead, and the ingestion and decoding costs of the proposed format.
