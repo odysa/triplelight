@@ -180,6 +180,10 @@ fn anchored_membership_filters_stably_in_both_directions() {
         ("?x :p* :a", ":a"), ("?x :p+ :a", ":a"), (":a :p+ ?x", ":a"),
         (":a ^(:p+) ?x", ":a"), ("?x (^:p)* :a", ":a"), (":e :p+ ?x", ":e"),
         ("?x :p+ :f", ":f"), ("?x :p* :d", ":d"),
+        ("?x (:p|:r)+ :x1", ":x1"), ("?x (:p|:q|^:q|:missing)* :a", ":a"),
+        (":x1 ^((:r|:p)+) ?x", ":x1"), ("?x (:p|^:r|:p)+ :b", ":b"),
+        // The union is outside the repetition. Both matches must survive.
+        ("?x (:p+|:q+) :b", ":b"),
     ] {
         // Two variable endpoints exercise the previous per-pair traversal.
         // Each target appears in the data, including the sink.
@@ -268,16 +272,16 @@ fn membership_selection_precedes_a_disconnected_product_under_budget() {
     let budget = MemoryBudget::new(32 * 1024);
     let opts = Options { memory_budget: Some(&budget), ..Default::default() };
     let run = |p: &str| {
-        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ ?i :entry :tag . ?j :edge ?x . ?x :{p}+ :goal }}");
+        let q = format!("PREFIX : <urn:> SELECT * WHERE {{ ?i :entry :tag . ?j :edge ?x . ?x {p}+ :goal }}");
         query_with(&graph, &q, &opts)
     };
     // The unfiltered 32 × 256 product needs at least 192 KiB of flat
     // IDs. Only four distinct candidates can reach the target via :via.
-    for _ in 0..2 {
-        let QueryResult::Solutions { rows, .. } = run("via").unwrap() else { panic!("SELECT") };
+    for link in [":via", "(:via|:loop|^:inverse)"] {
+        let QueryResult::Solutions { rows, .. } = run(link).unwrap() else { panic!("SELECT") };
         assert_eq!(rows.len(), 128);
         assert_eq!(budget.used(), 0);
-        assert_eq!(run("all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
+        assert_eq!(run(":all").unwrap_err().kind, QueryErrorKind::ResourceLimit);
         assert_eq!(budget.used(), 0);
     }
 }
@@ -367,6 +371,7 @@ fn a_failed_or_cancelled_membership_probe_is_not_a_negative_answer() {
     }
     for q in [
         "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x :p+ :a }",
+        "PREFIX : <http://ex/> SELECT ?x WHERE { VALUES ?x { :c :d :b } ?x (:p|^:q)+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p ?y . ?x :p ?y . ?y :p+ :a }",
         "PREFIX : <http://ex/> SELECT ?x WHERE { ?x :p+ ?x }",
     ] {
