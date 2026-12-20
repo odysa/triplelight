@@ -287,6 +287,11 @@ impl<'g> Crj<'g> {
         Some(())
     }
 
+    pub(super) fn finish_producer(mut self, rows: usize, complete: bool) {
+        if !complete && self.failure.is_none() { self.failure = Some("producer"); }
+        self.finish(rows)
+    }
+
     pub(crate) fn finish(self, rows: usize) {
         self.space.check();
         let (sources, targets) = self.searches.counts();

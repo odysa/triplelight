@@ -75,7 +75,7 @@ impl<T> PathBuffer<'_, T> {
         Some(())
     }
 
-    fn stage(&mut self, make: impl FnOnce() -> T) -> Option<()> {
+    pub(in crate::path) fn stage(&mut self, make: impl FnOnce() -> T) -> Option<()> {
         if self.values.len() == self.values.capacity() {
             self.stage_capacity(self.values.len().checked_mul(2)?.max(4))?;
         }
