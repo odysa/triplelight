@@ -46,23 +46,24 @@ class Phases:
         return delta
 
 
-def predict(graph, demands, plus, inverse, meeting):
+def predict(graph, demands, plus, inverse, meeting, *, audit=None):
     book = Phases()
     tariff = Prices(beta=1, price=book.at.__getitem__)
-    trial = run(graph, demands, plus, inverse, meeting=meeting, advance=True, prices=tariff, bidder=book)
+    trial = run(graph, demands, plus, inverse, meeting=meeting, advance=True, prices=tariff,
+                bidder=book, audit=audit)
     stats = trial.stats()
     stats.update(phase_bid=book.phases, reserved=book.reserved + trial.events,
                  alpha_max=book.phases[-1][0] if book.phases else 0)
     return stats, trial.answers
 
 
-def replay(graph, obj, **_):
+def replay(graph, obj, *, observer=None, **_):
     audit = Transcript(obj, graph)
     demands = pairs(obj["pairs"])
     if len(demands) != len(set(demands)) or audit.advance:
         raise ValueError("expected one frozen control per unique demand")
     memo = run(graph, demands, obj["plus"], obj["inverse"], meeting=audit.meeting, advance=False, audit=audit)
-    stats, answers = predict(graph, demands, obj["plus"], obj["inverse"], audit.meeting)
+    stats, answers = predict(graph, demands, obj["plus"], obj["inverse"], audit.meeting, audit=observer)
     if answers != memo.answers:
         raise ArithmeticError("adaptive policy changed a verdict")
     return dict(pairs=len(demands), model=obj["strategy"], positive=sum(answers.values()),
