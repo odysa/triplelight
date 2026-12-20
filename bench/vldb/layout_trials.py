@@ -141,6 +141,29 @@ def monitor(directory, interval, finished):
                         peak_temporary_bytes=temp)
 
 
+def logical_pos(path):
+    """Commit to every directory entry and payload in logical frame order."""
+    from contextlib import ExitStack
+    from verify_frames import DIRECTORY, HEADER, Index
+    with ExitStack() as stack:
+        index = Index(path, stack)
+        require(index.magic == b"RDFPOS06", "unexpected grouped POS format")
+        digest = hash_bytes(index.data[:HEADER.size])
+        for ordinal, offset in enumerate(index.offsets):
+            entry = index.entry(ordinal)
+            length = entry[-1] & 0xffffffff
+            digest.update(DIRECTORY.pack(*entry))
+            digest.update(index.data[offset:offset + length])
+        return digest.hexdigest()
+
+
+def receipts(arm, target):
+    files = store_files(target, 4)
+    if arm in ("balance", "unbuffered", "buffered"):
+        files["pos"]["logical_sha256"] = logical_pos(target / "pos")
+    return files
+
+
 def build(args, directory, release, arm):
     binary = release / "triplelight"
     target = directory / "db"
@@ -155,7 +178,7 @@ def build(args, directory, release, arm):
             done.set()
         result.update(observer.result())
     result["verify"] = measure(arm, [binary, "verify", target, f"--scratch={directory}"])
-    files = store_files(target, 4)
+    files = receipts(arm, target)
     cardinalities = set()
     for name in ("spo", "pso", "osp", "pos"):
         with (target / name).open("rb") as f:
@@ -180,11 +203,20 @@ def parity(ledger, name, files):
             for perm in ("spo", "pso", "osp"):
                 require(baseline[perm] == files[perm], f"unexpected {perm} drift")
     for reference, family in [
-        ("adaptive", ("codec_all",)), ("balance", ("unbuffered", "buffered")),
+        ("adaptive", ("codec_all",)), ("balance", ("unbuffered",)),
         ("sliced", ("coalesced", "direct", "direct_coalesced")),
     ]:
         if name in family and reference in ledger:
             require(files == ledger[reference], f"{name} altered a byte-equivalent store")
+    if name == "buffered":
+        require("unbuffered" in ledger, "missing immediate-flush control")
+        ref = ledger["unbuffered"]
+        require(all(files[k] == ref[k] for k in FILES[1:-1]), "grouping changed an unrelated file")
+        require(all(files[k]["bytes"] == ref[k]["bytes"] for k in ("pos", "MANIFEST")),
+                "grouping changed storage size")
+        digest = files["pos"].get("logical_sha256")
+        require(isinstance(digest, str) and len(bytes.fromhex(digest)) == 32
+                and digest == ref["pos"].get("logical_sha256"), "grouping changed a logical frame")
     if "adaptive" in ledger and NAMES[name][2] == "all":
         for perm in ("spo", "pso", "osp"):
             require(ledger["adaptive"][perm] == files[perm], f"unexpected adaptive {perm} drift")
@@ -313,7 +345,7 @@ def trial(args):
             checks = verify_samples(snapshots, args.frame_windows)
             (args.output / "frames.json").write_text(json.dumps(checks, indent=2) + "\n")
         for arm, db in snapshots.items():
-            require(ledger[arm] == store_files(db, 4), "base changed during run")
+            require(ledger[arm] == receipts(arm, db), "base changed during run")
     require(boot_id() == boot, "boot changed")
     require(manifest["source_sha256"] == sha256(args.source), "source changed")
     for arm, files in manifest["releases"].items():

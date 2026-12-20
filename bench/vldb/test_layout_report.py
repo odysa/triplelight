@@ -8,7 +8,7 @@ import unittest
 from tempfile import TemporaryDirectory
 
 from layout_report import read_samples, report, validate_frames
-from layout_trials import FILES, NAMES, controls, parity, schedule, settings
+from layout_trials import FILES, NAMES, controls, logical_pos, parity, schedule, settings
 
 
 class LayoutReceipt(unittest.TestCase):
@@ -45,6 +45,34 @@ class LayoutReceipt(unittest.TestCase):
             self.assertEqual(os.environ["TL_POS_GROUP_KIB"], "3")
         with self.assertRaisesRegex(RuntimeError, "byte-equivalent"):
             parity({"sliced":{"pos":"original"}}, "direct", {"pos":"changed"})
+
+    def test_grouping_preserves_the_complete_logical_directory_and_all_payloads(self):
+        from test_verify_frames import write_index
+        with TemporaryDirectory() as work:
+            path = Path(work) / "pos"
+            a = (0, (1, 2, 3), b"x" * 27)
+            b = (1, (2, 3, 4), b"y" * 27)
+            write_index(path, b"RDFPOS06", 512, [a, b])
+            before = path.read_bytes()
+            key = logical_pos(path)
+            write_index(path, b"RDFPOS06", 512, [b, a])
+            self.assertNotEqual(before, path.read_bytes())
+            self.assertEqual(key, logical_pos(path))
+            plain = deepcopy(self.ledger[0]["files"])
+            plain["pos"]["logical_sha256"] = key
+            grouped = deepcopy(plain)
+            grouped["pos"]["sha256"] = "b" * 64
+            grouped["MANIFEST"]["sha256"] = "c" * 64
+            parity({"unbuffered":plain}, "buffered", grouped)
+            for mutation in [(0, (1, 2, 3), b"z" * 27), (0, (1, 2, 4), b"x" * 27)]:
+                write_index(path, b"RDFPOS06", 512, [b, mutation])
+                changed = deepcopy(grouped)
+                changed["pos"]["logical_sha256"] = logical_pos(path)
+                with self.assertRaisesRegex(RuntimeError, "logical frame"):
+                    parity({"unbuffered":plain}, "buffered", changed)
+            del grouped["pos"]["logical_sha256"]
+            with self.assertRaisesRegex(RuntimeError, "logical frame"):
+                parity({"unbuffered":plain}, "buffered", grouped)
 
     def test_frame_selection_and_wire_labels(self):
         meta = dict(policies={"main":None, "sliced":None, "coalesced":None}, triples=1099)
