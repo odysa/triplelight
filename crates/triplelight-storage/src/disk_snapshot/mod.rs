@@ -488,10 +488,7 @@ impl DiskSnapshot {
             }
         }
         // Phase 2.
-        self.indexes.par_iter().flatten().try_for_each(|index| -> io::Result<()> {
-            index.clear_cache()?;
-            index.validate()
-        })?;
+        self.indexes.par_iter().flatten().try_for_each(DiskIndex::validate)?;
         let rows = self.index(Perm::Spo).len();
         if self.indexes.iter().flatten().any(|index| index.len() != rows) {
             return Err(bad("permutation row counts differ"));
@@ -530,10 +527,7 @@ impl DiskSnapshot {
     fn verify_named(&self) -> io::Result<()> {
         use rayon::prelude::*;
         let Some(named) = &self.named else { return Ok(()) };
-        named.quads.par_iter().flatten().try_for_each(|index| -> io::Result<()> {
-            index.clear_cache()?;
-            index.validate()
-        })?;
+        named.quads.par_iter().flatten().try_for_each(DiskIndex::validate)?;
         let base = named.quads[0].as_ref().expect("a base keeps GSPO");
         if named.quads.iter().flatten().any(|q| q.len() != base.len()) {
             return Err(bad("quad index counts differ"));

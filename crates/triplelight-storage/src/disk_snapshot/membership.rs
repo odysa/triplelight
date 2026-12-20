@@ -3,11 +3,11 @@
 use crate::disk_index::{BLOCK_ROWS, DiskIndex};
 use crate::model::TermId;
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, MutexGuard};
 
 pub(super) struct Membership<'a> {
     index: &'a DiskIndex,
-    runs: Option<SubjectRuns>,
+    runs: Option<SubjectRuns<'a>>,
 }
 
 impl<'a> Membership<'a> {
@@ -31,17 +31,21 @@ type Block = Arc<Vec<[TermId; 3]>>;
 /// Exact SPO membership for the verification pass. Pin the cached blocks and
 /// index their subject runs only when both fit in this index's cache share.
 /// A hole has equal consecutive offsets. No triples are copied or summarized.
-struct SubjectRuns {
+struct SubjectRuns<'a> {
     first: u64,
     starts: Vec<u32>,
     blocks: Vec<Block>,
+    _pin: MutexGuard<'a, ()>,
 }
 
-impl SubjectRuns {
-    fn build(index: &DiskIndex, spare: u64) -> io::Result<Option<Self>> {
+impl<'a> SubjectRuns<'a> {
+    fn build(index: &'a DiskIndex, spare: u64) -> io::Result<Option<Self>> {
         if spare == 0 || index.is_empty() || index.len() > u64::from(u32::MAX) {
             return Ok(None);
         }
+        let Some(pin) = index.try_pin_cache() else {
+            return Ok(None);
+        };
         let first = index.get(0)?[0].0;
         let width = index.get(index.len() - 1)?[0].0 - first;
         // At most one offset per row, plus a sentinel for the final run.
@@ -75,6 +79,7 @@ impl SubjectRuns {
             first,
             starts,
             blocks,
+            _pin: pin,
         }))
     }
 
@@ -172,6 +177,38 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_verification_shares_one_spo_budget() {
+        let path = std::env::temp_dir().join(format!("rdf-membership-pin-{}", std::process::id()));
+        let row = [TermId(1), TermId(2), TermId(3)];
+        let mut bytes = vec![];
+        write_index(&mut bytes, std::iter::once(row)).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+
+        let first = Membership::new(&index).unwrap();
+        assert!(first.runs.is_some());
+        let cached = index.block(0).unwrap();
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                index.validate().unwrap();
+                assert!(Arc::ptr_eq(&cached, &index.block(0).unwrap()));
+                let second = Membership::new(&index).unwrap();
+                assert!(second.runs.is_none());
+                assert!(second.contains(&row).unwrap());
+                std::fs::write(&path, []).unwrap();
+                assert_eq!(
+                    index.validate().unwrap_err().kind(),
+                    io::ErrorKind::UnexpectedEof
+                );
+            });
+        });
+        std::fs::write(&path, bytes).unwrap();
+        drop(first);
+        assert!(Membership::new(&index).unwrap().runs.is_some());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
     fn a_failed_block_read_cannot_publish_a_partial_directory() {
         let path =
             std::env::temp_dir().join(format!("rdf-membership-short-{}", std::process::id()));
@@ -179,7 +216,7 @@ mod tests {
             (0..3 * BLOCK_ROWS as usize).map(|i| [TermId(i as u64 + 1), TermId(1), TermId(2)]);
         let mut bytes = vec![];
         write_index(&mut bytes, rows).unwrap();
-        std::fs::write(&path, bytes).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
         // Let both bounds be read from the cache, then fail in the interior.
         index.block(0).unwrap();
@@ -187,6 +224,8 @@ mod tests {
         std::fs::write(&path, []).unwrap();
         let result = SubjectRuns::build(&index, u64::MAX);
         assert!(matches!(result, Err(e) if e.kind() == io::ErrorKind::UnexpectedEof));
+        std::fs::write(&path, bytes).unwrap();
+        assert!(Membership::new(&index).unwrap().runs.is_some());
         std::fs::remove_file(path).unwrap();
     }
 }

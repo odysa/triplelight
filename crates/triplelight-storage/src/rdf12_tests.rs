@@ -84,6 +84,13 @@ fn external_disk_build() {
     assert!(err.to_string().contains("without a triple-term table"), "{err}");
     let tt = disk.lookup(&sample()[0].object).unwrap().unwrap();
     assert_eq!(tt.0 >> 60, 4, "triple terms have kind 4");
+    // The first verify and the part lookups populated the block cache. A later exhaustive
+    // check must reread the parts table from disk, including on the same verifier thread.
+    let path = out.join("triple_terms");
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes[24] ^= 1;
+    std::fs::write(&path, bytes).unwrap();
+    assert_eq!(disk.verify().unwrap_err().kind(), std::io::ErrorKind::InvalidData);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
