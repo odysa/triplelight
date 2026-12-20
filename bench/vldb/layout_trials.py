@@ -28,6 +28,7 @@ from worker import session
 FILES = ("MANIFEST", "dictionary.unified", "spo", "pso", "osp", "pos")
 SWITCHES = ("TL_SHARED_POS", "TL_ADAPTIVE")
 EXECUTABLES = ("triplelight", "wdbench-ids")
+CAPS = {"cap500": 500, "cap1000": 1000}
 NAMES = {
     "main": ("main", "off", "off"),
     "control": ("share", "off", "off"),
@@ -50,14 +51,17 @@ NAMES = {
     "coalesced": ("slice", "slice", "all"),
     "direct": ("direct", "slice", "all"),
     "direct_coalesced": ("direct", "slice", "all"),
+    **{name: ("cap", "cap", "all") for name in CAPS},
 }
 
 
 def settings(arm):
     """Separate build policy from read policy even on identical stores."""
     switches = {}
-    if NAMES[arm][1] in {"budget", "balance", "slice"}:
+    if NAMES[arm][1] in {"budget", "balance", "slice", "cap"}:
         switches["TL_POS_READS_PER_K"] = "1000"
+    if arm in CAPS:
+        switches["TL_POS_CALLS_PER_K"] = str(CAPS[arm])
     if arm in {"unbuffered", "buffered"}:
         switches["TL_POS_GROUP_KIB"] = "64" if arm == "buffered" else "0"
     read = {}
@@ -66,11 +70,25 @@ def settings(arm):
     return {"build": switches, "query": read}
 
 
+def measure_pos_requests(name, arms):
+    return name in CAPS or (name in ("direct", "direct_coalesced") and not CAPS.keys().isdisjoint(arms))
+
+
 def verify_samples(snapshots, windows):
-    from verify_frames import compare
+    from verify_frames import compare, pos_requests
     selection = dict(prefix=None, samples=windows, width=2, seed=44)
-    return {name: [compare(snapshots["main"], db, perm, selection) for perm in FILES[2:]]
-            for name, db in snapshots.items() if name != "main"}
+    checks = {}
+    for name, db in snapshots.items():
+        if name == "main":
+            continue
+        checks[name] = [compare(snapshots["main"], db, perm, selection) for perm in FILES[2:]]
+        if measure_pos_requests(name, snapshots):
+            gap = int(settings(name)["query"].get("TL_POS_COALESCE_BYTES", 0))
+            stats = pos_requests(db / "pos", gap)
+            if name in CAPS:
+                require(stats["osp_calls"] <= stats["frames"] * CAPS[name] // 1000, "POS cap exceeded")
+            checks[name][-1]["full_scan"] = stats
+    return checks
 
 
 def require(predicate, reason):
@@ -161,6 +179,9 @@ def build(args, directory, release, arm):
         with (target / name).open("rb") as f:
             header = f.read(16)
         require(header[:6] in [b"RDFIDX", b"RDFPOS"], "unknown layout")
+        if arm in CAPS:
+            expected = b"RDFPOS10" if name == "pos" else b"RDFIDX06"
+            require(header[:8] == expected, f"{arm} did not build {expected.decode()} for {name}")
         cardinalities.add(int.from_bytes(header[8:], "little"))
     require(cardinalities == {args.expected_triples}, "wrong graph size")
     size = sum(v["bytes"] for v in files.values())
@@ -182,6 +203,7 @@ def parity(ledger, name, files):
     for reference, family in [
         ("adaptive", ("codec_all",)), ("balance", ("unbuffered", "buffered")),
         ("sliced", ("coalesced", "direct", "direct_coalesced")),
+        ("direct", ("direct_coalesced",)),
     ]:
         if name in family and reference in ledger:
             require(files == ledger[reference], f"{name} altered a byte-equivalent store")
@@ -329,7 +351,7 @@ def main():
     p.add_argument("expected_triples", type=int)
     p.add_argument("output", type=Path)
     p.add_argument("--frame-windows", type=int, default=0, help="sample paired two-frame windows after timing")
-    for name in ("main", "share", "fast", "adaptive", "codec", "chunks", "slice", "direct", "work"):
+    for name in ("main", "share", "fast", "adaptive", "codec", "chunks", "slice", "direct", "cap", "work"):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--arms", nargs="+", choices=NAMES, required=True)
     for field, default in [("builders", 4), ("blocks", 1), ("query-blocks", 1), ("interval", 25),

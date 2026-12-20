@@ -8,7 +8,7 @@ from math import ceil, isclose
 from pathlib import Path
 from statistics import median
 
-from layout_trials import FILES, NAMES, load_queries, parity, require, schedule, settings
+from layout_trials import CAPS, FILES, NAMES, load_queries, measure_pos_requests, parity, require, schedule, settings
 
 
 def verify_build(row, triples, ledger):
@@ -107,7 +107,7 @@ def read_samples(meta, records):
                         key = row["typed"]
                         require(row["start"] == 1 and 0 < row[clock] <= row["wall_ns"] and row["startup_ns"] > 0,
                                 "broken worker or clock")
-                        require(len(key) == 2 and type(key[0]) == int and 0 <= key[0] <= meta["max_rows"]
+                        require(len(key) == 2 and type(key[0]) is int and 0 <= key[0] <= meta["max_rows"]
                                 and len(bytes.fromhex(key[1])) == 32 and row.get("id_rows", key[0]) == key[0],
                                 "bad answer")
                         require(answers.setdefault(query, key) == key, "typed bag drift")
@@ -140,10 +140,23 @@ def validate_frames(frames, meta, sample_count):
                     "invalid frame coverage")
             format_id = "RDFIDX06" if NAMES[name][2] != "off" else "RDFIDX05"
             pos = {"filter": "RDFPOS04", "budget": "RDFPOS04", "balance": "RDFPOS06",
+                   "cap": "RDFPOS10" if NAMES[name][2] == "all" else "RDFPOS09",
                    "slice": "RDFPOS08" if NAMES[name][2] == "all" else "RDFPOS07",
                    "share": "RDFPOS02" if NAMES[name][2] == "all" else "RDFPOS01"}
             if result["order"] == "pos":
                 format_id = pos.get(NAMES[name][1], format_id)
+                if measure_pos_requests(name, frames):
+                    stats = result.get("full_scan", {})
+                    gap = int(settings(name)["query"].get("TL_POS_COALESCE_BYTES", 0))
+                    fields = {"frames", "pos_bytes", "osp_calls", "osp_bytes", "merged", "gap"}
+                    require(set(stats) == fields and all(type(v) is int and v >= 0 for v in stats.values())
+                            and stats["frames"] == blocks and stats["gap"] == gap
+                            and 22 * blocks <= stats["pos_bytes"] <= 6171 * blocks
+                            and stats["merged"] <= stats["osp_calls"] <= blocks * CAPS.get(name, 2000) // 1000
+                            and stats["merged"] + stats["osp_calls"] <= 2 * blocks
+                            and stats["osp_calls"] <= stats["osp_bytes"] <= 12342 * stats["osp_calls"]
+                            and (stats["osp_bytes"] == 0) == (stats["osp_calls"] == 0),
+                            "invalid full-scan POS requests")
             require(result["formats"] == ["RDFIDX05", format_id], "layout control did not take effect")
             digest = result["checked_sha256"]
             require(len(bytes.fromhex(digest)) == 32 and seen.setdefault(result["order"], digest) == digest,
@@ -168,7 +181,16 @@ def report(root):
             for name, s in load_queries(meta["suite"])}
     require(list(pins.items()) == list(meta["query_sha256"].items()), "workload drift")
     with (root / "samples.jsonl").open("rb") as f:
-        return read_samples(meta, (json.loads(line) for line in f))
+        summary = read_samples(meta, (json.loads(line) for line in f))
+    if windows and CAPS.keys() & frames.keys():
+        for name, checks in frames.items():
+            if measure_pos_requests(name, frames):
+                stats = checks[-1]["full_scan"]
+                build = summary["builds"][name]
+                require(stats["pos_bytes"] + 36 * stats["frames"] + 56 == build["pos_bytes"],
+                        "unexpected POS payload length")
+                build["full_scan"] = stats
+    return summary
 
 
 if __name__ == "__main__":

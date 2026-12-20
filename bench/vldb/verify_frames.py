@@ -126,11 +126,12 @@ class Index:
         with path.open("rb") as source:
             data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
         self.magic, self.count, width = HEADER.unpack_from(data)
-        self.sliced = self.magic in (b"RDFPOS07", b"RDFPOS08")
+        self.capped = self.magic in (b"RDFPOS09", b"RDFPOS10")
+        self.sliced = self.capped or self.magic in (b"RDFPOS07", b"RDFPOS08")
         self.partial = self.sliced or self.magic in (b"RDFPOS05", b"RDFPOS06")
         self.filtered = self.partial or self.magic in (b"RDFPOS03", b"RDFPOS04")
         self.projected = self.filtered or self.magic in (b"RDFPOS01", b"RDFPOS02")
-        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02", b"RDFPOS04", b"RDFPOS06", b"RDFPOS08", b"RDFPOS10")
         check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
               or (self.projected and path.name == "pos")), f"{path} unsupported format")
         n = self.blocks = (self.count + BLOCK - 1) // BLOCK
@@ -169,6 +170,10 @@ class Index:
         return DIRECTORY.unpack_from(self.data, self.start + DIRECTORY.size * self.slots[i])
 
     def open_source(self):
+        # An offline candidate can be checked against an explicitly
+        # opened OSP index before any one POS representation is chosen.
+        if self.path.name == "osp":
+            return self
         if self.osp is None:
             self.osp = Index(self.path.with_name("osp"), self.stack)
             check(self.osp.count == self.count and self.osp.adaptive == self.adaptive, "wrong OSP version")
@@ -233,6 +238,7 @@ class Index:
             pieces.append(PIECE.unpack_from(payload, cursor))
             cursor += PIECE.size
         source = []
+        extents = []
         previous = None
         for index, (offset, base, crc, end, flag, skip, resets) in enumerate(pieces):
             # A zero-width subject lane may end at the next frame boundary.
@@ -264,6 +270,7 @@ class Index:
                 pos += (bits * len(rows) + 7) // 8
             check(begin + start + skip * bits // 8 == offset, "incorrect OSP slice offset")
             raw = data[start + skip * bits // 8:start + (stop * bits + 7) // 8]
+            extents.append((offset, offset + len(raw)))
             check(crc32c(raw) == crc, "slice CRC mismatch")
             expected_base = rows[skip][1] if 65 <= flag <= 127 else ROW.unpack_from(data)[1]
             check(base == expected_base, "slice base mismatch")
@@ -273,6 +280,12 @@ class Index:
                   "slice restart mismatch")
             cursor += len(expected)
             source.extend(rows[skip:stop])
+        if payload[24] == 252:
+            check(self.capped and len(extents) == 2, "invalid merged slice")
+            (a, b), (c, d) = extents
+            check(a < b <= c < d and d - a <= 2 * (27 + BLOCK * 24), "invalid merged interval")
+        else:
+            check(payload[24] == 253, "invalid slice marker")
         predicate = last[0]
         check(len(source) >= count and source[0][2] == source[-1][2] == predicate, "bad slice endpoints")
         if len(source) > count:
@@ -304,7 +317,7 @@ class Index:
             rows = self.project(payload, count)
         elif self.partial and payload[24] in (254, 255):
             rows = self.combine(payload, count)
-        elif self.sliced and payload[24] == 253:
+        elif self.sliced and payload[24] in (252, 253):
             rows = self.splice(payload, count, entry[:3])
         else:
             rows = decode(payload, count, self.adaptive)
@@ -312,6 +325,58 @@ class Index:
         check(rows[-1] == entry[:3] and rows[0] > prev and all(a < b for a, b in zip(rows, rows[1:])),
               f"{self.path} block {i} order mismatch")
         return rows
+
+
+def slice_range(piece):
+    offset, _, _, last, flag, skip, _ = piece
+    bits = flag - 65 if 65 <= flag <= 127 else flag & 127
+    check(flag <= 192, "invalid subject lane")
+    return offset, (bits * (skip + last + 1) + 7) // 8 - bits * skip // 8
+
+
+def pos_requests(path, gap):
+    """Count application requests for one miss per frame, excluding directory reads.
+
+    This inspects all descriptors after timing. Native verify covers payload CRCs
+    and sampled independent row checks still follow the selected rank windows.
+    """
+    with ExitStack() as stack:
+        index = Index(path, stack)
+        check(index.sliced and (not index.capped or gap == 0), "incorrect POS request policy")
+        calls = source = merged = 0
+        for i, start in enumerate(index.offsets):
+            size = index.entry(i)[4] & 0xFFFFFFFF
+            data = index.data
+            if size < 27:
+                whole = REFERENCE.unpack_from(data, start)
+                calls += 1
+                source += whole[3] + whole[5]
+                continue
+            marker = data[start + 24]
+            if marker in (254, 255):
+                calls += 1
+                source += PARTIAL.unpack_from(data, start + size - PARTIAL.size)[3]
+            elif marker in (252, 253):
+                n = data[start + 26]
+                check(n in (1, 2) and size >= 27 + (n - 1) * PIECE.size, "bad slice count")
+                ranges = [slice_range(PIECE.unpack_from(data, start))]
+                if n == 2:
+                    ranges.append(slice_range(PIECE.unpack_from(data, start + 27)))
+                reads = [length for _, length in ranges if length]
+                calls += len(reads)
+                source += sum(reads)
+                if marker == 252:
+                    check(index.capped and len(reads) == 2, "invalid mandatory merge")
+                if len(reads) == 2:
+                    (left, a), (right, b) = ranges
+                    extra = right - left - a
+                    check(extra >= 0 and right + b - left <= 12342, "invalid slice ranges")
+                    if marker == 252 or (gap and extra <= gap):
+                        calls -= 1
+                        source += extra
+                        merged += 1
+        return dict(frames=index.blocks, pos_bytes=index.start - HEADER.size, osp_calls=calls,
+                    osp_bytes=source, merged=merged, gap=gap)
 
 
 def windows(blocks, prefix, samples, width, seed):

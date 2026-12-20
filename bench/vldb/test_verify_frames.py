@@ -130,6 +130,14 @@ class FrameReaderTests(unittest.TestCase):
                         damaged[at] ^= 1
                         with self.assertRaises(ValueError):
                             index.splice(bytes(damaged), 256, (1, 2, 257))
+                merged = piece + bytes([252, 0, 2]) + second
+                for magic, error in [(b"RDFPOS08" if adaptive else b"RDFPOS07", "invalid merged slice"),
+                                     (b"RDFPOS10" if adaptive else b"RDFPOS09", "invalid merged interval")]:
+                    # The trailing zero-width subject lane performs no second read.
+                    write_index(projected / "pos", magic, 257,
+                                [(0, (1, 2, 257), merged), (1, (2, 2, 1), tail)])
+                    with self.assertRaisesRegex(ValueError, error):
+                        frames.compare(baseline, projected, "pos", selection)
                 # The same logical frame can keep the final subject inline
                 # or borrow only that subject from the short final donor.
                 prefix = struct.pack("<QQQBBB", 1, 2, 257, 254, 0, 0)

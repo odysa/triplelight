@@ -7,7 +7,7 @@ from pathlib import Path
 import unittest
 from tempfile import TemporaryDirectory
 
-from layout_report import read_samples, report, validate_frames
+from layout_report import read_samples, report, sequence, validate_frames
 from layout_trials import FILES, NAMES, controls, parity, schedule, settings
 
 
@@ -45,6 +45,50 @@ class LayoutReceipt(unittest.TestCase):
             self.assertEqual(os.environ["TL_POS_GROUP_KIB"], "3")
         with self.assertRaisesRegex(RuntimeError, "byte-equivalent"):
             parity({"sliced":{"pos":"original"}}, "direct", {"pos":"changed"})
+
+    def test_cap_controls_are_persisted_and_not_inherited(self):
+        names = ["main", "adaptive", "direct_coalesced", "cap500", "cap1000"]
+        meta = dict(policies={name: list(NAMES[name]) for name in names},
+                    releases={name: NAMES[name][0] for name in names},
+                    settings={name: settings(name) for name in names},
+                    builds=[list(item) for item in schedule(names, 1)],
+                    query_blocks=0, runs=1, triples=65537)
+        self.assertEqual(sequence(meta), names)
+        for arm, cap in (("cap500", "500"), ("cap1000", "1000")):
+            self.assertEqual(NAMES[arm], ("cap", "cap", "all"))
+            self.assertEqual(settings(arm), dict(build={"TL_POS_CALLS_PER_K": cap,
+                                                        "TL_POS_READS_PER_K": "1000"}, query={}))
+            with patch.dict(os.environ, {"TL_POS_COALESCE_BYTES": "128", "TL_POS_CALLS_PER_K": "0"}):
+                with controls("cap", "all", ".", settings(arm)["build"]):
+                    self.assertNotIn("TL_POS_COALESCE_BYTES", os.environ)
+                    self.assertEqual(os.environ["TL_POS_CALLS_PER_K"], cap)
+                with controls("off", "off", ".", settings(arm)["query"]):
+                    self.assertNotIn("TL_POS_COALESCE_BYTES", os.environ)
+                    self.assertNotIn("TL_POS_CALLS_PER_K", os.environ)
+        meta["settings"]["cap500"]["build"]["TL_POS_CALLS_PER_K"] = "1000"
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta)
+
+    def test_cap_wires_and_realized_call_budget(self):
+        meta = dict(policies={"main": None, "cap500": None, "cap1000": None}, triples=1099)
+        records = [dict(order=key, rows=1099, checked_rows=331, checked_blocks=2,
+                        full=False, checked_sha256="a"*64,
+                        formats=["RDFIDX05", "RDFPOS10" if key == "pos" else "RDFIDX06"])
+                   for key in FILES[2:]]
+        records[-1]["full_scan"] = dict(frames=5, pos_bytes=700, osp_calls=2, osp_bytes=800, merged=1, gap=0)
+        frames = dict(cap500=records, cap1000=deepcopy(records))
+        frames["cap1000"][-1]["full_scan"]["osp_calls"] = 5
+        validate_frames(frames, meta, 1)
+        for key, value in [("frames", 4), ("osp_calls", 3), ("osp_bytes", 0), ("merged", 3), ("gap", 128)]:
+            changed = deepcopy(frames)
+            changed["cap500"][-1]["full_scan"][key] = value
+            with self.assertRaisesRegex(RuntimeError, "full-scan"):
+                validate_frames(changed, meta, 1)
+        for version in ("RDFPOS08", "RDFPOS09", "RDFIDX06"):
+            changed = deepcopy(frames)
+            changed["cap1000"][-1]["formats"][1] = version
+            with self.assertRaisesRegex(RuntimeError, "layout control"):
+                validate_frames(changed, meta, 1)
 
     def test_frame_selection_and_wire_labels(self):
         meta = dict(policies={"main":None, "sliced":None, "coalesced":None}, triples=1099)
