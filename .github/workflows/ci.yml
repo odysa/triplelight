@@ -95,6 +95,13 @@ jobs:
           cmp bench/results/crj-deferred/effects.json "$RUNNER_TEMP/deferred-effects.json"
           python3 -B -m unittest discover -s bench/vldb/crj/deferral -t .
           python3 -B bench/vldb/crj/corpus_deferred.py report bench/results/crj-deferred-wd/ledger.json --verify bench/results/crj-deferred-wd/report.json
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-union > "$RUNNER_TEMP/crj-posting-union.json"
+          cmp bench/results/crj-posting-union/summary.json "$RUNNER_TEMP/crj-posting-union.json"
+          python3 -B bench/vldb/crj/posting_effects.py bench/results/crj-posting-union > "$RUNNER_TEMP/posting-effects.json"
+          cmp bench/results/crj-posting-union/effects.json "$RUNNER_TEMP/posting-effects.json"
+          python3 -B -m unittest discover -s bench/vldb/crj/postings -t .
+          python3 -B -m bench.vldb.crj.postings.report > "$RUNNER_TEMP/posting-oracle.json"
+          cmp bench/results/crj-posting-oracle/report.json "$RUNNER_TEMP/posting-oracle.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done

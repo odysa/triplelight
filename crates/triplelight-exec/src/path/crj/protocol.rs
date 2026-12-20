@@ -11,6 +11,7 @@ pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
+    Shared { meeting: bool, advance: bool },
 }
 
 impl Mode {
@@ -29,6 +30,10 @@ impl Mode {
             "defer-reuse" => Self::Deferred(Opening::Reuse),
             "defer-degree" => Self::Deferred(Opening::Degree),
             "defer-direct" => Self::Deferred(Opening::Direct),
+            "memo-paired" => Self::Shared { meeting: false, advance: false },
+            "memo-meeting" => Self::Shared { meeting: true, advance: false },
+            "union-paired" => Self::Shared { meeting: false, advance: true },
+            "union-meeting" => Self::Shared { meeting: true, advance: true },
             _ => return None,
         })
     }
@@ -48,6 +53,10 @@ impl Mode {
             Self::Deferred(Opening::Reuse) => "defer-reuse",
             Self::Deferred(Opening::Degree) => "defer-degree",
             Self::Deferred(Opening::Direct) => "defer-direct",
+            Self::Shared { meeting: false, advance: false } => "memo-paired",
+            Self::Shared { meeting: true, advance: false } => "memo-meeting",
+            Self::Shared { meeting: false, advance: true } => "union-paired",
+            Self::Shared { meeting: true, advance: true } => "union-meeting",
             // A factor-specific rule requested through the pair API only.
             Self::Hub => "hub",
             Self::Two => "two",

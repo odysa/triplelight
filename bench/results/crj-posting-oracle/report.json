@@ -1,0 +1,235 @@
+{
+  "checked_runs": 60,
+  "held": {
+    "meeting": {
+      "cases": 48,
+      "extra_events": 145515,
+      "memo": {
+        "edge_items": 6069,
+        "edges": 75678,
+        "events": 149682,
+        "items": 11133,
+        "paid": 11133,
+        "reused": 138549,
+        "reused_edges": 69609,
+        "rounds": 74841
+      },
+      "memo_over_twice": 0,
+      "model_only": 6,
+      "negative_lower": 3777,
+      "optimum": 7812,
+      "union": {
+        "edge_items": 6015,
+        "edges": 75678,
+        "events": 149679,
+        "items": 11022,
+        "paid": 11022,
+        "reused": 138657,
+        "reused_edges": 69663,
+        "rounds": 5511
+      }
+    },
+    "paired": {
+      "cases": 48,
+      "extra_events": 4176,
+      "memo": {
+        "edge_items": 146217,
+        "edges": 354885,
+        "events": 500136,
+        "items": 153030,
+        "paid": 153030,
+        "reused": 347106,
+        "reused_edges": 208668,
+        "rounds": 250068
+      },
+      "memo_over_twice": 3,
+      "model_only": 6,
+      "negative_lower": 3777,
+      "optimum": 77361,
+      "union": {
+        "edge_items": 146214,
+        "edges": 354879,
+        "events": 500127,
+        "items": 153024,
+        "paid": 153024,
+        "reused": 347103,
+        "reused_edges": 208665,
+        "rounds": 76512
+      }
+    }
+  },
+  "tiny": {
+    "meeting": {
+      "cases": 16,
+      "extra_events": 90,
+      "memo": {
+        "edge_items": 95,
+        "edges": 108,
+        "events": 202,
+        "items": 183,
+        "paid": 183,
+        "reused": 19,
+        "reused_edges": 13,
+        "rounds": 101
+      },
+      "memo_over_twice": 0,
+      "model_only": 2,
+      "negative_lower": 71,
+      "optimum": 120,
+      "union": {
+        "edge_items": 95,
+        "edges": 108,
+        "events": 201,
+        "items": 182,
+        "paid": 182,
+        "reused": 19,
+        "reused_edges": 13,
+        "rounds": 91
+      }
+    },
+    "paired": {
+      "cases": 16,
+      "extra_events": 42,
+      "memo": {
+        "edge_items": 127,
+        "edges": 167,
+        "events": 296,
+        "items": 238,
+        "paid": 238,
+        "reused": 58,
+        "reused_edges": 40,
+        "rounds": 148
+      },
+      "memo_over_twice": 1,
+      "model_only": 2,
+      "negative_lower": 71,
+      "optimum": 131,
+      "union": {
+        "edge_items": 126,
+        "edges": 165,
+        "events": 293,
+        "items": 236,
+        "paid": 236,
+        "reused": 57,
+        "reused_edges": 39,
+        "rounds": 118
+      }
+    }
+  },
+  "train": {
+    "meeting": {
+      "cases": 48,
+      "extra_events": 37800,
+      "memo": {
+        "edge_items": 3075,
+        "edges": 20406,
+        "events": 39978,
+        "items": 5646,
+        "paid": 5646,
+        "reused": 34332,
+        "reused_edges": 17331,
+        "rounds": 19989
+      },
+      "memo_over_twice": 0,
+      "model_only": 6,
+      "negative_lower": 1929,
+      "optimum": 3948,
+      "union": {
+        "edge_items": 3048,
+        "edges": 20406,
+        "events": 39975,
+        "items": 5592,
+        "paid": 5592,
+        "reused": 34383,
+        "reused_edges": 17358,
+        "rounds": 2796
+      }
+    },
+    "paired": {
+      "cases": 48,
+      "extra_events": 2076,
+      "memo": {
+        "edge_items": 38193,
+        "edges": 90117,
+        "events": 127848,
+        "items": 41646,
+        "paid": 41646,
+        "reused": 86202,
+        "reused_edges": 51924,
+        "rounds": 63924
+      },
+      "memo_over_twice": 3,
+      "model_only": 6,
+      "negative_lower": 1929,
+      "optimum": 21249,
+      "union": {
+        "edge_items": 38190,
+        "edges": 90111,
+        "events": 127839,
+        "items": 41640,
+        "paid": 41640,
+        "reused": 86199,
+        "reused_edges": 51921,
+        "rounds": 20820
+      }
+    }
+  },
+  "wdbench": {
+    "meeting": {
+      "cases": 10,
+      "extra_events": 89612,
+      "memo": {
+        "edge_items": 152351,
+        "edges": 413589,
+        "events": 666578,
+        "items": 217989,
+        "paid": 217989,
+        "reused": 448589,
+        "reused_edges": 261238,
+        "rounds": 333289
+      },
+      "memo_over_twice": 3,
+      "model_only": 0,
+      "negative_lower": 37855,
+      "optimum": 38149,
+      "union": {
+        "edge_items": 37216,
+        "edges": 339527,
+        "events": 602923,
+        "items": 70890,
+        "paid": 70890,
+        "reused": 532033,
+        "reused_edges": 302311,
+        "rounds": 35445
+      }
+    },
+    "paired": {
+      "cases": 10,
+      "extra_events": 87605,
+      "memo": {
+        "edge_items": 152455,
+        "edges": 414635,
+        "events": 668034,
+        "items": 218097,
+        "paid": 218097,
+        "reused": 449937,
+        "reused_edges": 262180,
+        "rounds": 334017
+      },
+      "memo_over_twice": 3,
+      "model_only": 0,
+      "negative_lower": 37855,
+      "optimum": 38149,
+      "union": {
+        "edge_items": 37290,
+        "edges": 340921,
+        "events": 605321,
+        "items": 71016,
+        "paid": 71016,
+        "reused": 534305,
+        "reused_edges": 303631,
+        "rounds": 35508
+      }
+    }
+  }
+}

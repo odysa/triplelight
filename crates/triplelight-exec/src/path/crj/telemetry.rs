@@ -108,6 +108,8 @@ pub(super) struct Meter {
     rounds: u64,
     deferred: u64,
     repaid: u64,
+    reused: u64,
+    reused_edges: u64,
     events: u64,
     seeks: u64,
     counts: u64,
@@ -223,7 +225,18 @@ impl Meter {
     }
 
     #[cfg(test)]
+    pub(super) fn purchases(&self) -> (u64, u64) {
+        (self.events - self.reused, self.edges - self.reused_edges)
+    }
+
+    #[cfg(test)]
     pub(super) fn balance(&self) -> (u64, u64) { (self.deferred, self.repaid) }
+
+    pub(super) fn reuse(&mut self, edge: bool, space: &Space<'_>) {
+        if self.reused.is_multiple_of(256) { space.check() }
+        self.reused += 1;
+        self.reused_edges += u64::from(edge);
+    }
 
     pub(super) fn defer(&mut self) { self.deferred += 1 }
 
@@ -280,6 +293,11 @@ impl Meter {
                 let skipped = if fallback { 0 } else { c.strips - c.completed };
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
+            }
+            if let Mode::Shared { .. } = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
+                       self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();
             }
             if let Mode::Deferred(_) = mode {
                 use std::fmt::Write;

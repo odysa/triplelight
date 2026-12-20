@@ -2,6 +2,7 @@
 //! vertex is also its queue entry. Each root owns a linked subsequence in
 //! discovery order, independently of how other searches are interleaved.
 mod deferred;
+mod postings;
 
 use super::labels::Labels;
 use super::index::{END, Record, Space, Table};
@@ -95,10 +96,11 @@ struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,
     seen: Table<Arrival>,
+    postings: Table<postings::Item>,
 }
 
 impl<'g> Side<'g> {
-    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new() } }
+    fn new(probe: Box<dyn Probe + 'g>) -> Self { Self { probe, roots: Table::new(), seen: Table::new(), postings: Table::new() } }
 
     fn open(&mut self, root: TermId, independent: bool, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.roots.intern(Cursor::start(root), space)?;
@@ -133,11 +135,25 @@ impl<'g> Side<'g> {
         &mut self, id: u32, p: TermId, pair: Pair, reverse: bool,
         meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
-        let c = self.roots.edit(id);
+        let y = self.read(id, p, meter);
+        self.deliver(id, y, pair, reverse, meter, space)
+    }
+
+    fn read(&mut self, id: u32, p: TermId, meter: &mut Meter) -> Option<TermId> {
+        let c = self.roots.get(id);
         debug_assert!(!c.done());
-        let y = c.last.0.checked_add(1).and_then(|from| {
+        c.last.0.checked_add(1).and_then(|from| {
             meter.probe(true, || self.probe.seek(&[p, c.node], TermId(from))).unwrap_or_else(|e| storage_failure(e))
-        });
+        })
+    }
+
+    /// Every delivered posting belongs to this root's own frontier,
+    /// whether obtained directly or replayed from a different root.
+    fn deliver(
+        &mut self, id: u32, y: Option<TermId>, pair: Pair, reverse: bool,
+        meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<Option<TermId>> {
+        let c = self.roots.edit(id);
         c.work += 1;
         if let Some(value) = y {
             c.last = value;
@@ -293,6 +309,9 @@ impl<'g> Searches<'g> {
         }
         let Some(p) = self.p else { return Some(Proof::Zero(false)) };
         if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Mode::Shared { meeting, advance } = mode {
+            return self.shared(pair, p, (f, r), (meeting, advance), meter, space);
+        }
         if let Mode::Deferred(opening) = mode {
             let pivot = deferred::Pivot::new(pair, p, (f, r), opening);
             return self.debts.resolve(pivot, [&mut self.forward, &mut self.reverse], meter, space);

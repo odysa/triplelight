@@ -410,6 +410,10 @@ mod tests {
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
                         Mode::Deferred(Forward), Mode::Deferred(Reverse), Mode::Deferred(Degree),
                         Mode::Deferred(Reuse), Mode::Deferred(Direct),
+                        Mode::Shared { meeting: false, advance: false },
+                        Mode::Shared { meeting: true, advance: false },
+                        Mode::Shared { meeting: false, advance: true },
+                        Mode::Shared { meeting: true, advance: true },
                     ] {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
@@ -425,6 +429,17 @@ mod tests {
                             match mode {
                                 Mode::Paired => reference[0][step] = work,
                                 Mode::Meeting => reference[1][step] = work,
+                                Mode::Shared { meeting, advance } => {
+                                    let (events, rounds, seeks, edges) = work;
+                                    let (items, edge_items) = batch.meter.purchases();
+                                    assert!(items <= events && edge_items <= edges && seeks <= items);
+                                    if advance {
+                                        assert_eq!(items, 2 * rounds);
+                                    } else {
+                                        let control = reference[usize::from(meeting)][step];
+                                        assert_eq!((events, rounds, edges), (control.0, control.1, control.3));
+                                    }
+                                }
                                 Mode::Deferred(policy) => {
                                     let (events, rounds, seeks, edges) = work;
                                     let control = reference[usize::from(policy != Direct)][step];
@@ -447,6 +462,44 @@ mod tests {
                         assert_eq!(budget.used(), 0);
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn consuming_shared_prefixes_before_billing_avoids_quadratic_read_amplification() {
+        let n = 40;
+        let mut edges = Vec::new();
+        for i in 1..=n {
+            edges.push([i, 8, n + 1]);
+            edges.push([n + 1, 8, n + 1 + i]);
+            for source in 3*n+1..=6*n {
+                edges.push([source, 8, 7*n+i]);
+            }
+        }
+        let graph = Triples::new(&edges);
+        for meeting in [false, true] {
+            for advance in [false, true] {
+                let cfg = options(Mode::Shared { meeting, advance });
+                let budget = MemoryBudget::new(4 << 20);
+                let mut batch = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+                for i in 1..=n {
+                    assert_eq!(batch.test(TermId(i), TermId(7*n+i)), Some(false));
+                }
+                let (events, rounds, seeks, _) = batch.meter.work();
+                let (items, _) = batch.meter.purchases();
+                let forward = 4*n + 1;
+                assert_eq!(items, seeks);
+                if advance {
+                    assert_eq!(rounds, forward);
+                    assert_eq!(items, 2*forward);
+                } else {
+                    assert_eq!(rounds, n*(2*n+3));
+                    assert_eq!(events, 2*rounds);
+                    assert_eq!(items, forward+rounds);
+                }
+                drop(batch);
+                assert_eq!(budget.used(), 0);
             }
         }
     }
