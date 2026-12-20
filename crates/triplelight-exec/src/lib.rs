@@ -28,7 +28,6 @@ mod bgp;
 mod id_hash;
 mod join;
 mod limits;
-use join::join_rows;
 mod views;
 use views::{dataset, Views};
 mod path;
@@ -833,20 +832,6 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             GraphPattern::Path { subject, path, object } => self.eval_path(subject, path, object, input),
             GraphPattern::Service { .. } => panic!("SERVICE is not supported"),
         }
-    }
-
-    fn eval_left_join(&self, left: &GraphPattern, right: &GraphPattern, expression: &Option<Expression>, input: Vec<Row>) -> Vec<Row> {
-        let l = self.eval(left, input);
-        let mut out = Vec::new();
-        // As for Join: the OPTIONAL group sees the left solution only if it is scope-safe. The LeftJoin's own
-        // expression is evaluated on the merged solution either way.
-        let standalone = (!scope_safe(right)).then(|| self.eval(right, vec![self.empty_row()]));
-        for row in l {
-            let merged = match &standalone { Some(r) => phase::join(|| join_rows(vec![row.clone()], r.clone())), None => self.eval(right, vec![row.clone()]) };
-            let ext: Vec<Row> = phase::filter(|| merged.into_iter().filter(|r| expression.as_ref().is_none_or(|e| self.ebv(e, r))).collect());
-            if ext.is_empty() { out.push(row) } else { out.extend(ext) }
-        }
-        out
     }
 
     fn eval_filter(&self, expr: &Expression, inner: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
