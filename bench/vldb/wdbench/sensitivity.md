@@ -7,6 +7,28 @@ pinned Zenodo HDT. Equivalence with other dataset releases and successful
 query execution require separate evidence. Keep all execution results
 and graph-variant labels separate.
 
+## What can be concluded before execution
+
+```mermaid
+flowchart TD
+  subgraph Before
+    A[Original and transformed graph] --> B[Compare complete answers per query]
+  end
+  subgraph After
+    C[Mapped HDT IDs] --> D[Verify all reverse and forward incidences]
+    D --> E[Predicates on changed triples]
+    F[Pinned patterns] --> G[Compare two independent syntax trees]
+    G --> H[Fixed predicates on supported patterns]
+    E --> I{Disjoint predicate sets}
+    H --> I
+    I -->|Yes| J[Insensitive to this object mapping]
+    I -->|No| K[Unknown effect]
+    G -->|Outside the accepted grammar| K
+    J --> L[Still check complete answers]
+    K --> L
+  end
+```
+
 ## Scope of the argument
 
 Treat the source as a finite triple relation using the original HDT term
