@@ -6,6 +6,40 @@ use std::collections::HashSet;
 /// Bound the auxiliary ID set independently of the size of the join result.
 const MAX_KEYS: usize = 1 << 18;
 
+/// Keep the first occupied 4,096-ID page in each bucket as a bitmap.
+/// On a bucket collision, use the complete ID in the overflow set. A page
+/// never changes owner, so the same ID always follows the same path.
+struct KeySet {
+    pages: Vec<Option<Box<Page>>>,
+    other: crate::id_hash::FastSet<TermId>,
+}
+
+struct Page {
+    number: u64,
+    words: [u64; 64],
+}
+
+impl KeySet {
+    fn new(expected: usize) -> Self {
+        // Up to 1,024 pages. Bound the auxiliary space for sparse inputs.
+        let count = (expected / 128).clamp(1, 1024).next_power_of_two();
+        Self { pages: std::iter::repeat_with(|| None).take(count).collect(), other: Default::default() }
+    }
+
+    #[inline]
+    fn insert(&mut self, id: TermId) -> bool {
+        let number = id.0 >> 12;
+        let bucket = number as usize & (self.pages.len() - 1);
+        let page = self.pages[bucket].get_or_insert_with(|| Box::new(Page { number, words: [0; 64] }));
+        if page.number != number { return self.other.insert(id) }
+        let word = &mut page.words[(id.0 >> 6) as usize & 63];
+        let bit = 1 << (id.0 & 63);
+        let new = *word & bit == 0;
+        *word |= bit;
+        new
+    }
+}
+
 pub(super) struct Witnesses {
     uses: Vec<usize>,
     fixed: HashSet<usize>,
@@ -57,7 +91,7 @@ impl Witnesses {
         let mut live = bound.iter().copied().filter(|v| self.uses[*v] != 0 && !self.fixed.contains(v));
         if let Some(key) = live.next() {
             if live.next().is_some() { return }
-            let mut seen = crate::id_hash::fast_set(n);
+            let mut seen = KeySet::new(n);
             let mut write = 0;
             for (i, read) in (0..rows.len()).step_by(width).enumerate() {
                 if i.is_multiple_of(4096) { check() }
@@ -75,5 +109,27 @@ impl Witnesses {
 
     pub(super) fn explain(&self, trace: &mut Trace) {
         if self.removed > 0 { trace.note("witnesses_removed", self.removed) }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn page_boundaries_and_collisions_use_exact_ids() {
+        for n in [1, 1200, MAX_KEYS] {
+            let mut keys = KeySet::new(n);
+            let mut expected = HashSet::new();
+            for &tag in &[0, 1 << 60, 7 << 60, 0, 1 << 60] {
+                for page in [0, 1024, 1, 1025, 1024, 0, 1] {
+                    for offset in [0, 63, 64, 4095, 63, 4094] {
+                        let id = TermId(tag + page * 4096 + offset);
+                        assert_eq!(keys.insert(id), expected.insert(id));
+                    }
+                }
+            }
+        }
     }
 }
