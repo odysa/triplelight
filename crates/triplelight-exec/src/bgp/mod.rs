@@ -4,7 +4,6 @@ pub(super) mod scan;
 pub(super) mod sorted_runs;
 mod anchor;
 mod degree;
-mod disjoint;
 mod expansion;
 mod flat;
 mod paired;
