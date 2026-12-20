@@ -23,12 +23,13 @@ the reserved prefix followed by its base-ten object ID. Check the source
 hash, substitution counts and absence of collisions during conversion.
 Record the resulting snapshot hash. No substitution is made in an answer.
 
-The Java worker reads the original graph. Its comparisons to the
-derived graph have `cross_variant=true` in the candidate receipt. These
-are diagnostics only. Report every mismatch, including those caused by
-the mapping. Agreement on a query does not prove graph equivalence.
-An independent engine loaded with the same derived data must supply
-the same mapping hash for a within-variant comparison.
+By default the Java worker queries the original graph. Its comparisons
+to the derived graph have `cross_variant=true` in the candidate receipt.
+These are diagnostics only. Report every mismatch, including those
+caused by the mapping. Agreement on a query does not prove graph
+equivalence. For verification of the derived base, [query the same
+variant in Java](#verify-the-derived-graph). The two receipts must
+identify the same source and mapping hashes.
 
 The [upstream query revision](https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab)
 is pinned by commit and five SHA-256 checksums. The upstream README attributes
@@ -124,6 +125,14 @@ answer is exported through the bounded JSON writer after the ID timer stops.
 Only complete answers have a typed digest. Exclude failed and oversized
 observations from successful latency measurements and show their counts.
 
+### Optional Linux worker isolation
+
+Use the [delegated cgroup v2 protocol](cgroup.md) to limit each HTTP
+server or Rust ID worker and its descendants. Pass both
+`--cgroup-parent DIR` and `--cgroup-memory-mb N` to `run.py`. Keep this
+whole-worker limit separate from the query budget, cache and answer caps.
+The controller and answer checker stay outside the worker cgroup.
+
 ## Verification and receipts
 
 `receipt.json` records inputs, hashes and budgets. `samples.jsonl` is flushed
@@ -132,8 +141,9 @@ overall and by category. It includes requests left unattempted by a clean
 interruption. No query text, bindings or engine error messages are retained.
 An engine timeout, client timeout, memory limit, row or byte overflow,
 unsupported feature, storage failure, malformed result and transport failure
-remain distinct. Blank-node answers are `unsupported_bnode` because labels
-alone cannot establish identity across systems.
+remain distinct. The primary protocol marks blank-node answers
+`unsupported_bnode` because labels alone cannot establish identity across
+systems.
 
 The checker validates the projected names and typed cells, then calls
 [`run_queries.canonical(body, False)`](../run_queries.py) outside timing.
@@ -180,7 +190,7 @@ javac --release 17 -cp "$tool/lib/*" -d "$tool/classes" "$w/jena/"*.java
 python3 "$w/reference.py" "$src" "$hdt" "$work/jena-gate" \
     --tool "$tool" --suite gate --heap-mb 1536 --timeout 60 --grace 2 \
     --max-rows 100000 --max-bytes 33554432
-python3 "$w/run.py" "$src" "$store" "$work/verified-gate" \
+python3 "$w/run.py" "$src" "$store" "$work/cross-variant-gate" \
     --http "$http" --ids "$ids" --suite gate \
     --reference "$work/jena-gate/reference.json"
 ```
@@ -244,6 +254,68 @@ before filesystem and buffer overhead. The serialized index has two
 bitmaps, one offset per triple, one offset per distinct subject-predicate
 pair and one count per predicate. With up to 31 bits per offset, allow
 about 9.4 GiB after the build. Measure actual space on the target machine.
+
+### Verify the derived graph
+
+Use the explicit FOQ index and pass the exact [mapping](variant.json)
+to the reference driver. Keep the original results in a separate
+directory. Set `--suite full` on both commands to run all 2,658 cases.
+
+```sh
+python3 "$w/reference.py" "$src" "$hdt" "$work/derived-gate" \
+    --tool "$tool" --index "$work/foq" --variant "$w/variant.json" \
+    --suite gate --heap-mb 1536 --timeout 60 --grace 2 \
+    --max-rows 100000 --max-bytes 33554432
+python3 "$w/run.py" "$src" "$store" "$work/checked-derived-gate" \
+    --http "$http" --ids "$ids" --suite gate \
+    --reference "$work/derived-gate/reference.json"
+```
+
+[HdtVariant](jena/HdtVariant.java) presents a read-only dictionary
+to HDT-Jena. Both graph lookups and optimized numeric joins use that
+dictionary. Object lookup accepts each replacement and hides its original
+spelling. Decoding an affected object ID produces the replacement before
+ARQ evaluates joins, filters and paths. The original HDT and index remain
+unchanged. The reference driver never opens a TripleLight store.
+
+For the Zenodo graph, the driver pins the mapping SHA-256 and checks
+the source checksum and triple count. At startup each JVM verifies
+that the 55 object IDs are distinct, outside the shared range and
+recoverable from the source dictionary. It checks the old tag and
+rejects replacement strings present in any dictionary role. It then
+enumerates all affected reverse hits and verifies 56 distinct triples
+by forward lookup. Keep the importer's full collision audit as separate
+evidence. The Java checks cover the named entries and their incidences.
+
+Check `graph_variant=derived-55-v1`, `mapping_sha256`, `mapped_terms=55`
+and `mapped_triples=56` in the reference and `cross_variant=false` in
+the candidate receipt. Compare complete typed bags only. The fixture
+tests independently materialize a converted graph and check every triple,
+constant lookups, shared bindings, joins, OPTIONAL and property paths.
+
+### Separate blank-node diagnostic
+
+Add `--isolated-bnodes` to **both** the reference and candidate commands
+above, using fresh output directories. Keep these observations separate
+from primary coverage. The two receipts must agree on
+`blank_node_check=isolated-v1`. Preserve the graph variant, suite and
+budgets. Answer checking remains outside the query timer.
+
+The diagnostic accepts a bag only when each row contains at most one
+distinct blank node. The same node can occupy several columns and occur
+in many rows. For each node the checker sorts its incident rows after
+erasing only the blank label. The resulting multiset retains the bound
+columns, all other typed values and duplicates. Sort nodes by these
+multisets and assign fresh labels by rank before computing the usual
+typed bag digest. Tied nodes are interchangeable because their row
+multisets are identical and no row links two nodes. This gives a
+bijection between corresponding blank nodes across matching answers.
+
+Each newly checkable sample records `blank_nodes`. A row containing two
+distinct nodes makes the whole answer `unsupported_bnode`. Partial
+results never acquire a digest. The offline tests compare small bags
+against exhaustive relabelings and run the same graph with different
+blank labels through both Java modes, HTTP and embedded Rust.
 
 ## Offline tests
 

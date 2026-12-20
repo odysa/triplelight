@@ -15,10 +15,12 @@ from prepare import cases, digest, manifest
 from worker import session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cgroup_v2 import Budget
 from run_queries import canonical
 
 DATASET = "10.5281/zenodo.13741626"
 TRIPLES = 1_253_567_798
+ISOLATED_BNODES = "isolated-v1"
 
 
 def graph(fixture):
@@ -39,7 +41,38 @@ def unique_object(pairs):
     return value
 
 
-def check_body(body, variables, max_rows, reported_rows):
+def blank_node_option(parser):
+    parser.add_argument("--isolated-bnodes", dest="blank_node_check", action="store_const", const=ISOLATED_BNODES,
+                        help="separate diagnostic for bags with at most one distinct blank node per row")
+
+
+def rename_isolated(rows):
+    """Canonicalize blank labels by the multiset of rows incident on each.
+
+    With no edges between different labels, equal signatures describe
+    interchangeable groups. Either ordering of a tie yields the same bag.
+    """
+    groups = {}
+    for row in rows:
+        labels = {cell["value"] for cell in row.values() if cell["type"] == "bnode"}
+        if not labels:
+            continue
+        if len(labels) > 1:
+            return None
+        # Keep column names, repeated positions and all nonblank term fields.
+        shape = {k: {"type": "bnode"} if v["type"] == "bnode" else v for k, v in row.items()}
+        groups.setdefault(labels.pop(), []).append(json.dumps(shape, sort_keys=True, separators=(",", ":")))
+    for group in groups.values():
+        group.sort()
+    names = {label: f"b{i}" for i, label in enumerate(sorted(groups, key=groups.__getitem__))}
+    for row in rows:
+        for cell in row.values():
+            if cell["type"] == "bnode":
+                cell["value"] = names[cell["value"]]
+    return len(names)
+
+
+def check_body(body, variables, max_rows, reported_rows, blank_node_check=None):
     """Only complete, fully typed bags enter a comparison."""
     try:
         document = json.loads(body, object_pairs_hook=unique_object)
@@ -51,23 +84,37 @@ def check_body(body, variables, max_rows, reported_rows):
             return {"status": "invalid_answer"}
         if len(rows) > max_rows:
             return {"status": "oversized_rows", "observed_rows": len(rows)}
+        has_blanks = False
         for row in rows:
             if not isinstance(row, dict) or not row.keys() <= variables:
                 return {"status": "invalid_answer"}
             for cell in row.values():
                 if not isinstance(cell, dict) or not isinstance(cell.get("value"), str):
                     return {"status": "invalid_answer"}
-                if cell["type"] == "bnode":
-                    return {"status": "unsupported_bnode"}
                 extra = cell.keys() - {"type", "value"}
+                if cell["type"] == "bnode":
+                    if blank_node_check != ISOLATED_BNODES:
+                        return {"status": "unsupported_bnode"}
+                    if extra or not cell["value"]:
+                        return {"status": "invalid_answer"}
+                    has_blanks = True
+                    continue
                 if cell["type"] == "uri" and not extra:
                     continue
                 if cell["type"] != "literal" or extra not in (set(), {"datatype"}, {"xml:lang"}):
                     return {"status": "invalid_answer"}
                 if any(not isinstance(cell[k], str) or not cell[k] for k in extra):
                     return {"status": "invalid_answer"}
+        result = {"status": "ok"}
+        if has_blanks:
+            count = rename_isolated(rows)
+            if count is None:
+                return {"status": "unsupported_bnode"}
+            result["blank_nodes"] = count
+            body = json.dumps(document, separators=(",", ":")).encode()
         del rows, document
-        return {"status": "ok", "typed": canonical(body, False)}
+        result["typed"] = canonical(body, False)
+        return result
     except (ValueError, KeyError, TypeError, RecursionError):
         return {"status": "invalid_answer"}
 
@@ -77,6 +124,8 @@ def reference(path, receipt):
         return {}
     raw = path.read_bytes()
     data = json.loads(raw, object_pairs_hook=unique_object)
+    if data.get("blank_node_check") != receipt.get("blank_node_check"):
+        raise ValueError("reference blank-node protocol differs")
     if data["dataset"] != receipt["dataset"] or data["source_commit"] != receipt["source_commit"]:
         raise ValueError("reference dataset or query revision differs")
     if "expected_triples" in data and data["expected_triples"] != receipt["expected_triples"]:
@@ -153,6 +202,10 @@ def run(args):
         timeout_s=args.timeout, grace_s=args.grace, memory_mib=args.memory_mb,
         max_rows=args.max_rows, max_bytes=args.max_bytes,
     )
+    if args.blank_node_check:
+        receipt["blank_node_check"] = args.blank_node_check
+    if args.cgroup:
+        receipt["cgroup_v2"] = args.cgroup.controls
     expected = reference(args.reference, receipt)
     args.output.mkdir()
     (args.output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
@@ -164,7 +217,8 @@ def run(args):
                     for case in selected:
                         sample, body = worker.ask(case.query)
                         if body is not None:
-                            sample.update(check_body(body, case.variables, args.max_rows, sample.get("id_rows")))
+                            sample.update(check_body(body, case.variables, args.max_rows, sample.get("id_rows"),
+                                                     args.blank_node_check))
                             sample["bytes"] = len(body)
                             del body
                         sample.update(case=case.key, mode=mode, reference=compare(sample, expected.get(case.key)))
@@ -189,6 +243,7 @@ def run(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    blank_node_option(parser)
     parser.add_argument("source", type=Path, help="verified WDBench checkout containing Queries/")
     parser.add_argument("store", type=Path, help="immutable build-disk base")
     parser.add_argument("output", type=Path, help="new output directory")
@@ -200,6 +255,8 @@ def main(argv=None):
     parser.add_argument("--startup-timeout", type=float, default=300)
     parser.add_argument("--memory-mb", type=int, default=1024)
     parser.add_argument("--cache-mb", type=int, default=6144)
+    parser.add_argument("--cgroup-parent", type=Path, help="delegated Linux cgroup v2 parent")
+    parser.add_argument("--cgroup-memory-mb", type=int, help="hard budget in MiB per worker, no swap")
     parser.add_argument("--max-rows", type=int, default=100_000)
     parser.add_argument("--max-bytes", type=int, default=32 << 20)
     parser.add_argument("--reference", type=Path, help="frozen independent typed answer digests")
@@ -215,6 +272,14 @@ def main(argv=None):
         parser.error("use finite positive deadlines and nonnegative grace")
     if min(args.max_bytes, args.max_rows, args.memory_mb, args.cache_mb) < 1:
         parser.error("budgets must be positive")
+    if (args.cgroup_parent is None) != (args.cgroup_memory_mb is None):
+        parser.error("provide --cgroup-parent and --cgroup-memory-mb together")
+    args.cgroup = None
+    if args.cgroup_parent is not None:
+        try:
+            args.cgroup = Budget(args.cgroup_parent, args.cgroup_memory_mb)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
     return run(args)
 
 
