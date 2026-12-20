@@ -7,7 +7,7 @@ class Oversized(Exception):
     pass
 
 
-def blocks(response, cap):
+def blocks(response, cap, *, overflow=None):
     # HTTPResponse.read() accepts EOF inside the zero chunk and silently
     # discards two arbitrary bytes as a chunk separator. Use its buffered
     # input after header parsing and require the frames tiny_http sends.
@@ -34,7 +34,13 @@ def blocks(response, cap):
         else:
             size = int(lengths[0])
         if size > cap:
-            raise Oversized
+            # The callback may switch to a single bounded discard budget.
+            # Enter it before reading any payload in the crossing frame.
+            if overflow is None:
+                raise Oversized
+            cap, overflow = overflow(), None
+            if size > cap:
+                raise Oversized
         cap -= size
         while size:
             part = source.read(min(size, 256 << 10))

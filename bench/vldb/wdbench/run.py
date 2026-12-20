@@ -209,6 +209,9 @@ def run(args):
             receipt.update(crj_support=args.support, crj_closed=args.closed)
         if getattr(args, "bridge", None):
             receipt.update(crj_bridge=args.bridge)
+    if getattr(args, "http_drain", False):
+        from http_drain import policy
+        receipt["http_drain"] = policy()
     if args.blank_node_check:
         receipt["blank_node_check"] = args.blank_node_check
     if args.cgroup:
@@ -257,6 +260,8 @@ def main(argv=None):
     parser.add_argument("store", type=Path, help="immutable build-disk base")
     parser.add_argument("output", type=Path, help="new output directory")
     parser.add_argument("--http", type=Path, help="TripleLight server executable")
+    parser.add_argument("--http-drain", action="store_true",
+                        help="experimentally discard a bounded oversized tail before reusing an HTTP worker")
     parser.add_argument("--ids", type=Path, help="wdbench-ids executable")
     parser.add_argument("--crj", choices=STRATEGIES, help="opt-in strategy on a CRJ-enabled build")
     parser.add_argument("--bridge", choices=("scalar","bits"), help="test a path between two anchored guards")
@@ -279,6 +284,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if (args.support or args.closed or args.bridge) and args.crj not in ("meeting", "auto"):
         parser.error("--support, --closed and --bridge require --crj meeting or --crj auto")
+    if args.http_drain and (not args.http or args.ids):
+        parser.error("--http-drain requires HTTP alone")
+    if args.http_drain and args.fixture_triples is None and args.cgroup_parent is None:
+        parser.error("--http-drain requires a worker cgroup on the corpus")
     if args.dispatch_log and (not args.crj or (args.http and args.ids)):
         parser.error("--dispatch-log needs --crj and one mode")
     if args.crj == "observe" and not args.dispatch_log:

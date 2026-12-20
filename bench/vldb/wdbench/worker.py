@@ -40,7 +40,7 @@ def http_status(code, body):
     return {400: "syntax", 500: "storage_error", 501: "unsupported"}.get(code, "error")
 
 
-def post(port, query, cap, timeout):
+def post(port, query, cap, timeout, drain=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=timeout)
     try:
         headers = {"Accept": "application/sparql-results+json",
@@ -48,7 +48,13 @@ def post(port, query, cap, timeout):
         started = time.perf_counter_ns()
         conn.request("POST", "/sparql", query, headers)
         with conn.getresponse() as response:
-            body = read(response, cap)
+            if drain is not None and response.status == 200 and (
+                    response.headers.get_content_type() == "application/sparql-results+json"):
+                body = drain.read(response, cap)
+                if body is None:
+                    return {"status": "oversized_bytes"}, None
+            else:
+                body = read(response, cap)
             elapsed = time.perf_counter_ns() - started
             if response.status != 200:
                 return {"status": http_status(response.status, body), "http_status": response.status,
@@ -243,12 +249,16 @@ class Worker:
             self.stop("exited_between_requests")
         if self.proc is None:
             self.start()
+        drain = None
+        if self.mode == "http" and getattr(self.args, "http_drain", False):
+            from http_drain import Drain
+            drain = Drain()
         before = self.leaf.snapshot(self.proc) if self.leaf else None
         started = time.perf_counter_ns()
         try:
             with deadline(self.wall_limit):
                 if self.mode == "http":
-                    result, body = post(self.port, query, self.args.max_bytes, self.wall_limit)
+                    result, body = post(self.port, query, self.args.max_bytes, self.wall_limit, drain)
                 else:
                     result, body = embedded(self.proc, query, self.args.max_bytes, self.mode)
         except (DeadlineExceeded, TimeoutError):
@@ -257,10 +267,16 @@ class Worker:
             result, body = {"status": "oversized_bytes", "aborted": True}, None
         except (OSError, ValueError, EOFError, http.client.HTTPException):
             result, body = {"status": "transport_error", "aborted": True}, None
-        result.update(wall_ns=time.perf_counter_ns() - started, start=self.starts)
+        finished = time.perf_counter_ns()
+        if drain is not None:
+            drain.finish(result, started, finished, self.proc)
+        result.update(wall_ns=finished - started, start=self.starts)
         if self.leaf:
             after = self.leaf.snapshot(None if result.get("aborted") else self.proc)
             result["cgroup"] = self.leaf.change(before, after)
+            if "drain" in result and after.get("oom", 0):
+                result.update(aborted=True)
+                result["drain"]["reason"] = "memory_pressure"
             if after["oom_kill"]:
                 result.update(status="worker_oom", aborted=True)
                 body = None
@@ -268,6 +284,8 @@ class Worker:
             # Aborted reads may leave work in flight. Recheck OOM counters after reap.
             result["worker_exit"] = self.proc.poll()
             result["status"] = self.stop(result["status"])
+            if "drain" in result and result["status"] == "worker_oom":
+                result["drain"]["reason"] = "worker_oom"
         return result, body
 
 
