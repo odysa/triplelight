@@ -262,7 +262,7 @@ impl<'g> Crj<'g> {
     /// One bit per original row avoids a second hash lookup on replay.
     fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize), input: u64) -> bool {
         let n = rows.len();
-        let complete = self.space.input(input).is_some() && self.filter(rows, slots).is_some();
+        let complete = self.meter.reserve_rows(&mut self.space, input).is_some() && self.filter(rows, slots).is_some();
         if !complete { self.failure.get_or_insert("capacity"); }
         self.finish(n);
         complete
@@ -410,6 +410,8 @@ mod tests {
                     let mut reference = [[(0,0,0,0); 12]; 2];
                     for mode in [
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
+                        Mode::Residual { meeting: false, relay: false }, Mode::Residual { meeting: true, relay: false },
+                        Mode::Residual { meeting: false, relay: true }, Mode::Residual { meeting: true, relay: true },
                         Mode::Deferred(Forward), Mode::Deferred(Reverse), Mode::Deferred(Degree),
                         Mode::Deferred(Reuse), Mode::Deferred(Direct),
                         Mode::Shared { meeting: false, advance: false },
@@ -474,6 +476,9 @@ mod tests {
                                     let (items, edge_items) = batch.meter.purchases();
                                     assert_eq!((items, work.2, edge_items), purchased[usize::from(meeting)][step]);
                                     assert_eq!(items, 2 * work.1);
+                                }
+                                Mode::Residual { .. } => {
+                                    assert_eq!(work.0, 2 * work.1);
                                 }
                                 Mode::Deferred(policy) => {
                                     let (events, rounds, seeks, edges) = work;
@@ -554,6 +559,24 @@ mod tests {
                 assert_eq!(budget.used(), 0);
             }
         }
+    }
+
+    #[test]
+    fn relay_accepts_a_partial_positive_but_keeps_other_pending_exits() {
+        // The first pair discovers 4 at root 2. The second uses 1→2→4
+        // while 3 is still pending. Reusing a non-hit to rule out 5
+        // would be wrong, even after root 2 has been exhausted.
+        let graph = Triples::new(&[
+            [1,8,2], [1,8,3], [2,8,4], [3,8,5], [6,8,4], [7,8,4],
+            [6,8,5], [7,8,5], [6,8,9], [7,8,9], [10,8,9],
+        ]);
+        let cfg = options(Mode::Residual { meeting: false, relay: true });
+        let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+        assert_eq!(batch.test(TermId(2), TermId(4)), Some(true));
+        assert_eq!(batch.test(TermId(1), TermId(4)), Some(true));
+        assert_eq!(batch.meter.residuals(), (0, 1));
+        assert_eq!(batch.test(TermId(2), TermId(9)), Some(false));
+        assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
     }
 
     #[test]

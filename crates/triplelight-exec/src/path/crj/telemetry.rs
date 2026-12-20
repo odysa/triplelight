@@ -109,6 +109,7 @@ pub(super) struct Meter {
     deferred: u64,
     repaid: u64,
     sealed: u64,
+    relayed: u64,
     dual: u128,
     alpha_max: u32,
     funded: u64,
@@ -123,6 +124,7 @@ pub(super) struct Meter {
     trace: Option<Tiny>,
     cap: Option<Cap>,
     factor_bytes: u64,
+    input_bytes: u64,
     factor_request: u64,
 }
 
@@ -130,6 +132,9 @@ impl Meter {
     pub(super) fn new(cfg: &Config) -> Self {
         Self { timed: cfg.log.is_some(), trace: cfg.trace.as_ref().map(|_| Tiny::default()), ..Self::default() }
     }
+
+    #[cfg(test)]
+    pub(super) fn residuals(&self) -> (u64, u64) { (self.sealed, self.relayed) }
 
     #[cfg(test)]
     pub(super) fn work(&self) -> (u64, u64, u64, u64) {
@@ -152,6 +157,14 @@ impl Meter {
     /// the product, recycling cursors and all individual pivot intervals.
     pub(super) fn product_elapsed(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.total_ns = t.elapsed().as_nanos() }
+    }
+
+    /// Separate already materialized solution mappings from incremental
+    /// filter scratch. The input remains live throughout speculative replay.
+    pub(super) fn reserve_rows(&mut self, space: &mut Space<'_>, bytes: u64) -> Option<()> {
+        space.input(bytes)?;
+        self.input_bytes = bytes;
+        Some(())
     }
 
     pub(super) fn reserve_factors(&mut self, space: &mut Space<'_>, bytes: u64, slots: Option<usize>) -> Option<()> {
@@ -277,6 +290,7 @@ impl Meter {
     }
 
     pub(super) fn decide(&mut self, pair: Pair, proof: Proof, space: &mut Space<'_>) -> Option<()> {
+        self.relayed += u64::from(matches!(proof, Proof::Relay));
         self.sealed += u64::from(matches!(proof, Proof::Seal));
         if let Some(t) = &mut self.trace {
             let n = t.decisions.len();
@@ -297,8 +311,13 @@ impl Meter {
         if let Some(path) = &cfg.log {
             let Counts { sources, targets, pairs } = cardinalities;
             let mut product = String::new();
+            if self.input_bytes != 0 {
+                use std::fmt::Write;
+                write!(&mut product, ",\"input_bytes\":{},\"scratch_bytes\":{}", self.input_bytes, peak - self.input_bytes).unwrap();
+            }
             if self.factor_request != 0 {
-                product = format!(",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes);
+                use std::fmt::Write;
+                write!(&mut product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
             }
             if let Some(c) = &self.cap {
                 use std::fmt::Write;
@@ -308,6 +327,10 @@ impl Meter {
                 let skipped = if fallback { 0 } else { c.strips - c.completed };
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
+            }
+            if let Mode::Residual { .. } = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }
             if matches!(mode, Mode::Seal { .. } | Mode::Arena { seal: true, .. }) {
                 use std::fmt::Write;

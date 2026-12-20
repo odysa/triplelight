@@ -250,6 +250,21 @@ impl<'g> Side<'g> {
         contains(pending.node) && !contains(goal)
     }
 
+    /// Compose two *nonempty* paths at a previously opened root.
+    /// The pending node of an advanced cursor is a real discovery.
+    /// A positive verdict may ignore other pending vertices. A negative
+    /// one must exclude every remaining expansion and earlier positives.
+    fn residual(&self, id: u32, goal: TermId, relay: bool) -> Option<Proof> {
+        let pending = self.roots.get(id);
+        if relay && pending.node != pending.root
+            && let Some(v) = self.lookup(pending.node)
+        {
+            if self.has(v, goal) { return Some(Proof::Relay) }
+            if pending.next == END && self.exhausted(v) { return Some(Proof::Seal) }
+        }
+        self.excludes(id, goal).then_some(Proof::Seal)
+    }
+
     /// Compare progress without exposing either cursor to the scheduler.
     fn further(&self, id: u32, other: &Self, there: u32) -> bool {
         self.roots.get(id).work > other.roots.get(there).work
@@ -350,7 +365,8 @@ impl<'g> Searches<'g> {
         }
         // The initial intersection accounts for all progress made on
         // other demands. Later rounds need check only newly seen vertices.
-        if mode == Mode::Meeting && self.forward.intersects(f, &self.reverse, r, space) {
+        let meeting = matches!(mode, Mode::Meeting | Mode::Residual { meeting: true, .. });
+        if meeting && self.forward.intersects(f, &self.reverse, r, space) {
             return Some(Proof::Meet)
         }
         let directions = match mode {
@@ -362,7 +378,18 @@ impl<'g> Searches<'g> {
             }
             _ => (true, true),
         };
+        let mut boundary = [true, true];
         loop {
+            // A new pending vertex appears only at a list boundary.
+            // A new pivot can instead change the goal of a paused list.
+            if let Mode::Residual { relay, .. } = mode {
+                if boundary[0] && let Some(answer) = self.forward.residual(f, t, relay) {
+                    return Some(answer);
+                }
+                if boundary[1] && let Some(answer) = self.reverse.residual(r, s, relay) {
+                    return Some(answer);
+                }
+            }
             meter.round(space);
             let mut x = None;
             let mut y = None;
@@ -370,9 +397,14 @@ impl<'g> Searches<'g> {
             // first one settles this pair by discovery or exhaustion.
             if directions.0 { x = self.forward.step(f, p, pair, false, meter, space)? }
             if directions.1 { y = self.reverse.step(r, p, pair, true, meter, space)? }
+            if let Mode::Residual { .. } = mode {
+                boundary = [x.is_none(), y.is_none()];
+                if boundary[0] { self.forward.remember(f) }
+                if boundary[1] { self.reverse.remember(r) }
+            }
             if let Some(h) = &mut hub { h.advance(x,y) }
             if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-            if mode == Mode::Meeting && (x.is_some_and(|v| self.reverse.has(r, v))
+            if meeting && (x.is_some_and(|v| self.reverse.has(r, v))
                 || y.is_some_and(|v| self.forward.has(f, v)))
             {
                 return Some(Proof::Meet)

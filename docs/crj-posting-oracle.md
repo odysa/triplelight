@@ -15,6 +15,14 @@ physical pages, decoded bytes or server throughput.
 [Worker counts](../bench/results/crj-posting-oracle/dispatch.json) ·
 [Offline checks](../bench/results/crj-posting-oracle/wdbench.jsonl)
 
+| Planning question | Result |
+|---|---|
+| [Can we price each distinct read once?](#exact-conflict-graph-and-cut) | Exact cut and a factor-two online policy |
+| [What if cursor updates also cost work?](#pricing-both-readings-and-per-root-work) | Exact mixed-price cut and a tight order of growth for the simultaneous guarantee |
+| [What if final role counts are unknown?](#increasing-the-price-without-knowing-the-batch-size) | Adaptive bids with a square-root bound |
+| [How much can already read edges prove?](#a-negative-certificate-using-only-observed-edges) | A compact dual witness and a stronger negative cut |
+| [What if roots can borrow proofs?](#when-certificates-can-use-other-roots) | Exact conditional cuts, two NP-completeness reductions and an exhaustive small oracle |
+
 ```mermaid
 flowchart LR
   subgraph Prefix model
@@ -904,4 +912,247 @@ python3 -B -m bench.vldb.crj.postings.negative --exhaustive | cmp - "$r/closure/
 python3 -B -m bench.vldb.crj.postings wdbench "$SOURCE" "$STORE" "$READER" \
     "$PRIVATE/original" "$PRIVATE/expanded" --closure --flow "$PRIVATE/push" > "$PRIVATE/closure.jsonl"
 cmp "$PRIVATE/closure.jsonl" "$r/closure/wdbench.jsonl"
+```
+
+## When certificates can use other roots
+
+A shared immutable cell and a reusable proof have different optimization
+consequences. Cell sharing retains two demand coordinates and an exact
+flow cut. Choosing which other roots supply proofs introduces new decision
+variables. The following results concern the explicitly defined **offline
+delivery** problem. The [small solver](../bench/vldb/crj/postings/guards.py)
+and [finite checks](../bench/results/crj-posting-oracle/guard-checks.json)
+run separately from the measured operators.
+
+### Protocol
+
+* Open the source and target roles of nonfree demands. Buy a deterministic
+  prefix per role-root. Pay one per delivered neighbor or list end, even
+  on a previously visited list, with no posting term or eviction. Charge
+  helper work exactly once. A planner can advance either direction alone,
+  postpone a reverse probe or pay for an otherwise unnecessary prefix,
+  even beyond an earlier verdict. This is a static allocation problem.
+  It imposes neither paired financing nor online request order.
+* A **guard** is an actually exhausted root $K$ in the same role. Its
+  closed set $C_K$ includes $K$ and every positive discovery. For a negative
+  claim about goal $g$, use only guards with $g\notin C_K$, after testing
+  earlier positives. `sole` requires a checkpoint with one pending vertex
+  inside one such set. `one` accepts any frontier contained in a single
+  eligible set. `union` lets different eligible sets cover different
+  pending vertices. These rules can differ. The current partially scanned
+  vertex counts as pending. A discharged suffix costs zero and contributes
+  **no** additional arrival, guard or delivered event. A root can later pay
+  for the remaining physical events to qualify as a guard.
+* A **positive relay** composes a nonempty discovery from the current root
+  to another opened root $v$ with a physically delivered nonempty discovery
+  from $v$ to the goal, in the same role. `arrival` permits immediate use
+  after discovery. `head` requires the first prefix to have reached $v$ as
+  the current queue head. Both retain proof checkpoints and allow checking
+  them after the helper has advanced. No inferred result is fed back as a
+  new physical discovery. An optional ordinary meeting only uses the two
+  original endpoint prefixes. A root seed alone is never a positive return.
+* The opt-in implementation at `b09ac5f90380ad13d1e87045fc55317ba410835f`
+  uses paired steps, tests a live queue head on a pivot or list boundary,
+  and retains a particular exhausted guard plus targeted root information
+  in relay mode. Earlier successful verdicts remain settled. The oracle
+  allows more freedom in ordering, financing and availability. Its exact
+  work need not be attainable by that implementation.
+
+### Conditional min-cut and an exact small solver
+
+For a chosen set of available guards let $C$ be their goal-excluding
+union. A negative axis may stop at exactly the largest end-of-list rank
+among reachable vertices outside $C$, or at zero if there are none.
+Indeed, once the pending queue is inside $C$, all of its future expansions
+stay there by closure. Conversely, after every outside list has ended
+no outside vertex can remain pending. This argument holds on directed
+cycles. In particular an acyclic seed equal to the goal still needs its
+own list end before a guard can rule out a nonempty return.
+
+A relay helper is available once its own prefix reaches a specified
+positive rank. Given these foreign threshold truths, each successful
+relay lowers one direct axis to a known arrival or queue-head rank. The
+ordinary meeting corners remain valid. With foreign purchases fixed,
+the remaining problem is the [two-axis cut](crj-theory.md#offline-cut-with-compressed-lengths)
+with adjusted thresholds and bounds.
+
+**Proposition 9.** Branching on foreign thresholds suffices for exact
+optimization. For prefix intervals $[l_v,h_v]$, temporarily grant every
+foreign test $x_v\ge q$ with $h_v\ge q$. Subtract the floors from
+each axis, saturating at zero, and charge their sum. Replace any rank
+above its ceiling by a penalty exceeding the cost of all complete
+searches. The relaxed cut lower-bounds all feasible plans in these
+intervals. The direct plan without propagation provides an initial
+upper bound.
+
+If the resulting lengths actually justify their guards and relays, they
+attain the bound. Otherwise a failed proof used at least one optimistic
+test with $x_v<q\le h_v$. Branch on $x_v\ge q$ versus $x_v\le q-1$.
+The branches partition all integer plans and settle that test permanently
+on each path. Prune when the lower bound reaches the incumbent.
+For $q$ distinct foreign tests this requires at most $2^{q+1}-1$
+relaxed cuts, plus the initial direct solve. Limits of 500,000 profile
+events, one million estimated support tests or stack entries and 10,000
+relaxed cuts keep the oracle for small instances. A limit raises an
+explicit error. A diagnostic three-element negative instance exceeded the
+cut limit. The largest completed negative example took 4,997 cuts.
+
+Free foreign assurances alone can give an arbitrarily poor bound.
+Two roots in the same directed two-cycle with separate expensive
+unreachable targets can each appear protected by the other. The first
+relaxation costs zero. One real exhaustion costs four and saves the
+second exhaustion. For positive demands $(0,0),(1,0)$ on that cycle,
+direct and head-relay costs without meetings are both three. Arrival
+relay costs two by combining the two genuine arcs.
+
+### Hardness boundary
+
+**Theorem 10.** Deciding whether a delivery budget suffices is
+NP-complete already on directed acyclic graphs with only negative
+demands and physically exhausted guards. Independently, the same holds
+on all-positive directed acyclic graphs with a single same-role relay,
+with or without ordinary meetings. The constructions use one positive
+closure operator (`+`) and active endpoint IDs. There are no free star
+identities or missing predicates.
+
+Membership follows by listing and verifying prefixes. Each root scans at
+most one copy of each edge and each expanded vertex's end marker.
+For both reductions use [Karp's Set Covering, item 6](https://www.cs.umd.edu/~gasarch/BLOGPAPERS/Karp.pdf#page=14)
+with $n\ge1$ elements and $m$ nonempty sets $S_j$ whose union is the
+universe, and $1\le k\le m$. Empty or trivial inputs can be settled
+beforehand. All introduced lengths are polynomial in these dimensions.
+
+**Negative construction.** Choose positive integers $L,R$ with
+$2L>k(3n+9)$, $A=2L+3n+9$, and $2R>kA$. Put the budget at
+$B=2nR+m+kA$.
+
+1. Each element vertex $u_i$ points to a common hub with $L$ sink
+   neighbors. Give each element $R$ distinct private starts, each with
+   only one edge, to $u_i$. Each start requests a common disjoint target
+   $t$ with $B+1$ private predecessors.
+2. A candidate $h_j$ points to exactly its set's element vertices and
+   starts an additional private directed chain of four edges. It requests
+   a private $z_j$ with no incoming arc and one outgoing arc to a fresh
+   sink. All $z_j$ can share that sink. The reverse probe at $z_j$ ends
+   immediately. The private chain is deeper than the common leaves and
+   keeps a private vertex pending until $h_j$ exhausts.
+
+Given a cover, exhaust each chosen candidate forward for
+$2L+3|S_j|+10$ events. Use the one reverse event for every other candidate.
+Each replica now needs just its edge and end before its sole pending
+vertex is covered. Total cost is at most $B$. This schedule defers the
+distracting reverse EOL when buying a helper. It never needs to continue
+past a verdict. Mandatory paired progress would stop the helper early.
+
+Conversely $t$ cannot complete within budget or be guarded by a $z_j$.
+Each replica must at least finish its private list, and each candidate
+needs at least one event. Above this $2nR+m$ baseline, every fully
+exhausted forward root costs at least $2L$ extra. There can be at most
+$k$ such roots. A candidate covers its set, while an exhausted replica
+covers only its own element and can be replaced in the Set Cover answer
+by any containing set. If an element remains uncovered, each of its
+replicas must also finish the element list, costing at least $2R>kA$
+extra. Thus the sets cover all elements. The argument permits any union
+of physically exhausted guards and completeness needs only a sole pending
+vertex.
+
+Recursive promotion would change the problem. With two singleton sets,
+$k=1,L=8,R=16$ the budget is 97 and the physical optimum is 104.
+If a shortcut itself issued a guard, pay two reverse EOLs, exhaust the
+first replica for 21, and close the first replica of the other element
+after four events at the common hub. Promoting that closure lets all 30
+other replicas stop after two events, for a feasible 87. This is a
+counterexample to extending the reduction to that richer rule.
+
+**Positive construction.** Let $D=k(n+3)+m+3+3nm$ and choose
+$2L>D$. The budget is $B=2L(k+1)+D$.
+
+1. Give each element a start $s_i$ and a distinct sink $t_i$. Add
+   $s_i\to h_j$ exactly for $i\in S_j$. The $m$ candidates and an extra
+   start $z$ all point to $c_0$. A chain of $L$ edges reaches $c_L$,
+   which points to every $t_i$ and a further sink $p$. Order $p$ last
+   in that forward list and $z$ last in the reverse list at $c_0$.
+2. Ask for all $h_j\to p$, $z\to p$, and $s_i\to t_i$.
+
+Given a cover, advance each selected $h_j$ forward to $p$ for $2L+n+3$
+events, discovering every target before the final event. Run the reverse
+search at $p$ to $z$ for $2L+m+3$ events, settling the other candidate
+demands. Each $s_i$ reaches a selected $h_j$ at the front of its queue
+in at most $3m$ events. Its own list costs at most $m+1$, and at most
+$m-1$ earlier candidates cost two each. The helper's positive prefix
+already exists at that moment. This gives cost at most $B$ even with
+live head checks and no purchases after a verdict.
+
+For soundness count each $h_j$ with forward work at least $2L$ as a
+chosen set. Every uncovered $s_i$ lacks a useful helper, since reaching
+$t_i$ from an incident $h_j$ requires more than $2L$. No reverse target
+can reach another reverse root. A discovery at distance $d\ge1$ requires
+at least $2d-1$ events, including the ends needed before advancing to
+the next vertex on a path. Two meeting segments require at least
+$2d-2$ in total. Thus every uncovered element costs at least $2L$
+in its own disjoint pair of roles. The demand $z\to p$ has no relay and
+requires at least $2L$ in two further roles. Since $B<2L(k+2)$, the
+chosen sets plus one containing set per uncovered element form a cover
+of size at most $k$.
+
+The lower argument also extends to a relay followed by a meeting with the
+original reverse cursor. Such a path has at most three nonempty segments,
+each witnessed from an eligible root. If $x_i,y_i$ denote the element's
+two private lengths and $w_j$ the helper lengths, distance gives
+$x_i+y_i+\max_{j:i\in S_j} w_j\ge2L$. Draw one common uniform threshold
+in $(0,1]$ and include each set with $z_j=\min(1,w_j/(2L))$ at least that
+threshold. Add a containing set for each uncovered element. Expected size
+is at most
+
+$$
+\sum_j z_j+\sum_i\left(1-\max_{j:i\in S_j}z_j\right)
+\le \frac{B-2L}{2L}<k+1.
+$$
+
+Some threshold therefore gives a cover of size at most $k$. This extension
+is analytical. The solver only composes two physically realized segments
+or meets the original searches. Arbitrary path suffix transfer, recursively
+inferred guards, mandatory two-sided financing and a single fixed remembered
+guard are outside the hardness claims.
+
+Two-hop covering already has its own hardness literature.
+[Cohen, Halperin, Kaplan and Zwick, Theorem 4.1](https://web.cs.ucla.edu/~ehalperin/cozygene/publications/papers/labels.pdf#page=4)
+state hardness for minimizing a cover of designated directed shortest
+paths by hops. Here the cost is the sum of retained deterministic BFS
+prefix lengths including list ends. Each newly usable certificate has an
+explicit delivery prerequisite at another eligible root. These reductions
+locate a boundary for this cost model. Broader priority remains open.
+
+### Finite verification
+
+[Independent checks](../bench/vldb/crj/postings/guard_checks.py) at
+`de8ea79b4f4ce276806bc2efdd6ce4e46571a7b2` use literal queues, pending
+sets, earlier sole-frontier checkpoints and nonempty arrival masks.
+They cover all directed graphs on three vertices with the same four
+demands, both orientations and both path closures. The 3,726,556 prefix
+vectors yield 18,432 comparisons over nine combinations of guard,
+relay and ordinary meeting rules. There were zero discrepancies and
+2,196 improvements over the corresponding model without foreign proofs.
+On that stencil each role has only one potential partner. An additional
+[test](../bench/vldb/crj/postings/test_guards.py) with three source roots
+separates one guard from a closed union, at costs 14 and 13.
+
+| Instance | Budget | Direct including ordinary meetings where indicated | Free availability bound | Exact with propagation |
+|---|---:|---:|---:|---:|
+| Negative, two elements in one set, $k=1$ | 96 | 196 | 65 | 96 |
+| Negative, two singleton sets, $k=1$ | 97 | 199 | 66 | 104 |
+| Negative, two singleton sets, $k=2$ | 288 | 581 | 194 | 264 |
+| Positive, three two-element sets on three elements, $k=1$, head and meetings | 119 | 178 | 54 | 139 |
+| Same positive family, $k=2$, head and meetings | 183 | 202 | 60 | 157 |
+| Same positive family, $k=2$, arrival and meetings | 183 | 202 | 54 | 153 |
+
+Sizes change with $k$ because each reduction constructs a different
+graph. On the positive family with a single set covering 32 elements,
+the ordinary meeting optimum is 4,619 events. Head relay costs 372,
+and arrival relay 340. These are oracle counts on generated graphs.
+The opt-in Rust implementation has a different scheduling contract.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_guards
+python3 -B -m bench.vldb.crj.postings.guard_checks | cmp - "$r/guard-checks.json"
 ```
