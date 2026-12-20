@@ -165,6 +165,7 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.ground_replay report > "$RUNNER_TEMP/crj-order-witnesses.json"
           python3 -B -m bench.vldb.crj.postings.sink_checks --solo | cmp - bench/results/crj-posting-oracle/solo/checks.json
           python3 -B -m bench.vldb.crj.postings.sign_checks | cmp - bench/results/crj-posting-oracle/signs/checks.json
+          python3 -B -m bench.vldb.crj.postings.sign_row_checks | cmp - bench/results/crj-posting-oracle/signs/rows.json
           python3 -B -m bench.vldb.crj.postings.cycle_checks | cmp - bench/results/crj-posting-oracle/signs/cycles.json
           python3 -B -m bench.vldb.crj.postings.cycle_dispatch report > "$RUNNER_TEMP/crj-cycles.json"
           python3 -B -m bench.vldb.crj.postings.cycle_effect_dispatch report > "$RUNNER_TEMP/crj-effects.json"
