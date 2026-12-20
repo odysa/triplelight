@@ -2,7 +2,7 @@
 use crate::model::{Perm, TermId, TripleBatch};
 use triplelight_rdf::{NamedNodeRef, Term, TermRef};
 
-use crate::column::FunctionalColumn;
+use crate::column::{FunctionalColumn, PredicateColumn};
 
 pub type StorageError = std::io::Error;
 
@@ -89,6 +89,26 @@ pub trait Probe {
     /// On error discard any output already delivered to the callback.
     fn visit(&mut self, prefix: &[TermId; 2], emit: &mut dyn FnMut(TermId)) -> Result<(), StorageError> {
         visit_by_seek(self, prefix, emit)
+    }
+    /// Replace `out` with the sorted final IDs when the prefix fits.
+    /// Returns false with an empty buffer on overflow. On I/O error the
+    /// caller must discard any partial output. Disks can fuse the size
+    /// check with a single walk instead of locating the prefix twice.
+    fn collect_tail(&mut self, prefix: &[TermId; 2], limit: usize, out: &mut Vec<TermId>) -> Result<bool, StorageError> {
+        out.clear();
+        let rows = self.count(prefix)?;
+        if rows > limit as u64 { return Ok(false) }
+        if rows != 0 {
+            out.reserve(rows as usize);
+            self.visit(prefix, &mut |id| out.push(id))?;
+        }
+        Ok(true)
+    }
+    /// Optional fused intersection of a prefix's tail with a strictly ascending
+    /// candidate set. Emit each match in order. Return false without emitting
+    /// when unsupported. Discard any partial output on error.
+    fn intersect_tail(&mut self, _prefix: &[TermId; 2], _keys: &[TermId], _emit: &mut dyn FnMut(TermId)) -> Result<bool, StorageError> {
+        Ok(false)
     }
     fn count(&mut self, prefix: &[TermId]) -> Result<u64, StorageError>;
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> Result<Option<TermId>, StorageError>;
@@ -199,6 +219,13 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// most `max_build_rows` edges, polling `check`. Cached reads have no such limit.
     fn functional_column(&self, _predicate: TermId, _max_build_rows: u64, _check: &dyn Fn())
         -> Result<Option<std::sync::Arc<FunctionalColumn>>, StorageError> { Ok(None) }
+    /// A complete predicate in this view, allowing gaps and many objects per
+    /// subject. Existing functional backends can use the same payload.
+    fn predicate_column(&self, predicate: TermId, max_build_rows: u64, check: &dyn Fn())
+        -> Result<Option<std::sync::Arc<PredicateColumn>>, StorageError> {
+        Ok(self.functional_column(predicate, max_build_rows, check)?
+            .map(|c| std::sync::Arc::new(PredicateColumn::from_functional(c))))
+    }
     /// The wide tables of this view (#140), an extra access path for subject stars; see `crate::wide`. Only a view
     /// whose contents equal the tables' (an immutable base, or an overlay with an empty delta over it) may return
     /// them. Inferred-triple views (RDFS) and named-graph views without tables return `None` (the default).
