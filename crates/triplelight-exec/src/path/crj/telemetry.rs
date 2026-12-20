@@ -119,6 +119,11 @@ pub(super) struct Meter {
     sink_max_members: u64,
     sink_max_roles: u64,
     sink_live: u64,
+    offers: u64,
+    debits: u128,
+    discount: u128,
+    same_key: u64,
+    free_rounds: u64,
     rectangles: [u64; 2],
     dual: u128,
     alpha_max: u32,
@@ -331,7 +336,21 @@ impl Meter {
 
     pub(super) fn sink_link(&mut self) { self.sink_live += 1 }
 
+    pub(super) fn bid(&mut self, delta: u32, offers: usize, cells: usize, discount: u64) {
+        self.dual += u128::from(delta);
+        self.debits += (offers as u128) * u128::from(delta);
+        self.discount += u128::from(discount);
+        self.same_key += u64::from(offers > cells);
+        self.free_rounds += u64::from(delta == 0);
+    }
+
+    #[cfg(test)]
+    pub(super) fn bids(&self) -> (u128, u128, u128, u64, u64) {
+        (self.dual, self.debits - self.discount, self.discount, self.same_key, self.free_rounds)
+    }
+
     pub(super) fn sink_round(&mut self, roles: u64, members: usize) {
+        self.offers += roles;
         self.sink_cycles += u64::from(members > 1);
         self.sink_max_members = self.sink_max_members.max(members as u64);
         self.sink_max_roles = self.sink_max_roles.max(roles);
@@ -423,19 +442,19 @@ impl Meter {
                 let [absent, no, yes] = self.citations;
                 write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
             }
-            if let Mode::Sink { .. } = mode {
+            if mode.staged() {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sink_frames\":{},\"sink_live\":{},\"sink_max_depth\":{},\
                     \"sink_cycles\":{},\"sink_max_members\":{},\"sink_max_roles\":{},\"sink_roles\":{},\"sink_components\":{}",
                     self.sink_frames, self.sink_live, self.sink_max_depth, self.sink_cycles, self.sink_max_members,
-                    self.sink_max_roles, self.events, self.rounds).unwrap();
+                    self.sink_max_roles, self.offers, self.rounds).unwrap();
             }
-            if matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. }) {
+            if mode.staged() || matches!(mode, Mode::Spokes { .. }) {
                 use std::fmt::Write;
                 let [no, yes] = self.rectangles;
                 write!(&mut product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
             }
-            if mode.frontier().is_some() || matches!(mode, Mode::Spokes { .. } | Mode::Sink { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
+            if mode.frontier().is_some() || mode.staged() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }
@@ -447,7 +466,22 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"alpha\":{},\"alpha_max\":{},\"dual\":{},\"funded\":{}", price as u8, self.alpha_max, self.dual, self.funded).unwrap();
             }
-            if mode.posts() {
+            if let Mode::Bid { tariff, .. } = mode {
+                use std::fmt::Write;
+                let (alpha, beta) = tariff.prices();
+                let paid = u128::from(alpha) * u128::from(self.events - self.reused)
+                    + u128::from(beta) * u128::from(self.events);
+                let credit = self.debits - self.discount;
+                write!(&mut product, ",\"alpha\":{alpha},\"beta\":{beta},\"paid\":{paid},\"credit\":{credit},\
+                    \"dual\":{},\"discount\":{},\"same_key\":{},\"free_rounds\":{}",
+                    self.dual, self.discount, self.same_key, self.free_rounds).unwrap();
+                // A capacity refusal can interrupt a partially executed
+                // round. Only completed schedules certify a final balance.
+                if reason == "eligible" {
+                    write!(&mut product, ",\"unread_credit\":{}", credit - paid).unwrap();
+                }
+            }
+            if mode.posts() || matches!(mode, Mode::Bid { .. }) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"reused\":{},\"reused_edges\":{},\"items\":{},\"edge_items\":{}",
                        self.reused, self.reused_edges, self.events - self.reused, self.edges - self.reused_edges).unwrap();

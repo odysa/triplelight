@@ -2635,3 +2635,173 @@ python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
     "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/witnesses.jsonl"
 cmp "$PRIVATE/witnesses.jsonl" "$r/sink/witnesses.jsonl"
 ```
+
+## Mixed prices with arbitrary order
+
+Use the same chronological proofs as in the blind sink policy. With
+all permutations allowed let $J^*=\min(\alpha U+\beta E)$, where
+$U$ counts distinct oriented posting cells and $E$ counts deliveries.
+Prices are nonnegative integers with positive sum. In particular a
+delivery of a cached cell still has price $\beta$. The online policy
+uses the full DFS restart after each step of a component.
+
+### Grouped funding
+
+The [ledger](../bench/vldb/crj/postings/sink_price.py) keeps two types
+of residual balance. Each distinct posting starts with debt $\alpha$
+and each individual next event with debt $\beta$. Multiple members
+using the same role root have **one** event. Different role roots may
+have different private events but exactly the same next posting.
+
+For the current sink, let $d_i$ count distinct oriented roots. Write
+$g(j)$ for the posting required by role $j$, $p_g$ for a posting's
+residual and $q_j$ for the residual on the role's private next token.
+Group those roles by $g(j)$, with $m_g$ distinct members of each group.
+
+1. Set $\delta_i=\min_j(p_{g(j)}+q_j)$.
+2. For each distinct posting, reduce $p_g$ by $h_g=\min(\delta_i,p_g)$
+   **once**. For each role in that group reduce $q_j$ by $\delta_i-h_g$.
+3. Deliver every event whose two residuals vanish. Preserve all other
+   balances. A zero bid can advance several already paid events.
+   Recompute the current dependency graph before bidding again.
+
+This procedure never overpays and advances at least one cursor. It
+can fund a posting without yet reading it. Only actual deliveries
+contribute to $U$ and $E$.
+
+**Theorem.** Let $Y=\sum_i\delta_i$, $d=\max_i d_i$ and $T$ be all
+credit committed, including unused credit. Then
+
+$$
+Y\le J^*\le\alpha U+\beta E\le T
+=\sum_i\left[d_i\delta_i-\sum_g(m_g-1)h_g\right]\le dY .
+$$
+
+Any all-order feasible plan includes at least one of the offered
+next events by the first-member argument. The posting and the private
+token for that event together received exactly $\delta_i$ this round.
+Even if the same posting appears across many roles or many rounds,
+its lifetime receipts cannot exceed its price. Summing just the
+increases on tokens of a feasible plan therefore bounds $Y$ by that
+plan's cost. The formula for $T$ follows by adding each posting
+contribution once and every private contribution separately. All used
+tokens have been fully paid. For unit delivery and zero posting price
+this recovers the original unweighted sink schedule. If only the posting
+has a price, a cached next event advances without charging the row.
+
+**Unused credit.** For each offered but undelivered next event charge
+$\beta-q_j$ to its role. For each offered but unread posting charge
+$\alpha-p_g$ once. The sum is exactly $T-(\alpha U+\beta E)$.
+If $Q$ roles have an unfinished offer at the end, this difference is
+at most $Q(\alpha+\beta-\gcd(\alpha,\beta))$. For $\beta>0$ a pending
+role retains a strictly positive private balance, since it can receive
+private credit only after its posting is fully paid. All residuals are
+multiples of the gcd. Assign each unread posting's credit to one such
+pending role and sum. For $\beta=1$ the private unused credit is
+identically zero. At either uniform single-price endpoint, positive
+bids have the full nonzero price and the unused credit vanishes.
+
+**Tightness.** The hidden-exit example needs at least $L+k-1$ distinct
+postings as well as that many deliveries. Before reverse rank $kL+1$
+each source needs its own first posting and some forward stream needs
+one full block of $L$ distinct postings. The advised optimum attains
+both minima. Until the hidden exit is revealed the policy only sees
+new cells, so every offered event advances in every charged round.
+Its ratio therefore approaches $d=k+1$ at all these prices.
+
+### Cross-price certificates
+
+For a family of runs with the same proof rules and width, any feasible
+integer counts $(u,e)$ obey every inequality
+$\alpha_i u+\beta_i e\ge Y_i$ and $u\le e\le ru$, where $r$ bounds
+roots per role. Minimize a new scalar price over this intersection for
+a joint lower bound. With unit or zero delivery bids, the smallest
+eligible integer $u$ is $\max_i\lceil Y_i/(\alpha_i+r\beta_i)\rceil$.
+For each such $u$, the smallest $e$ is the maximum of $u$ and the
+lines $Y_i-\alpha_i u$ for unit delivery bids. This lower envelope of
+feasible costs is convex as a function of integer $u$, permitting binary
+search on first differences. Beyond
+$\max_i\lceil Y_i/(\alpha_i+\beta_i)\rceil$ no further decrease is
+possible. A tiny non-unit delivery control enumerates the integer
+range to avoid assuming convexity after rounding. The exact $D^*_w$
+can strengthen the system with $e\ge D^*_w$. Each observed schedule
+and the bound $(\alpha+\beta)D^*_w$ give feasible price ceilings.
+
+The [finite checker](../bench/vldb/crj/postings/sink_price_checks.py)
+prices **both** request permutations by the union cut for each fixed
+order. For the three-vertex graphs it requests $(0,2),(1,2)$. The
+four-vertex family retains the coupled cycle demands. At prices
+$(0,1),(1,0),(1,1),(4,1),(16,1),(2,3)$ the
+[checks](../bench/results/crj-posting-oracle/sink/price-checks.json)
+cover 36,864 schedules and 73,728 priced orders. In 544 schedules
+the joint lower bound was strictly above both the arm's own dual and
+the price-weighted sum of the separate endpoint duals.
+
+**A posting collision.** Use edges $1\leftrightarrow2$, $1\to3$,
+$2\to3$ and $v\to39$ for $5\le v\le38$. Request $(1,39),(2,39)$
+at width one. The principal queues can simultaneously reach the start
+of the posting for 3. At $(4,1)$ the policy reads 12 cells, delivers
+19 events and pays 67. It commits 70, with three units of unused
+posting credit. The grouping discount is four. The exact optimum
+exhausts both forward searches, delivering 14 events over seven cells
+for 42. Reversing the graph and requests gives the same counts.
+
+### Independent real-batch forecasts
+
+The [private replay model](../bench/vldb/crj/postings/sink_price_dispatch.py)
+reconstructs the original meeting demands, and every simulation must
+match the ordinary answer map. These [untimed forecasts](../bench/results/crj-posting-oracle/sink/prices.jsonl)
+charge the full restart policy. The intervals below intersect all
+five dual certificates and the exact all-order directional bound,
+and take the least price ceiling **per query** before summing.
+
+| Width | $(\alpha,\beta)$ | Postings | Deliveries | Paid | $Y$ | Strengthened lower | Upper |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | (0,1) | 181,016 | 561,578 | 561,578 | 280,677 | 346,080 | 346,080 |
+| 1 | (1,0) | 70,714 | 538,364 | 70,714 | 35,355 | 35,355 | 70,535 |
+| 1 | (1,1) | 137,514 | 521,141 | 658,655 | 330,431 | 382,913 | 595,344 |
+| 1 | (4,1) | 105,370 | 503,140 | 924,620 | 464,234 | 493,412 | 820,099 |
+| 1 | (16,1) | 83,881 | 512,225 | 1,854,321 | 934,424 | 935,386 | 1,666,745 |
+| 4 | (0,1) | 170,001 | 541,232 | 541,232 | 270,504 | 331,394 | 331,394 |
+| 4 | (1,0) | 70,598 | 527,558 | 70,598 | 35,297 | 35,297 | 70,419 |
+| 4 | (1,1) | 133,818 | 506,908 | 640,726 | 321,391 | 368,697 | 583,214 |
+| 4 | (4,1) | 104,898 | 490,869 | 910,461 | 457,024 | 480,606 | 809,030 |
+| 4 | (16,1) | 83,778 | 500,041 | 1,840,489 | 927,505 | 928,232 | 1,654,076 |
+
+At width four and $(4,1)$ there are 75 rounds with overlapping next
+postings, reducing the total credit by 48. The committed 914,288
+includes 3,827 units of unused posting credit. Charging only postings
+at that width results in 452,275 zero-bid rounds out of 487,572.
+A reduction in distinct postings need not reduce iteration cost.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.sink_price_checks | cmp - "$r/sink/price-checks.json"
+s=bench.vldb.crj.postings.sink_price_dispatch
+python3 -B -m "$s" report
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/prices.jsonl"
+cmp "$PRIVATE/prices.jsonl" "$r/sink/prices.jsonl"
+```
+
+### Worker check for mixed component prices
+
+The [redacted worker ledger](../bench/results/crj-posting-oracle/sink/bids.jsonl)
+records 130 runs of `495c42b3d8a2cc7815b634fc997534a4c758be7a`.
+For each of ten requests the [checker](../bench/vldb/crj/postings/sink_bid_dispatch.py)
+compares all 16 reported price and search counters in each of the ten
+priced arms against the preceding predictions. It also checks the three
+same-binary controls, probe counts, demand shapes and independent typed
+answers. All match. The worker reports unused posting credit and uses
+private prices zero or one, so it needs no partially paid private event
+counter. Allocation peaks are observations. This compares logical work
+and seeks without estimating wall time.
+
+```sh
+s=bench.vldb.crj.postings.sink_bid_dispatch
+python3 -B -m "$s" report
+# Optional private rerun with the worker built at the revision above.
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/bid-worker"
+python3 -B -m "$s" project "$WORKER" "$PRIVATE/bid-worker/probe" \
+    --revision 495c42b3d8a2cc7815b634fc997534a4c758be7a > "$PRIVATE/bid-worker.jsonl"
+python3 -B -m "$s" report --ledger "$PRIVATE/bid-worker.jsonl"
+```
