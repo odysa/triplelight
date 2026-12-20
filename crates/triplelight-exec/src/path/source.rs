@@ -26,6 +26,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (key, test) = self.membership_test(subject, path, object)?;
         if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
         if let Some(rows) = self.path_product(patterns, input, key, right) { return Some(rows) }
+        if let Some(rows) = self.path_mixed(patterns, input, key, right) { return Some(rows) }
         let flat = self.select_bgp_keys(patterns, key, test);
         let w = self.vars.len();
         let _flat = self.reserve(flat.capacity() as u64 * 8);
