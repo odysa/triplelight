@@ -123,6 +123,20 @@ excluded from paired latency analysis.
   whole-second duration, which includes restarts and collection.
   Neither metric measures concurrent throughput. One closed-walk query
   and two mirrored blocks cannot support broad workload claims.
+* For an [assigned slot](../bench/vldb/crj/corpus_trial_exposure.py)
+  let $d_i$ be treatment request wall time minus control request wall
+  time. Partition the sum by the ordered status pair and separately
+  by query. The two sums must agree. This preserves the cost of a
+  timeout followed by a capped response on the other arm. It cannot
+  turn that pair into a completed latency observation. The process
+  generation and request position are reconstructed before selecting
+  any subgroup. Changed histories retain the two worker indices,
+  generations, positions and wall-time difference.
+* The external job duration minus all request wall times includes setup,
+  teardown, response checks and archival work. The timestamp resolution
+  places this residual within one second of its nominal value. It is
+  impossible to assign the whole residual to worker initialization.
+  Missing read samples propagate to an unknown byte total.
 
 ## Replay
 

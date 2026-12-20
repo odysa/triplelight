@@ -165,6 +165,11 @@ class Extensions(unittest.TestCase):
             self.assertNotIn("timing", answer)
             timed = campaigns[f"timing-crj6-crj9-{mode}"]
             self.assertEqual(timed["timing"]["excluded"], ["c2rpqs/143", "c2rpqs/217"])
+            self.assertEqual(timed["exposure"]["starts"], 16)
+            self.assertEqual(timed["exposure"]["outside_attempts_ns"], 5*10**9 - 240*999)
+            partition = timed["pairs"]["main/integrated"]["assigned_wall"]
+            self.assertEqual(partition["by_status"]["timeout->timeout"]["n"], 4)
+            self.assertEqual(partition["by_query"]["c2rpqs/217"]["ties"], 4)
             filtered = campaigns[f"filtered-crj6-crj9-{mode}"]
             self.assertNotIn("main", filtered["arms"])
             support = filtered["pairs"]["support-scalar/support-bits"]["timing"]
@@ -172,6 +177,22 @@ class Extensions(unittest.TestCase):
             self.assertEqual(support["arms"]["support-bits"]["paired_geometric_mean_by_block"], [2, 2])
             closed = filtered["pairs"]["closed-domain/closed-components"]["timing"]
             self.assertEqual(closed["common"], list(ext.CLOSED_KEYS))
+
+    def test_history_before_subset_selection_and_missing_io_are_preserved(self):
+        a, b = [dict(worker=1, block=0, repeat=0, start=1, id=key, status="ok", wall_ns=250,
+                     cgroup=dict(read_bytes_delta=0)) for key in ("x", "y")]
+        first = [a, b]
+        second = [dict(a, status="oversized_bytes", wall_ns=600),
+                  dict(b, start=2, wall_ns=130, cgroup=dict(read_bytes_delta=None))]
+        timed = ext.exposure.partition(first, second, ["y"])
+        self.assertEqual(timed["delta_ns"], -120)
+        self.assertEqual(timed["changed_history"]["y"][0]["control"], [1, 1, 2])
+        self.assertEqual(timed["changed_history"]["y"][0]["treatment"], [1, 2, 1])
+        self.assertEqual(ext.exposure.total(first, "read_bytes"), 0)
+        self.assertIsNone(ext.exposure.total(second, "read_bytes"))
+        full = ext.exposure.partition(first, second, ["x", "y"])
+        self.assertEqual(full["delta_ns"], 230)
+        self.assertEqual(full["by_status"]["ok->oversized_bytes"]["delta_ns"], 350)
 
     def test_mismatch_cannot_hide_behind_agreeing_workers(self):
         run = fixture(self.tag, self.observer, self.ref)

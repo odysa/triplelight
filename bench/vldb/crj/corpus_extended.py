@@ -10,6 +10,7 @@ import corpus
 import corpus_cohort as cohort
 import corpus_cohort_pack as panel
 import corpus_controls as v2
+import corpus_trial_exposure as exposure
 from corpus_pack import digest, encoded, parse, require, same
 
 GATES = {"gate-crj6-both-base": "main", "gate-crj9-both-integrated": "release"}
@@ -45,6 +46,7 @@ def pair(groups, left, right, mode, diagnostic, keys):
     result = dict(control=left, treatment=right, transitions=transitions)
     if not diagnostic:
         result["timing"] = cohort.timed(rows, mode, keys, control=left)
+        result["assigned_wall"] = exposure.partition(groups[left], groups[right], keys)
     return result
 
 
@@ -157,6 +159,7 @@ def report(folder):
         preparations.add(tuple(sorted(run["transfer_sha256"].items())))
         samples.add(digest(run["files"]["samples.jsonl"].encode()))
         stats = cohort.evaluate(run, observer, refs, {}, issues, answers, sizes, validated)
+        stats["exposure"] = exposure.job(run, validated)
         stats["pairs"] = comparisons(meta, groups, phase)
         if meta["diagnostics"]:
             diagnostics(stats, groups, phase)
