@@ -61,6 +61,7 @@ public final class HdtSupport {
         private int[] slots;
         private int width;
         private int count;
+        private final Map<Atom,Set<Integer>> filters = new HashMap<>();
 
         private int term(Node n, TripleComponentRole role) {
             if (n.isVariable()) return names.computeIfAbsent(n.getName(), k -> ~width++);
@@ -145,7 +146,9 @@ public final class HdtSupport {
                 Atom atom = atoms.get(i);
                 int x = value(atom.x), y = value(atom.y);
                 if (x == 0 && y == 0) continue;
-                int rank = x != 0 && y != 0 ? 0 : atom.closure && (atom.x > 0 || atom.y > 0) ? 1 : 2;
+                // Follow a connected component before starting another anchor.
+                // Otherwise two unrelated initial BFS sets form a cross product.
+                int rank = x != 0 && y != 0 ? 0 : atom.x < 0 && atom.y < 0 ? 1 : 2;
                 if (rank < best) {
                     best = rank;
                     position = i;
@@ -158,7 +161,10 @@ public final class HdtSupport {
             Atom atom = atoms.get(depth);
             int x = value(atom.x), y = value(atom.y);
             if (x != 0 && y != 0) {
-                if (neighbors(atom, x, false).contains(y)) enumerate(depth+1);
+                boolean hit = atom.y > 0
+                    ? filters.computeIfAbsent(atom, a -> neighbors(a, y, true)).contains(x)
+                    : neighbors(atom, x, false).contains(y);
+                if (hit) enumerate(depth+1);
             } else {
                 int slot = ~(x == 0 ? atom.x : atom.y);
                 for (int id : neighbors(atom, x == 0 ? y : x, x == 0)) {

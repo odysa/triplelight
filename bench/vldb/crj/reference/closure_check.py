@@ -54,10 +54,11 @@ def read_bag(stream, variables):
 def compute(args):
     pool = {case.key: case for case in cases(args.source, "full")}
     support = getattr(args, "support", False)
-    numbers = (6, 273, 152) if support else NUMBERS
+    numbers = (217,) if args.anchored else (6, 273, 152) if support else NUMBERS
+    support |= args.anchored
     checker = "HdtSupport" if support else "HdtClosure"
     selected = [pool[f"c2rpqs/{i}"] for i in numbers]
-    evidence = manifest(selected, "closure-support-v1" if support else "closure-links-v1")
+    evidence = manifest(selected, "closure-anchored-v1" if args.anchored else "closure-support-v1" if support else "closure-links-v1")
     evidence.update(hdt.identity(args))
     evidence["index_sha256"] = hdt.verify_index(args.index, evidence["hdt_sha256"])
     plan = mapping(WD / "variant.json", evidence)
@@ -89,7 +90,9 @@ def main(argv=None):
     parser.add_argument("--index", required=True, type=Path)
     parser.add_argument("--source", required=True, type=Path)
     parser.add_argument("--timeout", type=int, default=900)
-    parser.add_argument("--support", action="store_true", help="interpret the three support queries by independent HDT probes")
+    extra = parser.add_mutually_exclusive_group()
+    extra.add_argument("--anchored", action="store_true", help="check the two-anchor join using independent HDT probes")
+    extra.add_argument("--support", action="store_true", help="interpret the three support queries by independent HDT probes")
     parser.set_defaults(heap_mb=4096)
     args = parser.parse_args(argv)
     hdt.validate(parser, args)

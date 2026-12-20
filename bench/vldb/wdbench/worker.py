@@ -92,7 +92,7 @@ def worker_env(args):
     if not getattr(args, "crj", None):
         return env
     env["TL_CRJ"] = args.crj
-    for control in ("support", "closed"):
+    for control in ("support", "closed", "bridge"):
         if getattr(args, control, None):
             key = "TL_CRJ_" + control.upper()
             env[key] = getattr(args, control)

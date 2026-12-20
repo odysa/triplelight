@@ -1,0 +1,2744 @@
+{
+  "bridges-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 231,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 62337024,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 62164992,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 110436352,
+        "events": {
+          "rows": 1196212,
+          "pairs": 1119337,
+          "events": 26400,
+          "edges": 10423,
+          "rounds": 13200,
+          "seeks": 26400,
+          "scheduler_ns": 92090994,
+          "probe_ns": 2154478,
+          "counts": 201,
+          "eligible": 30,
+          "fallback": 0
+        }
+      },
+      "bridge-scalar": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 24612864,
+        "events": {}
+      },
+      "bridge-bits": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 24567808,
+        "events": {}
+      },
+      "integrated": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 110792704,
+        "events": {
+          "rows": 1196212,
+          "pairs": 1119337,
+          "events": 26400,
+          "edges": 10423,
+          "rounds": 13200,
+          "seeks": 26400,
+          "scheduler_ns": 90675327,
+          "probe_ns": 2223074,
+          "counts": 201,
+          "eligible": 30,
+          "fallback": 0
+        }
+      },
+      "extended": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 24666112,
+        "events": {}
+      }
+    },
+    "common": [
+      "shared-8",
+      "disjoint-8",
+      "staggered-8",
+      "cycles-8",
+      "identity-8",
+      "repeated-8",
+      "reject-8",
+      "absent-8",
+      "inverse-8",
+      "reversed-8",
+      "wide-8",
+      "shared-64",
+      "disjoint-64",
+      "staggered-64",
+      "cycles-64",
+      "identity-64",
+      "repeated-64",
+      "reject-64",
+      "absent-64",
+      "inverse-64",
+      "reversed-64",
+      "wide-64",
+      "shared-129",
+      "disjoint-129",
+      "staggered-129",
+      "cycles-129",
+      "identity-129",
+      "repeated-129",
+      "reject-129",
+      "absent-129",
+      "inverse-129",
+      "reversed-129",
+      "wide-129"
+    ]
+  },
+  "bridges-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 3696,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 81039360,
+        "p50_ms": 11.437173,
+        "p95_ms": 519.685967,
+        "p99_ms": 2091.117697,
+        "serial_qps": 8.656355341074892,
+        "sum_query_medians_ms": 3797.19871675,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 81387520,
+        "p50_ms": 11.760461,
+        "p95_ms": 517.762946,
+        "p99_ms": 2085.544775,
+        "serial_qps": 8.680028311077564,
+        "sum_query_medians_ms": 3785.0397685,
+        "paired_gm_by_block": [
+          1.0043108,
+          0.98583273
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 147415040,
+        "p50_ms": 2.191609,
+        "p95_ms": 25.346517,
+        "p99_ms": 137.551095,
+        "serial_qps": 122.25324636063269,
+        "sum_query_medians_ms": 253.262957,
+        "paired_gm_by_block": [
+          6.23796917,
+          6.06798891
+        ]
+      },
+      "bridge-scalar": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 26521600,
+        "p50_ms": 0.416687,
+        "p95_ms": 3.013366,
+        "p99_ms": 3.352729,
+        "serial_qps": 698.4015806478537,
+        "sum_query_medians_ms": 34.1287865,
+        "paired_gm_by_block": [
+          19.46954376,
+          19.51420988
+        ]
+      },
+      "bridge-bits": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 26054656,
+        "p50_ms": 0.285057,
+        "p95_ms": 1.886977,
+        "p99_ms": 2.090869,
+        "serial_qps": 941.91166762371,
+        "sum_query_medians_ms": 22.263438,
+        "paired_gm_by_block": [
+          27.84831435,
+          28.39547191
+        ]
+      },
+      "integrated": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 147476480,
+        "p50_ms": 2.204684,
+        "p95_ms": 24.881135,
+        "p99_ms": 136.534196,
+        "serial_qps": 115.06232597718488,
+        "sum_query_medians_ms": 253.11336375,
+        "paired_gm_by_block": [
+          6.14583781,
+          5.98636084
+        ]
+      },
+      "extended": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 26087424,
+        "p50_ms": 0.280543,
+        "p95_ms": 1.891033,
+        "p99_ms": 2.169312,
+        "serial_qps": 929.7767993311805,
+        "sum_query_medians_ms": 22.54328425,
+        "paired_gm_by_block": [
+          27.7318285,
+          27.44064514
+        ]
+      }
+    },
+    "common": [
+      "shared-8",
+      "disjoint-8",
+      "staggered-8",
+      "cycles-8",
+      "identity-8",
+      "repeated-8",
+      "reject-8",
+      "absent-8",
+      "inverse-8",
+      "reversed-8",
+      "wide-8",
+      "shared-64",
+      "disjoint-64",
+      "staggered-64",
+      "cycles-64",
+      "identity-64",
+      "repeated-64",
+      "reject-64",
+      "absent-64",
+      "inverse-64",
+      "reversed-64",
+      "wide-64",
+      "shared-129",
+      "disjoint-129",
+      "staggered-129",
+      "cycles-129",
+      "identity-129",
+      "repeated-129",
+      "reject-129",
+      "absent-129",
+      "inverse-129",
+      "reversed-129",
+      "wide-129"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "shared-8": 1.480252,
+        "disjoint-8": 0.249768,
+        "staggered-8": 1.781418,
+        "cycles-8": 1.501625,
+        "identity-8": 0.14932125,
+        "repeated-8": 1.42424325,
+        "reject-8": 0.979562,
+        "absent-8": 0.11647,
+        "inverse-8": 0.93327575,
+        "reversed-8": 0.2439245,
+        "wide-8": 8.82701625,
+        "shared-64": 38.39325275,
+        "disjoint-64": 10.36769175,
+        "staggered-64": 53.076758,
+        "cycles-64": 39.761844,
+        "identity-64": 4.29336425,
+        "repeated-64": 38.10949775,
+        "reject-64": 34.26238175,
+        "absent-64": 2.789983,
+        "inverse-64": 22.56671225,
+        "reversed-64": 1.17567475,
+        "wide-64": 521.32183675,
+        "shared-129": 143.15283875,
+        "disjoint-129": 42.63915475,
+        "staggered-129": 203.172356,
+        "cycles-129": 148.91268675,
+        "identity-129": 17.00521975,
+        "repeated-129": 144.37591025,
+        "reject-129": 134.9653135,
+        "absent-129": 11.40433375,
+        "inverse-129": 80.54139425,
+        "reversed-129": 2.156506,
+        "wide-129": 2085.06713
+      },
+      "disabled": {
+        "shared-8": 1.472058,
+        "disjoint-8": 0.247937,
+        "staggered-8": 1.80438075,
+        "cycles-8": 1.50755875,
+        "identity-8": 0.158878,
+        "repeated-8": 1.44989625,
+        "reject-8": 0.956965,
+        "absent-8": 0.115833,
+        "inverse-8": 0.94287475,
+        "reversed-8": 0.2500575,
+        "wide-8": 8.750844,
+        "shared-64": 37.99520325,
+        "disjoint-64": 10.49311475,
+        "staggered-64": 52.70060425,
+        "cycles-64": 39.36534025,
+        "identity-64": 4.35447725,
+        "repeated-64": 37.81027575,
+        "reject-64": 34.2229225,
+        "absent-64": 2.83954,
+        "inverse-64": 22.3457105,
+        "reversed-64": 1.17214875,
+        "wide-64": 517.3520575,
+        "shared-129": 142.33694425,
+        "disjoint-129": 43.581535,
+        "staggered-129": 202.774125,
+        "cycles-129": 148.6463835,
+        "identity-129": 17.28817675,
+        "repeated-129": 144.33797975,
+        "reject-129": 135.3780285,
+        "absent-129": 11.807355,
+        "inverse-129": 81.417253,
+        "reversed-129": 2.21158625,
+        "wide-129": 2076.95172375
+      },
+      "meeting": {
+        "shared-8": 0.29604575,
+        "disjoint-8": 0.14027475,
+        "staggered-8": 0.2947535,
+        "cycles-8": 0.284336,
+        "identity-8": 0.124622,
+        "repeated-8": 0.25230525,
+        "reject-8": 0.1356835,
+        "absent-8": 0.10187975,
+        "inverse-8": 0.28204,
+        "reversed-8": 0.24698925,
+        "wide-8": 0.58624575,
+        "shared-64": 2.2760545,
+        "disjoint-64": 2.171681,
+        "staggered-64": 2.507072,
+        "cycles-64": 2.456776,
+        "identity-64": 1.83699675,
+        "repeated-64": 2.2629465,
+        "reject-64": 1.3870345,
+        "absent-64": 1.5573945,
+        "inverse-64": 2.32996425,
+        "reversed-64": 1.156583,
+        "wide-64": 27.06500025,
+        "shared-129": 7.06522125,
+        "disjoint-129": 9.44106875,
+        "staggered-129": 7.5313955,
+        "cycles-129": 7.2221075,
+        "identity-129": 8.04441175,
+        "repeated-129": 7.1698765,
+        "reject-129": 5.14791175,
+        "absent-129": 7.56545875,
+        "inverse-129": 7.07820625,
+        "reversed-129": 2.1350115,
+        "wide-129": 135.10960875
+      },
+      "bridge-scalar": {
+        "shared-8": 0.236341,
+        "disjoint-8": 0.0812385,
+        "staggered-8": 0.234144,
+        "cycles-8": 0.228473,
+        "identity-8": 0.07355225,
+        "repeated-8": 0.18553375,
+        "reject-8": 0.1361115,
+        "absent-8": 0.04940225,
+        "inverse-8": 0.23391625,
+        "reversed-8": 0.2261685,
+        "wide-8": 0.220931,
+        "shared-64": 1.75235275,
+        "disjoint-64": 0.24132175,
+        "staggered-64": 1.5468395,
+        "cycles-64": 1.446095,
+        "identity-64": 0.2219255,
+        "repeated-64": 1.023706,
+        "reject-64": 0.67489775,
+        "absent-64": 0.072514,
+        "inverse-64": 1.40935775,
+        "reversed-64": 1.39085075,
+        "wide-64": 1.41184225,
+        "shared-129": 2.767858,
+        "disjoint-129": 0.413224,
+        "staggered-129": 3.06977175,
+        "cycles-129": 2.76619075,
+        "identity-129": 0.357419,
+        "repeated-129": 1.96614175,
+        "reject-129": 1.276885,
+        "absent-129": 0.1026885,
+        "inverse-129": 2.76674075,
+        "reversed-129": 2.776026,
+        "wide-129": 2.768326
+      },
+      "bridge-bits": {
+        "shared-8": 0.1777505,
+        "disjoint-8": 0.07026175,
+        "staggered-8": 0.2009965,
+        "cycles-8": 0.170222,
+        "identity-8": 0.06898375,
+        "repeated-8": 0.16727225,
+        "reject-8": 0.05294775,
+        "absent-8": 0.03961775,
+        "inverse-8": 0.16791575,
+        "reversed-8": 0.1890465,
+        "wide-8": 0.18086775,
+        "shared-64": 0.938839,
+        "disjoint-64": 0.2848075,
+        "staggered-64": 1.077045,
+        "cycles-64": 0.8844095,
+        "identity-64": 0.228404,
+        "repeated-64": 0.842244,
+        "reject-64": 0.12730725,
+        "absent-64": 0.06855425,
+        "inverse-64": 0.8879425,
+        "reversed-64": 0.9056335,
+        "wide-64": 0.8994005,
+        "shared-129": 1.75796475,
+        "disjoint-129": 0.462227,
+        "staggered-129": 2.06918925,
+        "cycles-129": 1.757196,
+        "identity-129": 0.393542,
+        "repeated-129": 1.65827575,
+        "reject-129": 0.18178275,
+        "absent-129": 0.0996725,
+        "inverse-129": 1.7731465,
+        "reversed-129": 1.75441,
+        "wide-129": 1.72556225
+      },
+      "integrated": {
+        "shared-8": 0.29138125,
+        "disjoint-8": 0.134871,
+        "staggered-8": 0.28898375,
+        "cycles-8": 0.29040175,
+        "identity-8": 0.12873225,
+        "repeated-8": 0.261402,
+        "reject-8": 0.16461175,
+        "absent-8": 0.10047875,
+        "inverse-8": 0.26960175,
+        "reversed-8": 0.2577805,
+        "wide-8": 0.5851525,
+        "shared-64": 2.50073175,
+        "disjoint-64": 2.20471425,
+        "staggered-64": 2.519371,
+        "cycles-64": 2.37410525,
+        "identity-64": 1.842099,
+        "repeated-64": 2.26394075,
+        "reject-64": 1.498143,
+        "absent-64": 1.587171,
+        "inverse-64": 2.370917,
+        "reversed-64": 1.130432,
+        "wide-64": 26.1244605,
+        "shared-129": 7.184328,
+        "disjoint-129": 9.836616,
+        "staggered-129": 7.55553875,
+        "cycles-129": 7.21361175,
+        "identity-129": 8.1900775,
+        "repeated-129": 7.20297125,
+        "reject-129": 5.2130995,
+        "absent-129": 7.80329225,
+        "inverse-129": 7.17092475,
+        "reversed-129": 2.1528335,
+        "wide-129": 134.40058775
+      },
+      "extended": {
+        "shared-8": 0.1861655,
+        "disjoint-8": 0.08011075,
+        "staggered-8": 0.20689975,
+        "cycles-8": 0.18890425,
+        "identity-8": 0.07649725,
+        "repeated-8": 0.15949925,
+        "reject-8": 0.0541935,
+        "absent-8": 0.046732,
+        "inverse-8": 0.169034,
+        "reversed-8": 0.181307,
+        "wide-8": 0.17951825,
+        "shared-64": 0.93790575,
+        "disjoint-64": 0.278907,
+        "staggered-64": 1.07661075,
+        "cycles-64": 0.9142715,
+        "identity-64": 0.22566575,
+        "repeated-64": 0.8644475,
+        "reject-64": 0.1328155,
+        "absent-64": 0.07104925,
+        "inverse-64": 0.92641,
+        "reversed-64": 0.9204505,
+        "wide-64": 0.91065725,
+        "shared-129": 1.77543475,
+        "disjoint-129": 0.44290875,
+        "staggered-129": 2.119183,
+        "cycles-129": 1.752599,
+        "identity-129": 0.394967,
+        "repeated-129": 1.6612575,
+        "reject-129": 0.1781915,
+        "absent-129": 0.09417325,
+        "inverse-129": 1.75944225,
+        "reversed-129": 1.785373,
+        "wide-129": 1.791702
+      }
+    }
+  },
+  "bridges-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 231,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 109260800,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 109015040,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 168640512,
+        "events": {
+          "rows": 1196212,
+          "pairs": 1119337,
+          "events": 26400,
+          "edges": 10423,
+          "rounds": 13200,
+          "seeks": 26400,
+          "scheduler_ns": 84096636,
+          "probe_ns": 2250597,
+          "counts": 201,
+          "eligible": 30,
+          "fallback": 0
+        }
+      },
+      "bridge-scalar": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 59944960,
+        "events": {}
+      },
+      "bridge-bits": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 60002304,
+        "events": {}
+      },
+      "integrated": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 169758720,
+        "events": {
+          "rows": 1196212,
+          "pairs": 1119337,
+          "events": 26400,
+          "edges": 10423,
+          "rounds": 13200,
+          "seeks": 26400,
+          "scheduler_ns": 83950173,
+          "probe_ns": 2256166,
+          "counts": 201,
+          "eligible": 30,
+          "fallback": 0
+        }
+      },
+      "extended": {
+        "status": {
+          "ok": 33
+        },
+        "completed": 33,
+        "hwm_bytes": 58642432,
+        "events": {}
+      }
+    },
+    "common": [
+      "shared-8",
+      "disjoint-8",
+      "staggered-8",
+      "cycles-8",
+      "identity-8",
+      "repeated-8",
+      "reject-8",
+      "absent-8",
+      "inverse-8",
+      "reversed-8",
+      "wide-8",
+      "shared-64",
+      "disjoint-64",
+      "staggered-64",
+      "cycles-64",
+      "identity-64",
+      "repeated-64",
+      "reject-64",
+      "absent-64",
+      "inverse-64",
+      "reversed-64",
+      "wide-64",
+      "shared-129",
+      "disjoint-129",
+      "staggered-129",
+      "cycles-129",
+      "identity-129",
+      "repeated-129",
+      "reject-129",
+      "absent-129",
+      "inverse-129",
+      "reversed-129",
+      "wide-129"
+    ]
+  },
+  "bridges-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 3696,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 114700288,
+        "p50_ms": 12.797058,
+        "p95_ms": 515.02975,
+        "p99_ms": 2086.544811,
+        "serial_qps": 8.647652508204263,
+        "sum_query_medians_ms": 3807.28745325,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 114712576,
+        "p50_ms": 12.838652,
+        "p95_ms": 509.768691,
+        "p99_ms": 2080.426579,
+        "serial_qps": 8.693061322282578,
+        "sum_query_medians_ms": 3783.8370975,
+        "paired_gm_by_block": [
+          1.00255944,
+          1.00308583
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 205684736,
+        "p50_ms": 3.09164,
+        "p95_ms": 28.136496,
+        "p99_ms": 144.156287,
+        "serial_qps": 111.76058321838146,
+        "sum_query_medians_ms": 288.456008,
+        "paired_gm_by_block": [
+          4.52193952,
+          4.59630628
+        ]
+      },
+      "bridge-scalar": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 95653888,
+        "p50_ms": 1.156092,
+        "p95_ms": 4.334047,
+        "p99_ms": 5.145412,
+        "serial_qps": 496.7401428127911,
+        "sum_query_medians_ms": 61.60826525,
+        "paired_gm_by_block": [
+          9.88778298,
+          9.91160396
+        ]
+      },
+      "bridge-bits": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 90763264,
+        "p50_ms": 1.109491,
+        "p95_ms": 3.32921,
+        "p99_ms": 4.53978,
+        "serial_qps": 600.1102075118358,
+        "sum_query_medians_ms": 50.19032625,
+        "paired_gm_by_block": [
+          11.84310565,
+          11.29186016
+        ]
+      },
+      "integrated": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 209633280,
+        "p50_ms": 3.124061,
+        "p95_ms": 29.583118,
+        "p99_ms": 140.959269,
+        "serial_qps": 111.09406487395542,
+        "sum_query_medians_ms": 289.579992,
+        "paired_gm_by_block": [
+          4.49876913,
+          4.4692583
+        ]
+      },
+      "extended": {
+        "status": {
+          "ok": 528
+        },
+        "completed": 33,
+        "hwm_bytes": 92213248,
+        "p50_ms": 1.070754,
+        "p95_ms": 3.461111,
+        "p99_ms": 4.826302,
+        "serial_qps": 602.1604522549798,
+        "sum_query_medians_ms": 50.022486,
+        "paired_gm_by_block": [
+          11.84527841,
+          11.479462
+        ]
+      }
+    },
+    "common": [
+      "shared-8",
+      "disjoint-8",
+      "staggered-8",
+      "cycles-8",
+      "identity-8",
+      "repeated-8",
+      "reject-8",
+      "absent-8",
+      "inverse-8",
+      "reversed-8",
+      "wide-8",
+      "shared-64",
+      "disjoint-64",
+      "staggered-64",
+      "cycles-64",
+      "identity-64",
+      "repeated-64",
+      "reject-64",
+      "absent-64",
+      "inverse-64",
+      "reversed-64",
+      "wide-64",
+      "shared-129",
+      "disjoint-129",
+      "staggered-129",
+      "cycles-129",
+      "identity-129",
+      "repeated-129",
+      "reject-129",
+      "absent-129",
+      "inverse-129",
+      "reversed-129",
+      "wide-129"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "shared-8": 2.84830775,
+        "disjoint-8": 0.73182875,
+        "staggered-8": 2.53061875,
+        "cycles-8": 2.08082325,
+        "identity-8": 0.63274175,
+        "repeated-8": 2.0241755,
+        "reject-8": 1.4296815,
+        "absent-8": 0.496742,
+        "inverse-8": 1.48594,
+        "reversed-8": 0.84116325,
+        "wide-8": 10.26653475,
+        "shared-64": 39.84306025,
+        "disjoint-64": 11.2731895,
+        "staggered-64": 54.2848985,
+        "cycles-64": 40.62511875,
+        "identity-64": 5.08593325,
+        "repeated-64": 39.276303,
+        "reject-64": 35.6933135,
+        "absent-64": 3.57164675,
+        "inverse-64": 23.258575,
+        "reversed-64": 2.13148525,
+        "wide-64": 515.21343425,
+        "shared-129": 142.424976,
+        "disjoint-129": 43.95195175,
+        "staggered-129": 202.2060775,
+        "cycles-129": 147.89605125,
+        "identity-129": 17.8128385,
+        "repeated-129": 143.8655395,
+        "reject-129": 135.6919665,
+        "absent-129": 12.83403225,
+        "inverse-129": 82.333291,
+        "reversed-129": 3.49055025,
+        "wide-129": 2079.1546635
+      },
+      "disabled": {
+        "shared-8": 2.822015,
+        "disjoint-8": 0.70702775,
+        "staggered-8": 2.43521075,
+        "cycles-8": 2.05708725,
+        "identity-8": 0.653143,
+        "repeated-8": 2.0379495,
+        "reject-8": 1.45232275,
+        "absent-8": 0.518217,
+        "inverse-8": 1.4453375,
+        "reversed-8": 0.72700275,
+        "wide-8": 10.29319125,
+        "shared-64": 39.4876875,
+        "disjoint-64": 11.37777125,
+        "staggered-64": 54.4007135,
+        "cycles-64": 40.77839425,
+        "identity-64": 5.08156425,
+        "repeated-64": 39.0970825,
+        "reject-64": 35.859122,
+        "absent-64": 3.59196175,
+        "inverse-64": 23.88875025,
+        "reversed-64": 2.088957,
+        "wide-64": 508.98336375,
+        "shared-129": 142.6072655,
+        "disjoint-129": 44.44592725,
+        "staggered-129": 201.88768825,
+        "cycles-129": 147.75857925,
+        "identity-129": 18.0686575,
+        "repeated-129": 142.618311,
+        "reject-129": 135.33551,
+        "absent-129": 12.93363875,
+        "inverse-129": 84.135668,
+        "reversed-129": 3.6107885,
+        "wide-129": 2060.651191
+      },
+      "meeting": {
+        "shared-8": 1.6247785,
+        "disjoint-8": 0.6033505,
+        "staggered-8": 0.86720075,
+        "cycles-8": 0.7936085,
+        "identity-8": 0.5629775,
+        "repeated-8": 0.77453025,
+        "reject-8": 0.5744645,
+        "absent-8": 0.47991675,
+        "inverse-8": 0.78757425,
+        "reversed-8": 0.8279345,
+        "wide-8": 1.7466055,
+        "shared-64": 3.1811005,
+        "disjoint-64": 2.9167985,
+        "staggered-64": 3.57493075,
+        "cycles-64": 3.23328475,
+        "identity-64": 2.479642,
+        "repeated-64": 3.19825075,
+        "reject-64": 2.1602565,
+        "absent-64": 2.24929825,
+        "inverse-64": 3.22453575,
+        "reversed-64": 2.0603695,
+        "wide-64": 29.17340125,
+        "shared-129": 8.54240025,
+        "disjoint-129": 10.60326425,
+        "staggered-129": 8.9163125,
+        "cycles-129": 8.3561355,
+        "identity-129": 9.10984875,
+        "repeated-129": 8.19347325,
+        "reject-129": 6.16043025,
+        "absent-129": 8.71058775,
+        "inverse-129": 8.198133,
+        "reversed-129": 3.2481125,
+        "wide-129": 141.3225
+      },
+      "bridge-scalar": {
+        "shared-8": 1.212673,
+        "disjoint-8": 0.49824725,
+        "staggered-8": 0.7386555,
+        "cycles-8": 0.715668,
+        "identity-8": 0.50253775,
+        "repeated-8": 0.659134,
+        "reject-8": 0.550184,
+        "absent-8": 0.44184475,
+        "inverse-8": 0.71499275,
+        "reversed-8": 0.7697785,
+        "wide-8": 0.79944875,
+        "shared-64": 2.98654825,
+        "disjoint-64": 0.80710475,
+        "staggered-64": 2.835713,
+        "cycles-64": 2.9198195,
+        "identity-64": 0.8391355,
+        "repeated-64": 2.272374,
+        "reject-64": 1.17816025,
+        "absent-64": 0.50487675,
+        "inverse-64": 2.348795,
+        "reversed-64": 2.34088125,
+        "wide-64": 2.362264,
+        "shared-129": 4.4686425,
+        "disjoint-129": 1.06793175,
+        "staggered-129": 4.39159525,
+        "cycles-129": 4.0580185,
+        "identity-129": 0.9845205,
+        "repeated-129": 3.1862925,
+        "reject-129": 1.85609475,
+        "absent-129": 0.54155775,
+        "inverse-129": 4.005557,
+        "reversed-129": 4.11052225,
+        "wide-129": 3.938696
+      },
+      "bridge-bits": {
+        "shared-8": 1.22998175,
+        "disjoint-8": 0.548842,
+        "staggered-8": 0.7674485,
+        "cycles-8": 0.69143975,
+        "identity-8": 0.50259625,
+        "repeated-8": 0.664522,
+        "reject-8": 0.46717275,
+        "absent-8": 0.427653,
+        "inverse-8": 0.7059045,
+        "reversed-8": 0.741679,
+        "wide-8": 0.78771,
+        "shared-64": 2.56878475,
+        "disjoint-64": 0.83076875,
+        "staggered-64": 2.412392,
+        "cycles-64": 1.99667875,
+        "identity-64": 0.848935,
+        "repeated-64": 1.73331075,
+        "reject-64": 0.5821305,
+        "absent-64": 0.46850975,
+        "inverse-64": 1.84122675,
+        "reversed-64": 1.81977075,
+        "wide-64": 1.86802425,
+        "shared-129": 3.538657,
+        "disjoint-129": 1.14804975,
+        "staggered-129": 3.4503835,
+        "cycles-129": 3.11594725,
+        "identity-129": 1.066301,
+        "repeated-129": 2.842591,
+        "reject-129": 0.6673825,
+        "absent-129": 0.511868,
+        "inverse-129": 3.063933,
+        "reversed-129": 3.1473475,
+        "wide-129": 3.13238425
+      },
+      "integrated": {
+        "shared-8": 1.59137575,
+        "disjoint-8": 0.62528075,
+        "staggered-8": 0.906513,
+        "cycles-8": 0.86260625,
+        "identity-8": 0.563668,
+        "repeated-8": 0.80275375,
+        "reject-8": 0.63948575,
+        "absent-8": 0.50779725,
+        "inverse-8": 0.8206535,
+        "reversed-8": 0.8273685,
+        "wide-8": 1.69554425,
+        "shared-64": 3.20289575,
+        "disjoint-64": 2.94963275,
+        "staggered-64": 3.6260445,
+        "cycles-64": 3.27854575,
+        "identity-64": 2.525722,
+        "repeated-64": 3.173792,
+        "reject-64": 2.19412625,
+        "absent-64": 2.32990775,
+        "inverse-64": 3.25491725,
+        "reversed-64": 2.05440125,
+        "wide-64": 30.12115525,
+        "shared-129": 8.44463725,
+        "disjoint-129": 10.8427005,
+        "staggered-129": 9.01822025,
+        "cycles-129": 8.408039,
+        "identity-129": 8.891775,
+        "repeated-129": 8.19642725,
+        "reject-129": 6.3053615,
+        "absent-129": 8.8246795,
+        "inverse-129": 8.2438445,
+        "reversed-129": 3.27112025,
+        "wide-129": 140.57899975
+      },
+      "extended": {
+        "shared-8": 1.21261975,
+        "disjoint-8": 0.517715,
+        "staggered-8": 0.71370675,
+        "cycles-8": 0.66767625,
+        "identity-8": 0.52342325,
+        "repeated-8": 0.6526655,
+        "reject-8": 0.4662,
+        "absent-8": 0.421988,
+        "inverse-8": 0.69643475,
+        "reversed-8": 0.727413,
+        "wide-8": 0.73113225,
+        "shared-64": 2.543168,
+        "disjoint-64": 0.86551125,
+        "staggered-64": 2.35317575,
+        "cycles-64": 1.96937525,
+        "identity-64": 0.85178325,
+        "repeated-64": 1.83313525,
+        "reject-64": 0.601171,
+        "absent-64": 0.45012925,
+        "inverse-64": 1.797967,
+        "reversed-64": 1.82945025,
+        "wide-64": 1.85469625,
+        "shared-129": 3.45321,
+        "disjoint-129": 1.08201975,
+        "staggered-129": 3.57228975,
+        "cycles-129": 3.221624,
+        "identity-129": 1.083885,
+        "repeated-129": 2.91390125,
+        "reject-129": 0.659708,
+        "absent-129": 0.51603525,
+        "inverse-129": 3.0007105,
+        "reversed-129": 3.16240325,
+        "wide-129": 3.07616225
+      }
+    }
+  },
+  "counts-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 294,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 15937536,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 16220160,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 16363520,
+        "events": {
+          "rows": 1546,
+          "pairs": 360,
+          "events": 538,
+          "edges": 433,
+          "rounds": 269,
+          "seeks": 538,
+          "scheduler_ns": 158365,
+          "probe_ns": 75190,
+          "counts": 48,
+          "eligible": 41,
+          "fallback": 0
+        }
+      },
+      "closed-domain": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13434880,
+        "events": {
+          "rows": 1521,
+          "pairs": 341,
+          "events": 520,
+          "edges": 426,
+          "rounds": 260,
+          "seeks": 520,
+          "scheduler_ns": 161468,
+          "probe_ns": 55243,
+          "counts": 48,
+          "eligible": 42,
+          "fallback": 0
+        }
+      },
+      "closed-vertices": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 14061568,
+        "events": {
+          "rows": 1517,
+          "pairs": 337,
+          "events": 502,
+          "edges": 418,
+          "rounds": 251,
+          "seeks": 502,
+          "scheduler_ns": 145371,
+          "probe_ns": 59932,
+          "counts": 48,
+          "eligible": 42,
+          "fallback": 0
+        }
+      },
+      "closed-components": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13877248,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 13815808,
+        "events": {}
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ]
+  },
+  "counts-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 4704,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 16113664,
+        "p50_ms": 0.067678,
+        "p95_ms": 0.31683,
+        "p99_ms": 1.336791,
+        "serial_qps": 4823.5826333109035,
+        "sum_query_medians_ms": 4.8025295,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 16351232,
+        "p50_ms": 0.067429,
+        "p95_ms": 0.312642,
+        "p99_ms": 1.312216,
+        "serial_qps": 4876.958262033219,
+        "sum_query_medians_ms": 4.76696,
+        "paired_gm_by_block": [
+          0.84701463,
+          1.18839588
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 16297984,
+        "p50_ms": 0.061856,
+        "p95_ms": 0.105658,
+        "p99_ms": 0.133425,
+        "serial_qps": 6607.695085707705,
+        "sum_query_medians_ms": 2.65040125,
+        "paired_gm_by_block": [
+          1.06689491,
+          1.54512898
+        ]
+      },
+      "closed-domain": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 13893632,
+        "p50_ms": 0.04896,
+        "p95_ms": 0.081242,
+        "p99_ms": 0.109198,
+        "serial_qps": 7648.925838124599,
+        "sum_query_medians_ms": 2.11072325,
+        "paired_gm_by_block": [
+          1.45638783,
+          1.76175297
+        ]
+      },
+      "closed-vertices": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14004224,
+        "p50_ms": 0.052784,
+        "p95_ms": 0.084338,
+        "p99_ms": 0.109831,
+        "serial_qps": 7364.877728124604,
+        "sum_query_medians_ms": 2.2274215,
+        "paired_gm_by_block": [
+          1.41057069,
+          1.62535122
+        ]
+      },
+      "closed-components": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14098432,
+        "p50_ms": 0.045208,
+        "p95_ms": 0.070625,
+        "p99_ms": 0.102157,
+        "serial_qps": 7948.118718147599,
+        "sum_query_medians_ms": 1.9049145,
+        "paired_gm_by_block": [
+          1.59600969,
+          1.94358501
+        ]
+      },
+      "closed-count": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 14086144,
+        "p50_ms": 0.039625,
+        "p95_ms": 0.05907,
+        "p99_ms": 0.08663,
+        "serial_qps": 8531.932254629626,
+        "sum_query_medians_ms": 1.68413525,
+        "paired_gm_by_block": [
+          1.7965515,
+          2.20127825
+        ]
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "ring-3-1": 0.06441575,
+        "ring-3-2": 0.05199225,
+        "ring-3-3": 0.0687795,
+        "loops-3-1": 0.048933,
+        "loops-3-2": 0.0585035,
+        "loops-3-3": 0.05801525,
+        "hub-3-1": 0.05643375,
+        "hub-3-2": 0.059308,
+        "hub-3-3": 0.066248,
+        "dense-3-1": 0.06151525,
+        "dense-3-2": 0.09224275,
+        "dense-3-3": 0.1722895,
+        "bridge-3-1": 0.05644275,
+        "bridge-3-2": 0.072306,
+        "bridge-3-3": 0.09211675,
+        "order-3-1": 0.05565875,
+        "order-3-2": 0.06646675,
+        "order-3-3": 0.0643175,
+        "dag-3-1": 0.0536005,
+        "dag-3-2": 0.0485535,
+        "dag-3-3": 0.05427275,
+        "ring-5-1": 0.05610425,
+        "ring-5-2": 0.06299375,
+        "ring-5-3": 0.07226975,
+        "loops-5-1": 0.05228125,
+        "loops-5-2": 0.0595795,
+        "loops-5-3": 0.06643775,
+        "hub-5-1": 0.06143125,
+        "hub-5-2": 0.08108725,
+        "hub-5-3": 0.10427625,
+        "dense-5-1": 0.11492825,
+        "dense-5-2": 0.31590125,
+        "dense-5-3": 1.333889,
+        "bridge-5-1": 0.06857825,
+        "bridge-5-2": 0.141888,
+        "bridge-5-3": 0.34534275,
+        "order-5-1": 0.07221725,
+        "order-5-2": 0.0854935,
+        "order-5-3": 0.11184575,
+        "dag-5-1": 0.054225,
+        "dag-5-2": 0.05823575,
+        "dag-5-3": 0.061112
+      },
+      "disabled": {
+        "ring-3-1": 0.0632695,
+        "ring-3-2": 0.0570425,
+        "ring-3-3": 0.06268925,
+        "loops-3-1": 0.0552575,
+        "loops-3-2": 0.05783625,
+        "loops-3-3": 0.064258,
+        "hub-3-1": 0.05942,
+        "hub-3-2": 0.06245425,
+        "hub-3-3": 0.06412375,
+        "dense-3-1": 0.0620755,
+        "dense-3-2": 0.0934335,
+        "dense-3-3": 0.17352475,
+        "bridge-3-1": 0.05587175,
+        "bridge-3-2": 0.0672545,
+        "bridge-3-3": 0.08302875,
+        "order-3-1": 0.05258625,
+        "order-3-2": 0.05797725,
+        "order-3-3": 0.0635705,
+        "dag-3-1": 0.044805,
+        "dag-3-2": 0.049029,
+        "dag-3-3": 0.04684675,
+        "ring-5-1": 0.05984325,
+        "ring-5-2": 0.0649515,
+        "ring-5-3": 0.06992,
+        "loops-5-1": 0.0537,
+        "loops-5-2": 0.0557075,
+        "loops-5-3": 0.06494675,
+        "hub-5-1": 0.067842,
+        "hub-5-2": 0.09383725,
+        "hub-5-3": 0.10579275,
+        "dense-5-1": 0.096682,
+        "dense-5-2": 0.302671,
+        "dense-5-3": 1.313079,
+        "bridge-5-1": 0.07536625,
+        "bridge-5-2": 0.148112,
+        "bridge-5-3": 0.3343585,
+        "order-5-1": 0.06742575,
+        "order-5-2": 0.0887235,
+        "order-5-3": 0.1279605,
+        "dag-5-1": 0.052865,
+        "dag-5-2": 0.06325875,
+        "dag-5-3": 0.06356225
+      },
+      "meeting": {
+        "ring-3-1": 0.06507425,
+        "ring-3-2": 0.0601105,
+        "ring-3-3": 0.069555,
+        "loops-3-1": 0.052317,
+        "loops-3-2": 0.061704,
+        "loops-3-3": 0.062718,
+        "hub-3-1": 0.04662125,
+        "hub-3-2": 0.053797,
+        "hub-3-3": 0.0649415,
+        "dense-3-1": 0.054637,
+        "dense-3-2": 0.0594175,
+        "dense-3-3": 0.07296275,
+        "bridge-3-1": 0.04578525,
+        "bridge-3-2": 0.05809175,
+        "bridge-3-3": 0.069275,
+        "order-3-1": 0.05609875,
+        "order-3-2": 0.06206025,
+        "order-3-3": 0.067184,
+        "dag-3-1": 0.053371,
+        "dag-3-2": 0.05550075,
+        "dag-3-3": 0.051986,
+        "ring-5-1": 0.06168525,
+        "ring-5-2": 0.06265,
+        "ring-5-3": 0.0648805,
+        "loops-5-1": 0.04828475,
+        "loops-5-2": 0.0566895,
+        "loops-5-3": 0.06170825,
+        "hub-5-1": 0.05108925,
+        "hub-5-2": 0.06763425,
+        "hub-5-3": 0.07028175,
+        "dense-5-1": 0.06003075,
+        "dense-5-2": 0.08156175,
+        "dense-5-3": 0.1249425,
+        "bridge-5-1": 0.05900525,
+        "bridge-5-2": 0.0732235,
+        "bridge-5-3": 0.09222375,
+        "order-5-1": 0.063125,
+        "order-5-2": 0.06949,
+        "order-5-3": 0.078918,
+        "dag-5-1": 0.045339,
+        "dag-5-2": 0.0537635,
+        "dag-5-3": 0.06066625
+      },
+      "closed-domain": {
+        "ring-3-1": 0.04558775,
+        "ring-3-2": 0.044724,
+        "ring-3-3": 0.052913,
+        "loops-3-1": 0.04477075,
+        "loops-3-2": 0.0465555,
+        "loops-3-3": 0.0435965,
+        "hub-3-1": 0.0457335,
+        "hub-3-2": 0.04508725,
+        "hub-3-3": 0.0503385,
+        "dense-3-1": 0.0479825,
+        "dense-3-2": 0.045175,
+        "dense-3-3": 0.06066775,
+        "bridge-3-1": 0.0476075,
+        "bridge-3-2": 0.05130325,
+        "bridge-3-3": 0.050353,
+        "order-3-1": 0.0490605,
+        "order-3-2": 0.05425,
+        "order-3-3": 0.04751625,
+        "dag-3-1": 0.03437375,
+        "dag-3-2": 0.036762,
+        "dag-3-3": 0.04115725,
+        "ring-5-1": 0.053249,
+        "ring-5-2": 0.0483885,
+        "ring-5-3": 0.04922275,
+        "loops-5-1": 0.045244,
+        "loops-5-2": 0.047647,
+        "loops-5-3": 0.04130075,
+        "hub-5-1": 0.04460225,
+        "hub-5-2": 0.054985,
+        "hub-5-3": 0.05666175,
+        "dense-5-1": 0.0508905,
+        "dense-5-2": 0.060079,
+        "dense-5-3": 0.093524,
+        "bridge-5-1": 0.05610025,
+        "bridge-5-2": 0.063663,
+        "bridge-5-3": 0.0716485,
+        "order-5-1": 0.0512385,
+        "order-5-2": 0.051528,
+        "order-5-3": 0.05739575,
+        "dag-5-1": 0.04021675,
+        "dag-5-2": 0.04573175,
+        "dag-5-3": 0.04189075
+      },
+      "closed-vertices": {
+        "ring-3-1": 0.065688,
+        "ring-3-2": 0.04907375,
+        "ring-3-3": 0.05303325,
+        "loops-3-1": 0.046325,
+        "loops-3-2": 0.04505775,
+        "loops-3-3": 0.05534525,
+        "hub-3-1": 0.04948725,
+        "hub-3-2": 0.0495605,
+        "hub-3-3": 0.05658175,
+        "dense-3-1": 0.04791875,
+        "dense-3-2": 0.0549195,
+        "dense-3-3": 0.05979,
+        "bridge-3-1": 0.04797575,
+        "bridge-3-2": 0.05501725,
+        "bridge-3-3": 0.05022475,
+        "order-3-1": 0.05192675,
+        "order-3-2": 0.05055975,
+        "order-3-3": 0.0578315,
+        "dag-3-1": 0.040034,
+        "dag-3-2": 0.051559,
+        "dag-3-3": 0.03910825,
+        "ring-5-1": 0.0500465,
+        "ring-5-2": 0.0527535,
+        "ring-5-3": 0.05375075,
+        "loops-5-1": 0.05073575,
+        "loops-5-2": 0.0506705,
+        "loops-5-3": 0.04681775,
+        "hub-5-1": 0.04882275,
+        "hub-5-2": 0.0598155,
+        "hub-5-3": 0.054708,
+        "dense-5-1": 0.0496035,
+        "dense-5-2": 0.0640595,
+        "dense-5-3": 0.097722,
+        "bridge-5-1": 0.05312875,
+        "bridge-5-2": 0.05753125,
+        "bridge-5-3": 0.06673225,
+        "order-5-1": 0.052951,
+        "order-5-2": 0.0583555,
+        "order-5-3": 0.06442575,
+        "dag-5-1": 0.03687775,
+        "dag-5-2": 0.044681,
+        "dag-5-3": 0.0362145
+      },
+      "closed-components": {
+        "ring-3-1": 0.05372025,
+        "ring-3-2": 0.044889,
+        "ring-3-3": 0.04386,
+        "loops-3-1": 0.044048,
+        "loops-3-2": 0.04005775,
+        "loops-3-3": 0.0458715,
+        "hub-3-1": 0.04031625,
+        "hub-3-2": 0.040768,
+        "hub-3-3": 0.04119575,
+        "dense-3-1": 0.0390275,
+        "dense-3-2": 0.04795775,
+        "dense-3-3": 0.04318575,
+        "bridge-3-1": 0.04469325,
+        "bridge-3-2": 0.043502,
+        "bridge-3-3": 0.04737175,
+        "order-3-1": 0.04869,
+        "order-3-2": 0.04608025,
+        "order-3-3": 0.04104675,
+        "dag-3-1": 0.04248825,
+        "dag-3-2": 0.04018025,
+        "dag-3-3": 0.0431645,
+        "ring-5-1": 0.04575075,
+        "ring-5-2": 0.0428855,
+        "ring-5-3": 0.04687925,
+        "loops-5-1": 0.04262625,
+        "loops-5-2": 0.04758075,
+        "loops-5-3": 0.0490765,
+        "hub-5-1": 0.0413765,
+        "hub-5-2": 0.04544475,
+        "hub-5-3": 0.04648425,
+        "dense-5-1": 0.04349025,
+        "dense-5-2": 0.048203,
+        "dense-5-3": 0.07661125,
+        "bridge-5-1": 0.04321425,
+        "bridge-5-2": 0.046884,
+        "bridge-5-3": 0.053669,
+        "order-5-1": 0.043719,
+        "order-5-2": 0.0464005,
+        "order-5-3": 0.046515,
+        "dag-5-1": 0.033874,
+        "dag-5-2": 0.04630825,
+        "dag-5-3": 0.045807
+      },
+      "closed-count": {
+        "ring-3-1": 0.04922325,
+        "ring-3-2": 0.04399775,
+        "ring-3-3": 0.04401125,
+        "loops-3-1": 0.0377315,
+        "loops-3-2": 0.036685,
+        "loops-3-3": 0.04695225,
+        "hub-3-1": 0.03650325,
+        "hub-3-2": 0.04377375,
+        "hub-3-3": 0.03748175,
+        "dense-3-1": 0.03237875,
+        "dense-3-2": 0.04437475,
+        "dense-3-3": 0.04524475,
+        "bridge-3-1": 0.04042875,
+        "bridge-3-2": 0.03898325,
+        "bridge-3-3": 0.04350325,
+        "order-3-1": 0.03574025,
+        "order-3-2": 0.03838625,
+        "order-3-3": 0.0420275,
+        "dag-3-1": 0.03661975,
+        "dag-3-2": 0.03884225,
+        "dag-3-3": 0.03482525,
+        "ring-5-1": 0.04028475,
+        "ring-5-2": 0.04113225,
+        "ring-5-3": 0.04465225,
+        "loops-5-1": 0.03591175,
+        "loops-5-2": 0.0363935,
+        "loops-5-3": 0.04551575,
+        "hub-5-1": 0.03898875,
+        "hub-5-2": 0.042296,
+        "hub-5-3": 0.0407935,
+        "dense-5-1": 0.03592,
+        "dense-5-2": 0.03709725,
+        "dense-5-3": 0.04318975,
+        "bridge-5-1": 0.04393475,
+        "bridge-5-2": 0.0429465,
+        "bridge-5-3": 0.04276525,
+        "order-5-1": 0.03671525,
+        "order-5-2": 0.04499075,
+        "order-5-3": 0.03960125,
+        "dag-5-1": 0.03102,
+        "dag-5-2": 0.033566,
+        "dag-5-3": 0.0387055
+      }
+    }
+  },
+  "counts-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 294,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 30679040,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 30834688,
+        "events": {}
+      },
+      "meeting": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 30924800,
+        "events": {
+          "rows": 1546,
+          "pairs": 360,
+          "events": 538,
+          "edges": 433,
+          "rounds": 269,
+          "seeks": 538,
+          "scheduler_ns": 190280,
+          "probe_ns": 101830,
+          "counts": 48,
+          "eligible": 41,
+          "fallback": 0
+        }
+      },
+      "closed-domain": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 27037696,
+        "events": {
+          "rows": 1521,
+          "pairs": 341,
+          "events": 520,
+          "edges": 426,
+          "rounds": 260,
+          "seeks": 520,
+          "scheduler_ns": 183965,
+          "probe_ns": 76141,
+          "counts": 48,
+          "eligible": 42,
+          "fallback": 0
+        }
+      },
+      "closed-vertices": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 28233728,
+        "events": {
+          "rows": 1517,
+          "pairs": 337,
+          "events": 502,
+          "edges": 418,
+          "rounds": 251,
+          "seeks": 502,
+          "scheduler_ns": 177438,
+          "probe_ns": 126837,
+          "counts": 48,
+          "eligible": 42,
+          "fallback": 0
+        }
+      },
+      "closed-components": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 26316800,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 42
+        },
+        "completed": 42,
+        "hwm_bytes": 25915392,
+        "events": {}
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ]
+  },
+  "counts-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 4704,
+    "arms": {
+      "main": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 37072896,
+        "p50_ms": 0.455605,
+        "p95_ms": 0.850494,
+        "p99_ms": 2.203655,
+        "serial_qps": 1676.7477576925428,
+        "sum_query_medians_ms": 21.7285545,
+        "paired_gm_by_block": [
+          1.0,
+          1.0
+        ]
+      },
+      "disabled": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 37122048,
+        "p50_ms": 0.463877,
+        "p95_ms": 0.844812,
+        "p99_ms": 2.215859,
+        "serial_qps": 1645.8150875219483,
+        "sum_query_medians_ms": 22.13449475,
+        "paired_gm_by_block": [
+          1.01066533,
+          0.9462875
+        ]
+      },
+      "meeting": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 37060608,
+        "p50_ms": 0.441739,
+        "p95_ms": 0.836264,
+        "p99_ms": 0.971647,
+        "serial_qps": 1854.2638733383253,
+        "sum_query_medians_ms": 19.4184855,
+        "paired_gm_by_block": [
+          1.08124573,
+          1.05381986
+        ]
+      },
+      "closed-domain": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 30552064,
+        "p50_ms": 0.424833,
+        "p95_ms": 0.540463,
+        "p99_ms": 0.958505,
+        "serial_qps": 1928.9641646911944,
+        "sum_query_medians_ms": 18.53600725,
+        "paired_gm_by_block": [
+          1.1524553,
+          1.07589037
+        ]
+      },
+      "closed-vertices": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 30670848,
+        "p50_ms": 0.424367,
+        "p95_ms": 0.54313,
+        "p99_ms": 0.952528,
+        "serial_qps": 1936.4742020198048,
+        "sum_query_medians_ms": 18.3705465,
+        "paired_gm_by_block": [
+          1.14568454,
+          1.09711796
+        ]
+      },
+      "closed-components": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 30294016,
+        "p50_ms": 0.42461,
+        "p95_ms": 0.544634,
+        "p99_ms": 0.944365,
+        "serial_qps": 1928.1873626699721,
+        "sum_query_medians_ms": 18.645045,
+        "paired_gm_by_block": [
+          1.13956657,
+          1.0814068
+        ]
+      },
+      "closed-count": {
+        "status": {
+          "ok": 672
+        },
+        "completed": 42,
+        "hwm_bytes": 25939968,
+        "p50_ms": 0.413685,
+        "p95_ms": 0.495601,
+        "p99_ms": 0.843884,
+        "serial_qps": 2012.2817380010295,
+        "sum_query_medians_ms": 17.6518875,
+        "paired_gm_by_block": [
+          1.20362555,
+          1.12029675
+        ]
+      }
+    },
+    "common": [
+      "ring-3-1",
+      "ring-3-2",
+      "ring-3-3",
+      "loops-3-1",
+      "loops-3-2",
+      "loops-3-3",
+      "hub-3-1",
+      "hub-3-2",
+      "hub-3-3",
+      "dense-3-1",
+      "dense-3-2",
+      "dense-3-3",
+      "bridge-3-1",
+      "bridge-3-2",
+      "bridge-3-3",
+      "order-3-1",
+      "order-3-2",
+      "order-3-3",
+      "dag-3-1",
+      "dag-3-2",
+      "dag-3-3",
+      "ring-5-1",
+      "ring-5-2",
+      "ring-5-3",
+      "loops-5-1",
+      "loops-5-2",
+      "loops-5-3",
+      "hub-5-1",
+      "hub-5-2",
+      "hub-5-3",
+      "dense-5-1",
+      "dense-5-2",
+      "dense-5-3",
+      "bridge-5-1",
+      "bridge-5-2",
+      "bridge-5-3",
+      "order-5-1",
+      "order-5-2",
+      "order-5-3",
+      "dag-5-1",
+      "dag-5-2",
+      "dag-5-3"
+    ],
+    "query_ms_or_status": {
+      "main": {
+        "ring-3-1": 0.809413,
+        "ring-3-2": 0.4809615,
+        "ring-3-3": 0.43597775,
+        "loops-3-1": 0.42409,
+        "loops-3-2": 0.44584475,
+        "loops-3-3": 0.4285525,
+        "hub-3-1": 0.41623325,
+        "hub-3-2": 0.42664925,
+        "hub-3-3": 0.4626055,
+        "dense-3-1": 0.443247,
+        "dense-3-2": 0.45930925,
+        "dense-3-3": 0.556428,
+        "bridge-3-1": 0.41233275,
+        "bridge-3-2": 0.453324,
+        "bridge-3-3": 0.5201635,
+        "order-3-1": 0.406297,
+        "order-3-2": 0.444342,
+        "order-3-3": 0.452924,
+        "dag-3-1": 0.399039,
+        "dag-3-2": 0.3971,
+        "dag-3-3": 0.40440925,
+        "ring-5-1": 0.450882,
+        "ring-5-2": 0.43969425,
+        "ring-5-3": 0.447517,
+        "loops-5-1": 0.41766175,
+        "loops-5-2": 0.425666,
+        "loops-5-3": 0.45368525,
+        "hub-5-1": 0.4216685,
+        "hub-5-2": 0.497905,
+        "hub-5-3": 0.48965025,
+        "dense-5-1": 0.512662,
+        "dense-5-2": 0.706158,
+        "dense-5-3": 2.22351675,
+        "bridge-5-1": 0.493782,
+        "bridge-5-2": 0.571158,
+        "bridge-5-3": 0.78097875,
+        "order-5-1": 0.452896,
+        "order-5-2": 0.445988,
+        "order-5-3": 0.4996855,
+        "dag-5-1": 0.4019605,
+        "dag-5-2": 0.4541205,
+        "dag-5-3": 0.46207525
+      },
+      "disabled": {
+        "ring-3-1": 0.85593775,
+        "ring-3-2": 0.49905125,
+        "ring-3-3": 0.454834,
+        "loops-3-1": 0.45461875,
+        "loops-3-2": 0.42078225,
+        "loops-3-3": 0.41325225,
+        "hub-3-1": 0.4390305,
+        "hub-3-2": 0.43899525,
+        "hub-3-3": 0.4528425,
+        "dense-3-1": 0.4593175,
+        "dense-3-2": 0.514474,
+        "dense-3-3": 0.60608875,
+        "bridge-3-1": 0.45757875,
+        "bridge-3-2": 0.482022,
+        "bridge-3-3": 0.52232275,
+        "order-3-1": 0.42585325,
+        "order-3-2": 0.433057,
+        "order-3-3": 0.46684525,
+        "dag-3-1": 0.44825075,
+        "dag-3-2": 0.46390975,
+        "dag-3-3": 0.44014725,
+        "ring-5-1": 0.456612,
+        "ring-5-2": 0.45561075,
+        "ring-5-3": 0.447039,
+        "loops-5-1": 0.441736,
+        "loops-5-2": 0.443243,
+        "loops-5-3": 0.43492975,
+        "hub-5-1": 0.447957,
+        "hub-5-2": 0.48009075,
+        "hub-5-3": 0.477807,
+        "dense-5-1": 0.4734515,
+        "dense-5-2": 0.69659,
+        "dense-5-3": 2.21521875,
+        "bridge-5-1": 0.46658375,
+        "bridge-5-2": 0.52354675,
+        "bridge-5-3": 0.7640445,
+        "order-5-1": 0.4717345,
+        "order-5-2": 0.46867925,
+        "order-5-3": 0.52862625,
+        "dag-5-1": 0.44481625,
+        "dag-5-2": 0.414426,
+        "dag-5-3": 0.4325405
+      },
+      "meeting": {
+        "ring-3-1": 0.84353825,
+        "ring-3-2": 0.50437975,
+        "ring-3-3": 0.46389125,
+        "loops-3-1": 0.438295,
+        "loops-3-2": 0.438687,
+        "loops-3-3": 0.43108925,
+        "hub-3-1": 0.44036175,
+        "hub-3-2": 0.44021025,
+        "hub-3-3": 0.44410075,
+        "dense-3-1": 0.4388505,
+        "dense-3-2": 0.47342275,
+        "dense-3-3": 0.48305225,
+        "bridge-3-1": 0.42441975,
+        "bridge-3-2": 0.44207725,
+        "bridge-3-3": 0.468957,
+        "order-3-1": 0.42822575,
+        "order-3-2": 0.4622775,
+        "order-3-3": 0.4377,
+        "dag-3-1": 0.402317,
+        "dag-3-2": 0.426893,
+        "dag-3-3": 0.4080375,
+        "ring-5-1": 0.414842,
+        "ring-5-2": 0.43381875,
+        "ring-5-3": 0.448794,
+        "loops-5-1": 0.4170345,
+        "loops-5-2": 0.41017625,
+        "loops-5-3": 0.43033925,
+        "hub-5-1": 0.426388,
+        "hub-5-2": 0.43206275,
+        "hub-5-3": 0.44198875,
+        "dense-5-1": 0.4414665,
+        "dense-5-2": 0.461779,
+        "dense-5-3": 0.933343,
+        "bridge-5-1": 0.442854,
+        "bridge-5-2": 0.45027475,
+        "bridge-5-3": 0.47357525,
+        "order-5-1": 0.436254,
+        "order-5-2": 0.442133,
+        "order-5-3": 0.4286165,
+        "dag-5-1": 0.422938,
+        "dag-5-2": 0.4421555,
+        "dag-5-3": 0.44686825
+      },
+      "closed-domain": {
+        "ring-3-1": 0.91990075,
+        "ring-3-2": 0.4747075,
+        "ring-3-3": 0.428648,
+        "loops-3-1": 0.41547425,
+        "loops-3-2": 0.41361475,
+        "loops-3-3": 0.439326,
+        "hub-3-1": 0.4186275,
+        "hub-3-2": 0.415795,
+        "hub-3-3": 0.42912025,
+        "dense-3-1": 0.42168475,
+        "dense-3-2": 0.45409225,
+        "dense-3-3": 0.4288185,
+        "bridge-3-1": 0.4136905,
+        "bridge-3-2": 0.407284,
+        "bridge-3-3": 0.43704625,
+        "order-3-1": 0.41566375,
+        "order-3-2": 0.44559975,
+        "order-3-3": 0.405926,
+        "dag-3-1": 0.41318025,
+        "dag-3-2": 0.4081855,
+        "dag-3-3": 0.39903075,
+        "ring-5-1": 0.40468075,
+        "ring-5-2": 0.40894575,
+        "ring-5-3": 0.4177835,
+        "loops-5-1": 0.43076325,
+        "loops-5-2": 0.4328845,
+        "loops-5-3": 0.40937925,
+        "hub-5-1": 0.42699975,
+        "hub-5-2": 0.41387975,
+        "hub-5-3": 0.48279125,
+        "dense-5-1": 0.4328415,
+        "dense-5-2": 0.4626245,
+        "dense-5-3": 0.5459,
+        "bridge-5-1": 0.48078075,
+        "bridge-5-2": 0.44001025,
+        "bridge-5-3": 0.44812475,
+        "order-5-1": 0.430342,
+        "order-5-2": 0.42782775,
+        "order-5-3": 0.427598,
+        "dag-5-1": 0.38659025,
+        "dag-5-2": 0.41505675,
+        "dag-5-3": 0.40478675
+      },
+      "closed-vertices": {
+        "ring-3-1": 0.8616495,
+        "ring-3-2": 0.466544,
+        "ring-3-3": 0.42779125,
+        "loops-3-1": 0.41894675,
+        "loops-3-2": 0.4144475,
+        "loops-3-3": 0.4357605,
+        "hub-3-1": 0.42750775,
+        "hub-3-2": 0.416755,
+        "hub-3-3": 0.390883,
+        "dense-3-1": 0.407323,
+        "dense-3-2": 0.42966425,
+        "dense-3-3": 0.43880925,
+        "bridge-3-1": 0.4214275,
+        "bridge-3-2": 0.43155325,
+        "bridge-3-3": 0.4353415,
+        "order-3-1": 0.41058325,
+        "order-3-2": 0.4220125,
+        "order-3-3": 0.42103425,
+        "dag-3-1": 0.4136125,
+        "dag-3-2": 0.4096495,
+        "dag-3-3": 0.39940825,
+        "ring-5-1": 0.4105625,
+        "ring-5-2": 0.41848925,
+        "ring-5-3": 0.4188925,
+        "loops-5-1": 0.4186275,
+        "loops-5-2": 0.4097125,
+        "loops-5-3": 0.41638225,
+        "hub-5-1": 0.41667825,
+        "hub-5-2": 0.44504725,
+        "hub-5-3": 0.43154625,
+        "dense-5-1": 0.44599475,
+        "dense-5-2": 0.4478975,
+        "dense-5-3": 0.52873675,
+        "bridge-5-1": 0.43396875,
+        "bridge-5-2": 0.44425725,
+        "bridge-5-3": 0.4512105,
+        "order-5-1": 0.4232025,
+        "order-5-2": 0.43489275,
+        "order-5-3": 0.442981,
+        "dag-5-1": 0.41793825,
+        "dag-5-2": 0.40156275,
+        "dag-5-3": 0.41126125
+      },
+      "closed-components": {
+        "ring-3-1": 0.77842475,
+        "ring-3-2": 0.4918725,
+        "ring-3-3": 0.434216,
+        "loops-3-1": 0.42494525,
+        "loops-3-2": 0.427794,
+        "loops-3-3": 0.4213685,
+        "hub-3-1": 0.4294325,
+        "hub-3-2": 0.4266155,
+        "hub-3-3": 0.4440605,
+        "dense-3-1": 0.42850725,
+        "dense-3-2": 0.45600975,
+        "dense-3-3": 0.43644025,
+        "bridge-3-1": 0.42773675,
+        "bridge-3-2": 0.4274705,
+        "bridge-3-3": 0.41033575,
+        "order-3-1": 0.41321225,
+        "order-3-2": 0.41264275,
+        "order-3-3": 0.43140775,
+        "dag-3-1": 0.40954275,
+        "dag-3-2": 0.406675,
+        "dag-3-3": 0.42343675,
+        "ring-5-1": 0.42954175,
+        "ring-5-2": 0.429133,
+        "ring-5-3": 0.4128585,
+        "loops-5-1": 0.40715325,
+        "loops-5-2": 0.41799975,
+        "loops-5-3": 0.41291275,
+        "hub-5-1": 0.42175175,
+        "hub-5-2": 0.4294705,
+        "hub-5-3": 0.42329225,
+        "dense-5-1": 0.42526225,
+        "dense-5-2": 0.41306025,
+        "dense-5-3": 0.87650125,
+        "bridge-5-1": 0.46142,
+        "bridge-5-2": 0.43813325,
+        "bridge-5-3": 0.4525225,
+        "order-5-1": 0.44300325,
+        "order-5-2": 0.40337825,
+        "order-5-3": 0.399626,
+        "dag-5-1": 0.385593,
+        "dag-5-2": 0.41248825,
+        "dag-5-3": 0.38779625
+      },
+      "closed-count": {
+        "ring-3-1": 0.6756325,
+        "ring-3-2": 0.4572375,
+        "ring-3-3": 0.438147,
+        "loops-3-1": 0.41956875,
+        "loops-3-2": 0.43279975,
+        "loops-3-3": 0.42937025,
+        "hub-3-1": 0.4058345,
+        "hub-3-2": 0.44460975,
+        "hub-3-3": 0.44533275,
+        "dense-3-1": 0.41271725,
+        "dense-3-2": 0.4194385,
+        "dense-3-3": 0.4141585,
+        "bridge-3-1": 0.414712,
+        "bridge-3-2": 0.43345425,
+        "bridge-3-3": 0.41518525,
+        "order-3-1": 0.40912925,
+        "order-3-2": 0.40719425,
+        "order-3-3": 0.41056275,
+        "dag-3-1": 0.4059935,
+        "dag-3-2": 0.3931275,
+        "dag-3-3": 0.395853,
+        "ring-5-1": 0.39566575,
+        "ring-5-2": 0.402975,
+        "ring-5-3": 0.4064035,
+        "loops-5-1": 0.408355,
+        "loops-5-2": 0.408618,
+        "loops-5-3": 0.4139355,
+        "hub-5-1": 0.4180645,
+        "hub-5-2": 0.40268875,
+        "hub-5-3": 0.42204925,
+        "dense-5-1": 0.41115875,
+        "dense-5-2": 0.42168075,
+        "dense-5-3": 0.4096655,
+        "bridge-5-1": 0.42834725,
+        "bridge-5-2": 0.4049125,
+        "bridge-5-3": 0.40450225,
+        "order-5-1": 0.41362875,
+        "order-5-2": 0.394071,
+        "order-5-3": 0.4124645,
+        "dag-5-1": 0.39634125,
+        "dag-5-2": 0.391666,
+        "dag-5-3": 0.404635
+      }
+    }
+  },
+  "pressure-ids-diagnostic": {
+    "mode": "ids",
+    "diagnostics": true,
+    "attempts": 64,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 107376640,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 134373376,
+        "events": {}
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 8
+        },
+        "completed": 8,
+        "hwm_bytes": 105431040,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 30965760,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure-ids-timed": {
+    "mode": "ids",
+    "diagnostics": false,
+    "attempts": 128,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 128331776
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 130375680
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 16
+        },
+        "completed": 8,
+        "hwm_bytes": 134881280
+      },
+      "closed-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 28852224
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "disabled": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "closed-components": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": 0.925793,
+        "order-128-6": 0.7110455,
+        "dag-128-2": 0.7318515,
+        "dag-128-6": 0.6055115,
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": 3.2735915,
+        "order-256-6": 2.4193315,
+        "dag-256-2": 2.946689,
+        "dag-256-6": 2.127042
+      },
+      "closed-count": {
+        "dense-128-2": 1.990344,
+        "dense-128-6": 1.235172,
+        "bridge-128-2": 1.258195,
+        "bridge-128-6": 0.987996,
+        "order-128-2": 1.2290115,
+        "order-128-6": 0.656006,
+        "dag-128-2": 0.717825,
+        "dag-128-6": 0.5835455,
+        "dense-256-2": 6.607899,
+        "dense-256-6": 4.4342745,
+        "bridge-256-2": 4.617861,
+        "bridge-256-6": 3.4136985,
+        "order-256-2": 2.998802,
+        "order-256-6": 2.2382605,
+        "dag-256-2": 2.9187855,
+        "dag-256-6": 2.1301325
+      }
+    }
+  },
+  "pressure-http-diagnostic": {
+    "mode": "http",
+    "diagnostics": true,
+    "attempts": 64,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 177172480,
+        "events": {}
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 16
+        },
+        "completed": 0,
+        "hwm_bytes": 173252608,
+        "events": {}
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 8,
+          "ok": 8
+        },
+        "completed": 8,
+        "hwm_bytes": 183869440,
+        "events": {}
+      },
+      "closed-count": {
+        "status": {
+          "ok": 16
+        },
+        "completed": 16,
+        "hwm_bytes": 62275584,
+        "events": {}
+      }
+    },
+    "common": []
+  },
+  "pressure-http-timed": {
+    "mode": "http",
+    "diagnostics": false,
+    "attempts": 128,
+    "arms": {
+      "main": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 175529984
+      },
+      "disabled": {
+        "status": {
+          "memory_limit": 32
+        },
+        "completed": 0,
+        "hwm_bytes": 174817280
+      },
+      "closed-components": {
+        "status": {
+          "memory_limit": 16,
+          "ok": 16
+        },
+        "completed": 8,
+        "hwm_bytes": 190038016
+      },
+      "closed-count": {
+        "status": {
+          "ok": 32
+        },
+        "completed": 16,
+        "hwm_bytes": 61943808
+      }
+    },
+    "common": [],
+    "query_ms_or_status": {
+      "main": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "disabled": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": {
+          "memory_limit": 2
+        },
+        "order-128-6": {
+          "memory_limit": 2
+        },
+        "dag-128-2": {
+          "memory_limit": 2
+        },
+        "dag-128-6": {
+          "memory_limit": 2
+        },
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": {
+          "memory_limit": 2
+        },
+        "order-256-6": {
+          "memory_limit": 2
+        },
+        "dag-256-2": {
+          "memory_limit": 2
+        },
+        "dag-256-6": {
+          "memory_limit": 2
+        }
+      },
+      "closed-components": {
+        "dense-128-2": {
+          "memory_limit": 2
+        },
+        "dense-128-6": {
+          "memory_limit": 2
+        },
+        "bridge-128-2": {
+          "memory_limit": 2
+        },
+        "bridge-128-6": {
+          "memory_limit": 2
+        },
+        "order-128-2": 1.537323,
+        "order-128-6": 1.198791,
+        "dag-128-2": 1.224883,
+        "dag-128-6": 0.9927685,
+        "dense-256-2": {
+          "memory_limit": 2
+        },
+        "dense-256-6": {
+          "memory_limit": 2
+        },
+        "bridge-256-2": {
+          "memory_limit": 2
+        },
+        "bridge-256-6": {
+          "memory_limit": 2
+        },
+        "order-256-2": 3.9122255,
+        "order-256-6": 3.0524225,
+        "dag-256-2": 3.5674475,
+        "dag-256-6": 2.8446075
+      },
+      "closed-count": {
+        "dense-128-2": 3.1228125,
+        "dense-128-6": 2.474873,
+        "bridge-128-2": 2.410296,
+        "bridge-128-6": 1.809554,
+        "order-128-2": 1.307897,
+        "order-128-6": 1.144476,
+        "dag-128-2": 1.333445,
+        "dag-128-6": 0.964422,
+        "dense-256-2": 7.1019515,
+        "dense-256-6": 6.2630575,
+        "bridge-256-2": 6.362888,
+        "bridge-256-6": 4.91231,
+        "order-256-2": 3.8150555,
+        "order-256-6": 2.989818,
+        "dag-256-2": 3.544881,
+        "dag-256-6": 2.7342425
+      }
+    }
+  }
+}

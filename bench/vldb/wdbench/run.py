@@ -207,6 +207,8 @@ def run(args):
         receipt.update(crj=args.crj, dispatch_log=args.dispatch_log)
         if getattr(args, "support", None) or getattr(args, "closed", None):
             receipt.update(crj_support=args.support, crj_closed=args.closed)
+        if getattr(args, "bridge", None):
+            receipt.update(crj_bridge=args.bridge)
     if args.blank_node_check:
         receipt["blank_node_check"] = args.blank_node_check
     if args.cgroup:
@@ -257,8 +259,9 @@ def main(argv=None):
     parser.add_argument("--http", type=Path, help="TripleLight server executable")
     parser.add_argument("--ids", type=Path, help="wdbench-ids executable")
     parser.add_argument("--crj", choices=STRATEGIES, help="opt-in strategy on a CRJ-enabled build")
+    parser.add_argument("--bridge", choices=("scalar","bits"), help="test a path between two anchored guards")
     parser.add_argument("--support", choices=("scalar", "bits"), help="propagate seeds through incident path joins")
-    parser.add_argument("--closed", choices=("domain", "vertices", "components"), help="prune returning prefixes")
+    parser.add_argument("--closed", choices=("domain", "vertices", "components", "count"), help="prune returning prefixes")
     parser.add_argument("--dispatch-log", action="store_true", help="diagnostic pass only, one mode at a time")
     parser.add_argument("--suite", choices=("gate", "full"), default="gate")
     parser.add_argument("--timeout", type=float, default=60, help="per-query deadline in seconds")
@@ -274,8 +277,8 @@ def main(argv=None):
     parser.add_argument("--require-complete", action="store_true", help="also fail on any incomplete or missing reference case")
     parser.add_argument("--fixture-triples", type=int, help="mark a test run on a small graph of this size")
     args = parser.parse_args(argv)
-    if (args.support or args.closed) and args.crj not in ("meeting", "auto"):
-        parser.error("--support and --closed require --crj meeting or --crj auto")
+    if (args.support or args.closed or args.bridge) and args.crj not in ("meeting", "auto"):
+        parser.error("--support, --closed and --bridge require --crj meeting or --crj auto")
     if args.dispatch_log and (not args.crj or (args.http and args.ids)):
         parser.error("--dispatch-log needs --crj and one mode")
     if args.crj == "observe" and not args.dispatch_log:

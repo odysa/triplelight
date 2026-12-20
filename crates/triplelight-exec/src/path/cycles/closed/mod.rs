@@ -21,6 +21,7 @@ enum Policy {
     Domain,
     Vertices,
     Components,
+    Count,
 }
 
 fn policy() -> Option<Policy> {
@@ -29,6 +30,7 @@ fn policy() -> Option<Policy> {
         Ok("domain") => Some(Policy::Domain),
         Ok("vertices") => Some(Policy::Vertices),
         Ok("components") => Some(Policy::Components),
+        Ok("count") => Some(Policy::Count),
         _ => None,
     })
 }
@@ -102,6 +104,39 @@ struct Support<'a> {
 }
 
 impl Support<'_> {
+    /// Every walk in the retained relation admits the return suffix.
+    /// Alternate between two lanes so a round sees only the previous
+    /// length. The first length is the out-degree of each surviving ID.
+    fn walk_count<S: Snapshot + ?Sized>(&self, ctx: &Scope<'_, S>, depth: usize) -> Option<u64> {
+        let mut ways = ctx.list(size_of::<[u64; 2]>() as u64);
+        ways.stage_capacity(self.ids.len())?;
+        for (i, range) in self.starts.windows(2).enumerate() {
+            if i.is_multiple_of(4096) {
+                ctx.check()
+            }
+            ways.values.push([(range[1] - range[0]) as u64, 0]);
+        }
+        for step in 1..depth {
+            let next = step % 2;
+            for (source, range) in self.starts.windows(2).enumerate() {
+                let mut n = 0u64;
+                for i in range[0]..range[1] {
+                    if i.is_multiple_of(4096) {
+                        ctx.check()
+                    }
+                    n = n.checked_add(ways[self.ends[i]][1 - next])?;
+                }
+                ways.values[source][next] = n;
+            }
+        }
+        ways.iter().enumerate().try_fold(0u64, |n, (i, lanes)| {
+            if i.is_multiple_of(4096) {
+                ctx.check()
+            }
+            n.checked_add(lanes[(depth - 1) % 2])
+        })
+    }
+
     fn paths(
         &self,
         depth: usize,
@@ -177,6 +212,32 @@ impl Support<'_> {
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Global COUNT(*) only. The caller checks grouping, multiplicity
+    /// modifiers and the single unbound input before requesting a count.
+    pub(crate) fn try_count_closed(&self, inner: &GraphPattern) -> Option<u64> {
+        if policy()? != Policy::Count {
+            return None;
+        }
+        let GraphPattern::Join { left, right } = inner else {
+            return None;
+        };
+        let GraphPattern::Bgp { patterns } = left.as_ref() else {
+            return None;
+        };
+        if !crate::triple_term_free(patterns) {
+            return None;
+        }
+        let chain = self.closed_chain(patterns, right)?;
+        on_data!(self, |graph| {
+            let scope = Scope {
+                graph,
+                budget: self.budget,
+                interrupt: self.interrupt,
+            };
+            chain.aggregate(&scope, self.row_bytes())
+        })
+    }
+
     pub(in crate::path) fn closed_prefix(
         &self,
         patterns: &[TriplePattern],
@@ -187,7 +248,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let chain = self.closed_chain(patterns, right)?;
         let batch = match policy {
             Policy::Domain | Policy::Vertices => Some(self.crj_pairs(chain.path)?),
-            Policy::Components => None,
+            Policy::Components | Policy::Count => None,
         };
         on_data!(self, |graph| {
             let scope = Scope {
@@ -288,6 +349,28 @@ impl<'a, S: Snapshot + ?Sized> Scope<'a, S> {
 }
 
 impl Chain<'_> {
+    fn aggregate<S: Snapshot + ?Sized>(&self, ctx: &Scope<'_, S>, row_bytes: u64) -> Option<u64> {
+        let mut trace = Diagnostics::begin();
+        let result = (|| {
+            let _input = ctx
+                .budget
+                .map(|b| b.try_charge(row_bytes))
+                .transpose()
+                .ok()?;
+            let graph = Support::build(ctx, self.predicate, Policy::Components, trace.as_mut())?;
+            graph.walk_count(ctx, self.links)
+        })();
+        if let Some(mut t) = trace {
+            t.note("links", self.links);
+            t.note("prefixes", 0);
+            t.note("fallback", result.is_none());
+            t.note("multiplicity", result.unwrap_or(0));
+            t.finish("closed-count", usize::from(result.is_some()));
+        }
+        ctx.check();
+        result
+    }
+
     fn produce<S: Snapshot + ?Sized>(
         &self,
         ctx: &Scope<'_, S>,
@@ -344,7 +427,7 @@ impl Chain<'_> {
             let strategy = match policy {
                 Policy::Domain => "closed-domain",
                 Policy::Vertices => "closed-vertices",
-                Policy::Components => "closed-components",
+                Policy::Components | Policy::Count => "closed-components",
             };
             t.finish(strategy, result.as_ref().map_or(0, Vec::len));
         }
@@ -384,7 +467,7 @@ impl<'a> Support<'a> {
         forward.seeks = 0;
         let mut labels = ctx.list(size_of::<usize>() as u64);
         if policy != Policy::Domain {
-            if policy == Policy::Components {
+            if matches!(policy, Policy::Components | Policy::Count) {
                 labels.stage_capacity(ids.len())?
             }
             cycles::retain(
@@ -393,7 +476,7 @@ impl<'a> Support<'a> {
                 &mut forward,
                 ctx.budget,
                 |label| {
-                    if policy == Policy::Components {
+                    if matches!(policy, Policy::Components | Policy::Count) {
                         labels.values.push(label)
                     }
                 },

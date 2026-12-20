@@ -1,0 +1,97 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "2ed6857b0b11eab47ca47fa46745c3d3b9eb0914fc9d60c0487b62bf6ebdee5d",
+      "release": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495"
+    },
+    "ids": {
+      "main": "ac90a35ee1968a0a092c3714ca7e2bc8088951b2ea8350a27a9613d1cad1bc5d",
+      "release": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d"
+    }
+  },
+  "fixtures": {
+    "bridges": {
+      "split": "bridges",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "bridge-scalar",
+        "bridge-bits",
+        "integrated",
+        "extended"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        8,
+        64,
+        129
+      ]
+    },
+    "counts": {
+      "split": "closed-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "closed-domain",
+        "closed-vertices",
+        "closed-components",
+        "closed-count"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        3,
+        5
+      ],
+      "links": [
+        1,
+        2,
+        3
+      ],
+      "families": [
+        "ring",
+        "loops",
+        "hub",
+        "dense",
+        "bridge",
+        "order",
+        "dag"
+      ]
+    },
+    "pressure": {
+      "split": "closed-counts",
+      "arms": [
+        "main",
+        "disabled",
+        "closed-components",
+        "closed-count"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ],
+      "sizes": [
+        128,
+        256
+      ],
+      "links": [
+        2,
+        6
+      ],
+      "families": [
+        "dense",
+        "bridge",
+        "order",
+        "dag"
+      ]
+    }
+  }
+}

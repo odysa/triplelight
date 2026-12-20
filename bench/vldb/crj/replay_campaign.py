@@ -15,7 +15,7 @@ from trials import checksum, require
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
 import generate
-from workloads import closed_walks, products, returns, supports
+from workloads import bridges, closed_counts, closed_walks, products, returns, supports
 
 
 def unpack(root, destination):
@@ -35,7 +35,11 @@ def unpack(root, destination):
 
 
 def fixture(folder, spec):
-    if spec["split"] == "closed":
+    if spec["split"] == "closed-counts":
+        closed_counts.generate(folder, spec["sizes"], spec["links"], spec["families"])
+    elif spec["split"] == "bridges":
+        bridges.generate(folder, spec["sizes"])
+    elif spec["split"] == "closed":
         closed_walks.generate(folder, spec["sizes"])
     elif spec["split"] == "supports":
         supports.generate(folder, spec["sizes"])
@@ -61,6 +65,10 @@ def check_fixture(run, rows, reference, digest):
             "wrong request or case order")
     for samples in rows.values():
         for sample in samples:
+            for result in sample.get("closed_stats", []):
+                case = cases[sample["id"]]
+                if not result["fallback"] and "multiplicity" in result:
+                    require(result["multiplicity"] == case["expected_count"], "wrong closed-walk count")
             for result in sample.get("factor_stats", []):
                 case = cases[sample["id"]]
                 require(result["count"] == case["expected_count"], "wrong factor count")
@@ -89,7 +97,7 @@ def check_logs(root, rows):
     for samples in rows.values():
         for r in samples:
             seen["events", r["worker"]].extend(r["batches"])
-            for name in ("factor", "support", "closed"):
+            for name in ("factor", "support", "closed", "bridge"):
                 if name + "_stats" in r:
                     seen[name, r["worker"]].extend(r[name + "_stats"])
     for (name, i), records in seen.items():
