@@ -37,6 +37,7 @@ struct Shard {
     hints: Vec<u32>,
     prefix: u64,
     next: u64,
+    lookback: u64,
     sorted_bytes: u64,
 }
 
@@ -53,6 +54,7 @@ impl Shard {
             hints,
             prefix: (shard as u64) << 56,
             next: 0,
+            lookback: 0,
             sorted_bytes: 0,
         })
     }
@@ -66,6 +68,9 @@ impl Shard {
         if let Some(&hint) = self.hints.get(slot)
             && let Some(local) = b.pending_local(hint, text)
         {
+            // Only pending records can hit, so even on enormous inputs this
+            // distance never exceeds the number of entries in one sort run.
+            self.lookback = self.lookback.max(self.next - local);
             return Ok(local);
         }
         #[cfg(feature = "rdf-12")]
@@ -87,16 +92,18 @@ impl Shard {
     fn finish(self, rows: std::path::PathBuf, triples: u64) -> DedupShard {
         if std::env::var_os("TRIPLELIGHT_DEDUP_TRACE").is_some() {
             eprintln!(
-                "[dedup shard {}] triples={triples} local_ids={} slots={} record_bytes_to_sort={}",
+                "[dedup shard {}] triples={triples} local_ids={} slots={} lookback={} record_bytes_to_sort={}",
                 self.prefix >> 56,
                 self.next,
                 self.hints.len(),
+                self.lookback,
                 self.sorted_bytes
             );
         }
         DedupShard {
             rows,
             locals: self.next,
+            lookback: self.lookback,
             triples,
         }
     }
@@ -145,6 +152,19 @@ pub(super) fn parse(
 mod tests {
     use super::*;
     use crate::external_build::{FREE_POS, FREE_ROW};
+
+    #[test]
+    fn lookback_covers_only_the_longest_reuse() {
+        let mut b = Builder::new(&std::env::temp_dir()).unwrap();
+        let mut shard = Shard::new(1, 4096, 4096).unwrap();
+        for (text, id) in [("A", 0), ("B", 1), ("C", 2), ("A", 0), ("C", 2)] {
+            assert_eq!(shard.intern(&mut b, text).unwrap(), id);
+        }
+        assert_eq!(shard.lookback, 3);
+        b.terms.finish().unwrap();
+        assert_eq!(shard.intern(&mut b, "A").unwrap(), 3);
+        assert_eq!(shard.lookback, 3);
+    }
 
     #[test]
     fn collisions_and_stale_hints_never_alias_terms() {

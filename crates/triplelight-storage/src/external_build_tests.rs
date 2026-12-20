@@ -121,6 +121,7 @@ fn sharded_nt_rejects_invalid_and_empty_works() {
     let invalid = root.join("invalid");
     assert!(from_nt_parallel(&invalid, Some(&file), 8).is_err());
     assert!(!invalid.join("MANIFEST").exists());
+    assert_eq!(fs::read_dir(&invalid).unwrap().count(), 0, "a failed parse left worker scratch");
     fs::write(&file, "").unwrap();
     let empty = root.join("empty"); from_nt_parallel(&empty, Some(&file), 8).unwrap();
     let snap = DiskSnapshot::open(&empty).unwrap(); snap.verify().unwrap(); drop(snap);
@@ -199,6 +200,17 @@ fn failure_after_each_early_deletion_publishes_no_manifest() {
         assert!(result.is_err(), "phase {phase} should fail");
         assert!(!out.join("MANIFEST").exists(), "phase {phase} must not publish a manifest");
         assert!(DiskSnapshot::open(&out).is_err(), "phase {phase} must not open as a snapshot");
+        let out = dir.join("parallel");
+        fail_at_on_this_thread(phase);
+        let result = from_nt_parallel_with(&out, Some(&input), 4, Dedup::Map(4096));
+        fail_at_on_this_thread(0);
+        assert!(result.is_err());
+        assert!(!out.join("MANIFEST").exists());
+        for entry in fs::read_dir(&out).unwrap() {
+            let name = entry.unwrap().file_name();
+            let name = name.to_string_lossy();
+            assert!(!name.starts_with(".rows-") && !name.starts_with(".rdf-"), "left behind {name}");
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 }

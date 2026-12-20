@@ -121,7 +121,13 @@ pub(super) struct Builder {
 }
 /// One shard of a deduplicating parse: its rows file (three big-endian local IDs per triple), the number of local IDs it
 /// handed out (dense from 0) and its number of triples.
-struct DedupShard { rows: std::path::PathBuf, locals: u64, triples: u64 }
+struct DedupShard {
+    rows: std::path::PathBuf,
+    locals: u64,
+    triples: u64,
+    /// Maximum number of most recently assigned local IDs needed to replay any reuse in this shard.
+    lookback: u64,
+}
 struct ParsedShard { terms: ExternalSort, triples: u64, rows: Option<DedupShard> }
 impl Builder {
     fn new(dir: &Path) -> io::Result<Self> { Self::with_budget(dir, MEMORY) }
@@ -151,15 +157,16 @@ impl Builder {
         self.terms.finish_shard(workers)?;
         Ok(ParsedShard { terms: self.terms, triples: self.triples, rows })
     }
+    /// The final sorter owns row scratch across worker failures and dictionary errors.
+    fn row_scratch(&self) -> &Path { self.terms.scratch_dir() }
     /// Fold each finished worker's runs and row metadata into one dictionary merge.
-    fn combine(dir: &Path, results: Vec<io::Result<ParsedShard>>, dedup: bool, workers: usize) -> io::Result<Self> {
-        let mut builder = Self::new(dir)?;
-        builder.dedup_rows = dedup.then(|| Vec::with_capacity(results.len()));
+    fn combine(&mut self, results: Vec<io::Result<ParsedShard>>, dedup: bool, workers: usize) -> io::Result<()> {
+        self.dedup_rows = dedup.then(|| Vec::with_capacity(results.len()));
         for result in results {
             let ParsedShard { terms, triples, rows } = result?;
-            builder.terms.import_shard(terms)?;
-            builder.triples = builder.triples.checked_add(triples).ok_or_else(|| bad("too many triples"))?;
-            match (&mut builder.dedup_rows, rows) {
+            self.terms.import_shard(terms)?;
+            self.triples = self.triples.checked_add(triples).ok_or_else(|| bad("too many triples"))?;
+            match (&mut self.dedup_rows, rows) {
                 (Some(all), Some(rows)) => all.push(rows),
                 (None, None) => {}
                 _ => return Err(bad("inconsistent parse shards")),
@@ -167,8 +174,8 @@ impl Builder {
         }
         // Fixed-width index keys are tiny compared to maximum-length RDF terms.
         // Split the same global budget across the requested index workers.
-        builder.index_workers = workers.min(builder.orders.count_ones() as usize).max(1);
-        Ok(builder)
+        self.index_workers = workers.min(self.orders.count_ones() as usize).max(1);
+        Ok(())
     }
     fn with_budget(dir: &Path, bytes: usize) -> io::Result<Self> {
         Ok(Self {
@@ -251,7 +258,8 @@ impl Builder {
         let direct_budget = MEMORY.min(budget_mb().saturating_mul(1_048_576));
         let mut direct = self.dedup_rows.as_deref().and_then(|shards| DirectMap::new(shards, direct_budget));
         // FixedSort allocates its first run only when the direct table does not fit.
-        let mut mapping = FixedSort::<17>::new(dir, MEMORY)?;
+        let mapping_budget = if self.dedup_rows.is_some() { direct_budget } else { MEMORY };
+        let mut mapping = FixedSort::<17>::new(dir, mapping_budget)?;
         mapping.sort_parallel();
         let mut dict = BufWriter::with_capacity(
             256 * 1024,
@@ -533,6 +541,9 @@ pub(super) enum Dedup {
 // A hint is four bytes. Even the shortest term needs its text, a ten-byte
 // assignment and a sixteen-byte sort entry, roughly 32 bytes in total.
 const DEDUP_MAP_MAX: usize = MEMORY / 8;
+// Typical canonical records plus sort entries take about 64 bytes. In auto
+// mode stop growing at one slot per such record in a full 128 MiB run.
+const AUTO_HINTS: usize = (MEMORY / 64) * size_of::<u32>();
 // Two maximum-length merge records, including buffers and the heap entries.
 const MIN_SORT: usize = 2 * (TERM_SORT_RECORD_MAX + 8192 + 128);
 
@@ -544,7 +555,7 @@ fn parse_budget(share: usize, mode: Dedup) -> (usize, Option<usize>) {
             // Guarantee space for a two-way merge before reserving hints. The
             // sorter can reclaim any excess beyond the largest useful table.
             let sort = share.saturating_sub(DEDUP_MAP_MAX).clamp(MIN_SORT, MEMORY).min(share);
-            let hints = (share - sort).min(sort / 8);
+            let hints = (share - sort).min(sort / 8).min(AUTO_HINTS);
             (sort, (hints >= size_of::<u32>()).then_some(hints))
         }
     }
@@ -565,6 +576,8 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
     }
     boundaries.push(size);
     fs::create_dir(dir)?;
+    let mut combined = Builder::new(dir)?;
+    let row_scratch = combined.row_scratch();
     let results = std::thread::scope(|scope| {
         let mut handles = Vec::new();
         for (shard, limits) in boundaries.windows(2).enumerate() {
@@ -574,7 +587,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
                 let mut file = File::open(path)?; file.seek(SeekFrom::Start(start))?;
                 let input = BufReader::with_capacity(256 * 1024, file.take(end - start));
                 if let Some(map_bytes) = dedup {
-                    let shard_rows = intern::parse(dir, shard, &mut b, input, map_bytes, end - start)?;
+                    let shard_rows = intern::parse(row_scratch, shard, &mut b, input, map_bytes, end - start)?;
                     return b.finish_shard(shards, Some(shard_rows));
                 }
                 for t in triplelight_core::ntriples::read_ntriples(input) {
@@ -587,7 +600,7 @@ pub(super) fn from_nt_parallel_with(dir: &Path, path: Option<&Path>, workers: us
         }
         handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("N-Triples worker panicked")))).collect::<Vec<_>>()
     });
-    let combined = Builder::combine(dir, results, dedup.is_some(), workers)?;
+    combined.combine(results, dedup.is_some(), workers)?;
     combined.finish(dir)
 }
 
@@ -648,50 +661,92 @@ impl DirectMap {
         Ok(())
     }
 }
+/// Read a shard in original row order, translating each field before the next.
+fn remap_rows(
+    sh: &DedupShard,
+    out: &mut impl Write,
+    layout: permutation::TripleLayout,
+    mut translate: impl FnMut(u64) -> io::Result<u64>,
+) -> io::Result<()> {
+    let mut input = BufReader::with_capacity(1 << 20, File::open(&sh.rows)?);
+    let mut row = [[0u8; 8]; 3];
+    for _ in 0..sh.triples {
+        input.read_exact(row.as_flattened_mut())?;
+        let mut ids = [0; 3];
+        for (field, id) in row.into_iter().zip(&mut ids) {
+            *id = translate(u64::from_be_bytes(field))?;
+        }
+        layout.write(out, ids)?;
+    }
+    drop(input);
+    fs::remove_file(&sh.rows)
+}
+
+/// The parse assigns dense IDs at first use. Consume their sorted translations
+/// in that same order, retaining only the longest observed backwards reference.
+/// The window is bounded by one pending sort run even if the shard has billions of IDs.
+fn remap_sorted(
+    shard: usize,
+    sh: &DedupShard,
+    assignments: &mut FixedStream<17>,
+    out: &mut impl Write,
+    layout: permutation::TripleLayout,
+) -> io::Result<()> {
+    if sh.lookback > sh.locals { return Err(bad("invalid dedup lookback")) }
+    let window = usize::try_from(sh.lookback).map_err(|_| bad("dedup lookback overflow"))?;
+    let mut recent = std::collections::VecDeque::new();
+    recent.try_reserve_exact(window).map_err(io::Error::other)?;
+    let mut next = 0u64;
+    remap_rows(sh, out, layout, |local| {
+        if local < next {
+            let distance = usize::try_from(next - local).map_err(|_| bad("dedup local ID overflow"))?;
+            let index = recent.len().checked_sub(distance).ok_or_else(|| bad("dedup row outside translation window"))?;
+            return Ok(recent[index]);
+        }
+        if local != next || local >= sh.locals { return Err(bad("dedup row references an unknown local ID")) }
+        let record = assignments.next().ok_or_else(|| bad("missing term assignment"))??;
+        let id = u64::from_be_bytes(record[..8].try_into().unwrap());
+        if id != (((shard as u64) << 56) | local) || record[8] != 0 {
+            return Err(bad("unordered term assignment"));
+        }
+        let term = u64::from_be_bytes(record[9..].try_into().unwrap());
+        if term == 0 { return Err(bad("missing term assignment")) }
+        if window != 0 {
+            if recent.len() == window { recent.pop_front(); }
+            recent.push_back(term);
+        }
+        next += 1;
+        Ok(term)
+    })?;
+    if next != sh.locals { return Err(bad("dedup assignments do not cover every local ID")) }
+    Ok(())
+}
+
 /// Write `.triples.raw` one shard at a time. Use the direct translations if they fit,
-/// otherwise reconstruct each shard's table from the external mapping sort.
+/// otherwise consume the external mapping sort as a bounded stream.
 fn remap_dedup(assignments: &mut FixedStream<17>, direct: Option<DirectMap>, shards: &[DedupShard], out: &mut impl Write, triples: u64, layout: permutation::TripleLayout) -> io::Result<()> {
-    const LOCAL: u64 = (1 << 56) - 1;
     let mut total = 0u64;
-    let mut finish_shard = |s: usize, table: &[u64]| -> io::Result<u64> {
-        let sh = &shards[s];
-        if table.len() as u64 != sh.locals { return Err(bad("dedup assignments do not cover every local ID")); }
-        let mut input = BufReader::with_capacity(1 << 20, File::open(&sh.rows)?);
-        let mut row = [[0u8; 8]; 3];
-        for _ in 0..sh.triples {
-            input.read_exact(row.as_flattened_mut())?;
-            let mut ids = [0; 3];
-            for (field, id) in row.into_iter().zip(&mut ids) {
-                let local = usize::try_from(u64::from_be_bytes(field)).map_err(|_| bad("dedup local ID overflow"))?;
-                *id = *table.get(local).ok_or_else(|| bad("dedup row references an unknown local ID"))?;
+    for (shard, sh) in shards.iter().enumerate() {
+        if let Some(DirectMap(tables)) = &direct {
+            let ids = tables.get(shard).ok_or_else(|| bad("missing dedup shard"))?;
+            if ids.len() as u64 != sh.locals || ids.contains(&0) { return Err(bad("dedup assignments do not cover every local ID")) }
+            remap_rows(sh, out, layout, |local| {
+                let local = usize::try_from(local).map_err(|_| bad("dedup local ID overflow"))?;
+                ids.get(local).copied().ok_or_else(|| bad("dedup row references an unknown local ID"))
+            })?;
+        } else {
+            remap_sorted(shard, sh, assignments, out, layout)?;
+        }
+        total += sh.triples;
+    }
+    if direct.is_none() {
+        // Only row-less RDF 1.2 parts may follow the assigned local IDs.
+        for extra in assignments {
+            let r = extra?;
+            if !(cfg!(feature = "rdf-12") && r[..8] == FREE_ROW.to_be_bytes() && r[8] == FREE_POS) {
+                return Err(bad("extra term assignment"));
             }
-            layout.write(out, ids)?;
         }
-        fs::remove_file(&sh.rows)?;
-        Ok(sh.triples)
-    };
-    if let Some(direct) = direct {
-        for (shard, ids) in direct.0.into_iter().enumerate() {
-            if ids.contains(&0) { return Err(bad("dedup assignments do not cover every local ID")) }
-            total += finish_shard(shard, &ids)?;
-        }
-    } else {
-        let mut table = Vec::new();
-        let mut done = 0usize;
-        // The mapping is a `FixedSort<17>` stream since #90: raw 17-byte records, no length prefix.
-        for r in assignments {
-            let r = r?;
-            let id = u64::from_be_bytes(r[..8].try_into().unwrap());
-            // Row-less RDF 1.2 part records (`push_parts`) sort after every row; they map to no row.
-            if cfg!(feature = "rdf-12") && id == FREE_ROW && r[8] == FREE_POS { continue }
-            if r[8] != 0 { return Err(bad("invalid term assignment")); }
-            let (shard, local) = ((id >> 56) as usize, id & LOCAL);
-            if shard >= shards.len() || shard < done { return Err(bad("unordered term assignment")); }
-            while done < shard { total += finish_shard(done, &table)?; table.clear(); done += 1; }
-            if local != table.len() as u64 { return Err(bad("unordered term assignment")); }
-            table.push(u64::from_be_bytes(r[9..17].try_into().unwrap()));
-        }
-        while done < shards.len() { total += finish_shard(done, &table)?; table.clear(); done += 1; }
     }
     if total != triples { return Err(bad("dedup triple count mismatch")); }
     Ok(())
@@ -784,6 +839,7 @@ mod tests {
         assert_eq!(parse_budget(MIN_SORT + 4, Dedup::Auto), (MIN_SORT, Some(4)));
         assert_eq!(parse_budget(MEMORY, Dedup::Off), (MEMORY, None));
         assert_eq!(parse_budget(MEMORY, Dedup::Map(1)), (MEMORY, Some(1)));
+        assert_eq!(parse_budget(usize::MAX, Dedup::Auto), (MEMORY, Some(AUTO_HINTS)));
         for share in [MEMORY / 3, MEMORY / 2, MEMORY, usize::MAX] {
             let (run, hints) = parse_budget(share, Dedup::Auto);
             let hints = hints.unwrap();
@@ -802,8 +858,8 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rdf-direct-{}", std::process::id()));
         fs::create_dir(&root).unwrap();
         let shards = [
-            DedupShard { rows: root.join("empty"), locals: 0, triples: 0 },
-            DedupShard { rows: root.join("rows"), locals: 2, triples: 1 },
+            DedupShard { rows: root.join("empty"), locals: 0, triples: 0, lookback: 0 },
+            DedupShard { rows: root.join("rows"), locals: 2, triples: 1, lookback: 2 },
         ];
         let layout = permutation::TripleLayout::for_terms(2);
         let mut direct = DirectMap::new(&shards, 16).unwrap();
@@ -818,10 +874,17 @@ mod tests {
             assert!(direct.assign(&record[..9], term).is_err());
             sorted.push(record).unwrap();
         }
+        #[cfg(feature = "rdf-12")]
+        {
+            let mut free = [0; 17];
+            free[..8].copy_from_slice(&FREE_ROW.to_be_bytes());
+            free[8] = FREE_POS;
+            sorted.push(free).unwrap();
+        }
         let mut sorted = sorted.finish_stream().unwrap();
         let mut build = |direct| {
             fs::write(&shards[0].rows, []).unwrap();
-            fs::write(&shards[1].rows, [1u64, 0, 1].map(u64::to_be_bytes).as_flattened()).unwrap();
+            fs::write(&shards[1].rows, [0u64, 1, 0].map(u64::to_be_bytes).as_flattened()).unwrap();
             let mut raw = Vec::new();
             remap_dedup(&mut sorted, direct, &shards, &mut raw, 1, layout).map(|_| raw)
         };
@@ -829,6 +892,68 @@ mod tests {
         assert_eq!(build(Some(direct)).unwrap(), build(None).unwrap());
         fs::remove_dir_all(root).unwrap();
     }
+    #[test]
+    fn three_translation_slots_replay_multiple_spilled_assignment_runs() {
+        let root = std::env::temp_dir().join(format!("rdf-rolling-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let triples = 15_000;
+        let locals = 2 * triples + 1;
+        let sh = DedupShard { rows: root.join("rows"), locals, triples, lookback: 3 };
+        let layout = permutation::TripleLayout::for_terms(locals);
+        let global = |local| (1u64 << 60) | (locals - local - 1);
+        let mut sorted = FixedSort::<17>::new(&root, 192 << 10).unwrap();
+        for local in (0..locals).rev() {
+            let mut record = [0; 17];
+            record[..8].copy_from_slice(&local.to_be_bytes());
+            record[9..].copy_from_slice(&global(local).to_be_bytes());
+            sorted.push(record).unwrap();
+        }
+        let mut rows = Vec::new();
+        let mut expected = Vec::new();
+        for i in 0..triples {
+            // A new ID first, then the oldest retained ID, then another new ID.
+            let ids = if i == 0 { [0, 1, 2] } else { [2*i + 1, 2*i - 1, 2*i + 2] };
+            rows.extend_from_slice(ids.map(u64::to_be_bytes).as_flattened());
+            layout.write(&mut expected, ids.map(global)).unwrap();
+        }
+        fs::write(&sh.rows, rows).unwrap();
+        let mut actual = Vec::new();
+        remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut actual, triples, layout).unwrap();
+        assert_eq!(actual, expected);
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn a_zero_translation_window_accepts_only_first_uses() {
+        let root = std::env::temp_dir().join(format!("rdf-first-use-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let replay = |row: [u64; 3], records: &[u64], lookback| {
+            let sh = DedupShard { rows: root.join("rows"), locals: 3, triples: 1, lookback };
+            fs::write(&sh.rows, row.map(u64::to_be_bytes).as_flattened()).unwrap();
+            let mut sorted = FixedSort::<17>::new(&root, 192 << 10).unwrap();
+            for &id in records {
+                let mut record = [0; 17];
+                record[..8].copy_from_slice(&id.to_be_bytes());
+                record[9..].copy_from_slice(&((1 << 60) | id).to_be_bytes());
+                sorted.push(record).unwrap();
+            }
+            let layout = permutation::TripleLayout::for_terms(3);
+            remap_dedup(&mut sorted.finish_stream().unwrap(), None, &[sh], &mut Vec::new(), 1, layout)
+        };
+        let row = [0, 1, 2];
+        replay(row, &row, 0).unwrap();
+        for invalid in [[0, 1, 0], [0, 2, 1], [0, 1, u64::MAX]] {
+            assert!(replay(invalid, &row, 0).is_err());
+        }
+        assert!(replay([0, 1, 0], &row, 1).is_err());
+        assert!(replay(row, &row, u64::MAX).is_err());
+        assert!(replay(row, &[0, 1], 0).is_err());
+        assert!(replay(row, &[0, 0, 2], 0).is_err());
+        assert!(replay(row, &[0, 1, 2, 3], 0).is_err());
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn recognized_tag_does_not_admit_malformed_term_text() {
         let root = std::env::temp_dir().join(format!("rdf-invalid-term-{}", std::process::id()));
