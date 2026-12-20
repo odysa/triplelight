@@ -24,6 +24,7 @@ enum Policy {
     Adaptive,
     Filter,
     Masked(Reuse),
+    Staged { share: bool },
     Count(rectangle::Strategy),
 }
 
@@ -31,6 +32,8 @@ fn policy() -> Option<Policy> {
     static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
     *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
         Ok("1") => Some(Policy::Filter),
+        Ok("fan-bag") => Some(Policy::Staged { share: false }),
+        Ok("fan-prefix") => Some(Policy::Staged { share: true }),
         Ok("fan-single") => Some(Policy::Masked(Reuse::Singleton)),
         Ok("fan-exact") => Some(Policy::Masked(Reuse::Exact)),
         Ok("fan-restrict") => Some(Policy::Masked(Reuse::Restrict)),
@@ -254,6 +257,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     as usize;
                 let _held = self.reserve(limit as u64 * 8);
                 let mut group = Vec::with_capacity(limit);
+                if let Some(Policy::Staged { share }) = policy() {
+                    let mut pending = batch.crj.factor_fan(x == s, share);
+                    on_data!(self, |g| fan(g, p, &mut group, |center, members| {
+                        pending.append(center, members)
+                    }, || self.check()))?;
+                    batch.count = pending.finish(&mut group, |center, first, second| {
+                        row[c] = center;
+                        row[x] = first;
+                        row[y] = second;
+                        emit(&row);
+                    })?;
+                    return Some(out.values);
+                }
                 let mut masks = match policy() {
                     Some(Policy::Masked(reuse)) => Masks::new(reuse, self.budget),
                     _ => None,
@@ -316,7 +332,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let policy = policy()?;
-        if matches!(policy, Policy::Filter | Policy::Masked(_)) { return None; }
+        if matches!(policy, Policy::Filter | Policy::Masked(_) | Policy::Staged { .. }) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
         };
@@ -351,7 +367,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (n, m) = (self.count(p, &k), self.count(q, &h));
         let slots = rectangle::strip_slots();
         let (strategy, slots) = match policy {
-            Policy::Filter | Policy::Masked(_) => return None,
+            Policy::Filter | Policy::Masked(_) | Policy::Staged { .. } => return None,
             Policy::Count(strategy) => (strategy, slots),
             Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
         };

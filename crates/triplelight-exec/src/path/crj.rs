@@ -1,6 +1,7 @@
 //! Experimental Competitive Reachability Joins. Each distinct demand
 //! receives one boolean verdict. Retention is committed only after the
 //! whole batch is decided. Failure drops the complete speculation.
+mod fan;
 mod index;
 mod labels;
 mod protocol;
@@ -313,6 +314,13 @@ impl<'g> Crj<'g> {
         Some(())
     }
 
+    fn schedule(&mut self) -> Option<()> {
+        let started = self.meter.begin();
+        let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
+        self.meter.end(started);
+        result
+    }
+
     fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
         let n = rows.len().div_ceil(64);
         let mut accept = Vec::new();
@@ -322,10 +330,7 @@ impl<'g> Crj<'g> {
             let started = self.meter.begin();
             self.group(rows, (a,b))?;
             self.meter.grouped(started);
-            let started = self.meter.begin();
-            let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
-            self.meter.end(started);
-            result?;
+            self.schedule()?;
             let started = self.meter.begin();
             for (i, row) in rows.iter().enumerate() {
                 if i.is_multiple_of(4096) { self.check() }
