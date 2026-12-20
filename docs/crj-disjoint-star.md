@@ -29,7 +29,7 @@ flowchart LR
 
 ## Scope
 
-The [preflight](../crates/triplelight-exec/src/bgp/disjoint.rs) runs
+The [preflight](../crates/triplelight-exec/src/bgp/product.rs) runs
 at the [flat BGP boundary](../crates/triplelight-exec/src/bgp/flat.rs).
 An already chosen wide table takes precedence. The input must be one
 empty binding with no pushed filter, fused membership test or selected
@@ -99,8 +99,8 @@ for the output.
 python3 -B bench/vldb/crj/reference/disjoint.py --tool "$HDT_TOOL" \
   --index "$INDEX" --source "$SOURCE" --heap-mb 1024 "$HDT" disjoint-171.json
 python3 -B -m unittest discover -s bench/vldb/crj/reference -p test_disjoint.py
-cargo test --locked -p triplelight-exec --lib bgp::disjoint
-cargo test --locked --test crj_disjoint
+cargo test --locked -p triplelight-exec --lib bgp::product
+cargo test --locked --test graphs disjoint_star::
 ```
 
 The unit tests cover all ordered pairs of supports over three keys,

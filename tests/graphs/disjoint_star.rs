@@ -84,7 +84,7 @@ fn disjoint_star_gate() {
         for setting in [None, Some("0"), Some("true"), Some("1")] {
             let mut command = Command::new(std::env::current_exe().unwrap());
             command
-                .args(["--exact", "disjoint_star_gate"])
+                .args(["--exact", "disjoint_star::disjoint_star_gate"])
                 .env("TL_DISJOINT_CHILD", "1")
                 .env_remove("TL_CRJ_DISJOINT");
             if let Some(value) = setting {
