@@ -26,7 +26,21 @@ impl Price {
 pub(super) enum Opening { Forward, Reverse, Reuse, Degree, Direct }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Assistance { Paired, Meeting, Half, Quarter }
+
+impl Assistance {
+    pub(super) fn interval(self) -> u8 {
+        match self {
+            Self::Paired | Self::Meeting => 1,
+            Self::Half => 2,
+            Self::Quarter => 4,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Mode {
+    Assist(Assistance),
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -69,6 +83,10 @@ impl Mode {
             "arena-seal-meeting" => Self::Arena { meeting: true, seal: true },
             "closure-paired" => Self::Residual { meeting: false, relay: false },
             "closure-meeting" => Self::Residual { meeting: true, relay: false },
+            "assist-paired" => Self::Assist(Assistance::Paired),
+            "assist-meeting" => Self::Assist(Assistance::Meeting),
+            "assist-half" => Self::Assist(Assistance::Half),
+            "assist-quarter" => Self::Assist(Assistance::Quarter),
             "relay-paired" => Self::Residual { meeting: false, relay: true },
             "relay-meeting" => Self::Residual { meeting: true, relay: true },
             "seal-paired" => Self::Seal { meeting: false },
@@ -84,6 +102,10 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::Assist(Assistance::Paired) => "assist-paired",
+            Self::Assist(Assistance::Meeting) => "assist-meeting",
+            Self::Assist(Assistance::Half) => "assist-half",
+            Self::Assist(Assistance::Quarter) => "assist-quarter",
             Self::Forward => "forward",
             Self::Reverse => "reverse",
             Self::Heuristic => "heuristic",

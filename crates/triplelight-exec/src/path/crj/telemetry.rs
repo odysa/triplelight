@@ -110,6 +110,8 @@ pub(super) struct Meter {
     repaid: u64,
     sealed: u64,
     relayed: u64,
+    exposed: u64,
+    assisted: u64,
     dual: u128,
     alpha_max: u32,
     funded: u64,
@@ -269,6 +271,14 @@ impl Meter {
 
     pub(super) fn repay(&mut self) { self.repaid += 1 }
 
+    pub(super) fn assistance(&mut self, advance: bool) {
+        self.exposed += 1;
+        self.assisted += u64::from(advance);
+        // Tiny v1 infers the event root from the demand. Never log an
+        // auxiliary advancement as a principal traversal.
+        if advance { self.trace = None }
+    }
+
     pub(super) fn round(&mut self, space: &Space<'_>) {
         if self.rounds.is_multiple_of(256) { space.check() }
         self.rounds += 1;
@@ -327,6 +337,10 @@ impl Meter {
                 let skipped = if fallback { 0 } else { c.strips - c.completed };
                 write!(&mut product, ",\"strip_retire\":{},\"retired_rows\":{},\"future_answers\":{},\"skipped_strips\":{}",
                     c.retire, c.retired, c.future, skipped).unwrap();
+            }
+            if let Mode::Assist(_) = mode {
+                use std::fmt::Write;
+                write!(&mut product, ",\"exposures\":{},\"assisted\":{},\"relayed\":{}", self.exposed, self.assisted, self.relayed).unwrap();
             }
             if let Mode::Residual { .. } = mode {
                 use std::fmt::Write;

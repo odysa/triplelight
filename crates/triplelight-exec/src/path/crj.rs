@@ -373,6 +373,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 mod tests {
     use crate::bgp::sorted_probe_tests::Triples;
     use crate::model::Perm;
+    use super::protocol::Assistance;
     use crate::storage::{Dictionary, StorageError};
     use triplelight_rdf::{Term, TermRef};
     use super::*;
@@ -409,6 +410,8 @@ mod tests {
                     let mut purchased = [[(0,0,0); 12]; 2];
                     let mut reference = [[(0,0,0,0); 12]; 2];
                     for mode in [
+                        Mode::Assist(Assistance::Paired), Mode::Assist(Assistance::Meeting),
+                        Mode::Assist(Assistance::Half), Mode::Assist(Assistance::Quarter),
                         Mode::Paired, Mode::Meeting, Mode::Forward, Mode::Reverse, Mode::Heuristic, Mode::Independent,
                         Mode::Residual { meeting: false, relay: false }, Mode::Residual { meeting: true, relay: false },
                         Mode::Residual { meeting: false, relay: true }, Mode::Residual { meeting: true, relay: true },
@@ -476,6 +479,11 @@ mod tests {
                                     let (items, edge_items) = batch.meter.purchases();
                                     assert_eq!((items, work.2, edge_items), purchased[usize::from(meeting)][step]);
                                     assert_eq!(items, 2 * work.1);
+                                }
+                                Mode::Assist(policy) => {
+                                    let (events, rounds, _, _) = work;
+                                    assert!(2*rounds <= events);
+                                    assert!((events-2*rounds)*u64::from(policy.interval()) <= 2*rounds);
                                 }
                                 Mode::Residual { .. } => {
                                     assert_eq!(work.0, 2 * work.1);
@@ -577,6 +585,59 @@ mod tests {
         assert_eq!(batch.meter.residuals(), (0, 1));
         assert_eq!(batch.test(TermId(2), TermId(9)), Some(false));
         assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
+    }
+
+    #[test]
+    fn active_relay_tradeoff_has_simultaneous_finite_tight_examples() {
+        // The first inactive round cannot charge an auxiliary event.
+        // After that both roles can spend every tick at rate 1/d.
+        for k in [1, 2, 9, 64] {
+            for policy in [Assistance::Paired, Assistance::Meeting, Assistance::Half, Assistance::Quarter] {
+                let d = u64::from(policy.interval());
+                let n = d*k;
+                let (s, h, t) = (n+1, n+2, 8*n+9);
+                let mut edges = vec![[s,8,h], [s,8,t], [h,8,t]];
+                edges.extend((1..=n).map(|v| [v,8,t]));
+                edges.extend((1..n).map(|v| [s,8,2*n+v+1]));
+                edges.extend((1..k).map(|v| [h,8,4*n+v]));
+                edges.extend((1..=k).map(|v| [6*n+v,8,1]));
+                let graph = Triples::new(&edges);
+                let cfg = options(Mode::Assist(policy));
+                let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+                assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+                let (events, rounds, seeks, edges) = batch.meter.work();
+                assert_eq!(rounds, n + 1);
+                assert_eq!(events, 2*(n+1) + 2*k);
+                assert_eq!(events, (2*d+2)*(k+1)-2*d);
+                assert_eq!((seeks, edges), (events, events));
+            }
+        }
+    }
+
+    #[test]
+    fn an_active_helper_survives_its_queue_position_in_either_demand_order() {
+        // The short pivot 2→p stops at u before advancing its outgoing
+        // list. A passive relay can miss 2→u→t even when 2 was opened.
+        for n in [4, 64, 1024] {
+            let (u, t, p) = (n+4, n+5, n+6);
+            let mut edges = vec![[1,8,2], [1,8,3], [2,8,u], [u,8,t], [u,8,p]];
+            edges.extend((4..n+4).flat_map(|v| [[v,8,t], [3,8,n+v+16]]));
+            let g = Triples::new(&edges);
+            for pairs in [[(1,t), (2,p)], [(2,p), (1,t)]] {
+                let work = |mode| {
+                    let cfg = options(mode);
+                    let mut batch = Crj::new(&g, link(false, false), &cfg, None, 0, None).unwrap();
+                    for (s,t) in pairs {
+                        assert_eq!(batch.test(TermId(s), TermId(t)), Some(true));
+                    }
+                    batch.meter.work().0
+                };
+                assert_eq!(work(Mode::Residual { meeting: true, relay: true }), 2*n+4);
+                for policy in [Assistance::Meeting, Assistance::Half, Assistance::Quarter] {
+                    assert!(work(Mode::Assist(policy)) <= 7 * (2+2*u64::from(policy.interval())));
+                }
+            }
+        }
     }
 
     #[test]
