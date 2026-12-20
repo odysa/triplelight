@@ -22,7 +22,9 @@ BOOT = Path("/proc/sys/kernel/random/boot_id")
 sys.path.insert(0, str(BENCH / "vldb"))
 import run_queries
 
-SUITES = {"lubm100": "lubm", "watdiv-sf100": "watdiv"}
+DEFAULT_SUITES = ("lubm100", "watdiv-sf100")
+SUITES = {"lubm100": "lubm", "watdiv-sf100": "watdiv",
+          "bsbm-pc28500": "bsbm", "bsbm100m": "bsbm100q"}
 ENGINES = ("qlever", "oxigraph", "fuseki", "virtuoso")
 QLEVER = "adfreiburg/qlever@sha256:6482604498b7b084e7a831745ebbe5b688850ef236f8eb608708d7920018f8ce"
 VIRTUOSO = "openlink/virtuoso-opensource-7@sha256:0dbe1ab4fa0cb7bbafc1f6c0c2b0a5d6f22d918dbd17672f2ddb24580aa6756a"
@@ -249,7 +251,7 @@ def main():
     parser.add_argument("output", type=Path, help="new scratch directory for indexes, logs and reports")
     parser.add_argument("--tools", type=Path, default=Path(os.getenv("TOOLS", "tools")))
     parser.add_argument("--engines", nargs="+", choices=ENGINES, default=ENGINES)
-    parser.add_argument("--suites", nargs="+", choices=SUITES, default=list(SUITES))
+    parser.add_argument("--suites", nargs="+", choices=SUITES, default=list(DEFAULT_SUITES))
     parser.add_argument("--qlever-cache", choices=["pressure", "default", "both"], default="pressure")
     parser.add_argument("--optimized", action="store_true", help="run Oxigraph optimize and generate TDB2 statistics")
     args = parser.parse_args()

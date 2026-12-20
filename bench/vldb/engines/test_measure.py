@@ -102,6 +102,18 @@ class RunnerTests(unittest.TestCase):
             cmd = call.args[0]
             self.assertTrue("--localhost" in cmd or "127.0.0.1:3456" in cmd)
 
+    def test_bsbm_queries_use_the_corresponding_scale(self):
+        suites = ["bsbm-pc28500", "bsbm100m"]
+        for name in suites:
+            (self.out.parent / (name + ".nt")).write_text("test")
+        self.assertEqual(self.invoke("--engines", "qlever", "--suites", *suites), 0)
+        hashes = []
+        for name in suites:
+            data = json.loads((self.out / f"info-qlever-{name}.json").read_text())
+            self.assertEqual(len(data["queries_sha256"]), 20)
+            hashes.append(data["queries_sha256"])
+        self.assertNotEqual(*hashes)
+
     def test_dirty_cache_aborts_before_first_select_and_stops_container(self):
         self.cache = 1
         with self.assertRaisesRegex(RuntimeError, "Unexpected cache state"):

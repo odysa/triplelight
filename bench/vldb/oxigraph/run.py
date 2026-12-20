@@ -22,6 +22,7 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--binary", type=Path, default=HERE / "target/release/oxigraph-embedded-bench")
     parser.add_argument("--reference", type=Path, help="check query hashes and answers against modes.py JSON")
+    parser.add_argument("--load-info", type=Path, help="engines/measure.py info JSON from loading this Oxigraph store")
     parser.add_argument("--runs", type=int, default=5)
     args = parser.parse_args()
     queries = load_queries(args.suite)
@@ -53,8 +54,16 @@ def main():
         manifest_sha256=sha256(store / manifest), lock_sha256=sha256(HERE / "Cargo.lock"),
         binaries={"O": {binary.name: sha256(binary)}}, query_sha256=query_hashes, queries={},
     )
+    if args.load_info:
+        info = json.loads(args.load_info.read_text())
+        if not report["boot"] or info["boot"] != report["boot"]:
+            parser.error("load information does not match this boot")
+        if "0.5.14" not in info["version"] or info["queries_sha256"] != query_hashes:
+            parser.error("load information does not match this Oxigraph version and suite")
+        report.update(dataset=info["dataset"], input_sha256=info["input_sha256"],
+                      load_info_sha256=sha256(args.load_info))
     with tempfile.TemporaryDirectory() as work:
-        results = run_embedded(binary, store, "owned", queries, args.runs, Path(work))
+        results = run_embedded(binary, store, "owned", queries, args.runs, Path(work), timeout=7200)
 
     mismatches = {}
     for name, sample in results.items():
