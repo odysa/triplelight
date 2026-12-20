@@ -1,10 +1,12 @@
 //! Schedule demands from observed seed contacts. Before any cursor moves,
 //! either commit one proof or find a sink of the live dependency graph.
 //! This graph is implicit. Only arcs of the current DFS are retained.
+mod prices;
+
 use super::super::Verdict;
 use super::spokes::{Facts, MAX_CONTACTS, Outcome, Plan, WIDTH};
 use super::super::protocol::Contacts;
-use super::{END, Mark, Meter, NonZeroU32, Pair, Proof, Searches, Side, Space, Table};
+use super::{END, Mark, Mode, Meter, NonZeroU32, Pair, Proof, Searches, Side, Space, Table};
 use std::ops::Range;
 
 type Roots = (u32, u32);
@@ -213,8 +215,13 @@ impl Trail {
 
 impl Searches<'_> {
     pub(in super::super) fn schedule(
-        &mut self, table: &mut Table<Verdict>, wide: bool, solo: bool, meter: &mut Meter, space: &mut Space<'_>,
+        &mut self, table: &mut Table<Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<()> {
+        let (wide, solo, mut bids) = match mode {
+            Mode::Sink { wide, solo } => (wide, solo, None),
+            Mode::Bid { wide, tariff } => (wide, false, Some(prices::Round::new(tariff))),
+            _ => return None,
+        };
         let mut trail = Trail::new(table.len(), space)?;
         let width = if wide { WIDTH } else { 1 };
         let mut start = 0;
@@ -253,9 +260,16 @@ impl Searches<'_> {
                         let posting = (self.p?, width);
                         trail.advance(first, meter, space, |id, root, reverse, meter, space| {
                             let side = if reverse { &mut self.reverse } else { &mut self.forward };
-                            side.step_seed(root, posting, table.demand(id), reverse, meter, space)?;
-                            Some(())
+                            if let Some(round) = &mut bids {
+                                round.offer(side, root, id, reverse, space)
+                            } else {
+                                side.step_seed(root, posting, table.demand(id), reverse, meter, space)?;
+                                Some(())
+                            }
                         })?;
+                        if let Some(round) = &mut bids {
+                            round.settle([&mut self.forward, &mut self.reverse], posting, table, meter, space)?;
+                        }
                         break
                     }
                 }
