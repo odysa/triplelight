@@ -415,7 +415,7 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
         }
     }
     let vars = projected(pattern).cloned().unwrap_or_else(|| ctx.collect_visible(pattern));
-    let sol = match ctx.try_flat_select(pattern, &vars) {
+    let sol = match ctx.try_flat_select(pattern, &vars).or_else(|| ctx.try_path_ids(pattern)) {
         Some(sol) => sol,
         None => {
             let rows = ctx.eval(pattern, vec![ctx.empty_row()]);

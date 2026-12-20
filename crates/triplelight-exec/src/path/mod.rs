@@ -6,6 +6,11 @@
 //! bound endpoint to itself even if that term is not in the graph, and with both endpoints unbound it matches every
 //! subject and object of the graph to itself.
 //!
+//! For one fixed endpoint a single walk over a link or a bounded choice of directed links can use the
+//! ordered index directly. The discovery queue doubles as the answer and its increasing prefix doubles
+//! as a membership index (see `frontier`). Repeated bindings and more complex paths retain the general
+//! evaluator, which can amortize a CSR build.
+//!
 //! # CSR adjacency (`Options::csr_paths`)
 //!
 //! `p+` / `p*` over a single predicate, possibly reversed (`^p+`, `(^p)*`, `^(p+)`), the common shape
@@ -40,6 +45,10 @@
 //! Follow-up, not done here: condensing strongly connected components (one closure per component, shared by every
 //! member) for all-pairs over cyclic predicates.
 mod cycles;
+mod frontier;
+mod links;
+
+use links::Links;
 
 use crate::limits::{Reservation, over_budget};
 use super::{storage_failure, Ctx, Row, UNBOUND};
@@ -209,19 +218,24 @@ impl<'ctx, S: Snapshot + ?Sized> Ctx<'ctx, S> {
         };
         let mut path = p;
         while let P::Rev(q) = path { reverse = !reverse; path = q; }
-        let (P::Star(q) | P::Plus(q)) = path else { return None };
-        let (id, dir) = simple_link(q, reverse)?;
-        let zero = matches!(path, P::Star(_));
+        let (P::Star(q) | P::Plus(q) | P::Opt(q)) = path else { return None };
+        let links = Links::compile(q, reverse)?;
+        // A missing step admits only the zero-length arm of star or
+        // optional. A real optional step still needs one-hop evaluation.
+        let empty = links.arms().is_empty();
+        if !empty && matches!(path, P::Opt(_)) { return None }
+        let zero = !matches!(path, P::Plus(_));
         let mut state = None;
         let mut n = 0usize;
         Some((key, move |x| {
             if n.is_multiple_of(4096) { self.check() }
             n += 1;
             if zero && x == target { return true }
+            if empty { return false }
             let (search, _) = state.get_or_insert_with(|| {
                 let input = if input_bytes == 0 { None } else { self.reserve(input_bytes) };
                 let memory = self.reserve(4 * Membership::NODE_BYTES);
-                (on_data!(self, |g| Membership::new(g, id, dir, target, zero, memory)), input)
+                (on_data!(self, |g| Membership::new(g, links, target, zero, memory)), input)
             });
             search.reaches(x, || self.check())
         }))
@@ -269,6 +283,12 @@ struct PathBuffer<'a, T> {
     values: Vec<T>,
     charge: Option<Reservation<'a>>,
     unit: u64,
+}
+
+/// Read-only indexing cannot bypass the growth reservation.
+impl<T> std::ops::Deref for PathBuffer<'_, T> {
+    type Target = [T];
+    fn deref(&self) -> &Self::Target { &self.values }
 }
 
 impl<T> PathBuffer<'_, T> {
@@ -493,6 +513,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         {
             return rows;
         }
+        if input.len() == 1 && let Some((slot, walk)) = frontier::Expansion::compile(s, p, o)
+            && input[0][slot] == UNBOUND
+        {
+            let order = self.frontier(&walk);
+            let mut out = self.list(self.row_bytes());
+            for (i, &x) in order.iter().enumerate() {
+                if i.is_multiple_of(4096) { self.check() }
+                let mut row = input[0].clone();
+                row[slot] = x;
+                out.push(row);
+            }
+            return out.values;
+        }
         let mut out = self.list(self.row_bytes());
         let mut memo = FastMap::default();
         for (n, row) in input.into_iter().enumerate() {
@@ -521,6 +554,37 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 }
 
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
+    /// A single projected endpoint is already a flat ID column in
+    /// discovery order. Leave aliases, hidden terms and modifiers to
+    /// normal projection. The identity can be a query-local scratch ID.
+    pub(super) fn try_path_ids(&self, pattern: &GraphPattern) -> Option<crate::IdSolutions> {
+        let GraphPattern::Project { inner, variables } = pattern else { return None };
+        let [projected] = variables.as_slice() else { return None };
+        let GraphPattern::Path { subject, path, object } = inner.as_ref() else { return None };
+        use TermPattern::{Literal, NamedNode, Variable};
+        match (subject, object) {
+            (Variable(v), NamedNode(_) | Literal(_)) | (NamedNode(_) | Literal(_), Variable(v)) if v == projected => {}
+            _ => return None,
+        }
+        self.check();
+        let (_, walk) = frontier::Expansion::compile(self.endpoint(subject)?, &self.resolve_path(path), self.endpoint(object)?)?;
+        let project = plan_trace::operator(pattern, 1);
+        let path = plan_trace::operator(inner, 1);
+        let ids = self.frontier(&walk);
+        let rows = ids.len();
+        path.finish(rows);
+        let scratch = self.collect_scratch(&ids);
+        project.finish(rows);
+        Some(crate::IdSolutions { vars: variables.clone(), ids: ids.values, rows, scratch })
+    }
+
+    fn frontier(&self, walk: &frontier::Expansion) -> PathBuffer<'a, TermId> {
+        let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let order = on_data!(self, |g| walk.walk(g, self.terms(), self.reserve(0), || self.check()));
+        if let Some(t) = trace { t.finish("path-frontier", order.len()) }
+        order
+    }
+
     fn diagonal(&self, path: &P, input: &Row, slot: usize) -> Option<Vec<Row>> {
         // An outer inverse swaps equal columns. Inside a closure an
         // inverse changes the order of first occurrences, even for '+'.
@@ -1366,7 +1430,7 @@ fn prefix_sum(v: &mut [u32]) {
 }
 
 /// A fixed-endpoint closure over already bound rows is an existence test.
-/// A forward DFS and a reverse search take turns, one index seek each.
+/// A forward DFS and a reverse search take turns, one neighbor each.
 /// They share one verdict per node for this operator and active graph.
 ///
 /// Each forward node is opened at most once over *all* source bindings.
@@ -1399,7 +1463,7 @@ impl Frame {
 }
 
 struct Membership<'a> {
-    predicate: TermId,
+    links: Links,
     target: TermId,
     forward: Box<dyn crate::storage::Probe + 'a>,
     backward: Box<dyn crate::storage::Probe + 'a>,
@@ -1417,11 +1481,10 @@ impl<'a> Membership<'a> {
     const NODE_BYTES: u64 = 192;
 
     fn new<S: Snapshot + ?Sized>(
-        g: &'a S, predicate: TermId, reverse: bool, target: TermId, zero: bool, memory: Option<crate::Reservation<'a>>,
+        g: &'a S, links: Links, target: TermId, zero: bool, memory: Option<crate::Reservation<'a>>,
     ) -> Self {
-        let (f, b) = if reverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
         let mut search = Self {
-            predicate, target, forward: g.probe(f), backward: g.probe(b),
+            links, target, forward: g.probe(Perm::Pso), backward: g.probe(Perm::Pos),
             verdicts: FastMap::default(), active: Vec::new(), path: Vec::new(),
             queue: std::collections::VecDeque::new(), last: UNBOUND, memory,
         };
@@ -1459,19 +1522,12 @@ impl<'a> Membership<'a> {
         }
     }
 
-    fn next(probe: &mut dyn crate::storage::Probe, p: TermId, x: TermId, last: &mut TermId) -> Option<TermId> {
-        // UNBOUND is zero and graph IDs are strictly positive.
-        let from = TermId(last.0.checked_add(1)?);
-        *last = probe.seek(&[p, x], from).unwrap_or_else(|e| storage_failure(e))?;
-        Some(*last)
-    }
-
     /// A reverse hit can prove an ancestor without proving an active
     /// descendant. Return the hit's discovery index. Forward search can
     /// use it when the current vertex is an ancestor of the hit.
     fn reverse_step(&mut self) -> Option<usize> {
         let x = self.queue[0];
-        let Some(y) = Self::next(&mut *self.backward, self.predicate, x, &mut self.last) else {
+        let Some(y) = self.links.next(&mut *self.backward, &mut *self.forward, x, &mut self.last) else {
             self.queue.pop_front();
             self.last = UNBOUND;
             return None;
@@ -1498,9 +1554,10 @@ impl<'a> Membership<'a> {
         let (mut lo, mut hi) = (source.0, source.0);
         let mut proven = 0usize;
         let mut steps = 0usize;
+        let check_mask = self.links.check_mask();
         loop {
             steps += 1;
-            if steps.is_multiple_of(2048) { check() }
+            if steps & check_mask == 0 { check() }
             if let Some(index) = self.reverse_step() { proven = proven.max(index + 1); }
             if self.queue.is_empty() {
                 // Unmarked vertices have no route to the target. Keep
@@ -1526,17 +1583,14 @@ impl<'a> Membership<'a> {
             {
                 frame.skip_through(hi, self.target);
             }
-            let Some(y) = Self::next(&mut *self.forward, self.predicate, x, &mut frame.last) else {
+            let Some(y) = self.links.next(&mut *self.forward, &mut *self.backward, x, &mut frame.last) else {
                 let closed = self.path.pop().unwrap();
                 if closed.last == UNBOUND && let Some(parent) = self.path.last_mut()
                     && let Some(next) = x.0.checked_add(1)
                 {
-                    // No outgoing edge here. A one-key seek proves the same
-                    // for every ID up to the next source of this predicate.
-                    // Skip those sinks in the parent's adjacency, except for
-                    // the target itself, which needs no further edge.
-                    let source = self.forward.seek(&[self.predicate], TermId(next))
-                        .unwrap_or_else(|e| storage_failure(e));
+                    // Only skip sinks proven across every oriented arm.
+                    // The target itself needs no further edge.
+                    let source = self.links.seek(&mut *self.forward, &mut *self.backward, None, TermId(next));
                     parent.skip_through(source.map_or(u64::MAX, |id| id.0 - 1), self.target);
                 }
                 if closed.index == closed.low {
@@ -1608,7 +1662,7 @@ mod csr_tests {
                     for target in 0..4 {
                         for order in [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]] {
                             let id = |i: usize| TermId(i as u64 + 1);
-                            let mut search = Membership::new(&snap, TermId(P1), reverse, id(target), zero, None);
+                            let mut search = Membership::new(&snap, Links::compile(&link(P1), reverse).unwrap(), id(target), zero, None);
                             for from in order.into_iter().chain([3,2,0,1]) {
                                 let expected = (zero && from == target)
                                     || if reverse { reachable[target][from] } else { reachable[from][target] };
@@ -1627,7 +1681,7 @@ mod csr_tests {
         // While 5 explores 2, reverse search from 10 discovers 5. The
         // tree edge 5 -> 2 gives no proof in the opposite direction.
         let graph = Triples::new(&[[1,P1,10], [5,P1,2], [5,P1,10], [2,P1,3], [3,P1,2]]);
-        let mut search = Membership::new(&graph, TermId(P1), false, TermId(10), false, None);
+        let mut search = Membership::new(&graph, Links::compile(&link(P1), false).unwrap(), TermId(10), false, None);
         for (id, yes) in [(5,true), (2,false), (3,false), (1,true), (10,false)] {
             assert_eq!(search.reaches(TermId(id), || {}), yes, "{id}");
         }
@@ -1645,7 +1699,7 @@ mod csr_tests {
                 self.0.seek(prefix, from)
             }
         }
-        let mut search = Membership::new(graph, TermId(P1), reverse, TermId(target), false, None);
+        let mut search = Membership::new(graph, Links::compile(&link(P1), reverse).unwrap(), TermId(target), false, None);
         search.forward = Box::new(Meter(search.forward, calls));
         search.backward = Box::new(Meter(search.backward, calls));
         search
@@ -1722,7 +1776,7 @@ mod csr_tests {
                 for zero in [false, true] {
                     let p = if zero { P::Star(Box::new(link(P1))) } else { P::Plus(Box::new(link(P1))) };
                     for target in [1, 24, 200, u64::MAX] {
-                        let mut search = Membership::new(&snap, TermId(P1), reverse, TermId(target), zero, None);
+                        let mut search = Membership::new(&snap, Links::compile(&link(P1), reverse).unwrap(), TermId(target), zero, None);
                         for x in (1..=60).rev().chain([200, 210, u64::MAX, ABSENT, 1, 24]) {
                             let mut ends = c.terms();
                             c.step(&p, reverse, TermId(x), &mut ends);
@@ -1748,6 +1802,38 @@ mod csr_tests {
         for x in 200..210 { t.push([1 + next(60), P1, x]) } // sinks
         for x in 300..305 { t.push([x, P2, 1 + next(60)]) } // nodes only under P2
         t
+    }
+
+    #[test]
+    fn indexed_frontier_matches_full_bfs_in_exact_arm_order() {
+        let mut edges = graph(0x13ca_09e2);
+        edges.extend([[u64::MAX, P1, 2], [2, P1, u64::MAX]]);
+        // Dense interval, one late exit and a run of sinks.
+        for i in 500..532 {
+            edges.extend((500..532).map(|j| [i,P1,j]));
+        }
+        edges.extend((700..956).map(|i| [531,P1,i]));
+        edges.push([903,P2,21]);
+        let snap = Triples::new(&edges);
+        let c = ctx(&snap, false, eager());
+        let alt = || P::Alt(Box::new(link(P1)), Box::new(P::Rev(Box::new(link(P2)))));
+        for p in [
+            P::Plus(Box::new(link(P1))), P::Star(Box::new(link(P1))),
+            P::Star(Box::new(alt())), P::Plus(Box::new(alt())),
+            P::Opt(Box::new(alt())), P::Rev(Box::new(P::Plus(Box::new(alt())))),
+        ] {
+            for x in [1, 21, 60, 200, 301, 500, 516, 531, 702, 903, ABSENT, u64::MAX] {
+                for reverse in [false, true] {
+                    let term = Endpoint::Term(TermId(x));
+                    let key = Endpoint::Column(0);
+                    let (s, o) = if reverse { (key, term) } else { (term, key) };
+                    let (_, walk) = frontier::Expansion::compile(s, &p, o).unwrap();
+                    let mut reference = c.terms();
+                    c.step(&p, reverse, TermId(x), &mut reference);
+                    assert_eq!(c.frontier(&walk).values, reference.values, "{x} {reverse}");
+                }
+            }
+        }
     }
 
     fn link(p: u64) -> P { P::Link(Some(TermId(p))) }
