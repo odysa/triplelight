@@ -302,6 +302,28 @@ def grouped_slices():
     ]
 
 
+def grouped_filters():
+    """Read the group key on one or both sides, including EBV errors."""
+    prefix = rankings()[0][1].split("ORDER BY")[0]
+    prefix = prefix.replace("GROUP BY ?product }", "GROUP BY ?product HAVING (COUNT(?review) > 0) }", 1)
+    cut = " > 0)"
+    one = ' > 0 && STRENDS(STR(?product), "1"))'
+    other = ' > 0 && !STRENDS(STR(?product), "1"))'
+    fail = ' > 0 && IF(STRENDS(STR(?product), "1"), 1 / 0, true))'
+    assert prefix.count(cut) == 2
+    alias = "ORDER BY DESC(?ratio) ?product LIMIT 10"
+    return [
+        ("both_suffix", prefix.replace(cut, one) + alias),
+        ("one_suffix", prefix.replace(cut, one, 1) + alias),
+        ("complement", prefix.replace(cut, other, 1) + alias),
+        ("empty", prefix.replace(cut, one, 1).replace(cut, other) + alias),
+        ("error", prefix.replace(cut, fail) + alias),
+        ("descending", prefix.replace(cut, one) + "ORDER BY DESC(?product) LIMIT 10"),
+        ("secondary", prefix.replace(cut, other) + "ORDER BY DESC(?ratio) DESC(?product) OFFSET 8 LIMIT 20"),
+        ("bound", prefix.replace(cut, " > 2 && BOUND(?product))") + alias),
+    ]
+
+
 if __name__ == "__main__":
     import sys
 

@@ -1,8 +1,9 @@
-"""Exercise the six-block audit with fabricated receipts, including invalid ones."""
+"""Exercise the block audit with fabricated receipts, including invalid ones."""
 from copy import deepcopy
+import math
 import unittest
 
-from block_report import order, reduce_starts, reference
+from block_report import layout_interval, order, reduce_starts, reference
 
 HASH = "b" * 64
 ANSWER = [3, HASH]
@@ -130,6 +131,67 @@ class Blocks(unittest.TestCase):
                 reference(source, dict(info, **different), data, self.hashes, HASH)
         with self.assertRaises(ValueError):
             reference(source, info, data, self.hashes, "1" * 64)
+
+    def layouts(self):
+        files = {k: dict(sha256=HASH, bytes=10) for k in
+                 ("MANIFEST", "dictionary.unified", "spo", "pso", "pos", "osp")}
+        six = deepcopy(files)
+        six["MANIFEST"]["sha256"] = "c" * 64
+        for k in ("ops", "sop"):
+            six[k] = dict(sha256=HASH, bytes=10)
+        self.meta.update(peer="six", mode="http", order=order("six"), rechecked=True,
+                         layouts=dict(four=files, six=six), peer_store_sha256="c" * 64,
+                         binaries={"triplelight": HASH, "six": HASH})
+        for row in self.rows:
+            if row["arm"] == "oxigraph":
+                row["arm"] = "six"
+        self.rows.extend([dict(row, block=6 + row["block"]) for row in deepcopy(self.rows)])
+
+    def test_twelve_layout_pairs_are_all_required(self):
+        self.layouts()
+        report = self.audit()
+        self.assertEqual(len(report["all_labels"]["ratio_of_sums"]["samples"]), 12)
+        self.assertEqual(report["layout_interval"]["six_over_four"], 2)
+        self.assertFalse(report["layout_interval"]["inside_margin"])
+        self.rows[-1]["samples"][-1]["answer"] = [1, HASH]
+        self.assertNotIn("layout_interval", self.audit())
+        self.rows.pop()
+        with self.assertRaises(ValueError):
+            self.audit()
+
+    def test_layout_identity(self):
+        self.layouts()
+        for edit in [
+            lambda m: m["binaries"].update(six="d" * 64),
+            lambda m: m["layouts"]["six"].pop("sop"),
+            lambda m: m["layouts"]["six"]["pos"].update(bytes=11),
+            lambda m: m["layouts"]["six"]["dictionary.unified"].update(sha256="f" * 64),
+            lambda m: m["layouts"]["four"]["MANIFEST"].update(sha256="f" * 64),
+            lambda m: m.pop("rechecked"),
+            lambda m: m.update(mode="owned"),
+        ]:
+            meta = deepcopy(self.meta)
+            edit(meta)
+            with self.assertRaises(ValueError):
+                reduce_starts(meta, self.rows, self.hashes)
+
+    def test_layout_log_interval_and_margin(self):
+        with self.assertRaises(ValueError):
+            layout_interval([1] * 6)
+        self.assertTrue(layout_interval([0.99, 1.01] * 6)["inside_margin"])
+        self.assertFalse(layout_interval([0.7, 1.3] * 6)["inside_margin"])
+        # Logs +/- 1 have zero mean and a standard error of 1/sqrt(11).
+        pair = layout_interval([math.exp(-1), math.exp(1)] * 6)
+        self.assertAlmostEqual(pair["low90"] * pair["high90"], 1)
+        angle = math.atan(math.log(pair["high90"]))
+
+        def integral(theta):
+            total = theta
+            for n in range(2, 11, 2):
+                total = ((n - 1) * total + math.sin(theta) * math.cos(theta) ** (n - 1)) / n
+            return total
+
+        self.assertAlmostEqual(integral(angle) / integral(math.pi / 2), 0.90, places=10)
 
     def test_forbid_id_to_owned_comparison(self):
         self.meta["mode"] = "ids"

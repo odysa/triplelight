@@ -159,3 +159,51 @@ of complete suite sums, plus a sensitivity calculation retaining only
 the first label for each distinct query text. These six observations
 are descriptive. Comparing HTTP to embedded totals across separate
 runs cannot isolate transport overhead.
+
+## Four versus six orders
+
+Use the same executable against four-order and six-order bases built
+from the same bytes and verified separately. The `six` peer runs twelve
+HTTP pairs for the [A5 and B3 layout test](../../docs/eval-plan/PLAN.md).
+TripleLight with four orders goes first in even-numbered blocks starting
+at zero. Each layout starts first six times. Every server exits after one
+warm pass and one measured pass.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Two engines] --> B[Six pairs] --> C[Descriptive ratios]
+  end
+  subgraph After
+    D[One binary and two layouts] --> E[Check every common file]
+    E --> F[Twelve HTTP pairs]
+    F --> G[Recheck files and binary]
+    G --> H[Paired log interval for complete suites]
+  end
+```
+
+```bash
+export RAYON_NUM_THREADS=4
+bash bench/vldb/blocks_linux.sh "$queries" "$four" "$work/layouts" \
+  --mode http --binary target/release/triplelight --peer six --peer-store "$six" \
+  --verifier bench/vldb/iri_verify/target/release/iri-verify \
+  --reference "$receipt" "$engine_info" "$answers"
+python3 -B bench/vldb/block_report.py "$queries" "$work/layouts" \
+  --reference "$receipt" "$engine_info" "$answers"
+```
+
+Supply the four-order load receipt. The second store must contain exactly
+the same dictionary and four common permutations by length and SHA-256,
+plus SOP and OPS. Both manifest digests are recorded. A missing postcheck,
+a difference in answers on either pass or a missing server start prevents
+an interval. The general driver also allows exploratory runs without
+`--reference`. Such runs check only agreement within the experiment.
+
+For each pair divide the six-order sum of measured query times by the
+four-order sum. The `layout_interval` field gives the geometric mean
+of twelve such ratios and the exponentiated 90% paired t interval on
+their logarithms, using eleven degrees of freedom. A value above one
+favors four orders. The interval must fall strictly inside [0.90, 1.10]
+to pass the numerical check. Inspect each block and the log differences
+for model suitability before making any equivalence claim. Retain the
+six-block protocol for all other peers.
