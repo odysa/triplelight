@@ -1,5 +1,6 @@
 """Check paid rounds, closed frontiers and the joint read/delivery cost on both interfaces."""
 import json
+from math import isqrt
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -17,7 +18,16 @@ def exact(folder, split):
     if split not in ("tails", "tradeoff"):
         return {}
     with (folder / "mixed" / (split + ".jsonl")).open() as f:
-        return {(r["id"], r["model"]): r for r in map(json.loads, f)}
+        reference = {(r["id"], r["model"]): r for r in map(json.loads, f)}
+    with (folder / "balanced" / (split + ".jsonl")).open() as f:
+        checked = set()
+        for row in map(json.loads, f):
+            key = row["id"], row["model"]
+            require(key in reference and key not in checked, "duplicate or unexpected balanced oracle")
+            checked.add(key)
+            reference[key]["balanced"] = row["union"]
+    require(checked == set(reference), "incomplete balanced oracle")
+    return reference
 
 
 def verify(case, policy, x, base, control, reference):
@@ -31,7 +41,19 @@ def verify(case, policy, x, base, control, reference):
         return
     model = policy.rsplit("-", 1)[-1]
     certified = reference[case, model] if reference else None
-    if policy.startswith("weighted"):
+    if policy.startswith("balanced-"):
+        maximum = max(x["sources"], x["targets"])
+        phase = x["alpha_max"]
+        require(x["alpha"] == 0 and 0 <= phase <= (1+isqrt(maximum-1) if maximum else 0),
+                "invalid adaptive phase")
+        require(x["rounds"] <= events <= 2*x["rounds"] and items <= x["funded"]
+                and x["funded"] + events <= 2*x["dual"], "unfunded adaptive round")
+        if certified:
+            expected = certified["balanced"]
+            require(all(x[k] == expected[k] for k in (*COUNTERS, "alpha_max", "dual", "funded")),
+                    "adaptive policy differs from independent replay")
+            require(items <= 4*phase*certified["posting_opt"], "posting bound exceeded")
+    elif policy.startswith("weighted"):
         alpha = int(policy.split("-")[0][len("weighted"):])
         require(x["alpha"] == alpha and items <= x["funded"]
                 and alpha*x["funded"] + events <= 2*x["dual"], "unfunded work")
@@ -62,7 +84,12 @@ def analyze(rows, reference, values):
         model = arm.rsplit("-", 1)[-1]
         if arm != model:
             for key, x in records.items():
-                verify(key, arm, x, observed[model][key], observed["union-" + model][key], reference)
+                policy = arm
+                if arm.startswith("arena-"):
+                    policy = ("seal-" if arm.startswith("arena-seal-") else "union-") + model
+                    expect = observed[policy][key]
+                    require(all(x.get(k) == expect.get(k) for k in WORK), "ordinals changed logical work")
+                verify(key, policy, x, observed[model][key], observed["union-" + model][key], reference)
         else:
             require(all(x["events"] == x["seeks"] == 2*x["rounds"] for x in records.values()), "eager drift")
         work[arm] = {k: sum(x.get(k, 0) for x in records.values()) for k in (*WORK, *TIMES)}
@@ -71,6 +98,9 @@ def analyze(rows, reference, values):
             for base in ("main", model, "union-" + model):
                 if base != arm:
                     timing[base + "/" + arm] = compare(values, base, arm)
+            if arm.startswith(("arena-seal-", "balanced-")):
+                seal = "seal-" + model
+                timing[seal + "/" + arm] = compare(values, seal, arm)
     return dict(work=work, timing=timing)
 
 

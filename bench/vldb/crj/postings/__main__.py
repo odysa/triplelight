@@ -15,6 +15,9 @@ def main():
         wd.add_argument(name, type=Path)
     wd.add_argument("--group", choices=("original", "expanded", "both"), default="both")
     wd.add_argument("--policy", choices=("paired", "meeting", "both"), default="both")
+    comparative = wd.add_mutually_exclusive_group()
+    comparative.add_argument("--balanced", action="store_true", help="bid by opened endpoint counts")
+    comparative.add_argument("--closure", action="store_true", help="certify negatives after the balanced replay")
     synth = cases.add_parser("synthetic")
     synth.add_argument("split", choices=("tiny", "train", "held"))
     private = cases.add_parser("replay")
@@ -31,7 +34,18 @@ def main():
     solver = Checked(args.flow.resolve(strict=True)) if args.flow else None
     if args.command == "wdbench":
         from .wdbench import wdbench
-        rows = wdbench(args, solver)
+        if (args.balanced or args.closure) and args.alpha:
+            parser.error("adaptive replay does not take a fixed price")
+        if args.closure:
+            from .negative import replay
+            rows = wdbench(args, solver, evaluate=replay)
+        elif args.balanced:
+            if args.flow:
+                parser.error("balanced replay reuses prior optima and has no flow backend")
+            from .balanced import replay
+            rows = wdbench(args, None, evaluate=replay)
+        else:
+            rows = wdbench(args, solver)
     else:
         from .synthetic import fixtures, synthetic
         rows = synthetic(args, solver) if args.command == "synthetic" else fixtures(args, solver)

@@ -661,3 +661,247 @@ python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/mixed.jsonl" "$WORKER" 
     "$PRIVATE/price/probe" --weighted --revision 24c8d51d634c999d47ec6ba97911ae18f77c0809 \
     > "$PRIVATE/price-ledger.json"
 ```
+
+## Increasing the price without knowing the batch size
+
+The fixed-price result takes an overlap bound in advance. The
+[balanced policy](../bench/vldb/crj/postings/balanced.py) sees the requests
+one by one. Open both endpoint roles of each distinct request, including
+identities decided during preflight. Let $m$ be the larger count of distinct
+roots opened in either role so far. On a bid use phase $j=\lceil\sqrt m\rceil$
+as the cell price and one as the delivery price. A partly covered cell keeps
+its credit and owes the difference to the new price. A fully funded cell
+stays funded, even if its first delivery happens in a later phase.
+The diagnostic `alpha=0` denotes this policy. `alpha_max` is the largest
+price **used by a bid**, zero when there are no bids.
+
+**Theorem 7.** With $K$ the last active bid phase, the balanced policy
+satisfies
+
+$$
+E\le 2(K+1)E^*,\qquad
+U\le F\le4K U^*.
+$$
+
+Thus it simultaneously approximates every fixed nonnegative linear price
+within $4\lceil\sqrt M\rceil$, where $M$ is the final larger role count.
+The empty case costs zero. This uses no future cardinality information.
+The dependence on $M$ is necessary in the worst case by Theorem 6.
+
+**Proof.** Let $Y_j$ be the cumulative dual through phase $j$, with empty
+phases carried forward and $Y_0=0$. Let $m_j$ be the largest role count
+at any bid so far. Theorem 4's dual construction is feasible at cell price
+$j$ for all bids through this phase. A frozen cell has received at most
+$j$ credit and no private token has received more than one. For an
+arbitrary final proof plan with costs $(u,e)$ restrict it to roots opened
+so far. It still covers all these bid conflicts. Its restricted distinct
+cost is at most $u$ and its delivered work at most $\min(e,m_j u)$.
+Consequently
+
+$$
+Y_j\le j u + \min(e,m_j u).
+$$
+
+Since $u\le e$, evaluating the last phase on an event-optimal plan gives
+$E\le 2Y_K\le 2(K+1)E^*$. Evaluating each phase on a posting-optimal
+plan gives $Y_j\le (j+j^2)U^*$. A fully funded cell received one unit
+of normalized credit or more when each increment is divided by its
+contemporaneous price. It received its saturation price in total, entirely
+at prices no larger than that price. Summation by parts gives
+
+$$
+F\le2\sum_{j=1}^{K}\frac{Y_j-Y_{j-1}}j
+\le2U^*\sum_{j=1}^{K}
+  \frac{j(j+1)-(j-1)j}{j}
+=4K U^*.
+$$
+
+The middle inequality holds for cumulative bounds because $1/j$ is
+decreasing. It does not require the same bounds on individual increments.
+There is a tighter check. Assign each cell a **different delivery in
+the bid that first exposed it**. If both cells are new, equal initial
+prices force both deliveries. If just one is new, at least one delivery
+occurs, possibly on the other side. A cell funded in phase $j$ thus has
+$j$ shared credits plus a distinct private credit, all spent by that
+phase. This avoids assuming that the cell's own first delivery occurred
+immediately. The assignment works even for a cell never read. Normalizing
+by the contemporaneous phase plus one gives
+
+$$
+F\le2\sum_{j=1}^{K}\frac{Y_j-Y_{j-1}}{j+1}
+\le4 U^*\sum_{j=1}^{K}\frac{j}{j+1}.
+$$
+
+### How much can phase totals certify?
+
+Each bid phase reports the largest role count and total dual increment.
+For arbitrary evaluation prices $(a,b)$ minimize $a u+b e$ over integers
+with $u\le e$ and all inequalities $j u+\min(e,m_j u)\ge Y_j$.
+This is a lower bound on $J^*_{a,b}$, even when the policy never bid
+at these evaluation prices. The smallest allowed $u$ is the maximum of
+$\lceil Y_j/(j+m_j)\rceil$. For each candidate $u$ the smallest $e$ is
+$\max(u,\max_j(Y_j-ju))$. The resulting discrete objective is convex.
+Beyond the largest $\lceil Y_j/(j+1)\rceil$ it cannot decrease. The checker
+uses binary search on first differences. It also checks the phase prices,
+dual mass, reserved credit and both normalizations. The public ledger
+alone cannot establish that bids correspond to real conflicts.
+
+[All 20 worker checks](../bench/results/crj-posting-oracle/balanced/dispatch.json) ·
+[Phase histograms](../bench/results/crj-posting-oracle/balanced/wdbench.jsonl) ·
+[Aggregates](../bench/results/crj-posting-oracle/balanced/report.json) ·
+[Tradeoff predictions](../bench/results/crj-posting-oracle/balanced/tradeoff.jsonl) ·
+[Tail predictions](../bench/results/crj-posting-oracle/balanced/tails.jsonl)
+
+The Python replay at `2b4770bcd2a56e2bc79423caf07c9bac21f856a6` and
+the independent Rust worker at `8410c57193ff663b1d01ca26b9eb13a406cb7b08`
+agree for both models on the frozen ten batches, including the typed
+answer check, phase maximum, funded count, dual sum and all earlier
+counters. Peak bid price was 127 on query 143. The phase histogram is
+computed by the Python replay. The Rust worker exposes aggregates. The
+additional normalized funded-count check uses the same observations.
+
+| Model | Reads | Deliveries | Funded | Dual sum | Phase lower for reads | Phase lower for deliveries |
+|---|---:|---:|---:|---:|---:|---:|
+| Paired | 74,822 | 598,853 | 74,847 | 3,112,962 | 849 | 25,926 |
+| Meeting | 74,769 | 595,955 | 74,794 | 3,112,118 | 846 | 25,883 |
+
+The aggregate phase bounds are weak compared with the exact optima.
+Adaptive paired uses 3,806 more reads and 6,468 fewer deliveries than
+pure union. At evaluation prices $(1,1)$ its cost is 673,675 versus
+676,337. At $(4,1)$ the ordering reverses, 898,141 versus 889,385.
+On synthetic `cheap-misses-128` it uses 2,309 deliveries, while on
+`tradeoff-forward-256` it uses 57,648 and reads 5,148 cells.
+These are untimed work comparisons. The online policy does not run the
+offline cut or use the validation traces.
+
+Regenerate with the existing `tails` and `tradeoff` input folders above.
+Use a fresh `WORKER` build of the balanced revision for the last two commands.
+The [exhaustive check](../bench/results/crj-posting-oracle/balanced/exhaustive.json)
+recomputes both endpoints over 3,726,556 prefix vectors per endpoint.
+There were no bound violations across 4,096 small cases.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.balance_report | cmp - "$r/balanced/report.json"
+python3 -B -m bench.vldb.crj.postings.balance_report --exhaustive | cmp - "$r/balanced/exhaustive.json"
+for split in tails tradeoff
+do
+    python3 -B -m bench.vldb.crj.postings.balance_report --predict "$PRIVATE/$split" \
+        > "$PRIVATE/balanced-$split.jsonl"
+    cmp "$PRIVATE/balanced-$split.jsonl" "$r/balanced/$split.jsonl"
+done
+python3 -B -m bench.vldb.crj.postings wdbench "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" --balanced > "$PRIVATE/balanced.jsonl"
+cmp "$PRIVATE/balanced.jsonl" "$r/balanced/wdbench.jsonl"
+python3 -B -m bench.vldb.crj.postings.capture "$SOURCE" "$STORE" "$WORKER" \
+    "$PRIVATE/balanced" --balanced
+python3 -B -m bench.vldb.crj.postings.dispatch "$PRIVATE/balanced.jsonl" "$WORKER" \
+    "$PRIVATE/balanced/probe" --balanced --revision 8410c57193ff663b1d01ca26b9eb13a406cb7b08 \
+    > "$PRIVATE/balanced-ledger.json"
+```
+
+## A negative certificate using only observed edges
+
+The aggregate phase totals lose the identity of shared obligations.
+The [observed-edge proof](../bench/vldb/crj/postings/closure.py) keeps a
+subgraph $H$. Insert every delivered edge in the orientation of the query,
+reversing reverse-cursor events. Count each edge just once. Skip all free
+preflight answers. This proof needs the negative verdicts and the actual
+delivered discoveries. It never requests a further adjacency. As with the
+other offline comparisons, verifying that the inputs and verdicts are
+authentic remains a separate task.
+
+For each remaining negative $(s,t)$, every direct or meeting certificate
+must exhaust the forward root $s$ or the reverse root $t$. Exhaustion
+requires all vertices reachable in that role in $H$, including its seed.
+Each such vertex $v$ requires at least $d_H(v)+1$ distinct cells in that
+role, where the degree is oriented and the unit accounts for the list end.
+
+**Proposition 8.** The minimum posting cost of this necessary negative
+subproblem equals a cut on two copies of $H$. It lower-bounds $U^*$.
+
+**Proof.** Forward purchases are sink-side and reverse purchases
+source-side. Add a forward-to-reverse implication per negative and cost
+$d_H(v)+1$ per selected vertex copy. For each $u\to v$ of $H$, add the
+infinite arc $v\to u$ in both copies. This requires forward successors of
+selected forward vertices and reverse predecessors of selected reverse
+vertices. A valid negative proof selects its exhaustion closures, paying
+at least this much even for edges discovered using the opposite role.
+Conversely, any finite cut selects closed sets containing at least one
+required root per demand. Exhausting just those roots in $H$ incurs at
+most the cut cost. This proves equality for the subproblem. Edges outside
+$H$ or additional positive obligations can increase the true optimum.
+
+A compact alternative pairs mandatory vertices directly. Each record
+$(i,u,v,w)$ identifies the negative demand at position $i$, a vertex
+reached from its source, one reached backwards from its target, and a
+positive integer weight. Either endpoint obligation pays for its vertex.
+Require total incident weight at each role-vertex to be at most its degree
+plus one. Summing records lower-bounds every solution. The verifier checks
+membership and capacities in one pass. The greedy generator uses only
+already retained discoveries plus the seed and exhausts at least one
+remaining capacity per record, so support is at most twice the number of
+vertices. This verifier consumes a private witness stream. The published
+evidence contains counts and totals only.
+
+For mixed prices attach one extra choice node per eligible root. Its price
+is $\beta$ times a lower bound on its private work. Choosing it forces its
+shared seed node. Shared vertex prices are scaled by $\alpha$, and the
+negative clauses join the choice nodes. The first private bound sums
+oriented degree plus one over that cursor's discovered vertices and seed.
+A stronger bound continues from its pending queue in $H$, adding each
+newly required vertex once per root. The combined allowance for this
+continuation equals the number of delivered events over the whole run.
+A stopped walk only weakens its bound. Zero-price terms may be omitted.
+
+**Scope of a seal.** A guard that physically exhausts a search pays for
+its entire reachable closure. If another frontier is covered by such
+closures in the same role, its remaining events can be delivered
+virtually without adding postings. The posting cut is still a lower
+bound. Private delivery prices cannot be extended this way. For example
+let three starts point to a common hub with three leaves. A disjoint chain
+$b_0\to b_1\to b_2\to b_3$ ends in edges to three ordered targets.
+The request $b_0\to t_3$ exposes those edges in nine forward events.
+On the three disjoint start-to-target requests the first forward search
+exhausts in nine events and the other two seal at the hub after two events
+each. Total deliveries are 22. Yet every direct negative proof requires
+nine events per pair, and the observed negative-only private cut gives 27.
+The [regression](../bench/vldb/crj/postings/test_negative.py) checks this
+difference explicitly.
+
+### Observed-edge results
+
+[Private cohort aggregates](../bench/results/crj-posting-oracle/closure/report.json) ·
+[Per-query counters](../bench/results/crj-posting-oracle/closure/wdbench.jsonl) ·
+[Enumeration](../bench/results/crj-posting-oracle/closure/exhaustive.json)
+
+The untimed replay at `20ca1f3e06fca21611adc818c4a2af6fc9e0bf0f`
+reproduces the same balanced rows and ordered-reader request counts.
+Across the paired arm the greedy packing gives 35,018 with 25,028
+records, about 91.8% of the exact posting optimum. The posting cut gives
+37,121, about 97.3%. The corresponding meeting counts are 35,026 with
+25,029 records, and 37,129 from the cut. Seen-only delivery lower bounds
+are 140,625 and 140,034. Continuing through known edges improves both.
+
+| Evaluation prices (α, β) | Paired lower | Paired optimum | Meeting lower | Meeting optimum |
+|---|---:|---:|---:|---:|
+| (1, 0) | 37,121 | 38,149 | 37,129 | 38,149 |
+| (0, 1) | 258,749 | 410,929 | 258,449 | 409,593 |
+| (1, 1) | 319,254 | 478,316 | 318,900 | 477,158 |
+| (4, 1) | 498,174 | 652,060 | 497,692 | 650,838 |
+| (16, 1) | 1,155,242 | 1,188,887 | 1,155,546 | 1,188,863 |
+
+For paired 143 there were 32,056 observed edges and 404,307 negative
+demands. The posting cut had 65,350 nodes and 533,767 arcs. The private
+completion visited 262,676 known edges. All pending walks fit the
+allowance on this query. Those work counts exclude cache lookups, solver
+time and proof verification. The public checker revalidates aggregate
+consistency. Regenerating the per-edge checks needs the private inputs.
+The exhaustive test covers 20,480 comparisons, all without a violation.
+
+```sh
+python3 -B -m bench.vldb.crj.postings.negative | cmp - "$r/closure/report.json"
+python3 -B -m bench.vldb.crj.postings.negative --exhaustive | cmp - "$r/closure/exhaustive.json"
+python3 -B -m bench.vldb.crj.postings wdbench "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" --closure --flow "$PRIVATE/push" > "$PRIVATE/closure.jsonl"
+cmp "$PRIVATE/closure.jsonl" "$r/closure/wdbench.jsonl"
+```

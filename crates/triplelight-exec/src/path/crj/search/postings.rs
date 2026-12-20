@@ -2,7 +2,7 @@
 //! The local key is (vertex, previous neighbor). Graph, predicate and
 //! orientation are constant in a Side. UNBOUND means list start in
 //! the key, or end of list in the value. Every real term remains valid.
-use super::{Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
+use super::{Front, Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
     key: Pair,
@@ -20,7 +20,8 @@ impl Record for Item {
 /// An entry is superseded by the immutable posting as soon as it is read.
 pub(super) struct Credit {
     key: Pair,
-    remaining: u8,
+    // A saturated item stays funded even as the price rises.
+    paid: u32,
 }
 
 impl Record for Credit {
@@ -33,17 +34,20 @@ impl Record for Credit {
 impl Side<'_> {
     // The private delivery token costs one. With integral dual increments
     // it cannot be partly funded, so only shared credits survive a round.
-    fn price(&self, root: u32, known: bool, alpha: u8) -> u8 {
+    fn price(&self, root: u32, known: bool, alpha: u32) -> u32 {
         if known { return 1 }
-        1 + self.credits.find(self.cell(root)).map_or(alpha, |i| self.credits.get(i).remaining)
+        let Some(i) = self.credits.find(self.cell(root)) else { return alpha + 1 };
+        let paid = self.credits.get(i).paid;
+        if paid == u32::MAX { 1 } else { 1 + alpha - paid }
     }
 
-    fn hold(&mut self, root: u32, remaining: u8, space: &mut Space<'_>) -> Option<()> {
+    fn hold(&mut self, root: u32, alpha: u32, remaining: u32, space: &mut Space<'_>) -> Option<()> {
         let key = self.cell(root);
-        let (index, fresh) = self.credits.intern(Credit { key, remaining }, space)?;
+        let paid = if remaining == 0 { u32::MAX } else { alpha - remaining };
+        let (index, fresh) = self.credits.intern(Credit { key, paid }, space)?;
         if !fresh {
-            debug_assert!(self.credits.get(index).remaining > remaining);
-            self.credits.edit(index).remaining = remaining;
+            debug_assert!(self.credits.get(index).paid < paid);
+            self.credits.edit(index).paid = paid;
         }
         Some(())
     }
@@ -53,29 +57,38 @@ impl Side<'_> {
         (cursor.node, cursor.last)
     }
 
-    fn cached(&self, root: u32) -> Option<Option<TermId>> {
-        let slot = self.postings.find(self.cell(root))?;
+    fn front(&mut self, root: u32, arena: bool, space: &mut Space<'_>) -> Option<Front> {
+        if arena {
+            return self.arena.front(root, self.roots.get(root).node, space);
+        }
+        let Some(slot) = self.postings.find(self.cell(root)) else { return Some(Front::Missing) };
         let value = self.postings.get(slot).value;
-        Some((value != UNBOUND).then_some(value))
+        Some(Front::Stored((value != UNBOUND).then_some(value)))
     }
 
-    fn purchase(
+    /// Claim a scheduled event. Only the owning side knows how the
+    /// prefix is represented and when its resume position must move.
+    /// A cache hit still belongs to the requesting root's own BFS.
+    fn acquire(
         &mut self,
         root: u32,
         predicate: TermId,
+        front: Front,
+        arena: bool,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
-        let key = self.cell(root);
-        let value = self.read(root, predicate, meter);
-        let (_, fresh) = self.postings.intern(
-            Item {
-                key,
-                value: value.unwrap_or(UNBOUND),
-            },
-            space,
-        )?;
-        debug_assert!(fresh);
+        let value = match front {
+            Front::Stored(v) => v,
+            Front::Missing => self.read(root, predicate, meter),
+        };
+        if arena {
+            self.arena.advance(root, value, space)?;
+        } else if matches!(front, Front::Missing) {
+            let item = Item { key: self.cell(root), value: value.unwrap_or(UNBOUND) };
+            let (_, fresh) = self.postings.intern(item, space)?;
+            debug_assert!(fresh);
+        }
         Some(value)
     }
 }
@@ -90,10 +103,12 @@ impl Searches<'_> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Proof> {
+        let arena = matches!(mode, Mode::Arena { .. });
         let (meeting, advance, seal, alpha) = match mode {
+            Mode::Arena { meeting, seal } => (meeting, true, seal, 0),
             Mode::Shared { meeting, advance } => (meeting, advance, false, 0),
             Mode::Seal { meeting } => (meeting, true, true, 0),
-            Mode::Weighted { meeting, price } => (meeting, false, false, price as u8),
+            Mode::Weighted { meeting, price } => (meeting, false, false, price.current(self.counts())),
             _ => unreachable!(),
         };
         if meeting && self.forward.intersects(f, &self.reverse, r, space) {
@@ -105,23 +120,23 @@ impl Searches<'_> {
                 return Some(Proof::Seal);
             }
             changed = false;
-            let left = self.forward.cached(f);
-            let right = self.reverse.cached(r);
+            let left = self.forward.front(f, arena, space)?;
+            let right = self.reverse.front(r, arena, space)?;
             // The control keeps the original logical round boundaries.
             // The union policy first advances any prefix available for
             // free. A billed round begins only when both next items are
             // missing, then buys both, even after a decisive first step.
-            let billed = !advance || (left.is_none() && right.is_none());
+            let billed = !advance || (matches!(left, Front::Missing) && matches!(right, Front::Missing));
             if billed {
                 meter.round(space);
             }
             let mut costs = [0; 2];
             let mut delta = 0;
             if alpha != 0 {
-                costs = [self.forward.price(f, left.is_some(), alpha),
-                         self.reverse.price(r, right.is_some(), alpha)];
+                costs = [self.forward.price(f, matches!(left, Front::Stored(_)), alpha),
+                         self.reverse.price(r, matches!(right, Front::Stored(_)), alpha)];
                 delta = costs[0].min(costs[1]);
-                meter.raise(delta);
+                meter.raise(alpha, delta);
             }
             let mut arrival = [None; 2];
             for (i, (side, root, cached)) in
@@ -136,21 +151,18 @@ impl Searches<'_> {
                         meter.fund();
                     }
                     if costs[i] > delta {
-                        side.hold(root, costs[i] - 1 - delta, space)?;
+                        side.hold(root, alpha, costs[i] - 1 - delta, space)?;
                         continue;
                     }
                 }
-                let value = match cached {
-                    Some(v) => v,
-                    None if billed => side.purchase(root, predicate, meter, space)?,
-                    None => continue,
-                };
+                if !billed && matches!(cached, Front::Missing) { continue }
+                let value = side.acquire(root, predicate, cached, arena, meter, space)?;
                 arrival[i] = side.deliver(root, value, pair, i == 1, meter, space)?;
                 if seal && value.is_none() {
                     side.remember(root);
                     changed = true;
                 }
-                if cached.is_some() {
+                if matches!(cached, Front::Stored(_)) {
                     meter.reuse(value.is_some(), space);
                 }
             }
