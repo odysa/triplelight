@@ -9,6 +9,7 @@ mod functional_columns;
 mod exec;
 mod functions;
 mod optimizer;
+mod optional;
 mod paths;
 mod range_pushdown;
 #[cfg(feature = "rdfs")]
