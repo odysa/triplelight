@@ -25,7 +25,7 @@ def typed_count(size):
     return check_body(json.dumps(body).encode(), {"n"}, 1, 1)["typed"]
 
 
-def launch(args, arm, root):
+def launch(args, arm, root, diagnostics=True):
     # Run the same pre- and post-patch worker protocol. The common worker
     # sanitizes inherited options. Set only this experiment's two switches.
     binary = args.baseline if arm == "baseline" else args.binary
@@ -33,12 +33,12 @@ def launch(args, arm, root):
     if arm in ("baseline", "disabled", "meeting"):
         return binary
     wrapper = root / "worker"
-    wrapper.write_text("#!/bin/sh\n"
-                       f"export TL_CRJ_CLOSED={shlex.quote(arm)}\n"
-                       f"export TL_CRJ_CLOSED_LOG={shlex.quote(str(root / 'support.jsonl'))}\n"
-                       f'exec {shlex.quote(str(binary.resolve()))} "$@"\n')
+    script = "#!/bin/sh\n" + f"export TL_CRJ_CLOSED={shlex.quote(arm)}\n"
+    if diagnostics:
+        script += f"export TL_CRJ_CLOSED_LOG={shlex.quote(str(root / 'support.jsonl'))}\n"
+        args.dispatch_path = root / "demand.jsonl"
+    wrapper.write_text(script + f'exec {shlex.quote(str(binary.resolve()))} "$@"\n')
     wrapper.chmod(0o700)
-    args.dispatch_path = root / "demand.jsonl"
     return wrapper
 
 
