@@ -1,0 +1,16 @@
+[package]
+name = "triplelight-import-hdt"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[dependencies]
+hdt = { version = "=0.8.0", default-features = false }
+triplelight-storage = { path = "../../../crates/triplelight-storage" }
+triplelight-rdf = { path = "../../../crates/triplelight-rdf" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+mimalloc = { version = "=0.1.52", default-features = false }

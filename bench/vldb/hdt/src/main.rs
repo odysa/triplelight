@@ -1,0 +1,332 @@
+//! Convert a trusted four-section SPO HDT benchmark through the dictionary API.
+//! No HDT implementation or search index is linked into the database itself.
+use hdt::Hdt;
+use hdt::containers::{Bitmap, ControlInfo, ControlType, Sequence};
+use hdt::four_sect_dict::FourSectDict;
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+use std::path::Path;
+use triplelight_rdf::{BlankNode, Literal, NamedNode, Term};
+use triplelight_storage::external_build;
+
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+fn bad(error: impl std::fmt::Display) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, error.to_string())
+}
+
+// HDT stores unbracketed IRIs. Literals contain the raw lexical value, with
+// suffixes after the final quote. Do not unescape a raw backslash again.
+fn term(s: String) -> io::Result<Term> {
+    if let Some(rest) = s.strip_prefix('"') {
+        let (value, suffix) = rest
+            .rsplit_once('"')
+            .ok_or_else(|| bad("unclosed literal"))?;
+        let lit = if suffix.is_empty() {
+            Literal::new_simple_literal(value)
+        } else if let Some(lang) = suffix.strip_prefix('@') {
+            Literal::new_language_tagged_literal(value, lang).map_err(bad)?
+        } else if let Some(dt) = suffix.strip_prefix("^^<").and_then(|x| x.strip_suffix('>')) {
+            Literal::new_typed_literal(value, NamedNode::new(dt).map_err(bad)?)
+        } else {
+            return Err(bad("unsupported literal suffix"));
+        };
+        Ok(lit.into())
+    } else if let Some(node) = s.strip_prefix("_:") {
+        Ok(BlankNode::new(node).map_err(bad)?.into())
+    } else {
+        Ok(NamedNode::new(s).map_err(bad)?.into())
+    }
+}
+
+// Subject and object IDs share their prefix, but predicates have an
+// independent namespace. Convert the three domains to one zero-based table.
+#[derive(Clone, Copy, Debug)]
+struct Domains {
+    shared: usize,
+    subjects: usize,
+    predicates: usize,
+    objects: usize,
+}
+
+impl Domains {
+    fn from_sections(d: &FourSectDict) -> io::Result<Self> {
+        let shared = d.shared.num_strings;
+        let counts = [
+            shared,
+            d.subjects.num_strings,
+            d.predicates.num_strings,
+            d.objects.num_strings,
+        ];
+        if counts
+            .into_iter()
+            .try_fold(0usize, usize::checked_add)
+            .is_none_or(|n| n > u32::MAX as usize)
+        {
+            return Err(bad("HDT dictionary exceeds source code range"));
+        }
+        Ok(Self {
+            shared,
+            subjects: shared + d.subjects.num_strings,
+            predicates: d.predicates.num_strings,
+            objects: shared + d.objects.num_strings,
+        })
+    }
+
+    fn codes(self, subject: usize, p: usize, o: usize) -> io::Result<[u32; 3]> {
+        if subject >= self.subjects || p == 0 || p > self.predicates || o == 0 || o > self.objects {
+            return Err(bad("invalid HDT identifier"));
+        }
+        let predicate = self.subjects + p - 1;
+        let object = if o <= self.shared {
+            o - 1
+        } else {
+            self.subjects + self.predicates + (o - self.shared - 1)
+        };
+        Ok([subject as u32, predicate as u32, object as u32])
+    }
+}
+
+// The two bitmaps delimit objects of one (S,P) pair and predicates of one
+// subject. This scan needs only the encoded lists. Building HDT's reverse
+// search index would allocate a sort record for each triple.
+struct List {
+    ends: Bitmap,
+    values: Sequence,
+}
+
+impl List {
+    fn check(&self, groups: usize) -> io::Result<()> {
+        let n = self.values.entries;
+        if n == 0
+            || self.ends.len() != n.next_multiple_of(64)
+            || self.ends.num_ones() != groups
+            || !self.ends.at_last_sibling(n - 1)
+        {
+            return Err(bad("inconsistent HDT adjacency list"));
+        }
+        Ok(())
+    }
+}
+
+fn edges(
+    mut reader: impl BufRead,
+    domains: Domains,
+    expected: Option<usize>,
+) -> io::Result<impl Iterator<Item = io::Result<[u32; 3]>>> {
+    let control = ControlInfo::read(&mut reader).map_err(bad)?;
+    if control.control_type != ControlType::Triples
+        || control.format != "<http://purl.org/HDT/hdt#triplesBitmap>"
+        || control.get("order").as_deref() != Some("1")
+    {
+        return Err(bad("expected bitmap triples in SPO order"));
+    }
+    let y = Bitmap::read(&mut reader).map_err(bad)?;
+    let z = Bitmap::read(&mut reader).map_err(bad)?;
+    let predicates = List {
+        ends: y,
+        values: Sequence::read(&mut reader).map_err(bad)?,
+    };
+    let objects = List {
+        ends: z,
+        values: Sequence::read(&mut reader).map_err(bad)?,
+    };
+    if !reader.fill_buf()?.is_empty() {
+        return Err(bad("trailing HDT bytes"));
+    }
+    predicates.check(domains.subjects)?;
+    objects.check(predicates.values.entries)?;
+    let n = objects.values.entries;
+    if expected.is_some_and(|m| m != n) {
+        return Err(bad(format!("expected {expected:?} triples, found {n}")));
+    }
+    eprintln!(
+        "{} predicate groups, {n} triples",
+        predicates.values.entries
+    );
+    let (mut subject, mut pair) = (0, 0);
+    let mut previous = None;
+    Ok((0..n).map(move |i| {
+        let row = domains.codes(subject, predicates.values.get(pair), objects.values.get(i))?;
+        // The translation preserves the order of each HDT role. Require
+        // strict SPO order before deduplication can mask a duplicate.
+        if previous.replace(row).is_some_and(|prev| prev >= row) {
+            return Err(bad("HDT triples not in strict SPO order"));
+        }
+        if objects.ends.at_last_sibling(i) {
+            subject += usize::from(predicates.ends.at_last_sibling(pair));
+            pair += 1;
+        }
+        Ok(row)
+    }))
+}
+
+fn import(
+    file: &Path,
+    directory: &Path,
+    workers: usize,
+    expected: Option<usize>,
+) -> io::Result<()> {
+    let mut reader = BufReader::with_capacity(1 << 20, File::open(file)?);
+    Hdt::read_header(&mut reader).map_err(bad)?;
+    let d = FourSectDict::read(&mut reader)
+        .map_err(bad)?
+        .validate()
+        .map_err(bad)?;
+    let domains = Domains::from_sections(&d)?;
+    eprintln!("{domains:?}");
+    let terms = [d.shared, d.subjects, d.predicates, d.objects]
+        .into_iter()
+        .flat_map(|section| {
+            (1..=section.num_strings).map(move |id| term(section.extract(id).map_err(bad)?))
+        });
+    // Delay reading the edge section until the last dictionary section
+    // has been consumed and dropped. Propagate a read failure as a row error.
+    let triples = std::iter::once_with(move || edges(reader, domains, expected)).flat_map(
+        |result| -> Box<dyn Iterator<Item = _>> {
+            match result {
+                Ok(rows) => Box::new(rows),
+                Err(e) => Box::new(std::iter::once(Err(e))),
+            }
+        },
+    );
+    external_build::from_dictionary(directory, terms, triples, workers)
+}
+
+fn main() -> io::Result<()> {
+    let args: Vec<_> = std::env::args_os().collect();
+    let [_, input, output, workers, expected] = args.as_slice() else {
+        return Err(bad(
+            "usage: triplelight-import-hdt FILE.hdt NEW_DIRECTORY WORKERS EXPECTED_TRIPLES",
+        ));
+    };
+    let parse = |x: &std::ffi::OsStr| x.to_string_lossy().parse::<usize>().map_err(bad);
+    import(
+        input.as_ref(),
+        output.as_ref(),
+        parse(workers)?,
+        Some(parse(expected)?),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hdt::dict_sect_pfc::DictSectPFC;
+    use std::fs;
+
+    fn tiny(objects: [usize; 5]) -> Vec<u8> {
+        let mut out = Vec::new();
+        ControlInfo::global().write(&mut out).unwrap();
+        let header = b"<urn:graph> <urn:test> <urn:fixture> .\n";
+        ControlInfo::header(header.len()).write(&mut out).unwrap();
+        out.extend_from_slice(header);
+        let section =
+            |terms: &[&str]| DictSectPFC::compress_iter(terms.iter().copied(), terms.len(), 16);
+        let dict = FourSectDict {
+            shared: section(&["urn:both"]),
+            subjects: section(&["_:x", "urn:y"]),
+            predicates: section(&["urn:both", "urn:p"]),
+            objects: section(&["\"red\"@en", "urn:object"]),
+        };
+        dict.write(&mut out).unwrap();
+        // S1 P1 O1,O3 / S1 P2 O2 / S2 P1 O1 / S3 P2 O3
+        ControlInfo::bitmap_triples(1, 5).write(&mut out).unwrap();
+        Bitmap::new(&[0b1110]).write(&mut out).unwrap();
+        Bitmap::new(&[0b11110]).write(&mut out).unwrap();
+        Sequence::new([1, 2, 1, 2]).write(&mut out).unwrap();
+        Sequence::new(objects).write(&mut out).unwrap();
+        out
+    }
+
+    #[test]
+    fn four_sections_round_trip_shared_terms_and_report_trailing_data() {
+        let dir = std::env::temp_dir().join(format!("tl-hdt-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let hdt = dir.join("example.hdt");
+        let data = tiny([1, 3, 2, 1, 3]);
+        fs::write(&hdt, &data).unwrap();
+        let db = dir.join("db");
+        import(&hdt, &db, 2, Some(5)).unwrap();
+        let nt = dir.join("example.nt");
+        fs::write(
+            &nt,
+            concat!(
+                "<urn:both> <urn:both> <urn:both> .\n",
+                "<urn:both> <urn:both> <urn:object> .\n",
+                "<urn:both> <urn:p> \"red\"@en .\n",
+                "_:x <urn:both> <urn:both> .\n",
+                "<urn:y> <urn:p> <urn:object> .\n",
+            ),
+        )
+        .unwrap();
+        let control = dir.join("nt");
+        triplelight_storage::build_disk_snapshot(&control, Some(&nt)).unwrap();
+        let files = |path: &Path| {
+            fs::read_dir(path)
+                .unwrap()
+                .map(|entry| {
+                    let entry = entry.unwrap();
+                    (entry.file_name(), fs::read(entry.path()).unwrap())
+                })
+                .collect::<std::collections::BTreeMap<_, _>>()
+        };
+        assert_eq!(files(&db), files(&control));
+        let wrong = dir.join("wrong-count");
+        assert!(import(&hdt, &wrong, 1, Some(4)).is_err());
+        assert!(!wrong.join("MANIFEST").exists());
+        let mut extra = data.clone();
+        extra.push(0);
+        let mut corrupt = data.clone();
+        *corrupt.last_mut().unwrap() ^= 1;
+        let duplicate = tiny([1, 1, 2, 1, 3]);
+        let inversion = tiny([3, 1, 2, 1, 3]);
+        for (name, bytes) in [
+            ("duplicate", &duplicate[..]),
+            ("inversion", &inversion[..]),
+            ("extra", &extra[..]),
+            ("truncated", &data[..data.len() - 1]),
+            ("crc", &corrupt[..]),
+        ] {
+            fs::write(&hdt, bytes).unwrap();
+            let target = dir.join(name);
+            assert!(import(&hdt, &target, 1, None).is_err());
+            assert!(!target.join("MANIFEST").exists());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn lexical_values_are_raw_and_language_and_datatype_are_checked() {
+        let q = "hello \"quoted\" \\n";
+        assert_eq!(
+            term(format!("\"{q}\"")).unwrap(),
+            Term::from(Literal::new_simple_literal(q))
+        );
+        assert_eq!(
+            term("\"123\"^^<urn:t>".into()).unwrap().to_string(),
+            "\"123\"^^<urn:t>"
+        );
+        assert!(term("\"x\"@!".into()).is_err());
+        assert!(term("\"x".into()).is_err());
+        assert!(term("not a URL".into()).is_err());
+        assert!(term("\"x\"^^oops".into()).is_err());
+    }
+
+    #[test]
+    fn identifiers_do_not_cross_role_domains() {
+        let d = Domains {
+            shared: 3,
+            subjects: 5,
+            predicates: 4,
+            objects: 6,
+        };
+        assert_eq!(d.codes(4, 4, 3).unwrap(), [4, 8, 2]);
+        assert_eq!(d.codes(0, 1, 4).unwrap(), [0, 5, 9]);
+        for (s, p, o) in [(5, 1, 1), (1, 0, 1), (1, 5, 1), (1, 2, 7), (0, 2, 0)] {
+            assert!(d.codes(s, p, o).is_err());
+        }
+    }
+}
