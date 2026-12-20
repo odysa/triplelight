@@ -89,7 +89,9 @@ Build the peer stores from the identical source bytes using
 | `--peer qlever` | Index basename including directory, before .meta-data.json | Preinstalled pinned image from engines/measure.py |
 
 Specify the store with `--peer-store`. Fuseki gets a 12 GiB heap.
-QLever gets its 12G query setting. Use the local Docker daemon with
+QLever gets its 12G query setting. The index is mounted read-only,
+so the server runs with `--no-metrics-log` to avoid writing query
+events beside the index. Use the local Docker daemon with
 permission to run the pinned image and read the container cgroup.
 The driver requests an equal Docker memory and swap limit, checks
 effective CPU affinity and reads the container memory counters. Docker
