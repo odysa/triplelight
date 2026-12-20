@@ -165,6 +165,7 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch report > "$RUNNER_TEMP/crj-spokes-ledger.json"
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch --ablate report > "$RUNNER_TEMP/crj-axes-ledger.json"
           python3 -B bench/vldb/crj/posting_relay.py report bench/results/crj-posting-relay/ledger.json.gz --verify bench/results/crj-posting-relay/report.json
+          python3 -B bench/vldb/crj/posting_fan.py report bench/results/crj-posting-fan/ledger.json.gz --verify bench/results/crj-posting-fan/report.json
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_posting_*.py'
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-balance > "$RUNNER_TEMP/crj-posting-balance.json"
           cmp bench/results/crj-posting-balance/summary.json "$RUNNER_TEMP/crj-posting-balance.json"
