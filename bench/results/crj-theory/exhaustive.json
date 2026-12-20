@@ -1,0 +1,24 @@
+{
+  "thresholds": {
+    "functions": 10,
+    "instances": 10000,
+    "vectors_per_instance": 256,
+    "reachable_states": 178058,
+    "zero_opt": 1,
+    "tight_positive": 9905,
+    "worst_ratio": "2",
+    "violations": 0,
+    "cut_discrepancies": 0
+  },
+  "monotone": {
+    "functions": 20,
+    "instances": 160000,
+    "vectors_per_instance": 256,
+    "reachable_states": 3530026,
+    "zero_opt": 1,
+    "tight_positive": 83833,
+    "worst_ratio": "2",
+    "violations": 0,
+    "cut_discrepancies": 0
+  }
+}

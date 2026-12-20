@@ -132,6 +132,34 @@ The construction uses standard [graph closure](https://publications.polymtl.ca/6
 and integral flow. [The solver](../bench/vldb/crj/oracle/cut.py) reconstructs
 the prefixes and checks the original staircase points independently.
 
+### Root cover as a separate baseline
+
+[Dong et al., SPAA 2025, §§4.2–4.4](https://www.cs.ucr.edu/~xdong038/files/papers/2025/ppsp.pdf)
+already describe sharing bidirectional searches and a vertex-cover strategy
+for batches of point-to-point shortest paths. Their directed formulation
+splits sources from targets, allowing an exact bipartite cover. The
+[Boolean baseline](../bench/vldb/crj/oracle/cover.py) adapts that idea.
+It drops only free keys and minimizes root count by giving each remaining
+key the same two unit thresholds. It assigns every key to an elected root
+and searches until each assigned answer is known. We run both orientations
+of the unit cut, using the corresponding role first on doubly covered keys.
+Neither cover sees degree or prefix costs. Report both outcomes even on ties.
+This comparison measures traversal work and excludes planning time.
+
+Few roots can still require arbitrarily much work. Give one source two
+unreachable targets with empty incoming lists and let that source point
+to $d$ other vertices with empty outgoing lists. The unique minimum root
+cover costs $2d+1$ events on the source. Two reverse list ends certify
+the batch. For $d=1001$ the regression fixture checks 2,003 versus two.
+The reverse separation is also relevant. A good cover can use one event
+where mandatory paired progress costs two.
+
+The one-sided offline optimization is a bipartite instance of
+[Directed Power Vertex Cover](https://dmtcs.episciences.org/articles/4256/download).
+Each general staircase becomes parallel demands on the same two roles.
+The contribution under study is the explicit traversal model and how to
+evaluate and check its certificates, including implicit product demands.
+
 ## Factorized demand without an explicit cross product
 
 Take exactly one Cartesian product of two independent input factors. Write
@@ -369,6 +397,7 @@ python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
 python3 -B -m bench.vldb.crj.oracle.exhaustive
 ```
 
+The [frozen counts](../bench/results/crj-theory/exhaustive.json) are checked in CI.
 For the exhaustive check choose two roots per role, all four demands,
 lengths 0 through 3. A certificate is a nonincreasing list of four required
 reverse lengths ending in zero. The threshold family contains one free
@@ -405,6 +434,15 @@ $4096^2\cdot10^{18}$ in arbitrary-precision Python. A bounded result type
 must detect this overflow. Neither that value nor the event counts measure
 serialization, physical seeks, decoding, queueing, scheduling, actual RAM or
 end-to-end query latency.
+
+The root-cover tests also compare both orientations to all 64 possible
+root subsets on each of the 512 three-by-three role graphs. For a trace
+stream of distinct keys, evaluate this baseline with the same graph
+and fixture flags used by replay.
+
+```sh
+python3 -B -m bench.vldb.crj.oracle cover graph.json traces.jsonl --manifest manifest.json
+```
 
 ### Untimed private trace checks
 

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import re
 
+from .cover import evaluate
 from .factor_trace import assess_factor
 from .graph import Graph, LimitExceeded, pairs
 from .replay import assess
@@ -30,7 +31,7 @@ def report(graph_path, source, mode, manifest=None, factors=None):
         factor_bytes = factors.read_bytes()
         fixtures = factor_bytes.splitlines()
     if manifest:
-        if mode != "replay":
+        if mode == "simulate":
             raise ValueError("the fixture manifest applies only to actual traces")
         manifest_bytes = manifest.read_bytes()
         cases = [case for case in json.loads(manifest_bytes)["cases"] if case["eligible"]]
@@ -56,7 +57,10 @@ def report(graph_path, source, mode, manifest=None, factors=None):
                     check_case(batch, cases[i])
                     if not cases[i]["predicate_known"]:
                         active = absent
-                rows.extend(assess(active, batch, i, mode == "replay"))
+                if mode == "cover":
+                    rows.extend(evaluate(active, batch, i))
+                else:
+                    rows.extend(assess(active, batch, i, mode == "replay"))
             except LimitExceeded as exc:
                 skipped.append(dict(batch=i, reason=str(exc)))
             except (ArithmeticError, ValueError) as exc:
@@ -65,7 +69,7 @@ def report(graph_path, source, mode, manifest=None, factors=None):
         raise ValueError("empty batch source")
     result = dict(version=1, mode=mode, graph_sha256=hashlib.sha256(raw).hexdigest(),
                   input_sha256=digest.hexdigest(), batches=batches, verified=batches - len(skipped),
-                  row_kind="distinct_keys" if mode == "replay" else "input_occurrences",
+                  row_kind="input_occurrences" if mode == "simulate" else "distinct_keys",
                   skipped=skipped, metrics=rows)
     if cases is not None:
         if batches != len(cases):
@@ -81,7 +85,7 @@ def report(graph_path, source, mode, manifest=None, factors=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("simulate", "replay"))
+    parser.add_argument("mode", choices=("simulate", "replay", "cover"))
     parser.add_argument("graph", type=Path)
     parser.add_argument("source", type=Path)
     parser.add_argument("--manifest", type=Path, help="check every eligible fixture in order, including absent predicates")
