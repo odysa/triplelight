@@ -3223,3 +3223,200 @@ python3 -B -m "$s" report
 python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
     "$PRIVATE/original" "$PRIVATE/expanded" | cmp - "$r/signs/effect.json"
 ```
+
+## Paying for implications through earlier answers
+
+The chronological lower bound does **not** automatically extend to
+the component comparator. A later plan can advance an already answered
+pair to expose new implications.
+
+### A retired center
+
+Fix $k,m\ge1$ and width $w=k$. Make two disjoint bidirectional stars,
+with centers $s_0,t_0$ and corresponding children $s_i,t_i$ for
+$1\le i\le k$. Add $m$ private outgoing leaves at every source and
+$m$ private incoming leaves at every target. Place mutual edges before
+leaves. Each search within the appropriate star exhausts after
+
+$$
+P=(k+1)(2m+1)+2k
+$$
+
+deliveries. Give a fresh $x$ exactly $P$ fresh outgoing leaves.
+Request $(x,t_0)$ first, then $(s_i,t_i)$ for $0\le i\le k$, all
+plus. Optionally prepend a pair $(a,b)$ in two new disconnected fans
+of equal full search length $B>P$ in their respective directions.
+Take $B=0$ without these fans.
+
+The first star demand exhausts reverse $t_0$ after $P$ paired rounds.
+The center demand then resolves without opening any forward edge at
+$s_0$. Each remaining pair sees the center demand as a joint contact.
+The individual axes have missing pairs. The joint cut is truncated or
+has unrequested private children. There are no mutual arcs among the
+remaining live demands. Every one takes $P$ paired rounds. Total live
+full rounds are $B+(k+1)P$ and the maximum number of roles per round
+is two.
+
+An offline SCC plan can pay $B+P$, expose all $k$ center spokes of
+$s_0$, and expose one spoke each at $s_i$ and reverse $t_i$ for every
+child. This proves all signs in $B+P+3k$ deliveries. A scheduler
+that retires the center immediately can violate even the claimed
+factor of two against this comparator.
+
+**Exact prices.** At every nonnegative tariff with positive sum,
+start with $(\alpha+\beta)(P+B)$ and add the following cost per child.
+
+| Permitted certificates | Additional cost per child |
+|---|---:|
+| Chronology or simultaneous exclusion alone | $\beta P$ |
+| Component transfer, with or without exclusion | $\min(\beta P,2\alpha+3\beta)$ |
+| Unrestricted one-way transfer, with or without exclusion | $\min(\beta P,\alpha+\beta)$ |
+
+The extra disconnected fans must pay a full side. The demand from $x$
+needs at least $P$ deliveries and cells. No complete cut covers a child.
+If $j$ children avoid exhausting either principal, the others cost at
+least $(k-j)P$ deliveries on disjoint roles. A child avoiding exhaustion
+needs a contact **from** the center, hence one of $j$ distinct center
+spokes. SCC transfer also needs the return contact, hence the first
+delivery on each of that child's two principals. These contacts cost
+at least $j$ additional cells, or $2j$ with SCC transfer. Indeed the
+forward center and child postings are disjoint from the reverse star.
+If $x$ exhausted forward instead, its $2P+1$ cells alone already cover
+that lower bound. The resulting price is linear in $j$. Both endpoints
+are attainable by exhausting every reverse principal, or exposing all
+required contacts. No other member can connect two children without
+the center.
+
+**Physical guards are a different rule.** Once reverse $t_0$ exhausts,
+its closed region contains every $t_i$ and excludes every $s_i$. A
+stored guard for that region can settle each new query immediately.
+A fixed-opposite-endpoint citation alone cannot do that, as both
+coordinates differ from the center. A policy retaining the largest
+completed guard in each direction is sensitive to the optional fans.
+Both sides exhaust together at length $B$, retaining unrelated larger
+guards. At $k=4,m=8$ the old `closure-meeting`, `frontier4`,
+`frontier16`, `cited4` and `cited16` replays all cost 186 deliveries
+when $B=0$ and 1,120 when $B=95$. A directory retaining every closed
+guard would still find the useful region. The construction does not
+rule out that stronger memory model.
+
+### Constructing a valid obligation
+
+The [bounded reference policy](../bench/vldb/crj/postings/sign_rows.py)
+uses only delivered prefixes. Before each round, saturate all available
+proofs of the chosen system, including the permitted transfers and
+simultaneous groups. Write $L$ for the unresolved demands. Stop if
+$L$ is empty. Select a region $C$ as follows.
+
+1. For chronology or standalone simultaneous exclusion, use a smallest
+   outgoing closure starting at a live demand in the graph induced by
+   $L$. No proof needs to traverse through an earlier negative.
+2. With SCC transfer, include **all** visible outgoing contacts,
+   including ones to settled demands. Choose a smallest outgoing closure
+   starting at a live demand. All live vertices there are mutually
+   reachable. Otherwise some reachable live vertex would have a smaller
+   closure. A reached settled vertex is necessarily false, since a
+   settled positive would propagate back to the starting demand. It
+   cannot reach any of these live vertices, or they would already be
+   in a settled SCC.
+3. With unrestricted one-way transfer use the whole demand table.
+   A future negative could arrive from a previously unrelated demand.
+   No settled negative currently points to an unresolved vertex.
+
+Offer both next roles of every live demand in $C$, once per distinct
+role root. In cases 2 and 3 also protect against **new** contacts from
+retired negatives. A sufficient first version offers every role there
+whose seed posting is still open and has fewer than $w$ non-self
+neighbors. Other windows cannot generate a new arc. A previously
+settled demand needs no new cut to justify its own sign.
+
+Here is a tighter variant. Find a set of settled negatives whose two
+windows cannot grow and whose visible arcs stay within that set.
+Start with all such immutable pairs and repeatedly remove each vertex
+with an outgoing arc to a removed or ineligible vertex. Add this
+permanently closed set to the protected negatives. Write $N$ for the
+union of these and the settled negatives in $C$. We need to block
+possible new contacts from $N$ to a boundary consisting of the live
+demands and the other negatives. A new arc from a known negative to a
+known positive would contradict the signs. The additional immutable vertices
+require no offers.
+
+* When a potential contact requires growth on exactly one side,
+  force that role into the offer.
+* When both sides have to grow, offering **either** role blocks the
+  contact. All such possibilities for a given owner $(s,t)$ give the
+  same edge between forward $s$ and reverse $t$. Discard edges
+  incident to already offered roles. A minimum bipartite vertex cover
+  supplies the least additional cardinality for these local conditions.
+  The [ordinary prefix cut](../bench/vldb/crj/oracle/cut.py) with
+  unit thresholds computes it.
+
+There is no need to enumerate candidate endpoint products. Combine
+each seed and its retained neighbors as the visible coordinate set.
+An unfinished coordinate can only gain IDs above its last retained
+non-self ID, using $-1$ before any such ID. This conservatively allows
+an unseen member even when unobserved list contents would preclude it.
+For the non-diagonal boundary demands, store the largest source at each
+target and largest target at each source. Comparing those maxima on
+the at most $w+1$ visible opposite coordinates detects one-sided
+growth. A visible pair in the boundary is impossible by construction.
+If neither single-side test succeeds, sort the source keys and store
+suffix maxima of targets. One successor search tests for a pair
+strictly above both thresholds. A match involving a visible seed
+would already have triggered a single-side test. This construction
+takes linear space in the demand count, plus the cover graph with at
+most one edge per owner. After finding the protected set, the boundary
+queries take $O(n\log n+nw)$ total time for $n$ demands, excluding
+the cover solver. This cost does not include the reference policy's
+repeated full proof closure.
+
+**Why every stronger plan hits the offer.** Suppose a feasible plan
+does not extend any offered role. Take the coordinatewise maximum of
+its prefixes and the online prefixes. This preserves all earlier
+proofs. The live rows under consideration have unchanged prefixes.
+Every reachable retired negative stays inside the protected negative
+region. A new escape would require extending a forced role or both
+ends of a covered edge. Consequently no SCC proof of an unresolved
+sign can newly leave the region and return. In the unrestricted case,
+every unresolved principal is fixed and no negative can acquire a new
+route into the live region. A simultaneous certificate involving
+other rows restricts to its live members in the region, since all
+their visible obligations are internal or already settled. Physical
+and ordinary earlier-fact proofs have the same property. Induction
+on the stronger plan's proof steps now implies that the selected
+live rows were already provable before the offer, a contradiction.
+
+The grouped funding proof therefore holds against the **chosen**
+stronger optimum with $d$ equal to the largest protected offer.
+At unit delivery price, taking the full offer each time charges
+disjoint private tokens. More generally
+$Y\le J^*_{\rm chosen}\le\text{paid}\le dY$. Feasibility in the
+middle follows from the current proof saturation itself. This bound
+prices neither discovering the obligations nor the repeated closures.
+
+### Independent escape tests
+
+A row can be checked against **all** plans by one maximal test. Keep
+each offered role at its current length and give every other role its
+full prefix. If this still fails to prove the batch, every shorter
+vector avoiding the row also fails. The [checker](../bench/vldb/crj/postings/sign_row_checks.py)
+compares 6,720 schedules on 280 small instances with all six exact
+systems and four tariffs. The [receipts](../bench/results/crj-posting-oracle/signs/rows.json)
+record 25,240 such maximal tests. The explicit larger stars use the
+closed-form optima and the same per-row tests. They are separate
+from these schedule counts.
+
+| $k=4,m=8$ | Live-only events | All growing windows | Boundary cover | Largest offer before and after cover | Optimal SCC deliveries |
+|---|---:|---:|---:|---|---:|
+| $B=0$ | 930 | 216 | 206 | 7 to 3 | 105 |
+| $B=95$ | 1,120 | 406 | 396 | 7 to 3 | 200 |
+
+The two-child relabeling in the checker exposes a role pair for which
+both windows could grow. Blocking just one reduces the largest offer
+from five roles to four. These examples concern a tiny, bounded
+reference scheduler and establish no production timing advantage.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_sign_rows
+python3 -B -m bench.vldb.crj.postings.sign_row_checks | cmp - "$r/signs/rows.json"
+```
