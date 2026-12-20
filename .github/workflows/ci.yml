@@ -136,6 +136,10 @@ jobs:
           cmp bench/results/crj-sorted-fences/summary.json "$RUNNER_TEMP/crj-sorted-fences.json"
           python3 -B bench/vldb/crj/fence_effects.py bench/results/crj-sorted-fences > "$RUNNER_TEMP/fence-effects.json"
           cmp bench/results/crj-sorted-fences/effects.json "$RUNNER_TEMP/fence-effects.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-arena > "$RUNNER_TEMP/crj-posting-arena.json"
+          cmp bench/results/crj-posting-arena/summary.json "$RUNNER_TEMP/crj-posting-arena.json"
+          python3 -B bench/vldb/crj/priced_effects.py bench/results/crj-posting-arena > "$RUNNER_TEMP/arena-effects.json"
+          cmp bench/results/crj-posting-arena/effects.json "$RUNNER_TEMP/arena-effects.json"
           for suite in classification workloads reference; do
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done
