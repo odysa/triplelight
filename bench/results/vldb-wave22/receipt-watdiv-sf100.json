@@ -1,0 +1,6 @@
+{
+  "dataset": "watdiv-sf100",
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "input_sha256": "814295bc436fefc765fea5abd8baabd8362751e3fec757daae329c937424e18c",
+  "manifest_sha256": "62796b0a005693414c5fd4f4a219955797206e0f29af5f28b1b81580a0a3b6d3"
+}
