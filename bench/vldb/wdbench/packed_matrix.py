@@ -68,6 +68,7 @@ def read_trial(name, doc):
     multi = "adaptive" if name.startswith("adaptive-") else "off"
     borrow = name.endswith("-loan")
     require(doc.get("multi") == multi and doc.get("borrow") is borrow
+            and doc.get("search", "restart") == "restart"
             and doc["filter_mode"] == "hybrid" and doc.get("order") == "pair", "controls changed")
     arms = ["off"] if name == "main" else list(ARMS)
     if name.endswith("-local"):

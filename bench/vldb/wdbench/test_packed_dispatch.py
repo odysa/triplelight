@@ -58,6 +58,13 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(events(raw), {"filter.fence": 1, "filter.sweep": 1, "frames.target": 600,
                                       "frames.visits": 372, "frames.direct": 79})
 
+    def test_directory_method_and_comparisons(self):
+        raw = (b"packed_directory method=gallop words=35 comparisons=52\n"
+               b"packed_directory method=private words=3 comparisons=4\n"
+               b"packed_directory method=gallop words=1 comparisons=17 partial\n")
+        self.assertEqual(events(raw), {"directory.gallop": 1, "directory.words": 35,
+                                      "directory.comparisons": 52})
+
     def test_boundary_replays_are_separate_from_checked_reads(self):
         raw = (b"packed_carry replays=6\n"
                b"packed_carry replays=8 partial\n"
