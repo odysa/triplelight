@@ -164,7 +164,8 @@ def qlever(args, queries, record, budget):
         flags += ["--memory", mem, "--memory-swap", mem, "--cpuset-cpus",
                   ",".join(map(str, sorted(os.sched_getaffinity(0))))]
     cmd = [*flags, "--entrypoint", "/qlever/qlever-server", QLEVER,
-           "-i", f"/index/{index.name}", "-p", "7001", "-m", "12G", "-s", "150s", "-n", "true"]
+           "-i", f"/index/{index.name}", "-p", "7001", "-m", "12G", "-s", "150s", "-n", "true",
+           "--no-metrics-log"]
     with container(docker, 7001, cmd) as (cid, url):
         url += "/"
         wait_ready(lambda: ready(url, True), 120)
