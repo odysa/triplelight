@@ -4,7 +4,7 @@ import unittest
 
 from .relay_dispatch import read_ledger
 from .report import RESULTS, lines
-from .spoke_dispatch import MODES, compare, validate
+from .spoke_dispatch import MODES, SPLIT_MODES, compare, validate
 
 
 class PublicSpokes(unittest.TestCase):
@@ -36,3 +36,24 @@ class PublicSpokes(unittest.TestCase):
             state[key] += 1
             with self.assertRaises(ValueError):
                 validate(changed)
+
+    def test_separate_axis_and_cross_ledgers(self):
+        directory = RESULTS / "spoke-ablations"
+        cases = lines(directory / "predictions.jsonl")
+        runs = read_ledger(directory / "runs.jsonl")
+        checked = compare(cases, runs, ablate=True)
+        self.assertEqual(set(checked), set(SPLIT_MODES))
+        self.assertEqual(len(runs["runs"]), 70)
+        for width, delta in ((1, 212), (4, 225)):
+            axis, combined = checked[f"seed-axis{width}"], checked[f"spokes{width}"]
+            self.assertEqual(axis["optimum"] - combined["optimum"], delta)
+        with self.assertRaises(ValueError):
+            compare(cases, runs | {"revision": "0"*40}, ablate=True)
+        for mode, key in (("seed-axis4", "rect_no"), ("seed-cross1", "sealed")):
+            changed = deepcopy(cases)
+            changed[-1]["predictions"][mode]["counts"][key] += 1
+            with self.assertRaises(ValueError):
+                validate(changed, ablate=True)
+        cases[0]["predictions"]["seed-cross1"]["warm_events"] = 1
+        with self.assertRaises(ValueError):
+            validate(cases, ablate=True)

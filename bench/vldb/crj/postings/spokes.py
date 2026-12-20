@@ -46,13 +46,14 @@ class Seed(Cursor):
 class _Pivot:
     """An unknown entry permanently rules out its corresponding negative cover."""
 
-    def __init__(self, sources, targets, answers, counts):
+    def __init__(self, sources, targets, answers, counts, rule):
         self.sources = sources
         self.targets = targets
         self.answers = answers
         self.counts = counts
+        self.rule = rule
         self.x = self.y = 0
-        self.possible = [True, True, True]
+        self.possible = [rule != "cross", rule != "cross", rule != "axis"]
 
     def test(self, u, v, kind):
         if u == v or u not in self.sources or v not in self.targets:
@@ -71,17 +72,27 @@ class _Pivot:
             self.counts.citation_no += 1
         return False
 
-    def decide(self, f, r):
+    def axis(self, f, r):
         for u in f.first[self.x:]:
             if self.test(u, r.root, 0):
-                return "relay", True
+                return True
         for v in r.first[self.y:]:
             if self.test(f.root, v, 1):
-                return "relay", True
+                return True
+        return False
+
+    def cross(self, f, r):
         for i, u in enumerate(f.first):
             for v in r.first[self.y if i < self.x else 0:]:
                 if self.test(u, v, 2):
-                    return "relay", True
+                    return True
+        return False
+
+    def decide(self, f, r):
+        if self.rule != "cross" and self.axis(f, r):
+            return "relay", True
+        if self.rule != "axis" and self.cross(f, r):
+            return "relay", True
         self.x, self.y = len(f.first), len(r.first)
         if (f.complete and self.possible[0]) or (r.complete and self.possible[1]):
             self.counts.sealed += 1
@@ -93,9 +104,11 @@ class _Pivot:
         return None
 
 
-def run(graph, rows, plus, inverse, width, *, limit=2_000_000):
+def run(graph, rows, plus, inverse, width, *, rule="both", limit=2_000_000):
     if type(width) is not int or width < 1:
         raise ValueError("expected a positive integral spoke width")
+    if rule not in ("both", "axis", "cross"):
+        raise ValueError("expected both, axis or cross")
     forward, reverse = graph.orient(inverse)
     sources, targets, answers = {}, {}, {}
     paid = {}
@@ -112,7 +125,7 @@ def run(graph, rows, plus, inverse, width, *, limit=2_000_000):
         if zero is not None:
             answers[s, t] = zero
             continue
-        pivot = _Pivot(sources, targets, answers, counts)
+        pivot = _Pivot(sources, targets, answers, counts, rule)
         met = not f.arrived.isdisjoint(r.arrived)
         changed = True
         while (proof := verdict(f, r, met)) is None:

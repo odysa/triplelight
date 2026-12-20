@@ -3,7 +3,7 @@ import unittest
 
 from ..oracle.graph import Graph, LimitExceeded, offline
 from ..prefixes.refine import Budget
-from .spoke_checks import gap
+from .spoke_checks import bridge, gap
 from .spoke_cut import SpokeCut
 from .spokes import run
 
@@ -30,6 +30,19 @@ class FrozenWindows(unittest.TestCase):
                 self.assertEqual(early["optimum"], 19 if positive else 37)
                 self.assertEqual(late["ordinary"], late["optimum"])
                 self.assertEqual(early, gap(6, positive, w, inverse=True))
+
+    def test_bridges_require_both_endpoints(self):
+        for w in (1, 4):
+            for positive in (False, True):
+                graph, rows = bridge(6, positive)
+                baseline = gap(6, positive, w)
+                for rule in ("axis", "cross"):
+                    c, seen, paid = run(graph, rows, True, False, w, rule=rule)
+                    cut = SpokeCut(graph, seen, False, w, set(), paid, rule=rule).solve()
+                    self.assertEqual(set(seen.values()), {positive})
+                    self.assertTrue(cut["exact"])
+                    self.assertEqual(c.rect_no+c.rect_yes, 0 if rule == "axis" else 6)
+                    self.assertEqual(cut["lower"], baseline["ordinary" if rule == "axis" else "optimum"])
 
     def test_cycle_and_no_cycle_can_use_the_same_two_windows(self):
         for positive in (True, False):

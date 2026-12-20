@@ -2130,3 +2130,53 @@ and simultaneous advancement of a shared role.
 python3 -B -m unittest bench.vldb.crj.postings.test_sink
 python3 -B -m bench.vldb.crj.postings.sink_checks | cmp - "$r/sink/checks.json"
 ```
+
+## Isolating joint versus one-sided citations
+
+A [second worker build](../bench/results/crj-posting-oracle/spoke-ablations/runs.jsonl)
+at `b7d9cd4931c572cfeeb9d786565ff817b10eb525` reran all three
+controls and added four restricted schedules. The axis rule keeps both
+one-sided tests. The cross rule keeps only $U\times V$. Every arm
+retains ordinary proofs, the same input order, and all earlier answers,
+including those resolved without a citation. All 70 attempts completed
+without fallback. The typed references and independent predictions
+agree, including the original controls' graph and verdict counters.
+
+| Schedule | Events | Edges | Rounds | Exact directional optimum |
+|---|---:|---:|---:|---:|
+| meeting | 666,578 | 413,589 | 333,289 | 409,593 |
+| seed-axis1 | 588,362 | 357,978 | 294,181 | 362,138 |
+| seed-cross1 | 665,634 | 413,043 | 332,817 | 409,230 |
+| spokes1 | 587,922 | 357,717 | 293,961 | 361,926 |
+| seed-axis4 | 572,218 | 345,034 | 286,109 | 352,811 |
+| seed-cross4 | 665,586 | 413,015 | 332,793 | 408,967 |
+| spokes4 | 571,764 | 344,761 | 285,882 | 352,586 |
+
+Relative to the one-sided rule, joint tests saved 440 events at width
+one, all on `c2rpqs/143`. They saved 454 at width four, with 450 from
+that query and four from `c2rpqs/126`. The exact optima decreased by
+212 and 225. In isolation joint tests saved 944 and 992 events relative
+to meeting. Thus the bridge family's asymptotic separation coexists with
+a small marginal benefit here. These counts alone cannot justify paying
+the extra lookups in production.
+
+The [independent cuts](../bench/results/crj-posting-oracle/spoke-ablations/predictions.jsonl)
+omit the excluded witnesses. The same threshold proof applies. The
+online schedules share no progress with each other. The offline
+inspector processes cross1, cross4, axis1 and axis4 in that order. It
+may reread an already inspected prefix past the current arm's own
+online work. Each such prefix extension counts as `warm_events` against
+that arm's inspection budget before its first cut. These extensions and
+subsequent new inspections are independent of execution costs.
+
+```sh
+s=bench.vldb.crj.postings.spoke_dispatch
+python3 -B -m "$s" --ablate report
+python3 -B -m "$s" --ablate forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" "$PRIVATE/flow" > "$PRIVATE/ablate.jsonl"
+cmp "$PRIVATE/ablate.jsonl" "$r/spoke-ablations/predictions.jsonl"
+python3 -B -m "$s" --ablate capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/ablate-worker"
+python3 -B -m "$s" --ablate project "$PRIVATE/ablate.jsonl" "$WORKER" \
+    "$PRIVATE/ablate-worker/probe" --revision b7d9cd4931c572cfeeb9d786565ff817b10eb525 \
+    > "$PRIVATE/ablate-runs.jsonl"
+```

@@ -21,7 +21,7 @@ def _initial(profile, width):
     return first, end
 
 
-def _witnesses(f, r, left, right, earlier):
+def _witnesses(f, r, left, right, earlier, rule):
     """Construct threshold points without using the online proof evaluator."""
     x, done_x = left
     y, done_y = right
@@ -32,7 +32,12 @@ def _witnesses(f, r, left, right, earlier):
     # Three disjoint kinds of positive bridges. The same lookup also
     # checks whether the entire corresponding set certified a negative.
     xs, ys = {f.root: 0}, {r.root: 0}
-    for a, b, i, j in ((x, ys, done_x, 0), (xs, y, 0, done_y), (x, y, done_x, done_y)):
+    eligible = []
+    if rule != "cross":
+        eligible.extend(((x, ys, done_x, 0), (xs, y, 0, done_y)))
+    if rule != "axis":
+        eligible.append((x, y, done_x, done_y))
+    for a, b, i, j in eligible:
         covered = i is not None and j is not None
         for u, h in a.items():
             for v, k in b.items():
@@ -48,10 +53,13 @@ def _witnesses(f, r, left, right, earlier):
 class SpokeCut(Inspection):
     """Reuse geometric refinement. No unseen seed completion earns a negative."""
 
-    def __init__(self, graph, answers, inverse, width, free, paid, budget=Budget(), solver=None):
+    def __init__(self, graph, answers, inverse, width, free, paid, budget=Budget(), solver=None, *, rule="both"):
         if type(width) is not int or width < 1:
             raise ValueError("expected a positive integral width")
         self.width = width
+        if rule not in ("both", "axis", "cross"):
+            raise ValueError("expected both, axis or cross")
+        self.rule = rule
         self.solver = solver
         self.budget = budget
         self.work = sum(paid.values())
@@ -82,7 +90,7 @@ class SpokeCut(Inspection):
                 self.probes += min(len(f.arrivals), len(r.arrivals)) + (1+len(left[0]))*(1+len(right[0]))-1
                 if self.probes > self.budget.intersections:
                     raise LimitExceeded("spoke_probes")
-                shared = list(_witnesses(f, r, left, right, earlier))
+                shared = list(_witnesses(f, r, left, right, earlier, self.rule))
                 a, top_a = f.bounds(t, self.work+1)
                 b, top_b = r.bounds(s, self.work+1)
                 lo = Certificate.witnesses(a, b, shared)
