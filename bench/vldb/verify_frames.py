@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Compare two four- or six-order stores with an independent Python frame reader.
+
+Validate entire directories and the exact term dictionary. Under sampling, only
+selected frames and their OSP dependencies are decoded and CRC checked.
+"""
+
+import argparse
+from array import array
+from bisect import bisect_left
+from contextlib import ExitStack
+import hashlib
+import json
+import mmap
+from pathlib import Path
+import struct
+import sys
+
+HEADER = struct.Struct("<8sQQ")
+DIRECTORY = struct.Struct("<QQQIQ")
+REFERENCE = struct.Struct("<QBBHIHI")
+ROW = struct.Struct("<QQQ")
+MASK = (1 << 64) - 1
+BLOCK = 256
+ORDERS = ("spo", "osp", "pos", "pso", "sop", "ops")
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def crc_entry(value):
+    for _ in range(8):
+        value = (value >> 1) ^ (0x82F63B78 if value & 1 else 0)
+    return value
+
+
+CRC_TABLE = tuple(map(crc_entry, range(256)))
+
+
+def crc32c(data):
+    crc = 0xFFFFFFFF
+    for byte in data:
+        crc = CRC_TABLE[(byte ^ crc) & 255] ^ (crc >> 8)
+    return crc ^ 0xFFFFFFFF
+
+
+def decode(data, count, adaptive):
+    """Read consecutive little-endian bit streams as arbitrary-width integers."""
+    check(0 < count <= BLOCK and 27 <= len(data) <= 27 + BLOCK * 24, "bad frame dimensions")
+    cursor = 27
+
+    def take(n):
+        nonlocal cursor
+        cursor += n
+        check(cursor <= len(data), "short frame")
+        return data[cursor - n:cursor]
+
+    def packed(n, width):
+        check(0 <= width <= 64, "invalid packed width")
+        if width == 0:
+            return [0] * n
+        bits = int.from_bytes(take((n * width + 7) // 8), "little")
+        check(bits.bit_length() <= n * width, "nonzero packed padding")
+        mask = (1 << width) - 1
+        return [(bits >> bit) & mask for bit in range(0, width * n, width)]
+
+    def offsets(n, base, flag):
+        values = [base + v for v in packed(n, flag & 127)]
+        check(max(values) <= MASK, "offset overflow")
+        if flag & 128:
+            values = [(x >> 4) | ((x & 15) << 60) for x in values]
+        return values
+
+    def gaps(base, width, resets):
+        values = packed(count, width)
+        check(values[0] == 0, "nonzero initial gap")
+        for i, delta in enumerate(values):
+            if i in resets:
+                check(delta == 0, "nonzero gap at restart")
+                base = resets[i]
+            base += delta
+            values[i] = base
+        return values
+
+    lanes = []
+    for col, base in enumerate(ROW.unpack_from(data)):
+        flag = data[24 + col]
+        if adaptive and 65 <= flag <= 127:
+            resets = {}
+            prev = 0
+            for _ in range(take(1)[0]):
+                pos, value = struct.unpack("<BQ", take(9))
+                check(prev < pos < count, "invalid restart position")
+                resets[pos] = value
+                prev = pos
+            lane = gaps(base, flag - 65, resets)
+        elif adaptive and flag == 193 and col:
+            n, mode = take(2)
+            check(2 <= n <= 128 and n < count and 1 <= (mode & 127) <= 64, "bad dictionary")
+            symbols = offsets(n, base, mode)
+            check(len(set(symbols)) == n, "duplicate dictionary symbol")
+            codes = packed(count, (n - 1).bit_length())
+            check(list(dict.fromkeys(codes)) == list(range(n)), "bad first-occurrence codes")
+            lane = [symbols[code] for code in codes]
+        elif col:
+            lane = offsets(count, base, flag)
+        else:
+            lane = gaps(base, flag, {})
+        check(0 < min(lane) and max(lane) <= MASK, "zero or overflowing ID")
+        lanes.append(lane)
+    check(cursor == len(data), "trailing data")
+    return list(zip(*lanes))
+
+
+class Index:
+    """Map physical payloads to logical blocks with compact offset arrays."""
+
+    def __init__(self, path, stack):
+        self.path = path
+        self.stack = stack
+        self.osp = None
+        with path.open("rb") as source:
+            data = self.data = stack.enter_context(mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ))
+        self.magic, self.count, width = HEADER.unpack_from(data)
+        self.projected = self.magic in (b"RDFPOS01", b"RDFPOS02")
+        self.adaptive = self.magic in (b"RDFIDX06", b"RDFPOS02")
+        check(width == BLOCK and (self.magic in (b"RDFIDX05", b"RDFIDX06")
+              or (self.projected and path.name == "pos")), f"{path} unsupported format")
+        n = self.blocks = (self.count + BLOCK - 1) // BLOCK
+        start = self.start = len(data) - 32 - n * DIRECTORY.size
+        check(start >= HEADER.size, f"{path} truncated index")
+        checksum = hashlib.sha256(data[:HEADER.size])
+        with memoryview(data)[start:-32] as directory:
+            checksum.update(directory)
+        check(checksum.digest() == data[-32:], f"{path} directory checksum mismatch")
+        self.identity = checksum.hexdigest()
+        self.offsets = array("Q", [0]) * n
+        self.slots = array("I", [0]) * n if self.projected else range(n)
+        cursor = HEADER.size
+        for physical in range(n):
+            raw = struct.unpack_from("<Q", data, start + physical * DIRECTORY.size + 28)[0]
+            if self.projected:
+                logical = raw >> 32
+                length = raw & 0xFFFFFFFF
+                check(logical < n and not self.offsets[logical], "invalid directory permutation")
+                self.slots[logical] = physical
+            else:
+                logical = physical
+                length = raw
+            check(27 <= length <= 27 + BLOCK * 24 or (self.projected and length == REFERENCE.size),
+                  "invalid block length")
+            self.offsets[logical] = cursor
+            cursor += length
+        check(cursor == start, f"{path} payload length mismatch")
+        prev = (0, 0, 0)
+        for i in range(n):
+            last = self.entry(i)[:3]
+            check(all(last) and last > prev, "invalid directory key")
+            prev = last
+
+    def entry(self, i):
+        return DIRECTORY.unpack_from(self.data, self.start + DIRECTORY.size * self.slots[i])
+
+    def project(self, payload, count):
+        if self.osp is None:
+            self.osp = Index(self.path.with_name("osp"), self.stack)
+            check(self.osp.count == self.count and self.osp.adaptive == self.adaptive, "wrong OSP version")
+        osp = self.osp
+        offset, skip, last, length1, crc1, length2, crc2 = REFERENCE.unpack(payload)
+        first = bisect_left(osp.offsets, offset)
+        check(first < osp.blocks and osp.offsets[first] == offset, "not an OSP frame boundary")
+        parts = [(length1, crc1)]
+        if skip + count > BLOCK:
+            parts.append((length2, crc2))
+        else:
+            check((length2, crc2) == (0, 0), "unused OSP reference")
+        rows = []
+        for i, (length, crc) in enumerate(parts, first):
+            check(i < osp.blocks and osp.entry(i)[3:] == (crc, length), "OSP descriptor mismatch")
+            block = osp.read(i)
+            rows.extend(block)
+        check(len(block) == last + 1 and skip + count <= len(rows), "wrong OSP reference span")
+        return [(p, o, s) for o, s, p in rows[skip:skip + count]]
+
+    def read(self, i):
+        entry = self.entry(i)
+        length = entry[4] & 0xFFFFFFFF
+        offset = self.offsets[i]
+        payload = self.data[offset:offset + length]
+        check(crc32c(payload) == entry[3], f"{self.path} block {i} checksum mismatch")
+        count = min(BLOCK, self.count - i * BLOCK)
+        if self.projected and length == REFERENCE.size:
+            rows = self.project(payload, count)
+        else:
+            rows = decode(payload, count, self.adaptive)
+        prev = self.entry(i - 1)[:3] if i else (0, 0, 0)
+        check(rows[-1] == entry[:3] and rows[0] > prev and all(a < b for a, b in zip(rows, rows[1:])),
+              f"{self.path} block {i} order mismatch")
+        return rows
+
+
+def windows(blocks, prefix, samples, width, seed):
+    """Stratify by logical rank. Clip oversized windows to disjoint strata."""
+    if not samples:
+        yield range(blocks if prefix is None else min(prefix, blocks))
+        return
+    n = min(samples, blocks)
+    for i in range(n):
+        lo, hi = blocks * i // n, blocks * (i + 1) // n
+        size = min(width, hi - lo)
+        draw = hashlib.sha256(f"{seed}/{i}".encode()).digest()
+        start = lo + int.from_bytes(draw[:8], "little") % (1 + hi - lo - size)
+        yield range(start, start + size)
+
+
+def compare(a, b, order, selection):
+    with ExitStack() as stack:
+        left, right = (Index(path / order, stack) for path in (a, b))
+        check(left.count == right.count, f"{order} row counts differ")
+        total = compared = 0
+        digest = hashlib.sha256()
+        for window in windows(left.blocks, **selection):
+            for i in window:
+                expected = left.read(i)
+                actual = right.read(i)
+                if expected != actual:
+                    row = next(j for j, pair in enumerate(zip(expected, actual)) if pair[0] != pair[1])
+                    raise ValueError(f"{order} row {i * BLOCK + row} differs {expected[row]} vs {actual[row]}")
+                digest.update(struct.pack("<Q", i))
+                digest.update(b"".join(ROW.pack(*row) for row in expected))
+                total += len(expected)
+                compared += 1
+        return dict(order=order, rows=left.count, checked_rows=total, checked_blocks=compared,
+                    full=compared == left.blocks, checked_sha256=digest.hexdigest(),
+                    identities=[left.identity, right.identity],
+                    formats=[left.magic.decode(), right.magic.decode()])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("baseline", type=Path)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("--orders", nargs="+", choices=ORDERS, default=ORDERS[:4])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prefix-blocks", type=int)
+    mode.add_argument("--sample-windows", type=int)
+    parser.add_argument("--window-blocks", type=int, default=1)
+    parser.add_argument("--seed", type=int, default=44)
+    parser.add_argument("--ids-only", action="store_true", help="skip dictionary byte equality")
+    args = parser.parse_args()
+    if any(n is not None and n < 1 for n in (args.prefix_blocks, args.sample_windows, args.window_blocks)):
+        parser.error("block and window counts must be positive")
+    selection = dict(prefix=args.prefix_blocks, samples=args.sample_windows, width=args.window_blocks,
+                     seed=args.seed)
+    result = dict(status="failed", selection=selection, dictionary_sha256=None, comparisons=[])
+    try:
+        if not args.ids_only:
+            for root in (args.baseline, args.candidate):
+                with (root / "dictionary.unified").open("rb") as source:
+                    digest = hashlib.file_digest(source, "sha256").hexdigest()
+                check(result["dictionary_sha256"] in (None, digest), "term dictionaries differ")
+                result["dictionary_sha256"] = digest
+        for order in args.orders:
+            record = compare(args.baseline, args.candidate, order, selection)
+            if result["comparisons"]:
+                check(result["comparisons"][0]["rows"] == record["rows"], "order counts differ")
+            result["comparisons"].append(record)
+        result["status"] = "ok"
+    except (ValueError, OSError, struct.error) as error:
+        result["error"] = str(error)
+    print(json.dumps(result, indent=2))
+    return int(result["status"] != "ok")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

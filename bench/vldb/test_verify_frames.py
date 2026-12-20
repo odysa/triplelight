@@ -1,0 +1,88 @@
+"""Independent wire fixtures for the V5, adaptive and projected POS readers."""
+import hashlib
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+
+if __package__:
+    from . import verify_frames as frames
+else:
+    import verify_frames as frames
+
+
+def write_index(path, magic, n, records):
+    header = struct.pack("<8sQQ", magic, n, 256)
+    body = bytearray()
+    directory = bytearray()
+    for logical, last, payload in records:
+        body.extend(payload)
+        length = len(payload) + ((logical << 32) if magic.startswith(b"RDFPOS") else 0)
+        directory.extend(struct.pack("<QQQIQ", *last, frames.crc32c(payload), length))
+    path.write_bytes(header + body + directory + hashlib.sha256(header + directory).digest())
+
+
+class FrameReaderTests(unittest.TestCase):
+    def test_crc32c_and_noncanonical_lanes(self):
+        self.assertEqual(frames.crc32c(b"123456789"), 0xE3069283)
+        header = struct.pack("<QQQBBB", 1, 2, 3, 0, 0, 193)
+        codes = bytes([3, 2, 0x24, 0x24])
+        self.assertEqual(frames.decode(header + codes, 4, True), [(1, 2, x) for x in (3, 4, 5, 3)])
+        for data, mode in [(header + codes, False), (header + codes[:-1], True),
+                           (header + codes + b"\0", True), (header + codes[:-1] + b"\x34", True)]:
+            with self.assertRaises(ValueError):
+                frames.decode(data, 4, mode)
+
+    def test_gap_restarts_and_padding(self):
+        header = struct.pack("<QQQBBB", 5, 7, 9, 0, 0, 66)
+        data = header + struct.pack("<BBQB", 1, 2, 2, 0b1010)
+        self.assertEqual(frames.decode(data, 4, True), [(5, 7, x) for x in (9, 10, 2, 3)])
+        for bit in (1, 4, 128):
+            with self.assertRaises(ValueError):
+                frames.decode(data[:-1] + bytes([data[-1] | bit]), 4, True)
+
+    def test_strata_cover_no_block_twice_and_clip_oversize_windows(self):
+        for blocks in (0, 1, 2, 5, 35, 128):
+            for samples in (1, 3, 4, 8):
+                result = list(frames.windows(blocks, None, samples, 3, 44))
+                self.assertEqual(result, list(frames.windows(blocks, None, samples, 3, 44)))
+                logical = [i for window in result for i in window]
+                self.assertEqual(logical, sorted(set(logical)))
+                self.assertEqual(len(logical), min(3 * samples, blocks))
+                self.assertTrue(all(i < blocks for i in logical))
+
+    def test_two_part_projection_in_reverse_physical_order(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            baseline, projected = root / "v5", root / "shared"
+            baseline.mkdir()
+            projected.mkdir()
+            first = struct.pack("<QQQBBB", 1, 2, 2, 0, 0, 8) + bytes(range(256))
+            tail = struct.pack("<QQQBBB", 2, 2, 1, 0, 0, 0)
+            write_index(baseline / "pos", b"RDFIDX05", 257,
+                        [(0, (1, 2, 257), first), (1, (2, 2, 1), tail)])
+            # OSP starts with (2,1,2), then the 256 projected tuples.
+            for adaptive in (False, True):
+                width = 66 if adaptive else 8
+                subjects = (b"\0\xfe" + b"\xff" * 31) if adaptive else bytes(range(256))
+                head = struct.pack("<QQQBBB", 2, 1, 1, 0, width, 1) + subjects + b"\1" + bytes(31)
+                end = struct.pack("<QQQBBB", 2, 257, 1, 0, 0, 0)
+                write_index(projected / "osp", b"RDFIDX06" if adaptive else b"RDFIDX05", 257,
+                            [(0, (2, 256, 1), head), (1, (2, 257, 1), end)])
+                ref = struct.pack("<QBBHIHI", 24, 1, 0, len(head), frames.crc32c(head),
+                                  len(end), frames.crc32c(end))
+                write_index(projected / "pos", b"RDFPOS02" if adaptive else b"RDFPOS01", 257,
+                            [(1, (2, 2, 1), tail), (0, (1, 2, 257), ref)])
+                selection = dict(prefix=None, samples=None, width=1, seed=44)
+                result = frames.compare(baseline, projected, "pos", selection)
+                self.assertTrue(result["full"])
+                self.assertEqual(result["checked_rows"], 257)
+                with (projected / "osp").open("r+b") as source:
+                    source.seek(24 + len(head) - 32)
+                    source.write(b"\0")
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    frames.compare(baseline, projected, "pos", selection)
+                selection["prefix"] = 1
+                result = frames.compare(baseline, baseline, "pos", selection)
+                self.assertFalse(result["full"])
+                self.assertEqual(result["checked_rows"], 256)

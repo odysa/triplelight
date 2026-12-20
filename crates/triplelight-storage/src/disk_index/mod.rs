@@ -5,6 +5,7 @@ mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
 
+use crate::block_codec::{Format, Policy};
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
@@ -16,6 +17,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
 
 mod reader;
+#[cfg(test)]
+mod adaptive_bench;
 
 const MAGIC_V2: &[u8; 8] = b"RDFIDX02";
 const MAGIC_V3: &[u8; 8] = b"RDFIDX03";
@@ -24,6 +27,9 @@ const MAGIC_V4: &[u8; 8] = b"RDFIDX04";
 /// `RDFIDX04` with 4-byte CRC-32C block checksums instead of 32-byte SHA-256 (task #143). Written by default;
 /// `RDFIDX02/03/04` stay readable. Footer identity remains SHA-256 of header + directory (binding blocks via CRC-32C).
 const MAGIC_V5: &[u8; 8] = b"RDFIDX05";
+/// Experimental triple format with optional gap and dictionary lanes. The
+/// checksum and directory layouts are identical to RDFIDX05.
+const MAGIC_V6: &[u8; 8] = b"RDFIDX06";
 /// Graph-first quad indexes (task #36): four IDs per row, otherwise the `RDFIDX03` layout.
 const MAGIC_QUAD_V1: &[u8; 8] = b"RDFQIX01";
 /// `RDFQIX01` plus tag-rotated columns, as `RDFIDX04` is to `RDFIDX03`.
@@ -238,16 +244,30 @@ enum IndexVersion {
     #[cfg(test)]
     V4,
     V5,
+    V6(Policy),
 }
 impl IndexVersion {
-    fn rotated(self) -> bool {
-        #[cfg(test)]
-        return !matches!(self, Self::V3);
-        #[cfg(not(test))]
-        true
+    fn current<const N: usize>() -> Self {
+        if N != 3 {
+            return Self::V5;
+        }
+        match std::env::var("TL_ADAPTIVE").as_deref() {
+            Ok("gap") => Self::V6(Policy::Gap),
+            Ok("dict") => Self::V6(Policy::Dictionary),
+            Ok("all") => Self::V6(Policy::All),
+            _ => Self::V5,
+        }
+    }
+    fn encode<const N: usize>(self, block: &[[TermId; N]]) -> io::Result<Vec<u8>> {
+        match self {
+            Self::V6(codec) => codec.encode(block),
+            #[cfg(test)]
+            Self::V3 => super::block_codec::encode(block, false),
+            _ => super::block_codec::encode(block, true),
+        }
     }
     fn crc32c(self) -> bool {
-        matches!(self, Self::V5)
+        matches!(self, Self::V5 | Self::V6(_))
     }
     fn magic<const N: usize>(self) -> &'static [u8; 8]
     where
@@ -259,6 +279,7 @@ impl IndexVersion {
             #[cfg(test)]
             Self::V4 => <Width<N> as SupportedWidth<N>>::ROTATED_SHA,
             Self::V5 => <Width<N> as SupportedWidth<N>>::MAGIC,
+            Self::V6(_) => MAGIC_V6,
         }
     }
 }
@@ -276,7 +297,7 @@ where
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) {
         return write_index_format(out, count, rows, IndexVersion::V3);
     }
-    write_index_format(out, count, rows, IndexVersion::V5)
+    write_index_format(out, count, rows, IndexVersion::current::<N>())
 }
 
 /// Write a sorted stream in a single pass without knowing the row count up front, seeking back to
@@ -292,7 +313,7 @@ where
     if WRITE_OLDER_ON_THIS_THREAD.with(|c| c.get()) {
         return write_index_seekable_format(out, rows, IndexVersion::V3);
     }
-    write_index_seekable_format(out, rows, IndexVersion::V5)
+    write_index_seekable_format(out, rows, IndexVersion::current::<N>())
 }
 #[cfg(test)]
 thread_local! {
@@ -340,7 +361,7 @@ where
             if block.is_empty() {
                 return Ok(());
             }
-            let bytes = super::block_codec::encode(block, version.rotated())?;
+            let bytes = version.encode(block)?;
             for id in block.last().unwrap() {
                 meta.extend_from_slice(&id.0.to_le_bytes());
             }
@@ -600,9 +621,8 @@ pub struct DiskIndex<const N: usize = 3> {
     blocks: Vec<BlockMeta>,
     /// Populated only for legacy SHA-256 formats (`RDFIDX02/03/04`, `RDFQIX01/02`); `None` for CRC-32C formats.
     legacy_sha256: Option<Vec<[u8; 32]>>,
-    compressed: bool,
-    /// The format allows tag-rotated block columns (`RDFIDX04`/`RDFIDX05`, `RDFQIX02`/`RDFQIX03`).
-    rotated: bool,
+    /// `None` only for the original uncompressed triple format.
+    codec: Option<Format>,
     cache: Vec<RwLock<CacheShard<N>>>,
     shard_capacity: usize,
     verification: Mutex<()>,
@@ -635,15 +655,17 @@ where
         let file = File::open(&path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let projection = N == 3 && &header[..8] == shared::MAGIC;
-        let (compressed, rotated, use_crc32c) = match &header[..8] {
-            _ if projection => (true, true, true),
-            m if N == 3 && m == MAGIC_V2 => (false, false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (true, false, false),
-            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (true, true, false),
-            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (true, true, true),
+        let projection = N == 3 && (&header[..8] == shared::MAGIC || &header[..8] == shared::ADAPTIVE);
+        let (codec, use_crc32c) = match &header[..8] {
+            m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => (Some(Format::Adaptive), true),
+            _ if projection => (Some(Format::Rotated), true),
+            m if N == 3 && m == MAGIC_V2 => (None, false),
+            m if m == <Width<N> as SupportedWidth<N>>::OLDER => (Some(Format::Plain), false),
+            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (Some(Format::Rotated), false),
+            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (Some(Format::Rotated), true),
             _ => return Err(invalid("bad index magic or version")),
         };
+        let compressed = codec.is_some();
         let rows = u64::from_le_bytes(header[8..16].try_into().unwrap());
         if u64::from_le_bytes(header[16..24].try_into().unwrap()) != BLOCK_ROWS {
             return Err(invalid("bad block size"));
@@ -772,8 +794,7 @@ where
             last_keys,
             blocks: entries,
             legacy_sha256,
-            compressed,
-            rotated,
+            codec,
             verification: Mutex::new(()),
             cache: (0..16)
                 .map(|_| {
@@ -1543,6 +1564,9 @@ mod tests {
             .map(|i| [tag(1, 10 + i / 6), tag(1, 3 + i % 6), tag([1, 3, 0xf][(i % 3) as usize], 1 + i * 37)])
             .collect();
         let (mut v5, mut v4, mut v3) = (Vec::new(), Vec::new(), Vec::new());
+        let mut v6 = Vec::new();
+        write_index_format(&mut v6, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V6(Policy::All)).unwrap();
+        assert_eq!(&v6[..8], MAGIC_V6);
         write_index_format(&mut v5, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V5).unwrap();
         write_index_format(&mut v4, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V4).unwrap();
         write_index_format(&mut v3, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V3).unwrap();
@@ -1553,7 +1577,7 @@ mod tests {
         assert_eq!(v4.len() - v5.len(), blocks * 28, "CRC-32C saves 28 B per directory entry");
         assert!(v5.len() * 3 < v3.len() * 2, "rotated object columns: {} against {} bytes", v5.len(), v3.len());
         assert_eq!(std::mem::size_of::<BlockMeta>(), 16);
-        for (name, bytes, expect_legacy) in [("v5", &v5, false), ("v4", &v4, true), ("v3", &v3, true)] {
+        for (name, bytes, expect_legacy) in [("v6", &v6, false), ("v5", &v5, false), ("v4", &v4, true), ("v3", &v3, true)] {
             let path = std::env::temp_dir().join(format!("rdf-index-format-{name}-{}", std::process::id()));
             std::fs::write(&path, bytes).unwrap();
             let index = DiskIndex::<3>::open(&path).unwrap();
