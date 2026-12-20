@@ -980,6 +980,7 @@ name = "wdbench-ids"
 version = "0.1.0"
 dependencies = [
  "mimalloc",
+ "sha2",
  "triplelight",
 ]
 
