@@ -109,8 +109,17 @@ def verify_gates(runs):
     return max(runs[tag]["utc_seconds"]["complete"] for tag in GATES)
 
 
-def report(folder):
+def controls(folder):
+    """Verify separate gate receipts without changing the full sweep pack set."""
     runs, receipts = corpus.load(folder)
+    gates, hashes = corpus.load(folder / "extensions/gates")
+    require(gates.keys() == GATES.keys() and hashes.keys() == GATES.keys(), "wrong extension gates")
+    require(all(receipts.get(tag, h) == h for tag, h in hashes.items()), "conflicting sweep gate")
+    return runs | gates, receipts | hashes
+
+
+def report(folder):
+    runs, receipts = controls(folder)
     observer = runs[corpus.OBSERVER]
     inputs = v2.inputs(observer)
     refs = inputs["checked-v2.json"]["answers"]
@@ -127,12 +136,14 @@ def report(folder):
             for key, outcome in worker["outcomes"].items():
                 if key in refs and isinstance(outcome, list):
                     require(same(outcome, refs[key]), "full run disagrees with independent answer")
-    for path in (folder / "cohorts").glob("*.json.gz"):
-        tag = path.name.removesuffix(".json.gz")
-        run, _ = read_run(path, tag)
-        panel.validate(run, tag, observer)
-        windows.append(run["utc_seconds"])
-        boots.add(run["trial_boot_sha256"])
+    for directory, tags in (("cohorts", panel.TAGS), ("worker-age", panel.AGE_TAGS)):
+        for path in (folder / directory).glob("*.json.gz"):
+            tag = path.name.removesuffix(".json.gz")
+            require(tag in tags, "unexpected earlier trial")
+            run, _ = read_run(path, tag)
+            panel.validate(run, tag, observer)
+            windows.append(run["utc_seconds"])
+            boots.add(run["trial_boot_sha256"])
     for path in sorted((folder / "extensions").glob("*.json.gz")):
         tag = path.name.removesuffix(".json.gz")
         require(tag in v2.TAGS, "unknown extension")

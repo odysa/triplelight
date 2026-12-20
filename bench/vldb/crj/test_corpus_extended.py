@@ -113,6 +113,21 @@ class Extensions(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "changed subgroup inputs"):
                 v2.preparation(root)
 
+    def test_gates_are_separate_complete_and_consistent(self):
+        main, candidate = ext.GATES
+        original = ({main: "old"}, {main: "a"})
+        for gates, hashes in (({main: 0}, {main: "a"}),
+                              ({main: 0, candidate: 1}, {main: "changed", candidate: "b"})):
+            with patch.object(corpus, "load", side_effect=[original, (gates, hashes)]):
+                with self.assertRaises(ValueError):
+                    ext.controls(Path("corpus"))
+        gates = {main: "old", candidate: "new"}
+        hashes = {main: "a", candidate: "b"}
+        with patch.object(corpus, "load", side_effect=[original, (gates, hashes)]) as read:
+            self.assertEqual(ext.controls(Path("corpus")), (gates, hashes))
+            read.assert_called_with(Path("corpus/extensions/gates"))
+        self.assertEqual(original, ({main: "old"}, {main: "a"}))
+
     def test_every_interface_and_policy_and_conditional_denominators(self):
         runs, receipts = deepcopy(self.controls)
         for i, (tag, role) in enumerate(ext.GATES.items()):
@@ -123,7 +138,10 @@ class Extensions(unittest.TestCase):
                                  workers={m: arms[role] for m, arms in v2.workers().items()})
             gate["evidence"]["inputs_sha256"]["samples.jsonl"] = digest(tag.encode())
             runs[tag], receipts[tag] = gate, digest(encoded(gate))
-        with TemporaryDirectory() as tmp, patch.object(corpus, "load", return_value=(runs, receipts)):
+        gates = {tag: runs.pop(tag) for tag in ext.GATES}
+        hashes = {tag: receipts.pop(tag) for tag in ext.GATES}
+        loads = [(runs, receipts), (gates, hashes)]
+        with TemporaryDirectory() as tmp, patch.object(corpus, "load", side_effect=loads):
             root = Path(tmp)
             folder = root / "extensions"
             folder.mkdir()

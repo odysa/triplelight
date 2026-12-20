@@ -143,8 +143,13 @@ proofs and observer. Preserve the original inputs alongside
 `extended.ready`. Pack verified completed tags individually as they
 arrive. The commands below show the final complete set.
 
+The two producer gates live under `extensions/gates/`. This keeps the
+full-sweep pack set frozen. The verifier requires exactly these two
+additional identities, checks any duplicate tag against the full-sweep
+hash, and includes the earlier worker-age jobs in its chronology.
+
 ```bash
-python3 -B "$c/corpus_pack.py" "$raw" "$b" gate-crj6-both-base gate-crj9-both-integrated
+python3 -B "$c/corpus_pack.py" "$raw" "$b/extensions/gates" gate-crj6-both-base gate-crj9-both-integrated
 for phase in additional answers timing filtered; do
   python3 -B "$c/corpus_cohort_pack.py" "$raw" "$b" \
     "$phase-crj6-crj9-ids" "$phase-crj6-crj9-http"
