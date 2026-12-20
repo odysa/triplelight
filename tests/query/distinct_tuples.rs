@@ -184,3 +184,29 @@ fn subquery_projection_clears_hidden_bindings_before_joining_back() {
         assert_eq!(got, rows(query(&snap, &expected).unwrap()), "{q}");
     }
 }
+
+#[test]
+fn full_projection_permutations_fit_one_id_buffer() {
+    use triplelight::exec::MemoryBudget;
+    let mut data = String::new();
+    for i in 0..500 {
+        data.push_str(&format!("<urn:i{i}> <urn:p> <urn:v{}> .\n", i % 19));
+    }
+    let snap = MemorySnapshot::from_ntriples(data.as_bytes()).unwrap();
+    let input = rows(query(&snap, "SELECT ?s ?o ?p ?u WHERE { ?s ?p ?o }").unwrap());
+    let budget = MemoryBudget::new(18_000);
+    let opts = Options { memory_budget: Some(&budget), ..Default::default() };
+    for (cols, order) in [
+        ("?u ?s ?o ?p", [3, 0, 1, 2]),
+        ("?o ?s ?u ?p", [1, 0, 3, 2]),
+        ("?p ?o ?s ?u", [2, 1, 0, 3]),
+    ] {
+        for (suffix, offset, n) in [("", 0, 500), ("OFFSET 37 LIMIT 317", 37, 317)] {
+            let q = format!("SELECT DISTINCT {cols} WHERE {{ ?s ?p ?o }} {suffix}");
+            let expected: Vec<_> = input.iter().skip(offset).take(n)
+                .map(|r| order.map(|i| r[i].clone()).to_vec()).collect();
+            assert_eq!(rows(query_with(&snap, &q, &opts).unwrap()), expected, "{q}");
+            assert_eq!(budget.used(), 0);
+        }
+    }
+}

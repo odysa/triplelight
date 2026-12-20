@@ -4,6 +4,26 @@ use crate::*;
 use std::time::Instant;
 use triplelight_core::wide::{TableCatalog, TableId};
 
+/// Compile a full-width projection into independent row swaps. Each
+/// swap puts one slot at its final destination, so a cycle of length n
+/// takes n-1 swaps. Repeated selectors require the ordinary gather.
+fn projection_swaps(columns: &[usize]) -> Option<Vec<(usize, usize)>> {
+    let mut destination = vec![usize::MAX; columns.len()];
+    for (to, &from) in columns.iter().enumerate() {
+        if destination[from] != usize::MAX { return None }
+        destination[from] = to;
+    }
+    let mut swaps = Vec::new();
+    for i in 0..columns.len() {
+        while destination[i] != i {
+            let j = destination[i];
+            swaps.push((i, j));
+            destination.swap(i, j);
+        }
+    }
+    Some(swaps)
+}
+
 impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// The first, explicitly forced physical path. It unions every matching table
     /// with the ordinary BGP restricted to subjects absent from those tables.
@@ -513,6 +533,19 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                 let mut v = flat;
                 v.truncate(end_row * w);
                 ids = v;
+            } else if proj_w == w && (out_rows == bgp_rows || self.budget.is_some())
+                && let Some(swaps) = projection_swaps(&idx)
+            {
+                // Keep a single ID buffer when the whole result is consumed
+                // or a second one could exhaust an explicit memory budget.
+                for i in start_row..end_row {
+                    if i.is_multiple_of(4096) { self.check(); }
+                    let base = i * w;
+                    for &(a, b) in &swaps { flat.swap(base + a, base + b); }
+                    if start_row != 0 { flat.copy_within(base..base + w, base - start_row * w); }
+                }
+                flat.truncate(out_rows * w);
+                ids = flat;
             } else {
                 self.fits((flat.len().saturating_add(out_rows.saturating_mul(proj_w)) as u64).saturating_mul(8));
                 ids = Vec::with_capacity(out_rows * proj_w);
