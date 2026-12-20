@@ -2,6 +2,7 @@
 //! morsel-style: large inputs are split into chunks that rayon workers extend independently.
 mod degree;
 mod flat;
+mod spokes;
 mod triangle;
 #[allow(dead_code)] mod table_plan; // automatic selection awaits calibrated residual costs
 use super::{storage_failure, UNBOUND};
@@ -235,24 +236,40 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
     /// Greedy order with exact index counts, evaluated by index nested-loop joins.
     /// `post` runs after every join step with the set of variables bound so far (used to apply filters as early as
     /// their variables are bound).
-    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
+    pub fn eval_greedy(&self, pats: &[[Slot; 3]], leaves: &[usize], rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), trace: Option<&mut Trace>) -> Vec<TermId> {
+        self.eval_greedy_with(pats, leaves, false, rows, post, trace)
+    }
+
+    fn eval_greedy_with(&self, pats: &[[Slot; 3]], leaves: &[usize], sample: bool, mut rows: Vec<TermId>, post: &mut dyn FnMut(&mut Vec<TermId>, &HashSet<usize>), mut trace: Option<&mut Trace>) -> Vec<TermId> {
         let w = self.w;
         if rows.is_empty() { return rows }
         let mut remaining: Vec<usize> = (0..pats.len()).collect();
         let mut bound = self.bound_in_every_row(&rows);
+        let mut sampled_steps = 0usize;
         while !remaining.is_empty() && !rows.is_empty() {
-            let sample = rows[..w].to_vec();
             let is_bound_leaf = |pi: usize| {
                 leaves.contains(&pi) && matches!(pats[pi][0], Slot::Var(v) if bound.contains(&v))
             };
-            // A bound output-only leaf unlocks neither a filter nor another join. On
-            // equal estimated fanout, let the other pattern reduce the input first.
-            let (k, _, _) = remaining.iter().enumerate()
-                .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], &bound, &sample)))
-                .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
-                    .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap();
+            let choice = if sample {
+                self.choose_spoke(pats, &remaining, &bound, &mut rows, trace.as_deref_mut())
+            } else { None };
+            let k = if let Some(k) = choice {
+                sampled_steps += 1;
+                if rows.is_empty() { break }
+                k
+            } else {
+                // A bound output-only leaf unlocks neither a filter nor another join. On
+                // equal estimated fanout, let the other pattern reduce the input first.
+                remaining.iter().enumerate()
+                    .map(|(k, &pi)| (k, pi, self.estimate(&pats[pi], &bound, &rows[..w])))
+                    .min_by(|a, b| a.2.partial_cmp(&b.2).unwrap()
+                        .then_with(|| is_bound_leaf(a.1).cmp(&is_bound_leaf(b.1)))).unwrap().0
+            };
             let pi = remaining.remove(k);
             rows = self.join_step(&pats[pi], pi, &rows, &mut bound, post, trace.as_deref_mut());
+        }
+        if sampled_steps > 0 && let Some(trace) = trace {
+            trace.note("sampled_steps", sampled_steps);
         }
         rows
     }
@@ -352,6 +369,7 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         if let Some(out) = self.extend_sort_merge(pat, rows) { return (out, "sort-merge") }
         if let Some(out) = self.extend_hash(pat, rows) { return (out, "hash") }
         if let Some(out) = self.extend_sorted(pat, rows) { return (out, "sorted") }
+        if let Some(out) = self.extend_member_cursor(pat, rows) { return (out, "member-cursor") }
         if let Some(out) = self.extend_pairs(pat, rows) { return (out, "cursor") }
         if rows.len() / w.max(1) >= 2 * MORSEL {
             let parts: Vec<Vec<TermId>> = rows.par_chunks(w * MORSEL).map(|c| self.extend_seq(pat, c)).collect();
@@ -453,6 +471,51 @@ impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
         for &i in &order { let i = i as usize; sorted.extend_from_slice(&rows[i * w..(i + 1) * w]) }
         drop(order);
         self.extend_merge(pat, &sorted)
+    }
+
+    /// Test fully bound rows against one ordered list. A seek certifies
+    /// both its hit and the gap from the requested key up to that hit.
+    /// Keep that interval even when inputs repeat or arrive out of order.
+    fn extend_member_cursor(&self, pat: &[Slot; 3], rows: &[TermId]) -> Option<Vec<TermId>> {
+        let w = self.w;
+        if w == 0 || rows.len() / w < 32 || self.budget.is_some() { return None }
+        let v = match *pat {
+            [Slot::Var(v), _, _] | [_, _, Slot::Var(v)] => v,
+            _ => return None,
+        };
+        let (perm, prefix) = unary_key(pat, v)?;
+        if rows.chunks_exact(w).any(|r| r[v] == UNBOUND) { return None }
+        // A memory index exposes the whole list directly. Locate that slice
+        // once instead of finding the constant prefix again on every seek.
+        let tails = self.snap.matching_tail(perm, &prefix);
+        let full = self.snap.matching_rows(perm, &prefix);
+        let filter = |chunk: &[TermId]| {
+            let mut probe = self.snap.probe(perm);
+            let mut out = Vec::with_capacity(chunk.len());
+            let mut lo = UNBOUND;
+            let mut hit = Some(UNBOUND);
+            for (i, row) in chunk.chunks_exact(w).enumerate() {
+                if i.is_multiple_of(CHECK_ROWS) { self.check(); }
+                let key = row[v];
+                if key < lo || hit.is_some_and(|id| id < key) {
+                    hit = if let Some(list) = tails {
+                        list.get(list.partition_point(|r| r[1] < key)).map(|r| r[1])
+                    } else if let Some(list) = full {
+                        list.get(list.partition_point(|r| r[2] < key)).map(|r| r[2])
+                    } else {
+                        probe.seek(&prefix, key).unwrap_or_else(|e| storage_failure(e))
+                    };
+                    lo = key;
+                }
+                if hit == Some(key) { out.extend_from_slice(row); }
+            }
+            out
+        };
+        Some(if rows.len() / w >= 2 * MORSEL && rayon::current_num_threads() > 1 {
+            rows.par_chunks(w * MORSEL).map(filter).collect::<Vec<_>>().concat()
+        } else {
+            filter(rows)
+        })
     }
 
     /// Membership filter for a pattern with two constants and one variable bound in every row (e.g.
