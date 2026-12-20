@@ -93,6 +93,12 @@ impl Record for Arrival {
     fn key(&self) -> Self::Key { (self.origin, self.value) }
 }
 
+#[derive(Clone, Copy)]
+enum Front {
+    Missing,
+    Stored(Option<TermId>),
+}
+
 struct Side<'g> {
     probe: Box<dyn Probe + 'g>,
     roots: Table<Cursor>,

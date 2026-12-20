@@ -2,8 +2,7 @@
 //! The local key is (vertex, previous neighbor). Graph, predicate and
 //! orientation are constant in a Side. UNBOUND means list start in
 //! the key, or end of list in the value. Every real term remains valid.
-use super::arena::Front;
-use super::{Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
+use super::{Front, Meter, Mode, Pair, Proof, Record, Searches, Side, Space, TermId, UNBOUND};
 
 pub(super) struct Item {
     key: Pair,
@@ -67,23 +66,29 @@ impl Side<'_> {
         Some(Front::Stored((value != UNBOUND).then_some(value)))
     }
 
-    fn purchase(
+    /// Claim a scheduled event. Only the owning side knows how the
+    /// prefix is represented and when its resume position must move.
+    /// A cache hit still belongs to the requesting root's own BFS.
+    fn acquire(
         &mut self,
         root: u32,
         predicate: TermId,
+        front: Front,
+        arena: bool,
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<Option<TermId>> {
-        let key = self.cell(root);
-        let value = self.read(root, predicate, meter);
-        let (_, fresh) = self.postings.intern(
-            Item {
-                key,
-                value: value.unwrap_or(UNBOUND),
-            },
-            space,
-        )?;
-        debug_assert!(fresh);
+        let value = match front {
+            Front::Stored(v) => v,
+            Front::Missing => self.read(root, predicate, meter),
+        };
+        if arena {
+            self.arena.advance(root, value, space)?;
+        } else if matches!(front, Front::Missing) {
+            let item = Item { key: self.cell(root), value: value.unwrap_or(UNBOUND) };
+            let (_, fresh) = self.postings.intern(item, space)?;
+            debug_assert!(fresh);
+        }
         Some(value)
     }
 }
@@ -150,15 +155,8 @@ impl Searches<'_> {
                         continue;
                     }
                 }
-                let value = match cached {
-                    Front::Stored(v) => v,
-                    Front::Missing if !billed => continue,
-                    Front::Missing if arena => side.read(root, predicate, meter),
-                    Front::Missing => side.purchase(root, predicate, meter, space)?,
-                };
-                if arena {
-                    side.arena.advance(root, value, space)?;
-                }
+                if !billed && matches!(cached, Front::Missing) { continue }
+                let value = side.acquire(root, predicate, cached, arena, meter, space)?;
                 arrival[i] = side.deliver(root, value, pair, i == 1, meter, space)?;
                 if seal && value.is_none() {
                     side.remember(root);

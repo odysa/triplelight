@@ -2,7 +2,7 @@
 //! the same oriented list. Index the list once, then each root keeps
 //! a dense offset. Offsets survive growth, even when another root
 //! extends the list while the first root is suspended.
-use super::{END, Record, Space, Table, TermId, UNBOUND};
+use super::{END, Front, Record, Space, Table, TermId, UNBOUND};
 
 const COMPLETE: u32 = 1 << 31;
 
@@ -29,11 +29,6 @@ pub(super) struct Directory {
     lists: Table<Prefix>,
     positions: Vec<Position>,
     values: Vec<TermId>,
-}
-
-pub(super) enum Front {
-    Missing,
-    Stored(Option<TermId>),
 }
 
 impl Directory {
