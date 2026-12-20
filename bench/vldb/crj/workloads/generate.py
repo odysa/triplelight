@@ -75,8 +75,10 @@ def generate(folder, split, sizes):
         tests = []
     else:
         controls, extra = [], []
-        fixtures = posting_cases if split == "postings" else families
-        tests = [case for n in sizes for case in fixtures(g, n)]
+        if split in ("postings", "tails"):
+            tests = [case for n in sizes for case in posting_cases(g, n, tails=split == "tails")]
+        else:
+            tests = [case for n in sizes for case in families(g, n)]
     oracle = Reachable(g.edges)
     folder.mkdir()
     queries = folder / "queries"

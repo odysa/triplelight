@@ -2,7 +2,7 @@
 from families import Batch
 
 
-def posting_cases(graph, n):
+def posting_cases(graph, n, *, tails=False):
     # Distinct demands share neither endpoint. In the first two cases
     # forward completion of all demands has 4n+1 unique events. Keeping
     # eager logical pairs buys n(2n+3) private reverse events on top.
@@ -28,6 +28,9 @@ def posting_cases(graph, n):
     # solution duplicates and leave some targets unreachable.
     pairs = list(zip(starts, leaves))
     yield Batch("shared-hits", n, pairs + pairs + list(zip(starts, targets)), control="order")
+
+    if not tails:
+        return
 
     # Only the first target is expensive in reverse. A search through
     # all free cached suffixes may perform far more CPU work than eager
