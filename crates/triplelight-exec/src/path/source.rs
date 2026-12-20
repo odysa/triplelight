@@ -2,6 +2,8 @@
 //! suffix. Propagate possible witnesses backwards first, then select on
 //! the source column as the BGP is produced. The producer still determines
 //! input order and multiplicity, including repeated values of that column.
+mod factors;
+
 use super::{Ctx, GraphPattern, Perm, Row, Slot, Snapshot, UNBOUND};
 use crate::sparql::TriplePattern;
 use crate::triple_term_free;
@@ -23,6 +25,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         if let Some(rows) = self.path_star(patterns, [Some(right), first], input) { return Some(rows) }
         if first.is_some() { return None }
+        if let Some(rows) = self.demand_bgp(patterns, right, input) { return Some(rows) }
         let (key, test) = self.membership_test(subject, path, object)?;
         if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
         if let Some(rows) = self.path_product(patterns, input, key, right) { return Some(rows) }
