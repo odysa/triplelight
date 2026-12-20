@@ -73,6 +73,7 @@ impl Tiny {
 #[derive(Default)]
 pub(super) struct Meter {
     timed: bool,
+    return_reuses: [u64; 2],
     rounds: u64,
     events: u64,
     seeks: u64,
@@ -105,6 +106,17 @@ impl Meter {
         let result = read();
         if let Some(t) = started { self.probe_ns += t.elapsed().as_nanos() }
         result
+    }
+
+    pub(super) fn return_event(&mut self, edge: bool) {
+        self.events += 1;
+        self.edges += u64::from(edge);
+        // The v1 pair trace cannot express cross-root certificates.
+        self.trace = None;
+    }
+
+    pub(super) fn return_reuse(&mut self, positive: bool) {
+        self.return_reuses[usize::from(positive)] += 1;
     }
 
     pub(super) fn round(&mut self, space: &Space<'_>) {
@@ -146,11 +158,12 @@ impl Meter {
         let known = walk.is_some_and(|w| w.predicate.is_some());
         if let Some(path) = &cfg.log {
             let Counts { sources, targets, pairs } = cardinalities;
+            let [gap_hits, walk_hits] = self.return_reuses;
             let line = format!(
                 "{{\"v\":1,\"strategy\":\"{}\",\"eligible\":{eligible},\"reason\":\"{reason}\",\"rows\":{rows},\
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
-                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"trace_omitted\":{}}}\n",
+                 \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}}}\n",
                 mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
