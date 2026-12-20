@@ -233,3 +233,33 @@ fn anchored_closure_preserves_each_join_edge_in_index_order() {
         assert_eq!(select(&q), select(&reference), "{q}");
     }
 }
+
+#[test]
+fn short_path_slices_are_exact_prefixes_of_full_evaluation() {
+    use triplelight::exec::{plan_trace, Options};
+    let snap = MemorySnapshot::from_ntriples(DATA.as_bytes()).unwrap();
+    let select = |q: &str| {
+        let QueryResult::Solutions { rows, .. } = query(&snap, q).unwrap() else { panic!("{q}") };
+        rows
+    };
+    // Reversing the entire closure keeps its start order and swaps
+    // columns. Reversing its link changes the order of discovery.
+    for path in [
+        "?x :p* ?y", "?x :p+ ?y", "?x :p? ?y", "?x :p* ?x",
+        "?x ^(:p+) ?y", "?x (^:p)+ ?y", "?x ^(:p*) ?y", "?x (^:p)* ?y",
+        "?x :absent* ?y", "?x :absent+ ?y", "?x :absent? :z",
+        ":a :p+ ?x", "?x :p+ :c", "?x ^:p* :a", ":z :p* ?x",
+    ] {
+        for projection in ["?x ?y", "?x"] {
+            let base = format!("PREFIX : <http://ex/> SELECT {projection} WHERE {{ {path} }}");
+            let full = select(&base);
+            for (offset, limit) in [(0, 1), (1, 0), (1, 3), (4, 11), (20, 2)] {
+                let q = format!("{base} OFFSET {offset} LIMIT {limit}");
+                let want: Vec<_> = full.iter().skip(offset).take(limit).cloned().collect();
+                assert_eq!(select(&q), want, "{q}");
+            }
+            let trace = plan_trace::explain(&snap, &format!("{base} LIMIT 2"), &Options::default()).unwrap();
+            assert!(trace.contains("path-first-k"), "{path} {trace}");
+        }
+    }
+}

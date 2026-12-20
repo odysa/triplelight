@@ -344,16 +344,24 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
 /// `q` as one predicate link after peeling `^`s, with the direction a traversal in direction `rev` takes over it.
 fn simple_link(q: &P, rev: bool) -> Option<(TermId, bool)> {
-    match q {
-        P::Link(Some(id)) => Some((*id, rev)),
-        P::Rev(inner) => simple_link(inner, !rev),
-        _ => None,
-    }
+    let (P::Link(Some(id)), reverse) = oriented(q, rev) else { return None };
+    Some((*id, reverse))
+}
+
+fn oriented(mut p: &P, mut reverse: bool) -> (&P, bool) {
+    while let P::Rev(inner) = p { p = inner; reverse = !reverse }
+    (p, reverse)
+}
+
+/// A semijoin needs all keys or a fallback. A slice can stop on discovery.
+enum Demand {
+    Complete(usize),
+    First(usize),
 }
 
 /// A simple closure, oriented from the anchor.
 struct Walk {
-    predicate: TermId,
+    predicate: Option<TermId>,
     reverse: bool,
     zero: bool,
     once: bool,
@@ -361,20 +369,20 @@ struct Walk {
 
 impl Walk {
     fn from_path(p: &P, reverse: bool) -> Option<Self> {
+        let (p, reverse) = oriented(p, reverse);
         let q = match p {
-            P::Rev(inner) => return Self::from_path(inner, !reverse),
             P::Star(q) | P::Plus(q) | P::Opt(q) => q,
             _ => return None,
         };
-        let (predicate, reverse) = simple_link(q, reverse)?;
-        Some(Self { predicate, reverse, zero: !matches!(p, P::Plus(_)), once: matches!(p, P::Opt(_)) })
+        let (P::Link(predicate), reverse) = oriented(q, reverse) else { return None };
+        Some(Self { predicate: *predicate, reverse, zero: !matches!(p, P::Plus(_)), once: matches!(p, P::Opt(_)) })
     }
 
     /// The queue is also the discovered nodes in BFS order. For `+` the
     /// anchor enters it only via a cycle. Each edge, including duplicates
     /// of already discovered targets, counts against the work bound.
     fn reachable<S: Snapshot + ?Sized>(
-        &self, graph: &S, start: TermId, limit: usize, check: impl Fn(),
+        &self, graph: &S, start: TermId, demand: Demand, check: impl Fn(),
     ) -> Option<(Vec<TermId>, FastSet<TermId>)> {
         let mut queue = Vec::new();
         let mut seen = FastSet::default();
@@ -382,13 +390,18 @@ impl Walk {
             queue.push(start);
             seen.insert(start);
         }
+        let Some(predicate) = self.predicate else { return Some((queue, seen)) };
         let mut next = queue.len();
         let mut source = start;
-        let mut edges = 8 * limit;
+        let (limit, mut edges) = match demand {
+            Demand::Complete(cap) => (cap, 8 * cap),
+            Demand::First(n) => (n, usize::MAX),
+        };
+        if matches!(demand, Demand::First(_)) && next == limit { return Some((queue, seen)) }
         let perm = if self.reverse { Perm::Pos } else { Perm::Pso };
         loop {
             if next.is_multiple_of(256) { check() }
-            for batch in graph.scan(perm, &[self.predicate, source]) {
+            for batch in graph.scan(perm, &[predicate, source]) {
                 check();
                 let batch = batch.unwrap_or_else(|e| storage_failure(e));
                 edges = edges.checked_sub(batch.len())?;
@@ -396,6 +409,7 @@ impl Walk {
                     if seen.insert(y) {
                         if queue.len() == limit { return None }
                         queue.push(y);
+                        if matches!(demand, Demand::First(_)) && queue.len() == limit { return Some((queue, seen)) }
                     }
                 }
             }
@@ -405,9 +419,83 @@ impl Walk {
         }
         Some((queue, seen))
     }
+
+    /// Stream start IDs in exactly the order of all_pairs. Every start
+    /// has a result, so the set of starts remembered never exceeds k.
+    fn starts<S: Snapshot + ?Sized>(&self, graph: &S, check: impl Fn(), mut visit: impl FnMut(TermId) -> bool) {
+        let mut seen = FastSet::default();
+        if self.zero {
+            // First subjects by ID, then objects that were not subjects.
+            for perm in [Perm::Spo, Perm::Osp] {
+                let mut probe = graph.probe(perm);
+                let mut target = UNBOUND;
+                while let Some(x) = probe.seek(&[], target).unwrap_or_else(|e| storage_failure(e)) {
+                    check();
+                    if seen.insert(x) && !visit(x) { return }
+                    let Some(t) = x.0.checked_add(1) else { break };
+                    target = TermId(t);
+                }
+            }
+        } else if let Some(predicate) = self.predicate {
+            // For an inverse link the *first occurrence* of each object
+            // in PSO determines its position, not the POS order.
+            for batch in graph.scan(Perm::Pso, &[predicate]) {
+                check();
+                let batch = batch.unwrap_or_else(|e| storage_failure(e));
+                for &x in &batch.cols[if self.reverse { 2 } else { 1 }] {
+                    if seen.insert(x) && !visit(x) { return }
+                }
+            }
+        }
+    }
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// Short LIMIT / OFFSET without materializing the complete closure,
+    /// graph domain or CSR. For two unbound ends, an outer inverse swaps
+    /// output columns while an inner inverse changes the traversal.
+    pub(super) fn first_path(
+        &self, subject: &TermPattern, p: &Ppe, object: &TermPattern, need: usize,
+    ) -> Option<Vec<Row>> {
+        if need == 0 { return Some(Vec::new()) }
+        if need > 4096 { return None }
+        #[cfg(feature = "rdf-12")]
+        if matches!(subject, TermPattern::Triple(_)) || matches!(object, TermPattern::Triple(_)) { return None }
+        let (s, o) = (self.endpoint(subject)?, self.endpoint(object)?);
+        let p = self.resolve_path(p);
+        let (anchor, swap, equal, walk) = match (s, o) {
+            (Endpoint::Term(x), Endpoint::Column(_)) => (Some(x), false, false, Walk::from_path(&p, false)?),
+            (Endpoint::Column(_), Endpoint::Term(x)) => (Some(x), true, false, Walk::from_path(&p, true)?),
+            (Endpoint::Column(a), Endpoint::Column(b)) => {
+                let (path, swap) = oriented(&p, false);
+                let walk = Walk::from_path(path, false)?;
+                if a == b && !walk.zero { return None }
+                (None, swap, a == b, walk)
+            }
+            _ => return None,
+        };
+        let tr = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
+        let mut out = Vec::new();
+        on_data!(self, |g| {
+            let mut visit = |x| {
+                let ends = if equal { vec![x] } else {
+                    let demand = Demand::First(need - out.len());
+                    walk.reachable(g, x, demand, || self.check()).expect("prefix never requests fallback").0
+                };
+                for y in ends {
+                    let mut row = self.empty_row();
+                    let (a, b) = if swap { (y, x) } else { (x, y) };
+                    if s.bind(&mut row, a) && o.bind(&mut row, b) { out.push(row) }
+                }
+                out.len() < need
+            };
+            if let Some(x) = anchor { visit(x); } else { walk.starts(g, || self.check(), visit) }
+        });
+        self.fits(out.len() as u64 * self.row_bytes());
+        if let Some(tr) = tr { tr.finish("path-first-k", out.len()) }
+        Some(out)
+    }
+
     /// Share an anchored closure across a join. For example, `?x :a/:b* :c`
     /// is a join on a fresh blank node. Each :a edge has exactly one witness
     /// or none, even if the walk has cycles or several routes to :c. Two :a
@@ -442,7 +530,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let mut limit = (rows / 16).min(1 << 18);
         if let Some(b) = self.budget { limit = limit.min(b.available() / 128) }
         if limit < 4 { return None }
-        let (mut keys, seen) = on_data!(self, |g| walk.reachable(g, anchor, limit as usize, || self.check()))?;
+        let (mut keys, seen) = on_data!(self, |g| walk.reachable(g, anchor, Demand::Complete(limit as usize), || self.check()))?;
         let _charge = self.reserve(64 * keys.len() as u64);
         let probe = if keys.len() as u64 * 64 <= rows {
             if key == s {
