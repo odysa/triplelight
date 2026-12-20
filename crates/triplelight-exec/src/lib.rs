@@ -122,12 +122,25 @@ impl IdSolutions {
         if let Some(stop) = interrupt { stop.check(); }
         let width = self.width();
         if width == 1 && self.scratch.is_empty() && !ids.contains(&UNBOUND) {
-            // A high-fanout projection can repeat the same binding thousands
-            // of times. Only build a run index if it at least halves lookups.
-            let runs = 1 + ids.windows(2).filter(|pair| pair[0] != pair[1]).count();
+            // Resolve the common IRI variant once per run, including singleton
+            // runs. Leave the per-row copy free of term tag checks.
+            let fill = |batch: &mut [Vec<Option<Term>>], term: triplelight_rdf::TermRef<'_>| {
+                if let triplelight_rdf::TermRef::NamedNode(node) = term {
+                    for row in batch { *row = vec![Some(Term::NamedNode(node.into_owned()))]; }
+                } else {
+                    for row in batch { *row = vec![Some(term.into_owned())]; }
+                }
+            };
+            // Check up to 32 adjacent pairs spread over the batch. Unique
+            // projections skip the full run count. A sampling miss just
+            // leaves the original IDs for the dictionary to read directly.
+            let repeated = ids.windows(2).step_by(1 + ids.len() / 32).any(|p| p[0] == p[1]);
+            let runs = if repeated { 1 + ids.windows(2).filter(|p| p[0] != p[1]).count() } else { ids.len() };
             if runs > ids.len() / 2 {
-                return dict.with_terms(ids, &mut |i, term| rows[i] = vec![Some(term.into_owned())]);
+                return dict.with_terms(ids, &mut |i, term| fill(std::slice::from_mut(&mut rows[i]), term));
             }
+            // Index runs only when that at least halves lookups. Callbacks
+            // may be reordered, so each key needs its original row range.
             let mut starts = Vec::with_capacity(runs + 1);
             let mut keys = Vec::with_capacity(runs);
             starts.push(0);
@@ -135,16 +148,7 @@ impl IdSolutions {
                 keys.push(run[0]);
                 starts.push(starts.last().unwrap() + run.len());
             }
-            return dict.with_terms(&keys, &mut |i, term| {
-                // Callbacks may be reordered. Resolve the common IRI variant
-                // once per run, keeping the per-row copy free of tag checks.
-                let batch = &mut rows[starts[i]..starts[i + 1]];
-                if let triplelight_rdf::TermRef::NamedNode(node) = term {
-                    for row in batch { *row = vec![Some(Term::NamedNode(node.into_owned()))]; }
-                } else {
-                    for row in batch { *row = vec![Some(term.into_owned())]; }
-                }
-            });
+            return dict.with_terms(&keys, &mut |i, term| fill(&mut rows[starts[i]..starts[i + 1]], term));
         }
 
         // Fill one column at a time. Each row gets exactly one push per column
