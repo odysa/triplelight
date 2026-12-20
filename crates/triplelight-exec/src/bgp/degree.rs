@@ -14,6 +14,8 @@ const MAX_FANOUT: usize = 8;
 
 struct Column {
     first: TermId,
+    len: usize,
+    // Empty for an uninterrupted run of unit degrees.
     degrees: Vec<u8>,
 }
 
@@ -25,13 +27,33 @@ impl Column {
         batches: impl Iterator<Item = Result<TripleBatch, StorageError>>,
         check: impl Fn(),
     ) -> Option<Self> {
-        let mut degrees = vec![0u8; span_limit.unwrap_or(2 * rows)];
+        let capacity = span_limit.unwrap_or(2 * rows);
+        let mut degrees = Vec::<u8>::new();
         let (mut distinct, mut span, mut seen) = (0, 0, 0);
         for batch in batches {
             check();
             let batch = batch.unwrap_or_else(|e| storage_failure(e));
-            seen += batch.len();
-            for &s in &batch.cols[1] {
+            let subjects = &batch.cols[1];
+            if subjects.len() != batch.len() || subjects.len() > rows - seen {
+                return None;
+            }
+            if degrees.is_empty() {
+                if first.continues(seen, subjects) {
+                    seen += subjects.len();
+                    if seen > capacity {
+                        return None;
+                    }
+                    span = seen;
+                    distinct = seen;
+                    continue;
+                }
+                // Preserve the verified prefix, including a possible repeat
+                // of its last subject at the start of the current batch.
+                degrees.resize(capacity, 0);
+                degrees[..seen].fill(1);
+            }
+            seen += subjects.len();
+            for &s in subjects {
                 let i = usize::try_from(s.0.checked_sub(first.0)?).ok()?;
                 let degree = degrees.get_mut(i)?;
                 distinct += usize::from(*degree == 0);
@@ -46,7 +68,11 @@ impl Column {
             return None;
         }
         degrees.truncate(span);
-        Some(Self { first, degrees })
+        Some(Self {
+            first,
+            len: span,
+            degrees,
+        })
     }
 }
 
@@ -157,9 +183,12 @@ impl Star {
             .iter()
             .map(|(c, _)| {
                 let skip = usize::try_from(first.0 - c.first.0).unwrap_or(usize::MAX);
-                c.degrees.len().saturating_sub(skip)
+                c.len.saturating_sub(skip)
             })
             .min()?;
+        // Unit factors restrict the common interval, then disappear even
+        // when the same predicate occurs several times in the star.
+        columns.retain(|(c, _)| !c.degrees.is_empty());
         Some(Self {
             columns,
             probes,
@@ -183,7 +212,7 @@ impl Star {
                 let mut products = vec![1u64; (self.len - offset).min(PAR_STAR_CHUNK)];
                 for (col, uses) in &self.columns {
                     let skip = (first.0 - col.first.0) as usize;
-                    for _ in 0..*uses {
+                    for _ in 0..if distinct { 1 } else { *uses } {
                         for (n, &degree) in products.iter_mut().zip(&col.degrees[skip..]) {
                             // Up to eight byte-sized factors fit in u64. Holes multiply by zero.
                             *n *= u64::from(degree);
@@ -238,6 +267,9 @@ impl Star {
         snap: &(impl Snapshot + ?Sized),
         check: &(impl Fn() + Sync),
     ) -> (u64, u64) {
+        if self.columns.is_empty() && self.probes.is_empty() {
+            return (self.len as u64, self.len as u64);
+        }
         self.products(snap, false, check)
             .map(|(_, products)| {
                 products.into_iter().fold((0, 0), |(sum, distinct), n| {
@@ -254,6 +286,15 @@ impl Star {
         check: &(impl Fn() + Sync),
         repeat: impl Fn(&mut Vec<TermId>, TermId, u64) + Sync,
     ) -> Vec<TermId> {
+        if self.columns.is_empty() && self.probes.is_empty() {
+            let mut out = Vec::with_capacity(self.len);
+            for start in (0..self.len).step_by(PAR_STAR_CHUNK) {
+                check();
+                let end = (start + PAR_STAR_CHUNK).min(self.len);
+                out.extend((start..end).map(|i| TermId(self.first.0 + i as u64)));
+            }
+            return out;
+        }
         let parts: Vec<_> = self
             .products(snap, distinct, check)
             .map(|(first, products)| {
@@ -353,6 +394,36 @@ mod tests {
         };
         let stop = catch_unwind(AssertUnwindSafe(|| cancelled.count_star(&pats, 3)));
         assert!(stop.unwrap_err().is::<crate::Interrupted>());
+    }
+
+    #[test]
+    fn intersect_unit_columns_before_eliminating_their_products() {
+        let n = PAR_STAR_MIN_CANDIDATES as u64;
+        let data: Vec<_> = (1..=n)
+            .flat_map(|i| [[i, 100, i], [i + 3, 101, i], [i + n, 102, i]])
+            .collect();
+        let snap = Triples::new(&data);
+        let bgp = join(&snap);
+        for (p, expected) in [
+            (101, (4..=n).map(TermId).collect::<Vec<_>>()),
+            (102, vec![]),
+        ] {
+            let pats = [outgoing(100, 0), outgoing(p, 1), outgoing(100, 2)];
+            let Some(StarPlan::Degrees(star)) = bgp.star_plan(&pats, 3) else {
+                panic!("expected dense degree columns");
+            };
+            assert!(star.columns.is_empty());
+            assert_eq!(
+                star.count(&snap, &|| {}),
+                (expected.len() as u64, expected.len() as u64)
+            );
+            for distinct in [true, false] {
+                assert_eq!(
+                    star.project(&snap, distinct, &|| {}, |_, _, _| unreachable!()),
+                    expected
+                );
+            }
+        }
     }
 
     #[test]
@@ -551,6 +622,7 @@ mod tests {
             columns: vec![(
                 Column {
                     first: TermId(1),
+                    len: 1,
                     degrees: vec![255],
                 },
                 5,
@@ -577,6 +649,18 @@ mod tests {
                 cols: [values.clone(), values.clone(), values],
             })
         };
+        let dense = [batch(&[10, 11]), batch(&[]), batch(&[12, 13])];
+        let column = Column::scan(TermId(10), 4, None, dense.into_iter(), || {}).unwrap();
+        assert_eq!(column.len, 4);
+        assert!(column.degrees.is_empty());
+        let late = [batch(&[10, 11]), batch(&[11, 13]), batch(&[14])];
+        let column = Column::scan(TermId(10), 5, None, late.into_iter(), || {}).unwrap();
+        assert_eq!(column.degrees, [1, 2, 0, 1, 1]);
+        let middle = [batch(&[10, 11, 11, 13])];
+        let column = Column::scan(TermId(10), 4, None, middle.into_iter(), || {}).unwrap();
+        assert_eq!(column.degrees, [1, 2, 0, 1]);
+        assert!(!TermId(u64::MAX).continues(1, &[TermId(0)]));
+        assert!(!TermId(u64::MAX).continues(0, &[TermId(u64::MAX), TermId(0)]));
         let split = [batch(&[10, 10]), batch(&[]), batch(&[10, 12])];
         let column = Column::scan(TermId(10), 4, None, split.into_iter(), || {}).unwrap();
         assert_eq!(column.degrees, [3, 0, 1]);
@@ -602,6 +686,7 @@ mod tests {
         let bgp = join(&snap);
         let column = Column {
             first: TermId(1),
+            len: 2,
             degrees: vec![255; 2],
         };
         let star = Star {
