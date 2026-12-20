@@ -1,0 +1,39 @@
+{
+  "revisions": {
+    "base": "662f63d6cfdd460c8a951eadf9703ceb9849599e",
+    "suffix": "ee6e5b982e6620188a44ddf70b1be87992ecfcc5",
+    "count": "e0fa259d1714e822a34244c358771a5c7b67c602",
+    "paired": "6074e1ef5b7eba397d9a492ce6a1919beb7eca63",
+    "driver": "2155bc3a985f0730916a120d21e2c9c1abf21746",
+    "integrated": "9c5083e5b0c5d30a85e9e6287021a27e63e6cdbf"
+  },
+  "compiler": [
+    "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "binary: rustc",
+    "commit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a",
+    "commit-date: 2026-11-09",
+    "host: x86_64-unknown-linux-gnu",
+    "release: 1.100.0",
+    "LLVM version: 23.1.5"
+  ],
+  "binaries": {
+    "base": "c968ddf274e73d3c3cac97a8aae33711dcaa6702b6f0017ee5046b2e2b42b6f8",
+    "suffix": "845d033a3d396b57fa1465988c8f93cc2c583815312936a03687a340473fdff3",
+    "count": "dd1bc15f05787ccbc40264325302cb7807aa473d832f6c148a6ea2689d6555a9",
+    "paired": "231b4f28281717ca84488f68d963dcfd6dc3e1191af51bc1eb18d2eb0da6ce55"
+  },
+  "builder": {
+    "revision": "a421b583f27c1a0478c4c92c5c321f033e3f0a30",
+    "sha256": "171b362778b260b889758f81c82a623ba514e1cfe22beb6964f01e14baa10bc1"
+  },
+  "driver": {
+    "bench/vldb/cgroup_v2.py": "9cee5d660bf0ba558d5618bf54c51a004ec646504df3b0b25a784f47cb8bfd2c",
+    "bench/vldb/run_queries.py": "93c4f364ae7a21266806c3df1dc8c6ac11a70219ab1419f8c3f156518668548e",
+    "bench/vldb/wdbench/cyclic.py": "2b29f22306ea3083963d79cca7a021caf7b6927ebd2af29706c761a157290309",
+    "bench/vldb/wdbench/join_limits.py": "41115ac8246f10bcc75ddffef25184645265f311cd89e29fcd67069dc5d2f9a7",
+    "bench/vldb/wdbench/prepare.py": "43913858662cd1a636739f812cc621ee90cd2e189cade39af4deb3a84a4ce066",
+    "bench/vldb/wdbench/run.py": "2c4326939dfa1a7c391ea49f2e51e9474ae1699537412c008b0da117beef5681",
+    "bench/vldb/wdbench/worker.py": "fbd2a4fec0829805e9d5d6cbac2e2b60aa1f86274195f34b7bed2bf67a41a982",
+    "bench/vldb/wdbench/variant.json": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  }
+}
