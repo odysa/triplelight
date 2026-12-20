@@ -2,7 +2,7 @@
 //! mix its original lanes with two new kinds. Each decision includes every
 //! byte of side information and padding. Ties preserve the old encoding.
 
-use super::{ROTATED, TAG_BITS, bit_width, header_len, invalid, pack, take, unpack};
+use super::{Packing, ROTATED, TAG_BITS, bit_width, header_len, invalid, pack, take, unpack};
 use crate::model::TermId;
 use std::io;
 
@@ -147,8 +147,8 @@ fn emit_dictionary(values: &[u64], base: u64, flag: u8, best: usize, out: &mut V
     }
     out.extend_from_slice(&[n as u8, flag]);
     offsets(&mut symbols[..n], base, flag);
-    pack(&symbols[..n], width as usize, out);
-    pack(&codes[..values.len()], bits as usize, out);
+    pack(&symbols[..n], width as usize, out, Packing::Fast);
+    pack(&codes[..values.len()], bits as usize, out, Packing::Fast);
     true
 }
 
@@ -163,7 +163,7 @@ fn emit_gaps(values: &mut [u64], width: u8, size: usize, out: &mut Vec<u8>) {
     if size == 1 + packed_len(values.len(), width) {
         out.push(0);
         deltas(values);
-        pack(values, usize::from(width), out);
+        pack(values, usize::from(width), out, Packing::Fast);
         return;
     }
     let count_at = out.len();
@@ -182,7 +182,7 @@ fn emit_gaps(values: &mut [u64], width: u8, size: usize, out: &mut Vec<u8>) {
         }
     }
     if width > 0 {
-        pack(values, usize::from(width), out);
+        pack(values, usize::from(width), out, Packing::Fast);
     }
 }
 
@@ -276,7 +276,7 @@ impl Policy {
         } else {
             offsets(values, base, flag);
         }
-        pack(values, usize::from(width), out);
+        pack(values, usize::from(width), out, Packing::Fast);
         Ok((base, flag))
     }
 }
@@ -304,14 +304,14 @@ fn read_gaps<const N: usize>(
 ) -> io::Result<()> {
     let n = usize::from(take(body, 1)?[0]);
     if n == 0 {
-        unpack(body, rows, col, base, width, true)?;
+        unpack(body, rows, col, base, width, true, Packing::Fast)?;
         if rows[0][col].0 != base {
             return Err(invalid("invalid first gap"));
         }
         return Ok(());
     }
     let restarts = take(body, n * RESTART)?;
-    unpack(body, rows, col, 0, width, false)?;
+    unpack(body, rows, col, 0, width, false, Packing::Fast)?;
     if rows[0][col].0 != 0 {
         return Err(invalid("invalid first gap"));
     }
@@ -357,7 +357,7 @@ fn read_dictionary<const N: usize>(
     }
     let mut symbols = [[TermId(0)]; MAX_SYMBOLS];
     let dict = &mut symbols[..count];
-    unpack(body, dict, 0, base, width, false)?;
+    unpack(body, dict, 0, base, width, false, Packing::Fast)?;
     if header[1] & ROTATED != 0 {
         for [id] in &mut *dict {
             id.0 = id.0.rotate_right(TAG_BITS);

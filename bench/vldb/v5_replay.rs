@@ -22,9 +22,17 @@ fn decode(frame: &[u8], rows: &mut Vec<Row>) {
     #[cfg(legacy)]
     block_codec::decode_into(frame, ROWS, black_box(true), rows).unwrap();
     #[cfg(not(legacy))]
-    black_box(block_codec::Format::Rotated)
+    black_box(block_codec::Format::Rotated(block_codec::Packing::Fast))
         .decode_into(frame, ROWS, rows)
         .unwrap();
+}
+
+fn encode(rows: &[Row]) -> Vec<u8> {
+    #[cfg(legacy)]
+    let bytes = block_codec::encode(rows, black_box(true));
+    #[cfg(not(legacy))]
+    let bytes = block_codec::encode(rows, black_box(true), black_box(block_codec::Packing::Fast));
+    bytes.unwrap()
 }
 
 fn take<const N: usize>(source: &mut impl Read) -> [u8; N] {
@@ -48,7 +56,7 @@ fn main() {
         let rows: Vec<Row> = (0..ROWS)
             .map(|_| std::array::from_fn(|_| TermId(u64::from_le_bytes(take(&mut input)))))
             .collect();
-        let encoded = block_codec::encode(&rows, black_box(true)).unwrap();
+        let encoded = encode(&rows);
         assert_eq!(encoded, frame);
         decode(&frame, &mut decoded);
         assert_eq!(decoded, rows);
@@ -62,7 +70,7 @@ fn main() {
     for round in 0..8 {
         let start = Instant::now();
         for (rows, _) in &samples {
-            black_box(block_codec::encode(black_box(rows), black_box(true)).unwrap());
+            black_box(encode(black_box(rows)));
         }
         let encode_ns = start.elapsed().as_nanos();
         let start = Instant::now();

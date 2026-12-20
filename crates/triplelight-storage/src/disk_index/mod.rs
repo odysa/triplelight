@@ -5,7 +5,7 @@ mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
 
-use crate::block_codec::{Format, Policy};
+use crate::block_codec::{Format, Packing, Policy};
 use crate::model::TermId;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
@@ -236,6 +236,16 @@ where
     write_index_stream(out, count, rows.map(Ok))
 }
 
+// Resolve once per index, outside every hot frame loop. Only the V5
+// triple codec is eligible. Earlier versions and quads stay unchanged.
+fn v5_packing<const N: usize>() -> Packing {
+    if N == 3 && std::env::var("TL_FAST_V5").as_deref() == Ok("1") {
+        Packing::Fast
+    } else {
+        Packing::Standard
+    }
+}
+
 /// Compressed index version to write (`V3` = `OLDER`, `V4` = `ROTATED_SHA`, `V5` = `MAGIC` with CRC-32C).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum IndexVersion {
@@ -243,31 +253,33 @@ enum IndexVersion {
     V3,
     #[cfg(test)]
     V4,
-    V5,
+    V5(Packing),
     V6(Policy),
 }
 impl IndexVersion {
     fn current<const N: usize>() -> Self {
         if N != 3 {
-            return Self::V5;
+            return Self::V5(Packing::Standard);
         }
         match std::env::var("TL_ADAPTIVE").as_deref() {
             Ok("gap") => Self::V6(Policy::Gap),
             Ok("dict") => Self::V6(Policy::Dictionary),
             Ok("all") => Self::V6(Policy::All),
-            _ => Self::V5,
+            _ => Self::V5(v5_packing::<N>()),
         }
     }
     fn encode<const N: usize>(self, block: &[[TermId; N]]) -> io::Result<Vec<u8>> {
         match self {
             Self::V6(codec) => codec.encode(block),
             #[cfg(test)]
-            Self::V3 => super::block_codec::encode(block, false),
-            _ => super::block_codec::encode(block, true),
+            Self::V3 => super::block_codec::encode(block, false, Packing::Standard),
+            #[cfg(test)]
+            Self::V4 => super::block_codec::encode(block, true, Packing::Standard),
+            Self::V5(packing) => super::block_codec::encode(block, true, packing),
         }
     }
     fn crc32c(self) -> bool {
-        matches!(self, Self::V5 | Self::V6(_))
+        matches!(self, Self::V5(_) | Self::V6(_))
     }
     fn magic<const N: usize>(self) -> &'static [u8; 8]
     where
@@ -278,7 +290,7 @@ impl IndexVersion {
             Self::V3 => <Width<N> as SupportedWidth<N>>::OLDER,
             #[cfg(test)]
             Self::V4 => <Width<N> as SupportedWidth<N>>::ROTATED_SHA,
-            Self::V5 => <Width<N> as SupportedWidth<N>>::MAGIC,
+            Self::V5(_) => <Width<N> as SupportedWidth<N>>::MAGIC,
             Self::V6(_) => MAGIC_V6,
         }
     }
@@ -658,11 +670,11 @@ where
         let projection = N == 3 && (&header[..8] == shared::MAGIC || &header[..8] == shared::ADAPTIVE);
         let (codec, use_crc32c) = match &header[..8] {
             m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => (Some(Format::Adaptive), true),
-            _ if projection => (Some(Format::Rotated), true),
+            _ if projection => (Some(Format::Rotated(v5_packing::<N>())), true),
             m if N == 3 && m == MAGIC_V2 => (None, false),
             m if m == <Width<N> as SupportedWidth<N>>::OLDER => (Some(Format::Plain), false),
-            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (Some(Format::Rotated), false),
-            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (Some(Format::Rotated), true),
+            m if m == <Width<N> as SupportedWidth<N>>::ROTATED_SHA => (Some(Format::Rotated(Packing::Standard)), false),
+            m if m == <Width<N> as SupportedWidth<N>>::MAGIC => (Some(Format::Rotated(v5_packing::<N>())), true),
             _ => return Err(invalid("bad index magic or version")),
         };
         let compressed = codec.is_some();
@@ -1361,6 +1373,16 @@ fn read_physical_memory_bytes() -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn v5_fast_path_is_explicit_and_only_for_triples() {
+        assert!(IndexVersion::current::<4>() == IndexVersion::V5(Packing::Standard));
+        if !matches!(std::env::var("TL_ADAPTIVE").as_deref(), Ok("gap" | "dict" | "all")) {
+            let fast = std::env::var_os("TL_FAST_V5").as_deref() == Some("1".as_ref());
+            let expected = if fast { Packing::Fast } else { Packing::Standard };
+            assert!(IndexVersion::current::<3>() == IndexVersion::V5(expected));
+        }
+    }
+
     /// The cgroup limit is the tightest `memory.max` on the group or an ancestor (v2), or the v1 memory controller's
     /// limit; `max` or a missing file means no limit.
     #[test]
@@ -1567,7 +1589,7 @@ mod tests {
         let mut v6 = Vec::new();
         write_index_format(&mut v6, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V6(Policy::All)).unwrap();
         assert_eq!(&v6[..8], MAGIC_V6);
-        write_index_format(&mut v5, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V5).unwrap();
+        write_index_format(&mut v5, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V5(Packing::Standard)).unwrap();
         write_index_format(&mut v4, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V4).unwrap();
         write_index_format(&mut v3, rows.len() as u64, rows.iter().copied().map(Ok), IndexVersion::V3).unwrap();
         assert_eq!(&v5[..8], MAGIC_V5);

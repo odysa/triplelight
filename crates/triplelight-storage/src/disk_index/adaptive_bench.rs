@@ -1,7 +1,7 @@
 //! In-memory per-frame ablations over a deterministic, stratified sample
 //! from an existing RDFIDX05 store. Run the ignored test in release mode.
 
-use super::{BLOCK_ROWS, DiskIndex, Format, Policy};
+use super::{BLOCK_ROWS, DiskIndex, Format, Packing, Policy};
 use crate::block_codec;
 use std::{fs::File, hint::black_box, io::Read, path::PathBuf, time::Instant};
 
@@ -37,7 +37,7 @@ fn adaptive_frame_ablation() {
             let end = (i + 1) * full / n;
             let id = start + seed % (end - start);
             let rows = index.read_block(id).unwrap();
-            let encoded = block_codec::encode(&rows, true).unwrap();
+            let encoded = block_codec::encode(&rows, true, Packing::Fast).unwrap();
             sample.push((rows, encoded.len()));
         }
         drop(index);
@@ -48,13 +48,13 @@ fn adaptive_frame_ablation() {
             for slot in 0..variants.len() {
                 let (name, mode) = variants[(slot + round) % variants.len()];
                 let codec = if mode.is_none() {
-                    Format::Rotated
+                    Format::Rotated(Packing::Fast)
                 } else {
                     Format::Adaptive
                 };
                 let encode = |rows: &[_]| match mode {
                     Some(policy) => policy.encode(rows).unwrap(),
-                    None => block_codec::encode(rows, true).unwrap(),
+                    None => block_codec::encode(rows, true, Packing::Fast).unwrap(),
                 };
                 let mut out = Vec::new();
                 let mut size = 0;

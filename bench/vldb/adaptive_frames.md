@@ -2,10 +2,21 @@
 
 `TL_ADAPTIVE` affects new triple indexes only. These controls are process
 environment variables. The CLI and embedded Rust API are unchanged.
-Leave the variable unset for the existing `RDFIDX05` format. Set it to `gap`, `dict` or `all` to select the
+Leave the variable unset for the existing `RDFIDX05` format. Set it to
+`gap`, `dict` or `all` to select the
 candidate encodings during a build. A new reader follows the file header
 regardless of the environment. Old readers reject the experimental versions.
 Quad indexes and the term dictionary keep their original encoders.
+
+`TL_FAST_V5=1` independently enables grouped packing and narrow field
+extraction for V5 triple frames. Unset and all other values select the
+original single-value accumulator. The switch is read once per index
+when building or opening a store. For a same-binary ablation set it
+explicitly to 0 or 1 at **both** stages. A V5 store written in either
+mode opens with either reader, including a projected `RDFPOS01`.
+Older formats and quads always use the original algorithms. The
+experimental `RDFIDX06` and `RDFPOS02` paths always use grouped packing,
+independent of this switch.
 
 ## Architecture
 
@@ -115,7 +126,14 @@ The example assumes `$TL` names the release executable, `$INPUT` is an
 N-Triples file and `$WORK` is an empty working directory.
 
 ```sh
-TL_ADAPTIVE=off TL_SHARED_POS=off "$TL" build-disk "$INPUT" "$WORK/v5" --build-external --orders=4
+TL_FAST_V5=0 TL_ADAPTIVE=off TL_SHARED_POS=off "$TL" build-disk "$INPUT" "$WORK/v5" --build-external --orders=4
+TL_FAST_V5=1 TL_ADAPTIVE=off TL_SHARED_POS=off "$TL" build-disk "$INPUT" "$WORK/fast" --build-external --orders=4
+for file in MANIFEST dictionary.unified spo osp pso pos
+do
+  cmp "$WORK/v5/$file" "$WORK/fast/$file"
+done
+TL_FAST_V5=1 "$TL" verify "$WORK/v5"
+TL_FAST_V5=0 "$TL" verify "$WORK/fast"
 TL_ADAPTIVE=gap TL_SHARED_POS=off "$TL" build-disk "$INPUT" "$WORK/gap" --build-external --orders=4
 TL_ADAPTIVE=dict TL_SHARED_POS=off "$TL" build-disk "$INPUT" "$WORK/dict" --build-external --orders=4
 TL_ADAPTIVE=all TL_SHARED_POS=off "$TL" build-disk "$INPUT" "$WORK/all" --build-external --orders=4
@@ -153,7 +171,7 @@ queries can establish end-to-end gains.
 
 The [V5 driver](v5_replay.py) compiles one [small Rust probe](v5_replay.rs)
 against each codec with `rustc --edition=2024 -O`. It uses the original
-V5 source and the V5 path in the current source tree. The original file
+V5 source and the explicitly fast V5 path in the current source tree. The original file
 is in main at `a9fcc931`. This probe is for macOS and Linux. It uses
 `wait4` for the maximum resident set of each individual probe process.
 Both executables use a tuple with the same representation as `TermId`.

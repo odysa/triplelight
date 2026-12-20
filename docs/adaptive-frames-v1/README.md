@@ -53,7 +53,8 @@ scan while a memory-resident query may see the CPU penalty directly.
 ## Original and revised V5 codecs
 
 The [paired replay](v5-pairs.csv.gz) compares the unmodified V5 codec from
-`a9fcc931` with the default path of the new codec. Both re-encoded exactly
+`a9fcc931` with the grouped path of the new codec. This path now requires
+`TL_FAST_V5=1` on V5 files. Both re-encoded exactly
 the same bytes and decoded the same rows as the independent reader on
 12,288 distinct sampled frames, or 3,145,728 ordered rows. Use the
 [standalone probe instructions](../../bench/vldb/adaptive_frames.md#isolating-the-unchanged-v5-format)
@@ -103,8 +104,8 @@ python3 bench/vldb/build_ordered.py single.nt --pattern random --rows 65537
 The original development run and the [release replay](rebuilds.jsonl.gz)
 each used an external builder with `--parallel-load=1 --build-memory-mb=64`
 and a four-order store. The original build records contain the reference
-bytes and decoded row receipts. The replay used the updated V5 and V6
-codecs, the same inputs and the writer switches recorded for each arm.
+bytes and decoded row receipts. The archived replay predates the V5 opt-in switch. It used the grouped
+V5 codec and the updated V6 codec, the same inputs and the writer switches recorded for each arm.
 All 32 replayed stores matched every original file hash, including the
 dictionary and manifest, as well as all four ordered row digests. Each
 run checked 8,388,736 ordered rows. Run the following with the four

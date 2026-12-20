@@ -108,10 +108,10 @@ pub(crate) fn transpose_pos(
     let mut header = [0; HEADER as usize];
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
-    let (magic, version) = if osp.codec == Some(Format::Adaptive) {
-        (shared::ADAPTIVE, IndexVersion::current::<3>())
-    } else {
-        (shared::MAGIC, IndexVersion::V5)
+    let (magic, version) = match osp.codec {
+        Some(Format::Adaptive) => (shared::ADAPTIVE, IndexVersion::current::<3>()),
+        Some(Format::Rotated(packing)) => (shared::MAGIC, IndexVersion::V5(packing)),
+        _ => return Err(invalid("unsupported OSP projection source")),
     };
     header[..8].copy_from_slice(magic);
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());

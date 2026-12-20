@@ -32,7 +32,7 @@ fn bounded_deterministic_round_trip_for_all_block_lengths() {
                     .map(TermId)
                 })
                 .collect();
-            let plain = encode(&rows, true).unwrap();
+            let plain = encode(&rows, true, Packing::Standard).unwrap();
             assert_eq!(decode(&plain, n).unwrap(), rows);
             let [gap, dict, all] = [Policy::Gap, Policy::Dictionary, Policy::All].map(|codec| {
                 let frame = codec.encode(&rows).unwrap();
@@ -80,7 +80,7 @@ fn mixed_rotated_dictionary_large_jump_and_prefix_restart() {
     assert_ne!(frame[dictionary + 1] & ROTATED, 0);
     assert_eq!(decode(&frame, 256).unwrap(), rows);
     assert!(
-        Format::Rotated
+        Format::Rotated(Packing::Standard)
             .decode_into::<3>(&frame, 256, &mut Vec::new())
             .is_err()
     );
@@ -222,8 +222,8 @@ fn dictionary_ordinals_span_bytes_and_reject_nonzero_padding() {
         for n in [alphabet + 1, 251, 255, 256] {
             let codes: Vec<_> = symbols.iter().copied().cycle().take(n).collect();
             let mut payload = vec![alphabet as u8, bits];
-            pack(&symbols, bits as usize, &mut payload);
-            pack(&codes, bits as usize, &mut payload);
+            pack(&symbols, bits as usize, &mut payload, Packing::Fast);
+            pack(&codes, bits as usize, &mut payload, Packing::Fast);
             let mut frame = lane(DICTIONARY, 1, &payload);
             let rows = decode(&frame, n).unwrap();
             assert!(rows.iter().zip(codes).all(|(row, c)| row[2].0 == c + 1));
