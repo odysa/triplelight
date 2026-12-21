@@ -36,9 +36,8 @@ fn diagnostic(
     let log = std::env::temp_dir().join(name);
     std::fs::File::create_new(&log).unwrap();
     let cfg = Config {
-        mode: Mode::Meeting,
         log: Some(log.clone()),
-        trace: None,
+        ..Config::new(Mode::Meeting)
     };
     let budget = MemoryBudget::new(limit);
     let batch = Crj::new(graph, positive(false), &cfg, Some(&budget), 0, None).unwrap();

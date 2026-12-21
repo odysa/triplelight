@@ -167,12 +167,17 @@ impl<T: Record> Table<T> {
         Some(())
     }
 
-    /// Additional room sufficient for the next distinct record,
-    /// including any overlap with the existing buffers.
-    pub(super) fn next_growth(&self) -> u64 {
+    /// Match intern_tail's load test and append's preferred growth.
+    /// Old and new vectors may coexist until each allocation succeeds.
+    fn next_growth(&self, first: usize) -> u64 {
+        let count = self.len();
         let slots = self.slots.len();
-        let keys = if self.len() >= slots / 4 * 3 { (2 * slots).max(8) * size_of::<u32>() } else { 0 };
-        let data = if self.len() == self.records.capacity() { (2 * self.len()).max(4) * size_of::<T>() } else { 0 };
+        let keys = if count - first >= slots / 4 * 3 {
+            (2 * slots).max(8) * size_of::<u32>()
+        } else { 0 };
+        let data = if count == self.records.capacity() {
+            (2 * count).max(4) * size_of::<T>()
+        } else { 0 };
         (keys + data) as u64
     }
 
@@ -294,9 +299,18 @@ impl<T: Record> Discoveries<T> where T::Key: Ord {
     pub(super) fn get(&self, id: u32) -> &T { self.entries.get(id) }
     pub(super) fn edit(&mut self, id: u32) -> &mut T { self.entries.edit(id) }
 
-    pub(super) fn has(&self, key: T::Key) -> bool {
-        self.entries.ordered(self.sorted, key).is_some()
-            || self.entries.find(key).is_some()
+    pub(super) fn find(&self, key: T::Key) -> Option<u32> {
+        self.entries.ordered(self.sorted, key).or_else(|| self.entries.find(key))
+    }
+
+    pub(super) fn bytes(&self) -> u64 { self.entries.bytes() }
+
+    /// Return the current arrival watermark and enough room for one
+    /// more discovery, including old/new buffer overlap. Only the
+    /// unordered tail can trigger a rehash. Assume the next key can
+    /// break ordering even if the current prefix covers every entry.
+    pub(super) fn checkpoint(&self) -> (u32, u64) {
+        (self.entries.len() as u32, self.entries.next_growth(self.sorted))
     }
 
     pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {

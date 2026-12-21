@@ -176,7 +176,7 @@ impl<'g> Side<'g> {
     fn exhausted(&self, id: u32) -> bool { self.roots.get(id).done() }
 
     fn has(&self, root: u32, endpoint: TermId) -> bool {
-        self.seen.has((root, endpoint))
+        self.seen.find((root, endpoint)).is_some()
     }
 
     fn reached(&self, id: u32, p: TermId, key: TermId, meter: &mut Meter) -> bool {
@@ -265,7 +265,7 @@ impl<'g> Side<'g> {
         Some(y)
     }
 
-    fn append_arrival(seen: &mut Table<Arrival>, c: &mut Cursor, id: u32, value: TermId, space: &mut Space<'_>) -> Option<()> {
+    fn append_arrival(seen: &mut Discoveries<Arrival>, c: &mut Cursor, id: u32, value: TermId, space: &mut Space<'_>) -> Option<()> {
         let (ix, new) = seen.intern(Arrival { origin: id, value, next: END }, space)?;
         // Include a real nonempty return to the root in discovery
         // order. The root seed alone is never an arrival.

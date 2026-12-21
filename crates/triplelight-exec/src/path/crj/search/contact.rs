@@ -419,7 +419,7 @@ impl Side<'_> {
         self.roots.get(id).tail
     }
     fn tape_usage(&self) -> (u32, u64) {
-        (self.seen.len() as u32, self.seen.next_growth())
+        self.seen.checkpoint()
     }
     fn after_checkpoint(&self, id: u32, mark: u32) -> Option<(u32, TermId)> {
         let index = if mark == END {
