@@ -189,6 +189,9 @@ one of these deliveries suffices directly. Thus storing the retained
 IDs and testing for literal intersections suffices to transfer all
 unrestricted raw meetings. No overlap table is needed for this rule.
 The argument need not preserve exterior eligibility.
+The [terminal mask extension](role-masks.md) proves equivalence at
+the mapped cuts, covers lists with different orders and prices two
+ways to extract the marks on four graph arrays.
 
 ## Offline and online costs
 

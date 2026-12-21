@@ -1,0 +1,697 @@
+{
+  "format": "ordered-role-prefixes-v1",
+  "graphs": {
+    "10m-adaptive": {
+      "events_sha256": "7392ece90d45cdebcdf1e3d50370b45d11270e3d37c644a3dc2222dce132e653",
+      "modes": {
+        "Cells": {
+          "corners": 1901,
+          "direct": {
+            "early": 447034,
+            "forward": 223541,
+            "optimum": 223541,
+            "packs": 256,
+            "paired": 447082,
+            "reverse": 28848907
+          },
+          "literal": {
+            "early": 49570,
+            "forward": 223541,
+            "optimum": 30156,
+            "packs": 1096,
+            "paired": 49602,
+            "reverse": 28848907
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Coalesced": {
+          "corners": 1901,
+          "direct": {
+            "early": 447034,
+            "forward": 223541,
+            "optimum": 223541,
+            "packs": 256,
+            "paired": 447082,
+            "reverse": 28848923
+          },
+          "literal": {
+            "early": 49570,
+            "forward": 223541,
+            "optimum": 30156,
+            "packs": 1096,
+            "paired": 49602,
+            "reverse": 28848923
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Group": {
+          "corners": 1901,
+          "direct": {
+            "early": 447034,
+            "forward": 223541,
+            "optimum": 223541,
+            "packs": 256,
+            "paired": 447082,
+            "reverse": 28848923
+          },
+          "literal": {
+            "early": 49570,
+            "forward": 223541,
+            "optimum": 30156,
+            "packs": 1096,
+            "paired": 49602,
+            "reverse": 28848923
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Marks": {
+          "corners": 1901,
+          "direct": {
+            "early": 447034,
+            "forward": 223541,
+            "optimum": 223541,
+            "packs": 256,
+            "paired": 447082,
+            "reverse": 28848907
+          },
+          "literal": {
+            "early": 49570,
+            "forward": 223541,
+            "optimum": 30156,
+            "packs": 1096,
+            "paired": 49602,
+            "reverse": 28848907
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Predicate": {
+          "corners": 1901,
+          "direct": {
+            "early": 447034,
+            "forward": 223541,
+            "optimum": 223541,
+            "packs": 256,
+            "paired": 447082,
+            "reverse": 26812939
+          },
+          "literal": {
+            "early": 49536,
+            "forward": 223541,
+            "optimum": 30136,
+            "packs": 1096,
+            "paired": 49568,
+            "reverse": 26812939
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Raw": {
+          "corners": 1901,
+          "direct": {
+            "early": 447034,
+            "forward": 223541,
+            "optimum": 223541,
+            "packs": 256,
+            "paired": 447082,
+            "reverse": 29517190
+          },
+          "literal": {
+            "early": 49570,
+            "forward": 223541,
+            "optimum": 30156,
+            "packs": 1096,
+            "paired": 49602,
+            "reverse": 29517190
+          },
+          "sources": 16,
+          "targets": 16
+        }
+      },
+      "packet_sha256": "559821744e513a30d2852506f5596cdacd106170e7d97eb6250ea98f0889b8c8",
+      "pairs": 289,
+      "positive": 1504,
+      "predicate": 500001,
+      "predicate_edges": 4000000,
+      "rows": 10000000,
+      "rows_sha256": "6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d"
+    },
+    "pilot-citations": {
+      "events_sha256": "7894aeaed4321184aa6b3efc557be0dd236ba0597a2327afa37baa44068d3dc6",
+      "modes": {
+        "Cells": {
+          "corners": 1918,
+          "direct": {
+            "early": 2528318,
+            "forward": 2634725,
+            "optimum": 1528325,
+            "packs": 182,
+            "paired": 2528330,
+            "reverse": 3277703
+          },
+          "literal": {
+            "early": 587644,
+            "forward": 2634725,
+            "optimum": 320504,
+            "packs": 837,
+            "paired": 587662,
+            "reverse": 3277703
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Coalesced": {
+          "corners": 1918,
+          "direct": {
+            "early": 2528354,
+            "forward": 2634741,
+            "optimum": 1528354,
+            "packs": 182,
+            "paired": 2528366,
+            "reverse": 3277719
+          },
+          "literal": {
+            "early": 587686,
+            "forward": 2634741,
+            "optimum": 320529,
+            "packs": 837,
+            "paired": 587704,
+            "reverse": 3277719
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Group": {
+          "corners": 1918,
+          "direct": {
+            "early": 2528608,
+            "forward": 2635005,
+            "optimum": 1528536,
+            "packs": 182,
+            "paired": 2528620,
+            "reverse": 3278404
+          },
+          "literal": {
+            "early": 587780,
+            "forward": 2635005,
+            "optimum": 320572,
+            "packs": 837,
+            "paired": 587798,
+            "reverse": 3278404
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Marks": {
+          "corners": 1918,
+          "direct": {
+            "early": 2528318,
+            "forward": 2634725,
+            "optimum": 1528325,
+            "packs": 182,
+            "paired": 2528330,
+            "reverse": 3277703
+          },
+          "literal": {
+            "early": 587644,
+            "forward": 2634725,
+            "optimum": 320504,
+            "packs": 837,
+            "paired": 587662,
+            "reverse": 3277703
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Predicate": {
+          "corners": 1918,
+          "direct": {
+            "early": 2528318,
+            "forward": 2634725,
+            "optimum": 1528325,
+            "packs": 182,
+            "paired": 2528330,
+            "reverse": 3277703
+          },
+          "literal": {
+            "early": 587644,
+            "forward": 2634725,
+            "optimum": 320504,
+            "packs": 837,
+            "paired": 587662,
+            "reverse": 3277703
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Raw": {
+          "corners": 1918,
+          "direct": {
+            "early": 2553188,
+            "forward": 2655266,
+            "optimum": 1544455,
+            "packs": 182,
+            "paired": 2553200,
+            "reverse": 3313349
+          },
+          "literal": {
+            "early": 599144,
+            "forward": 2655266,
+            "optimum": 326490,
+            "packs": 839,
+            "paired": 599162,
+            "reverse": 3313349
+          },
+          "sources": 16,
+          "targets": 16
+        }
+      },
+      "packet_sha256": "b782bb5cf4be728ce9989daf098811acc0400f6bbadc4927310253ae3e4268be",
+      "pairs": 245,
+      "positive": 1306,
+      "predicate": 1152921504606874746,
+      "predicate_edges": 352807,
+      "rows": 352807,
+      "rows_sha256": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a"
+    },
+    "pilot-compact": {
+      "events_sha256": "162862cb89570fd94aa3c49541f6d5af7421e69ac34233333236a5bfa9476be7",
+      "modes": {
+        "Cells": {
+          "corners": 3,
+          "direct": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 36,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "literal": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 37,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Coalesced": {
+          "corners": 3,
+          "direct": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 36,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "literal": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 37,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Group": {
+          "corners": 3,
+          "direct": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 36,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "literal": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 37,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Marks": {
+          "corners": 3,
+          "direct": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 36,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "literal": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 37,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Predicate": {
+          "corners": 3,
+          "direct": {
+            "early": 148,
+            "forward": 85,
+            "optimum": 85,
+            "packs": 39,
+            "paired": 170,
+            "reverse": 1897
+          },
+          "literal": {
+            "early": 148,
+            "forward": 85,
+            "optimum": 85,
+            "packs": 40,
+            "paired": 170,
+            "reverse": 1897
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Raw": {
+          "corners": 3,
+          "direct": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 36,
+            "paired": 254,
+            "reverse": 3618
+          },
+          "literal": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 37,
+            "paired": 254,
+            "reverse": 3618
+          },
+          "sources": 16,
+          "targets": 14
+        }
+      },
+      "packet_sha256": "9bfb8664b6aa9f2702221a666afc292264a2ae8b4affecbef32c4da913520a4a",
+      "pairs": 42,
+      "positive": 222,
+      "predicate": 1152921504606918380,
+      "predicate_edges": 10896,
+      "rows": 299694,
+      "rows_sha256": "16715ad538bc4eb29eeffb3373fc9146d1801c5f441c1ddf280464f176a89380"
+    },
+    "pilot-expanded": {
+      "events_sha256": "a9e80c6923021889ff2ab0fdbc577cb21f6f3a16ea47377740013c3e4ae4bca4",
+      "modes": {
+        "Cells": {
+          "corners": 3,
+          "direct": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 36,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "literal": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 37,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Coalesced": {
+          "corners": 3,
+          "direct": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 36,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "literal": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 37,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Group": {
+          "corners": 3,
+          "direct": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 36,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "literal": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 37,
+            "paired": 254,
+            "reverse": 2215
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Marks": {
+          "corners": 3,
+          "direct": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 36,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "literal": {
+            "early": 220,
+            "forward": 121,
+            "optimum": 121,
+            "packs": 37,
+            "paired": 242,
+            "reverse": 2203
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Predicate": {
+          "corners": 3,
+          "direct": {
+            "early": 148,
+            "forward": 85,
+            "optimum": 85,
+            "packs": 39,
+            "paired": 170,
+            "reverse": 1897
+          },
+          "literal": {
+            "early": 148,
+            "forward": 85,
+            "optimum": 85,
+            "packs": 40,
+            "paired": 170,
+            "reverse": 1897
+          },
+          "sources": 16,
+          "targets": 14
+        },
+        "Raw": {
+          "corners": 3,
+          "direct": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 36,
+            "paired": 254,
+            "reverse": 3618
+          },
+          "literal": {
+            "early": 232,
+            "forward": 127,
+            "optimum": 127,
+            "packs": 37,
+            "paired": 254,
+            "reverse": 3618
+          },
+          "sources": 16,
+          "targets": 14
+        }
+      },
+      "packet_sha256": "b50bcf26fe2ad5fea66ca969d2af79edb5c80d0fac732ca41736ca528c4449ec",
+      "pairs": 42,
+      "positive": 222,
+      "predicate": 1152921504607619693,
+      "predicate_edges": 10896,
+      "rows": 1001790,
+      "rows_sha256": "4282041365cd7aa9dab378f66ec1f6e9712346ae47cb741abfdacb648ec091ac"
+    },
+    "pilot-ontology": {
+      "events_sha256": "a6f8d3d43a29c7f36987db6c9488bfbcdc9e78c993d4d8a99175121c9ba4fd27",
+      "modes": {
+        "Cells": {
+          "corners": 8,
+          "direct": {
+            "early": 784,
+            "forward": 400,
+            "optimum": 400,
+            "packs": 41,
+            "paired": 800,
+            "reverse": 1612
+          },
+          "literal": {
+            "early": 784,
+            "forward": 400,
+            "optimum": 400,
+            "packs": 48,
+            "paired": 800,
+            "reverse": 1612
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Coalesced": {
+          "corners": 8,
+          "direct": {
+            "early": 816,
+            "forward": 416,
+            "optimum": 416,
+            "packs": 41,
+            "paired": 832,
+            "reverse": 1627
+          },
+          "literal": {
+            "early": 816,
+            "forward": 416,
+            "optimum": 416,
+            "packs": 48,
+            "paired": 832,
+            "reverse": 1627
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Group": {
+          "corners": 8,
+          "direct": {
+            "early": 816,
+            "forward": 416,
+            "optimum": 416,
+            "packs": 35,
+            "paired": 832,
+            "reverse": 2120
+          },
+          "literal": {
+            "early": 816,
+            "forward": 416,
+            "optimum": 416,
+            "packs": 42,
+            "paired": 832,
+            "reverse": 2120
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Marks": {
+          "corners": 8,
+          "direct": {
+            "early": 784,
+            "forward": 400,
+            "optimum": 400,
+            "packs": 41,
+            "paired": 800,
+            "reverse": 1612
+          },
+          "literal": {
+            "early": 784,
+            "forward": 400,
+            "optimum": 400,
+            "packs": 48,
+            "paired": 800,
+            "reverse": 1612
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Predicate": {
+          "corners": 8,
+          "direct": {
+            "early": 784,
+            "forward": 400,
+            "optimum": 400,
+            "packs": 41,
+            "paired": 800,
+            "reverse": 1558
+          },
+          "literal": {
+            "early": 784,
+            "forward": 400,
+            "optimum": 400,
+            "packs": 48,
+            "paired": 800,
+            "reverse": 1558
+          },
+          "sources": 16,
+          "targets": 16
+        },
+        "Raw": {
+          "corners": 8,
+          "direct": {
+            "early": 816,
+            "forward": 416,
+            "optimum": 416,
+            "packs": 35,
+            "paired": 832,
+            "reverse": 3023
+          },
+          "literal": {
+            "early": 816,
+            "forward": 416,
+            "optimum": 416,
+            "packs": 42,
+            "paired": 832,
+            "reverse": 3023
+          },
+          "sources": 16,
+          "targets": 16
+        }
+      },
+      "packet_sha256": "5235322952575595a1b9032123370d67cfb4345b36fec66c3e4303738c6b3af8",
+      "pairs": 20,
+      "positive": 97,
+      "predicate": 1152921504606885068,
+      "predicate_edges": 57456,
+      "rows": 71496,
+      "rows_sha256": "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2"
+    }
+  },
+  "joint": true,
+  "source": "fe3ad6de930512c55a98a533a7fa59b2d5642fece896f907d373c74e5021102d"
+}

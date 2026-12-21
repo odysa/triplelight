@@ -16,6 +16,13 @@ impl Reverse {
         Self { p, o, span }
     }
 
+    #[cfg(feature = "fiber")]
+    pub(super) fn next_subject(&mut self, index: &Relation, w: &mut Work) -> Option<usize> {
+        self.span
+            .next()
+            .map(|terminal| index.endpoints(terminal, w).0)
+    }
+
     pub fn len(&self) -> usize {
         self.span.len()
     }
