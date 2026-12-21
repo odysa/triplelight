@@ -1,7 +1,9 @@
 //! Single-call physical diagnostic. A process owns one input image, one
 //! preparation, one complete product and every charge, including refusal.
 use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
-use crate::succinct::hybrid::reach::{Navigator, Preparation, Projection, Schedule, Stats};
+use crate::succinct::hybrid::reach::{
+    Navigator, Preparation, Projection, Schedule, Stats, Support,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{fs, io, time::Instant};
@@ -22,6 +24,8 @@ struct Request {
     retire: bool,
     #[serde(default)]
     defer: bool,
+    #[serde(default)]
+    support: Option<String>,
     owner_keys: usize,
     records: usize,
 }
@@ -49,6 +53,16 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         "Early" => Schedule::Early,
         _ => return Err(invalid("unknown schedule")),
     };
+    let support = match request.support.as_deref() {
+        None => Support::All,
+        Some(_) if !request.retire => return Err(invalid("support filtering needs retirement")),
+        Some("support") => Support::Pending,
+        Some("last") => Support::Last,
+        Some("exhaust") => Support::Exhaust,
+        Some("saturate") => Support::Saturate,
+        Some("either") => Support::Either,
+        _ => return Err(invalid("unknown support policy")),
+    };
     let now = Instant::now();
     let db = Fibers::<J>::open(&fs::read(&args[2])?)?;
     let open = now.elapsed().as_nanos();
@@ -63,6 +77,9 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             "retained":prep.retained_aliases,"positions":prep.positions,
             "peak_owner_keys":prep.peak_owner_keys},
     });
+    if let Some(label) = &request.support {
+        out["support"] = json!(label);
+    }
     match nav {
         Err(e) => out["failure"] = json!(format!("prepare-{e:?}")),
         Ok(nav) => {
@@ -73,6 +90,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             };
             let nav = if request.retire { nav.retire() } else { nav };
             let nav = if request.defer { nav.defer() } else { nav };
+            let nav = nav.support(support);
             let mut counters = Stats::default();
             let now = Instant::now();
             let result = nav.count(
@@ -91,6 +109,12 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });
+            if request.support.is_some() {
+                out["residual"] = json!({
+                    "expired_hits":counters.expired_hits, "skipped_hits":counters.skipped_hits,
+                    "prepaid_pairs":counters.prepaid_pairs,"releases":counters.releases,
+                });
+            }
             match result {
                 Ok(x) => out["mass"] = json!(x.to_string()),
                 Err(e) => out["failure"] = json!(format!("query-{e:?}")),
