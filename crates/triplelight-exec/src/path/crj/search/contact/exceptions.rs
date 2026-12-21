@@ -118,6 +118,13 @@ pub(super) struct Layout {
 }
 
 impl Layout {
+    pub(super) fn linked(columns: usize, labels: usize) -> Self {
+        Self {
+            labels,
+            encoding: Encoding::Columns(columns),
+        }
+    }
+
     /// The parent caps the combined number of endpoints at 2^24.
     /// A repeated label after an empty column begins a new run.
     pub(super) fn choose(first: &[TermId], labels: usize, space: &Space<'_>) -> Self {
@@ -206,5 +213,116 @@ impl Index {
         self.groups.iter().try_fold(0u64, |total, group| {
             total.checked_add(group.credit(s, first, &self.members, &mut visit)?)
         })
+    }
+}
+
+/// After a cursor exhausts, the scheduler may supply either the next
+/// cell or the answer for this whole row, replacing earlier credits.
+pub(super) enum Value {
+    Cell(u64),
+    Row(u64),
+}
+
+/// Only the retirement arm pays for mutable links. One sentinel at
+/// the end of the group list points to the first active group.
+pub(super) struct Active {
+    groups: Vec<Group>,
+    columns: Vec<u32>,
+    labels: Vec<u32>,
+}
+
+impl Index {
+    pub(super) fn activate(self, space: &Space<'_>) -> Option<Active> {
+        let Members::Columns(columns) = self.members else {
+            return None;
+        };
+        let mut labels = Vec::new();
+        labels.try_reserve_exact(self.groups.len() + 1).ok()?;
+        for i in 1..=self.groups.len() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            labels.push(i as u32);
+        }
+        labels.push(0);
+        Some(Active {
+            groups: self.groups,
+            columns,
+            labels,
+        })
+    }
+}
+
+impl Group {
+    /// A closed column has no remaining contribution to this group.
+    /// Its future positive contributions are already in the row ledger.
+    fn residual(
+        &mut self,
+        next: &mut [u32],
+        weights: &[u64],
+        sum: &mut u64,
+        visit: &mut impl FnMut(usize) -> Option<(Value, bool)>,
+    ) -> Option<bool> {
+        let mut prior = END;
+        let mut column = self.head;
+        while column != END {
+            let j = column as usize;
+            let (value, closed) = visit(j)?;
+            if closed {
+                self.mass = self.mass.checked_sub(weights[j])?;
+                if prior == END {
+                    self.head = next[j];
+                } else {
+                    next[prior as usize] = next[j];
+                }
+                if self.tail == column {
+                    self.tail = prior;
+                }
+            } else {
+                prior = column;
+            }
+            match value {
+                Value::Cell(weight) => *sum = sum.checked_add(weight)?,
+                Value::Row(weight) => {
+                    *sum = weight;
+                    return Some(true);
+                }
+            }
+            column = next[j];
+        }
+        Some(false)
+    }
+}
+
+impl Active {
+    pub(super) fn row(
+        &mut self,
+        s: TermId,
+        first: TermId,
+        weights: &[u64],
+        prepaid: u64,
+        mut visit: impl FnMut(usize) -> Option<(Value, bool)>,
+    ) -> Option<u64> {
+        let mut sum = prepaid;
+        let mut prior = self.groups.len();
+        while (self.labels[prior] as usize) < self.groups.len() {
+            let i = self.labels[prior] as usize;
+            let group = &mut self.groups[i];
+            let closed = if group.label == s || group.label == first {
+                sum = sum.checked_add(group.mass)?;
+                false
+            } else {
+                group.residual(&mut self.columns, weights, &mut sum, &mut visit)?
+            };
+            if group.head == END {
+                self.labels[prior] = self.labels[i];
+            } else {
+                prior = i;
+            }
+            if closed {
+                break;
+            }
+        }
+        Some(sum)
     }
 }
