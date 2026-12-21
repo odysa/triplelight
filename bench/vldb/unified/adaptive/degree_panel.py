@@ -23,6 +23,7 @@ VERSION="tl-degree-join-1"
 POSITION="tl-degree-join-2"
 REPAIR="tl-degree-join-3"
 DIRECT="tl-degree-join-4"
+JOINT="tl-degree-join-5"
 LAYOUTS=("auto","pooled","strict")
 PROBES=("gap","diagonal","rectangle")
 
@@ -73,12 +74,12 @@ def measure(args):
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
         k=args.cap
-        head=dict(format=DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else VERSION,binary=disk.sha(exe),cap=k,data=meta,
+        head=dict(format=JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else VERSION,binary=disk.sha(exe),cap=k,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=axis_panel.OWN if args.occurrences else axis_panel.PATCH if args.repaired else axis_panel.MAP if args.positions else LAYOUTS,modes=degree_check.MODES,deadline=args.deadline,reserve_gib=args.reserve_gib)
+                  arms=axis_panel.PAIRED if args.joint else axis_panel.OWN if args.occurrences else axis_panel.PATCH if args.repaired else axis_panel.MAP if args.positions else LAYOUTS,modes=degree_check.MODES,deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,trace=(tmp/name for name in ("image","spill","queries"))
         for case,arm,task in packet(head):
@@ -99,7 +100,11 @@ def measure(args):
                         row["baseline"]=page_check.validate(raw,image,n,k,mode="auto")
                     tree=degree_check.Tree()
                     if arm in position.ALL:
-                        row["audit"],_,row["positions"]=position.audit(raw,image,n,k,arm,[],tree.observe)
+                        if arm==position.DIRECT:
+                            reference=[]
+                        paired=args.joint and (arm==position.DIRECT or arm in position.JOINT)
+                        row["audit"],_,row["positions"]=position.audit(
+                            raw,image,n,k,arm,[],tree.observe,reference if paired else None)
                     else:
                         row["audit"],_=axis_check.audit(image,n,k,limit,[],arm in axis_panel.FEES,
                                                         axis_panel.FEES.get(arm),tree.observe)
@@ -149,7 +154,7 @@ def compare(modes):
 
 def replay(path):
     head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    arms={VERSION:list(LAYOUTS),POSITION:axis_panel.MAP,REPAIR:axis_panel.PATCH,DIRECT:axis_panel.OWN}
+    arms={VERSION:list(LAYOUTS),POSITION:axis_panel.MAP,REPAIR:axis_panel.PATCH,DIRECT:axis_panel.OWN,JOINT:axis_panel.PAIRED}
     require(footer["complete"] and head["arms"]==arms[head["format"]] and
             tuple(head["modes"])==degree_check.MODES,"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
@@ -178,8 +183,15 @@ def replay(path):
             if arm==position.DIRECT:
                 occurrence.verify(e)
                 occurrence.compare(e,baseline[task][i])
-            if arm in ("strict","mapstrict","fixstrict"):
+            if arm in position.JOINT:
+                occurrence.verify(e)
+            if arm in ("strict","mapstrict","fixstrict","occurstrict","occurpriced"):
                 require(e["bytes"]<=baseline[task][i]["bytes"],"matched transfer price")
+                if arm=="occurpriced":
+                    b=baseline[task][i]
+                    require(e["bytes"]+64*e["seeks"]<=b["bytes"]+64*b["seeks"],"matched calls")
+        if arm==position.DIRECT:
+            baseline[task]=samples
         if task==degree_check.MODES[-1]:
             require(row["image_sha256"]==build["image_sha256"],"mutated file")
             compare(modes)
@@ -205,13 +217,14 @@ def main():
     mode.add_argument("--positions",action="store_true")
     mode.add_argument("--repaired",action="store_true")
     mode.add_argument("--occurrences",action="store_true")
+    mode.add_argument("--joint",action="store_true")
     parser.add_argument("--deadline",type=int,default=120)
     parser.add_argument("--reserve-gib",type=int,default=15)
     args=parser.parse_args()
     if not args.replay:
         require(args.input and args.binary and args.cap>0 and
                 len(args.cases)==len(set(args.cases)),"binary, input, positive cap, unique cases")
-        require(not (args.positions or args.repaired or args.occurrences) or args.cap<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences or args.joint) or args.cap<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

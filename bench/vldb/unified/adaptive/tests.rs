@@ -757,3 +757,75 @@ fn direct_ids_derive_exactly_one_axis_in_both_directions() {
         }
     }
 }
+
+#[test]
+fn projection_credit_matches_all_three_independent_builds() {
+    use crate::adaptive::Projection;
+    let mut changed = [false; 2];
+    let mut check = |rows: &[Triple]| {
+        let value = |rows: &[Triple]| {
+            let mut bytes = Vec::new();
+            let policy = Policy {
+                strategy: Strategy::Occurrences,
+                ..Policy::default()
+            };
+            Relation::with_policy(rows, policy, |_, _, _| 1)
+                .write(&mut bytes)
+                .unwrap();
+            bytes
+        };
+        let local = value(rows);
+        for side in [None, Some(0), Some(1)] {
+            let plan = Projection::prepare(rows).unwrap();
+            let mut expected = rows.to_vec();
+            let mut credit = 0;
+            if let Some(j) = side {
+                let (ids, saving) = plan.offer(j);
+                let span = ids.last().unwrap() - ids[0] - (ids.len() as u64 - 1);
+                let old = 8 * (ids.len() * (64 - span.leading_zeros() as usize)).div_ceil(64);
+                changed[j] |= old != saving;
+                credit = saving;
+                for r in &mut expected {
+                    r[2 * j] = ids.binary_search(&r[2 * j]).unwrap() as u64;
+                }
+            }
+            let mut data = Vec::new();
+            plan.finish(side).write(&mut data).unwrap();
+            assert_eq!(data.len() + credit, local.len());
+            assert_eq!(data, value(&expected));
+            let reopened = Relation::open(&data).unwrap();
+            for order in ORDERS {
+                compare(&reopened, &expected, order, &[], 0, None)
+            }
+        }
+    };
+    let ids = [0, 3, u64::MAX];
+    for m in 1..512 {
+        let rows: Vec<_> = (0..9)
+            .filter(|i| m & (1 << i) != 0)
+            .map(|i| [ids[i / 3], 11, ids[i % 3]])
+            .collect();
+        check(&rows);
+    }
+    for n in [65, 127, 128, 129, 159, 255, 256] {
+        for rev in [false, true] {
+            let mut rows: Vec<_> = (0..n)
+                .map(|i| {
+                    let a = i * 65537;
+                    let b = i * 17 % 19;
+                    if rev {
+                        [b, 11, a]
+                    } else {
+                        [a, 11, b]
+                    }
+                })
+                .collect();
+            rows.sort_unstable();
+            check(&rows);
+        }
+    }
+    assert_eq!(changed, [true, true]);
+    assert!(Projection::prepare(&[]).is_none());
+    assert!(Projection::prepare(&[[0, 1, 2], [1, 2, 3]]).is_none());
+    assert!(Projection::prepare(&(0..257).map(|i| [i, 0, i]).collect::<Vec<_>>()).is_none());
+}

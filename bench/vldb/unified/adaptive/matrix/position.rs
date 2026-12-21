@@ -2,6 +2,7 @@
 //! The opposite endpoint is either implicit from its own ordered
 //! occurrence partition, or named by a set of vertical bit lanes.
 mod authority;
+pub(in crate::adaptive) use authority::Assignment;
 mod cycles;
 mod fit;
 mod mask;
@@ -20,7 +21,7 @@ use mask::{bit, canonical, mark, Runs};
 use shape::Shape;
 use std::{io, ops::Range};
 
-pub(super) const LIMIT: usize = 256;
+pub(in crate::adaptive) const LIMIT: usize = 256;
 
 pub(crate) struct Positions {
     dims: [usize; 2],

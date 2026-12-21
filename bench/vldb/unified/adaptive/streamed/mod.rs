@@ -1,8 +1,11 @@
 //! Consume a strictly ascending SPO source in bounded windows. Each
 //! window contributes disjoint source-ordered predicate fragments.
 //! Only the compressed output survives a window. No scratch is used.
+mod projection;
 use super::{Part, Policy, Relation};
 use crate::contract::{Triple, Work};
+pub(super) use projection::coordinates;
+pub(crate) use projection::Projection;
 use std::{collections::BTreeMap, fs::File, io};
 
 impl Relation {

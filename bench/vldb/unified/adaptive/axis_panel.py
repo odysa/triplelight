@@ -30,12 +30,16 @@ REPAIR="tl-axis-placement-4"
 PATCH=["auto",*position.LOCAL,*position.REPAIR]
 DIRECT="tl-axis-placement-5"
 OWN=["repaired","fixstrict",position.DIRECT]
+JOINT="tl-axis-placement-6"
+PAIRED=[*OWN,*position.JOINT]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
 CASES=("ontology","citations","skew","cube","braid","wide","thin")
 
 
 def context(layout):
+    if layout in position.JOINT:
+        return position.DIRECT,64
     if layout in position.ALL:
         local="repaired" if layout in position.REPAIR else "aligned"
         return (local,64) if layout in position.FEES else (layout,0)
@@ -46,9 +50,10 @@ def covered(arm,trial,base,physical=""):
     fees=position.FEES if arm in position.FEES else FEES
     if arm in position.ALL or arm in fees:
         require(trial["peak_pending_rows"]==base["peak_pending_rows"],"uncoupled queue")
-    if arm==position.DIRECT:
+    if arm==position.DIRECT or arm in position.JOINT:
         occurrence.verify(trial)
-        occurrence.compare(trial,base,physical)
+        if arm==position.DIRECT:
+            occurrence.compare(trial,base,physical)
     if arm not in fees:
         return
     if fees[arm] is not None:
@@ -114,12 +119,12 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        head=dict(format=DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
+                  arms=PAIRED if args.joint else OWN if args.occurrences else PATCH if args.repaired else MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,queries=(temp/name for name in ("image","spill","queries"))
@@ -144,7 +149,11 @@ def measure(args):
                     if args.deferred:
                         row["body_sha256"]=hashlib.sha256(image.read_bytes()[:-28]).hexdigest()
                     if arm in position.ALL:
-                        row["audit"],row["plans"],row["positions"]=position.audit(url,image,n,k,arm,samples)
+                        if arm==position.DIRECT:
+                            reference=[]
+                        paired=args.joint and (arm==position.DIRECT or arm in position.JOINT)
+                        row["audit"],row["plans"],row["positions"]=position.audit(
+                            url,image,n,k,arm,samples,reference=reference if paired else None)
                     else:
                         row["audit"],row["plans"]=axis_check.audit(image,n,k,limit,samples,
                                                                     arm in FEES,FEES.get(arm))
@@ -188,13 +197,17 @@ def verify_build(header,row,builds):
     if h==1:
         require(info["pooled"]==0 and info["single_saving"]==info["saved"],"single control")
     if h:
-        if row["layout"]!="priced":
+        if row["layout"] not in ("priced","occurpriced"):
             require(info["saved"]>=info["single_saving"],"feasible control")
         if row["layout"]=="late":
             require(row["body_sha256"]==builds["pooled"]["body_sha256"],"changed eager body")
         if row["layout"] in ("strict","priced"):
             lower=("late" if "late" in builds else "pooled") if row["layout"]=="strict" else "strict"
             require(builds[lower]["length"]<=row["length"]<=base["length"],"nested policies")
+        if row["layout"] in position.JOINT:
+            lower={"occurstrict":"occurlate","occurpriced":"occurstrict"}.get(row["layout"])
+            if lower:
+                require(builds[lower]["length"]<=row["length"]<=base["length"],"joint fee nesting")
     else:
         require(row["baseline"]["nodes"]==info["directories"] and info["groups"]==0,"old tree")
     require(info["groups"]==e["axis_pages"] and info["axis_ids"]==e["axis_ids"] and
@@ -205,21 +218,31 @@ def verify_build(header,row,builds):
                 counts["rows"]==n==sum(counts.get(k,0) for k in position.SHAPES),"position coverage")
         require(e["navigation"]==56*(e["windows"]+info["directories"]-1)+
                 info["axis_bytes"]-12*info["groups"],"position navigation")
-        require(e["payload"]==24*e["parts"]+counts["body"]+counts["gaps"]-info["removed"],
+        removed=0 if row["layout"] in position.JOINT else info["removed"]
+        require(e["payload"]==24*e["parts"]+counts["body"]+counts["gaps"]-removed,
                 "matrix accounting")
         control=builds[header["arms"][0]]["events"][0]
         require((e["parts"],e["windows"])==(control["parts"],control["windows"]),"new tile plan")
-        if row["layout"]==position.DIRECT:
+        if row["layout"]==position.DIRECT or row["layout"] in position.JOINT:
             occurrence.verify(e,counts)
             require(row["length"]<=builds["repaired"]["length"],"larger occurrence file")
         prev={"products":"positions","aligned":"products","mapstrict":"aligned",
               "repaired":"aligned","fixstrict":"repaired"}.get(row["layout"])
         if prev and row["layout"]!=header["arms"][0]:
             require(row["length"]<=builds[prev]["length"],"larger body")
-        if row["layout"] in position.REPAIR or row["layout"]==position.DIRECT:
+        if row["layout"] in position.REPAIR or row["layout"]==position.DIRECT or row["layout"] in position.JOINT:
             require(sum(int(k)*v for k,v in counts["support"].items())==counts.get("moved",0)
                     <=counts["patched"],"moved occurrence charge")
-        if h:
+        if row["layout"] in position.JOINT:
+            prior=base["positions"]
+            require(all(counts.get(f,0)==prior.get(f,0) for f in ("offered","overpriced","underpriced")),
+                    "changed opportunity set")
+            require(counts.get("generated_slots",0)==prior.get("generated_slots",0)+
+                    counts.get("activated",0)-counts.get("retired",0),"net carrier change")
+            require(counts.get("reassigned_rows",0)==
+                    sum(counts.get(f,0) for f in ("activated","retired","rotated")),
+                    "reassignment charge")
+        elif h:
             require(counts==base["positions"],"changed position assignment")
     expected=(15 if mapped else 52)*e["parts"]+28*e["windows"]+8*info["directories"]+28+12*info["groups"]
     require(expected==e["framing"],"framing")
@@ -230,7 +253,7 @@ def verify_build(header,row,builds):
 
 def replay(path):
     head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -268,9 +291,9 @@ def replay(path):
             if arm==head["arms"][0]:
                 full.append(e)
             covered(arm,e,full[rank],"file_")
-            if arm==position.DIRECT:
+            if arm==position.DIRECT or arm in position.JOINT:
                 occurrence.verify(e,build["positions"])
-            if arm in ("aligned","repaired"):
+            if arm in ("aligned","repaired",position.DIRECT):
                 full[rank]=e
             peak=max(peak,e["peak_queue_bytes"])
             peak_axis=max(peak_axis,e["peak_axis_bytes"])
@@ -289,7 +312,7 @@ def replay(path):
                         f"{field} actual {answer[field]} expected {bound} {c}/{arm}/{answer['kind']}")
             require(answer["bytes"]==answer["images"]+answer["directory"] and
                     answer["reads"]>=answer["seeks"],"physical counters")
-        if arm in ("aligned","repaired"):
+        if arm in ("aligned","repaired",position.DIRECT):
             baseline=row["events"]
         rec=dict(case=c,layout=arm,k=k,bytes=build["length"],rss=build["rss"],
                  build_ms=round(event["build_write_ns"]/1e6,2),scans_ms=round(scan_ns/1e6,2),
@@ -302,11 +325,15 @@ def replay(path):
         if arm in position.ALL:
             rec.update(body=build["positions"]["body"],**{f:build["positions"].get(f,0)
                        for f in (*position.SHAPES[:-1],"shifted","reflected")})
-            if arm==position.DIRECT:
+            if arm==position.DIRECT or arm in position.JOINT:
                 name=build["positions"]
                 rec.update({f:name.get(f,0) for f in ("generated_parts","generated_slots",
                           "carrier_s","carrier_o","representatives","rank_planes","peak_rank_bytes","event_bytes")})
                 rec["rank_reads"]=event["rank_reads"]
+                if head["format"]==JOINT:
+                    rec.update({f:name.get(f,0) for f in ("offered","overpriced","underpriced",
+                               "reassigned","reassigned_rows","activated","retired","rotated","naive_removed")})
+                    rec["net_removed"]=build["audit"]["removed"]
             if arm in position.REPAIR:
                 rec.update(patched=build["positions"]["patched"],moved=build["positions"].get("moved",0),
                            support=build["positions"]["support"])
@@ -325,6 +352,7 @@ def main():
     mode.add_argument("--positions",action="store_true")
     mode.add_argument("--repaired",action="store_true")
     mode.add_argument("--occurrences",action="store_true")
+    mode.add_argument("--joint",action="store_true")
     p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
@@ -332,7 +360,7 @@ def main():
     args=p.parse_args()
     if not args.replay:
         require(args.input and args.binary and min(args.caps)>0,"binary, input and caps required")
-        require(not (args.positions or args.repaired or args.occurrences) or max(args.caps)<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences or args.joint) or max(args.caps)<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

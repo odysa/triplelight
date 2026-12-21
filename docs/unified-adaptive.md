@@ -1279,7 +1279,7 @@ nice -n 15 python3 -B "$d/panel.py" "$new_masks" --binary /tmp/tl-panel \
 
 ## Bounded input and source-ordered predicate fragments
 
-The [streamed builder](../bench/vldb/unified/adaptive/streamed.rs)
+The [streamed builder](../bench/vldb/unified/adaptive/streamed/mod.rs)
 accepts a fallible iterator of **strictly** ascending SPO rows, an
 optional scratch file, a positive row cap, a policy and its demand
 function. It rejects duplicates, descending records and input errors

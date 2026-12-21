@@ -5,6 +5,7 @@ import struct
 import axis_check
 import page_check
 import occurrence_check as occurrence
+import joint_check
 import repair_check as repair
 from panel import require
 
@@ -13,7 +14,9 @@ FEES={"maplate":None,"mapstrict":0,"fixlate":None,"fixstrict":0}
 ARMS=(*LOCAL,"maplate","mapstrict")
 REPAIR=("repaired","fixlate","fixstrict")
 DIRECT="occurrences"
-ALL=(*ARMS,*REPAIR,DIRECT)
+JOINT={"occurlate":None,"occurstrict":0,"occurpriced":64}
+FEES.update(JOINT)
+ALL=(*ARMS,*REPAIR,DIRECT,*JOINT)
 SHAPES=("planes","dense","complete","interval","coupled","patched")
 
 
@@ -151,15 +154,17 @@ def decode(data,n,dims):
     return mode,sorted(pairs),at
 
 
-def audit(raw,image,n,k,arm,trace,observe=None):
+def audit(raw,image,n,k,arm,trace,observe=None,reference=None):
     require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
     supports=Counter()
+    direct=arm==DIRECT or arm in JOINT
+    require(arm not in JOINT or reference is not None,"joint arms require paired local leaves")
     with raw.open("rb") as source:
         strips=page_check.adaptive(source,n,k,"auto",Counter())
-        def inspect(payload,rows,entry):
+        def inspect(payload,rows,entry,local=None):
             expected=defaultdict(list)
-            for s,p,o in next(strips):
+            for s,p,o in (next(strips) if local is None else local):
                 expected[p].append((s,o))
             parts=struct.unpack_from("<I",payload,8)[0]
             require(len(expected)==parts,"predicate count")
@@ -171,11 +176,11 @@ def audit(raw,image,n,k,arm,trace,observe=None):
                 size=len(edges)
                 require(struct.unpack_from("<QI",payload,at)==(predicate,size),"fragment")
                 at+=12
-                if arm==DIRECT:
+                if direct:
                     labels=[{x:i for i,x in enumerate(sorted(set(v)))} for v in zip(*edges)]
                     dims=tuple(map(len,labels))
                     pairs=sorted((labels[0][s],labels[1][o]) for s,o in edges)
-                    ordinary=costs(pairs,dims,arm)
+                    ordinary=costs(pairs,dims,DIRECT)
                     used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage)
                     if used is not None:
                         at+=used
@@ -194,7 +199,7 @@ def audit(raw,image,n,k,arm,trace,observe=None):
                 kind,matrix,used=decode(memoryview(payload)[at:],size,dims)
                 require(matrix==pairs,"matrix order or multiplicity")
                 expected_moves=[]
-                require(used==1+costs(pairs,dims,arm,expected_moves),"suboptimal assignment")
+                require(used==1+costs(pairs,dims,DIRECT if direct else arm,expected_moves),"suboptimal assignment")
                 if kind=="patched":
                     moved=repair.support(payload[at],payload[at+1])
                     require(expected_moves==[moved],"suboptimal support")
@@ -211,14 +216,26 @@ def audit(raw,image,n,k,arm,trace,observe=None):
                 at+=used
                 covered+=size
             require(len(payload)==at and covered==rows,"body framing")
-            if arm==DIRECT:
+            if direct:
                 occurrence.accumulate(counts,usage)
             counts["rows"]+=rows
 
+        options=dict(inspect=inspect)
+        if reference is not None:
+            require(direct,"paired occurrence arm")
+            paired=joint_check.Reference(reference,arm==DIRECT,counts)
+            def restore(payload,entry,labels,axis):
+                local=next(strips)
+                prior,fields,transformed=paired.recover(payload,entry,labels,axis,local,costs)
+                inspect(payload,len(local),entry,transformed)
+                return prior,fields,len(local)
+            options=dict(restore=restore)
         audit,plans=axis_check.audit(image,n,k,64 if arm in FEES else 0,trace,arm in FEES,
-                                     FEES.get(arm),observe,inspect)
+                                     FEES.get(arm),observe,**options)
+        if reference is not None:
+            paired.finish()
         require(next(strips,None) is None and counts["rows"]==n and not source.read(1),"coverage")
-    if arm in REPAIR or arm==DIRECT:
+    if arm in REPAIR or direct:
         counts["support"]={str(k):v for k,v in sorted(supports.items())}
     return audit,plans,dict(counts)
 
