@@ -373,6 +373,10 @@ jobs:
             cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
           done
           TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check vectored POS page writes and partial-write recovery
+        run: |
+          TL_POS_VECTOR=preserve cargo test --locked -p triplelight-storage \
+            --features pos-vectored --lib disk_index::transpose::stream::schedule::pool::
       - name: Check POS regret certificates and replay hot-frame witnesses
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
