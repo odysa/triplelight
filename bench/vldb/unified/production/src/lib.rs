@@ -11,6 +11,9 @@ mod native;
 mod orders;
 mod queries;
 pub use dictionary::Terms;
+/// Replay the private raw-order writer against an immutable native POS base.
+/// Both physical implementations must agree on every canonical frame.
+pub use disk_index::audit_pos as audit_raw_pos;
 pub use native::{Receipt, digest_hex, dump};
 pub use queries::{Independent, Production, Shared};
 

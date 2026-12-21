@@ -9,6 +9,9 @@ publish = false
 [workspace]
 
 [features]
+# Raw image jobs import the writer modules. Select the same implementation
+# in both copies so the comparison never mixes scalar and vectored output.
+pos-vectored = ["dep:nix", "triplelight-storage/pos-vectored"]
 # The upstream term parser is also compiled by the RDF 1.2 workspace.
 # The benchmark's relation binding still accepts only RDFSNAP4/6.
 rdf-12 = ["triplelight-core/rdf-12", "triplelight-storage/rdf-12", "triplelight-rdf/rdf-12"]
@@ -21,3 +24,6 @@ triplelight-storage = { path = "../../../../crates/triplelight-storage" }
 triplelight-rdf = { path = "../../../../crates/triplelight-rdf" }
 serde_json = "1"
 zstd = { version = "0.13", default-features = false }
+
+[target.'cfg(all(target_pointer_width = "64", any(target_os = "linux", target_os = "macos")))'.dependencies]
+nix = { version = "0.31.4", default-features = false, features = ["uio"], optional = true }
