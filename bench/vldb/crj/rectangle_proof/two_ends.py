@@ -167,13 +167,16 @@ class _Run:
         )
         return ok
 
+    def candidate(self, other, tape):
+        return other.slots.take(self.mask(tape))
+
     def strip(self, side, k):
         axis, other = self.axes[side], self.axes[1-side]
         tape = axis.tapes[k]
         remaining, value = other.active, other.weight
         other.slots.start()
         while not tape.done:
-            j = other.slots.take(self.mask(tape))
+            j = self.candidate(other, tape)
             if j == other.n:
                 break
             before = len(self.selected)

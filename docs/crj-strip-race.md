@@ -8,6 +8,10 @@ scalar mark per partner is enough to answer all those comparisons.
 The marks can be filled incrementally and priced against a second
 implementation that probes retained arrivals directly.
 
+The [interval variant](crj-interval-witnesses.md) additionally
+compresses consecutive partner ranks. It can skip whole ranges
+but loses that advantage on striped assignments.
+
 This is an ordered reference algorithm for weighted COUNT over
 one known directed predicate with positive-length closure. A source
 and target may denote the same term but use different cursors. Both

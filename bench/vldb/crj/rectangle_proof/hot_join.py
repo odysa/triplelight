@@ -61,8 +61,11 @@ class Registry:
         own = self.groups[side].setdefault(value, [])
         own.append(index)
         self.stats["incidences"] += 1
-        other = self.groups[1-side].get(value)
-        if not other or value in self.labels:
+        if self.groups[1-side].get(value):
+            self._consider(value)
+
+    def _consider(self, value):
+        if value in self.labels:
             return
         score = self._value(value)
         if not score:
@@ -73,7 +76,7 @@ class Registry:
             self.labels.append(value)
         elif self.width:
             slot = min(range(self.width), key=self._score)
-            margin = len(own)+len(other) if self.margin else 0
+            margin = sum(len(g[value]) for g in self.groups) if self.margin else 0
             if score <= self._score(slot) + margin:
                 self._store(value)
                 return
@@ -123,11 +126,14 @@ class Registry:
 
 
 class _Changing(_Run):
-    def round(self, i, j):
-        arrivals = self.view.round(i, j)
+    def install(self):
         if self.meet.changes:
             self.meet.install(self.axes)
             self.selected[:] = self.meet.labels
+
+    def round(self, i, j):
+        arrivals = self.view.round(i, j)
+        self.install()
         return arrivals
 
     def finish(self, complete):
