@@ -228,6 +228,18 @@ pub(super) fn join(
         };
         (write(left), write(right))
     };
+    probe_pairs(budget, width, key, &l, &r, check)
+}
+
+fn probe_pairs(
+    budget: &MemoryBudget,
+    width: usize,
+    key: &[usize],
+    l: &Spill,
+    r: &Spill,
+    check: impl Fn(),
+) -> Vec<Row> {
+    let parts = l.files();
     // If just one pair can contribute and the left side is probed,
     // the ring order already yields lexicographic sequence pairs.
     let mut common = (0..parts).filter(|&p| l.rows(p) != 0 && r.rows(p) != 0);
@@ -243,7 +255,7 @@ pub(super) fn join(
             continue;
         }
         let flipped = l.rows(p) < r.rows(p);
-        let (build, probe) = if flipped { (&l, &r) } else { (&r, &l) };
+        let (build, probe) = if flipped { (l, r) } else { (r, l) };
         if budget.try_packed_index() {
             let plan = spill::packed::Plan::measure(build, probe, p)
                 .unwrap_or_else(|e| storage_failure(e));
