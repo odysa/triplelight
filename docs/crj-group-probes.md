@@ -336,6 +336,10 @@ or the cost of graph traversal. The result concerns a constrained
 post-index game and one tie-break within it. The mode remains
 disabled by default.
 
+The [randomized follow-up](crj-randomized-replay.md) studies the
+same cap against an oblivious choice of one or multiple occupied
+labels. The adaptive ordered case has a separate lower bound.
+
 ## Reproduction
 
 Use the generated inputs. No WDBench store or private queries
