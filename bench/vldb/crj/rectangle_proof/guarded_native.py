@@ -102,10 +102,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
     parser.add_argument("scratch", type=Path)
-    parser.add_argument("--bridge", action="store_true")
+    suite = parser.add_mutually_exclusive_group()
+    suite.add_argument("--bridge", action="store_true")
+    suite.add_argument("--window", action="store_true")
     args = parser.parse_args()
     cases = None
     if args.bridge:
         from .guarded_bridge_cases import native
+        cases = native()
+    if args.window:
+        from .guarded_window_cases import native
         cases = native()
     replay(args.worker.resolve(), args.scratch, cases)

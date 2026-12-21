@@ -1,0 +1,58 @@
+{
+  "exhaustive": {
+    "full": {
+      "anchor_tests": 1138,
+      "closed_classes": 1094,
+      "epoch_classes": 1530,
+      "instances": 436,
+      "masks": 1826,
+      "nonanchor": 0,
+      "promotion_headers": 1882,
+      "replayed_entries": 1450,
+      "resume_entries": 378,
+      "thresholds": 2884,
+      "transitions": 2232
+    },
+    "light": {
+      "anchor_tests": 1138,
+      "closed_classes": 1094,
+      "epoch_classes": 1530,
+      "instances": 436,
+      "masks": 1826,
+      "nonanchor": 0,
+      "promotion_headers": 1882,
+      "replayed_entries": 1450,
+      "resume_entries": 378,
+      "thresholds": 2884,
+      "transitions": 2232
+    }
+  },
+  "seed1979": {
+    "full": {
+      "anchor_tests": 5932,
+      "closed_classes": 1182,
+      "epoch_classes": 2277,
+      "instances": 30,
+      "masks": 12775,
+      "nonanchor": 0,
+      "promotion_headers": 19981,
+      "replayed_entries": 10812,
+      "resume_entries": 4330,
+      "thresholds": 68618,
+      "transitions": 7114
+    },
+    "light": {
+      "anchor_tests": 5932,
+      "closed_classes": 1182,
+      "epoch_classes": 2277,
+      "instances": 30,
+      "masks": 12775,
+      "nonanchor": 596,
+      "promotion_headers": 21246,
+      "replayed_entries": 9733,
+      "resume_entries": 3735,
+      "thresholds": 68618,
+      "transitions": 7114
+    }
+  }
+}
