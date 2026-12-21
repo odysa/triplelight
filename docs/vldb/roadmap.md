@@ -173,8 +173,16 @@ end-to-end result needs equivalent logical capabilities.
    repeated neighborhoods with independent ID orders. Preserve the
    same graph, dictionary where applicable, machine and limits.
    Account for all remapping and permutations of IDs. Include full
-   public generators and real graphs. SP²Bench, SNAP graph inputs and
-   ontology workloads are preparation tracks. Distinguish native RDF
+   public generators and real graphs. The [SP²Bench panel](https://github.com/odysa/triplelight/blob/e0e2d4098b5511db57ba9f94057676599452c35b/bench/results/system-sp2-v1/README.md)
+   measures the existing four-order stores at three scales. Its queries
+   lack variable-length paths. Treat these observations as training.
+   Retain the inequality and malformed-literal controls from the
+   corrective study when comparing new engines. The
+   [projection protocol](https://github.com/odysa/triplelight/blob/5a11acbd898072132d5ee0f8239a651b5ff9ea0f/docs/vldb/unified.md#additional-graph-workloads)
+   fixes Gene Ontology terms and relations, SNAP high-energy citations
+   and a separate Stanford web graph for tests after policy selection.
+   Preserve the Stanford split until the choice is frozen.
+   Distinguish native RDF
    from a graph mapped into a single relation and record its mapping.
 3. **Construction and access.** Measure sorted-ID construction,
    complete ingestion, reopen and first use separately. Include
@@ -228,3 +236,22 @@ current control. The [directory bounds](navigation.md) give cases
 where vanishing metadata cannot coexist with a given access guarantee.
 They allow a negative result without mistaking an implementation
 bottleneck for a universal storage limit.
+
+### What would change the storage decision?
+
+The upper bound in the [directory study](directory-joint.md) assumes
+an input of ranked columns. Its decoder may scan many tags on a miss.
+To use such a decoder in the general study, charge its rank conversion,
+all tables, the directory actually read, sequential throughput and
+sorting or replication for every missing order. Compare it on both
+uniform and skewed data against the [stronger packed controls](directory-shifts.md).
+A directory-rate improvement alone does not establish an end-to-end gain.
+
+The [SP²Bench attribution](https://github.com/odysa/triplelight/blob/e0e2d4098b5511db57ba9f94057676599452c35b/bench/results/system-sp2-v1/README.md#exact-storage-interactions)
+suggests a separate intervention on the current format. Compare a
+shared reference against the cheapest admitted **local** encoding,
+including the adaptive alternatives. Keep candidates, physical block
+order and call prices fixed. Repeat on another graph and report lost
+coverage, donor requests, all six file sizes and first and repeated
+latency on the same requests. A result on that experiment would test
+the writer's cost model independently of a new relation layout.

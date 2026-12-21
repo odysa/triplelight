@@ -77,7 +77,7 @@ states survive, so give every remaining column a rank outside all
 those literals. No state can serve this word, since $t\ge C$.
 Thus every state has at most one fast literal per column.
 
-If any column lacks all $C$ distinct fast literals, give that
+If any column has fewer than $C$ distinct fast literals across the states, give that
 column and every other deficient column an uncovered rank.
 At most $m-1=C(t-1)$ fully covered columns remain. Assign their
 ranks so each state matches at most $t-1$ of them. This is possible

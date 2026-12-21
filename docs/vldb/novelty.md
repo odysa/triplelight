@@ -106,6 +106,22 @@ case for extrapolating from a directory saving to savings over a
 packed store. The two strongest skew controls were added after the
 initial results.
 
+### What the directory proof adds
+
+| Prior technique | Existing scope | Narrow distinction to challenge |
+|---|---|---|
+| [Makhdoumi et al.](https://arxiv.org/pdf/1308.5239) and [Pananjady and Courtade, IEEE TIT 2018](https://people.eecs.berkeley.edu/~courtade/pdfs/PananjadyCourtade_LocalDecodableTIT2018.pdf) | Local decoding, adaptive probes, sparse binary inputs and variable-length compression have existing lower bounds. | A [joint rate bound](directory-joint.md) permits slow queries but requires a minimum fraction to finish cheaply on each input. Check the argument on pairs of trees that may share only one deep bit address. |
+| [Vatedka and Tchamkerten](https://arxiv.org/pdf/1909.06444) | Expected single-symbol access near entropy for memoryless sources is possible. | The query budget here is a per-word threshold, with a graph-specific directory paid once. For one-bit probes the proof prices an address shared by arbitrarily many queries, obtaining a curve as the directory budget grows. |
+| [Cover, IEEE TIT 1973](https://isl.stanford.edu/~cover/papers/transIT/0073cove.pdf#page=2) and [modular matchings](https://www.math.emory.edu/~dwight/papers/5-DKS-Factors.pdf#page=2), extended by [Diwan, §2](https://www.cse.iitb.ac.in/~aad/postscript/levels.pdf#page=3) | Ranking constrained words and assigning labels using a sum of positions and a rank are established. | For $m=C(t-1)+1$ at exactly $C$ directory states, the [finite construction](directory-modal.md) may suppress true hits to allocate overflow without a graph-sized table. The modulus follows the outgoing degree. Repeated labels on entry are handled by telescoping integer interval lengths. |
+
+The finite result is unusually sensitive to what the directory can
+name. At three states the 82-target block needs exactly 134 payload
+bits. A fourth state uses the same two-bit field. The proof does not
+give a minimum in that expanded model. There is no priority claim
+for a general method of compressing integer lists or for the matching
+and coding primitives. No result here bounds CPU cache misses or
+certifies a particular candidate layout's total bits.
+
 ## 2. Compressed access and intermediate multiplicity
 
 | Closest precedent | Overlap a reviewer should credit | Distinction to test in TripleLight | What would weaken the claim |
