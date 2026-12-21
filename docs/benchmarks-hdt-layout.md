@@ -175,3 +175,5 @@ On Apple Silicon with Homebrew, set
 `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` for the dictionary
 decoder tests if libzstd is outside the default search path.
 The two procfs tests run only on Linux.
+
+[Mirrored experiment plan and independent gate receipts](../bench/results/hdt-mirror-v1/)
