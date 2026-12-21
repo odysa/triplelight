@@ -18,7 +18,17 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
         "::role_bounds_cover_nested_readers_and_mixed_charges"
     );
     let name = path.split_once("::").unwrap().1;
-    for mode in ["fixed", "roles", "fetch", "shared", "split"] {
+    for mode in [
+        "fixed",
+        "roles",
+        "fetch",
+        "shared",
+        "split",
+        "span",
+        "span-fetch",
+        "span-shared",
+    ] {
+        let reader = mode.strip_prefix("span-").unwrap_or(mode);
         let child = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", name, "--nocapture"])
             .env(CHILD, mode)
@@ -32,7 +42,15 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
             )
             .env(
                 "TL_PACKED_FETCH",
-                if mode == "fetch" { "quad" } else { "off" },
+                if reader == "fetch" { "quad" } else { "off" },
+            )
+            .env(
+                "TL_PACKED_TARGET_LIMIT",
+                if mode.starts_with("span") {
+                    "span"
+                } else {
+                    "off"
+                },
             )
             .env_remove("TL_PACKED_FETCH_FRONTIER")
             .env_remove("TL_PACKED_CERTIFICATE")
@@ -47,7 +65,7 @@ fn role_bounds_cover_nested_readers_and_mixed_charges() {
         assert!(child.status.success(), "{mode} {log}");
         assert_eq!(log.contains("packed_roles "), mode != "fixed", "{log}");
         assert_eq!(log.contains("packed_split "), mode == "split", "{log}");
-        if mode == "fetch" {
+        if reader == "fetch" {
             assert!(log.contains("packed_fetch multiple=4"), "{log}");
             assert!(
                 log.contains("packed_progressive targets=1 reused=257"),
@@ -82,6 +100,10 @@ fn shared_target() -> DiskIndex {
 }
 
 fn exercise(mode: &str) {
+    let mode = mode.strip_prefix("span-").unwrap_or(mode);
+    if mode == "span" {
+        check_span_limits();
+    }
     let split = mode == "split";
     let cap = if split { 192 << 10 } else { CAP };
     let fetch = mode == "fetch";
@@ -119,6 +141,7 @@ fn exercise(mode: &str) {
     let target_bytes = match mode {
         "fetch" => (268 << 10) + 513 * 3 * size_of::<usize>(),
         "shared" => 290 << 10,
+        "span" => (12 << 10) + b.blocks.iter().map(|d| d.length as usize).sum::<usize>(),
         _ => 268 << 10,
     };
     let ranges = 2048 * size_of::<usize>();
@@ -227,5 +250,34 @@ fn exercise(mode: &str) {
         .unwrap();
         assert_eq!(n, Some(8192));
         assert_eq!(balances(), (CAP, CAP));
+    }
+}
+
+fn check_span_limits() {
+    let data: Vec<_> = rows(2, 1..=17_003).collect();
+    for version in [
+        Some(V5),
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+        None,
+    ] {
+        let (idx, _) = index(&data, version, Mode::Stream, CAP);
+        for interval in [
+            256..257,
+            1023..1025,
+            1024..1536,
+            257..16_999,
+            16_895..17_003,
+        ] {
+            let first = interval.start as usize / 256;
+            let past = (interval.end as usize).div_ceil(256);
+            let bytes: usize = idx.blocks[first..past]
+                .iter()
+                .map(|d| d.length as usize)
+                .sum();
+            assert_eq!(
+                idx.filtered_workspace(&interval),
+                (12 << 10) + bytes.min(256 << 10)
+            );
+        }
     }
 }
