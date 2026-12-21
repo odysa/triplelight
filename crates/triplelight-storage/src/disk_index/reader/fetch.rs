@@ -56,6 +56,18 @@ struct Frame {
     last: bool,
 }
 
+/// Selected windows never overlap. At most one Frame per selected
+/// block remains live with the read buffer. The pricing queue dies
+/// first, and fits in the same allowance as that buffer.
+pub(super) fn staged_bytes(prefix_blocks: usize) -> usize {
+    const _: () = assert!(MAX_FRAMES * size_of::<Candidate>() <= READ_BYTES);
+    if configured().is_some() {
+        prefix_blocks.min(MAX_FRAMES) * size_of::<Frame>()
+    } else {
+        0
+    }
+}
+
 impl Frame {
     fn at(rank: usize) -> Self {
         Self {
