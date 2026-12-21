@@ -4,6 +4,7 @@ from collections import Counter
 import gzip
 import json
 from pathlib import Path
+from statistics import median
 
 import contact_demo as demo
 from contact_activation import ARMS, SOURCE, verify
@@ -22,13 +23,13 @@ def quantile(values, percentile):
     return sorted(values)[(len(values) * percentile + 99) // 100 - 1] / 1e6
 
 
-def latencies(rows):
+def latencies(rows, arms=ARMS):
     completed = Counter(triple(r) for r in rows if r["status"] == "ok")
     for mode in demo.FILES:
         for attempt in (0, 1):
-            for arm in ARMS:
+            for arm in arms:
                 selected = [r for r in rows if (r["arm"], r["mode"], r["repetition"]) == (arm, mode, attempt)]
-                shared = [r for r in selected if completed[triple(r)] == len(ARMS)]
+                shared = [r for r in selected if completed[triple(r)] == len(arms)]
                 timings = [r[f"{mode}_ns"] for r in shared]
                 scheduled = [r["dispatch"][0]["scheduler_ns"] for r in shared]
                 correct = sum(r["status"] == "ok" for r in selected)
@@ -36,6 +37,28 @@ def latencies(rows):
                 yield (mode, attempt + 1, arm, len(selected), correct, len(selected) - correct,
                        f"{rate:.2f}", len(shared), *(f"{quantile(timings, p):.3f}" for p in (50, 95, 99)),
                        f"{quantile(scheduled, 50):.3f}", f"{quantile(scheduled, 95):.3f}")
+
+
+def comparisons(rows, arms, candidate):
+    indexes = {arm: {triple(r): r for r in rows if r["arm"] == arm} for arm in arms}
+    for mode in demo.FILES:
+        for arm in arms:
+            if arm == candidate:
+                continue
+            ratios = []
+            rescued = lost = 0
+            for key, before in indexes[arm].items():
+                if before["mode"] != mode:
+                    continue
+                after = indexes[candidate][key]
+                left, right = before["status"] == "ok", after["status"] == "ok"
+                rescued += right and not left
+                lost += left and not right
+                if left and right:
+                    timer = mode + "_ns"
+                    ratios.append(after[timer] / before[timer])
+            yield (mode, arm, rescued, lost, len(ratios), sum(r > 1 for r in ratios),
+                   f"{median(ratios):.3f}", f"{max(ratios):.3f}")
 
 
 def blocks(rows):
