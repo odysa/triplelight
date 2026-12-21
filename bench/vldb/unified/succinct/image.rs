@@ -6,7 +6,7 @@ use super::Relation;
 use crate::contract::Size;
 use std::io::{self, Write};
 
-const MAGIC: &[u8; 8] = b"TLSUCC02";
+const MAGIC: &[u8; 8] = b"TLSUCC03";
 const SEED: u64 = 0xfead_beef_2734_1001;
 
 pub(super) fn malformed() -> io::Error {
@@ -31,7 +31,7 @@ impl Encoder<'_> {
         if let Some(out) = &mut self.out {
             let mut bytes = [0; 4096];
             for chunk in words.chunks(512) {
-                for (slot, &v) in bytes.chunks_exact_mut(8).zip(chunk) {
+                for (slot, &v) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(chunk) {
                     self.check = update(self.check, v);
                     slot.copy_from_slice(&v.to_le_bytes());
                 }
@@ -80,8 +80,10 @@ impl Decoder<'_> {
     pub fn words(&mut self, n: usize) -> io::Result<Vec<u64>> {
         Ok(self
             .take(n)?
-            .chunks_exact(8)
-            .map(|v| u64::from_le_bytes(v.try_into().unwrap()))
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|v| u64::from_le_bytes(*v))
             .collect())
     }
 }
@@ -110,13 +112,15 @@ impl Relation {
     }
 
     pub(super) fn decode(bytes: &[u8]) -> io::Result<Self> {
-        if bytes.len() < 32 || bytes.len() % 8 != 0 {
+        if bytes.len() < 32 || !bytes.len().is_multiple_of(8) {
             return Err(malformed());
         }
         let (payload, tail) = bytes.split_at(bytes.len() - 8);
-        let check = payload.chunks_exact(8).fold(SEED, |state, v| {
-            update(state, u64::from_le_bytes(v.try_into().unwrap()))
-        });
+        let check = payload
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .fold(SEED, |state, v| update(state, u64::from_le_bytes(*v)));
         if tail != check.to_le_bytes() {
             return Err(malformed());
         }
