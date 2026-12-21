@@ -117,6 +117,12 @@ fn summary(n: u128, stats: &Stats, w: &Work) {
         stats.service,
         u8::from(stats.sliced)
     );
+    if stats.funded {
+        println!(
+            "funding left={} right={}",
+            stats.pending[0], stats.pending[1]
+        );
+    }
     for (i, key) in ["left", "right"].into_iter().enumerate() {
         println!(
             "{key}_units count={} completed={} largest={} allowance={} residual={}",
@@ -188,7 +194,7 @@ fn main() -> io::Result<()> {
     }
     let [kind, schedule, path, cap, p, l, r] = args.as_slice() else {
         return Err(invalid(
-            "build SPO IMAGE | total|product|cache forward|reverse|paired|credit|sliced IMAGE LIMIT P LEFT RIGHT",
+            "build SPO IMAGE | total|product|cache forward|reverse|paired|credit|sliced|funded IMAGE LIMIT P LEFT RIGHT",
         ));
     };
     let plan = match schedule.as_str() {
@@ -197,6 +203,7 @@ fn main() -> io::Result<()> {
         "paired" => Policy::Paired,
         "credit" => Policy::Credit,
         "sliced" => Policy::Sliced,
+        "funded" => Policy::Funded,
         _ => return Err(invalid("unknown schedule")),
     };
     let (cap, p) = (

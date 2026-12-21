@@ -1,6 +1,6 @@
 //! A retained FIFO for one endpoint signature. All visits through the
 //! depth of the next unexpanded head have already been discovered.
-use super::super::steps::Stream;
+use super::super::{funded::Reader, steps::Stream};
 use super::positions::{Positions, NIL};
 use super::{links::Graph, Budget, Failure, Stats};
 use crate::contract::Work;
@@ -34,7 +34,7 @@ impl Trace {
     }
 }
 
-pub(super) struct Cursor {
+pub(super) struct Cursor<'db> {
     backward: bool,
     queue: Vec<Visit>,
     trace: Option<Trace>,
@@ -43,6 +43,8 @@ pub(super) struct Cursor {
     residual: u64,
     largest: u64,
     partial: Vec<Stream>,
+    reader: Option<Reader<'db>>,
+    balance: u64,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -66,7 +68,7 @@ impl Meeting {
     }
 }
 
-impl Cursor {
+impl<'db> Cursor<'db> {
     pub fn seed(
         heads: &[usize],
         backward: bool,
@@ -82,6 +84,8 @@ impl Cursor {
             residual: 0,
             largest: 0,
             partial: Vec::new(),
+            reader: None,
+            balance: 0,
         };
         for &h in heads {
             cursor.insert(
@@ -158,7 +162,7 @@ impl Cursor {
     fn advance(
         &mut self,
         peer: &Self,
-        search: &mut Search<'_>,
+        search: &mut Search<'_, 'db>,
         best: &mut Contacts,
     ) -> Result<(), Failure> {
         self.index(search.graph.len(), search.budget)?;
@@ -172,7 +176,24 @@ impl Cursor {
             head,
             depth: node.depth + 1,
         };
-        let complete = if search.stats.sliced {
+        let complete = if search.stats.funded {
+            if self.reader.is_none() {
+                self.reader = Some(search.graph.reader(self.backward, search.budget)?);
+            }
+            let reader = self.reader.as_mut().unwrap();
+            search.stats.expanded[side] += u64::from(reader.idle());
+            let found = reader.poll(
+                node.head,
+                std::mem::take(&mut self.balance),
+                &mut search.stats.explored[side],
+                search.work,
+            );
+            let done = reader.idle();
+            if let Some((head, via)) = found {
+                status = self.insert(v(head), Step { parent, via }, search.budget);
+            }
+            done
+        } else if search.stats.sliced {
             if self.partial.is_empty() {
                 self.partial = search.budget.blank(1, Stream::default())?;
             }
@@ -210,6 +231,7 @@ impl Cursor {
         }
         let charged = search.work.read_bytes - before;
         debug_assert!(!search.stats.sliced || charged <= 3168);
+        debug_assert!(!search.stats.funded || charged <= 24);
         search.stats.expansion_bytes[side] += charged;
         self.largest = self.largest.max(charged);
         if matches!(search.schedule, Schedule::Charge { .. }) {
@@ -225,10 +247,14 @@ impl Cursor {
         Ok(())
     }
 
+    fn remaining(&self) -> u64 {
+        self.reader.as_ref().map_or(0, Reader::price) - self.balance
+    }
     fn depth(&self) -> Option<usize> {
         self.queue.get(self.next).map(|v| v.depth)
     }
     pub fn account(&self, side: usize, stats: &mut Stats) {
+        stats.pending[side] += self.balance;
         stats.residual[side] += self.residual;
         stats.allowance[side] += self.largest;
         stats.maximum[side] = stats.maximum[side].max(self.largest);
@@ -261,18 +287,19 @@ impl Contacts {
 pub(super) enum Schedule {
     Fixed([bool; 2]),
     Charge { sliced: bool },
+    Funded,
 }
 
-pub(super) struct Search<'a> {
-    graph: &'a Graph<'a>,
+pub(super) struct Search<'a, 'db> {
+    graph: &'a Graph<'db>,
     schedule: Schedule,
     stats: &'a mut Stats,
     budget: &'a mut Budget,
     work: &'a mut Work,
 }
-impl<'a> Search<'a> {
+impl<'a, 'db> Search<'a, 'db> {
     pub fn new(
-        graph: &'a Graph,
+        graph: &'a Graph<'db>,
         schedule: Schedule,
         stats: &'a mut Stats,
         budget: &'a mut Budget,
@@ -288,8 +315,8 @@ impl<'a> Search<'a> {
     }
     pub fn meet(
         &mut self,
-        left: &mut Cursor,
-        right: &mut Cursor,
+        left: &mut Cursor<'db>,
+        right: &mut Cursor<'db>,
     ) -> Result<Option<Meeting>, Failure> {
         let mut hit = Contacts::default();
         let (short, long) = if left.queue.len() <= right.queue.len() {
@@ -320,6 +347,19 @@ impl<'a> Search<'a> {
                         left.advance(right, self, &mut hit)?;
                     }
                     if active[1] {
+                        right.advance(left, self, &mut hit)?;
+                    }
+                }
+                Schedule::Funded => {
+                    // Both next prices are known before either lookup.
+                    // Finish free events before adding more credit.
+                    let amount = left.remaining().min(right.remaining());
+                    self.stats.service += amount;
+                    left.balance += amount;
+                    right.balance += amount;
+                    if left.remaining() == 0 {
+                        left.advance(right, self, &mut hit)?;
+                    } else {
                         right.advance(left, self, &mut hit)?;
                     }
                 }

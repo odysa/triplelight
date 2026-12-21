@@ -11,6 +11,7 @@ from unittest import TestCase
 import audit
 import campaign
 import credit
+import funded
 
 
 class TestAudit(TestCase):
@@ -44,7 +45,7 @@ class TestAudit(TestCase):
         )["counters"]
         cls.cases = {
             (s, k): campaign.query(cls.exe, cls.image, cls.packet, k, s)["counters"]
-            for s in audit.SCHEDULES + credit.SCHEDULES
+            for s in audit.SCHEDULES + credit.SCHEDULES + funded.SCHEDULES
             for k in ("cache", "product")
         }
 
@@ -126,6 +127,21 @@ class TestAudit(TestCase):
             with self.assertRaises(ValueError):
                 credit.measure(schedule, r)
 
+    def test_pending_prices_cover_only_unfinished_lookups(self):
+        audit.validate_rows(self.rows, self.packet, self.compare("funded"))
+        scalar = self.cases["funded", "cache"]
+        bill = funded.measure(scalar)
+        self.assertEqual(bill["paid"] + bill["pending"], 2 * bill["lower"])
+        for group, key in (
+            ("funding", "left"),
+            ("left_units", "largest"),
+            ("meter", "service"),
+        ):
+            forged = deepcopy(scalar)
+            forged[group][key] += 32
+            with self.assertRaises(ValueError):
+                funded.measure(forged)
+
     def test_same_frozen_inputs_are_required(self):
         def row(schedules):
             calls = {
@@ -146,6 +162,13 @@ class TestAudit(TestCase):
         current = row(credit.SCHEDULES)
         record = credit.compare(prior, current)
         self.assertLessEqual(record["sliced"]["upper"], record["credit"]["upper"])
+        later = row(funded.SCHEDULES)
+        bounds = funded.compare(prior, current, later)
+        self.assertLessEqual(bounds["joint_lower"], bounds["joint_upper"])
+        self.assertLessEqual(bounds["joint_upper"], record["sliced"]["upper"])
+        later["image"] = "corrupted"
+        with self.assertRaises(ValueError):
+            funded.compare(prior, current, later)
         current["image"] = "changed"
         with self.assertRaises(ValueError):
             credit.compare(prior, current)

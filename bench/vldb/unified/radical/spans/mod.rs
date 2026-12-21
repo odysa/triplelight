@@ -2,6 +2,7 @@
 //! parent. Otherwise an implicit interval tree prunes by largest end.
 mod directory;
 mod fold;
+mod funded;
 mod point;
 use super::packed::{invalid, Body, Column, Scatter};
 use crate::contract::Work;

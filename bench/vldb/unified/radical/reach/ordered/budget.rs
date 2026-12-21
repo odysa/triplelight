@@ -35,6 +35,11 @@ impl Budget {
         Ok(())
     }
 
+    /// Account first for an opaque future or reference-counted allocation.
+    pub fn reserve(&mut self, n: usize) -> Result<(), Failure> {
+        self.allocate::<u8>(n)
+    }
+
     pub fn blank<T: Clone>(&mut self, n: usize, value: T) -> Result<Vec<T>, Failure> {
         self.allocate::<T>(n)?;
         self.writes += n as u64;
