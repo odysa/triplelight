@@ -1,7 +1,7 @@
 //! Physical format of a POS block projected from one or two OSP frames.
 //! The encoder and decoder depend only on the immutable directory and
 //! the block codec. They never re-enter the index's cached read path.
-use super::{BLOCK_ROWS, DiskIndex, HEADER, invalid, read_exact_at_traced};
+use super::{BLOCK_ROWS, BlockMeta, DiskIndex, HEADER, invalid, read_exact_at_traced};
 use crate::{block_codec, model::TermId};
 use std::{fs::File, io, path::Path};
 
@@ -25,19 +25,25 @@ impl DiskIndex<3> {
     pub(super) fn reference(&self, start: u64, n: usize) -> [u8; REFERENCE] {
         let block = (start / BLOCK_ROWS) as usize;
         let skip = (start % BLOCK_ROWS) as usize;
-        let mut data = [0; REFERENCE];
-        data[..8].copy_from_slice(&self.blocks[block].offset.to_le_bytes());
-        data[8] = skip as u8;
         let more = usize::from(skip + n > ROWS);
-        data[9] = ((self.rows - (block + more) as u64 * BLOCK_ROWS).min(BLOCK_ROWS) - 1) as u8;
-        for i in 0..=more {
-            let meta = self.blocks[block + i];
-            let at = 10 + i * 6;
-            data[at..at + 2].copy_from_slice(&(meta.length as u16).to_le_bytes());
-            data[at + 2..at + 6].copy_from_slice(&meta.checksum.to_le_bytes());
-        }
-        data
+        let last = (self.rows - (block + more) as u64 * BLOCK_ROWS).min(BLOCK_ROWS);
+        reference(skip, last as usize, &self.blocks[block..=block + more])
     }
+}
+
+/// The streaming builder retains only the one or two contributing entries.
+pub(super) fn reference(skip: usize, last: usize, blocks: &[BlockMeta]) -> [u8; REFERENCE] {
+    debug_assert!((1..=2).contains(&blocks.len()) && skip < ROWS && (1..=ROWS).contains(&last));
+    let mut data = [0; REFERENCE];
+    data[..8].copy_from_slice(&blocks[0].offset.to_le_bytes());
+    data[8] = skip as u8;
+    data[9] = (last - 1) as u8;
+    for (i, meta) in blocks.iter().enumerate() {
+        let at = 10 + i * 6;
+        data[at..at + 2].copy_from_slice(&(meta.length as u16).to_le_bytes());
+        data[at + 2..at + 6].copy_from_slice(&meta.checksum.to_le_bytes());
+    }
+    data
 }
 
 /// The caller verifies the enclosing POS frame first. Authenticate the

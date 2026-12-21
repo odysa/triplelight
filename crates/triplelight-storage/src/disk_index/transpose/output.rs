@@ -2,12 +2,13 @@
 //! Keep their encoded bytes if they fit. Otherwise replay the same checked
 //! OSP stream directly into disjoint offsets computed from the plan.
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{
     Buckets, DiskIndex, HEADER, IndexVersion, Key, PER_PREDICATE, ROWS, TermId, block_codec,
-    cost::{Cost, Price},
-    directory_entry, encoding, invalid, scatter, shared,
+    choose,
+    cost::{Cost, Price, number},
+    directory_entry, encoding, invalid, scatter,
 };
 use crate::disk_index::{BlockMeta, reader::READ_BYTES};
 use sha2::{Digest, Sha256};
@@ -32,25 +33,12 @@ impl Policy {
             Ok("scatter") => false,
             _ => return Ok(None),
         };
-        let number = |name| -> io::Result<Option<u32>> {
-            match std::env::var(name) {
-                Ok(s) => s
-                    .parse()
-                    .map(Some)
-                    .map_err(|_| invalid("invalid POS output setting")),
-                Err(std::env::VarError::NotPresent) => Ok(None),
-                Err(_) => Err(invalid("invalid POS output setting")),
-            }
-        };
         let stage_limit =
             number("TL_POS_STAGE_KIB")?.map_or(usize::MAX, |n| (n as usize).saturating_mul(1024));
         Ok(Some(Self {
             ordered,
             stage_limit,
-            price: Price::new(
-                number("TL_POS_WEIGHT")?,
-                number("TL_POS_CALL_BYTES")?.unwrap_or(0),
-            ),
+            price: Price::configured()?,
             trace: std::env::var("TL_POS_OUTPUT_TRACE").as_deref() == Ok("1"),
         }))
     }
@@ -214,23 +202,11 @@ impl Plan {
             if frame.keys != 0 {
                 return Err(invalid("duplicate POS frame"));
             }
-            let keys = 1 + rows
-                .windows(2)
-                .filter(|pair| pair[0][..2] != pair[1][..2])
-                .count() as u16;
             let local = version.encode(rows)?;
             let reference = start
                 .filter(|_| share)
                 .map(|first| osp.reference(first, rows.len()));
-            let mut donor = 0;
-            let mut bytes = local.as_slice();
-            if let Some(ref descriptor) = reference {
-                let charge = shared::donor_work(descriptor, rows.len()).0;
-                if price.borrow(keys, local.len(), charge) {
-                    donor = charge as u16;
-                    bytes = descriptor;
-                }
-            }
+            let (bytes, keys, donor) = choose(rows, &local, reference.as_ref(), price);
             *frame = Frame {
                 last: rows[rows.len() - 1],
                 first: [rows[0][0], rows[0][1]],

@@ -6,6 +6,8 @@ mod tail;
 mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
+#[doc(hidden)]
+pub use transpose::audit_pos;
 mod packed;
 pub(crate) use packed::intersect_tails;
 

@@ -8,8 +8,13 @@
 //! frames, including any unprojected rows. No references to references.
 mod cost;
 mod output;
+mod source;
+mod stream;
+pub use stream::audit_pos;
 
-use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared};
+use super::{
+    BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared,
+};
 use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
 type HashMap<K, V> = std::collections::HashMap<K, V, BlockIdBuildHasher>;
@@ -22,39 +27,74 @@ use std::{
 
 const ROWS: usize = BLOCK_ROWS as usize;
 type Key = [TermId; 3];
-type Buckets = HashMap<TermId, Range<u64>>;
+type Buckets = HashMap<TermId, Bucket>;
 const PER_PREDICATE: usize = 16 << 10;
+
+#[derive(Clone)]
+struct Bucket {
+    positions: Range<u64>,
+    previous_object: TermId,
+}
+
+/// PSO and POS have exactly the same predicate boundaries. A block
+/// ending inside the current predicate cannot contain a new one.
+#[derive(Default)]
+struct Boundaries {
+    ranges: Buckets,
+    head: Option<TermId>,
+    next: u64,
+}
+
+impl Boundaries {
+    fn skip(&mut self, last: TermId, rows: u64) -> bool {
+        if self.head != Some(last) {
+            return false;
+        }
+        self.next = (self.next + BLOCK_ROWS).min(rows);
+        true
+    }
+
+    fn insert(&mut self, block: &[Key], rows: u64, limit: usize) -> bool {
+        for &[p, ..] in block {
+            if self.head != Some(p) {
+                if self.ranges.len() >= limit {
+                    return false;
+                }
+                if let Some(prev) = self.head {
+                    self.ranges.get_mut(&prev).unwrap().positions.end = self.next;
+                }
+                self.ranges.insert(
+                    p,
+                    Bucket {
+                        positions: self.next..rows,
+                        previous_object: TermId(0),
+                    },
+                );
+                self.head = Some(p);
+            }
+            self.next += 1;
+        }
+        true
+    }
+}
 
 impl DiskIndex<3> {
     /// Decode only PSO boundary blocks to recover each predicate's range.
     /// For bounded ingestion, decline the plan before creating the destination
     /// if partial block storage for the distinct predicates would be too large.
     fn buckets(&self, limit: usize) -> io::Result<Option<Buckets>> {
-        let mut next = 0;
-        let mut ranges = HashMap::<TermId, Range<u64>>::default();
-        let mut head = None;
+        let mut boundaries = Boundaries::default();
         let mut buffer = Vec::new();
         for (id, &[last, ..]) in self.last_keys.iter().enumerate() {
-            if head == Some(last) {
-                next = (next + BLOCK_ROWS).min(self.rows);
+            if boundaries.skip(last, self.rows) {
                 continue;
             }
             self.read_block_into(id as u64, &mut buffer)?;
-            for &[p, ..] in &buffer {
-                if head != Some(p) {
-                    if ranges.len() >= limit {
-                        return Ok(None);
-                    }
-                    if let Some(prev) = head {
-                        ranges.get_mut(&prev).unwrap().end = next;
-                    }
-                    ranges.insert(p, next..self.rows);
-                    head = Some(p);
-                }
-                next += 1;
+            if !boundaries.insert(&buffer, self.rows, limit) {
+                return Ok(None);
             }
         }
-        Ok(Some(ranges))
+        Ok(Some(boundaries.ranges))
     }
 }
 
@@ -63,6 +103,7 @@ struct Partial {
     first: u64,
     filled: usize,
     contiguous: bool,
+    continues: bool,
 }
 
 impl Partial {
@@ -72,6 +113,7 @@ impl Partial {
             first: 0,
             filled: 0,
             contiguous: true,
+            continues: false,
         }
     }
     fn push(&mut self, dest: usize, rank: u64, row: Key) {
@@ -89,6 +131,10 @@ pub(crate) fn transpose_pos(
     share: bool,
     budget: usize,
 ) -> io::Result<Option<[u8; 32]>> {
+    if std::env::var("TL_POS_OUTPUT").as_deref() == Ok("stream") {
+        let trace = std::env::var("TL_POS_OUTPUT_TRACE").as_deref() == Ok("1");
+        return stream::build(dir, share, budget, cost::Price::configured()?, trace);
+    }
     let pso = DiskIndex::open(dir.join("pso"))?;
     if pso.block_count() > u32::MAX as usize {
         return Ok(None);
@@ -109,18 +155,48 @@ pub(crate) fn transpose_pos(
 }
 
 fn encoding(osp: &DiskIndex<3>) -> io::Result<([u8; HEADER as usize], IndexVersion)> {
+    projection_header(osp.codec, osp.len())
+}
+
+fn projection_header(
+    codec: Option<Format>,
+    rows: u64,
+) -> io::Result<([u8; HEADER as usize], IndexVersion)> {
     let mut header = [0; HEADER as usize];
     // Local frames and borrowed OSP frames share a decoder, selected
     // solely by the projection header, including after process restart.
-    let (magic, version) = match osp.codec {
+    let (magic, version) = match codec {
         Some(Format::Adaptive) => (shared::ADAPTIVE, IndexVersion::current::<3>()),
         Some(Format::Rotated(packing)) => (shared::MAGIC, IndexVersion::V5(packing)),
         _ => return Err(invalid("unsupported OSP projection source")),
     };
     header[..8].copy_from_slice(magic);
-    header[8..16].copy_from_slice(&osp.len().to_le_bytes());
+    header[8..16].copy_from_slice(&rows.to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
     Ok((header, version))
+}
+
+fn choose<'a>(
+    rows: &[Key],
+    local: &'a [u8],
+    reference: Option<&'a [u8; shared::REFERENCE]>,
+    price: cost::Price,
+) -> (&'a [u8], u16, u16) {
+    let keys = key_count(rows);
+    if let Some(descriptor) = reference {
+        let charge = shared::donor_work(descriptor, rows.len()).0;
+        if price.borrow(keys, local.len(), charge) {
+            return (descriptor, keys, charge as u16);
+        }
+    }
+    (local, keys, 0)
+}
+
+fn key_count(rows: &[Key]) -> u16 {
+    1 + rows
+        .windows(2)
+        .filter(|pair| pair[0][..2] != pair[1][..2])
+        .count() as u16
 }
 
 fn directory_entry(id: u32, last: Key, crc: u32, length: u32) -> [u8; 36] {
@@ -182,38 +258,86 @@ fn immediate(
 
 fn scatter(
     osp: &DiskIndex<3>,
-    mut ranges: Buckets,
+    ranges: Buckets,
     mut emit: impl FnMut(u32, &[Key], Option<u64>) -> io::Result<()>,
 ) -> io::Result<()> {
-    let mut partial = HashMap::<u32, Partial>::default();
-    let mut rank = 0;
-    let mut filled = 0;
+    let mut router = Router::new(ranges, osp.len());
     osp.visit_uncached(0..osp.block_count(), |rows| {
+        router.push(rows, |id, rows, start, _| emit(id, rows, start))
+    })?;
+    router.finish().map(|_| ())
+}
+
+struct Router {
+    ranges: Buckets,
+    partial: HashMap<u32, Partial>,
+    rows: u64,
+    rank: u64,
+    filled: u64,
+    peak: usize,
+}
+
+impl Router {
+    fn new(ranges: Buckets, rows: u64) -> Self {
+        Self {
+            ranges,
+            partial: HashMap::default(),
+            rows,
+            rank: 0,
+            filled: 0,
+            peak: 0,
+        }
+    }
+
+    fn push(
+        &mut self,
+        rows: &[Key],
+        mut emit: impl FnMut(u32, &[Key], Option<u64>, bool) -> io::Result<()>,
+    ) -> io::Result<()> {
         for &[o, s, p] in rows {
-            let pos = ranges
+            let bucket = self
+                .ranges
                 .get_mut(&p)
-                .and_then(Iterator::next)
+                .ok_or_else(|| invalid("unexpected OSP predicate"))?;
+            let pos = bucket
+                .positions
+                .next()
                 .ok_or_else(|| invalid("unexpected OSP predicate"))?;
             let id = (pos / BLOCK_ROWS) as u32;
-            let n = (osp.len() - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
-            let b = partial.entry(id).or_insert_with(Partial::empty);
-            b.push((pos % BLOCK_ROWS) as usize, rank, [p, o, s]);
-            rank += 1;
+            let n = (self.rows - u64::from(id) * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
+            let dest = (pos % BLOCK_ROWS) as usize;
+            let b = self.partial.entry(id).or_insert_with(Partial::empty);
+            // The first row can arrive after a later row in a mixed frame.
+            if dest == 0 {
+                b.continues = bucket.previous_object == o;
+            }
+            bucket.previous_object = o;
+            b.push(dest, self.rank, [p, o, s]);
+            self.rank += 1;
             if b.filled == n {
-                emit(id, &b.rows[..n], b.contiguous.then_some(b.first))?;
-                filled += 1;
-                partial.remove(&id);
+                emit(
+                    id,
+                    &b.rows[..n],
+                    b.contiguous.then_some(b.first),
+                    b.continues,
+                )?;
+                self.filled += 1;
+                self.peak = self.peak.max(self.partial.len());
+                self.partial.remove(&id);
             }
         }
         Ok(())
-    })?;
-    if !partial.is_empty()
-        || ranges.values().any(|r| !r.is_empty())
-        || filled != osp.block_count()
-    {
-        return Err(invalid("incomplete POS projection"));
     }
-    Ok(())
+
+    fn finish(self) -> io::Result<usize> {
+        if !self.partial.is_empty()
+            || self.ranges.values().any(|r| !r.positions.is_empty())
+            || self.filled != self.rows.div_ceil(BLOCK_ROWS)
+        {
+            return Err(invalid("incomplete POS projection"));
+        }
+        Ok(self.peak)
+    }
 }
 
 #[cfg(test)]
