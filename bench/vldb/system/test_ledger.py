@@ -6,6 +6,58 @@ import ledger
 
 
 class Ledger(unittest.TestCase):
+    def test_weighted_dispatch_includes_coupled_and_declined_requests(self):
+        data = json.loads((ledger.RESULTS / "vldb-integrated-example/summary.json").read_bytes())
+        text = "\n".join(ledger.weighted_sources(data))
+        self.assertIn("Tiny | 48 | 32 | 24 | 584 | 140 | 0 of 8", text)
+        self.assertIn("Threshold | 60 | 60 | 60 | 1,200 | 240 | 8 of 20", text)
+        for name, field in [("tiny", "coupled"), ("threshold", "packed-3-Declined")]:
+            changed = copy.deepcopy(data)
+            changed[name]["totals"][field] -= 1
+            with self.assertRaisesRegex(ValueError, "example dispatch"):
+                list(ledger.weighted_sources(changed))
+
+    def test_file_components_include_terms_and_independent_rebuilds(self):
+        study = json.loads((ledger.RESULTS / "unified-hybrid/component-check.json").read_bytes())
+        text = "\n".join(ledger.role_storage(study))
+        self.assertIn("3,686,851 | 12.3021 | +90,523", text)
+        self.assertIn("11,682,048 | 11.6612 | -339,432", text)
+        self.assertIn("1,087.88–1,089.60 | 487.00–488.34", text)
+        for path, why in [
+            (("yago", "compact", "packed_terms", "MANIFEST"), "term charges"),
+            (("builds", "skew", "max_rss_bytes", "independent"), "grouping coverage"),
+            (("yago", "expanded", "native", "pos"), "native total"),
+        ]:
+            bad = copy.deepcopy(study)
+            node = bad
+            for key in path[:-1]:
+                node = node[key]
+            del node[path[-1]]
+            with self.assertRaisesRegex(ValueError, why):
+                list(ledger.role_storage(bad))
+        study["yago"]["compact"]["packed_terms"]["dictionary.unified"]["bytes"] -= 1
+        with self.assertRaisesRegex(ValueError, "role component sum"):
+            list(ledger.role_storage(study))
+
+    def test_supplied_products_preserve_declines_and_late_controls(self):
+        panel = ledger.RESULTS / "role-prefix-panels"
+        results = [json.loads((panel / (stem + ".json")).read_bytes())
+                   for stem in ("native-v1", "native-v2", "retirement", "held-early")]
+        text = "\n".join(ledger.role_execution(*results))
+        self.assertIn("Positional | 1,068 | 1,056 | 12", text)
+        self.assertIn("Later Early controls | 96 | 96 | 0", text)
+        for index, key, edit, why in [
+            (1, "steps/role-skew", {"budget_slots": []}, "refusal"),
+            (2, "both/role-skew", {"completed": 17}, "denominator"),
+        ]:
+            bad = copy.deepcopy(results)
+            bad[index]["campaigns"][key].update(edit)
+            with self.assertRaisesRegex(ValueError, why):
+                list(ledger.role_execution(*bad))
+        results[3]["campaigns"]["role-compact-label"]["pins"]["packet"]["sha256"] = "f" * 64
+        with self.assertRaisesRegex(ValueError, "packet"):
+            list(ledger.role_execution(*results))
+
     def test_sp2_separates_primary_coverage_factorial_savings_and_expression_controls(self):
         folder = ledger.RESULTS / "system-sp2-v1"
         reports = [json.loads((folder / f"{name}.json").read_bytes())

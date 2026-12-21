@@ -74,6 +74,108 @@ def unified(store):
     yield ""
 
 
+def role_storage(study):
+    yield "## Which bytes disappear on YAGO?"
+    yield ""
+    yield ("The [file audit](role-components.md) adds one experimental relation image to the "
+           "actual dictionary and manifest. Native includes all six original files. The delta is "
+           "the packed component sum minus a twelve-byte budget per triple. Negative means it fits. "
+           "These are file lengths in bytes on two projections. Temporary construction and worker "
+           "memory are separate.")
+    yield ""
+    require(set(study["yago"]) == {"compact", "expanded"}, "YAGO projections")
+    rows = []
+    for graph, data in sorted(study["yago"].items()):
+        base = data["native"]
+        require(set(base) == {"MANIFEST", "dictionary.unified", "spo", "pso", "pos", "osp"}
+                and sum(f["bytes"] for f in base.values()) == data["baseline_bytes"], "native total")
+        terms = data["packed_terms"]
+        require(set(terms) == {"MANIFEST", "dictionary.unified"}, "term charges")
+        build = study["builds"][graph]
+        image = data["images"]["G-role-span"]
+        require(build["rows"] == data["rows"] and data["rows"]["bytes"] == 24 * data["triples"]
+                and all(image[k] == build["image"][k] for k in ("bytes", "sha256")), "role image")
+        sizes = (terms["MANIFEST"]["bytes"], terms["dictionary.unified"]["bytes"], image["bytes"])
+        total = sum(sizes)
+        delta = total - 12 * data["triples"]
+        require(total == data["packed_role_total"] and delta == data["bytes_over_12"],
+                "role component sum")
+        rows.append([graph, *(f"{n:,}" for n in (data["triples"], data["baseline_bytes"], *sizes, total)),
+                     f'{total / data["triples"]:.4f}', f"{delta:+,}"])
+    yield from table("Graph/Triples/Native/Manifest/Dictionary/Role index/Sum/B per triple/Delta", rows)
+    yield ("The packed [executor check](role-components.md#g4--did-those-components-run-together) "
+           "keeps its two query panels separate. Its inputs can overlap. The following build peaks "
+           "come from a later grouping experiment on sorted coded rows, without RDF parsing or "
+           "dictionary assignment. Ranges in decimal MB cover two reference builds and six rank "
+           "builds per graph on a shared host.")
+    yield ""
+    rows = []
+    require(set(study["builds"]) == {"compact", "expanded", "citations", "ontology", "skew"},
+            "grouping panel")
+    for graph, data in sorted(study["builds"].items()):
+        memory = data["max_rss_bytes"]
+        require(set(memory) == {"reference", "independent", "subjects", "objects"} and
+                all(len(pair) == 2 and min(pair) > 0 for pair in memory.values()), "grouping coverage")
+        peaks = [n for k, values in memory.items() if k != "reference" for n in values]
+        rows.append([graph, f'{data["rows"]["bytes"] // 24:,}', f'{data["image"]["bytes"]:,}',
+                     *(f"{min(v) / 1e6:,.2f}–{max(v) / 1e6:,.2f}" for v in (memory["reference"], peaks))])
+    yield from table("Graph/Triples/Image bytes/Reference RSS/Rank RSS", rows)
+
+
+def role_execution(first, steps, release, later):
+    yield "## Supplied endpoint products"
+    yield ""
+    yield ("These [weighted products](role-refinement.md) use two partitions of each graph and 17 "
+           "occurrences on each side. Every completion passed the logical trace and weighted answer "
+           "checks. All refusals were reverse-only scans of the skew input at a 4,194,304-record "
+           "cap. The final row adds controls collected after the retirement runs. Neither membership "
+           "tests nor process starts here measure a SPARQL dispatch rate.")
+    yield ""
+    base = {f"{p}-{g}" for p in ("role", "joint")
+            for g in ("compact", "expanded", "skew", "citations", "ontology")}
+    extra = {f"{g}-{q}" for g in ("compact", "expanded")
+             for q in ("label", "location", "neighbors", "subClassOf")}
+    extended = {f"{p}-{g}" for p in ("role", "joint") for g in extra}
+    held = {f"steps/{p}": p for p in base}
+    for g in extra:
+        for prefix, p in (("yago", "role"), ("yago-joint", "joint")):
+            for mode in ("seek", "resume"):
+                held[f"{prefix}/{g}-{mode}"] = f"{p}-{g}"
+    require(first.keys() == base and steps["campaigns"].keys() == held.keys() and
+            later["campaigns"].keys() == extended, "retained panel coverage")
+    runs = release["campaigns"]
+    policies = {"one": "One-way", "retire": "Retire", "defer": "Defer", "both": "Both"}
+    require(runs.keys() == {f"{policy}/{key}" for policy in policies for key in base | extended},
+            "retirement panel coverage")
+    rows, identities = [], {}
+
+    def record(name, series):
+        completed = refused = 0
+        for case, sample, count, misses in series:
+            pair = tuple(sample["pins"][k] for k in ("image", "packet"))
+            require(identities.setdefault(case, pair) == pair, "role image or packet changed")
+            require(sample["completed"] + len(misses) == count and sample["budget_slots"] == misses,
+                    "role refusal denominator")
+            completed += sample["completed"]
+            refused += len(misses)
+        rows.append([name, f"{completed + refused:,}", f"{completed:,}", refused])
+
+    record("First reader", ((k, v, 25, list(range(20, 25)) if k.endswith("-skew") else [])
+                            for k, v in first.items()))
+    record("Positional", ((case, steps["campaigns"][k], 30 if case in base else 24,
+                           list(range(24, 30)) if case.endswith("-skew") else [])
+                          for k, case in held.items()))
+    for policy, label in policies.items():
+        record(label, ((k, runs[f"{policy}/{k}"], 12 if policy == "one" else 18, [])
+                       for k in base | extended))
+    record("Later Early controls", ((k, v, 6, []) for k, v in later["campaigns"].items()))
+    yield from table("Campaign/Attempts/Completed/Refusals", rows)
+    yield ("[Alias exposure](role-exposure.md) accounts for temporary records while decoding. "
+           "The [retirement replay](role-retirement.md) also checks every predicted peak. "
+           "Keep these logical records distinct from RSS, stored bytes and elapsed time.")
+    yield ""
+
+
 def layouts(study):
     yield "## Storage and execution on synthetic fixtures"
     yield ""
@@ -272,6 +374,39 @@ def _expression_checks(matrix):
     yield from table("Release/Agree with consensus/Differ from consensus/Reference split", rows)
 
 
+def weighted_sources(data):
+    yield "## Native weighted queries"
+    yield ""
+    yield ("The [first two registrations](example/README.md) compare two disk layouts. "
+           "Each enabled query has independently checked arrival and decision traces. "
+           "The eight shared-witness controls use explicit endpoint pairs. "
+           "The remaining enabled texts use the product. The final column counts actual "
+           "three-list admissions at the default posting floor among attempts at that floor.")
+    yield ""
+    require(data.keys() == {"tiny", "threshold"}, "example campaigns")
+    rows = []
+    for name, requests, pairs, enabled, coupled, admitted, declined in [
+        ("tiny", 48, 8, 32, 8, 0, 8), ("threshold", 60, 10, 60, 0, 8, 12)
+    ]:
+        group = data[name]
+        record = group["totals"]
+        require(len(group["matched"]) == pairs and record["answers"] == requests and
+                record["path"] == enabled and record.get("coupled", 0) == coupled and
+                record["products"] + coupled == enabled and
+                record.get("packed-3-Accepted", 0) == admitted and
+                record["packed-3-Declined"] == declined, "example dispatch")
+        require(0 < record["decisions"] <= record["events"]
+                and 0 < record["optimum"] <= record["events"], "example trace")
+        rows.append([name.title(), requests, enabled, record["products"],
+                     f'{record["events"]:,}', record["decisions"], f"{admitted} of {admitted+declined}"])
+    yield from table("CLI study/Answers/Path enabled/Product/Events/Decisions/Accepted", rows)
+    yield ("[Figure 4](attribution.md#figure-4-and-the-native-query) checks a separate pair "
+           "of owned calls on each fresh process. The [mirrored comparison](attribution.md#the-integrated-held-out-comparison) "
+           "uses a different worker pair and held-out synthetic inputs. Its assignment includes "
+           "serial, burst and diagnostic calls with separate priming.")
+    yield ""
+
+
 def ledger():
     sources = {}
 
@@ -300,6 +435,10 @@ def ledger():
            f'{build["user_s"] + build["sys_s"]:,.2f} s. This receipt lacks a sampled temporary-disk peak.')
     yield ""
     yield from unified(store)
+    yield from role_storage(read("unified-hybrid/component-check.json"))
+    yield from role_execution(*(read(f"role-prefix-panels/{name}.json")
+                                for name in ("native-v1", "native-v2", "retirement", "held-early")))
+    yield from weighted_sources(read("vldb-integrated-example/summary.json"))
     yield from layouts(read("shared-layout-v2/summary.json"))
     yield from sp2(*(read(f"system-sp2-v1/{name}.json")
                      for name in ("summary", "factorial", "requests", "comparison")))
