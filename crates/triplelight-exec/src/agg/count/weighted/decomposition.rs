@@ -1,0 +1,439 @@
+//! Variable elimination for a fixed-predicate relation. Once one variable is
+//! bound, the connected components left after removing it are independent.
+//! Add weights over the values of a variable and multiply them over components.
+//! Edges back to *any* ancestor remain equality tests, including in a cycle.
+use crate::{
+    Interrupt, MemoryBudget, Reservation, UNBOUND,
+    model::{Perm, TermId},
+    pattern::Slot,
+    plan_trace::Trace,
+    storage::{Probe, Snapshot},
+    storage_failure,
+};
+
+// A bit refers to a query slot, including hidden blank-node witnesses. Limit
+// recursion and planner work before entering this module.
+pub(super) const MAX_SLOTS: usize = u64::BITS as usize;
+
+fn bits(mut set: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        if set == 0 {
+            return None;
+        }
+        let next = set.trailing_zeros() as usize;
+        set &= set - 1;
+        Some(next)
+    })
+}
+
+fn mask(slot: Slot) -> u64 {
+    match slot {
+        Slot::Var(v) => 1 << v,
+        Slot::Const(_) => 0,
+    }
+}
+
+struct Atom {
+    vars: u64,
+    subject: Slot,
+    predicate: Option<TermId>,
+    object: Slot,
+}
+
+pub(super) struct Relation {
+    vars: u64,
+    atoms: Vec<Atom>,
+}
+
+impl Relation {
+    pub(super) fn new(patterns: impl Iterator<Item = [Slot; 3]>) -> Option<Self> {
+        let mut vars = 0;
+        let mut atoms = Vec::new();
+        for [subject, predicate, object] in patterns {
+            let Slot::Const(predicate) = predicate else {
+                return None;
+            };
+            let endpoints = mask(subject) | mask(object);
+            if endpoints == 0 || subject == object {
+                return None;
+            }
+            atoms.push(Atom {
+                vars: endpoints,
+                subject,
+                predicate,
+                object,
+            });
+            vars |= endpoints;
+        }
+        (vars != 0).then_some(Self { vars, atoms })
+    }
+
+    pub(super) fn variables(&self) -> u64 {
+        self.vars
+    }
+
+    /// Pick a cut vertex with many incident constraints. Always prefer
+    /// variables adjacent to the already bound prefix inside a component.
+    pub(super) fn root(&self, region: u64) -> usize {
+        bits(region)
+            .max_by_key(|&slot| {
+                let incident = self.atoms.iter().filter(|a| a.vars & (1 << slot) != 0);
+                let mut edges = 0;
+                let mut bound = 0;
+                for a in incident {
+                    edges += 1;
+                    bound += usize::from(a.vars & !region != 0);
+                }
+                (bound, edges)
+            })
+            .expect("nonempty component")
+    }
+
+    fn component(&self, seed: usize, allowed: u64) -> u64 {
+        let mut reached = 1u64 << seed;
+        loop {
+            let before = reached;
+            for a in &self.atoms {
+                if a.vars & reached != 0 {
+                    reached |= a.vars & allowed;
+                }
+            }
+            if reached == before {
+                return reached;
+            }
+        }
+    }
+
+    pub(super) fn connected(&self) -> bool {
+        self.component(self.vars.trailing_zeros() as usize, self.vars) == self.vars
+    }
+
+    /// Exactly two disjoint connected components, with one specified root
+    /// in each. A third disconnected witness would also multiply the bag.
+    pub(super) fn independent(&self, [first, second]: [usize; 2]) -> bool {
+        if first >= MAX_SLOTS
+            || second >= MAX_SLOTS
+            || self.vars & (1 << first) == 0
+            || self.vars & (1 << second) == 0
+        {
+            return false;
+        }
+        let left = self.component(first, self.vars);
+        left & (1 << second) == 0 && left | self.component(second, self.vars) == self.vars
+    }
+
+    pub(super) fn roots(&self) -> Option<[usize; 2]> {
+        let left = self.component(self.vars.trailing_zeros() as usize, self.vars);
+        let right = self.vars ^ left;
+        if right == 0 {
+            return None;
+        }
+        let roots = [self.root(left), self.root(right)];
+        self.independent(roots).then_some(roots)
+    }
+
+    pub(super) fn compile<'a>(
+        &self,
+        graph: &'a (impl Snapshot + ?Sized),
+        root: usize,
+        budget: Option<&'a MemoryBudget>,
+    ) -> Program<'a> {
+        let region = self.component(root, self.vars);
+        self.build(graph, root, region, true, budget)
+    }
+
+    fn build<'a>(
+        &self,
+        graph: &'a (impl Snapshot + ?Sized),
+        slot: usize,
+        region: u64,
+        root: bool,
+        budget: Option<&'a MemoryBudget>,
+    ) -> Program<'a> {
+        let remaining = region ^ (1 << slot);
+        let mut lanes = Vec::new();
+        let mut seed = None;
+        let needs_seed = root && !self.atoms.iter().any(|a| a.vars == (1 << slot));
+        for atom in self.atoms.iter().filter(|a| a.vars & (1 << slot) != 0) {
+            let Some(p) = atom.predicate else {
+                return Program::empty(slot);
+            };
+            let subject = atom.subject == Slot::Var(slot);
+            let other = if subject { atom.object } else { atom.subject };
+            let (perm, key, source) = match other {
+                Slot::Const(None) => return Program::empty(slot),
+                Slot::Const(Some(c)) if subject => (Perm::Pos, [p, c], None),
+                Slot::Const(Some(c)) => (Perm::Spo, [c, p], None),
+                Slot::Var(v) if remaining & (1 << v) != 0 => {
+                    // With no constant or bound neighbor, enumerate distinct
+                    // values of this variable on the sparsest incident edge.
+                    if needs_seed {
+                        let perm = if subject { Perm::Pso } else { Perm::Pos };
+                        let n = graph
+                            .count(perm, &[p])
+                            .unwrap_or_else(|e| storage_failure(e));
+                        if seed.is_none_or(|(best, _, _)| n < best) {
+                            seed = Some((n, perm, p));
+                        }
+                    }
+                    continue;
+                }
+                Slot::Var(v) => (
+                    if subject { Perm::Pos } else { Perm::Pso },
+                    [p, UNBOUND],
+                    Some(v),
+                ),
+            };
+            lanes.push(Lane {
+                key,
+                source,
+                probe: graph.probe(perm),
+            });
+        }
+
+        let prefix_len = if lanes.is_empty() {
+            let (_, perm, p) = seed.expect("component connected to its ancestor");
+            lanes.push(Lane {
+                key: [p, UNBOUND],
+                source: None,
+                probe: graph.probe(perm),
+            });
+            1
+        } else {
+            2
+        };
+        let mut children = Vec::new();
+        let mut free = remaining;
+        while free != 0 {
+            let part = self.component(free.trailing_zeros() as usize, free);
+            children.push(self.build(graph, self.root(part), part, false, budget));
+            free ^= part;
+        }
+
+        // Only the product below the current binding can be reused. Even
+        // with a single incoming edge, a deeper edge to an ancestor makes
+        // this product depend on more than the current key.
+        let independent = !self
+            .atoms
+            .iter()
+            .any(|a| a.vars & remaining != 0 && a.vars & !region != 0);
+        let memo = if !root && !children.is_empty() && independent {
+            Memo::new(budget)
+        } else {
+            None
+        };
+        Program {
+            slot,
+            lanes,
+            prefix_len,
+            children,
+            memo,
+        }
+    }
+}
+
+struct Lane<'a> {
+    key: [TermId; 2],
+    source: Option<usize>,
+    probe: Box<dyn Probe + 'a>,
+}
+
+/// A bounded table of partial factors. Eviction can only cause a fresh
+/// exact computation. Each slot compares the entire dictionary ID.
+struct Memo<'a> {
+    entries: Vec<(TermId, u128)>,
+    _charge: Option<Reservation<'a>>,
+}
+
+impl<'a> Memo<'a> {
+    fn new(budget: Option<&'a MemoryBudget>) -> Option<Self> {
+        const ENTRIES: usize = 256;
+        let bytes = (ENTRIES * size_of::<(TermId, u128)>()) as u64;
+        let charge = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
+        let mut entries = Vec::new();
+        entries.try_reserve_exact(ENTRIES).ok()?;
+        if entries.capacity() != ENTRIES {
+            return None;
+        }
+        entries.resize(ENTRIES, (UNBOUND, 0));
+        Some(Self {
+            entries,
+            _charge: charge,
+        })
+    }
+
+    fn entry(&mut self, id: TermId) -> &mut (TermId, u128) {
+        let index = (id.0 as usize) % self.entries.len();
+        &mut self.entries[index]
+    }
+}
+
+/// Arithmetic is in the natural numbers truncated at u128::MAX. The final
+/// consumers require u64 or i64, so no overlarge surviving value can be
+/// mistaken for an exact result. Zero still annihilates every partial product.
+pub(super) struct Program<'a> {
+    slot: usize,
+    lanes: Vec<Lane<'a>>,
+    prefix_len: usize,
+    children: Vec<Program<'a>>,
+    memo: Option<Memo<'a>>,
+}
+
+pub(super) struct Evaluation<'a> {
+    interrupt: Option<&'a Interrupt>,
+    binding: [TermId; MAX_SLOTS],
+    candidates: u64,
+    seeks: u64,
+    counts: u64,
+    hits: u64,
+}
+
+impl<'a> Evaluation<'a> {
+    pub(super) fn new(interrupt: Option<&'a Interrupt>) -> Self {
+        Self {
+            interrupt,
+            binding: [UNBOUND; MAX_SLOTS],
+            candidates: 0,
+            seeks: 0,
+            counts: 0,
+            hits: 0,
+        }
+    }
+
+    pub(super) fn report(&self, trace: &mut Trace) {
+        trace.note("candidate_keys", self.candidates);
+        trace.note("factor_seeks", self.seeks);
+        trace.note("degree_probes", self.counts);
+        trace.note("factor_cache_hits", self.hits);
+    }
+
+    pub(super) fn poll(&self) {
+        if let Some(i) = self.interrupt {
+            i.check();
+        }
+    }
+}
+
+impl Program<'_> {
+    fn empty(slot: usize) -> Self {
+        Self {
+            slot,
+            lanes: Vec::new(),
+            prefix_len: 0,
+            children: Vec::new(),
+            memo: None,
+        }
+    }
+}
+
+impl Evaluation<'_> {
+    fn bind(&self, node: &mut Program<'_>) {
+        for lane in &mut node.lanes {
+            if let Some(slot) = lane.source {
+                lane.key[1] = self.binding[slot];
+            }
+        }
+    }
+
+    /// Each next key is a common value of all incident bound prefixes.
+    /// Restart from the first lane when a seek raises the common lower bound.
+    fn next(&mut self, node: &mut Program<'_>, mut lower: TermId) -> Option<TermId> {
+        if node.lanes.is_empty() {
+            return None;
+        }
+        let mut used = 0;
+        while used < node.lanes.len() {
+            if self.seeks.is_multiple_of(1024) {
+                self.poll();
+            }
+            self.seeks += 1;
+            let lane = &mut node.lanes[used];
+            let found = lane
+                .probe
+                .seek(&lane.key[..node.prefix_len], lower)
+                .unwrap_or_else(|e| storage_failure(e))?;
+            if found > lower && used != 0 {
+                used = 0;
+            } else {
+                used += 1;
+            }
+            lower = found;
+        }
+        Some(lower)
+    }
+
+    fn sum(&mut self, node: &mut Program<'_>) -> u128 {
+        if node.children.is_empty() && node.lanes.len() == 1 {
+            self.bind(node);
+            let lane = &mut node.lanes[0];
+            if self.counts.is_multiple_of(1024) {
+                self.poll();
+            }
+            self.counts += 1;
+            return u128::from(
+                lane.probe
+                    .count(&lane.key)
+                    .unwrap_or_else(|e| storage_failure(e)),
+            );
+        }
+        let mut sum = 0u128;
+        self.visit(node, &mut |_, _, n| {
+            sum = sum.saturating_add(n);
+            Some(())
+        })
+        .expect("scalar accumulation cannot refuse");
+        sum
+    }
+
+    fn weight(&mut self, node: &mut Program<'_>, key: TermId) -> u128 {
+        self.binding[node.slot] = key;
+        if let Some(memo) = &mut node.memo {
+            let (stored, weight) = *memo.entry(key);
+            if stored == key {
+                self.hits += 1;
+                return weight;
+            }
+        }
+        let mut weight = 1u128;
+        for child in &mut node.children {
+            weight = weight.saturating_mul(self.sum(child));
+            if weight == 0 {
+                break;
+            }
+        }
+        if let Some(memo) = &mut node.memo {
+            *memo.entry(key) = (key, weight);
+        }
+        weight
+    }
+
+    /// An independent OPTIONAL arm is evaluated at the mandatory key. A
+    /// missing key has zero witnesses, handled by the left join consumer.
+    pub(super) fn at(&mut self, node: &mut Program<'_>, key: TermId) -> u128 {
+        self.bind(node);
+        if self.next(node, key) == Some(key) {
+            self.weight(node, key)
+        } else {
+            0
+        }
+    }
+
+    pub(super) fn visit(
+        &mut self,
+        node: &mut Program<'_>,
+        emit: &mut dyn FnMut(&mut Self, TermId, u128) -> Option<()>,
+    ) -> Option<()> {
+        self.bind(node);
+        let mut lower = TermId(1);
+        while let Some(key) = self.next(node, lower) {
+            self.candidates += 1;
+            let weight = self.weight(node, key);
+            if weight != 0 {
+                emit(self, key, weight)?;
+            }
+            let Some(n) = key.0.checked_add(1) else { break };
+            lower = TermId(n);
+        }
+        Some(())
+    }
+}
