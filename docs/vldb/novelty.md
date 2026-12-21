@@ -11,7 +11,8 @@ weights. Each transition must save more work than it introduces. Neither
 coexistence in one repository nor a sum of gains from separate binaries
 demonstrates this claim.
 
-This matrix records the comparison at source revision `897c25df`. The
+This matrix uses source revision `897c25df` and the later study
+archives linked below. The
 [earlier demonstration](../paper/main.tex) describes a different configuration
 and supplies no measurements for this argument. Papers below are primary
 articles or author copies of published work. The search on 21 December 2026
@@ -28,13 +29,24 @@ prior-art review. Priority remains open.
 | [HDT-FoQ, ESWC 2012](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf) and [Perego, Pibiri and Venturini, TKDE 2021, Fig. 4](https://arxiv.org/pdf/1904.07619#page=7) | Reverse references already exist. The latter explicitly encodes POS subjects relative to the children of the same object in OSP. **This is the closest permutation precedent.** | A checked descriptor can replace an entire local payload. Per-subject ranks, an interval of whole rows and an inline frame have different restart and lookup costs. Count both donor frames when a reference straddles a boundary. | Compare local rank translation on identical IDs, headers and checksums. A win over four independent permutations alone leaves this comparison open. |
 | [The Ring, TODS 2024](https://doi.org/10.1145/3644824), [CompactLTJ, VLDB Journal 2025, §3.3](https://link.springer.com/article/10.1007/s00778-025-00945-5) and [compressed multijoins, Information Systems 2026](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf) | Cyclic navigation, partial tries and compressed suffix arrays support several access orders without storing six independent tries. See the [authors’ restriction on Ring Theorem 7.9](https://users.dcc.uchile.cl/~gnavarro/fixes/tods24.html). | Keep the ordered prefix interface of an external builder and disk reader. Measure full-file overhead, donor amplification, cold seeks and end-to-end term delivery. | Compare both index-only and full-store bytes at equal dictionary and duplicate policy. Withhold relative efficiency claims without an equivalent kernel run. |
 | [COTTAS, ISWC 2025](https://sferrada.com/publication/2025-iswc-arenas-guerrero-cottas/2025-iswc-arenas-guerrero-cottas.pdf) and [FastLanes, PVLDB 2025](https://www.vldb.org/pvldb/vol18/p4629-afroozeh.pdf) | Columnar RDF, dictionary and run encodings, vectorized decoding and multi-column compression are established. | Charge exact payload bytes after candidate screening. Separate byte-compatible packing from new codecs, new codecs from sharing and source translation from sorting. | Sampling can skip useful encodings. Report full builds, external scratch, startup and random probe costs even when sampled index bytes improve. |
+| [CliffGuard, SIGMOD 2015](https://doi.org/10.1145/2723372.2749454), [Bertsimas and Sim, Mathematical Programming 2003, Theorem 3](https://www.mit.edu/~dbertsim/papers/Robust%20Optimization/Robust%20Discrete%20optimization%20and%20Network%20Flows.pdf#page=8) and [Wu et al., INFORMS Journal on Computing 2022](https://pubsonline.informs.org/doi/10.1287/ijoc.2022.1189) | Robust physical design, converting budgeted uncertainty to nominal choices and dual substitutions for regret all have precedents. | [Price an informed comparator](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-regret.md) in a menu with zero, one or two additional calls per frame. Check the error bound against integer allocations. | A lower modeled loss on a sampled set of frame options gives no bound for the complete store, observed cache misses or wall time. |
+
+[The Ring, Lemma 3.5](https://aidanhogan.com/docs/ring-graph-wco.pdf#page=11)
+already proves that stably promoting any one attribute to the front
+preserves the order of the others. This covers SPO to PSO or OSP and
+OSP to POS. Attribute any distinction to the physical implementation,
+including bounds on temporary storage and lookup amplification.
 
 Evidence so far includes [one billion-scale import](../perf-vldb-wave48.md),
 [adaptive lane checks](../adaptive-frames-v1/README.md) and a
 [17-layout experiment](../shared-layout-study.md). On a BSBM-like fixture,
 contiguous sharing saved 7,969,786 bytes relative to the same executable
 with local adaptive POS. Cold HTTP process reads rose from 70.15 to
-84.29 MiB. A smaller store need not make a cold lookup cheaper.
+84.29 MiB. A separate [capped layout study](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md)
+kept the writer fixed while changing the call allowance. On a LUBM-like
+fixture, fewer modeled calls increased both stored and full-pass bytes
+yet improved both first-request HTTP totals. Neither storage nor the
+pass model predicts observed latency alone.
 
 ## 2. Compressed access and intermediate multiplicity
 
@@ -50,7 +62,12 @@ strategies. Its combined policy also changes the set of admitted codecs.
 The [endpoint-mask experiment](../crj-endpoint-domains.md) reduced tests
 from 655,360 to 2,172 on 18 active large synthetic queries, with exactly
 1,300 traversal events both ways. Fewer calls, fewer materialized bindings
-and fewer edges are different claims.
+and fewer edges are different claims. [Mask reuse](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-fan-gcp.md)
+gave no hits on a held-out panel of 54 queries. On a separate V5 graph
+the [physical probe comparison](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-frames-gcp.md) held the
+search fixed across seven arms. Retaining decoded positions improved
+both geometric means. Forcing packed access lost at both interfaces.
+Any claim for adaptive or shared frames needs evidence on those formats.
 
 ## 3. Competitive reachability joins
 
@@ -73,7 +90,19 @@ trajectory. Our comparison also needs predecessor clauses, sorting,
 an integer rounding band and a threshold scan that controls movement.
 A direct integer rule should be compared on its dependence on the
 slack, its metadata and the information it requests. Existence of a
-constant at fixed slack alone is too weak a distinction.
+constant at fixed slack alone is too weak a distinction. The direct
+integer controller in §5.5 avoids the logarithm of the fractional bound,
+updates only the two frontier heights on ordinary steps and uses a
+global decrement to reverse direction. It still leaves a factor linear
+in inverse slack between the lower and upper bounds.
+
+For the integer sweep itself, [a fixed stream](sweep.md) forces
+quadratic inverse slack even when every demand uses two empty lists.
+The controller reloads while the same anchors cover the repeated
+passes. A matching certifies the offline cost independently. This
+obstruction relies on the controller's coupled height increments,
+threshold order and restart rule. A different update rule, a retained
+verdict cache or a graph-wide absence index needs its own comparison.
 
 The [independent trace checker](../crj-prefix-inspection.md) obtained
 exact optima for both families on the ten observed batches after increasing
@@ -81,6 +110,22 @@ the trace allowance for one query. The [mirrored timing study](../crj-corpus-mir
 found forward-only slightly cheaper in aggregate than shared meeting on
 the nine common completions. A robust choice under skew is a different
 objective from winning every mean.
+
+For a fixed choice of witnesses over time, one can price the gaps
+between mandatory uses. [A temporal cut](https://github.com/odysa/triplelight/blob/7cd65a828c2577dd4ac209207ecb8582bbe90cfa/docs/crj-eviction.md)
+optimizes a relaxed price over those choices. A five-request example
+at capacity two still has cost six while every such pricing bound is
+at most five. On 9,150 feasible instances, eight passes certified 8,957
+exact values. Branching raised this to 9,103. Preserve all 47 remaining
+intervals when reporting this algorithm. The dynamic program and
+calendar enumeration used for the small exact comparison remain
+separate checks.
+
+The [ordered prefix study](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
+reduced producer calls on WDBench `c2rpqs/143` without changing the
+first-occurrence order of distinct pairs. The resulting traversal
+counts support a producer claim only. Returning 709,993 rows still
+exceeds the historical 100,000-row answer cap.
 
 ## 4. Tests that would change the paper
 

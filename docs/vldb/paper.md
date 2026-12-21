@@ -108,7 +108,7 @@ flowchart LR
     S3["s3 · filtered"] --> T1
 ```
 
-The two rows of the contribution matrix are $(6,2)$ and $(3,0)$.
+In target order $t_1,t_2$ the rows of the contribution matrix are $(6,2)$ and $(3,0)$.
 The answer is 11. Replacing the aggregate by `SELECT ?s ?t` returns
 eleven rows, with repetitions. Omitting the two local witness patterns
 gives a count of three. Dropping the second and third restrictions as
@@ -154,27 +154,27 @@ flowchart TB
     end
 ```
 
-The [external builder](../../crates/triplelight-storage/src/external_build/mod.rs)
-and [index reader](../../crates/triplelight-storage/src/disk_index/mod.rs)
-own byte interpretation. The [count dispatch](../../crates/triplelight-exec/src/agg/count.rs)
-selects an eligible producer. The [path operator](../../crates/triplelight-exec/src/path/crj.rs)
-consumes pairs, while the [rectangle counter](../../crates/triplelight-exec/src/path/crj/rectangle.rs)
-can consume two factors. At `897c25df`, the
+The [builder](../../crates/triplelight-storage/src/external_build/mod.rs)
+and [reader](../../crates/triplelight-storage/src/disk_index/mod.rs)
+interpret bytes. The [count dispatch](../../crates/triplelight-exec/src/agg/count.rs)
+chooses a producer. The [path operator](../../crates/triplelight-exec/src/path/crj.rs)
+accepts pairs or [two factors](../../crates/triplelight-exec/src/path/crj/rectangle.rs).
+At `897c25df` the
 [rectangle recognizer](../../crates/triplelight-exec/src/path/source/factors.rs)
 requires two unary triple patterns, two distinct endpoint slots, a known
 single-predicate positive closure, one empty seed and an ungrouped
 non-distinct `COUNT(*)`. It recognizes the final simplified example.
-The richer example specifies the weighted interface and exercises the
-reference algorithm. Its full fused route is outside that revision.
+The richer example exercises the weighted reference algorithm.
+Its full fused route is outside that revision.
 The [packed join prototype](../packed-joint-gcp.md) has its own measured
-revision. Enabling a storage format by itself makes no inference about
-which query operators ran.
+revision. Operator dispatch must be checked separately.
 
 ## 3. Sharing an ordered relation
 
 ### 3.1 Construction and reconstruction
 
-In OSP order all triples of a given predicate $p$ occur in nondecreasing
+We use [The Ring's stable sorting identity](https://doi.org/10.1145/3644824),
+Lemma 3.5. In OSP order all triples of a predicate $p$ occur in nondecreasing
 $(o,s)$ order. Restricting POS to $p$ gives exactly that sequence.
 Let $b_p$ be the number of triples whose predicate precedes $p$.
 PSO supplies predicate counts and hence these starting ranks.
@@ -206,6 +206,11 @@ frames is $1000s+r(s+d)$. Comparing with a local frame of size $L$
 at $r=1000$ implies $s+d\le 2L-s$. This inequality bounds modeled
 requests. Read-ahead, an already-resident donor or several accesses to
 the same frame can change device traffic.
+
+The [capped writer](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md) minimizes the sum of
+$2s+d$ under a donor call limit for one uncached pass. Each frame
+may borrow one or two intervals. Merging them saves a call but reads
+the intervening gap.
 
 ### 3.2 Adaptive frame encoding
 
@@ -251,6 +256,15 @@ query answers are outside this cache. Capacity pressure, a short list or
 a format lacking the direct operation may return the computation to
 ordinary cursors. Thus the first read, repeated accesses and a query
 without reusable prefixes require separate measurements.
+
+Resuming a path offers a different opportunity. A suspended search
+remembers the previous triple and its position. In a checked resident
+frame, a matching position and an immediate successor with the same
+prefix identify the next neighbor. A successor with a different
+prefix proves the list ended. An unavailable successor requires a
+general seek. The [frame experiment](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-frames.md) also
+substitutes direct packed access after a confirmed continuation. Either
+representation must preserve the cursor's event order.
 
 ### 4.2 Factorization under bag semantics
 
@@ -549,7 +563,121 @@ to handle equal event capacities. Their unit estimates exclude the
 metadata, output, input relation, cache and CPU time for undoing
 events. They are simulations. They supply no native process-memory bound.
 
-### 5.5 Independent oracle
+### 5.5 Trading a small capacity increase for less replay
+
+Proposition 3 requires at least twice the comparison capacity. We next give a
+direct integer controller for $h<K$. A token names a role, root and
+event position. Give every token a height $z_i$, initially zero,
+and write
+
+$$
+  m=1+\left\lfloor\frac{2h}{K+1-h}\right\rfloor,\quad
+  L=m+2,\quad B=hL,\quad b=1+\lfloor B/m\rfloor .
+$$
+
+A threshold $t\in\{1,\ldots,m\}$ selects forward tokens of height at
+least $t$ and reverse tokens of height at least $m+1-t$. These sets
+are prefixes. Each token belongs to $z_i$ thresholds. When the total
+height $M$ is at most $B$, average occupancy is at most $B/m<K+1$,
+so some threshold fits.
+
+Start at $t=1$ and scan upward. On failure, raise the two next tokens
+by one. Their old heights sum to at most $m-1$. Since each is the
+first excluded token of its root, the increase preserves prefix
+order. If $M>B$, lower every positive height by one and reverse the
+scan, restarting at the new extreme. Since each height is at most
+$m$, at least $b$ tokens must be positive then. The decrease therefore
+covers the overflow of at most two. Otherwise continue from the same
+threshold. Between lowerings every rejected threshold stays too
+large. Move to the first fitting set, truncating before extending.
+Only this set is materialized.
+
+**Proposition 4 (threshold sweep).** If $D_h$ is finite, the controller
+uses $O(hL)$ additional words excluding output and buys at most
+
+$$
+  W\le\left(1+\frac{2(K-2)}{b+2}\right)m(m+2)D_h .
+$$
+
+**Proof.** Let $a_i$ indicate the offline tokens live for this request.
+Hold them fixed across all retries. Use the nonnegative potential
+
+$$
+  \Phi=\sum_i[z_i(z_i+1)-2La_i z_i+L(L-1)a_i].
+$$
+
+For $a_i=1$ the summand is $(L-z_i)(L-1-z_i)$. Raising the two tokens
+changes $\Phi$ by at most $2(m+1)-2L=-2$ since offline holds at least
+one. A lowering changes it by at most $-2M+2Lh\le-2$ using pre-lowering
+mass. Thus no feasible request can fail forever. Offline insertion
+costs at most $L(L-1)$ potential and deletion adds at most $L(L-3)$.
+There are at most as many deletions as insertions. Each final live
+token contributes at least two. For $T$ repairs, $F$ lowerings and
+$Q$ final live tokens,
+
+$$
+  T+F+Q\le A=m(m+2)D_h,\qquad bF\le2T .
+$$
+
+During an upward scan the forward cutoff never falls. At most
+one forward event enters per repair, zero on a lowering. Reverse
+tokens accumulate. At a lowering the old threshold still fits.
+The new largest fitting threshold either equals it, adding no
+reverse tokens, or rises by at least one, retaining all old reverse
+tokens despite the height decrease. Therefore at most $K$ reverse
+purchases occur in a completed scan and at most $Q$ in the last
+unfinished one. Reverse the roles on downward scans. It follows that
+$W\le T-F+KF+Q\le A+(K-2)F$. Since $(b+2)F\le 2A$, the stated
+bound follows. At most $B+2$ positive heights exist even during a
+repair.
+
+Against a fixed feasible service vector for one request, the initial
+potential is at most $(m+1)B+hL(L-1)=2hL(L-1)$. A test still failing
+after $hL(L-1)$ repairs would allow another drop of two below zero.
+At that point the controller may refuse and discard its speculative
+output. This proves infeasibility at $h$ even if $K$ slots would have
+sufficed.
+
+For $K=\lceil(1+\epsilon)h\rceil$ and $0<\epsilon\le1$, this gives
+$O(\epsilon^{-2})D_h$ events and $O(h/\epsilon)$ words. The direct
+integer controller avoids the additional logarithm in the fractional
+comparison in §7. Its updates can still cost more CPU than replay.
+For the [classical paging lower bound](https://doi.org/10.1145/2786.2793),
+take $K+1$ disjoint directed arcs and repeatedly ask about an arc for
+which neither first event is resident. A deterministic online
+controller pays at least once per request. Offline, initialize
+at cost $h$ with the first forward event for the requested arc and a
+uniform subset of $h-1$ others. A miss replaces the event of the last
+request with the event of the new request.
+For distinct consecutive arcs the old arc stays precisely when the new
+one was resident, with probability $(h-1)/K$. The other arcs remain
+exchangeable, preserving uniformity. The miss probability after
+initialization is at most $(K-h+1)/K$.
+Some offline path costs no more than the expectation. On long streams
+this gives a lower bound of $K/(K-h+1)$ and leaves a linear factor
+in $1/\epsilon$ open. The bound depends on requiring live proof for
+every occurrence.
+
+**Proposition 5 (cost of this sweep).** Proposition 4 is tight in its
+dependence on $\epsilon$ for this controller. Take even $n\ge4$,
+$h=2n$ and $K=m=2n+1$. All requested lists are empty. Either list
+end proves a negative. A triangular sequence of requests sets up
+exactly one token of each height $0,\ldots,m-1$ in each role. Every
+threshold now selects $m-1$ tokens. Request a pair sitting one below
+the two cutoffs. Both increments would make the load $m+1$, forcing
+the scan onward. Successive thresholds force a lowering and
+reversal after $m$ repairs. A carefully chosen root can advance again
+at the next threshold. This rotates the assignment of heights to
+roots without changing their distribution after a pass.
+
+The [fixed rotations](sweep.md) force $n^2$ passes at $m-1$ purchases
+each while the same $2n$ offline tokens cover every request after
+setup. Requests with fresh endpoints extend a matching to the
+offline schedule's cost $m+n$. Thus $W/D_h\ge n^2(m-1)/(m+n)$ with
+$\epsilon=1/(2n)$. This obstruction exploits the sweep's update order.
+The gap for other deterministic policies remains open.
+
+### 5.6 Independent oracle
 
 Each monotone decision predicate has finitely many maximal false
 cells. The cell $(i,j)$ excludes all allocations with
@@ -587,12 +715,9 @@ Independent answers check the graph and result separately.
 
 ## 6. Evaluation
 
-We ask whether a smaller index makes a query cheaper, whether the join
-can avoid materializing demand, and how much traversal work survives
-an end-to-end cost accounting. The following experiments have different
-graphs, binary revisions and resource limits. We identify the comparison
-unit in each table. A ratio above one favors the treatment when the
-numerator is the control.
+We distinguish changes to storage, intermediate bindings and search
+from their effect on complete answers. A control-to-treatment time
+ratio above one favors the treatment.
 
 ### 6.1 Inputs, clocks and validation
 
@@ -621,13 +746,16 @@ materializes terms where that interface is measured. A worker restart
 can change later cache history. Independent process starts form the
 replication units in repeated studies. A single sweep supports a census.
 
-The typed comparison checks binding names, term kinds, lexical forms,
-datatypes, languages, unbound slots and multiplicities. Order-sensitive
-results need a sequence check that respects permissible ties. Blank-node
-identity can require graph-isomorphic comparisons. The full sweeps
-classify unsupported blank-node outputs separately. Neither a row
-count nor agreement between two APIs of the same executor establishes
-independent equivalence.
+Typed comparison checks names, term kinds, lexical forms, datatypes,
+languages, unbound slots and multiplicities. Ordered answers require
+sequence checks allowing ties. The full sweeps separate unsupported
+blank-node answers. Agreement between two APIs of the same executor
+cannot establish independent equivalence.
+
+For §2 a [training suite](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/bench/vldb/system/oxigraph.md) crosses
+seven graph families with four sizes and nine queries. PyOxigraph
+0.5.13 matched all 252 typed bags from the generator, including 22
+empty results. This is an untimed check of the reference data.
 
 ### 6.2 Space versus access
 
@@ -678,6 +806,19 @@ graph, sharing lowered the first HTTP total while increasing the
 corresponding ID total from 370.1 to 397.8 ms. No layout dominated
 the frozen `198e5420` control in both orders on size, build rate and
 all four latency totals across the three fixtures.
+
+At `633d9747`, reducing the donor allowance from 1,000 to 500 calls
+per thousand POS frames increased all three store sizes. On the
+LUBM-like fixture, calls fell from 37,969 to 18,984. The store grew
+by 629,683 bytes and an uncached pass would request 91,569 additional
+bytes. Both first-request HTTP totals still improved. Across the
+[six-arm comparison](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md), 36 builds passed
+verification and all 1,008 responses matched the generator. In a
+separate [offline replay](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-regret.md), eight extra misses
+could strike up to 32 or 128 of 1,024 sampled frames. Across six
+panels and six budgets per panel, the priced design reduced modeled
+full-pass bytes by 1.00–10.01% and increased stored POS payloads
+by 3.42–41.10% compared with optimizing for one miss per frame.
 
 ### 6.3 Do packed sources and reused joins reinforce each other?
 
@@ -734,6 +875,28 @@ refusal. In a [mask experiment](../crj-endpoint-domains.md),
 8,268 results matched the independent evaluator and 72 attempts
 exhausted the budget.
 
+A [fan experiment](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-fan-gcp.md) at `0aa977a4` stored the
+Boolean results of small ordered products. On 14 targeted cases,
+exact reuse skipped 732,332 of 1,142,592 checks. Allowing a subset
+to reuse a larger mask saved 100 more. All policies still delivered
+67,876 events. None of 54 held-out inputs hit a mask. The complete
+study verified 24,560 answers across ten policies.
+
+We can also hold the search fixed and change its physical access.
+At `f036c2c3` the [frame study](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-frames-gcp.md) used one V5
+store with 177,152 triples. At 32 MiB seven arms produced matching
+demand, event and proof digests on 36 cases. Reusing resident positions
+replaced 366,495 of 577,608 general seeks. Combined with direct arrival
+and range checks, decoded reuse yielded paired geometric mean ratios
+of 1.127 for IDs and 1.068 for HTTP relative to the frame control.
+Forcing packed access where eligible yielded 0.691 and 0.764. Even
+restricting it to confirmed continuations gave only 1.003 and 0.995.
+Each ratio uses two mirrored rotations with 432 timed requests per arm
+and interface. Decoded reuse raised the pooled HTTP p99 from 7.009 to
+7.273 ms. The sign reversed when one of four launch positions was
+omitted. Across both budgets, including diagnostics and warmups,
+12,872 requests matched the generator and 88 hit the 1 MiB limit.
+
 ### 6.4 How much can a group certificate pay?
 
 In a [factor experiment](../crj-scheduling.md) we varied the number of
@@ -767,15 +930,14 @@ largest split graphs. Only three queries completed under every policy.
 The full study including diagnostics and warmups preserves 9,830
 verified answers, 484 memory refusals and 202 timeouts in 10,516 attempts.
 
-Reusing a lookup can expose another cost. On 54 held-out inputs
+On 54 held-out inputs
 including six ineligible controls, the [posting study](../crj-posting-experiment.md)
 compared eager meeting to the cache-aware schedule of §5.4.
 Seeks fell from 149,682 to 11,022. Deliveries barely moved, from
 149,682 to 149,679. The geometric mean ratios were 0.981 in Rust and
 0.995 over HTTP. All 19,104 attempts across the tiny, training,
 held-out and separate targeted suites matched independent typed answers.
-Caching effectively removed repeated reads but left the cost of
-delivery and directory maintenance.
+The scheduler still paid for delivery and directory maintenance.
 
 ### 6.5 Can the work comparator be trusted?
 
@@ -799,9 +961,26 @@ It delivered 83,006 events on those streams against a summed optimum
 of 30,978 and abandoned 5,836 events elsewhere. The largest individual
 ratio was $57/11$. The paired reset policy completed 2,632 streams,
 including all 2,076 with finite $D_2$. Its 45,192 successful and
-12,776 abandoned events describe a different population. These small
-exact checks test the accounting. Process memory and latency need
-separate experiments.
+12,776 abandoned events describe a different population.
+These checks price logical events only.
+
+The separate integer sweep check (`docs/crj-heights.md`) covers
+six capacity pairs across the same 5,392 instances. Of the 32,352
+assignments, 22,846 had finite offline cost at the comparison capacity.
+On 3,866 graph streams with finite $D_4$ the five-slot sweep bought 76,378 events
+against 30,978 offline and 81,550 for `near` with five slots. The
+worst per-stream ratio was 4.3 against the bound of 61.25. Across
+all 4,096 graph streams at these capacities, 76 refusals discarded
+12,002 purchases. At four slots against $D_2$ the aggregate comparison
+reversed. On 2,076 feasible graph streams the sweep used 32,940
+events against 29,030 for `near`. These finite checks do not estimate
+how often a production workload would favor each policy.
+
+For Proposition 5 with 65 online slots and 64 offline, the sweep
+bought 67,824 events on 68,769 requests. The exact offline cost
+was 97. The [checker](sweep.py) verifies all purchases, service
+decisions and matching endpoints on eight instances, including
+replicated streams with up to 727 slots.
 
 ### 6.6 What reaches the operator on WDBench?
 
@@ -911,6 +1090,15 @@ savings and 99.1% of the HTTP savings reported for the main comparison.
 On these completions the simpler forward policy already captured
 most of the savings and had the lowest total of the three.
 
+Can the producer reduce work even on `/143`? The two arms of its
+fan enumerate pairs from each center's ordered neighbor list.
+[Sharing list prefixes](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
+reduced 15,207,731 positions to 2,815,825 path calls. All 413,014
+distinct pairs kept their order of first occurrence. Meeting still
+used 647,158 events. Local checks of `6201600b` completed 21 of
+32 attempts with eleven memory refusals. These work counts exclude
+timing and leave 709,993 answer rows to return.
+
 A [producer intervention](../crj-corpus-extensions-results.md) at
 `ec899a32` compared with `198e5420` changed the number of answers.
 On fifteen selected queries, each of four passes per interface
@@ -975,6 +1163,11 @@ rank translation is missing. [The Ring](https://doi.org/10.1145/3644824),
 and [compressed multijoins](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf)
 offer other ways to provide several logical orders. Their space and
 access tradeoffs cannot be inferred from a four-file baseline.
+[CliffGuard](https://doi.org/10.1145/2723372.2749454) studies physical
+design under workload uncertainty. The frame study uses a
+[budget on deviations](https://doi.org/10.1007/s10107-003-0396-4)
+to model repeated misses. It evaluates regret against an informed
+writer under the same donor allowance. It has no timing guarantee.
 
 **Execution and factors.** [BitMat](https://cse.iitk.ac.in/users/atrem/papers/www10_medha.pdf)
 and [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf)
@@ -1023,43 +1216,30 @@ precedents, comparison requirements and counterexamples.
 
 ## 8. Limitations and conclusion
 
-The current evidence supports local decisions. Sharing saved bytes
-with mixed access costs. Reuse reduced the marginal value of direct
-decoding. A second witness resolved an adversarial product but cost
-time on a small common hub. Meeting saved events and added scheduling
-cost. The most consequential change for completion in the selected
-path workload occurred before traversal.
+Each operator must preserve what its consumer observes. The reader
+returns ordered IDs, the factor preserves the binding bag and the
+search supplies a Boolean proof. Reuse reduced the marginal value
+of packed access. A second witness resolved an adversarial product
+but cost time on a small common hub. On the selected WDBench cohort,
+the largest change in completion came before traversal.
 
-Several measurements needed for a broader conclusion remain open.
-There is no controlled full-corpus comparison of the weighted producer,
-shared adaptive frames and CRJ together against their corresponding
-disabled arms. A useful comparison would fix the dictionary, codecs,
-budget and demand relation, remove each optimization in turn and show
-where a change in the producer changes the demand itself. The current
-coverage study lacks owned Rust results, independent typed answers for
-all completions, repeated verified-cold trials and concurrent throughput
-on that integrated configuration. A policy developed on the inspected
-WDBench cohorts needs an independent workload. Work that begins at a
-bound pair cannot explain the cost of constructing or returning it.
-
-The central design constraint is to preserve what the next operator
-can observe. The reader must return the ordered relation, the factor
-must preserve the bag and the search must preserve a sound Boolean
-decision. That constraint suggests measuring donor reads per logical
-frame, materialized bindings per distinct demand, and paid events per
-certified batch alongside complete answers per unit time. These
-measurements can disagree. Their disagreement identifies which
-remaining cost a new representation would have to remove.
+A full-corpus comparison of the weighted producer, shared adaptive
+frames and CRJ together remains open. It should hold the dictionary,
+codecs and budget fixed, remove each optimization in turn and report
+when the demand itself changes. The coverage study lacks owned Rust
+results, independent answers for all completions, repeated cold trials
+and concurrent throughput on that configuration. A policy developed
+on these WDBench cohorts needs an independent workload.
 
 ## Artifact guide
 
 Run `python3 -B -m docs.vldb.example.check` from the repository root
 to reproduce the example and small optima. Run
 `python3 -B -m docs.vldb.evidence` to check the seven tables against
-the archived summaries. The cited reports give the measured revisions,
-raw receipt directories, clocks, failure ledgers and replay instructions. The [frozen corpus protocol](../../bench/vldb/wdbench/README.md)
-describes graph acquisition, the mapping and answer contract. The
-[static](../crj-theory.md), [bounded](../crj-eviction.md)
-and [trace](../crj-prefix-inspection.md) checkers are untimed.
-Public summaries omit private traces. Regenerating them requires the
-corresponding data and recorded programs.
+the archived summaries. The fractional comparison has a separate
+`python3 -B -m docs.vldb.chasing` check. The integer comparison uses
+`bench/results/crj-eviction/heights/checks.json` and its event ledger.
+The studies link revisions, counters and replay instructions. The
+[corpus protocol](../../bench/vldb/wdbench/README.md) specifies graph
+acquisition, mapping and answers. Regenerating private traces requires
+the corresponding data and programs.
