@@ -207,6 +207,11 @@ at $r=1000$ implies $s+d\le 2L-s$. This inequality bounds modeled
 requests. Read-ahead, an already-resident donor or several accesses to
 the same frame can change device traffic.
 
+The [capped writer](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md) minimizes the sum of
+$2s+d$ under a donor call limit for one uncached pass. Each frame
+may borrow one or two intervals. Merging them saves a call but reads
+the intervening gap.
+
 ### 3.2 Adaptive frame encoding
 
 A column may use the existing packed deltas or offsets, gaps with
@@ -251,6 +256,15 @@ query answers are outside this cache. Capacity pressure, a short list or
 a format lacking the direct operation may return the computation to
 ordinary cursors. Thus the first read, repeated accesses and a query
 without reusable prefixes require separate measurements.
+
+Resuming a path offers a different opportunity. A suspended search
+remembers the previous triple and its position. In a checked resident
+frame, a matching position and an immediate successor with the same
+prefix identify the next neighbor. A successor with a different
+prefix proves the list ended. An unavailable successor requires a
+general seek. The [frame experiment](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-frames.md) also
+substitutes direct packed access after a confirmed continuation. Either
+representation must preserve the cursor's event order.
 
 ### 4.2 Factorization under bag semantics
 
@@ -724,6 +738,11 @@ classify unsupported blank-node outputs separately. Neither a row
 count nor agreement between two APIs of the same executor establishes
 independent equivalence.
 
+For §2 a [training suite](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/bench/vldb/system/oxigraph.md) crosses
+seven graph families with four sizes and nine queries. PyOxigraph
+0.5.13 matched all 252 typed bags from the generator, including 22
+empty results. This is an untimed check of the reference data.
+
 ### 6.2 Space versus access
 
 The [billion-triple import](../perf-vldb-wave48.md) at `093305c9`
@@ -773,6 +792,19 @@ graph, sharing lowered the first HTTP total while increasing the
 corresponding ID total from 370.1 to 397.8 ms. No layout dominated
 the frozen `198e5420` control in both orders on size, build rate and
 all four latency totals across the three fixtures.
+
+At `633d9747`, reducing the donor allowance from 1,000 to 500 calls
+per thousand POS frames increased all three store sizes. On the
+LUBM-like fixture, calls fell from 37,969 to 18,984. The store grew
+by 629,683 bytes and an uncached pass would request 91,569 additional
+bytes. Both first-request HTTP totals still improved. Across the
+[six-arm comparison](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md), 36 builds passed
+verification and all 1,008 responses matched the generator. In a
+separate [offline replay](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-regret.md), eight extra misses
+could strike up to 32 or 128 of 1,024 sampled frames. Across six
+panels and six budgets per panel, the priced design reduced modeled
+full-pass bytes by 1.00–10.01% and increased stored POS payloads
+by 3.42–41.10% compared with optimizing for one miss per frame.
 
 ### 6.3 Do packed sources and reused joins reinforce each other?
 
@@ -829,6 +861,28 @@ refusal. In a [mask experiment](../crj-endpoint-domains.md),
 8,268 results matched the independent evaluator and 72 attempts
 exhausted the budget.
 
+A [fan experiment](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-fan-gcp.md) at `0aa977a4` stored the
+Boolean results of small ordered products. On 14 targeted cases,
+exact reuse skipped 732,332 of 1,142,592 checks. Allowing a subset
+to reuse a larger mask saved 100 more. All policies still delivered
+67,876 events. None of 54 held-out inputs hit a mask. The complete
+study verified 24,560 answers across ten policies.
+
+We can also hold the search fixed and change its physical access.
+At `f036c2c3` the [frame study](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-frames-gcp.md) used one V5
+store with 177,152 triples. At 32 MiB seven arms produced matching
+demand, event and proof digests on 36 cases. Reusing resident positions
+replaced 366,495 of 577,608 general seeks. Combined with direct arrival
+and range checks, decoded reuse yielded paired geometric mean ratios
+of 1.127 for IDs and 1.068 for HTTP relative to the frame control.
+Forcing packed access where eligible yielded 0.691 and 0.764. Even
+restricting it to confirmed continuations gave only 1.003 and 0.995.
+Each ratio uses two mirrored rotations with 432 timed requests per arm
+and interface. Decoded reuse raised the pooled HTTP p99 from 7.009 to
+7.273 ms. The sign reversed when one of four launch positions was
+omitted. Across both budgets, including diagnostics and warmups,
+12,872 requests matched the generator and 88 hit the 1 MiB limit.
+
 ### 6.4 How much can a group certificate pay?
 
 In a [factor experiment](../crj-scheduling.md) we varied the number of
@@ -862,15 +916,14 @@ largest split graphs. Only three queries completed under every policy.
 The full study including diagnostics and warmups preserves 9,830
 verified answers, 484 memory refusals and 202 timeouts in 10,516 attempts.
 
-Reusing a lookup can expose another cost. On 54 held-out inputs
+On 54 held-out inputs
 including six ineligible controls, the [posting study](../crj-posting-experiment.md)
 compared eager meeting to the cache-aware schedule of §5.4.
 Seeks fell from 149,682 to 11,022. Deliveries barely moved, from
 149,682 to 149,679. The geometric mean ratios were 0.981 in Rust and
 0.995 over HTTP. All 19,104 attempts across the tiny, training,
 held-out and separate targeted suites matched independent typed answers.
-Caching effectively removed repeated reads but left the cost of
-delivery and directory maintenance.
+The scheduler still paid for delivery and directory maintenance.
 
 ### 6.5 Can the work comparator be trusted?
 
@@ -1018,6 +1071,15 @@ savings and 99.1% of the HTTP savings reported for the main comparison.
 On these completions the simpler forward policy already captured
 most of the savings and had the lowest total of the three.
 
+Can the producer reduce work even on `/143`? The two arms of its
+fan enumerate pairs from each center's ordered neighbor list.
+[Sharing list prefixes](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
+reduced 15,207,731 positions to 2,815,825 path calls. All 413,014
+distinct pairs kept their order of first occurrence. Meeting still
+used 647,158 events. Local checks of `6201600b` completed 21 of
+32 attempts with eleven memory refusals. These work counts exclude
+timing and leave 709,993 answer rows to return.
+
 A [producer intervention](../crj-corpus-extensions-results.md) at
 `ec899a32` compared with `198e5420` changed the number of answers.
 On fifteen selected queries, each of four passes per interface
@@ -1082,6 +1144,11 @@ rank translation is missing. [The Ring](https://doi.org/10.1145/3644824),
 and [compressed multijoins](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf)
 offer other ways to provide several logical orders. Their space and
 access tradeoffs cannot be inferred from a four-file baseline.
+[CliffGuard](https://doi.org/10.1145/2723372.2749454) studies physical
+design under workload uncertainty. The frame study uses a
+[budget on deviations](https://doi.org/10.1007/s10107-003-0396-4)
+to model repeated misses. It evaluates regret against an informed
+writer under the same donor allowance. It has no timing guarantee.
 
 **Execution and factors.** [BitMat](https://cse.iitk.ac.in/users/atrem/papers/www10_medha.pdf)
 and [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf)
@@ -1130,33 +1197,20 @@ precedents, comparison requirements and counterexamples.
 
 ## 8. Limitations and conclusion
 
-The current evidence supports local decisions. Sharing saved bytes
-with mixed access costs. Reuse reduced the marginal value of direct
-decoding. A second witness resolved an adversarial product but cost
-time on a small common hub. Meeting saved events and added scheduling
-cost. The most consequential change for completion in the selected
-path workload occurred before traversal.
+Each operator must preserve what its consumer observes. The reader
+returns ordered IDs, the factor preserves the binding bag and the
+search supplies a Boolean proof. Reuse reduced the marginal value
+of packed access. A second witness resolved an adversarial product
+but cost time on a small common hub. On the selected WDBench cohort,
+the largest change in completion came before traversal.
 
-Several measurements needed for a broader conclusion remain open.
-There is no controlled full-corpus comparison of the weighted producer,
-shared adaptive frames and CRJ together against their corresponding
-disabled arms. A useful comparison would fix the dictionary, codecs,
-budget and demand relation, remove each optimization in turn and show
-where a change in the producer changes the demand itself. The current
-coverage study lacks owned Rust results, independent typed answers for
-all completions, repeated verified-cold trials and concurrent throughput
-on that integrated configuration. A policy developed on the inspected
-WDBench cohorts needs an independent workload. Work that begins at a
-bound pair cannot explain the cost of constructing or returning it.
-
-The central design constraint is to preserve what the next operator
-can observe. The reader must return the ordered relation, the factor
-must preserve the bag and the search must preserve a sound Boolean
-decision. That constraint suggests measuring donor reads per logical
-frame, materialized bindings per distinct demand, and paid events per
-certified batch alongside complete answers per unit time. These
-measurements can disagree. Their disagreement identifies which
-remaining cost a new representation would have to remove.
+A full-corpus comparison of the weighted producer, shared adaptive
+frames and CRJ together remains open. It should hold the dictionary,
+codecs and budget fixed, remove each optimization in turn and report
+when the demand itself changes. The coverage study lacks owned Rust
+results, independent answers for all completions, repeated cold trials
+and concurrent throughput on that configuration. A policy developed
+on these WDBench cohorts needs an independent workload.
 
 ## Artifact guide
 
@@ -1166,10 +1220,7 @@ to reproduce the example and small optima. Run
 the archived summaries. The fractional comparison has a separate
 `python3 -B -m docs.vldb.chasing` check. The integer comparison uses
 `bench/results/crj-eviction/heights/checks.json` and its event ledger.
-The cited reports give the measured revisions,
-raw receipt directories, clocks, failure ledgers and replay instructions. The [frozen corpus protocol](../../bench/vldb/wdbench/README.md)
-describes graph acquisition, the mapping and answer contract. The
-[static](../crj-theory.md), [bounded](../crj-eviction.md)
-and [trace](../crj-prefix-inspection.md) checkers are untimed.
-Public summaries omit private traces. Regenerating them requires the
-corresponding data and recorded programs.
+The studies link revisions, counters and replay instructions. The
+[corpus protocol](../../bench/vldb/wdbench/README.md) specifies graph
+acquisition, mapping and answers. Regenerating private traces requires
+the corresponding data and programs.
