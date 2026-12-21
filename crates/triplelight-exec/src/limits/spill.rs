@@ -53,7 +53,7 @@ impl Spill {
         }
         match budget.spill_growth() {
             SpillGrowth::LengthBits => Format::Residual,
-            policy if policy.contracts() => Format::Residual,
+            policy if policy.replaces_headers() => Format::Residual,
             SpillGrowth::LengthRank => Format::Rank,
             #[cfg(test)]
             SpillGrowth::Smaller => Format::Residual,

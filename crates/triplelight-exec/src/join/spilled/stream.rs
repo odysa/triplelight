@@ -274,10 +274,12 @@ fn probe_pairs(
     let mut output = Ordered::new(budget, direct);
     for p in 0..parts {
         check();
-        if l.rows(p) == 0 || r.rows(p) == 0 {
+        let (left, right) = (l.rows(p), r.rows(p));
+        let count = left.min(right);
+        if count == 0 {
             continue;
         }
-        let flipped = l.rows(p) < r.rows(p);
+        let flipped = left < right;
         let (build, probe) = if flipped { (l, r) } else { (r, l) };
         let protect = protect_prefix && Some(p) != last;
         let packed = if budget.try_packed_index() {
@@ -290,7 +292,11 @@ fn probe_pairs(
         };
         output.begin_pair(
             width,
-            (build.rows(p), packed.as_ref().map(|plan| plan.bytes())),
+            (
+                count,
+                left.max(right),
+                packed.as_ref().map(|plan| plan.bytes()),
+            ),
             (p + 1..parts).map(|f| {
                 let left = l.extent(f);
                 let right = r.extent(f);
@@ -303,7 +309,7 @@ fn probe_pairs(
                 budget,
                 key,
                 width,
-                build.rows(p),
+                count,
                 plan,
                 flipped,
                 protect,
@@ -312,7 +318,7 @@ fn probe_pairs(
             );
             continue;
         }
-        let mut index = Index::new(budget, key, build.rows(p), width);
+        let mut index = Index::new(budget, key, count, width);
         // One buffered reader + record bytes, one decoded row, one
         // transient compatible mapping. Build and probe readers never overlap.
         let (read, _reader) = reader(budget, width);

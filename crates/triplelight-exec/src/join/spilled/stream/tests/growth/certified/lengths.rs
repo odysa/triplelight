@@ -1,5 +1,6 @@
 //! The last two cases agree even on all individual file lengths.
 mod contraction;
+mod repacking;
 use super::{BOUNDARIES, DEMANDS, Scratch, Triplet, attempt, files, id, threshold};
 use crate::UNBOUND;
 

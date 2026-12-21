@@ -184,7 +184,15 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
     );
     let mut failures = Vec::new();
     for codec in 0..3 {
-        for policy in ["bits", "dense", "contract"] {
+        for policy in [
+            "bits",
+            "dense",
+            "contract",
+            "single",
+            "single_credit",
+            "double",
+            "double_credit",
+        ] {
             let dense = policy == "dense";
             for raw_ids in [false, true] {
                 let budget = MemoryBudget::new(1 << 20)
@@ -193,10 +201,13 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     .with_streaming_join_scratch(true, true)
                     .with_packed_join_index()
                     .with_accounting();
-                let budget = if policy == "contract" {
-                    budget.with_contracting_spill_growth()
-                } else {
-                    budget.with_spill_length_growth(dense)
+                let budget = match policy {
+                    "bits" | "dense" => budget.with_spill_length_growth(dense),
+                    "contract" => budget.with_contracting_spill_growth(),
+                    _ => budget.with_repacking_spill_growth(
+                        policy.starts_with("double"),
+                        policy.ends_with("_credit"),
+                    ),
                 };
                 let budget = match codec {
                     0 => budget,
@@ -221,16 +232,19 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     && r.cleanup_failures == 0
                     && r.aborted_spill_bytes == 0
                     && scratch.entries() == 0;
-                let line = if policy == "contract" {
-                    format!(
-                        "contract-sparql {codec} {raw_ids} {} {valid}",
-                        expected.len()
-                    )
-                } else {
-                    format!(
+                let line = match policy {
+                    "bits" | "dense" => format!(
                         "length-sparql {codec} {dense} {raw_ids} {} {valid}",
                         expected.len()
-                    )
+                    ),
+                    "contract" => format!(
+                        "contract-sparql {codec} {raw_ids} {} {valid}",
+                        expected.len()
+                    ),
+                    _ => format!(
+                        "repack-sparql {codec} {policy} {raw_ids} {} {valid}",
+                        expected.len()
+                    ),
                 };
                 eprintln!("{line}");
                 if !valid {

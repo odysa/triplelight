@@ -53,8 +53,9 @@ pub struct MemoryReport {
     pub spill_replacement_requested_bytes: u64,
     /// Replacement header bytes successfully installed.
     pub spill_replacement_committed_bytes: u64,
-    /// Replacement requests refused by the query's byte budget.
-    /// These also contribute to `refused_bytes`.
+    /// Header bytes of replacements refused by the query's budget.
+    /// The actual reservation increment in `refused_bytes` can differ
+    /// when reserving future payload or reusing empty ID slots.
     pub spill_replacement_denied_bytes: u64,
     /// Admitted replacement requests abandoned because a vector
     /// allocation failed or yielded excess capacity.

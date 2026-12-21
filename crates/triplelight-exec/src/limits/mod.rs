@@ -64,6 +64,13 @@ pub(crate) enum SpillGrowth {
     LengthBits,
     LengthRank,
     Contract,
+    Repack { two_moves: bool, credit: bool },
+    #[cfg(test)]
+    RepackFault { step: usize, tags: bool },
+    #[cfg(test)]
+    Unguarded { fail: bool },
+    #[cfg(test)]
+    Uncapped,
     #[cfg(test)]
     Shrink,
     #[cfg(test)]
@@ -85,10 +92,19 @@ pub(crate) enum SpillGrowth {
 }
 
 impl SpillGrowth {
-    pub(crate) fn contracts(self) -> bool {
+    pub(crate) fn repack(self) -> Option<(bool, bool)> {
+        match self {
+            Self::Repack { two_moves, credit } => Some((two_moves, credit)),
+            #[cfg(test)]
+            Self::RepackFault { .. } | Self::Unguarded { .. } | Self::Uncapped => Some((true, true)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn replaces_headers(self) -> bool {
         #[cfg(test)]
         if matches!(self, Self::Shrink | Self::DenyRows | Self::DenyTags) { return true; }
-        self == Self::Contract
+        self == Self::Contract || self.repack().is_some()
     }
 }
 
@@ -205,6 +221,16 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_contracting_spill_growth(mut self) -> Self {
         self.spill_growth = SpillGrowth::Contract;
+        self
+    }
+    /// Experimental. Permit a smaller or larger tagged output at the
+    /// final spill boundary. At most double the original capacity.
+    /// Independently allow a safe intermediate capacity and credit for
+    /// IDs whose output slots are still empty. Requires streaming.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_repacking_spill_growth(mut self, two_moves: bool, credit: bool) -> Self {
+        self.spill_growth = SpillGrowth::Repack { two_moves, credit };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }
