@@ -3687,3 +3687,257 @@ and the tests do not establish a speedup.
 python3 -B "$d/batch_panel.py" "$new_known" --binary /tmp/tl-panel --input "$registered_dumps" --ranks
 python3 -B "$d/batch_panel.py" "$new_online" --binary /tmp/tl-panel --input "$registered_dumps" --ranks --mode online
 ```
+
+## Revision 25. Two search directions on one occurrence stream
+
+### Question and scope
+
+Can one query on the existing strip archive both advance several
+pending searches and share the underlying coordinate words across
+directions? The [search](../bench/vldb/unified/adaptive/paged/read/reach.rs)
+accepts an ordered list of fully bound ID pairs on one directed
+predicate. It answers existence under positive or reflexive
+transitive closure. A source and target can have the same ID. Each
+role has its own space of up to 64 distinct roots. Overflow returns
+an input error. Positions may repeat without limit within memory.
+The [driver](../bench/vldb/unified/adaptive/diagnostics/reach.rs)
+replays successful positions in order and sums their supplied
+unsigned weights in 128 bits. This covers the two bound-variable
+ID cases for a single predicate on this graph. General path syntax,
+unbound variables and SPARQL expression evaluation remain outside
+the experiment.
+
+```text
+Before
+  directory → matching strips → forward or reverse adjacency
+                             → shared anchored join counts
+After
+  ordered requests → root masks → matched root layers
+                                     ↓
+                       directory union over both axes
+                                     ↓
+                    predicate axes → one occurrence stream
+                                     ↓
+               source spans ↔ target masks, both directions
+                                     ↓
+              positive meetings and exhaustion → replay positions
+```
+
+The archive is unchanged. Several components have direct precedents.
+[MS-BFS](https://db.in.tum.de/~kaufmann/papers/msbfs.pdf#page=4)
+uses masks of simultaneous searches.
+[Orionet](https://www.cs.ucr.edu/~yihans/papers/2025/SPAA25/ppsp.pdf#page=8)
+shares progress over a batch of source-target demands.
+[Compressed sparse blocks](https://people.csail.mit.edu/jfineman/csb.pdf#page=1)
+support transpose operations, and
+[joint matrix products](https://onlinelibrary.wiley.com/doi/10.1002/cpe.6236)
+reuse matrix data across directions. Direct products on compressed
+graphs also have [earlier implementations](https://link.springer.com/article/10.1007/s42979-022-01084-2).
+This experiment asks specifically what two Boolean products can
+certify using the terminal counts, ordered source ranks and
+nonempty band axes already present in revision 17.
+
+### Compressed expansion
+
+For each matching strip, the [operator](../bench/vldb/unified/adaptive/query/reach.rs)
+maps the current forward and reverse masks to local labels. For
+every edge (x,y), the required forward output at y includes F(x)
+and the reverse output at x includes R(y). The combination is
+bitwise OR. This is independent of duplicates in the request list.
+When both frontiers miss the local labels the matrix is skipped.
+
+In one band, a target occurrence span holds strictly increasing
+source ranks. The [transfer](../bench/vldb/unified/adaptive/bands/transfer.rs)
+maintains a binary tree over 2ᵇ source slots, where b is the stored
+band width. A node covers h actual rows after excluding padding.
+It stores the union U and intersection I of F over those rows and
+a reverse mask V already guaranteed on all of them. Empty children
+contribute zero to OR and all ones to AND. Every source label has
+an occurrence in its band. Thus the intersection of R over the
+band's target labels is valid at its root, even with holes in the
+matrix.
+
+For one target y, a node receives its d occurrences restricted to
+that span. A binary search on the next coordinate plane splits the
+span exactly, since its higher bits are fixed. A zero span has no
+effect. At d=h all rows participate, so OR U into y and delay a
+reverse update of R(y) at that node. At 0<d<h the forward output
+must include I, and R(y) bits in V need no further work. If U is
+already covered and no reverse work remains, skip the entire
+span. Otherwise descend, then OR into V the intersection of the
+children's reverse masks. A final pass propagates all delayed
+reverse updates to the leaves. Induction on this partition proves
+both output vectors. The split control disables these shortcuts
+until singleton coordinates.
+
+The density variant augments each node with bit-sliced population
+counts of all 64 forward lanes. If a lane occurs on c rows with
+c>h−d, at least one of the d occupied ranks must supply that lane.
+The strict inequality matters when the occupied rows could be
+exactly the complement. Arithmetic uses ripple carries and a
+comparison on at most b+1 count bits. This adds initialization and
+scratch even when no shortcut succeeds.
+
+Each nonempty target span has at most 2ᵇ entries. It intersects at
+most 1+⌈2ᵇ/64⌉ consecutive occurrence words. A ring of this size
+keeps each touched coordinate plane resident for the span.
+Successive spans are disjoint and ordered, so a shared boundary
+word is still present on entry to the next span. Hence each
+(word, plane) is copied into the ring at most once, even when
+adjacent bands straddle a word. For n occurrences the charge is
+⌈n/64⌉ terminal words plus at most b⌈n/64⌉ source words, in
+addition to axis labels, target and boundary fields. This counts
+nominal field accesses. Tree probes and comparisons on the ring
+remain real CPU work.
+
+A segment of d entries visits at most 1+bd nonempty nodes.
+Splitting one node takes at most O(1+log(d+1)) comparisons and
+density testing takes O(b+1) word operations. Tree setup and
+finalization across a band take O(2ᵇ) nodes, with up to 11
+population words per node in the current implementation. The
+additional per-strip buffers hold both axes, their masks and
+outputs, one band of target labels and this tree. Root state
+uses ordered maps over reached and pending IDs per side. Extracting
+a matched frontier scans pending entries. Updates and lookups cost
+logarithmic time per ID. The diagnostic retains one receipt per
+round, including its selected root pairs. These costs can dominate
+a reduction in coordinate words.
+
+### Demand scheduling and the precise comparator
+
+Each direction starts with all its seeds reached and pending.
+Reflexive requests accept equal IDs immediately. The search
+chooses a greedy maximal matching of still undecided pairs in
+input order, or one pair for the serial control. Each chosen
+endpoint advances exactly one whole breadth-first layer. All
+roots in a direction share their frontier map, with a separate
+bit for each. A directory child is eligible if its predicate
+interval includes the predicate and either relevant axis interval
+intersects its frontier. The root is always visited on a nonempty
+archive. Each eligible span is read once during that round.
+Every productive edge is inside such a child at every ancestor.
+Even an empty filtered leaf is fully charged if visited.
+
+An arrival certifies a positive path against any opposite lane
+that has reached the same ID, including its seed. Publish this
+meeting before masking out visited IDs so that a cycle returning
+to its own seed still proves a positive diagonal. Commit the two
+sides sequentially so simultaneous arrivals meet too. Only fresh
+IDs enter the following frontier. A lane with none is exhausted.
+Thus every root follows an independent deterministic breadth-first
+search prefix even if scheduled at different rounds.
+
+For a positive shortest distance d, depths i and j certify the
+pair exactly when i+j≥d. Split a shortest path into two pieces
+within the depths for sufficiency. Any meeting supplies a path
+of length at most i+j for necessity. This includes a shortest
+positive cycle. A negative pair is decided precisely when either
+root exhausts, at its number of nonempty layers including the
+seed. The [oracle](../bench/vldb/unified/adaptive/reach_oracle.py)
+computes both directions independently from the raw graph.
+
+One unit here means one completed root layer. Fix any optimum
+feasible prefix vector and sum its remaining positive depth
+deficits. Each selected unresolved pair must have a deficit on
+at least one side by monotonicity. Selected endpoints are disjoint,
+so buying two layers per pair reduces that sum by at least the
+number of pairs. Total layers are at most twice optimum.
+This instantiates the project's CRJ charging argument and the
+general [two-variable covering bound](https://www.cs.ucr.edu/~neal/publication/Koufogiannakis13Greedy.pdf#page=1).
+[Parallel matching charges](https://people.idsia.ch/~grandoni/Pubblicazioni/GKP05cocoon.pdf#page=5)
+also have a long history. CRJ's event comparator counts finer
+cursor steps. A layer may expose arbitrarily many edges, and
+these bounds give no guarantee on events, bytes, CPU time or
+alternative reachability indexes.
+
+For the exact layer optimum, create one vertex per purchasable
+layer. A forward layer costs one on the sink side, a reverse
+layer one on the source side. Hard arcs enforce prefix closure
+in each chain. For a distance d add forward-to-reverse hard arcs
+between layers k and d+1−k for 1≤k≤d. A cut avoids all these
+arcs precisely when the two depths sum to at least d. For a
+negative request connect only the two exhaustion layers.
+A hard arc costs one more than buying every layer. Hence an
+ordinary minimum cut gives the optimum. Tests enumerate all
+depth allocations for all 2×2 distance matrices with values
+0 through 3 and uniform stop depth 3.
+
+### Measurements and negative controls
+
+[Receipts](../bench/vldb/unified/adaptive/evidence/reach-v25.jsonl)
+use source `8b79ca9867199422d5e9f22baf4452ae42b9dece`, a 256-row
+strip limit and the known-length builder. The oracle recreates
+the ordered 17×17 positive packets defined at
+`d823003afe86f379b7a2e7a8157925687cff6ada`. Both training packets
+match the canonical JSON hashes of the complete objects at
+`ab8daeed4030ae26b731ad18ab4969fb4e31109f`, including every distance,
+ID, duplicate and weight. Ontology accepts 20 positions of total
+weight 97 and citations 245 of weight 1,306 from 289 positions
+and total weight 1,504. The [model](../bench/vldb/unified/adaptive/reach_model.py)
+predicts each matching, frontier size, insertion count, exhaustion
+mask, directory and leaf read from the raw data, in addition to
+total decoded neighbors and covered occurrence volume.
+All 60 fresh child processes agreed. Each plan was run twice,
+once in each arm order. Times below are local diagnostic means,
+including archive open and weighted replay. The archive and trace
+were identical across all arms on a case. File bytes are bytes
+returned to the reader, including the footer once per query.
+The OS page cache may supply those bytes.
+
+| Input | Optimal layers | Matching layers / rounds | Serial layers / rounds | Matching bytes | Separate axes at same rounds | Serial bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Chain | 751 | 1,058 / 50 | 1,132 / 566 | 17,628 | 35,228 | 199,260 |
+| Complete | 1 | 2 / 1 | 2 / 1 | 8,300 | 12,204 | 8,300 |
+| Four fifths | 6 | 10 / 2 | 10 / 5 | 30,236 | 39,516 | 64,220 |
+| Hub | 250 | 278 / 22 | 350 / 175 | 300,820 | 493,512 | 1,767,476 |
+| Ontology | 56 | 112 / 8 | 112 / 56 | 1,866,988 | 2,814,964 | 6,851,036 |
+| Citations | 132 | 180 / 13 | 224 / 112 | 15,011,036 | 21,241,764 | 109,400,412 |
+
+The separate-axis column is an exact counterfactual with the
+same frontier sets, two separate directory visits per round and
+one common footer. Serial buys one pair per round and retains
+shared progress. It can choose different layer prefixes. The
+complete case has only one distinct target under this packet's
+stride, so the layer bound is tight there as well as on ontology.
+
+| Input | Neighbor local bytes | Exact local bytes | Split / exact / density source words | Neighbor / split / exact / density ms |
+|---|---:|---:|---:|---:|
+| Chain | 60,309 | 7,900 | 0 / 0 / 0 | 0.55 / 0.78 / 0.82 / 0.80 |
+| Complete | 10,779 | 1,530 | 240 / 0 / 0 | 0.23 / 0.59 / 0.20 / 0.21 |
+| Four fifths | 630,984 | 13,088 | 846 / 580 / 580 | 0.89 / 1.01 / 0.67 / 0.71 |
+| Hub | 2,685,672 | 164,633 | 12,032 / 11,390 / 11,390 | 4.87 / 15.88 / 11.11 / 12.15 |
+| Ontology | 2,347,449 | 998,791 | 15,942 / 6,527 / 6,527 | 9.83 / 38.75 / 18.75 / 19.84 |
+| Citations | 528,394,098 | 10,908,152 | 442,042 / 396,870 / 396,859 | 405.44 / 1,028.71 / 690.61 / 731.31 |
+
+The neighbor control merges masks for each ID and shares the
+same file cover. It decodes 1,046,042 neighbor entries on
+citations. The exact product touches spans for 3,560,148
+occurrences, resolves 896,918 at singleton ranks, handles
+71,662 by complete spans and prunes 2,591,568. Zero reconstructed
+triples in this path therefore still entails substantial coordinate
+work. Buffered positions rise from 304,511 to 20,917,348,
+and peak RSS from 5,308,416 to 5,914,624 bytes. Population tests
+certify 4,283 additional lane bits but save just 11 more plane
+words and increase buffered positions to 27,919,012. On both
+training graphs the direct neighbor control is faster despite
+much higher nominal local read charges. Reducing archive
+traffic through shared matching and reducing local work through
+the compressed product are separate hypotheses.
+
+[Expansion tests](../bench/vldb/unified/adaptive/query/reach/tests.rs)
+check all 512 directed graphs on three IDs, all 64 pairs of
+frontier subsets in independent lanes, and four forced widths.
+Long unaligned segments cover widths zero through ten.
+[Search tests](../bench/vldb/unified/adaptive/paged/tests/paths.rs)
+compare the four expansion modes and serial control to Floyd
+distances on all 512 graphs for both closures, including duplicate
+positions. All 4⁶ possible depth vectors supply a brute-force
+optimum per graph and closure. The extreme IDs zero and
+2⁶⁴−1 are ordinary labels.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o /tmp/tl-panel
+python3 -B "$d/reach_panel.py" "$new_receipts" --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$d/evidence/reach-v25.jsonl" --replay
+```
