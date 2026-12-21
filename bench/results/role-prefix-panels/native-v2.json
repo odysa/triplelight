@@ -1,0 +1,1194 @@
+{
+  "campaigns": {
+    "steps/joint-citations": {
+      "budget_slots": [],
+      "checked_sha256": "ae2041407d3a8eeb487021711cf26072d5f6a44c03b4fa153119c0762740e261",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 805504,
+          "sha256": "ef9bc7d29998b84360b344ed18a13e3fa64cacb73463467b6fbda66100ab9548"
+        },
+        "packet": {
+          "bytes": 2010,
+          "sha256": "b782bb5cf4be728ce9989daf098811acc0400f6bbadc4927310253ae3e4268be"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 32793224,
+        "meetings": 816,
+        "reused": 6000,
+        "reverse": 36666474
+      }
+    },
+    "steps/joint-compact": {
+      "budget_slots": [],
+      "checked_sha256": "2ce1d32cf63c1cecde857d427a86c4fd71346cdde61a3ccff3f70b2517ee27c6",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "9bfb8664b6aa9f2702221a666afc292264a2ae8b4affecbef32c4da913520a4a"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 2976,
+        "meetings": 0,
+        "reused": 6090,
+        "reverse": 16757
+      }
+    },
+    "steps/joint-expanded": {
+      "budget_slots": [],
+      "checked_sha256": "2ce1d32cf63c1cecde857d427a86c4fd71346cdde61a3ccff3f70b2517ee27c6",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "b50bcf26fe2ad5fea66ca969d2af79edb5c80d0fac732ca41736ca528c4449ec"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 2976,
+        "meetings": 0,
+        "reused": 6090,
+        "reverse": 16757
+      }
+    },
+    "steps/joint-ontology": {
+      "budget_slots": [],
+      "checked_sha256": "6967475878de0f202846cd283d8e7037a204907aa25d9a0526054e3d48837894",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 195544,
+          "sha256": "cde7589b3d26ae6a85b7b255a0d285c1c0a06d06507c7a63cab90d82d7401566"
+        },
+        "packet": {
+          "bytes": 1959,
+          "sha256": "5235322952575595a1b9032123370d67cfb4345b36fec66c3e4303738c6b3af8"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 9792,
+        "meetings": 0,
+        "reused": 7092,
+        "reverse": 18854
+      }
+    },
+    "steps/joint-skew": {
+      "budget_slots": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "checked_sha256": "037c210df16317bca97bbee46c09d4321e4409a14d62c433053ad4d43f9b710e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 32695664,
+          "sha256": "cda180165621bd7b964feaa07093f62e78a30f4b17d87715c7471e4db2636d88"
+        },
+        "packet": {
+          "bytes": 1449,
+          "sha256": "559821744e513a30d2852506f5596cdacd106170e7d97eb6250ea98f0889b8c8"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4172544,
+        "meetings": 1152,
+        "reused": 4746,
+        "reverse": 2831010
+      }
+    },
+    "steps/role-citations": {
+      "budget_slots": [],
+      "checked_sha256": "82341cbeff23f979b3a054e5103142e6b3447a5449133876e7207f24866104e5",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 805160,
+          "sha256": "34c037ac1784478e07b4fd32b8a081b6df89fce4e1e4cdc7f1d1e3a51e5cf531"
+        },
+        "packet": {
+          "bytes": 2010,
+          "sha256": "b782bb5cf4be728ce9989daf098811acc0400f6bbadc4927310253ae3e4268be"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 32693688,
+        "meetings": 816,
+        "reused": 6000,
+        "reverse": 36559538
+      }
+    },
+    "steps/role-compact": {
+      "budget_slots": [],
+      "checked_sha256": "f68b1a5cbbae9f74f0443c0ff0fa65e1b937486cb05414a373052c9e089ca588",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "9bfb8664b6aa9f2702221a666afc292264a2ae8b4affecbef32c4da913520a4a"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 2936,
+        "meetings": 0,
+        "reused": 6090,
+        "reverse": 16727
+      }
+    },
+    "steps/role-expanded": {
+      "budget_slots": [],
+      "checked_sha256": "f68b1a5cbbae9f74f0443c0ff0fa65e1b937486cb05414a373052c9e089ca588",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "b50bcf26fe2ad5fea66ca969d2af79edb5c80d0fac732ca41736ca528c4449ec"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 2936,
+        "meetings": 0,
+        "reused": 6090,
+        "reverse": 16727
+      }
+    },
+    "steps/role-ontology": {
+      "budget_slots": [],
+      "checked_sha256": "1369150561aaca7e9180674a5f8e6efdc4f5d440fb5c88fd4a333da951a66c93",
+      "completed": 30,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 188616,
+          "sha256": "b747302501ab715c3f21ed75713c4827d2c4534f268e7ebd6e1ca9dca8a0ad7c"
+        },
+        "packet": {
+          "bytes": 1959,
+          "sha256": "5235322952575595a1b9032123370d67cfb4345b36fec66c3e4303738c6b3af8"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 9472,
+        "meetings": 0,
+        "reused": 7094,
+        "reverse": 18538
+      }
+    },
+    "steps/role-skew": {
+      "budget_slots": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "checked_sha256": "037c210df16317bca97bbee46c09d4321e4409a14d62c433053ad4d43f9b710e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 28682776,
+          "sha256": "a2c6cf690f04e13307fd2f94d899276633e4f8c18e262fd96ac5ca5f3a370377"
+        },
+        "packet": {
+          "bytes": 1449,
+          "sha256": "559821744e513a30d2852506f5596cdacd106170e7d97eb6250ea98f0889b8c8"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4172544,
+        "meetings": 1152,
+        "reused": 4746,
+        "reverse": 2831010
+      }
+    },
+    "yago-joint/compact-label-resume": {
+      "budget_slots": [],
+      "checked_sha256": "9846410e6b7a013407cdf704a5637ff088d029eba9a7d118d16f1610cfda707b",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "fa8e5ca31c1e7970ce25940c43d9019619ed1422366122685c74f438be069b8e"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1047,
+        "meetings": 0,
+        "reused": 5288,
+        "reverse": 11280
+      }
+    },
+    "yago-joint/compact-label-seek": {
+      "budget_slots": [],
+      "checked_sha256": "9846410e6b7a013407cdf704a5637ff088d029eba9a7d118d16f1610cfda707b",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "fa8e5ca31c1e7970ce25940c43d9019619ed1422366122685c74f438be069b8e"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1047,
+        "meetings": 0,
+        "reused": 5288,
+        "reverse": 11280
+      }
+    },
+    "yago-joint/compact-location-resume": {
+      "budget_slots": [],
+      "checked_sha256": "5e3e089e8ad4c334a917285202d19e3060e16e474cd9b44d6bb92d3975f508f4",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "1c80197b3a0bd489d60f984d6ad21326b2efcdf5976488a0b8be8092c85fe387"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16175
+      }
+    },
+    "yago-joint/compact-location-seek": {
+      "budget_slots": [],
+      "checked_sha256": "5e3e089e8ad4c334a917285202d19e3060e16e474cd9b44d6bb92d3975f508f4",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "1c80197b3a0bd489d60f984d6ad21326b2efcdf5976488a0b8be8092c85fe387"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16175
+      }
+    },
+    "yago-joint/compact-neighbors-resume": {
+      "budget_slots": [],
+      "checked_sha256": "b248455af90882e25331aec9af6f395d2fc99328b3af293ad845fbaf874129b5",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "6bf7aa5a9019c5c163253d49db18eacc6fb0f8df4c570d57cec9054b803dd082"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4385,
+        "meetings": 0,
+        "reused": 5598,
+        "reverse": 3621
+      }
+    },
+    "yago-joint/compact-neighbors-seek": {
+      "budget_slots": [],
+      "checked_sha256": "b248455af90882e25331aec9af6f395d2fc99328b3af293ad845fbaf874129b5",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "6bf7aa5a9019c5c163253d49db18eacc6fb0f8df4c570d57cec9054b803dd082"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4385,
+        "meetings": 0,
+        "reused": 5598,
+        "reverse": 3621
+      }
+    },
+    "yago-joint/compact-subClassOf-resume": {
+      "budget_slots": [],
+      "checked_sha256": "15a04a8e78f78bcb221f1b0f90f39b43829019c1e3cdc0d25d75b95d2a41737e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "caee05e28d348d852ad8f17db29356781c33b1a873f764248ff446eebbed5a78"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 6264,
+        "meetings": 18,
+        "reused": 5673,
+        "reverse": 155071
+      }
+    },
+    "yago-joint/compact-subClassOf-seek": {
+      "budget_slots": [],
+      "checked_sha256": "15a04a8e78f78bcb221f1b0f90f39b43829019c1e3cdc0d25d75b95d2a41737e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "caee05e28d348d852ad8f17db29356781c33b1a873f764248ff446eebbed5a78"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 6264,
+        "meetings": 18,
+        "reused": 5673,
+        "reverse": 155071
+      }
+    },
+    "yago-joint/expanded-label-resume": {
+      "budget_slots": [],
+      "checked_sha256": "b235f6a3fc5d8fbd01aad1e95bd82bdea9094890095b8a71a5866dd6ab472cac",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "cee0b0fb40cd4762ac46621aa93f022a16c919a465e02127f4a968e270c054e0"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4026,
+        "meetings": 0,
+        "reused": 5688,
+        "reverse": 726
+      }
+    },
+    "yago-joint/expanded-label-seek": {
+      "budget_slots": [],
+      "checked_sha256": "b235f6a3fc5d8fbd01aad1e95bd82bdea9094890095b8a71a5866dd6ab472cac",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "cee0b0fb40cd4762ac46621aa93f022a16c919a465e02127f4a968e270c054e0"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4026,
+        "meetings": 0,
+        "reused": 5688,
+        "reverse": 726
+      }
+    },
+    "yago-joint/expanded-location-resume": {
+      "budget_slots": [],
+      "checked_sha256": "5e3e089e8ad4c334a917285202d19e3060e16e474cd9b44d6bb92d3975f508f4",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "8a962b5cc66c9af6872347d89708d664cada79cc844d87939c6a5b746817c5b5"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16175
+      }
+    },
+    "yago-joint/expanded-location-seek": {
+      "budget_slots": [],
+      "checked_sha256": "5e3e089e8ad4c334a917285202d19e3060e16e474cd9b44d6bb92d3975f508f4",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "8a962b5cc66c9af6872347d89708d664cada79cc844d87939c6a5b746817c5b5"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16175
+      }
+    },
+    "yago-joint/expanded-neighbors-resume": {
+      "budget_slots": [],
+      "checked_sha256": "b248455af90882e25331aec9af6f395d2fc99328b3af293ad845fbaf874129b5",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "b8d23c65f9181f355280ad4415d4787d04483879f5a5da7b1659524ed2d73bb0"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4385,
+        "meetings": 0,
+        "reused": 5598,
+        "reverse": 3621
+      }
+    },
+    "yago-joint/expanded-neighbors-seek": {
+      "budget_slots": [],
+      "checked_sha256": "b248455af90882e25331aec9af6f395d2fc99328b3af293ad845fbaf874129b5",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "b8d23c65f9181f355280ad4415d4787d04483879f5a5da7b1659524ed2d73bb0"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4385,
+        "meetings": 0,
+        "reused": 5598,
+        "reverse": 3621
+      }
+    },
+    "yago-joint/expanded-subClassOf-resume": {
+      "budget_slots": [],
+      "checked_sha256": "15a04a8e78f78bcb221f1b0f90f39b43829019c1e3cdc0d25d75b95d2a41737e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1963,
+          "sha256": "72c5bc8184b6993cc44399adc8a8cdbc13d504a729eba1ecbda9123c486cf781"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 6264,
+        "meetings": 18,
+        "reused": 5673,
+        "reverse": 155071
+      }
+    },
+    "yago-joint/expanded-subClassOf-seek": {
+      "budget_slots": [],
+      "checked_sha256": "15a04a8e78f78bcb221f1b0f90f39b43829019c1e3cdc0d25d75b95d2a41737e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1963,
+          "sha256": "72c5bc8184b6993cc44399adc8a8cdbc13d504a729eba1ecbda9123c486cf781"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 6264,
+        "meetings": 18,
+        "reused": 5673,
+        "reverse": 155071
+      }
+    },
+    "yago/compact-label-resume": {
+      "budget_slots": [],
+      "checked_sha256": "51b375aac4c2656cad0c53be39aa4257c75be41d54b847b945758732f6305555",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "fa8e5ca31c1e7970ce25940c43d9019619ed1422366122685c74f438be069b8e"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1047,
+        "meetings": 0,
+        "reused": 5288,
+        "reverse": 10460
+      }
+    },
+    "yago/compact-label-seek": {
+      "budget_slots": [],
+      "checked_sha256": "51b375aac4c2656cad0c53be39aa4257c75be41d54b847b945758732f6305555",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "fa8e5ca31c1e7970ce25940c43d9019619ed1422366122685c74f438be069b8e"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1047,
+        "meetings": 0,
+        "reused": 5288,
+        "reverse": 10460
+      }
+    },
+    "yago/compact-location-resume": {
+      "budget_slots": [],
+      "checked_sha256": "408e2062c32e5de7a56df0945ccb48b94d7e89e0df540e591fc968ce1da74275",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "1c80197b3a0bd489d60f984d6ad21326b2efcdf5976488a0b8be8092c85fe387"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16005
+      }
+    },
+    "yago/compact-location-seek": {
+      "budget_slots": [],
+      "checked_sha256": "408e2062c32e5de7a56df0945ccb48b94d7e89e0df540e591fc968ce1da74275",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "1c80197b3a0bd489d60f984d6ad21326b2efcdf5976488a0b8be8092c85fe387"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16005
+      }
+    },
+    "yago/compact-neighbors-resume": {
+      "budget_slots": [],
+      "checked_sha256": "ac21884b2a39703d1c45f281ac6cebbf9e29279ec4d69b3bbb2c833a6af7a66e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "6bf7aa5a9019c5c163253d49db18eacc6fb0f8df4c570d57cec9054b803dd082"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4136,
+        "meetings": 0,
+        "reused": 5608,
+        "reverse": 3261
+      }
+    },
+    "yago/compact-neighbors-seek": {
+      "budget_slots": [],
+      "checked_sha256": "ac21884b2a39703d1c45f281ac6cebbf9e29279ec4d69b3bbb2c833a6af7a66e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "6bf7aa5a9019c5c163253d49db18eacc6fb0f8df4c570d57cec9054b803dd082"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4136,
+        "meetings": 0,
+        "reused": 5608,
+        "reverse": 3261
+      }
+    },
+    "yago/compact-subClassOf-resume": {
+      "budget_slots": [],
+      "checked_sha256": "fac3a79eaba8210e61d8307e164f14d9b465dc4784a2ece31a9b429aa1a799c3",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "caee05e28d348d852ad8f17db29356781c33b1a873f764248ff446eebbed5a78"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 5874,
+        "meetings": 18,
+        "reused": 5678,
+        "reverse": 153130
+      }
+    },
+    "yago/compact-subClassOf-seek": {
+      "budget_slots": [],
+      "checked_sha256": "fac3a79eaba8210e61d8307e164f14d9b465dc4784a2ece31a9b429aa1a799c3",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "caee05e28d348d852ad8f17db29356781c33b1a873f764248ff446eebbed5a78"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 5874,
+        "meetings": 18,
+        "reused": 5678,
+        "reverse": 153130
+      }
+    },
+    "yago/expanded-label-resume": {
+      "budget_slots": [],
+      "checked_sha256": "b235f6a3fc5d8fbd01aad1e95bd82bdea9094890095b8a71a5866dd6ab472cac",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "cee0b0fb40cd4762ac46621aa93f022a16c919a465e02127f4a968e270c054e0"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4026,
+        "meetings": 0,
+        "reused": 5688,
+        "reverse": 726
+      }
+    },
+    "yago/expanded-label-seek": {
+      "budget_slots": [],
+      "checked_sha256": "b235f6a3fc5d8fbd01aad1e95bd82bdea9094890095b8a71a5866dd6ab472cac",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "cee0b0fb40cd4762ac46621aa93f022a16c919a465e02127f4a968e270c054e0"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4026,
+        "meetings": 0,
+        "reused": 5688,
+        "reverse": 726
+      }
+    },
+    "yago/expanded-location-resume": {
+      "budget_slots": [],
+      "checked_sha256": "408e2062c32e5de7a56df0945ccb48b94d7e89e0df540e591fc968ce1da74275",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "8a962b5cc66c9af6872347d89708d664cada79cc844d87939c6a5b746817c5b5"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16005
+      }
+    },
+    "yago/expanded-location-seek": {
+      "budget_slots": [],
+      "checked_sha256": "408e2062c32e5de7a56df0945ccb48b94d7e89e0df540e591fc968ce1da74275",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "8a962b5cc66c9af6872347d89708d664cada79cc844d87939c6a5b746817c5b5"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 1224,
+        "meetings": 0,
+        "reused": 4974,
+        "reverse": 16005
+      }
+    },
+    "yago/expanded-neighbors-resume": {
+      "budget_slots": [],
+      "checked_sha256": "ac21884b2a39703d1c45f281ac6cebbf9e29279ec4d69b3bbb2c833a6af7a66e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "b8d23c65f9181f355280ad4415d4787d04483879f5a5da7b1659524ed2d73bb0"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4136,
+        "meetings": 0,
+        "reused": 5608,
+        "reverse": 3261
+      }
+    },
+    "yago/expanded-neighbors-seek": {
+      "budget_slots": [],
+      "checked_sha256": "ac21884b2a39703d1c45f281ac6cebbf9e29279ec4d69b3bbb2c833a6af7a66e",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "b8d23c65f9181f355280ad4415d4787d04483879f5a5da7b1659524ed2d73bb0"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 4136,
+        "meetings": 0,
+        "reused": 5608,
+        "reverse": 3261
+      }
+    },
+    "yago/expanded-subClassOf-resume": {
+      "budget_slots": [],
+      "checked_sha256": "fac3a79eaba8210e61d8307e164f14d9b465dc4784a2ece31a9b429aa1a799c3",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1963,
+          "sha256": "72c5bc8184b6993cc44399adc8a8cdbc13d504a729eba1ecbda9123c486cf781"
+        }
+      },
+      "positions": true,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 5874,
+        "meetings": 18,
+        "reused": 5678,
+        "reverse": 153130
+      }
+    },
+    "yago/expanded-subClassOf-seek": {
+      "budget_slots": [],
+      "checked_sha256": "fac3a79eaba8210e61d8307e164f14d9b465dc4784a2ece31a9b429aa1a799c3",
+      "completed": 24,
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1963,
+          "sha256": "72c5bc8184b6993cc44399adc8a8cdbc13d504a729eba1ecbda9123c486cf781"
+        }
+      },
+      "positions": false,
+      "record_limit": 4194304,
+      "totals": {
+        "forward": 5874,
+        "meetings": 18,
+        "reused": 5678,
+        "reverse": 153130
+      }
+    }
+  },
+  "exposure_sha256": "0f232e7797aedb22abfb37a4f7af453a6d1919b83c091d9776e29375d20a01fb",
+  "summary": {
+    "steps": {
+      "attempts": 300,
+      "budget": 12,
+      "completed": 288,
+      "extra_alias_reads": 7741,
+      "extra_pending": 0,
+      "extra_skips": 7741,
+      "larger_peak": 0,
+      "more_alias_reads": 18,
+      "more_pending": 0,
+      "traces": 48,
+      "transient_peak": 0
+    },
+    "yago": {
+      "attempts": 384,
+      "budget": 0,
+      "completed": 384,
+      "extra_alias_reads": 57156,
+      "extra_pending": 0,
+      "extra_skips": 57156,
+      "larger_peak": 20,
+      "more_alias_reads": 36,
+      "more_pending": 0,
+      "traces": 64,
+      "transient_peak": 12
+    },
+    "yago-joint": {
+      "attempts": 384,
+      "budget": 0,
+      "completed": 384,
+      "extra_alias_reads": 55756,
+      "extra_pending": 16,
+      "extra_skips": 55740,
+      "larger_peak": 24,
+      "more_alias_reads": 36,
+      "more_pending": 16,
+      "traces": 64,
+      "transient_peak": 8
+    }
+  }
+}

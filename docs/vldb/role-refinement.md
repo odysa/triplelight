@@ -178,6 +178,9 @@ as bytes. The [check receipt](../../bench/results/role-prefix-panels/native-v1.j
 binds each arm's packet, binary and image hashes to the counters
 checked on its completed slots. The event verifier does not
 certify individual physical reads, peak memory or latency.
+The [G6 exposure study](role-exposure.md) adds a separate
+calculation for dynamic records and the cost of prefetching
+aliases, with synthetic checks at the admission boundary.
 
 ## Replay
 
