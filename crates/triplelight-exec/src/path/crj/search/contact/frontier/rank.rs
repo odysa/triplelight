@@ -3,6 +3,7 @@
 //! same witness. All secondary structures are optional accelerators.
 mod cache;
 mod maxima;
+mod slots;
 mod support;
 use super::{END, Layer, Plan, Role, Row, Searches, Slot, Space, Stats, TermId, Visit};
 use cache::Memo;
@@ -30,6 +31,7 @@ pub(super) struct Work {
     released: Option<[u64; 2]>,
     started: bool,
     mask: cache::Work,
+    slots: slots::Work,
 }
 
 impl Work {
@@ -38,6 +40,7 @@ impl Work {
             return;
         }
         self.mask.record(out);
+        self.slots.record(out);
         if self.limited {
             write!(out, r#","rank_limited_at":{}"#, self.exposures).unwrap();
         }
@@ -105,7 +108,7 @@ pub(super) struct Ranked {
     maxima: Maxima,
     promoted: Vec<TermId>,
     intervals: Option<Intervals>,
-    packed: bool,
+    plan: Plan,
     memo: Option<Memo>,
     row: Progress,
 }
@@ -121,7 +124,7 @@ impl Ranked {
         space: &mut Space<'_>,
     ) {
         if space.yield_index(pages, index, |r| {
-            stats.bytes + r.reserved + r.memo.as_ref().map_or(0, Memo::bytes)
+            stats.bytes + r.reserved + stats.slots.bytes() + r.memo.as_ref().map_or(0, Memo::bytes)
         }) {
             stats.released = Some(checkpoint);
         }
@@ -149,7 +152,7 @@ impl Ranked {
         Some(Self {
             reserved: Self::charge(plan, n) as u64,
             maxima: Maxima::new(n, runs, plan.packed(), space)?,
-            packed: plan.packed(),
+            plan,
             memo: plan.masked().then(|| Memo::new(plan)),
             promoted,
             directory: Directory::new(plan, n),
@@ -209,6 +212,9 @@ impl Ranked {
         if unowned && rank != 0 {
             self.maxima.lower(k, rank);
             stats.assignments += 1;
+            if let Some(row) = row {
+                self.remap(rank, row.cursor, walks, stats, space);
+            }
         }
         if let Some(row) = row
             && walks.arrived(row.cursor, v).is_some()
@@ -217,9 +223,43 @@ impl Ranked {
         }
     }
 
+    fn remap(
+        &mut self,
+        rank: u32,
+        row: Role,
+        walks: &Searches<'_>,
+        stats: &mut Work,
+        space: &mut Space<'_>,
+    ) {
+        if !self.plan.adaptive_slots() {
+            return;
+        }
+        let initial = stats.slots.bytes() == 0;
+        if !self.maxima.admit(rank, self.plan, &mut stats.slots, space) {
+            return;
+        }
+        if initial && let Some(memo) = &mut self.memo {
+            stats
+                .slots
+                .discarded(memo.invalidate(&mut stats.mask, space));
+        }
+        // The current row may already have reached newly encoded
+        // witnesses before this nomination or reverse purchase.
+        self.row.reached = 0;
+        for (i, &v) in self.promoted.iter().enumerate() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            let bit = self.maxima.bit(i as u32 + 1);
+            if bit != 0 && walks.arrived(row, v).is_some() {
+                self.row.reached |= bit;
+            }
+        }
+    }
+
     fn include(&mut self, rank: u32, space: &Space<'_>) {
-        if self.packed && (1..=31).contains(&rank) {
-            self.row.reached |= 1 << (rank - 1);
+        if self.plan.packed() {
+            self.row.reached |= self.maxima.bit(rank);
         } else if let Some(intervals) = &mut self.intervals {
             intervals.include(rank, space)
         }
@@ -241,7 +281,7 @@ impl Ranked {
             }
             mark = id;
             self.directory.cover(v, &mut self.row, stats);
-            if (self.packed || self.intervals.is_some())
+            if (self.plan.packed() || self.intervals.is_some())
                 && let Some(rank) = self.directory.rank(v)
             {
                 self.include(rank, space);
@@ -316,6 +356,7 @@ impl Ranked {
         self.directory
             .assign(vertex, rank, &mut self.maxima, work, space)?;
         debug_assert_eq!(self.maxima.at(k), rank);
+        self.remap(rank, row.cursor, walks, work, space);
         self.include(rank, space);
         stats.promotions += 1;
         work.unowned += u64::from(!visit.paid);
@@ -349,7 +390,7 @@ impl Ranked {
 
     /// In prefix mode only the first consecutive ranks can hide
     /// columns. Run mode uses the interval containing this rank.
-    /// Packed mode combines all 31 low ranks in a single search.
+    /// Packed mode combines up to 31 exact ranks in one search.
     /// Exact leaf membership still handles a larger rank individually.
     pub(super) fn skip(
         &mut self,
@@ -365,11 +406,13 @@ impl Ranked {
         }
         self.row.ranked = false;
         let rank = self.maxima.at(k);
-        let next = if self.packed {
-            let reached = if rank <= 31 {
-                self.row.reached & (1 << (rank - 1)) != 0
+        let next = if self.plan.packed() {
+            let bit = self.maxima.bit(rank);
+            let reached = if bit != 0 {
+                self.row.reached & bit != 0
             } else {
-                rank != END
+                rank != 0
+                    && rank != END
                     && walks
                         .arrived(row.cursor, self.promoted[rank as usize - 1])
                         .is_some()

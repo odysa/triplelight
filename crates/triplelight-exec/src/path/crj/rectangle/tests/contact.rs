@@ -1,6 +1,7 @@
 mod activation;
 mod masks;
 mod ranks;
+mod slots;
 
 use super::*;
 use crate::opt::representation::Sweep;
@@ -289,6 +290,8 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactBranch,
                 Strategy::ContactFold,
                 Strategy::ContactSwitch,
+                Strategy::ContactReset,
+                Strategy::ContactFill,
             ] {
                 let denied = attempt(plan, upper);
                 assert!(denied.contains(r#""contact_index_declined":true"#));

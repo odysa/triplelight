@@ -1,11 +1,12 @@
 //! Each leaf starts unassigned, then acquires a permanent witness
 //! rank and finally becomes zero when its column retires. Padding
 //! leaves are permanently zero and can never pass a prefix test.
-use super::{END, Space};
+use super::{END, Plan, Space, slots};
 
 pub(super) struct Maxima {
     values: Vec<u32>,
     minimum: Vec<u32>,
+    slots: slots::Slots,
     packed: bool,
     capacity: usize,
     n: usize,
@@ -47,6 +48,7 @@ impl Maxima {
         Some(Self {
             values,
             minimum,
+            slots: slots::Slots::default(),
             capacity,
             packed,
             n,
@@ -61,15 +63,44 @@ impl Maxima {
         self.values[self.capacity + k as usize]
     }
 
-    /// Leaves retain exact ranks even in packed mode. Internal nodes
-    /// summarize ranks 1..=31. Bit 31 must always remain visible,
-    /// representing both unassigned columns and larger ranks.
+    pub(super) fn bit(&self, rank: u32) -> u32 {
+        self.slots.bit(rank)
+    }
+
+    /// Rebuilding the summary costs a linear scan, at most once per
+    /// exact slot plus the epoch transition. The underlying ranks and
+    /// all column ordinals remain unchanged.
+    pub(super) fn admit(
+        &mut self,
+        rank: u32,
+        plan: Plan,
+        work: &mut slots::Work,
+        space: &mut Space<'_>,
+    ) -> bool {
+        let leaves = &self.values[self.capacity..self.capacity + self.n];
+        if !self.slots.update(rank, plan, leaves, work, space) {
+            return false;
+        }
+        for i in (1..self.capacity).rev() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            self.values[i] = self.mask(2 * i) | self.mask(2 * i + 1);
+        }
+        true
+    }
+
+    /// Leaves retain exact ranks even in packed mode. Bit 31 must
+    /// always remain visible for unassigned and unencoded ranks.
     pub(super) fn mask(&self, i: usize) -> u32 {
         let value = self.values[i];
         if i < self.capacity || value == 0 {
             value
         } else {
-            1 << (value - 1).min(31)
+            match self.bit(value) {
+                0 => 1 << 31,
+                bit => bit,
+            }
         }
     }
 
@@ -87,6 +118,9 @@ impl Maxima {
                 }
                 self.minimum[j] = min;
             }
+        }
+        if self.values[i] == END {
+            self.slots.consume(rank);
         }
         self.values[i] = rank;
         while i > 1 {

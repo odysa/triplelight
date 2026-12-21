@@ -31,11 +31,18 @@ pub(in crate::path::crj) enum Plan {
     Branch,
     Fold,
     Switch,
+    Reset,
+    Fill,
 }
 
 impl Plan {
+    fn adaptive_slots(self) -> bool {
+        matches!(self, Self::Reset | Self::Fill)
+    }
+
     fn masked(self) -> bool {
-        matches!(self, Self::Cache | Self::Branch | Self::Fold | Self::Switch)
+        self.adaptive_slots()
+            || matches!(self, Self::Cache | Self::Branch | Self::Fold | Self::Switch)
     }
 
     fn packed(self) -> bool {
@@ -72,6 +79,8 @@ impl Plan {
             Self::Branch => "branch",
             Self::Fold => "fold",
             Self::Switch => "switch",
+            Self::Reset => "reset",
+            Self::Fill => "fill",
         }
     }
 }

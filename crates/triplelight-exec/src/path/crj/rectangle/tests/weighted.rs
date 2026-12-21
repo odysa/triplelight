@@ -62,6 +62,8 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                     Strategy::ContactBranch,
                     Strategy::ContactFold,
                     Strategy::ContactSwitch,
+                    Strategy::ContactReset,
+                    Strategy::ContactFill,
                 ] {
                     let mut contact = paired();
                     contact.mode = Mode::Meeting;

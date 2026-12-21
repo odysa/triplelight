@@ -96,6 +96,17 @@ impl Memo {
         self.rules.bytes()
     }
 
+    /// Owner bits are immutable within one epoch. Removing local
+    /// proofs on epoch change does not undo any charged decision.
+    pub(super) fn invalidate(&mut self, work: &mut Work, space: &mut Space<'_>) -> u64 {
+        std::mem::replace(&mut self.rules, Table::new()).discard(space);
+        self.live = 0;
+        work.live = 0;
+        work.records = 0;
+        work.bytes = 0;
+        work.bits - work.cleared
+    }
+
     fn hidden(&self, key: (TermId, u32)) -> u32 {
         self.rules
             .find(key)
@@ -138,7 +149,9 @@ impl Memo {
         entry.hidden |= rule.hidden;
         work.fills += 1;
         work.bits += u64::from(rule.hidden.count_ones());
-        if matches!(self.plan, Plan::Fold | Plan::Switch) && children_are_internal {
+        if (self.plan.adaptive_slots() || matches!(self.plan, Plan::Fold | Plan::Switch))
+            && children_are_internal
+        {
             // Descents inherit the new bits. Lift those bits from
             // the immediate child roots and retire empty entries.
             for node in [2 * rule.node, 2 * rule.node + 1] {
@@ -278,6 +291,37 @@ impl<F: Fn(u32) -> bool> Search<'_, '_, F> {
 mod tests {
     use super::*;
     use crate::MemoryBudget;
+
+    #[test]
+    fn an_old_rule_cannot_hide_a_new_owner_of_the_same_bit() {
+        let budget = MemoryBudget::new(4096);
+        let mut space = Space::new(Some(&budget), 0, None).unwrap();
+        let mut tree = Maxima::new(64, false, true, &space).unwrap();
+        let mut memo = Memo::new(Plan::Reset);
+        let mut work = Work::default();
+        let mut slots = super::super::slots::Work::default();
+        tree.lower(0, 1);
+        for i in 1..63 {
+            tree.lower(i, 2);
+        }
+        let local = |k| k == 0;
+        let label = TermId(7);
+        assert_eq!(
+            memo.first(&tree, (label, 0, 2), local, &mut work, &mut space),
+            63
+        );
+        assert!(work.live > 0);
+        tree.lower(63, 32);
+        assert!(tree.admit(32, Plan::Reset, &mut slots, &mut space));
+        assert_eq!(tree.bit(1), 0);
+        assert_eq!(tree.bit(2), 1);
+        assert!(memo.invalidate(&mut work, &mut space) > 0);
+        assert_eq!(budget.used(), slots.bytes());
+        assert_eq!(
+            memo.first(&tree, (label, 0, 0), local, &mut work, &mut space),
+            1
+        );
+    }
 
     #[test]
     fn only_local_suppressions_survive_ownership_and_retirement() {
