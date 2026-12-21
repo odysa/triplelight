@@ -7,98 +7,9 @@ use std::{io, ops::Range};
 pub(super) type Span = Range<usize>;
 
 #[inline]
-fn inspect(a: &[u64], i: usize, w: &mut Work) -> u64 {
+pub(super) fn inspect(a: &[u64], i: usize, w: &mut Work) -> u64 {
     w.read_bytes += 8;
     a[i]
-}
-
-pub(super) enum Alphabet {
-    Interval { base: u64, len: usize },
-    List(Vec<u64>),
-}
-
-impl Alphabet {
-    pub fn sorted(ids: Vec<u64>) -> Self {
-        match ids.as_slice() {
-            [base, ..] if ids[ids.len() - 1] - base == ids.len() as u64 - 1 => Self::Interval {
-                base: *base,
-                len: ids.len(),
-            },
-            _ => Self::List(ids),
-        }
-    }
-
-    pub fn distinct(mut ids: Vec<u64>) -> Self {
-        ids.sort_unstable();
-        ids.dedup();
-        ids.shrink_to_fit();
-        Self::sorted(ids)
-    }
-
-    pub fn len(&self) -> usize {
-        match self {
-            Self::Interval { len, .. } => *len,
-            Self::List(v) => v.len(),
-        }
-    }
-
-    pub fn get(&self, i: usize, w: &mut Work) -> u64 {
-        match self {
-            Self::Interval { base, .. } => base + i as u64,
-            Self::List(v) => inspect(v, i, w),
-        }
-    }
-
-    pub fn lower(&self, id: u64, w: &mut Work) -> usize {
-        match self {
-            Self::Interval { base, len } => id.saturating_sub(*base).min(*len as u64) as usize,
-            Self::List(v) => v.partition_point(|&x| {
-                w.read_bytes += 8;
-                x < id
-            }),
-        }
-    }
-
-    pub fn lookup(&self, id: u64, w: &mut Work) -> Option<usize> {
-        let i = self.lower(id, w);
-        (i < self.len() && self.get(i, w) == id).then_some(i)
-    }
-
-    pub fn encode(&self, out: &mut Encoder) -> io::Result<()> {
-        match self {
-            Self::Interval { base, len } => {
-                out.header(&[1, *len as u64])?;
-                out.directory(&[*base])
-            }
-            Self::List(v) => {
-                out.header(&[0, v.len() as u64])?;
-                out.directory(v)
-            }
-        }
-    }
-
-    pub fn decode(reader: &mut Decoder, limit: usize) -> io::Result<Self> {
-        let mode = reader.word()?;
-        let len = reader.number()?;
-        if len > limit || (len == 0) != (limit == 0) {
-            return Err(malformed());
-        }
-        match mode {
-            0 => {
-                let ids = reader.words(len)?;
-                if ids.windows(2).any(|w| w[0] >= w[1]) {
-                    return Err(malformed());
-                }
-                Ok(Self::List(ids))
-            }
-            1 if len != 0 => {
-                let base = reader.word()?;
-                base.checked_add(len as u64 - 1).ok_or_else(malformed)?;
-                Ok(Self::Interval { base, len })
-            }
-            _ => Err(malformed()),
-        }
-    }
 }
 
 const WORDS: usize = 8;
@@ -143,6 +54,15 @@ impl Bits {
         self.n
     }
 
+    pub(super) fn ones(&self) -> usize {
+        self.ones
+    }
+
+    pub(super) fn directory(&self, out: &mut Encoder) -> io::Result<()> {
+        out.directory(&self.words)?;
+        out.directory(&self.samples)
+    }
+
     pub fn valid_starts(&self, expected: usize) -> bool {
         self.ones == expected && (self.n == 0 || self.words[0] & 1 == 1)
     }
@@ -157,7 +77,7 @@ impl Bits {
     }
 
     #[inline]
-    fn rank(&self, i: usize, w: &mut Work) -> usize {
+    pub(super) fn rank(&self, i: usize, w: &mut Work) -> usize {
         if i == self.n {
             return self.ones;
         }
@@ -198,7 +118,7 @@ impl Bits {
         [r.start - l..r.end - h, base + l..base + h]
     }
 
-    fn select(&self, one: bool, mut index: usize, w: &mut Work) -> usize {
+    pub(super) fn select(&self, one: bool, mut index: usize, w: &mut Work) -> usize {
         let prefix = |i: usize, w: &mut Work| {
             let c = inspect(&self.samples, i, w) as usize;
             if one {

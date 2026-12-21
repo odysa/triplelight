@@ -1,6 +1,7 @@
 //! Single-copy relation with an order-preserving contraction of SP groups.
 //! An LSD matrix induces the physical order of the object matrix. No edge
 //! permutation, reverse adjacency payload, or expanded SP row is retained.
+mod alphabet;
 mod bits;
 mod image;
 mod reverse;
@@ -9,7 +10,8 @@ mod scan;
 mod tests;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
-use bits::{Alphabet, Bits, Matrix};
+use alphabet::Alphabet;
+use bits::{Bits, Matrix};
 use scan::Tail;
 use std::io;
 
@@ -84,7 +86,7 @@ impl Relation {
         let edges = Bits::starts(n, positions.into_iter());
         let objects = Matrix::new(stream, domain[2].len(), false);
         Self {
-            domain,
+            domain: domain.map(Alphabet::compact),
             subjects,
             predicates,
             edges,
