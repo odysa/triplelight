@@ -253,8 +253,12 @@ and no result body. All comparisons hold guarded selection enabled.
 | paths/213 | 1 | memory limit | memory limit |
 | paths/510 | 1,024 | 56,320,464 | 56,320,464 |
 
-The only extra arm, point evaluation on 464, completed at 2,750,800
-bytes on its first attempt and timed out on the other.
+The two primary settings each have 18 trials, two per table row.
+Unset completed eight and both completed fourteen. The six extra
+completions are three repeated cells on just two queries. At the
+standard cap and full budget only 464 gained coverage. The only
+extra arm, point evaluation on 464, completed at 2,750,800 bytes on
+its first attempt and timed out on the other.
 
 ### Storage and multiplicity in c2rpqs/464
 
@@ -297,8 +301,9 @@ reserved 176,159,704 bytes. The latter equals a 2,097,152-row
 two-column buffer, 65,536 bytes each of sorted support and memo, and
 three times 1,187,285 rows of 40 bytes. A single enlargement of the
 answer vector holds both the old and twice-sized new capacities.
-Thus a small nonunit fraction can cause a large peak. Reserving for
-the exact final multiplicity is a separate optimization.
+Thus a small nonunit fraction can cause a large peak. The separate
+[bounded replay panel](bounded_replay.md) tests whether the exact
+final multiplicity avoids that allocation.
 
 ### Repeated keys and controls
 
