@@ -190,3 +190,36 @@ python3 -B "$B/factor_shift_synthetic.py" bench/results/optional-defer/report.js
 cmp bench/results/optional-shift/synthetic.json "$OUT/synthetic.json"
 python3 -B -m unittest discover -s "$B" -p test_factor_shift_synthetic.py
 ```
+
+## Masked replay on the frozen 752 assignments
+
+A first pass restricted to the seven registered controls per
+query produced [329 input records](../../results/optional-shift/commitment.json).
+The [scoring pass](../../results/optional-shift/reconstruction.json)
+checked the forecast digest before reading the nine targets per
+query. The complete capture had already been scored for independent
+cardinality, so the mask applies to the predictor's inputs.
+This is a reconstruction check on the same graph. It offers
+no independent cross-graph prediction test.
+
+| Target cells | Assigned | Exact on both counters | Missing input |
+|---|---:|---:|---:|
+| Eager with three source settings used earlier | 141 | 132 | 9 |
+| Direct and delayed with those settings | 282 | 264 | 18 |
+| Total | 423 | 396 | 27 |
+
+For each of nine targets, the 44 fully observed queries had
+exact seek counts, exact prefix counts, the same active
+producer and the same integer answer. The 396 comparisons sum
+to 39,920,400 seeks and 76,220,766 prefix counts. No seek error
+cancelled a count error. All 27 missing predictions are for the
+three queries with incomplete controls in the native-length
+tier. Those gaps include targets where a worker did return an
+answer. The forecast refused to infer a missing corner from a
+different source. The [matched replay](factor_defer_verified.md)
+keeps the 25 actual timeouts in its own denominator.
+
+The 423 masked cells and the 423 earlier worker assignments
+share 141 settings. They answer separate questions. These
+results only test scalar counters. No inference about runtime,
+memory or bytes decoded follows from this table.

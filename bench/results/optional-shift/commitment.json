@@ -1,0 +1,27 @@
+{
+  "basis_receipts": "8c211d7e119b02d1a2675b96aebf0d35e9264e41b9b5aa9f761013f2a342ccfe",
+  "controls": [
+    "direct/scalar",
+    "joined/scalar",
+    "joined/cursor",
+    "joined/packed",
+    "joined/auto",
+    "follow/scalar",
+    "defer/scalar"
+  ],
+  "forecast": "5c672c263e8b82d9ac36b0e96b178dda890169595f9dba04ec55ac67119061d8",
+  "held_out": [
+    "direct/cursor",
+    "direct/packed",
+    "direct/auto",
+    "follow/cursor",
+    "follow/packed",
+    "follow/auto",
+    "defer/cursor",
+    "defer/packed",
+    "defer/auto"
+  ],
+  "observed": 329,
+  "predictions": 423,
+  "schedule": "341851ff1ce69c24a40cbc41286c27f29ac173e662f3c0b30e7277140dabb51e"
+}
