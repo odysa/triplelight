@@ -30,7 +30,7 @@ impl Strip {
         for &row in rows {
             entry.extend(row)
         }
-        if strategy == Strategy::Occurrences {
+        if strategy.turn_price().is_some() {
             if let Some(plan) = Projection::prepare(rows) {
                 return Self {
                     entry,
@@ -65,7 +65,13 @@ impl Strip {
         strategy: Strategy,
     ) -> io::Result<()> {
         let leaf = match self.source {
-            Source::Ranked(plan) => plan.finish(axis.map(|x| x / 2)),
+            Source::Ranked(plan) => {
+                let side = axis.map(|x| x / 2);
+                match strategy {
+                    Strategy::Turned(price) => plan.priced(side, price),
+                    _ => plan.finish(side),
+                }
+            }
             Source::Local { mut rows, labels } => {
                 if let Some(axis) = axis {
                     let ids = &labels[axis / 2];

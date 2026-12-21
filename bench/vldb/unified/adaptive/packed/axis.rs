@@ -2,6 +2,8 @@
 //! Slot permutations are local and disappear with the leaf.
 use super::{guard, lower, Field, Input, Packed, Sink, Work};
 use std::io;
+mod cycle;
+pub(in crate::adaptive) use cycle::SlotRanks;
 
 #[derive(Default, Debug, Clone, Copy)]
 pub(crate) struct Synthesis {
@@ -11,10 +13,21 @@ pub(crate) struct Synthesis {
     pub(crate) planes: u64,
     pub(crate) reads: u64,
     pub(crate) peak: u64,
+    pub(crate) reorder_reads: u64,
+    pub(crate) reorder_slots: u64,
 }
 
 impl Synthesis {
-    pub(in crate::adaptive) fn fragment(&mut self, n: usize, d: usize, carrier_reads: u64) {
+    fn restore_order(&mut self, n: usize, marked: bool, moved: usize) {
+        // One read of each rank, one mark per slot if present and one
+        // read of each moved rank. Write counts are reported separately.
+        let reads = (n + n * usize::from(marked) + moved) as u64;
+        self.reads += reads;
+        self.reorder_reads += reads;
+        self.reorder_slots += moved as u64;
+    }
+
+    fn fragment(&mut self, n: usize, d: usize, carrier_reads: u64) {
         let lane = n.div_ceil(8);
         let width = (usize::BITS - (d - 1).leading_zeros()) as usize;
         self.parts += 1;
@@ -31,31 +44,69 @@ impl Synthesis {
         self.representatives += leaf.representatives;
         self.planes += leaf.planes;
         self.reads += leaf.reads;
+        self.reorder_reads += leaf.reorder_reads;
+        self.reorder_slots += leaf.reorder_slots;
         self.peak = self
             .peak
             .max(leaf.representatives + leaf.planes + leaf.peak);
         work.sorted += leaf.rows;
-        work.buffered += 3 * leaf.rows + leaf.representatives;
+        work.buffered += 3 * leaf.rows + leaf.representatives + leaf.reorder_slots;
         work.read_bytes += leaf.reads;
     }
 }
 
 struct Representatives {
     slots: Box<[u8]>,
-    reads: u64,
+    reads: u16,
+    cyclic: bool,
 }
 
 impl Representatives {
-    fn new(slots: Box<[u8]>, width: usize) -> Self {
+    fn new(slots: Box<[u8]>, width: usize, cyclic: bool) -> Self {
+        // Each of at most 256 representatives costs at most 18 bytes.
         let reads = slots
             .iter()
             .map(|&slot| {
                 let shift = usize::from(slot) * width % 64;
                 // One representative byte, one width byte, one or two packed words.
-                10 + 8 * u64::from(shift + width > 64)
+                10 + 8 * u16::from(shift + width > 64)
             })
             .sum();
-        Self { slots, reads }
+        Self {
+            slots,
+            reads,
+            cyclic,
+        }
+    }
+}
+
+/// Physical tags share the width byte. Keep the reserved range and
+/// the exceptional 64-bit cyclic tag local to this representation.
+#[derive(Clone, Copy)]
+enum Form {
+    Labels,
+    Events { cyclic: bool },
+}
+
+impl Form {
+    fn tag(self, width: usize) -> u8 {
+        match self {
+            Self::Labels => width as u8,
+            Self::Events { cyclic: false } => 128 + width as u8,
+            Self::Events { cyclic: true } if width == 64 => 128,
+            Self::Events { cyclic: true } => 192 + width as u8,
+        }
+    }
+
+    fn parse(tag: u8) -> io::Result<(Self, usize)> {
+        guard(!(65..128).contains(&tag))?;
+        let (form, width) = match tag {
+            0..=64 => (Self::Labels, tag),
+            128 => (Self::Events { cyclic: true }, 64),
+            129..=192 => (Self::Events { cyclic: false }, tag - 128),
+            _ => (Self::Events { cyclic: true }, tag - 192),
+        };
+        Ok((form, usize::from(width)))
     }
 }
 
@@ -75,7 +126,29 @@ pub(super) enum Column {
     Events(Occurrences),
 }
 
+impl Column {
+    /// Decode the physical type before deciding whether to consume
+    /// an event stream directly or reconstruct a logical rank axis.
+    pub(super) fn read(src: &mut Input, n: usize) -> io::Result<Self> {
+        let first = src.u64()?;
+        let count = src.u32()?;
+        let (form, width) = Form::parse(src.u8()?)?;
+        guard((1..=n).contains(&count))?;
+        if let Form::Events { cyclic } = form {
+            guard(count == n && n <= 256)?;
+            return Ok(Self::Events(Occurrences {
+                cyclic,
+                first,
+                gaps: Packed::body(src, n, width)?,
+            }));
+        }
+        let gaps = Packed::body(src, count, width)?;
+        Axis::dictionary(first, gaps).map(Column::Labels)
+    }
+}
+
 pub(super) struct Occurrences {
+    cyclic: bool,
     first: u64,
     gaps: Packed,
 }
@@ -89,8 +162,10 @@ pub(super) struct Slot {
 }
 
 impl Occurrences {
-    pub(super) fn minimum(&self) -> u64 {
-        self.first
+    /// Unverified origin and physical ordering for a prospective
+    /// ordered scan. Only validation can admit the resulting cursor.
+    pub(super) fn scan_header(&self) -> (u64, bool) {
+        (self.first, self.cyclic)
     }
 
     /// The direct count and ordered-reader operators share one
@@ -104,12 +179,10 @@ impl Occurrences {
     ) -> io::Result<(u64, usize)> {
         guard(ends.len() == self.gaps.len)?;
         let mut owner = 0;
-        let mut first = true;
-        let mut previous = 0;
+        let mut order = cycle::Sequence::default();
         let (mut lo, mut hi) = (u64::MAX, 0);
         for (index, (value, end)) in self.sweep(w).zip(ends).enumerate() {
-            guard(first || previous < value)?;
-            let fresh = index == 0 || value < previous;
+            let (fresh, _) = order.push(index, value, end)?;
             accept(Slot {
                 index,
                 value,
@@ -118,15 +191,13 @@ impl Occurrences {
                 end,
             })?;
             owner += usize::from(end);
-            first = end;
-            previous = value;
             lo = lo.min(value);
             hi = hi.max(value);
         }
-        guard(first)?;
+        order.finish(self.cyclic)?;
         Ok((self.base(lo, hi)?, owner))
     }
-    pub(super) fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
+    fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
         w.read_bytes += 8;
         self.gaps.sweep(w)
     }
@@ -136,7 +207,7 @@ impl Occurrences {
     }
 
     /// Check after a complete pass and before translating any offset.
-    pub(super) fn base(&self, min: u64, max: u64) -> io::Result<u64> {
+    fn base(&self, min: u64, max: u64) -> io::Result<u64> {
         let tail = self.gaps.len * self.gaps.width % 64;
         guard(
             min == 0
@@ -158,7 +229,7 @@ impl Header<'_> {
             .0
             .representatives
             .as_ref()
-            .map_or(8 * self.0.gaps.words.len() as u64, |r| r.reads)
+            .map_or(8 * self.0.gaps.words.len() as u64, |r| u64::from(r.reads))
     }
 
     /// Lower bound on the work of rank(). Its 13-byte header
@@ -206,7 +277,7 @@ impl Axis {
         })
     }
 
-    pub(super) fn occurrences(labels: &[u64], ranks: &[u8]) -> Self {
+    pub(super) fn occurrences(labels: &[u64], ranks: &[u8], cyclic: bool) -> Self {
         let first = labels[0];
         let mut slots = vec![0u8; labels.len()];
         for (i, &r) in ranks.iter().enumerate().rev() {
@@ -217,7 +288,11 @@ impl Axis {
             .map(|&r| labels[usize::from(r)] - first)
             .collect();
         let gaps = Packed::new(&values);
-        let representatives = Some(Representatives::new(slots.into_boxed_slice(), gaps.width));
+        let representatives = Some(Representatives::new(
+            slots.into_boxed_slice(),
+            gaps.width,
+            cyclic,
+        ));
         Self {
             first,
             gaps,
@@ -278,13 +353,21 @@ impl Axis {
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
         sink.put(&self.first.to_le_bytes(), Field::Data)?;
+        let form = self
+            .representatives
+            .as_ref()
+            .map_or(Form::Labels, |r| Form::Events { cyclic: r.cyclic });
         self.gaps
-            .save_ordered(sink, Field::Data, self.representatives.is_some())
+            .save_tagged(sink, Field::Data, form.tag(self.gaps.width))
     }
 
     /// Sort only slot IDs. Compact one representative of every distinct
     /// offset into the front of the same order buffer and scatter ranks.
-    fn generate(values: Occurrences, usage: &mut Synthesis) -> io::Result<(Self, Option<Vec<u8>>)> {
+    fn generate(
+        values: Occurrences,
+        owner: usize,
+        usage: &mut Synthesis,
+    ) -> io::Result<(Self, SlotRanks)> {
         let gaps = &values.gaps;
         let n = gaps.len;
         let mut work = Work::default();
@@ -305,9 +388,17 @@ impl Axis {
             ranks[usize::from(slot)] = (nlabels - 1) as u8;
         }
         values.base(0, prev.unwrap())?;
-        let Occurrences { first, gaps } = values;
+        let Occurrences {
+            first,
+            gaps,
+            cyclic,
+        } = values;
         order.truncate(nlabels);
-        let representatives = Some(Representatives::new(order.into_boxed_slice(), gaps.width));
+        let representatives = Some(Representatives::new(
+            order.into_boxed_slice(),
+            gaps.width,
+            cyclic,
+        ));
         usage.fragment(n, nlabels, work.read_bytes);
         Ok((
             Self {
@@ -315,35 +406,28 @@ impl Axis {
                 gaps,
                 representatives,
             },
-            Some(ranks),
+            SlotRanks::new(owner, ranks, cyclic),
         ))
     }
 
     pub(super) fn open(
         src: &mut Input,
         n: usize,
+        owner: usize,
         usage: &mut Synthesis,
-    ) -> io::Result<(Self, Option<Vec<u8>>)> {
-        match Self::read(src, n)? {
+    ) -> io::Result<(Self, Option<SlotRanks>)> {
+        match Column::read(src, n)? {
             Column::Labels(axis) => Ok((axis, None)),
-            Column::Events(values) => Self::generate(values, usage),
+            Column::Events(values) => {
+                let (axis, ranks) = Self::generate(values, owner, usage)?;
+                Ok((axis, Some(ranks)))
+            }
         }
     }
 
-    pub(super) fn read(src: &mut Input, n: usize) -> io::Result<Column> {
-        let first = src.u64()?;
-        let count = src.u32()?;
-        let tag = src.u8()?;
-        guard((1..=n).contains(&count))?;
-        if tag & 128 != 0 {
-            let width = usize::from(tag & 127);
-            guard(count == n && n <= 256 && width > 0)?;
-            return Ok(Column::Events(Occurrences {
-                first,
-                gaps: Packed::body(src, n, width)?,
-            }));
-        }
-        let gaps = Packed::body(src, count, usize::from(tag))?;
+    /// Ordinary label deltas describe an increasing alphabet. An
+    /// event column instead has to prove its ordering per owner.
+    fn dictionary(first: u64, gaps: Packed) -> io::Result<Self> {
         guard(gaps.get(0, &mut Work::default()) == 0)?;
         if gaps.width > 0 {
             let mut prior = 0;
@@ -360,11 +444,11 @@ impl Axis {
                 .and_then(|n| n.checked_add(gaps.get(last, &mut Work::default())))
                 .is_some(),
         )?;
-        Ok(Column::Labels(Self {
+        Ok(Self {
             first,
             gaps,
             representatives: None,
-        }))
+        })
     }
 }
 
@@ -379,19 +463,18 @@ impl std::ops::Index<usize> for Endpoints {
     }
 }
 
-/// Side of the ID column and one derived local rank per event.
-pub(in crate::adaptive) type SlotRanks = (usize, Vec<u8>);
-
 impl Endpoints {
     pub(super) fn ranked(axes: [Axis; 2]) -> Self {
         Self(axes)
     }
     pub(in crate::adaptive) fn new(
         labels: &[Vec<u64>; 2],
-        carrier: Option<(usize, &[u8])>,
+        carrier: Option<(usize, &[u8], bool)>,
     ) -> Self {
         Self([0, 1].map(|i| match carrier {
-            Some((minor, ranks)) if minor == i => Axis::occurrences(&labels[i], ranks),
+            Some((minor, ranks, cyclic)) if minor == i => {
+                Axis::occurrences(&labels[i], ranks, cyclic)
+            }
             _ => Axis::new(&labels[i]),
         }))
     }
@@ -409,10 +492,9 @@ impl Endpoints {
         n: usize,
         usage: &mut Synthesis,
     ) -> io::Result<(Self, Option<SlotRanks>)> {
-        let (a, left) = Axis::open(src, n, usage)?;
-        let (b, right) = Axis::open(src, n, usage)?;
+        let (a, left) = Axis::open(src, n, 1, usage)?;
+        let (b, right) = Axis::open(src, n, 0, usage)?;
         guard(left.is_none() || right.is_none())?;
-        let recovered = left.map(|r| (0, r)).or_else(|| right.map(|r| (1, r)));
-        Ok((Self([a, b]), recovered))
+        Ok((Self([a, b]), left.or(right)))
     }
 }

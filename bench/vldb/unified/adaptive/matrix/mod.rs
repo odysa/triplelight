@@ -10,7 +10,7 @@ mod tiles;
 use super::{
     bands::{BandStripe, Bands, LocalSink},
     image::{guard, Input, Sink},
-    packed::{Endpoints, SlotRanks},
+    packed::{Endpoints, SlotRanks, Synthesis},
     Policy, Strategy,
 };
 use crate::contract::Work;
@@ -241,12 +241,16 @@ pub(super) enum Matrix {
 }
 
 impl Matrix {
-    pub(super) fn owned(labels: &[Vec<u64>; 2], pairs: &[[u32; 2]]) -> Option<(Endpoints, Self)> {
+    pub(super) fn owned(
+        labels: &[Vec<u64>; 2],
+        pairs: &[[u32; 2]],
+        price: u16,
+    ) -> Option<(Endpoints, Self)> {
         if pairs.len() > position::LIMIT {
             return None;
         }
         let (axes, grid) =
-            Assignment::fit(labels.each_ref().map(Vec::len), pairs).encode(labels, pairs);
+            Assignment::fit(labels.each_ref().map(Vec::len), pairs).encode(labels, pairs, price);
         Some((axes, Self::Positions(grid)))
     }
 
@@ -256,14 +260,14 @@ impl Matrix {
         policy: Policy,
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
-        if [
-            Strategy::Occurrences,
-            Strategy::Positions,
-            Strategy::Products,
-            Strategy::Aligned,
-            Strategy::Repaired,
-        ]
-        .contains(&policy.strategy)
+        if policy.strategy.turn_price().is_some()
+            || [
+                Strategy::Positions,
+                Strategy::Products,
+                Strategy::Aligned,
+                Strategy::Repaired,
+            ]
+            .contains(&policy.strategy)
         {
             if pairs.len() <= position::LIMIT {
                 return Self::Positions(position::Positions::build(&pairs, dims, policy.strategy));
@@ -326,28 +330,21 @@ impl Matrix {
         w: &mut Work,
     ) -> io::Result<impl ExactSizeIterator<Item = bool> + 'a> {
         let tag = src.u8()?;
-        let bits = position::Positions::boundaries(src, n, tag, major, labels)?;
+        let (bits, ends) = position::Positions::boundaries(src, n, tag, major, labels)?;
         w.read_bytes += 1 + bits.len() as u64;
-        Ok((0..n).map(move |i| {
-            if bits.is_empty() {
-                (i + 1).is_multiple_of(n / labels)
-            } else {
-                bits[i / 8] & (1 << (i % 8)) != 0
-            }
-        }))
+        Ok(ends)
     }
 
     pub(super) fn open(
         src: &mut Input,
         dims: [usize; 2],
         count: usize,
-        recovered: Option<SlotRanks>,
+        recovered: Option<(SlotRanks, &mut Synthesis)>,
     ) -> io::Result<Self> {
         let kind = src.u8()?;
-        if let Some((minor, ranks)) = recovered {
-            guard(ranks.len() == count)?;
+        if let Some((ranks, usage)) = recovered {
             Ok(Self::Positions(position::Positions::recover(
-                src, dims, kind, minor, &ranks,
+                src, dims, count, kind, ranks, usage,
             )?))
         } else if kind >= 8 {
             Ok(Self::Positions(position::Positions::open(

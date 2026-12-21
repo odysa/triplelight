@@ -1,6 +1,6 @@
-//! Degree projection from transmitted values. At a peer boundary the
-//! next value may fall. Inside a peer it must strictly increase. Split
-//! only at the falls and merge those stretches for the opposite side.
+//! Degree projection from transmitted values. A fall can occur at an
+//! owner boundary or at the sole cut of a cyclic owner list. Split at
+//! every fall and merge those stretches for the opposite side.
 #[cfg(test)]
 mod tests;
 

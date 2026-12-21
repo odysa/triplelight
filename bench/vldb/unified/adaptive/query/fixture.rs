@@ -8,6 +8,16 @@ use crate::adaptive::{
 type Spec<'a> = (u64, &'a [[u64; 2]], Option<(usize, bool)>);
 
 pub(super) fn leaf(parts: &[Spec]) -> Vec<u8> {
+    assemble(parts, None)
+}
+
+/// Use rows in their supplied physical within-owner order. This also
+/// allows checksummed, intentionally ill-formed cyclic fixtures.
+pub(super) fn prescribed(rows: &[[u64; 2]], major: usize, marked: bool, cyclic: bool) -> Vec<u8> {
+    assemble(&[(17, rows, Some((major, marked)))], Some(cyclic))
+}
+
+fn assemble(parts: &[Spec], cyclic: Option<bool>) -> Vec<u8> {
     let n = parts.iter().map(|part| part.1.len() as u64).sum::<u64>();
     let mut body = Vec::new();
     let mut sink = Sink::new(Some(&mut body)).unwrap();
@@ -15,7 +25,7 @@ pub(super) fn leaf(parts: &[Spec]) -> Vec<u8> {
     sink.put(&n.to_le_bytes(), Field::Frame).unwrap();
     for &(p, rows, direction) in parts {
         if let Some((major, marked)) = direction {
-            direct(&mut sink, p, rows, major, marked);
+            direct(&mut sink, p, rows, major, marked, cyclic);
         } else {
             Part::build(p, rows.to_vec(), Policy::default(), &|_, _, _| 1)
                 .save(&mut sink)
@@ -26,10 +36,21 @@ pub(super) fn leaf(parts: &[Spec]) -> Vec<u8> {
     body
 }
 
-fn direct(sink: &mut Sink, p: u64, rows: &[[u64; 2]], major: usize, marked: bool) {
+fn direct(
+    sink: &mut Sink,
+    p: u64,
+    rows: &[[u64; 2]],
+    major: usize,
+    marked: bool,
+    cyclic: Option<bool>,
+) {
     let minor = 1 - major;
     let mut edges = rows.to_vec();
-    edges.sort_unstable_by_key(|e| (e[major], e[minor]));
+    if cyclic.is_some() {
+        edges.sort_by_key(|e| e[major]);
+    } else {
+        edges.sort_unstable_by_key(|e| (e[major], e[minor]));
+    }
     let labels = [0, 1].map(|j| {
         let mut set: Vec<_> = rows.iter().map(|e| e[j]).collect();
         set.sort_unstable();
@@ -41,7 +62,7 @@ fn direct(sink: &mut Sink, p: u64, rows: &[[u64; 2]], major: usize, marked: bool
         .iter()
         .map(|e| labels[minor].binary_search(&e[minor]).unwrap() as u8)
         .collect();
-    let axes = Endpoints::new(&labels, Some((minor, &ranks)));
+    let axes = Endpoints::new(&labels, Some((minor, &ranks, cyclic.unwrap_or(false))));
     sink.put(&p.to_le_bytes(), Field::Data).unwrap();
     sink.u32(n).unwrap();
     axes.save(sink).unwrap();

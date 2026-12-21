@@ -10,6 +10,7 @@ mod repair;
 mod shape;
 #[cfg(test)]
 mod tests;
+mod turn;
 
 use crate::adaptive::image::{guard, Field, Input, Sink};
 use crate::adaptive::Strategy;

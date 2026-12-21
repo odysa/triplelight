@@ -39,9 +39,19 @@ pub enum Strategy {
     Aligned,
     Repaired,
     Occurrences,
+    /// Price of one reverse run in native-interval units.
+    Turned(u16),
 }
 
 impl Strategy {
+    pub(crate) fn turn_price(self) -> Option<u16> {
+        match self {
+            Self::Occurrences => Some(0),
+            Self::Turned(price) => Some(price),
+            _ => None,
+        }
+    }
+
     fn addressed(self) -> bool {
         [Self::Anchors, Self::Pruned].contains(&self)
     }
@@ -113,8 +123,8 @@ impl Part {
         );
         let (labels, pairs) = streamed::coordinates(edges.iter().copied());
         drop(edges);
-        if policy.strategy == Strategy::Occurrences {
-            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs) {
+        if let Some(price) = policy.strategy.turn_price() {
+            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs, price) {
                 return Self {
                     predicate,
                     count,
@@ -149,7 +159,7 @@ impl Part {
         let count = src.u32()?;
         let (axes, recovered) = Endpoints::open(src, count, usage)?;
         let dims = axes.both().each_ref().map(Axis::len);
-        let grid = Matrix::open(src, dims, count, recovered)?;
+        let grid = Matrix::open(src, dims, count, recovered.map(|r| (r, usage)))?;
         Ok(Self {
             predicate,
             count,

@@ -1,7 +1,7 @@
 //! Clip lexical suffixes and endpoint intervals on the packed values.
 //! Both coordinates are nondecreasing until the occurrence value falls.
 use super::{
-    merge::{Merge, Planner, RunOrder},
+    merge::{Merge, Native, Planner, RunOrder},
     Bound, Columns,
 };
 use crate::{
@@ -67,8 +67,7 @@ struct Clipped {
 impl Clipped {
     /// Map only the bounds. Neither a global ID per slot nor a rank
     /// for every repeated target is needed to compare a candidate.
-    fn new(query: Window, source: &Bound, w: &mut Work) -> Self {
-        let minimum = source.values.minimum();
+    fn new(query: Window, source: &Bound, minimum: u64, w: &mut Work) -> Self {
         let mut map = |j: usize, x: u64| {
             if j == source.major {
                 if x == 0 {
@@ -216,10 +215,22 @@ impl Cursor {
         t: &mut Traversal,
     ) -> io::Result<Option<Cursor>> {
         let n = ends.len();
-        let filter = request.map(|q| Clipped::new(q, &source, w));
+        let (minimum, cyclic) = source.values.scan_header();
+        let filter = request.map(|q| Clipped::new(q, &source, minimum, w));
         let reverse = filter.as_ref().is_some_and(|f| f.leading != source.major);
         let mut merge = Merge::default();
-        let mut planner = Planner::new(if reverse { t.order } else { RunOrder::Stored }, n);
+        // An intentionally rotated list is already in its physical
+        // reverse-merge order. Only sorted lists support virtual cuts.
+        let list_order = cyclic || t.order == RunOrder::Physical;
+        let mut native = (!reverse && list_order).then(Native::default);
+        let mut planner = Planner::new(
+            if reverse && !list_order {
+                t.order
+            } else {
+                RunOrder::Stored
+            },
+            n,
+        );
         let arranged = planner.is_some();
         let mut mask = Vec::new();
         let mut packed = Work::default();
@@ -247,14 +258,20 @@ impl Cursor {
                         mask[i / 4] |= 1 << (2 * (i % 4));
                     }
                 }
-            } else if keep {
-                if mask.is_empty() {
-                    mask = vec![0u8; n.div_ceil(8)];
+            } else {
+                if let Some(native) = native.as_mut() {
+                    native.accept(&slot, keep, &mut merge)?;
+                } else if keep {
+                    merge.accept(slot.index, slot.owner, slot.value, active)?;
+                    active = true;
                 }
-                merge.accept(slot.index, slot.owner, slot.value, active)?;
-                active = true;
-                if slot.end {
-                    mask[slot.index / 8] |= 1 << (slot.index % 8);
+                if keep {
+                    if mask.is_empty() {
+                        mask = vec![0u8; n.div_ceil(8)];
+                    }
+                    if slot.end {
+                        mask[slot.index / 8] |= 1 << (slot.index % 8);
+                    }
                 }
             }
             Ok(())

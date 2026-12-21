@@ -55,6 +55,7 @@ fn check(bytes: &[u8], rows: &mut [Triple], work: &mut Work) -> io::Result<()> {
                 RunOrder::Rotated,
                 RunOrder::Minimum,
                 RunOrder::Forward,
+                RunOrder::Physical,
             ] {
                 let mut gold = rows[skip..].iter();
                 let charge = if plan == RunOrder::Stored {
@@ -120,6 +121,40 @@ pub(super) fn verify(rows: &[Triple], limit: usize) -> io::Result<(usize, Work)>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn both_owner_directions_emit_exactly_the_admitted_physical_turns() {
+        for flipped in [false, true] {
+            let mut rows = Vec::new();
+            for i in 0..32 {
+                for (s, x) in [(0, 2), (1, 0), (1, 3), (2, 1)] {
+                    let mut row = [3 * i + s, 13, (4 * i + x) * 65537];
+                    if flipped {
+                        row.swap(0, 2);
+                    }
+                    rows.push(row);
+                }
+            }
+            rows.sort_unstable();
+            let mut reference = vec![];
+            Projection::prepare(&rows)
+                .unwrap()
+                .finish(None)
+                .write(&mut reference)
+                .unwrap();
+            for price in [0, 3, 4, 256] {
+                let mut image = vec![];
+                Projection::prepare(&rows)
+                    .unwrap()
+                    .priced(None, price)
+                    .write(&mut image)
+                    .unwrap();
+                assert_eq!(image.len(), reference.len());
+                assert_eq!(image == reference, price <= 3);
+                check(&image, &mut rows.clone(), &mut Work::default()).unwrap();
+            }
+        }
+    }
 
     #[test]
     fn repeated_labels_extreme_keys_and_fragment_boundaries() {

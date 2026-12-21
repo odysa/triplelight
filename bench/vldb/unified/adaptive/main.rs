@@ -13,6 +13,23 @@ fn main() {
     assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);
     let local = proposal.finish(Some(1));
     assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
+    // A pattern without a profitable repair must keep its exact image.
+    let [plain, priced] = [
+        adaptive::Strategy::Occurrences,
+        adaptive::Strategy::Turned(256),
+    ]
+    .map(|strategy| {
+        let policy = adaptive::Policy {
+            strategy,
+            ..Default::default()
+        };
+        let candidate = Relation::with_policy(&pure, policy, |_, _, _| 1);
+        assert_eq!(candidate.count(ORDERS[0], &[1], &mut Work::default()), 1);
+        let mut image = Vec::new();
+        candidate.write(&mut image).unwrap();
+        image
+    });
+    assert_eq!(plain, priced);
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();
@@ -22,6 +39,7 @@ fn main() {
         adaptive::RunOrder::Rotated,
         adaptive::RunOrder::Minimum,
         adaptive::RunOrder::Forward,
+        adaptive::RunOrder::Physical,
     ] {
         let mut suffix = Vec::new();
         adaptive::OrderedRequest::new(ORDERS[0], &[], 0, None, Some([0, 0, u64::MAX]))

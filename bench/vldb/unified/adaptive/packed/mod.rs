@@ -90,12 +90,12 @@ impl Packed {
     }
 
     pub(super) fn save(&self, sink: &mut Sink, role: Field) -> io::Result<()> {
-        self.save_ordered(sink, role, false)
+        self.save_tagged(sink, role, self.width as u8)
     }
 
-    fn save_ordered(&self, sink: &mut Sink, role: Field, events: bool) -> io::Result<()> {
+    fn save_tagged(&self, sink: &mut Sink, role: Field, tag: u8) -> io::Result<()> {
         sink.u32(self.len)?;
-        sink.put(&[self.width as u8 | (u8::from(events) << 7)], Field::Frame)?;
+        sink.put(&[tag], Field::Frame)?;
         for w in &self.words {
             sink.put(&w.to_le_bytes(), role)?;
         }

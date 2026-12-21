@@ -15,6 +15,10 @@ PATTERNS={
     "idle":((1,),(0,2),(3,)),
     # Neither of the two interior peers repairs the whole chain alone.
     "chain":((4,),(2,5),(0,3),(1,),(6,),(7,)),
+    # The cheapest single repair overlaps both members of the optimal pair.
+    "exchange":((6,),(3,10),(0,8),(1,9),(5,11),(2,7),(4,),(12,),(13,),(14,),(15,)),
+    # Only the first start can survive a chain of 63 interior lists.
+    "linked":((126,),*((126-2*i,129-2*i) for i in range(1,64)),(1,)),
 }
 
 

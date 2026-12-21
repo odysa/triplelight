@@ -10,6 +10,7 @@ mod forward;
 pub(crate) enum RunOrder {
     #[default]
     Stored,
+    Physical,
     Rotated,
     Minimum,
     Forward,
@@ -52,7 +53,7 @@ pub(in super::super) struct Planner {
 impl Planner {
     pub(in super::super) fn new(order: RunOrder, n: usize) -> Option<Self> {
         let mode = match order {
-            RunOrder::Stored => return None,
+            RunOrder::Stored | RunOrder::Physical => return None,
             RunOrder::Rotated => Mode::Rotated(Rotation::default()),
             RunOrder::Forward => Mode::Forward(forward::Forward::new(n)),
             RunOrder::Minimum => Mode::Minimum(Intervals::default()),
