@@ -4,9 +4,11 @@ from collections import Counter, defaultdict
 from .activation_dispatch import _Observed, _Pointers
 from .fold import Masks, PLANS
 from .probe_traces import _Replay
+from .slots import POLICIES, Remap
 
 
 MASKED = PLANS + ("switch",)
+PACKED = MASKED + POLICIES
 
 
 def _capacity(records, minimum=4):
@@ -20,7 +22,7 @@ def directory_bytes(n, labels, postings, layers):
 
 def _index(m, n, groups, policy):
     charge = 1024 + 16 * m + 8 * groups + 36 * n
-    if policy in MASKED:
+    if policy in PACKED:
         charge += 256
     if policy == "double":
         return charge + 36 * n
@@ -31,7 +33,8 @@ def _index(m, n, groups, policy):
 class _Roster:
     """Fully expanded membership sets. Scan contiguous jumps instead of querying trees."""
 
-    def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None):
+    def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None,
+                 slot_width=31, slot_deny=False):
         self.policy = policy
         self._columns = columns
         self._n = len(columns)
@@ -47,9 +50,13 @@ class _Roster:
         self._released = self._limited = False
         self._rank_stop = rank_stop
         self._exposures = 0
-        if policy in MASKED:
-            plan = "fold" if policy == "switch" else policy
-            self._mask = Masks(self._n, plan, stop_after=memo_stop)
+        if policy in PACKED:
+            if policy in POLICIES:
+                labels = (next(iter(row)) for row in arrivals.left.values() if row)
+                self._mask = Remap(self._n, policy, width=slot_width, deny=slot_deny, labels=labels)
+            else:
+                plan = "fold" if policy == "switch" else policy
+                self._mask = Masks(self._n, plan, stop_after=memo_stop)
             self._pos = {t: j for j, t in enumerate(columns)}
             self._reverse = arrivals.right
         self.fields = Counter(contact_group_skips=0, contact_direct_skips=0, contact_paid=0,
@@ -74,6 +81,11 @@ class _Roster:
         if self._mask:
             self._mask.change(self._pos[t], self._promoted[v])
 
+    def _encoded(self, rank):
+        if self.policy in POLICIES:
+            return self._mask.code(rank) is not None
+        return rank <= 31
+
     def _hit(self, t, v):
         if self._mask:
             self._mask.mark(self._pos[t], v)
@@ -87,10 +99,12 @@ class _Roster:
         if t not in self._owners:
             if v in self._promoted:
                 self._assign(t, v)
+                if self.policy in POLICIES:
+                    self._mask.flush(self._promoted[v])
             else:
                 self._postings += 1
         self._support[v].add(t)
-        if (self.policy in ("dense", "runs", "bits", *MASKED) and self._n > 1
+        if (self.policy in ("dense", "runs", "bits", *PACKED) and self._n > 1
                 and 2 * len(self._support[v]) >= self._n):
             self._dense.add(v)
 
@@ -127,14 +141,14 @@ class _Roster:
         self._after_rank = None
         present = {rank for v, rank in self._promoted.items() if v in self._row}
         rank = self._owners.get(t)
-        if self.policy not in ("bits", "runs", *MASKED):
+        if self.policy not in ("bits", "runs", *PACKED):
             end = 1
             while end in present:
                 end += 1
             present = set(range(1, end))
         if rank in present:
-            if self.policy in ("bits", *MASKED):
-                present = {k for k in present if k <= 31}
+            if self.policy in ("bits", *PACKED):
+                present = {k for k in present if self._encoded(k)}
             elif self.policy == "runs":
                 lo = hi = rank
                 while lo - 1 in present:
@@ -165,7 +179,7 @@ class _Roster:
         memo = self._mask and (self.policy != "switch" or self.fields["rank_alternations"] > 0)
         if memo and not self._released:
             if self._pending is None:
-                ranks = {r for v, r in self._promoted.items() if v in self._row and r <= 31}
+                ranks = {r for v, r in self._promoted.items() if v in self._row and self._encoded(r)}
                 self._pending = self._mask.successor(j, f, ranks)
                 for k in range(j, self._n):
                     column = self._columns[k]
@@ -245,6 +259,8 @@ class _Roster:
             for u in self._support[v]:
                 if u not in self._owners and u not in self.gone:
                     self._assign(u, v)
+            if self.policy in POLICIES:
+                self._mask.flush(self._promoted[v])
 
     def finish(self):
         for layer in self._pointers.values():
@@ -259,6 +275,9 @@ class _Roster:
                     self.fields["mask_" + name] = value
             if self._mask.stopped_at is not None:
                 self.fields["mask_limited_at"] = self._mask.stopped_at
+            if self.policy in POLICIES:
+                for name, value in self._mask.slots().items():
+                    self.fields[name] = value
         self.fields["contact_jump_bytes"] = sum(p.charge() for p in self._pointers.values())
         self.fields["contact_promotions"] = len(self._promoted)
         if self.policy != "double":
