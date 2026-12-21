@@ -2,7 +2,11 @@
 //! (`Options::memory_budget`). Hitting either ends the query with its own error kind, never a partial answer.
 use crate::QueryErrorKind;
 
+mod accounting;
+pub use accounting::MemoryReport;
 pub(crate) mod spill;
+#[cfg(test)]
+mod tests;
 
 /// Stops a running query from outside it (#110): `cancel()` from any thread, or a deadline. The executor checks it at
 /// every operator and every few thousand rows inside the long loops (BGP extends, grouping, sorting, path closures),
@@ -55,14 +59,22 @@ pub(crate) struct Interrupted(pub(crate) QueryErrorKind);
 /// every allocation: estimates are per row (`Ctx::row_bytes`), not exact heap sizes. A spilling operator (#111) can ask
 /// `available()` to size its runs and write them under `scratch_dir()`.
 #[derive(Debug)]
-pub struct MemoryBudget { limit: u64, used: std::sync::atomic::AtomicU64, scratch_dir: Option<std::path::PathBuf>, spill_rows: Option<usize> }
+pub struct MemoryBudget {
+    limit: u64,
+    used: std::sync::atomic::AtomicU64,
+    scratch_dir: Option<std::path::PathBuf>,
+    spill_rows: Option<usize>,
+    ledger: Option<std::sync::Arc<accounting::Ledger>>,
+}
 
 /// A charge of `requested` bytes did not fit: `available` were left.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
-    pub fn new(limit_bytes: u64) -> Self { MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None } }
+    pub fn new(limit_bytes: u64) -> Self {
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, ledger: None }
+    }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
     /// `with_scratch_dir`.
@@ -96,16 +108,40 @@ impl MemoryBudget {
         self.take(bytes)?;
         Ok(Reservation { budget: self, bytes })
     }
+    fn proposed(&self, used: u64, requested: u64) -> Result<u64, OverBudget> {
+        // Check the remaining space before adding. Saturating addition can
+        // silently grant more than a u64::MAX limit and wrap on release.
+        let available = self.limit - used;
+        if requested > available {
+            if let Some(log) = &self.ledger { log.refuse(requested) }
+            return Err(OverBudget { requested, available })
+        }
+        Ok(used + requested)
+    }
+
+    pub(crate) fn check_fit(&self, bytes: u64) -> Result<(), OverBudget> {
+        self.proposed(self.used(), bytes).map(|_| ())
+    }
+
     fn take(&self, bytes: u64) -> Result<(), OverBudget> {
         use std::sync::atomic::Ordering::Relaxed;
         let mut cur = self.used.load(Relaxed);
         loop {
-            let next = cur.saturating_add(bytes);
-            if next > self.limit { return Err(OverBudget { requested: bytes, available: self.limit.saturating_sub(cur) }) }
-            match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) { Ok(_) => return Ok(()), Err(c) => cur = c }
+            let next = self.proposed(cur, bytes)?;
+            match self.used.compare_exchange_weak(cur, next, Relaxed, Relaxed) {
+                Ok(_) => {
+                    if let Some(log) = &self.ledger { log.admit(bytes, next) }
+                    return Ok(())
+                }
+                Err(c) => cur = c,
+            }
         }
     }
-    fn give_back(&self, bytes: u64) { self.used.fetch_sub(bytes, std::sync::atomic::Ordering::Relaxed); }
+
+    fn give_back(&self, bytes: u64) {
+        self.used.fetch_sub(bytes, std::sync::atomic::Ordering::Relaxed);
+        if let Some(log) = &self.ledger { log.release(bytes) }
+    }
 }
 
 /// Bytes held against a `MemoryBudget`; released on drop (also when a stopped query unwinds).

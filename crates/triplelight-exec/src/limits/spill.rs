@@ -6,6 +6,7 @@
 //! `Partitions` removes when it drops, which also happens when a cancelled or over-budget query unwinds. A process that
 //! is killed cannot remove it, so each directory holds a `LOCK` file locked by its owner for as long as it exists, and
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
+use super::{MemoryBudget, accounting::Run};
 use crate::model::TermId;
 use std::fs::File;
 use std::hash::{BuildHasher, Hasher};
@@ -20,25 +21,47 @@ pub(crate) struct Spill {
     _lock: File,
     width: usize,
     rows: Vec<u64>,
+    run: Option<Run>,
+}
+
+/// Count actual file writes, including buffers flushed while unwinding.
+/// A short write is charged only for the prefix accepted by the file.
+struct Output<'a> {
+    file: File,
+    run: Option<&'a Run>,
+}
+
+impl Write for Output<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let n = self.file.write(buf)?;
+        if let Some(run) = self.run { run.wrote(n) }
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> io::Result<()> { self.file.flush() }
 }
 
 impl Spill {
     /// Writes `records`, each `(file, seq, row)` with `row` of `width` IDs, into `files` record files under a new
-    /// directory in `scratch`, through one `buffer`-byte writer per file (the caller charges `files * buffer`). Each
+    /// directory in the budget scratch space, through one `buffer`-byte writer per file (the caller charges `files * buffer`). Each
     /// file keeps its records in the order given. `check` runs every 4096 records (cancellation). The bytes written
     /// count as spilled (`phase::spilled`).
     pub(crate) fn write<'r>(
-        scratch: &Path,
+        budget: &MemoryBudget,
         width: usize,
         (files, buffer): (usize, usize),
         records: impl IntoIterator<Item = (usize, u64, &'r [TermId])>,
         mut check: impl FnMut(),
     ) -> io::Result<Spill> {
+        let scratch = budget.scratch_dir().expect("spill needs a scratch directory");
         let (dir, lock) = fresh_dir(scratch)?;
         // From here on the directory is owned, so an error or unwind below still removes it.
-        let mut out = Spill { dir, _lock: lock, width, rows: vec![0; files] };
+        let mut out = Spill { dir, _lock: lock, width, rows: vec![0; files], run: budget.track_spill() };
         let mut writers = Vec::with_capacity(files);
-        for f in 0..files { writers.push(BufWriter::with_capacity(buffer, File::create(out.path(f))?)); }
+        for f in 0..files {
+            let sink = Output { file: File::create(out.path(f))?, run: out.run.as_ref() };
+            writers.push(BufWriter::with_capacity(buffer, sink));
+        }
         let (mut record, mut bytes) = (Vec::with_capacity(8 * (width + 1)), 0u64);
         for (n, (f, seq, row)) in records.into_iter().enumerate() {
             if n % 4096 == 0 { check() }
@@ -51,6 +74,8 @@ impl Spill {
         }
         // Scratch runs need no durability: flush (keeping its error), no fsync.
         for w in writers { w.into_inner().map_err(|e| e.into_error())?; }
+        check();
+        if let Some(run) = &mut out.run { run.finish() }
         crate::phase::spilled(bytes);
         Ok(out)
     }
@@ -72,7 +97,10 @@ impl Spill {
 }
 
 impl Drop for Spill {
-    fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); }
+    fn drop(&mut self) {
+        let removed = std::fs::remove_dir_all(&self.dir);
+        if let Some(run) = &self.run { run.removed(removed.is_ok()) }
+    }
 }
 
 /// The partition of `row` among `parts`, by a hash of its IDs at `key_cols` under `hasher`: inputs routed with the same
@@ -171,7 +199,7 @@ mod tests {
         let rows: Vec<Vec<TermId>> = (0..10_000u64).map(|i| vec![TermId(i % 37 + 1), TermId(i + 1)]).collect();
         let hasher = std::hash::RandomState::new();
         let records = rows.iter().enumerate().map(|(s, r)| (partition(&hasher, &[0], r, 8), s as u64, r.as_slice()));
-        let parts = Spill::write(&scratch, 2, (8, 1 << 16), records, || {}).unwrap();
+        let parts = Spill::write(&MemoryBudget::new(u64::MAX).with_scratch_dir(&scratch), 2, (8, 1 << 16), records, || {}).unwrap();
         let dir = parts.dir.clone();
         assert!(dir.is_dir());
         let mut seen = vec![false; rows.len()];
@@ -201,7 +229,7 @@ mod tests {
         let rows: Vec<Vec<TermId>> = (0..20_000u64).map(|i| vec![TermId(i + 1)]).collect();
         let mut calls = 0;
         let stopped = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            Spill::write(&scratch, 1, (4, 1 << 12), rows.iter().enumerate().map(|(s, r)| (s % 4, s as u64, r.as_slice())), || { calls += 1; if calls == 3 { panic!("stop") } })
+            Spill::write(&MemoryBudget::new(u64::MAX).with_scratch_dir(&scratch), 1, (4, 1 << 12), rows.iter().enumerate().map(|(s, r)| (s % 4, s as u64, r.as_slice())), || { calls += 1; if calls == 3 { panic!("stop") } })
         }));
         assert!(stopped.is_err());
         assert_eq!(std::fs::read_dir(&scratch).unwrap().count(), 0, "no run directory is left behind");
@@ -213,7 +241,7 @@ mod tests {
         let scratch = std::env::temp_dir().join(format!("rdf-spill-sweep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&scratch);
         let rows: Vec<Vec<TermId>> = (0..100u64).map(|i| vec![TermId(i + 1)]).collect();
-        let live = Spill::write(&scratch, 1, (2, 1 << 12), rows.iter().enumerate().map(|(s, r)| (s % 2, s as u64, r.as_slice())), || {}).unwrap();
+        let live = Spill::write(&MemoryBudget::new(u64::MAX).with_scratch_dir(&scratch), 1, (2, 1 << 12), rows.iter().enumerate().map(|(s, r)| (s % 2, s as u64, r.as_slice())), || {}).unwrap();
         // A killed process's directory: locked by nobody (this one was never locked), plus one with an unheld LOCK.
         let dead = scratch.join(format!("{PREFIX}999999-0"));
         std::fs::create_dir_all(&dead).unwrap();
