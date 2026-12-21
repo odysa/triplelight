@@ -124,3 +124,72 @@ all-input memory improvement cannot be inferred.
 python3 -B study/fixtures/scans/opening.py results/spans/scans/open-panel.jsonl
 python3 -B study/fixtures/scans/opening.py results/spans/scans/open-large.jsonl --large
 ```
+
+## Bounded input and direct sample verification
+
+The [small image ledger](walk-panel.jsonl) and
+[fixed 10M ledger](walk-large.jsonl) use
+`140952fd732b23a84f68770253fd65fc5a22c95d`.
+The historical project controls use the identical image bytes. Each
+new trial was one low-priority local process on a shared host per
+method. The image opening clock includes validation. The file clock
+also includes acquiring input bytes. Neither provides a controlled
+latency comparison. The table focuses on work and space.
+
+* Open uses a contiguous input and regenerates the canonical inverse
+  samples for comparison.
+* Stream uses the same check behind a 65,536-byte file buffer.
+* Walk checks the stored samples directly with the same input buffer
+  and a visited-slot bitmap.
+* Replay performs Walk followed by the ordered owner-block traversal
+  and a record-for-record comparison against the independent SPO.
+  Its peak includes scan setup and execution.
+
+All four modes retain the packed relation, and each performs the
+readiness checks on incidence structure. Cycle scratch and incidence
+workspace are different phases. They must not be added to obtain a
+simultaneous peak. Nominal bytes count packed-word accesses, with
+repeat reads charged. The Python verifier parses the packed image
+independently and checks the exact expected sample directory,
+permutation, predecessor and link work.
+
+| Control | Slots | Samples | Regeneration scratch B | Walk scratch B | Regeneration reads B | Walk reads B |
+|---|---:|---:|---:|---:|---:|---:|
+| One wide row | 8,192 | 0 | 2,048 | 1,024 | 143,360 | 145,408 |
+| Separated rows | 16,385 | 1,170 | 17,936 | 2,056 | 581,584 | 358,352 |
+| Singleton heads | 8,192 | 0 | 2,048 | 1,024 | 143,360 | 145,408 |
+| Adaptive 10M | 8,094,746 | 505,924 | 8,837,872 | 1,011,848 | 303,552,648 | 182,925,384 |
+
+The input buffer fell from 42,515,517 B to 65,536 B. In the 10M
+case the direct check saved 7,826,024 B of requested cycle scratch
+over regeneration. The 2,766,784 B of resident samples and the
+2,529,620 B of incidence workspace stayed fixed. All modes still read
+744,732,000 nominal packed bytes in structural checks after decoding.
+The exact replay read 610,409,808 additional packed bytes with the same
+11,149,444 B scan reservation and six carried labels as before.
+Process peaks in Open, Stream, Walk and Replay order were 101,842,944,
+59,179,008, 52,822,016 and 66,535,424 B. These observations include
+the allocator and diagnostic instrumentation.
+
+| Artifact | SHA-256 |
+|---|---|
+| Adaptive 10M SPO | `6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d` |
+| Pinned F-runs-reverse | `a81c1a01f0750dabdf7e58e7d24bcfbf30913609897626b914995ef6b577287c` |
+| Small ledger | `452b92d57ab8a34e294d17112bcf3e27d6ff71bbc1344d1ba077595982477ef5` |
+| Large ledger | `9ed8a6450bede44204ff4159b18369ff9ccfb2480e5fabcdb7163825ca057077` |
+
+Small permutations with no samples are a negative control. The direct
+check still verifies the empty mark and rank directories and therefore
+reads 2,048 more bytes on both 8,192-slot controls. Smaller requested
+vectors do not imply a reduction in peak RSS on such small inputs.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/fixtures/scans/walk.py results/spans/scans/walk-panel.jsonl
+python3 -B study/fixtures/scans/walk.py results/spans/scans/walk-large.jsonl --large
+```
+
+Adding `--image "$IMAGE"` to the large verifier also reparses the
+frozen external image. The archived ledger includes the image and
+raw SPO input hashes. The [protocol](../../../../../../../docs/unified-radical.md)
+contains build and execution commands.
