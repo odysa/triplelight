@@ -76,6 +76,32 @@ class Axis(unittest.TestCase):
                         self.assertLess(merged["sp_seeks"],runs["solo"]["sp_seeks"])
         self.assertEqual(seen,55)
 
+    def test_deferred_prices_and_retained_charges(self):
+        seen=0
+        for width,cases in [(128,["real","thin","skew","cube","wide","braid"]),
+                            (256,["real","skew","braid"])]:
+            for tag in cases:
+                rows=list(axis_panel.replay(ROOT/f"axes-{tag}-{width}-v35.jsonl"))
+                for case in {r["case"] for r in rows}:
+                    runs={r["layout"]:r for r in rows if r["case"]==case}
+                    self.assertEqual(set(runs),set(axis_panel.LATE))
+                    seen+=len(runs)
+                    a=runs["auto"]
+                    self.assertEqual(runs["late"]["bytes"],runs["pooled"]["bytes"])
+                    self.assertLessEqual(runs["strict"]["bytes"],runs["solo"]["bytes"])
+                    for arm in ("strict","priced"):
+                        for prefix in ("sp","po","so","hit"):
+                            mode=runs[arm]
+                            cost=axis_panel.FEES[arm]
+                            x,y=prefix+"_bytes",prefix+"_seeks"
+                            self.assertLessEqual(mode[x]+cost*mode[y],a[x]+cost*a[y])
+                    if width==128 and case=="ontology":
+                        self.assertGreater(runs["strict"]["sp_seeks"],a["sp_seeks"])
+                        self.assertGreater(runs["late"]["po_bytes"],a["po_bytes"])
+                        self.assertLess(runs["strict"]["peak_axis"],runs["solo"]["peak_axis"])
+                        self.assertGreater(runs["strict"]["peak"],a["peak"])
+        self.assertEqual(seen,66)
+
 
 if __name__=="__main__":
     unittest.main()
