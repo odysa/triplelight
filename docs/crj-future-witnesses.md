@@ -22,6 +22,10 @@ both quadratic. On the older 51 weighted shapes the new price
 reduces storage but **increases** calls in two cases. Both
 phenomena occur at unchanged traversal cost.
 
+The [strip comparison](crj-strip-race.md) uses the same
+prices and removes the live pair table altogether. Its
+linear workspace bound also covers large score tails.
+
 ```mermaid
 flowchart LR
   A[First incidence on a role] --> B{Opposite rank or current rank still in the future?}
