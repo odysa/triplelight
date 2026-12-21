@@ -1,0 +1,59 @@
+{
+  "heights": {
+    "meeting-128-96": {
+      "batches": 9,
+      "bypass_loss": 4,
+      "bypass_tie": 1,
+      "bypass_win": 3,
+      "compared": 8,
+      "offline_lower": 41563,
+      "offline_upper": 43511,
+      "online_bypass": 99050,
+      "online_eager": 250582,
+      "online_retain": 99118,
+      "refused": 1
+    },
+    "meeting-512-448": {
+      "batches": 10,
+      "bypass_loss": 4,
+      "bypass_tie": 2,
+      "bypass_win": 4,
+      "compared": 10,
+      "offline_lower": 5416083,
+      "offline_upper": 5591259,
+      "online_bypass": 13029386,
+      "online_eager": 39053187,
+      "online_retain": 13188127
+    },
+    "paired-128-96": {
+      "batches": 9,
+      "bypass_loss": 1,
+      "bypass_tie": 1,
+      "bypass_win": 6,
+      "compared": 8,
+      "offline_lower": 42316,
+      "offline_upper": 44288,
+      "online_bypass": 100354,
+      "online_eager": 256912,
+      "online_retain": 100933,
+      "refused": 1
+    },
+    "paired-512-448": {
+      "batches": 10,
+      "bypass_loss": 3,
+      "bypass_tie": 2,
+      "bypass_win": 5,
+      "compared": 10,
+      "offline_lower": 5420182,
+      "offline_upper": 5595193,
+      "online_bypass": 13064084,
+      "online_eager": 39110975,
+      "online_retain": 13225298
+    }
+  },
+  "windows": {
+    "blocked": 32,
+    "exact": 322,
+    "gap": 6
+  }
+}
