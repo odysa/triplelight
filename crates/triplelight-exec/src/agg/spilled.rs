@@ -38,12 +38,11 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// caller then drops its in-memory rows and calls `group_partitions`. The write buffers are charged while it runs.
     pub(super) fn spill_for_group<'r>(&self, kidx: &[usize], n_rows: usize, rows: impl IntoIterator<Item = &'r [TermId]>) -> spill::Spill {
         let budget = self.budget.expect("spill needs a budget");
-        let dir = budget.scratch_dir().expect("spill needs a scratch directory");
         let (parts, buffer) = spill::partitions_for(n_rows as u64 * self.row_bytes(), budget.available());
         let _buffers = self.reserve((parts * buffer) as u64);
         let hasher = std::hash::RandomState::new();
         let records = rows.into_iter().enumerate().map(|(seq, row)| (spill::partition(&hasher, kidx, row, parts), seq as u64, row));
-        spill::Spill::write(dir, self.vars.len(), (parts, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
+        spill::Spill::write(budget, self.vars.len(), (parts, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
     }
 
     /// Groups each partition with `group`, which must emit one row per group, in first-seen order, and merges the
