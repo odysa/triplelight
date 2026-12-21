@@ -1,7 +1,10 @@
-//! Compiled triple patterns and the ID ranges inferred from their filters.
+//! Graph pattern analysis for planning and execution. Scope determines
+//! where filters may constrain ID ranges and joins may use outer bindings.
 //! Each subject, predicate or object slot holds a dictionary constant or a
 //! row column shared by planning and BGP execution.
 pub(super) mod range;
+mod scope;
+pub(super) use scope::accepts_bindings;
 
 use crate::model::TermId;
 use std::collections::{HashMap, HashSet};

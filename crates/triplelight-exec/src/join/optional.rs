@@ -7,7 +7,7 @@ use super::merge_compatible;
 use crate::model::{Perm, TermId};
 use crate::sparql::{Expression, GraphPattern};
 use crate::storage::Snapshot;
-use crate::{phase, plan_trace, scope_safe, storage_failure, triple_term_free, Ctx, MemoryBudget, Reservation, Row, Slot, UNBOUND};
+use crate::{phase, plan_trace, storage_failure, triple_term_free, Ctx, MemoryBudget, Reservation, Row, Slot, UNBOUND};
 use std::ops::Range;
 
 const HEADER: u64 = size_of::<Row>() as u64;
@@ -116,7 +116,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         } else { l };
         let (mut budget, mut out) = ExpansionBudget::allocate(&l, self.row_bytes(), self.budget);
         let accept = |r: &Row| expression.as_ref().is_none_or(|e| self.ebv(e, r));
-        if !scope_safe(right) {
+        if !self.can_bind(right, &l) {
             // Evaluate independently once. Join one compatible pair at a
             // time, never cloning the right bag or buffering all pairs.
             self.fits(self.row_bytes());
