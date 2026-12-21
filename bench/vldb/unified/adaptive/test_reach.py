@@ -95,3 +95,21 @@ class Certificates(TestCase):
         # Either the 9-byte block or both 5-byte blocks suffice.
         self.assertEqual(delay(Three,7,7,front,[(0,0)],False),6)
         self.assertEqual(delay(Three,7,7,front,[(0,0)],True),1)
+
+    def test_delayed_openings_and_parent_priority_failures(self):
+        from pathlib import Path
+        import reach_panel
+        for layout in ("auto","online"):
+            receipt = Path(__file__).parent/"evidence"/("delay-"+layout+"-v27.jsonl")
+            rows = list(reach_panel.replay(receipt))
+            self.assertEqual(len(rows),45)
+            exact_count=0
+            for immediate,prune,choose,forced,fold in zip(*(rows[i::5] for i in range(5)),strict=True):
+                self.assertEqual(choose["bytes"],fold["bytes"])
+                exact_count+=int(prune["bytes"]==prune["optimum"]+28)
+                if prune["case"] in ("equal","unequal","varying"):
+                    self.assertLess(prune["bytes"],immediate["bytes"])
+                    self.assertEqual(prune["bytes"],prune["optimum"]+28)
+                if layout=="online" and prune["case"]=="ontology":
+                    self.assertGreater(forced["bytes"],prune["bytes"])
+            self.assertEqual(exact_count,8 if layout=="auto" else 7)
