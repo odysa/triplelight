@@ -246,6 +246,25 @@ At 512 KiB all the four-column traces have zero second-pass misses.
 So the predicted result depends on capacity, placement and access
 order. None of these counts measures a processor cache miss.
 
+### Test harness boundary
+
+The first structural gate found three leaks in the measured test
+controller. It reached into the loan's mode, rows and table. The
+published diagnostic retains the original measured revision. The
+follow-up narrows the test interface and leaves production execution
+unchanged. The controller supplies the trial order, initial verdicts,
+expected answers and a read-only prewalk. The loan restores each
+trial's weights, changes its private mode, times the actual phases and
+checks each result bit before returning counters.
+
+```text
+Before    locality controller -> mode, rows and table of the loan
+After     locality controller -> seed and rehearse on the loan
+                                      |
+                                      +-> read-only placement and prewalk
+                                      +-> checked mask and counters
+```
+
 ## Reproduction
 
 Start in a checkout containing the verification scripts. Inherit no

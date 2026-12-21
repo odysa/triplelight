@@ -4,7 +4,6 @@ use super::*;
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::ptr::from_ref;
-use std::time::Instant;
 
 const N: usize = 4096;
 const LINE: usize = 128;
@@ -35,39 +34,38 @@ fn yes(shape: &str, id: usize) -> bool {
     }
 }
 
-fn placement(loan: &Loan<'_>, shape: &str, width: usize) {
+fn placement(rows: &[Row], table: &Table<Verdict>, shape: &str, width: usize) {
     let mut classes = BTreeMap::new();
     let mut rank = |addr: usize| {
         let next = classes.len();
         *classes.entry(addr / LINE).or_insert(next)
     };
-    let layout: Vec<_> = loan
-        .rows
+    let layout: Vec<_> = rows
         .iter()
         .map(|row| {
             let start = from_ref(row).addr();
             [
                 rank(start),
                 rank(start + size_of::<Row>() - 1),
-                rank(from_ref(&row[loan.source]).addr()),
-                rank(from_ref(&row[loan.target]).addr()),
+                rank(from_ref(&row[0]).addr()),
+                rank(from_ref(&row[row.len() - 1]).addr()),
             ]
         })
         .collect();
-    let answers: Vec<_> = (0..loan.table.len() as u32)
-        .map(|id| rank(from_ref(&loan.table.get(id).yes).addr()))
+    let answers: Vec<_> = (0..table.len() as u32)
+        .map(|id| rank(from_ref(&table.get(id).yes).addr()))
         .collect();
     println!("LINE_MAP [\"{shape}\",{width},{LINE},{layout:?},{answers:?}]");
 }
 
-fn condition(loan: &Loan<'_>, disturbance: &[u64]) {
+fn condition(rows: &[Row], table: &Table<Verdict>, disturbance: &[u64]) {
     // Both treatments touch the same objects first. Reading an unrelated
     // array afterwards perturbs locality without promising a cold cache.
-    for row in loan.rows.iter() {
-        black_box((row[loan.source], row[loan.target]));
+    for row in rows {
+        black_box((row[0], row[row.len() - 1]));
     }
-    for id in 0..loan.table.len() {
-        black_box(loan.table.answer(id as u32));
+    for id in 0..table.len() {
+        black_box(table.answer(id as u32));
     }
     let mut sum = 0u64;
     for &sample in disturbance.iter().step_by(LINE / size_of::<u64>()) {
@@ -97,12 +95,8 @@ fn experiment(shape: &str, width: usize, disturbance: &[u64]) {
         SlotMode::Minority,
     )
     .unwrap();
-    for id in 0..loan.table.len() {
-        loan.table.commit(id as u32, yes(shape, id));
-    }
-    placement(&loan, shape, width);
-    let weights: Vec<_> = loan.rows.iter().map(|r| r[loan.target]).collect();
-    let tail = N - N.div_ceil(32);
+    loan.seed(|id| Some(yes(shape, id)));
+    let mut trials = Vec::new();
     for block in 0..2 * ARMS.len() {
         for p in 0..ARMS.len() {
             let position = if block.is_multiple_of(2) {
@@ -111,36 +105,28 @@ fn experiment(shape: &str, width: usize, disturbance: &[u64]) {
                 ARMS.len() - 1 - p
             };
             let (name, mode) = ARMS[(position + block / 2) % ARMS.len()];
-            loan.mode = mode;
             for attempt in 0..2 {
                 let stream = !(attempt + block).is_multiple_of(2);
-                // The allocation, row order, source links and verdicts are fixed.
-                for (r, &weight) in loan.rows.iter_mut().zip(&weights) {
-                    r[loan.target] = weight;
-                }
-                condition(&loan, if stream { disturbance } else { &[] });
-                let t = Instant::now();
-                let choice = loan.choose(&space).unwrap();
-                let marks = loan.mark(&choice, &space).unwrap();
-                black_box(&loan.rows);
-                let ns = t.elapsed().as_nanos();
-                for i in 0..N {
-                    let mask = loan.rows[tail + i / 32][loan.target].0;
-                    let marked = mask & (1 << (32 + i % 32)) != 0;
-                    assert_eq!(marked ^ choice.complement, yes(shape, pair(shape, i)));
-                }
-                let summary = [
-                    choice.labels,
-                    marks.rows,
-                    marks.labels,
-                    marks.covered,
-                    marks.selected,
-                    marks.writes,
-                ];
-                println!("LINE_SAMPLE [{block},\"{name}\",{stream},{summary:?},{ns}]");
+                trials.push((mode, (block, name, stream)));
             }
         }
     }
+    let mut first = true;
+    loan.rehearse(
+        &space,
+        trials,
+        |i| yes(shape, pair(shape, i)),
+        |(_, _, stream), rows, table| {
+            if first {
+                placement(rows, table, shape, width);
+                first = false;
+            }
+            condition(rows, table, if stream { disturbance } else { &[] });
+        },
+        |(block, name, stream), summary, ns| {
+            println!("LINE_SAMPLE [{block},\"{name}\",{stream},{summary:?},{ns}]");
+        },
+    );
     drop(loan);
     for (i, row) in rows.into_iter().enumerate() {
         let id = pair(shape, i) as u64;
