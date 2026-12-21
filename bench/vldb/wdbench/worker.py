@@ -102,6 +102,7 @@ def worker_env(args):
         ("factor_count", "TL_FACTOR_COUNT", ("off", "rows", "factor", "auto")),
         ("factor_lifetime", "TL_FACTOR_LIFETIME", ("tracked",)),
         ("sweep", "TL_CRJ_SWEEP", ("row", "column", "auto")),
+        ("crj_select", "TL_CRJ_SELECT", ("bound",)),
     ):
         value = getattr(args, field, None)
         if value is not None:
