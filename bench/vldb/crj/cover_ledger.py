@@ -30,7 +30,7 @@ def roles(request):
     return selected, len(active)
 
 
-def matching(batch, case, plan):
+def check_selection(batch, case, plan):
     """Check each completed batch independently of its elapsed time."""
     selected, active = plan
     arm = batch["strategy"]
@@ -46,9 +46,14 @@ def matching(batch, case, plan):
             and active <= batch["matching_probes"] <= 2 * batch["matching_passes"] * active,
             "invalid matching work")
     require(batch["matching_ns"] <= batch["scheduler_ns"], "matching clock outside scheduler")
-    require(batch["events"] == batch["seeks"] == batch["rounds"] * (2 if arm == "matched" else 1)
-            and batch["edges"] <= batch["events"], "invalid cursor accounting")
     require(batch["input_bytes"] + batch["scratch_bytes"] == batch["peak_bytes"], "invalid charge")
+
+
+def matching(batch, case, plan):
+    check_selection(batch, case, plan)
+    turns = 2 if batch["strategy"] == "matched" else 1
+    require(batch["events"] == batch["seeks"] == batch["rounds"] * turns
+            and batch["edges"] <= batch["events"], "invalid cursor accounting")
 
 
 def audit(rows, meta, plans):
