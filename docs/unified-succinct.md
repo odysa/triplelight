@@ -2291,3 +2291,101 @@ python3 "$U/ternary_panel.py" --data "$D" --builder "$BUILDER" --driver "$REVERS
 ```
 
 Omit all flags to audit the archived results.
+
+## A48. Construct the projection from adjacent ancestor differences
+
+[Hui's color set size algorithm](https://doi.org/10.1007/3-540-56024-6_19)
+counts distinct colors below tree nodes using the shared ancestor
+of consecutive occurrences. [Dinklage et al.](https://doi.org/10.1145/3457197)
+describe wavelet construction by prefix counting, including
+one-scan writing of multiple levels. A48 asks how to apply these
+ideas when projection changes the number of rows at every level.
+It uses distinct row counts for internal destinations and ordinary
+edge counts only at the suffix frontier.
+
+```text
+Before   PSO → stable split of every edge × h → suffix matrix
+
+After    PSO → adjacent prefix differences → active counts → level cursors
+           └→ each new path writes projected rows, each fork adds a right bit
+           └→ one stable scatter of low digits → suffix matrix
+```
+
+After depth selection, let each h-bit bucket be a leaf. Within one
+PS row, each consecutive run of the same leaf is a packet. For
+each new packet, increment the parent of its leaf. Except for the
+first packet of the row, decrement the lowest common ancestor of
+this and the preceding leaf. Compute all internal subtree sums
+bottom-up. At any internal node, if k packets of a row lie below it,
+those packets are consecutive because the source is sorted. When
+`k>0` the subtree receives k increments and `k−1` decrements for
+that row. Empty rows contribute zero. Thus every sum equals the
+number of active rows. Intermediate signed differences are
+accumulated modulo `2^32`. The final counts are exact for the
+admitted `n ≤ 2^32−1`.
+
+At each level, form exclusive starts in bit-reversed prefix order,
+the order induced by A43 stable splits. During a second PSO scan,
+the first packet of each row allocates one cell at every explicit
+ancestor. Each later packet allocates only strictly below the shared
+ancestor. Its right bit at the shared ancestor belongs to the most
+recently allocated cell there, since all codes of one PS row arrive
+together. The earlier choice was left by strict ordering. The
+higher ancestors already contain this row and branch. Every
+explicit cell and fork is now represented in stable PS order.
+A separate cursor per leaf counts edges including repeated high
+prefixes, so each edge moves exactly once to the final packet
+sequence. At full depth that move is unnecessary.
+
+Let A be the sum of active counts on explicit prefix levels.
+Beyond planning and low-digit matrix construction the algorithm
+takes `O(n + 2^h + A)` work. Construction uses one array of `2^h`
+u32 counters and a second when a suffix remains. The prototype
+admits h up to 22, bounding the counters by 32 MiB. It also needs
+the source codes, raw output bitplanes and when applicable a
+suffix buffer and packet markers. It can write widely separated
+words as h grows. It provides no new external-memory bound for
+the whole ingestion pipeline.
+
+[All 120 builds](../bench/vldb/unified/succinct/results/projected-build-a48/)
+match the previous image hashes exactly. A paired ABBA or BAAB
+schedule runs twice per builder and policy. The table shows the
+midpoint of the two internal wall durations in milliseconds for
+the identifier index. Input term assignment remains excluded.
+
+| Graph and policy | Stable | Paths |
+|---|---:|---:|
+| Ontology ternary price | 11.91 | 14.03 |
+| Citations ternary price | 60.11 | 49.27 |
+| Citations full depth | 72.16 | 54.72 |
+| Repeated 1M branch price | 82.21 | 45.20 |
+| Uniform 1M joint | 132.93 | 142.48 |
+| Skew 1M branch price | 164.75 | 183.48 |
+| Tagged 1M full depth | 379.45 | 401.66 |
+| Sparse 1M joint | 529.86 | 532.25 |
+| Split 10M branch price | 2444.98 | 2047.08 |
+| Split 10M joint | 2219.88 | 2361.67 |
+
+Host contention makes the split wall ordering unreliable. Both
+branch-price processes used 1.80–1.84 s user CPU. For joint, Paths
+used 1.81 s versus 1.97–1.98 s for Stable, reversing the wall
+comparison. Peak joint RSS was 812.7 MB for Paths and 809.1 MB
+for Stable. The expected gains from fewer scatter passes do not
+consistently survive cursor and bit writes. The route stays opt-in.
+
+The 26,877,072-byte split Paths image also passed the ordered proof
+for all six orders and four fixed-P scans, totaling 67,760,000
+positions. SHA-256 time is included in the archived proof durations,
+so these cannot serve as query latencies. The verifier peaked at
+158,318,592 bytes. The 113 tests include differential cuts and
+packet-order checks for all nine depths in a mixed fixture, plus
+five additional independent 262-case configurations. Rebuild the
+two drivers at `f9bf5028` and run with `TL_SUCCINCT_BRANCH_BUILD=paths`
+or reproduce the paired schedule with
+
+```sh
+nice -n 16 python3 "$U/projection_build.py" --data "$D" --builder "$BUILDER" \
+  --driver "$TRANSPORT" --output NEW_BUILD_PANEL
+```
+
+Omit all flags for the archive audit.
