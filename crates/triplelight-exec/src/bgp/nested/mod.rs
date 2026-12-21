@@ -185,6 +185,22 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
                 rows = out;
                 continue;
             }
+            // Only one possible successor. Keep the actual first pick,
+            // including ties and the original cardinality estimates.
+            if !order_free
+                && selection.is_some()
+                && let &[second] = remaining.as_slice()
+                && let Some(out) = self.select_pair(
+                    pats,
+                    [pi, second],
+                    &mut rows,
+                    post,
+                    selection,
+                    trace.as_deref_mut(),
+                )
+            {
+                return out;
+            }
             if fuse && let &[a, b] = remaining.as_slice() {
                 let start = trace.is_some().then(std::time::Instant::now);
                 if let Some(out) = self.anchored_tail(&pats[pi], &pats[a], &pats[b], &bound, &rows)
@@ -282,6 +298,19 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         } else {
             self.bound_in_every_row(&rows)
         };
+        if selection.is_some()
+            && let &[first, second] = order
+            && let Some(out) = self.select_pair(
+                pats,
+                [first, second],
+                &mut rows,
+                post,
+                selection,
+                trace.as_deref_mut(),
+            )
+        {
+            return out;
+        }
         let mut order = order;
         if let Some(mode) = self.seed_mode(order.len(), &rows, post, selection)
             && let Some((v, out)) =
