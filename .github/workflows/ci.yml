@@ -249,6 +249,9 @@ jobs:
         run: |
           python3 -B -m unittest discover -s bench/vldb/system -p test_ledger.py
           python3 -B bench/vldb/system/ledger.py | cmp - docs/vldb/experiments.md
+          python3 -B -m docs.vldb.example.check
+          python3 -B -m docs.vldb.evidence
+          python3 -B -m docs.vldb.chasing
       - name: Verify paired layout receipts and projected graph storage
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py

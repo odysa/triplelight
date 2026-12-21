@@ -6,6 +6,11 @@ traversal. Competitive Reachability Joins (CRJ) are a physical operator
 in that system. Their comparator prices traversal events, one part of
 end-to-end cost.
 
+* [The manuscript](paper.md) ties all three components to one
+  [worked query](example/weighted.rq). The [novelty matrix](novelty.md)
+  compares the proposed contributions with their closest antecedents.
+* [The replay analysis](chasing.md) gives a reduction to positive
+  body chasing and a separate deterministic rounding argument.
 * [The architecture](architecture.md) follows a weighted path count
   through the planned interfaces and records what already executes.
 * [The experiment ledger](experiments.md) regenerates the measured
