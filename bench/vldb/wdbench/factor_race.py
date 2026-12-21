@@ -1,0 +1,155 @@
+"""One supervised child at a time for the predeclared synthetic count schedules."""
+
+import argparse
+from contextlib import contextmanager
+import gzip
+import json
+from pathlib import Path
+import platform
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+
+from factor_fixtures import fixtures, graph
+from factor_meter import Meter
+from factor_panel import build, environment, release, typed, work
+from factor_scope import digest, require
+from worker import DeadlineExceeded, deadline
+
+SIZES = (1024, 16384)
+ROUTES = ("direct", "exceptions", "auto", "race")
+REPETITIONS = 4
+CACHE = ("hits", "misses", "reads", "bytes", "evictions")
+REQUESTS = ("initial", "repeat")
+
+
+def schedule(size):
+    for rep in range(REPETITIONS):
+        for j, item in enumerate(fixtures(size)):
+            shift = (rep + j) % len(ROUTES)
+            for route in ROUTES[shift:] + ROUTES[:shift]:
+                first = (ROUTES.index(route) + j + rep) % 2 == 0
+                for traced in [first, not first]:
+                    yield dict(size=size, rep=rep, case=item.name, route=route, traced=traced), item
+
+
+def trace(raw, route):
+    if route != "race":
+        return work(raw)
+    lines = [s for s in raw.splitlines() if s.startswith(b"plan_trace strategy=optional-mass ")]
+    if not lines:
+        return None
+    require(len(lines) == 1)
+    fields = re.fullmatch(rb"(.+) races=([0-9]+) abandoned=([0-9]+) outcome=accepted", lines[0])
+    require(fields)
+    result = work(fields[1] + b" outcome=accepted")
+    return dict(**result, races=int(fields[2]), abandoned=int(fields[3]))
+
+
+def difference(before, after):
+    values = tuple(b - a for a, b in zip(before, after, strict=True))
+    require(all(n >= 0 for n in values))
+    return dict(zip(("cpu_ns", "disk_bytes", "pageins"), values, strict=True))
+
+
+def receive(child, meter, item=None):
+    """The process interval includes IPC and serialization. Worker elapsed excludes both."""
+    query = item.query() if item else b""
+    before = meter.observe(child.pid)
+    child.stdin.write(query + b"\n")
+    child.stdin.flush()
+    fields = child.stdout.readline(512).decode("ascii").split()
+    if item is None:
+        after = meter.observe(child.pid)
+        require(fields == ["pong"])
+        return difference(before, after)
+    require(len(fields) == 13)
+    state, elapsed, size, *counts = fields
+    elapsed, size = int(elapsed), int(size)
+    require(0 <= size <= 4096 and elapsed >= 0)
+    body = child.stdout.read(size)
+    after = meter.observe(child.pid)
+    require(len(body) == size and (state == "ok") == (size > 0))
+    result = dict(difference(before, after), status=state, elapsed_ns=elapsed,
+                  index=dict(zip(CACHE, map(int, counts[:5]), strict=True)),
+                  dictionary=dict(zip(CACHE, map(int, counts[5:]), strict=True)))
+    if body:
+        result["body"] = digest(body)
+        if typed(body, item.count):
+            result["typed"] = digest(json.dumps(json.loads(body), sort_keys=True).encode())
+        else:
+            result["status"] = "mismatch"
+    return result
+
+
+@contextmanager
+def process(program, store, flags, stderr):
+    with subprocess.Popen([program, store], env=flags, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=stderr) as child:
+        try:
+            yield child
+        finally:
+            if child.poll() is None:
+                child.kill()
+
+
+def trial(program, store, count, meter, identity, item):
+    flags = environment("off")
+    flags["TL_OPTIONAL_MASS"] = identity["route"]
+    if identity["traced"]:
+        flags.update(TRIPLELIGHT_TRACE_PLAN="1", TRIPLELIGHT_TRACE_BLOCK_CACHE="1")
+    result = dict(**identity, query=digest(item.query()), count=item.count, attempts=[])
+    with TemporaryDirectory() as tmp:
+        flags["TRIPLELIGHT_SCRATCH_DIR"] = tmp
+        log = Path(tmp) / "trace"
+        try:
+            with log.open("xb") as error, log.open("rb") as reader, process(program, store, flags, error) as child:
+                with deadline(60):
+                    require(child.stdout.readline(128) == f"ready {count}\n".encode())
+                    result["ping"] = receive(child, meter)
+                for name in REQUESTS:
+                    with deadline(5):
+                        row = receive(child, meter, item)
+                        try:
+                            row["plan"] = trace(reader.read(), identity["route"])
+                        except ValueError:
+                            row["plan"] = None
+                            result["failure"] = "invalid_trace"
+                        if row["status"] == "ok" and bool(row["plan"]) != identity["traced"]:
+                            row["status"] = "trace_failure"
+                        result["attempts"].append(dict(**row, phase=name))
+                child.stdin.close()
+                result["exit"] = child.wait(timeout=5)
+        except (DeadlineExceeded, OSError, subprocess.TimeoutExpired, ValueError) as error:
+            result["failure"] = type(error).__name__
+    for name in REQUESTS[len(result["attempts"]):]:
+        result["attempts"].append(dict(phase=name, status="incomplete"))
+    return result
+
+
+def capture(destination, loader, folder, revision):
+    tool = release(folder, "factor_probe", revision)
+    meter = Meter()
+    host = dict(system=platform.system(), machine=platform.machine(), release=platform.release(),
+                timebase=[meter.base.numer, meter.base.denom], worker=tool)
+    with destination.open("xb") as out, gzip.GzipFile(fileobj=out, mode="wb", filename="", mtime=0) as sink:
+        def save(row):
+            sink.write(json.dumps(row, sort_keys=True, separators=(",", ":")).encode() + b"\n")
+
+        save(host)
+        for size in SIZES:
+            with build(loader, b"".join(graph(size))) as (store, info):
+                save(dict(size=size, source=info))
+                for identity, item in schedule(size):
+                    save(trial(folder / "factor_probe", store, info["triples"], meter, identity, item))
+            require(release(folder, "factor_probe", revision) == tool)
+        save(dict(complete=True))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for field in ("destination", "loader", "worker"):
+        parser.add_argument(field, type=Path)
+    parser.add_argument("revision")
+    args = parser.parse_args()
+    capture(args.destination, args.loader, args.worker, args.revision)

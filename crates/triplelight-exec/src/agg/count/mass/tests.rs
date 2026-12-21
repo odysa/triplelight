@@ -125,7 +125,7 @@ fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> S
 }
 
 fn supported(mode: &str) {
-    let active = matches!(mode, "exceptions" | "direct" | "auto");
+    let active = matches!(mode, "exceptions" | "direct" | "auto" | "race");
     let snap = fixture();
     let separate = format!("{ANCHOR} {P} {Q}");
     let grouped = format!("{ANCHOR} OPTIONAL {{ ?k <urn:p> ?x . ?k <urn:q> ?y }}");
@@ -192,10 +192,17 @@ fn supported(mode: &str) {
         true,
     );
     assert_eq!(field(&line, "exceptions"), u128::from(mode != "direct"));
-    assert_eq!(
-        field(&line, "seeks"),
-        if mode == "direct" { 101 } else { 3 }
-    );
+    if mode == "race" {
+        assert_eq!(field(&line, "races"), 1);
+        let probes = field(&line, "seeks") + field(&line, "counts");
+        assert_eq!(probes - field(&line, "abandoned"), 7);
+        assert!(probes <= 17);
+    } else {
+        assert_eq!(
+            field(&line, "seeks"),
+            if mode == "direct" { 101 } else { 3 }
+        );
+    }
     let full = (0..15)
         .map(|i| format!(" OPTIONAL {{ ?k <urn:absent> ?u{i} }}"))
         .collect::<String>();
@@ -347,7 +354,7 @@ fn forced_and_automatic() {
         return;
     }
     let name = concat!(module_path!(), "::forced_and_automatic");
-    for mode in ["unset", "unknown", "direct", "exceptions", "auto"] {
+    for mode in ["unset", "unknown", "direct", "exceptions", "auto", "race"] {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap());
         child
             .args(["--exact", name.split_once("::").unwrap().1, "--nocapture"])
