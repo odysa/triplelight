@@ -2,6 +2,7 @@
 """Validate paired build receipts, then compare full cold and warm answer cohorts."""
 import argparse
 from collections import Counter, defaultdict
+import gzip
 from hashlib import sha256
 import json
 from math import ceil, isclose
@@ -58,12 +59,21 @@ def query_summary(rows, clock, common):
     return result
 
 
-def sequence(meta):
+def sequence(meta, *, pre_gate=False):
     policies = meta["policies"]
     names = list(policies)
     require(names and names[0] == "main" and set(meta["releases"]) == set(names), "missing baseline")
-    if "settings" in meta or "packing_control" in names:
-        require(meta.get("settings") == {name: settings(name) for name in names}, "unexpected environment switches")
+    expected = {name: settings(name) for name in names}
+    if pre_gate:
+        # The archived POS trials predate the V5 switch and per-build
+        # format field. Require an independent physical audit instead.
+        require(meta.get("frame_windows", 0) > 0 and "packing_control" not in names
+                and "packing" not in names, "incompatible pre-gate format")
+        for stages in expected.values():
+            for stage in stages.values():
+                del stage["TL_FAST_V5"]
+    if "settings" in meta or pre_gate or not set(names) <= {"main", "control", "shared", "transpose", "packing"}:
+        require(meta.get("settings") == expected, "unexpected environment switches")
     check_pair(meta["releases"])
     tools = {}
     for name, config in policies.items():
@@ -76,13 +86,15 @@ def sequence(meta):
     return names
 
 
-def read_samples(meta, records):
-    names = sequence(meta)
+def read_samples(meta, records, *, pre_gate=False):
+    names = sequence(meta, pre_gate=pre_gate)
     ledger, builds, answers = {}, defaultdict(list), {}
     for block, arm in meta["builds"]:
         row = next(records, None)
         require(row and (row["kind"], row["block"], row["arm"]) == ("build", block, arm), "missing build")
-        if "settings" in meta:
+        if pre_gate:
+            require("formats" not in row, "unexpected pre-gate format field")
+        elif "settings" in meta:
             require(row.get("formats") == formats(arm), "incorrect physical format")
         verify_build(row, meta["triples"], ledger)
         builds[arm].append(row)
@@ -147,12 +159,22 @@ def validate_frames(frames, meta, sample_count):
                     "decoded ID mismatch")
 
 
-def report(root):
+def samples(root):
+    """Storage compression leaves the sealed sample stream unchanged."""
+    raw = root / "samples.jsonl"
+    packed = root / "samples.jsonl.gz"
+    require(raw.is_file() != packed.is_file(), "missing or ambiguous sample stream")
+    return raw.read_bytes() if raw.is_file() else gzip.decompress(packed.read_bytes())
+
+
+def report(root, *, pre_gate=False):
     seals = json.loads((root / "complete.json").read_bytes())
     base = {"samples.jsonl", "setup.json"}
     require(set(seals) in [base, base | {"frames.json"}], "incomplete receipt")
+    records = samples(root)
     for name, expected in seals.items():
-        require(sha256((root / name).read_bytes()).hexdigest() == expected, "changed receipt")
+        data = records if name == "samples.jsonl" else (root / name).read_bytes()
+        require(sha256(data).hexdigest() == expected, "changed receipt")
     meta = json.loads((root / "setup.json").read_bytes())
     require(meta["format"] == "layout-ablation-v1" and meta["boot"], "invalid manifest")
     windows = meta.get("frame_windows", 0)
@@ -164,8 +186,7 @@ def report(root):
     pins = {name: sha256(" ".join(s.splitlines()).encode()).hexdigest()
             for name, s in load_queries(meta["suite"])}
     require(list(pins.items()) == list(meta["query_sha256"].items()), "workload drift")
-    with (root / "samples.jsonl").open("rb") as f:
-        return read_samples(meta, (json.loads(line) for line in f))
+    return read_samples(meta, map(json.loads, records.splitlines()), pre_gate=pre_gate)
 
 
 if __name__ == "__main__":
