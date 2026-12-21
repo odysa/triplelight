@@ -578,3 +578,333 @@ cd bench/vldb/unified/radical
 python3 -B study/tilings.py results/rect/small.jsonl
 python3 -B study/tilings.py results/rect/structural.jsonl
 ```
+
+## Both probe directions on one image
+
+The [small run](rect/small-joint.jsonl) and [large run](rect/joint.jsonl)
+use 78643289ef8776756488f7924ce0bb8a73751220 with the previous
+five-layout receipts pinned by hash. All 28 additional images verified
+six independent complete ordered scans each. Both demand passes
+on every reopened index recovered its objective using zero emitted
+triples. Peak large-study process RSS was 428,490,752 bytes. These
+are one-worker shared-host structural observations.
+
+The [independent first-rectangle oracle](rect/certificate.json) checked
+four costs on all 65,536 four-by-four grids. The geometric lower bound
+was tight on 63,738 unit grids, every directional grid, 55,521 unequal
+grids with α = 3 and 53,339 with α = 0. The largest gaps were three,
+zero, eleven and eleven respectively. The transfer solver matched the
+independent optimal cost on every mask under all four schedules.
+
+Each score below counts three units per rectangle and weighted
+matching visits in both directions. The control minimum uses the
+same score for the five previous images. The next two columns allow
+one million units of transition work, first with zero cache then with
+65,536 occupied cells of cache. The final columns give the tightened
+lower bound and serialized size for the second image.
+
+| Graph | Best control | No reuse | Reuse | Lower | Bytes |
+|---|---:|---:|---:|---:|---:|
+| steps | 4,466,704 | 4,466,704 | 4,466,704 | 4,466,704 | 6,750,288 |
+| grid | 2,365,280 | 2,365,280 | 2,365,280 | 40,619 | 32,928 |
+| comb | 3,533,396 | 3,533,396 | 3,533,396 | 3,533,396 | 3,179,096 |
+| flip | 2,355,992 | 2,355,992 | 2,355,992 | 2,355,992 | 12,208 |
+| shift | 1,544,206 | 1,543,224 | 1,439,754 | 1,439,754 | 1,550,352 |
+| hub | 6,522,297 | 6,522,297 | 6,522,297 | 6,522,297 | 10,318,760 |
+| GO-basic | 491,746 | 491,645 | 491,645 | 491,645 | 644,024 |
+| citations | 2,649,050 | 2,648,924 | 2,648,924 | 2,648,924 | 1,366,064 |
+
+Shift consumed 264,099 transfer units for 41 distinct priced components
+and reused 14,669 patches from 2,508 cached cells. Disabling reuse spent
+999,493 units for 143 transfers and deferred 14,567. The cache lowers
+the score by 6.7% but increases the image from 1,376,136 to 1,550,352
+bytes for the same 102,943 rectangles. Steps used four exact solves
+and 99,996 hits with no change in score. Grid exposed a large unresolved
+gap because both strip directions penetrate its 998 by 998 solid core.
+Its best transfer width of 999 exceeds the admitted mask size.
+
+GO-basic has 61,029 regions and just 215 irregular ones. The cached
+solver used 35 transfers and 180 hits. Citations has 342,393 regions
+and 133 irregular ones, with 33 transfers and 100 hits. Their combined
+scores improve by only 101 and 126, respectively, against the best
+control. Neither the region count nor the objective certifies a
+physical read or timing improvement.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/rect/small-joint.jsonl --controls results/rect/small.jsonl
+python3 -B study/tilings.py results/rect/joint.jsonl --controls results/rect/structural.jsonl
+```
+
+## Peeling as a follow-up to the dense-grid failure
+
+This [smoke trial](rect/small-fringe.jsonl) and [structural trial](rect/fringe.jsonl)
+use b15615470b99e4d07826df14b1a007f37d9f3bc9 and the exact hashes
+of both earlier studies. They redesign the solver on observed training
+data. All six small and eight large images completed and passed six
+independent complete sorted scans each. Both demand passes on each
+reopened image recovered its objective. The largest process RSS was
+433,766,400 bytes on the shared machine.
+
+Peeling 1,996 leaves from the million-edge grid isolated the solid
+998 by 998 center. Together with 2,000 disconnected singletons this
+gave 3,997 rectangles. The combined score dropped from 2,365,280 to
+40,619, reaching the earlier geometric certificate without any transfer
+work. The two probe costs were 14,314 each, exclusive of the single
+rectangle charge of 11,991. At the smaller size the mixed 1,600-cell
+graph achieved 1,579 after peeling 76 leaves.
+
+The larger image grew 26.3%, from 32,928 to 41,600 bytes. The checker
+inspected 13,313,104 logical bytes in its two earlier passes, versus
+7,156,416 after peeling, a ratio of 1.86. Forward reads increased while
+reverse reads fell. Weighting the matched incidences gives a score ratio
+of 58.23 for this constructed family. The reader can aggregate many
+incidences at once, so score and read improvements differ. Duration
+was outside the protocol.
+
+The other seven large graphs retained their previous layouts' costs
+and sizes. All eight final objectives equal the tightened certificates
+on these demands. Transfer transitions, cache charges and geometric
+bounds matched the earlier cached solver on every input. The checker
+also retained the best earlier feasible score as an upper bound on
+every reported certificate.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/rect/small-fringe.jsonl --controls results/rect/small.jsonl --pair results/rect/small-joint.jsonl
+python3 -B study/tilings.py results/rect/fringe.jsonl --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
+```
+
+## Folded span directories
+
+At ec86b918fce0a7234961b8cfef81c346e62083f2 all 36
+[small images](spans/small-spans.jsonl) and 48
+[full images](spans/spans.jsonl) completed. The 504 ordered scans
+agreed with independent sorting. Every sampled seek and repeated-arm
+count was checked against the input. The active weighted visits,
+replica bytes and logical incidence counts matched within each
+comparison. The earlier minimum-count image sizes and original
+probe counters matched the pinned control ledger. Peak process
+RSS on the full study was 350,027,776 bytes. None reached the
+300-second process deadline.
+
+The three size columns give complete serialized index bytes excluding
+the RDF term dictionary. For scans, add nominal bytes inspected in
+all six orders. Each ratio is relative to the same logical layout with
+its original directory. Search and rank fold only axes that save space.
+
+| Graph | Layout | Original | Search | Rank | Search scan ratio | Rank scan ratio |
+|---|---|---:|---:|---:|---:|---:|
+| steps | runs | 6,375,253 | 6,375,253 | 6,375,253 | 1.00 | 1.00 |
+| steps | minimum | 6,750,288 | 6,412,850 | 6,441,046 | 1.49 | 1.11 |
+| grid | runs | 32,877 | 25,790 | 26,192 | 1.00 | 1.00 |
+| grid | minimum | 32,877 | 25,790 | 26,192 | 1.00 | 1.00 |
+| comb | runs | 3,346,581 | 3,346,581 | 3,346,581 | 1.00 | 1.00 |
+| comb | minimum | 3,179,096 | 3,179,096 | 3,179,096 | 1.00 | 1.00 |
+| flip | runs | 2,823,045 | 2,823,045 | 2,823,045 | 1.00 | 1.00 |
+| flip | minimum | 12,208 | 12,208 | 12,208 | 1.00 | 1.00 |
+| shift | runs | 648,885 | 648,885 | 648,885 | 1.00 | 1.00 |
+| shift | minimum | 648,885 | 648,885 | 648,885 | 1.00 | 1.00 |
+| hub | runs | 8,619,437 | 8,244,446 | 8,244,976 | 1.02 | 1.04 |
+| hub | minimum | 10,318,760 | 7,974,714 | 7,981,150 | 0.86 | 0.88 |
+| GO-basic | runs | 550,309 | 458,614 | 464,504 | 1.20 | 1.05 |
+| GO-basic | minimum | 643,864 | 461,018 | 470,446 | 1.19 | 1.01 |
+| citations | runs | 1,279,381 | 1,197,830 | 1,201,864 | 1.31 | 1.08 |
+| citations | minimum | 1,366,024 | 1,200,706 | 1,208,286 | 1.39 | 1.10 |
+
+GO-basic minimum maps 38,185 subject and 24,422 receiver heads to
+12,588 and 683 records. Citations maps 26,867 and 23,948 to 3,934
+and 1,895. Both real examples retain a smaller image with ordinary
+runs under either folding option. Measured bytes include repeated
+inspections, with no cache-line or elapsed-time interpretation.
+
+A smaller directory can increase other work. Steps minimum used
+5.34 times as many logical read bytes for the repeated-arm witness
+count with binary search and 1.76 times with rank. Citations runs
+increased these reads by 44% and 12%, respectively. On comb, none
+of the directories accepted folding. Each of the 1,024 sample
+positions per order made two seeks. In the runs layout SOP
+inspected 144,911,264,424 logical bytes and OSP 146,622,120,200.
+POS inspected just 4,326,392 and OPS 4,308,880. The former pair
+can scan a large subject neighborhood to check the object.
+Changing only the interval directory leaves this cost intact.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/spans/small-spans.jsonl --spans --controls results/rect/small.jsonl
+python3 -B study/tilings.py results/spans/spans.jsonl --spans --controls results/rect/structural.jsonl
+```
+
+## Periodic owners
+
+Measured revision `fdbc31acb2cd648bfe23b8535d6e948ed598f9d9` used the
+[fixed protocol](../../../../../docs/unified-radical.md#periodic-owners-in-original-subject-order).
+The [small](spans/small-periodic.jsonl) and [structural](spans/periodic.jsonl)
+ledgers retain every image. All 54 completed, including 324 full scans
+and 54 weighted positive-closure checks. No solver budget refusals.
+Largest structural process RSS was 319,307,776 bytes including oracles.
+Inputs, peak, image sections and logical work are reported separately.
+No timing or default policy was selected.
+
+One million triples per synthetic graph. The last two rows use the
+two structural training inputs. The last column gives vertices in
+the query-local positive graph for runs, whole stride and splice.
+Every selected synthetic step is 250. GO-basic selected 2 for whole
+and 3 for splice, citations selected 2 for both.
+
+| Graph | Runs bytes | Whole bytes | Splice bytes | Vertices across layouts |
+|---|---:|---:|---:|---|
+| cluster | 1,336,501 | 1,336,501 | 1,336,501 | 1,012 / 1,012 / 1,012 |
+| stripe | 3,932,773 | 1,281,685 | 1,281,685 | 193,822 / 1,029 / 1,029 |
+| scar | 4,081,197 | 4,081,197 | 1,534,813 | 193,821 / 193,821 / 3,065 |
+| pure | 2,992,045 | 21,357 | 21,357 | 193,822 / 1,029 / 1,029 |
+| mix | 1,767,045 | 22,045 | 22,045 | 194,822 / 2,541 / 2,541 |
+| poly | 2,993,733 | 3,015,405 | 3,015,405 | 194,578 / 194,845 / 194,845 |
+| random | 8,219,021 | 8,219,021 | 8,219,021 | 443,572 / 443,572 / 443,572 |
+| shift | 648,885 | 648,885 | 648,885 | 62,184 / 62,184 / 62,184 |
+| GO-basic | 550,309 | 560,053 | 587,061 | 181,416 / 181,427 / 182,939 |
+| citations | 1,279,381 | 1,289,789 | 1,382,109 | 115,571 / 115,639 / 194,719 |
+
+The coordinate swap in stripe changes the ordinary run count from
+128,500 to 1,000,000. A single shared step restores 128,500, while
+retaining 62,750 distinct heads because of the private objects.
+The stripe intersection workload drops from 133,017,112 logical
+bytes to 1,972,024, with repeated-arm witness reads falling from
+379,067,664 to 62,258,760. The SPO seek workload increases from
+14,542,656 to 15,259,544 bytes. On scar, two perturbed waves defeat
+the whole-posting rule. Splicing reduces 999,986 tokens to 135,500,
+but increases SPO seek work from 15,156,856 to 22,788,232 bytes.
+
+For poly the shared step saves 62,250 occurrences while increasing
+image size. On GO-basic the splice saves 1,126 tokens but adds 36,752
+bytes. Citations saves 1,561 while adding 102,728 bytes. Closure graph
+arc counts increase from 231,823 to 259,226 and 460,531 to 579,405
+respectively. The two-arm event sweep reduces some read counts even
+on the real data. That change includes an execution algorithm change
+and cannot isolate a benefit of the physical layout. In particular
+no rule here implies encoded-size, setup or runtime dominance.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/spans/small-periodic.jsonl --periodic
+python3 -B study/tilings.py results/spans/periodic.jsonl --periodic
+```
+
+## Ordered shortest positive witnesses
+
+Measured revision `8511ccd9c5b797f305d788f496d4ef629c6c989f`.
+The [small replay](spans/small-proof.jsonl) checked 48 proofs.
+The [structural replay](spans/proof.jsonl) checked 60 more including
+both real training inputs and 5,097 positive occurrence pairs per
+traversal mode summed over all layouts. The [10M use of an existing
+image](spans/proof-large.jsonl) checked another two. All completed
+under the requested solver cap. The proof check compared every
+physical path edge and shortest positive distance, coverage, endpoint
+weights, strip order and equality of witnesses across traversal modes.
+The [protocol](../../../../../docs/unified-radical.md#ordered-witnesses-without-a-prebuilt-path-graph)
+retains the previous 17 × 17 queries and image sizes. No elapsed
+time claims. The earlier global SCC solver produces only a count.
+
+All three data columns are nominal index bytes inspected. This table
+shows the ordinary runs layout. Full results include all layouts.
+
+| Graph | Earlier SCC | Literal head search | With jumps |
+|---|---:|---:|---:|
+| cluster | 493,920 | 1,044,264 | 1,085,040 |
+| stripe | 76,366,048 | 64,411,344 | 65,769,536 |
+| scar | 78,428,632 | 71,238,784 | 72,963,968 |
+| pure | 76,364,200 | 57,566,824 | 58,819,616 |
+| mix | 40,640,624 | 79,999,400 | 82,286,664 |
+| poly | 76,365,912 | 73,856,608 | 75,505,504 |
+| random | 114,901,056 | 491,552 | 146,104 |
+| shift | 3,182,064 | 81,727,472 | 88,638,640 |
+| GO-basic | 19,309,472 | 1,082,336 | 1,144,360 |
+| citations | 108,154,304 | 11,785,980,488 | 12,373,133,488 |
+
+Across the thirty graph and layout cases, literal inspection beats
+the earlier projection on eleven. Jumps reduce logical reads versus
+literal on only three, the random graph under each layout. With
+periodic owners on pure, the projection inspects 330,800 bytes and
+literal 33,340,456. On shift with runs, 1,042 nontrivial jumps skip
+no actual candidate, leaving 17,671 probes. On citations with runs
+the searches schedule 167,119 heads across classes. Jumping reduces
+probes from 2,115,641 to 2,110,582 but adds navigation. A smaller
+scratch requirement does not predict less traversal.
+
+The shared 10M reverse runs image was read directly. The 42,515,517
+image bytes match the independent build receipt's SHA-256 and the
+240,000,000 input bytes match the generator manifest. The first SPO
+predicate has 4,000,000 triples. All 289 pairs were positive with
+weight 1,504. The proof used 256 class rectangles and 644 interior
+links. Both variants scheduled 30,461 heads, expanded 8,013, probed
+31,691 candidate objects and offered 64,011 transitions. There were
+no nontrivial jumps. Literal inspected 290,854,624 bytes and jumping
+302,951,488. The query allocation bound was 2,015,008 bytes in either
+mode. Process peak including the physical oracle and proof checks
+was 353,992,704 bytes. Earlier construction and the shared 755-query
+experiment are separate and are not charged as new work here.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/fixtures/witness.py results/spans/small-proof.jsonl --baseline results/spans/small-periodic.jsonl
+python3 -B study/fixtures/witness.py results/spans/proof.jsonl --baseline results/spans/periodic.jsonl
+python3 -B study/fixtures/witness.py results/spans/proof-large.jsonl
+```
+
+## Sharing terminal expansions
+
+Measured revision `380829c4c9209735f843536c1256a1d30adc95ab`.
+The [small replay](spans/small-shared.jsonl), [structural replay](spans/shared.jsonl)
+and [10M replay](spans/shared-large.jsonl) retained all 55 input and
+layout combinations with the previous literal control. Every pair of
+proofs passed, with zero refusals, identical source and target classes,
+queue lengths, concrete chains, shortest distances and weighted counts.
+All previous literal observations except RSS remained identical.
+All figures below use the predeclared reverse runs layout.
+
+| Graph | Literal reads | Shared reads | Shared allocation bound |
+|---|---:|---:|---:|
+| cluster | 1,044,264 | 349,616 | 240,112 |
+| stripe | 64,411,344 | 3,651,304 | 458,848 |
+| scar | 71,238,784 | 4,537,448 | 586,856 |
+| pure | 57,566,824 | 3,322,352 | 458,848 |
+| mix | 79,999,400 | 2,272,608 | 466,080 |
+| poly | 73,856,608 | 5,948,784 | 701,584 |
+| random | 491,552 | 151,088 | 1,107,176 |
+| shift | 81,727,472 | 18,209,216 | 4,370,912 |
+| GO-basic | 1,082,336 | 576,328 | 779,392 |
+| citations | 11,785,980,488 | 182,765,528 | 11,708,328 |
+| 10M | 290,854,624 | 32,330,912 | 3,177,496 |
+
+The shared algorithm reduces nominal index bytes inspected versus
+literal in all 30 structural cases across layouts, and versus the earlier
+count-only projection in 17 of 30. The repeated-shift case remains
+above the count-only 3,182,064 bytes. On citations the shared mode
+skips 1,947,046 repeated candidate occurrences and follows 2,039,144
+successor links. Its 182,765,528 logical bytes remain above 108,154,304
+for count-only projection. On random the earlier jumping mode uses
+146,104 bytes versus shared's 151,088. Allocation costs grow on
+every structural input. Metered index reads exclude query-local
+cache accesses. No hardware-read or elapsed-time gain follows.
+
+The independent 10M input and existing pinned image were verified
+against the original receipt. The literal and shared runs both return
+256 ordered class witnesses, 644 shared links and total weight 1,504.
+The latter captures 3,001 heads with 11,858 incidence slots, coalescing
+to 10,624 intervals. It loads 3,173 terminals and 6,414 successor IDs.
+The literal search offered 64,011 transitions, the shared search 48,986.
+The shared allocation bound increases from 2,015,008 to 3,177,496 bytes.
+Whole process RSS including the physical oracle peaks at 352,436,224
+bytes. Generation and ingestion were not repeated.
+
+```text
+6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d  10M input
+a81c1a01f0750dabdf7e58e7d24bcfbf30913609897626b914995ef6b577287c  10M image
+```
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/fixtures/witness.py results/spans/small-shared.jsonl --baseline results/spans/small-periodic.jsonl --shared results/spans/small-proof.jsonl
+python3 -B study/fixtures/witness.py results/spans/shared.jsonl --baseline results/spans/periodic.jsonl --shared results/spans/proof.jsonl
+python3 -B study/fixtures/witness.py results/spans/shared-large.jsonl --shared results/spans/proof-large.jsonl
+```

@@ -1,5 +1,5 @@
 //! Shared logical inputs for standalone layout comparisons.
-#[path = "fixtures.rs"]
+#[path = "fixtures/mod.rs"]
 mod fixtures;
 use crate::contract::Triple;
 use std::io::{self, Read};
@@ -31,6 +31,7 @@ fn synthetic(shape: &str, n: u64) -> Vec<Triple> {
         return rows;
     }
     let m = n / 16;
+    let d = m.isqrt();
     let mut rows = Vec::with_capacity(n as usize);
     for s in 0..m {
         let start = rows.len();
@@ -42,6 +43,15 @@ fn synthetic(shape: &str, n: u64) -> Vec<Triple> {
                 "cluster" if j < 14 => 16 * (s / 250) + j,
                 "stripe" if j < 14 => 16 * (s % m.div_ceil(250)) + j,
                 "cluster" | "stripe" => private,
+                "pure" => 16 * (s % d) + j,
+                "scar" if j >= 14 => private,
+                "scar" => {
+                    let shift = u64::from(s < d || s >= m - d);
+                    16 * ((s + shift) % d) + j
+                }
+                "mix" if j % 2 == 0 => 16 * (s / d) + j,
+                "mix" => 16 * (s % d) + j,
+                "poly" => 16 * (s % (d + j)) + j,
                 "five" => 16 * (s / 5) + j,
                 "shift" => 16 * ((s + j) / 17) + j,
                 "hub" if j < 2 => j,

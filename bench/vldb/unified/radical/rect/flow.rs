@@ -26,11 +26,11 @@ pub(super) struct Cut {
 }
 
 impl Network {
-    pub fn new(terminals: usize, unit: u128) -> Self {
+    pub fn new(terminals: usize, max_cut: u128) -> Self {
         Self {
             first: vec![NONE; 2],
             edges: Vec::with_capacity(2 * terminals),
-            infinite: terminals as u128 * unit + 1,
+            infinite: max_cut + 1,
         }
     }
 

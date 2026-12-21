@@ -8,13 +8,17 @@ mod incidence;
 pub use grammar::Shape;
 pub use incidence::Routing;
 mod packed;
+#[cfg(feature = "footprint")]
+pub use packed::footprint::Lines;
 pub mod reach;
 mod rect;
-pub use rect::{Cover, GeometryWork, Probe, Workload};
+pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
 mod spans;
+pub use spans::SpanIndex;
 pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
+use grammar::stride::{Order as SubjectOrder, Series};
 use packed::{invalid, Column};
 use spans::Spans;
 use std::io;
@@ -23,6 +27,7 @@ use std::ops::Range;
 type Tail = (Order, [u64; 2]);
 
 pub struct Relation {
+    layout: SubjectOrder,
     total: u64,
     subjects: Column,
     ranges: Spans,
@@ -59,6 +64,28 @@ impl Relation {
     pub fn routed(sorted: &[Triple], shape: Shape, routing: Routing) -> Self {
         let (subjects, rules) = grammar::factorize(sorted, shape);
         Self::encode(&subjects, rules, routing)
+    }
+
+    /// Minimize terminal occurrences using one extra residue order.
+    /// A forced candidate with no savings retains ordinary runs.
+    pub fn strided(sorted: &[Triple], route: Routing, force: Option<usize>) -> Self {
+        Self::projected(sorted, route, force, false)
+    }
+
+    /// Allow an ordinary prefix and suffix around the strided middle.
+    pub fn spliced(sorted: &[Triple], route: Routing, force: Option<usize>) -> Self {
+        Self::projected(sorted, route, force, true)
+    }
+
+    fn projected(sorted: &[Triple], route: Routing, force: Option<usize>, split: bool) -> Self {
+        let (subjects, layout, rules) = grammar::stride::build(sorted, force, split);
+        let mut db = Self::encode(&subjects, rules, route);
+        db.layout = layout;
+        db
+    }
+
+    pub fn stride(&self) -> Option<usize> {
+        self.layout.step()
     }
 
     fn encode(
@@ -101,6 +128,7 @@ impl Relation {
         let mut reversed = (0..p.len() as u64).collect::<Vec<_>>();
         reversed.sort_unstable_by_key(|&i| (o[i as usize], p[i as usize]));
         Relation {
+            layout: SubjectOrder::default(),
             total,
             subjects: Column::increasing(subjects),
             ranges,
@@ -151,34 +179,92 @@ impl Relation {
         }
     }
 
-    fn owner(&self, position: usize, w: &mut Work) -> Range<usize> {
+    fn owner(&self, position: usize, w: &mut Work) -> Series {
         let id = self.mapping.owner(position, &self.by_subject, w);
-        self.ranges.span(id, w)
+        self.series(id, w)
+    }
+    fn series(&self, id: usize, w: &mut Work) -> Series {
+        self.layout
+            .series(self.subjects.len(), self.ranges.span(id, w))
+    }
+
+    fn subject_heads(
+        &self,
+        rank: usize,
+        w: &mut Work,
+        mut emit: impl FnMut(usize, bool, &mut Work) -> bool,
+    ) -> bool {
+        if self.stride().is_none() {
+            return self.ranges.covering(rank, w, emit);
+        }
+        for view in self
+            .layout
+            .views(self.subjects.len(), rank)
+            .into_iter()
+            .flatten()
+        {
+            if !self.ranges.covering(view, w, |h, _, w| emit(h, false, w)) {
+                return false;
+            }
+        }
+        true
     }
 
     fn local_label(&self, position: usize, w: &mut Work) -> usize {
         self.mapping.label(position, &self.by_label, w)
     }
 
-    fn columns(&self) -> Vec<&Column> {
-        let [starts, lengths, links] = self.ranges.columns();
-        let mut columns = vec![
-            &self.subjects,
-            starts,
-            lengths,
-            &self.p,
-            &self.o,
-            &self.by_label,
-            self.mapping.direct(),
-            links,
-            &self.reversed,
-            &self.by_subject,
-        ];
-        self.mapping.append(&mut columns);
-        if !self.receivers.implicit() {
-            columns.extend(self.receivers.columns());
+    /// Keep the smaller serialized directory independently on each
+    /// axis. The incidence permutation and logical heads are unchanged.
+    pub fn fold_spans(mut self, method: SpanIndex) -> Self {
+        self.ranges = self.ranges.fold(method);
+        self.receivers = self.receivers.fold(method);
+        self
+    }
+
+    /// Diagnostic only. Trace exactly the same bases and packed words
+    /// as Work::read_bytes, starting cold for each request.
+    #[cfg(feature = "footprint")]
+    pub fn footprint<R>(&self, read: impl FnOnce(&mut Work) -> R) -> (R, Work, Lines) {
+        self.body()
+            .inspect(16 + 8 * u64::from(self.stride().is_some()), read)
+    }
+    /// End at the logical owner or receiver group, including rank lookup.
+    #[cfg(feature = "footprint")]
+    pub fn incidence_probe(&self, post: bool, i: usize, w: &mut Work) -> usize {
+        if post {
+            self.mapping.owner(i, &self.by_subject, w)
+        } else {
+            self.local_label(i, w)
         }
-        columns
+    }
+
+    /// Logical subject heads, PO heads and their incidence count.
+    pub fn incidence_dimensions(&self) -> [usize; 3] {
+        [self.heads(), self.by_label.len() - 1, self.mapping.len()]
+    }
+
+    /// Method and physical record count for each folded catalog.
+    pub fn span_indexes(&self) -> [Option<(SpanIndex, usize)>; 2] {
+        [self.ranges.index(), self.receivers.index()]
+    }
+
+    fn body(&self) -> packed::Body<'_> {
+        let mut body = packed::Body::default();
+        body.payload([&self.subjects]);
+        self.ranges.payload(&mut body);
+        body.payload([&self.p, &self.o, &self.by_label]);
+        self.mapping.payload(&mut body);
+        self.ranges.links(&mut body);
+        body.navigation([&self.reversed]);
+        self.mapping.lookup(&mut body, &self.by_subject);
+        if !self.receivers.implicit() {
+            self.receivers.payload(&mut body);
+            self.receivers.links(&mut body);
+        }
+        self.ranges.extension(&mut body);
+        self.receivers.extension(&mut body);
+        body
     }
 
     /// Same checks as Index::open. Report the transition from reading
@@ -188,17 +274,25 @@ impl Relation {
             .strip_prefix(b"TLRA")
             .and_then(|x| x.split_first())
             .ok_or_else(invalid)?;
-        let (version, rest) = image_tail
-            .strip_prefix(b"00")
-            .and_then(|x| x.split_first())
-            .ok_or_else(invalid)?;
-        if !(b'1'..=b'6').contains(version) {
+        let [left, right, version, rest @ ..] = image_tail else {
+            return Err(invalid());
+        };
+        if !(b'1'..=b'8').contains(version) {
             return Err(invalid());
         }
         let code = *version - b'1';
-        let mode = [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize];
+        let mode = if code >= 6 {
+            Routing::Grid
+        } else {
+            [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize]
+        };
         image = rest;
         let total = packed::integer(&mut image)?;
+        let stride = if matches!(*kind, b'P' | b'Q') {
+            Some(usize::try_from(packed::integer(&mut image)?).map_err(|_| invalid())?)
+        } else {
+            None
+        };
         let mut read = || Column::read(&mut image);
         let subjects = read()?;
         let starts = read()?;
@@ -207,18 +301,23 @@ impl Relation {
         let o = read()?;
         let by_label = read()?;
         let direct = read()?;
-        let relation = Self {
+        let mut relation = Self {
+            layout: match stride {
+                Some(d) => SubjectOrder::from_stride(subjects.len(), d, *kind == b'Q')
+                    .ok_or_else(invalid)?,
+                None => SubjectOrder::default(),
+            },
             total,
             subjects,
             p,
             o,
             by_label,
-            ranges: Spans::open(starts, lengths, read()?, code >= 3),
+            ranges: Spans::open(starts, lengths, read()?, matches!(code, 3..=5 | 7)),
             reversed: read()?,
             by_subject: read()?,
             mapping: incidence::Map::read(mode, direct, &mut image)?,
             receivers: match kind {
-                b'D' => Spans::build(&[], &[]),
+                b'D' | b'P' | b'Q' => Spans::build(&[], &[]),
                 b'X' | b'Y' => {
                     let mut next = || Column::read(&mut image);
                     let groups = Spans::open(next()?, next()?, next()?, *kind == b'Y');
@@ -230,6 +329,8 @@ impl Relation {
                 _ => return Err(invalid()),
             },
         };
+        relation.ranges.read_directory(*left, &mut image)?;
+        relation.receivers.read_directory(*right, &mut image)?;
         if !image.is_empty() {
             return Err(invalid());
         }
@@ -266,7 +367,8 @@ impl Relation {
         if (1..s).any(|i| self.subjects.at(i - 1, &mut w) >= self.subjects.at(i, &mut w)) {
             return Err(invalid());
         }
-        self.ranges.validate(s, self.heads())?;
+        self.layout
+            .validate(s, self.heads(), &self.ranges, &mut w)?;
         let groups = self.by_label.len() - 1;
         self.receivers.validate(t, groups)?;
         let mut cursors: Vec<_> = (0..self.heads())
@@ -290,7 +392,7 @@ impl Relation {
         }
         for i in 0..groups {
             let width = self.receivers.span(i, &mut w).len() as u64;
-            let mut end = 0;
+            let mut posting = grammar::stride::Posting::new(self.layout, s);
             for at in run(&self.by_label, i, &mut w) {
                 let h = self.mapping.owner(at, &self.by_subject, &mut w);
                 let cur = cursors.get_mut(h).ok_or_else(invalid)?;
@@ -298,10 +400,7 @@ impl Relation {
                     return Err(invalid());
                 }
                 let span = self.ranges.span(h, &mut w);
-                if span.start < end {
-                    return Err(invalid());
-                }
-                end = span.end;
+                posting.accept(span.clone())?;
                 let area = width.checked_mul(span.len() as u64).ok_or_else(invalid)?;
                 total = total.checked_add(area).ok_or_else(invalid)?;
             }
@@ -323,17 +422,12 @@ impl Index for Relation {
         Self::build_with(sorted, Shape::Balanced)
     }
     fn size(&self) -> Size {
-        let cols = self.columns();
-        let core = cols.len() - if self.receivers.implicit() { 0 } else { 3 };
-        let replicas = core - self.mapping.replica_columns();
-        let sum = |slice: &[&Column]| slice.iter().map(|c| c.bytes()).sum::<u64>();
-        let [starts, lengths, links] = self.receivers.columns();
-        Size {
-            payload: sum(&cols[..7]) + starts.bytes() + lengths.bytes(),
-            navigation: sum(&cols[7..replicas]) + links.bytes(),
-            replicas: sum(&cols[replicas..core]),
-            framing: 16 + packed::HEADER * cols.len() as u64,
+        let mut size = self.body().size();
+        size.framing += 16;
+        if self.stride().is_some() {
+            size.navigation += 8;
         }
+        size
     }
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
         let mut version = *b"TLRAD001";
@@ -344,13 +438,21 @@ impl Index for Relation {
                 b'X'
             };
         }
-        version[7] += self.mapping.routing() as u8 + 3 * u8::from(self.ranges.crossing());
+        if self.stride().is_some() {
+            version[4] = if self.layout.split() { b'Q' } else { b'P' };
+        }
+        version[5] = self.ranges.code();
+        version[6] = self.receivers.code();
+        version[7] += match self.mapping.routing() {
+            Routing::Grid => 6 + u8::from(self.ranges.crossing()),
+            other => other as u8 + 3 * u8::from(self.ranges.crossing()),
+        };
         out.write_all(&version)?;
         out.write_all(&self.total.to_le_bytes())?;
-        for col in self.columns() {
-            col.write(out)?;
+        if let Some(step) = self.stride() {
+            out.write_all(&(step as u64).to_le_bytes())?;
         }
-        Ok(())
+        self.body().write(out)
     }
     fn open(image: &[u8]) -> io::Result<Self> {
         Self::open_observed(image, || {})

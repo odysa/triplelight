@@ -138,7 +138,7 @@ fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let [mode, kind, source, block, scratch, output] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|cut|whole|verify GRAPH|file N|SPO.bin BLOCK SPILL IMAGE",
+            "carry|grid|cut|whole|verify GRAPH|file N|SPO.bin BLOCK SPILL IMAGE",
         ));
     };
     if mode == "verify" {
@@ -152,13 +152,17 @@ fn main() -> io::Result<()> {
             let rows = rows.collect::<io::Result<Vec<_>>>()?;
             (Relation::routed(&rows, Shape::Runs, Routing::Reverse), None)
         }
-        "cut" | "carry" => {
+        "cut" | "carry" | "grid" => {
             let mut file = OpenOptions::new()
                 .create_new(true)
                 .read(true)
                 .write(true)
                 .open(scratch)?;
-            let (db, w) = Relation::streamed(rows, &mut file, block, mode == "carry")?;
+            let (db, w) = if mode == "grid" {
+                Relation::streamed_grid(rows, &mut file, block, true)?
+            } else {
+                Relation::streamed(rows, &mut file, block, mode == "carry")?
+            };
             assert_eq!(w.spill_bytes, file.metadata()?.len());
             (db, Some(w))
         }
