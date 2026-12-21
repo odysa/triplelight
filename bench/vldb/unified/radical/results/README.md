@@ -187,3 +187,60 @@ an execution benefit.
 cd bench/vldb/unified/radical
 python3 -B ledger.py results/cycles-1m.gz | cmp - results/cycles-1m.json
 ```
+
+## Maximal runs and crossing spans
+
+At c6d131051503932d359704755e9eab5ae11330ba the fourth
+[ledger](runs-1m.gz) and [summary](runs-1m.json) add shifted
+neighborhoods and complementary prefix and suffix labels. All 120
+processes and 720 ordered scans of reopened images agreed.
+Index bytes per triple below exclude the unchanged dictionary.
+The single column gives the maximal-run layout with one incidence
+mapping. Both orientations had identical bytes in this sample.
+
+| Graph | Flat | Balanced | Local | Runs | Single |
+|---|---:|---:|---:|---:|---:|
+| identical | 2.65653 | 0.00024 | 0.00024 | 0.00024 | 0.00028 |
+| cluster | 5.24523 | 1.90602 | 1.84455 | 1.55714 | 1.33650 |
+| stripe | 5.24523 | 5.24523 | 5.24523 | 5.24523 | 3.93277 |
+| five | 5.85647 | 3.65358 | 2.29531 | 1.80333 | 1.51262 |
+| hub | 10.37720 | 10.09596 | 10.09596 | 10.09596 | 8.61944 |
+| random | 9.90646 | 9.90646 | 9.90646 | 9.90646 | 8.21902 |
+| wide | 15.40646 | 15.40646 | 15.40646 | 15.40646 | 13.71900 |
+| shift | 4.55363 | 2.00088 | 1.96955 | 0.75042 | 0.64889 |
+| cuts | 2.63871 | 0.04768 | 0.04768 | 0.01923 | 0.01700 |
+| GO-basic subset | 7.19698 | 8.58626 | 8.37153 | 9.07233 | 7.69706 |
+| Citations | 4.42831 | 4.58844 | 4.57606 | 4.67953 | 3.62629 |
+
+For each selected synthetic family, the first value below is balanced
+and the second is maximal runs. Each has two incidence maps. Times are
+medians on a shared machine. Build and complete SPO scans use two
+measurements per cell. The weighted star count uses six.
+
+| Graph | Tokens | Build ms | Star ms | Forward ns | Full SPO ms |
+|---|---:|---:|---:|---:|---:|
+| cluster | 152,496 / 128,500 | 29.58 / 27.36 | 3.48 / 3.24 | 834 / 833 | 25.50 / 25.68 |
+| five | 504,832 / 200,000 | 49.39 / 30.28 | 2.33 / 0.98 | 750 / 583 | 20.63 / 16.45 |
+| shift | 243,039 / 58,838 | 40.72 / 19.28 | 6.15 / 2.24 | 980 / 1,062 | 31.38 / 55.78 |
+| cuts | 9,977 / 1,999 | 7.73 / 5.94 | 0.14 / 0.13 | 6,250 / 27,542 | 24.05 / 59.20 |
+
+Shift and cuts require crossing mode. On the cut construction every
+subject participates in 1,000 runs. Its 127 forward probes inspect
+12,489,336 logical bytes against 1,983,088 for balanced. Reverse
+intersection counts took 167 ns against 250 ns and the weighted sweep
+still uses no reconstructed triples. On wide, the sort of all one
+million runs raises peak process RSS from 222 to 255 MiB.
+
+**Real inputs again favor the flat layout.** On the ontology the run
+count falls from 66,432 to 61,418. Navigation rises from 69,280 to
+117,392 bytes. The citation graph saves only 3,705 tokens and spends
+37,416 more navigation bytes. Three aggregate calls on GO-basic now
+inspect 31,701,360 logical bytes against 17,866,104 for balanced.
+The run token optimum is a poor default on these graphs. Layout
+selection should price both link metadata and the cost of losing the
+ancestor-only execution path.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B ledger.py results/runs-1m.gz | cmp - results/runs-1m.json
+```
