@@ -103,7 +103,7 @@ def spec(slot, query):
     return f"{slot}:3:{p}"
 
 
-def execute(binary, image, mode, settings, arguments, *, source=None, fork=None):
+def execute(binary, image, mode, settings, arguments, *, source=None, fork=None, lane=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
     for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS", "TILE", "STEP", "OWNERS", "SELECT"), settings):
         env[f"TL_SUCCINCT_{key}"] = value
@@ -111,6 +111,8 @@ def execute(binary, image, mode, settings, arguments, *, source=None, fork=None)
         env["TL_SUCCINCT_SOURCE"] = source
     if fork is not None:
         env["TL_SUCCINCT_FORK_SCAN"] = fork
+    if lane is not None:
+        env["TL_SUCCINCT_LANE_SCAN"] = lane
     with tempfile.TemporaryFile("w+t") as stdout, tempfile.TemporaryFile("w+t") as stderr:
         start = time.monotonic_ns()
         process = subprocess.Popen([binary, image, mode, *arguments],

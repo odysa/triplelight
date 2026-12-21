@@ -154,3 +154,217 @@ fn bounded_carry_handles_saved_owners_and_saved_direct_columns() {
         }
     }
 }
+
+/// Build mixed-coverage lanes without depending on the planner's chosen
+/// cut. Codes interleave with the retained even object codes.
+fn functional(mode: usize, g: usize) -> (Detached, Vec<Vec<u32>>) {
+    use super::super::Support;
+    let m = 1393;
+    let local: Vec<u32> = (0..m as u32)
+        .filter(|&r| match mode {
+            0 => true,
+            1 => r % 5 == 1,
+            2 => (71..1102).contains(&r),
+            _ => r % 13 == 7,
+        })
+        .collect();
+    let d = local.len();
+    let support = match mode {
+        0 => Support::Global,
+        1 => Support::Complement(d),
+        2 => Support::Window {
+            start: 71,
+            len: d,
+            derived: false,
+        },
+        _ => Support::Union(Mask::build(m, &local)),
+    };
+    let k = (g * 5) - 1;
+    let mut labels = vec![vec![]; k];
+    let mut all = vec![vec![]; m];
+    for (i, &r) in local.iter().enumerate() {
+        for b in 0..g {
+            let q = (k - b).div_ceil(g);
+            let col = ((i + 3 * b) % q) * g + b;
+            all[r as usize].push((2 * col + 1) as u32);
+            labels[col].push(i as u32);
+        }
+    }
+    let live: Vec<_> = (0..m).filter(|&r| mode != 1 || all[r].is_empty()).collect();
+    let mut residual = vec![];
+    for &r in &live {
+        let code = (2 * (r % k)) as u32;
+        all[r].push(code);
+        residual.push(code);
+    }
+    for row in &mut all {
+        row.sort_unstable();
+    }
+    let count = live.len();
+    let inner = Bands::forks(
+        residual,
+        (0..count).collect(),
+        2 * k,
+        Orientation::Ternary(Some(0)),
+    );
+    let lanes = Lanes::build(g, d, &labels);
+    let mut edges = count;
+    let columns = labels
+        .iter()
+        .enumerate()
+        .map(|(j, v)| {
+            let base = edges;
+            edges += v.len();
+            Column {
+                code: 2 * j + 1,
+                base,
+                hits: lanes.column(j, d),
+            }
+        })
+        .collect();
+    (
+        Detached {
+            rows: m,
+            edges,
+            inner,
+            columns,
+            lanes,
+            live: Rows::build(m, &live),
+            support,
+        },
+        all,
+    )
+}
+
+#[test]
+fn lane_scans_restore_mixed_rows_with_exact_admission() {
+    for mode in 0..4 {
+        for g in [1, 3, 7] {
+            let (part, rows) = functional(mode, g);
+            let d = part.support.universe(part.rows);
+            let full =
+                part.edges + part.rows + (Bits::stream_bytes(part.edges) / 4) as usize + d + d / 2;
+            assert!(full > part.peak());
+            let wanted: Vec<_> = rows.iter().flatten().copied().collect();
+            let mut scalar = Work::default();
+            let baseline = part.restore_with(full, false, &mut scalar).unwrap();
+            assert_eq!(baseline.0, wanted);
+            for budget in [part.peak() - 1, part.peak(), full - 1, full] {
+                let mut w = Work::default();
+                let result = part.restore_with(budget, true, &mut w);
+                if budget < part.peak() {
+                    assert!(result.is_none());
+                    assert_eq!(w, Work::default());
+                    continue;
+                }
+                let (values, marks, free) = result.unwrap();
+                assert_eq!(values, wanted);
+                assert_eq!(free, budget - (Bits::stream_bytes(part.edges) / 4) as usize);
+                assert_eq!(
+                    marks.positions().collect::<Vec<_>>(),
+                    baseline.1.positions().collect::<Vec<_>>()
+                );
+                if budget < full {
+                    assert_eq!(w, scalar)
+                } else {
+                    assert_ne!(w, scalar)
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn lane_scans_gather_partial_intervals_and_decline_without_mutation() {
+    for mode in 0..4 {
+        for g in [1, 3, 7] {
+            let (part, rows) = functional(mode, g);
+            for region in [0..rows.len(), 0..3, 64..129, 77..972, 101..1275, 1341..1393] {
+                let direct = part.direct(&region, &mut Work::default());
+                let d = direct.len();
+                let needed = part.columns.len() + d + d / 2;
+                let tags: Vec<_> = region.clone().map(|r| r as u32).collect();
+                let mut expected = vec![];
+                for r in region.clone() {
+                    for &o in &rows[r] {
+                        if o % 2 == 1 {
+                            expected.push((o, r as u32));
+                        }
+                    }
+                }
+                expected.sort_unstable();
+                let mut work = Work::default();
+                let mut out = vec![u32::MAX; expected.len() + 3];
+                assert!(part
+                    .gather_lanes(
+                        (&direct, region.start),
+                        &tags,
+                        &mut out,
+                        &mut vec![0; needed - 1],
+                        &mut work
+                    )
+                    .is_none());
+                assert_eq!(work, Work::default());
+                assert!(out.iter().all(|&v| v == u32::MAX));
+                for tmp in [needed, needed + d] {
+                    assert_eq!(
+                        part.gather_lanes(
+                            (&direct, region.start),
+                            &tags,
+                            &mut out,
+                            &mut vec![0; tmp],
+                            &mut work
+                        ),
+                        Some(expected.len())
+                    );
+                    assert_eq!(&out[..3], &[u32::MAX; 3]);
+                    assert!(out[3..]
+                        .iter()
+                        .copied()
+                        .eq(expected.iter().map(|&(_, r)| r)));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn lane_scans_keep_order_around_retained_codes_in_both_scratch_branches() {
+    let (part, rows) = functional(3, 3);
+    let mut expected = vec![];
+    for (r, labels) in rows.iter().enumerate() {
+        for &o in labels {
+            expected.push((o, r as u32));
+        }
+    }
+    expected.sort_unstable();
+    let n = part.edges;
+    let d = part.support.universe(part.rows);
+    let needed = part.columns.len() + d + d / 2;
+    let direct = d * part.lanes.count();
+    assert!(direct + needed < rows.len());
+    for slots in [n / 2, rows.len() - 1, rows.len(), rows.len() + needed] {
+        for stop in [1, 53, usize::MAX] {
+            let mut tags: Vec<_> = (0..n as u32).collect();
+            let mut w = Work::default();
+            let mut got = vec![];
+            let more = part.carry(
+                0..rows.len(),
+                &mut tags,
+                &mut vec![0; slots],
+                &mut w,
+                &mut |o, group, _| {
+                    for &r in group.iter() {
+                        got.push((o, r));
+                        if got.len() == stop {
+                            return false;
+                        }
+                    }
+                    true
+                },
+            );
+            assert_eq!(more, stop > n);
+            assert_eq!(got, expected[..n.min(stop)]);
+        }
+    }
+}

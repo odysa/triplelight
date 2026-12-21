@@ -116,6 +116,10 @@ impl Hits {
 pub(super) struct Lanes(Vec<Arc<Matrix>>);
 
 impl Lanes {
+    pub(super) fn indices(&self) -> impl Iterator<Item = &Matrix> {
+        self.0.iter().map(AsRef::as_ref)
+    }
+
     pub(super) fn count(&self) -> usize {
         self.0.len()
     }

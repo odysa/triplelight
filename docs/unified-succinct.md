@@ -3024,3 +3024,52 @@ builds, weaker cross-lane joins and a 2.41× full-scan penalty. The
 initial design replaces cheap per-column successor walks with a
 separate inverse matrix traversal for every occurrence. This diagnoses
 the next two experiments.
+
+## A54. Stable traversal across co-covering functions
+
+A53 represents a direct occurrence by its lane, terminal run and
+within-run offset. A scalar inverse follows a select in every digit
+plane for each occurrence. The two optional A54 kernels operate on
+the entire lane. Neither changes the image. With the A51 controls,
+set `TL_SUCCINCT_LANE_SCAN=carry|restore|both`.
+
+```text
+A53  terminal index → invert every matrix level for each hit → PS owner
+
+A54  active PS owners → stable partitions per lane → global label run offsets
+     retained packets ← per-row merge ← scatter inverse functions to aligned holes
+```
+
+For carry, let the active part of a PS range have `h` local coordinates.
+The `g` lanes contribute exactly `gh` tags. Prefix sum the counts of
+each selected label over those coordinates to reserve its contiguous
+run. Build the active owner sequence in increasing PS order and carry
+it through each lane's stable partitions. Symbol `x` in lane `i` has
+global label slot `gx+i`. The destination runs do not overlap, and each
+run preserves PS order. The ordered merge with residual label runs can
+therefore use exactly A51's procedure. A directory of `k` offsets, `h`
+tags and `⌊h/2⌋` scratch positions must fit in the unused part of A51's
+temporary grant after staging either owner tags or direct hits. Failing
+that check leaves the original carry intact before any output.
+
+In the inverse traversal each active PS row reserves exactly `g` direct
+slots without counting hits by label. After inserting those gaps, invert
+one lane at a time with A46's stable merge. Write `gx+i`'s object code to
+that row's next direct slot. Sort only the direct portion of each active
+row before interleaving it with its sorted residual. This requires at
+most `O(gd log(g+1))` comparisons for the additional row sorts and
+`O(d Σ_b log(q_b+1))` operations for the digit planes, plus local rank
+translation, gap insertion and the existing residual route. The required
+grant in 32-bit cells is the maximum of A51's peak and
+`n + m + V(n)/4 + d + ⌊d/2⌋`. The old delimiter, inverse lane workspace
+and final row merge workspace have disjoint lifetimes. When this peak
+does not fit, the inverse still accepts A51's smaller grant.
+
+The tests cover a grant short by one slot in both directions. They also
+check nonaligned partial intervals, empty ranges, direct and remaining
+row overlap, the two owner staging strategies and interrupted output.
+Accounting charges sorted positions for each submitted carry and for
+every row portion requiring a second sort. Temporary writes charge each
+directory offset, repeated lane input, scatter and matrix scratch use.
+The limit refers to explicit scratch arrays. It excludes the immutable
+relation, stack, allocator metadata and external consumer.

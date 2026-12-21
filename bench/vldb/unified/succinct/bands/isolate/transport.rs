@@ -1,5 +1,6 @@
 //! Traverse a split image in either direction without a row × column
 //! probe loop. Both directions walk the moved incidences in code order.
+mod functions;
 #[cfg(test)]
 mod tests;
 use super::{Bands, Bits, Column, Detached, Span, Work};
@@ -88,7 +89,12 @@ impl Detached {
         let mass = if save {
             tmp[..rows.len()].copy_from_slice(&tags[..rows.len()]);
             w.buffered += rows.len() as u64;
-            self.gather(&local, rows.start, tmp, tags, w)
+            let (owners, free) = tmp.split_at_mut(rows.len());
+            self.gather_adaptive((&local, rows.start), owners, tags, free, w)
+        } else if self.lanes.count() != 0 {
+            let boundary = tmp.len() - self.lanes.count() * local.len();
+            let (free, direct) = tmp.split_at_mut(boundary);
+            self.gather_adaptive((&local, rows.start), tags, direct, free, w)
         } else {
             self.gather(&local, rows.start, tags, tmp, w)
         };
@@ -164,6 +170,15 @@ impl Detached {
         budget: usize,
         w: &mut Work,
     ) -> Option<(Vec<u32>, Bits, usize)> {
+        self.restore_with(budget, self.lanes.count() != 0 && functions::route().1, w)
+    }
+
+    fn restore_with(
+        &self,
+        budget: usize,
+        bulk: bool,
+        w: &mut Work,
+    ) -> Option<(Vec<u32>, Bits, usize)> {
         let n = self.edges;
         let r = self.inner.edges();
         if n > u32::MAX as usize || budget < self.peak() {
@@ -178,22 +193,36 @@ impl Detached {
             (values, Some(cuts))
         };
         let mut cursor = vec![0u32; self.rows];
-        for c in &self.columns {
-            w.read_bytes += 8;
-            c.hits.owners(0..c.hits.len(), w, |row, w| {
-                cursor[self.logical(row, w)] += 1
-            });
+        let d = self.support.universe(self.rows);
+        let bulk =
+            bulk && budget >= n + self.rows + (Bits::stream_bytes(n) / 4) as usize + d + d / 2;
+        if bulk {
+            for i in 0..d {
+                cursor[self.logical(i, w)] = self.lanes.count() as u32;
+            }
+            w.buffered += (self.rows + d) as u64;
+        } else {
+            for c in &self.columns {
+                w.read_bytes += 8;
+                c.hits.owners(0..c.hits.len(), w, |row, w| {
+                    cursor[self.logical(row, w)] += 1
+                });
+            }
+            w.buffered += (self.rows + n - r) as u64;
         }
-        w.buffered += (self.rows + n - r) as u64;
         let cuts = self.insert_gaps(&mut values, &mut cursor, old.as_ref(), w);
         drop(old);
-        for c in &self.columns {
-            w.read_bytes += 8;
-            c.hits.owners(0..c.hits.len(), w, |row, w| {
-                let row = self.logical(row, w);
-                values[cursor[row] as usize] = c.code as u32;
-                cursor[row] += 1;
-            });
+        if bulk {
+            self.restore_lanes(&mut values, &mut cursor, w);
+        } else {
+            for c in &self.columns {
+                w.read_bytes += 8;
+                c.hits.owners(0..c.hits.len(), w, |row, w| {
+                    let row = self.logical(row, w);
+                    values[cursor[row] as usize] = c.code as u32;
+                    cursor[row] += 1;
+                });
+            }
         }
         w.buffered += (2 * (n - r)) as u64;
         w.sorted += (n - r) as u64;
