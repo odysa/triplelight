@@ -16,6 +16,14 @@ def weights(factor):
     return result
 
 
+def require_source_edge(graph, left, anchor, inverse):
+    """Fixture validation outside the event model. All rows must witness the same edge."""
+    identifier(anchor)
+    _, reverse = graph.orient(inverse)
+    if left.keys() - set(reverse.get(anchor, ())):
+        raise ValueError("invalid source factor for this orientation")
+
+
 @dataclass
 class Result:
     count: int = 0

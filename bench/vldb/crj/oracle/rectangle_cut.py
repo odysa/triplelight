@@ -3,7 +3,7 @@ from itertools import chain
 
 from .cut import Allocation, Certificate, PrefixCut
 from .graph import complete, identifier
-from .rectangle import weights
+from .rectangle import require_source_edge, weights
 
 
 class _Intervals:
@@ -48,16 +48,19 @@ def _common_first(left, right, forward, reverse, anchor):
 
 
 def minimum_rectangle(graph, left, right, *, plus=True, inverse=False, labels=False, anchor=None,
-                      max_events=500_000):
+                      source_credit=False, max_events=500_000):
     """Generate only positive pairs and free exceptions. Complete walks are untimed."""
     if anchor is not None:
         identifier(anchor)
         labels = True
     left, right = weights(left), weights(right)
+    if source_credit:
+        require_source_edge(graph, left, anchor, inverse)
     if not left or not right or not graph.known:
         return Allocation(dict.fromkeys(left, 0), dict.fromkeys(right, 0))
     forward, reverse = graph.orient(inverse)
-    if labels and (plus or left.keys().isdisjoint(right)) and _common_first(left, right, forward, reverse, anchor):
+    if (labels and not source_credit and (plus or left.keys().isdisjoint(right))
+            and _common_first(left, right, forward, reverse, anchor)):
         # Missing k > 0 sources forces every target to buy at least k+1
         # events. The symmetric argument handles missing targets.
         return Allocation(dict.fromkeys(left, 1), dict.fromkeys(right, 1))
@@ -71,7 +74,9 @@ def minimum_rectangle(graph, left, right, *, plus=True, inverse=False, labels=Fa
             profiles[role][v] = walk
             marks[role][v] = {walk.length}
             if anchor is not None:
-                if anchor in walk.arrivals:
+                if source_credit and (role == "f" or v == anchor):
+                    selected[role][v] = anchor, 0
+                elif anchor in walk.arrivals:
                     selected[role][v] = anchor, walk.arrivals[anchor]
             elif labels:
                 for node, k in walk.arrivals.items():

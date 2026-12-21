@@ -1,0 +1,31 @@
+{
+  "format": "wd-source-credit-v1",
+  "manifest_sha256": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "static_sha256": "737100c1afa2a9c7948f046bf35e4066f266f70587db5ef9538e648885ffc0f1",
+  "select_all": 2658,
+  "count_queries": 0,
+  "simple_both": {
+    "star/both": 7,
+    "plus/both": 10
+  },
+  "candidates": [
+    "c2rpqs/234",
+    "c2rpqs/273",
+    "c2rpqs/304",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "paths/201",
+    "c2rpqs/6",
+    "paths/152",
+    "c2rpqs/143",
+    "c2rpqs/217",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/152",
+    "c2rpqs/123"
+  ],
+  "same_predicate": []
+}
