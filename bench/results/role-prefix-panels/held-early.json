@@ -1,0 +1,542 @@
+{
+  "campaigns": {
+    "joint-compact-label": {
+      "budget_slots": [],
+      "checked_sha256": "63cdf4ff515f244fb2ada5ee54258136cf789e73dc17ee7111c074444b3c6913",
+      "completed": 6,
+      "peaks": [
+        476,
+        302,
+        200,
+        146,
+        151,
+        152
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "fa8e5ca31c1e7970ce25940c43d9019619ed1422366122685c74f438be069b8e"
+        }
+      },
+      "totals": {
+        "forward": 349,
+        "meetings": 0,
+        "reused": 1302,
+        "reverse": 235
+      }
+    },
+    "joint-compact-location": {
+      "budget_slots": [],
+      "checked_sha256": "65800be07c9965fb93465191b19a428b32552710c0e8aff1aa81d4b4727419a3",
+      "completed": 6,
+      "peaks": [
+        288,
+        226,
+        226,
+        180,
+        180,
+        180
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "1c80197b3a0bd489d60f984d6ad21326b2efcdf5976488a0b8be8092c85fe387"
+        }
+      },
+      "totals": {
+        "forward": 408,
+        "meetings": 0,
+        "reused": 1230,
+        "reverse": 312
+      }
+    },
+    "joint-compact-neighbors": {
+      "budget_slots": [],
+      "checked_sha256": "577e2798722031797297f63ea70bee5591bcceeca52b571176d69456cd9aff50",
+      "completed": 6,
+      "peaks": [
+        461,
+        365,
+        414,
+        397,
+        406,
+        406
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "6bf7aa5a9019c5c163253d49db18eacc6fb0f8df4c570d57cec9054b803dd082"
+        }
+      },
+      "totals": {
+        "forward": 1280,
+        "meetings": 0,
+        "reused": 1367,
+        "reverse": 1207
+      }
+    },
+    "joint-compact-subClassOf": {
+      "budget_slots": [],
+      "checked_sha256": "d21948b46a4e8cf17ee5525891da22172639c3061b693f25e6b605382677d189",
+      "completed": 6,
+      "peaks": [
+        1391,
+        795,
+        1285,
+        1281,
+        1317,
+        1318
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 991544,
+          "sha256": "502be41f5d79ff395c000f7a8de41a7e04de573bb874bc730a9ce239300f33fa"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "caee05e28d348d852ad8f17db29356781c33b1a873f764248ff446eebbed5a78"
+        }
+      },
+      "totals": {
+        "forward": 2088,
+        "meetings": 0,
+        "reused": 1416,
+        "reverse": 1968
+      }
+    },
+    "joint-expanded-label": {
+      "budget_slots": [],
+      "checked_sha256": "22756e0b1520b0d1b75dc5ea8ef0d5d7c2f1fc79698035c7b07c893cc963949c",
+      "completed": 6,
+      "peaks": [
+        239,
+        180,
+        175,
+        139,
+        140,
+        140
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "cee0b0fb40cd4762ac46621aa93f022a16c919a465e02127f4a968e270c054e0"
+        }
+      },
+      "totals": {
+        "forward": 243,
+        "meetings": 0,
+        "reused": 1402,
+        "reverse": 169
+      }
+    },
+    "joint-expanded-location": {
+      "budget_slots": [],
+      "checked_sha256": "65800be07c9965fb93465191b19a428b32552710c0e8aff1aa81d4b4727419a3",
+      "completed": 6,
+      "peaks": [
+        288,
+        226,
+        226,
+        180,
+        180,
+        180
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "8a962b5cc66c9af6872347d89708d664cada79cc844d87939c6a5b746817c5b5"
+        }
+      },
+      "totals": {
+        "forward": 408,
+        "meetings": 0,
+        "reused": 1230,
+        "reverse": 312
+      }
+    },
+    "joint-expanded-neighbors": {
+      "budget_slots": [],
+      "checked_sha256": "577e2798722031797297f63ea70bee5591bcceeca52b571176d69456cd9aff50",
+      "completed": 6,
+      "peaks": [
+        461,
+        365,
+        414,
+        397,
+        406,
+        406
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "b8d23c65f9181f355280ad4415d4787d04483879f5a5da7b1659524ed2d73bb0"
+        }
+      },
+      "totals": {
+        "forward": 1280,
+        "meetings": 0,
+        "reused": 1367,
+        "reverse": 1207
+      }
+    },
+    "joint-expanded-subClassOf": {
+      "budget_slots": [],
+      "checked_sha256": "d21948b46a4e8cf17ee5525891da22172639c3061b693f25e6b605382677d189",
+      "completed": 6,
+      "peaks": [
+        1391,
+        795,
+        1285,
+        1281,
+        1317,
+        1318
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2740264,
+          "sha256": "9b1a2ca35f47e5696912dd924ab70bd9682e4825a450b0429db8ef9a4f060099"
+        },
+        "packet": {
+          "bytes": 1963,
+          "sha256": "72c5bc8184b6993cc44399adc8a8cdbc13d504a729eba1ecbda9123c486cf781"
+        }
+      },
+      "totals": {
+        "forward": 2088,
+        "meetings": 0,
+        "reused": 1416,
+        "reverse": 1968
+      }
+    },
+    "role-compact-label": {
+      "budget_slots": [],
+      "checked_sha256": "63cdf4ff515f244fb2ada5ee54258136cf789e73dc17ee7111c074444b3c6913",
+      "completed": 6,
+      "peaks": [
+        476,
+        294,
+        194,
+        146,
+        151,
+        152
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "fa8e5ca31c1e7970ce25940c43d9019619ed1422366122685c74f438be069b8e"
+        }
+      },
+      "totals": {
+        "forward": 349,
+        "meetings": 0,
+        "reused": 1302,
+        "reverse": 235
+      }
+    },
+    "role-compact-location": {
+      "budget_slots": [],
+      "checked_sha256": "65800be07c9965fb93465191b19a428b32552710c0e8aff1aa81d4b4727419a3",
+      "completed": 6,
+      "peaks": [
+        288,
+        226,
+        226,
+        180,
+        180,
+        180
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "1c80197b3a0bd489d60f984d6ad21326b2efcdf5976488a0b8be8092c85fe387"
+        }
+      },
+      "totals": {
+        "forward": 408,
+        "meetings": 0,
+        "reused": 1230,
+        "reverse": 312
+      }
+    },
+    "role-compact-neighbors": {
+      "budget_slots": [],
+      "checked_sha256": "b5c08207bd7fb8ebc6a1b372117319f80358d6a2c9d968e1b81970cec253f7b2",
+      "completed": 6,
+      "peaks": [
+        461,
+        335,
+        369,
+        352,
+        357,
+        358
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1960,
+          "sha256": "6bf7aa5a9019c5c163253d49db18eacc6fb0f8df4c570d57cec9054b803dd082"
+        }
+      },
+      "totals": {
+        "forward": 1160,
+        "meetings": 0,
+        "reused": 1367,
+        "reverse": 1087
+      }
+    },
+    "role-compact-subClassOf": {
+      "budget_slots": [],
+      "checked_sha256": "b1b5b1560d42f27fbbda98d790b5cfe0a8e0b309da30f2f5761103bb77cf0e17",
+      "completed": 6,
+      "peaks": [
+        1393,
+        663,
+        979,
+        983,
+        1002,
+        1004
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 954032,
+          "sha256": "fd1ef06da0fdfc9bf5c05cde77977b34be9f5ace10a7570238d5fbb600036c2f"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "caee05e28d348d852ad8f17db29356781c33b1a873f764248ff446eebbed5a78"
+        }
+      },
+      "totals": {
+        "forward": 1958,
+        "meetings": 0,
+        "reused": 1416,
+        "reverse": 1838
+      }
+    },
+    "role-expanded-label": {
+      "budget_slots": [],
+      "checked_sha256": "22756e0b1520b0d1b75dc5ea8ef0d5d7c2f1fc79698035c7b07c893cc963949c",
+      "completed": 6,
+      "peaks": [
+        239,
+        180,
+        175,
+        139,
+        140,
+        140
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1962,
+          "sha256": "cee0b0fb40cd4762ac46621aa93f022a16c919a465e02127f4a968e270c054e0"
+        }
+      },
+      "totals": {
+        "forward": 243,
+        "meetings": 0,
+        "reused": 1402,
+        "reverse": 169
+      }
+    },
+    "role-expanded-location": {
+      "budget_slots": [],
+      "checked_sha256": "65800be07c9965fb93465191b19a428b32552710c0e8aff1aa81d4b4727419a3",
+      "completed": 6,
+      "peaks": [
+        288,
+        226,
+        226,
+        180,
+        180,
+        180
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "8a962b5cc66c9af6872347d89708d664cada79cc844d87939c6a5b746817c5b5"
+        }
+      },
+      "totals": {
+        "forward": 408,
+        "meetings": 0,
+        "reused": 1230,
+        "reverse": 312
+      }
+    },
+    "role-expanded-neighbors": {
+      "budget_slots": [],
+      "checked_sha256": "b5c08207bd7fb8ebc6a1b372117319f80358d6a2c9d968e1b81970cec253f7b2",
+      "completed": 6,
+      "peaks": [
+        461,
+        335,
+        369,
+        352,
+        357,
+        358
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1961,
+          "sha256": "b8d23c65f9181f355280ad4415d4787d04483879f5a5da7b1659524ed2d73bb0"
+        }
+      },
+      "totals": {
+        "forward": 1160,
+        "meetings": 0,
+        "reused": 1367,
+        "reverse": 1087
+      }
+    },
+    "role-expanded-subClassOf": {
+      "budget_slots": [],
+      "checked_sha256": "b1b5b1560d42f27fbbda98d790b5cfe0a8e0b309da30f2f5761103bb77cf0e17",
+      "completed": 6,
+      "peaks": [
+        1393,
+        663,
+        979,
+        983,
+        1002,
+        1004
+      ],
+      "pins": {
+        "binary": {
+          "bytes": 16694272,
+          "sha256": "9e37b8169d3622a9bd40a1a00e122fa915db4d66dc6f7e8990ae7a7f415dfdff"
+        },
+        "image": {
+          "bytes": 2599320,
+          "sha256": "7352069fa9c4f63c31574ae5650815bb3e9b66be3038973c7b9d0c654b8ca81b"
+        },
+        "packet": {
+          "bytes": 1963,
+          "sha256": "72c5bc8184b6993cc44399adc8a8cdbc13d504a729eba1ecbda9123c486cf781"
+        }
+      },
+      "totals": {
+        "forward": 1958,
+        "meetings": 0,
+        "reused": 1416,
+        "reverse": 1838
+      }
+    }
+  },
+  "g6": "a26d316430cc091bacdb05caa557d67799ba6b97fed1a1e862d99e709510e63f",
+  "gr": "76014fec0550d1b8b0eba6e46e696b5492afc50cefe49ce08af36633f4fd232f",
+  "summary": {
+    "forward_starts": 1536,
+    "held": 96,
+    "lower_both_vs_retire": 0,
+    "lower_defer": 20,
+    "lower_retire": 96,
+    "saved_starts": 112
+  }
+}

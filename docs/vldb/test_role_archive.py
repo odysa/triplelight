@@ -65,3 +65,21 @@ class TestControls(unittest.TestCase):
         self.assertEqual(result["bytes_fewer"], 1)
         self.assertEqual(result["total_bytes_more"], 1)
         self.assertEqual(result["total_bytes_after"], 14)
+
+    def test_recovery_pins_last_use_and_navigation(self):
+        from .role_recovery import check
+
+        flags = dict(mask_words=2**19, owner_keys=2**20, records=2**22,
+                     star=False, positions=True, retire=True)
+        settings = {"TL_FIBER_GAP": "bounded", "TL_FIBER_WALK": "both",
+                    "TL_SUCCINCT_CUTS": "span"}
+        protocol = dict(flags=flags, settings=settings, timeout=180, os="Darwin",
+                        arch="arm64")
+        check("retire/a", dict(plan=json.dumps(protocol)))
+        with self.assertRaisesRegex(ValueError, "flags"):
+            check("defer/a", dict(plan=json.dumps(protocol)))
+        with self.assertRaisesRegex(ValueError, "campaign"):
+            check("retire/..", dict(plan=json.dumps(protocol)))
+        flags["positions"] = False
+        with self.assertRaisesRegex(ValueError, "resume"):
+            check("one/a", dict(plan=json.dumps(protocol)))

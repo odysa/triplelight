@@ -37,6 +37,22 @@ impl Cursor {
         }
     }
 
+    fn records(&self) -> usize {
+        1 + self.todo.len()
+            + self.current.as_ref().map_or(0, Row::records)
+            + self.discovered.len()
+            + self.reached.len()
+            + self.literals.len()
+    }
+
+    fn decision(&self, target: Key) -> Option<bool> {
+        if self.reached.contains(&target) {
+            Some(true)
+        } else {
+            self.exhausted().then_some(false)
+        }
+    }
+
     fn exhausted(&self) -> bool {
         self.current.is_none() && self.todo.is_empty()
     }
@@ -116,6 +132,18 @@ impl Searches {
         }
     }
 
+    /// The factor order is unique. This cursor cannot be addressed again.
+    pub(super) fn retire(&mut self, root: Key, budget: &mut Budget) {
+        let map = if self.schedule == Schedule::Reverse {
+            &mut self.reverse
+        } else {
+            &mut self.forward
+        };
+        if let Some(cursor) = map.remove(&root) {
+            budget.used -= cursor.records();
+        }
+    }
+
     pub(super) fn positive<const J: bool>(
         &mut self,
         nav: &Navigator<J>,
@@ -128,16 +156,23 @@ impl Searches {
             return Cursor::acquire(&mut self.reverse, t, REVERSE, budget, stats)?
                 .one_way(nav, p, s, budget, stats);
         }
+        if nav.defer && self.schedule != Schedule::Forward {
+            if let Some(result) = self.reverse.get(&t).and_then(|r| r.decision(s)) {
+                return Ok(result);
+            }
+        }
         let f = Cursor::acquire(&mut self.forward, s, FORWARD, budget, stats)?;
         if self.schedule == Schedule::Forward {
             return f.one_way(nav, p, t, budget, stats);
         }
-        if f.reached.contains(&t) || f.exhausted() {
-            return Ok(f.reached.contains(&t));
+        if let Some(result) = f.decision(t) {
+            return Ok(result);
         }
         let r = Cursor::acquire(&mut self.reverse, t, REVERSE, budget, stats)?;
-        if r.reached.contains(&s) || r.exhausted() {
-            return Ok(r.reached.contains(&s));
+        if !nav.defer {
+            if let Some(result) = r.decision(s) {
+                return Ok(result);
+            }
         }
         let meet = self.schedule == Schedule::Meeting;
         if meet && overlap(&f.literals, &r.literals) {

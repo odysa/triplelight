@@ -37,6 +37,19 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
         )
         .unwrap();
         let nav = if positions { nav.positions() } else { nav };
+        let mut compact = Navigator::prepare(
+            &db,
+            mode,
+            usize::MAX,
+            usize::MAX,
+            &mut Preparation::default(),
+        )
+        .unwrap()
+        .retire()
+        .defer();
+        if positions {
+            compact = compact.positions();
+        }
         for policy in SCHEDULES {
             for star in [false, true] {
                 let mut stats = Stats::default();
@@ -46,6 +59,22 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
                     Ok(expected[star as usize]),
                     "{input:?} {mode:?} {policy:?} {star}"
                 );
+                let mut compact_stats = Stats::default();
+                assert_eq!(
+                    compact.count(
+                        [&a, &b],
+                        7,
+                        star,
+                        policy,
+                        stats.peak_records,
+                        &mut compact_stats
+                    ),
+                    result
+                );
+                assert_eq!(compact_stats.events, stats.events);
+                assert_eq!(compact_stats.reused, stats.reused);
+                assert_eq!(compact_stats.meetings, stats.meetings);
+                assert!(compact_stats.peak_records <= stats.peak_records);
                 assert_eq!(
                     stats.events[0] + stats.events[1],
                     stats.steps
@@ -182,4 +211,45 @@ fn inactive_star_identity_and_absent_predicate_are_free() {
             }
         }
     }
+}
+
+#[test]
+fn defer_an_entire_row_and_retire_interrupted_queues() {
+    let input: Vec<_> = (0..64).map(|i| [i, 8, i]).chain([[128, 7, 128]]).collect();
+    let a: Vec<_> = (0..64).map(|i| (i, 1)).collect();
+    let b = [(1024, 1)];
+    let db = Fibers::<false>::build(&input);
+    let nav =
+        || Navigator::prepare(&db, Projection::Cells, 0, 0, &mut Preparation::default()).unwrap();
+    let mut stats = Stats::default();
+    let mut count = |reader: Navigator<'_, false>, budget| {
+        let answer = reader.count([&a, &b], 7, false, Schedule::Paired, budget, &mut stats);
+        (answer, stats.starts, stats.peak_records)
+    };
+    let eager = count(nav(), 1000);
+    let deferred = count(nav().defer(), 1000);
+    assert_eq!(eager.1, [64, 1]);
+    assert_eq!(deferred.1, [1, 1]);
+    assert_eq!(count(nav(), deferred.2).0, Err(Failure::Budget));
+    for reader in [nav().defer(), nav().retire().defer()] {
+        assert_eq!(count(reader, deferred.2).0, Ok(0));
+    }
+    assert_eq!(count(nav().defer(), deferred.2 - 1).0, Err(Failure::Budget));
+    // The first positive ends its unfinished list with work still queued.
+    let mut stats = Stats::default();
+    let compact = nav().retire();
+    assert_eq!(
+        compact.count([&a, &a], 8, false, Schedule::Reverse, 500, &mut stats),
+        Ok(64)
+    );
+    assert_eq!(stats.starts, [0, 64]);
+    let peak = stats.peak_records;
+    assert_eq!(
+        compact.count([&a, &a], 8, false, Schedule::Reverse, peak - 1, &mut stats),
+        Err(Failure::Budget)
+    );
+    assert_eq!(
+        nav().count([&a, &a], 8, false, Schedule::Reverse, peak, &mut stats),
+        Err(Failure::Budget)
+    );
 }

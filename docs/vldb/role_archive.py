@@ -20,6 +20,29 @@ FIELDS = ("request.json", "stdout", "stderr", "resources.json", "verdict.json")
 ARCHIVE = ROOT / "captures.json.gz"
 
 
+def capture_panel(plan, binary):
+    raw = plan.read_text()
+    design = json.loads(raw)
+    require(
+        design["pins"]["binary"]
+        == {"sha256": sha256(binary).hexdigest(), "bytes": len(binary)},
+        "unregistered binary",
+    )
+    jobs = design["jobs"]
+    attempts = [
+        {
+            field: (plan.parent / str(i) / field).read_text()
+            for field in FIELDS
+        }
+        for i in range(len(jobs))
+    ]
+    require(
+        len(list(plan.parent.glob("*/verdict.json"))) == len(jobs),
+        "extra attempt",
+    )
+    return dict(plan=raw, attempts=attempts)
+
+
 def capture(root):
     archive = {}
     for version, path, groups in (
@@ -31,28 +54,7 @@ def capture(root):
         exe = (path / "launch").read_bytes()
         for group in groups:
             for plan in sorted((path / group).glob("*/plan.json")):
-                raw = plan.read_text()
-                design = json.loads(raw)
-                require(
-                    design["pins"]["binary"]
-                    == {"sha256": sha256(exe).hexdigest(), "bytes": len(exe)},
-                    "unregistered binary",
-                )
-                jobs = design["jobs"]
-                attempts = [
-                    {
-                        field: (plan.parent / str(i) / field).read_text()
-                        for field in FIELDS
-                    }
-                    for i in range(len(jobs))
-                ]
-                require(
-                    len(list(plan.parent.glob("*/verdict.json"))) == len(jobs),
-                    "extra attempt",
-                )
-                archive[f"{group}/{plan.parent.name}"] = dict(
-                    plan=raw, attempts=attempts
-                )
+                archive[f"{group}/{plan.parent.name}"] = capture_panel(plan, exe)
     return dict(sources=SOURCES, panels=archive)
 
 
@@ -64,7 +66,7 @@ def paths():
     return {f"frozen/{k}" for k in gold("v1")} | set(gold("v2")["campaigns"])
 
 
-def check_plan(plan, version):
+def check_plan(plan, version, *, extra=None):
     settings = {
         "TL_FIBER_GAP": "bounded",
         "TL_FIBER_WALK": "both",
@@ -76,7 +78,23 @@ def check_plan(plan, version):
     if version == "v2":
         require(type(plan["flags"]["positions"]) is bool, "navigation switch")
         flags["positions"] = plan["flags"]["positions"]
+    if extra:
+        flags.update(extra)
     require(plan["flags"] == flags, "changed flags")
+
+
+def restore(target, panel):
+    target.mkdir(parents=True)
+    (target / "plan.json").write_text(panel["plan"])
+    require(
+        len(json.loads(panel["plan"])["jobs"]) == len(panel["attempts"]), "slots"
+    )
+    for i, data in enumerate(panel["attempts"]):
+        slot = target / str(i)
+        slot.mkdir()
+        require(set(data) == set(FIELDS), "missing output")
+        for field in FIELDS:
+            (slot / field).write_text(data[field])
 
 
 def unpack(archive, root):
@@ -91,18 +109,7 @@ def unpack(archive, root):
             "unsafe label",
         )
         check_plan(json.loads(panel["plan"]), "v1" if group == "frozen" else "v2")
-        target = root / group / label
-        target.mkdir(parents=True)
-        (target / "plan.json").write_text(panel["plan"])
-        require(
-            len(json.loads(panel["plan"])["jobs"]) == len(panel["attempts"]), "slots"
-        )
-        for i, data in enumerate(panel["attempts"]):
-            slot = target / str(i)
-            slot.mkdir()
-            require(set(data) == set(FIELDS), "missing output")
-            for field in FIELDS:
-                (slot / field).write_text(data[field])
+        restore(root / group / label, panel)
     require(role_native.audit(root / "frozen") == gold("v1"), "v1 logical replay")
     require(role_native_v2.audit(root) == gold("v2"), "v2 logical replay")
 

@@ -3,6 +3,7 @@
 mod directory;
 mod expand;
 mod gap;
+mod grouping;
 use gap::Gap;
 mod leaders;
 pub mod reach;
@@ -130,6 +131,9 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
     const NAME: &'static str = if JOINT { "joint-fibers" } else { "role-fibers" };
     const METERED: bool = true;
     fn build(sorted: &[Triple]) -> Self {
+        if let Some(grouped) = grouping::build(sorted) {
+            return grouped;
+        }
         let s = classes(sorted, JOINT, true);
         let o = (!JOINT).then(|| classes(sorted, true, false));
         let mut rows = 0;

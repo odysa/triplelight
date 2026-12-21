@@ -49,8 +49,9 @@ jobs:
           RELATION_TRIAL="$CARGO_TARGET_DIR/debug/relation-trial" python3 -B -m unittest discover -s trial -p 'test_matrix.py'
       - name: Verify role-class prices and interrupted reachability on the trial binary
         run: |
-          python3 -B -m unittest docs.vldb.test_role_prefixes docs.vldb.test_role_masks docs.vldb.test_role_prices docs.vldb.test_role_exposure docs.vldb.test_role_archive
+          python3 -B -m unittest docs.vldb.test_role_prefixes docs.vldb.test_role_masks docs.vldb.test_role_prices docs.vldb.test_role_exposure docs.vldb.test_role_archive docs.vldb.test_role_retirement
           python3 -B -m docs.vldb.role_archive | cmp - bench/results/role-prefix-panels/physical.json
+          python3 -B -m docs.vldb.role_recovery
           for scope in panels yago; do
             extra=()
             if [[ "$scope" = yago ]];then extra=(--yago);fi
@@ -60,6 +61,7 @@ jobs:
           done
           rustc --edition=2021 --cfg 'feature="fiber"' -Dwarnings -Copt-level=1 --test bench/vldb/unified/hybrid/check.rs -o "$RUNNER_TEMP/role-tests"
           "$RUNNER_TEMP/role-tests" --test-threads=2
+          python3 -B -m docs.vldb.role_retire_fixture "$RUNNER_TEMP/relation-target/debug/relation-trial"
           python3 -B -m docs.vldb.role_alias_fixture "$RUNNER_TEMP/relation-target/debug/relation-trial"
       - name: Replay independently answered operation packets
         run: python3 -B -m unittest bench.vldb.unified.panels.test_positive
