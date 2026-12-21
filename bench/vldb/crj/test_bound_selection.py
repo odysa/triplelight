@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 import unittest
 
@@ -140,3 +141,23 @@ class BoundSelection(unittest.TestCase):
                              if arm == "bound" and status == "ok"), 8)
         self.assertEqual(sum(n for (_, _, status, _), n in counts.items()
                              if status == "memory_limit"), 26)
+
+    def test_guarded_replay_reproduces_the_measured_two_step_panel(self):
+        folder = Path(__file__).resolve().parents[2] / "results" / "vldb-bound-selection"
+        old = folder / "pair.jsonl"
+        new = folder / "guarded.jsonl"
+        reference = folder / "preview.jsonl"
+        self.assertEqual(pair_comparison(reference, old), pair_comparison(reference, new))
+        first, *a = map(json.loads, old.read_bytes().splitlines())
+        second, *b = map(json.loads, new.read_bytes().splitlines())
+        for field in ("candidate_worker", "revision"):
+            self.assertNotEqual(first.pop(field), second.pop(field))
+        self.assertEqual(first, second)
+        streams = 0
+        for left, right in zip(a, b, strict=True):
+            for plan in right["plans"]:
+                if plan["position"] == "pair":
+                    self.assertEqual(plan.pop("selection_resumed"), 0)
+                    streams += 1
+            self.assertEqual(left, right)
+        self.assertEqual(streams, 8)

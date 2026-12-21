@@ -108,3 +108,40 @@ caps, schedule, inputs and independent references. Preserve every
 failure and compare the new panel with the earlier two-step ledger.
 In particular, check both path counts, all ordered reply digests and
 the number of prefixes resumed under each successful budget.
+
+## Guarded results
+
+The [guarded ledger](../../results/vldb-bound-selection/guarded.jsonl)
+uses `23cdb04fc103c86fd17ffeadd99615b7b14eb433`. Its two new header
+values identify the changed source and candidate binary. After removing
+the added continuation counter, all 120 attempt records match the
+[previous two-step ledger](../../results/vldb-bound-selection/pair.jsonl)
+field for field. This includes the 78 independently verified replies,
+42 memory limits, serialized reply digests, orders and budget reports.
+All eight successful fused attempts report zero resumed prefixes.
+These real cases check that the admission rule retains the earlier
+behavior. The controlled readers above exercise actual recovery.
+
+The guarded worker answered `paths/213` twice at each of 1,024, 256,
+8 and 2 MiB with peak reservations of 1,863,192 B. Both 1 MiB attempts
+failed when the path proof requested 192 more bytes. The guard can
+recover from a refused scan batch. Membership and output allocations
+still have to fit. In the other 40 limit cases across the three control
+arms, direct size checks stopped execution before any reservation.
+Those historical ledgers count only failed reservation attempts and
+show zero refusals.
+
+A separate replay of the one-row query using the release library
+reproduced the original outcome and reservation counters at all 13
+budgets in `singleton_budget`.
+
+For a fresh run follow the [reproduction instructions](pair_selection.md#reproduction)
+with the guarded worker as `PAIR` and this revision in `--revision`.
+The following offline checks validate the archived data against the
+independent references and compare the two full panels.
+
+```sh
+D=bench/results/vldb-bound-selection
+python3 -B -m bench.vldb.crj.bound_selection pair "$D/preview.jsonl" "$D/guarded.jsonl"
+python3 -B -m unittest bench.vldb.crj.test_bound_selection
+```
