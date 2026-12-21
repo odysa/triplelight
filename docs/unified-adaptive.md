@@ -3519,7 +3519,7 @@ python3 -B "$d/batch_panel.py" --replay "$d/evidence/planes-v22.jsonl"
 
 ## Revision 23. A safe bound on local index reads
 
-The [sequential reader](../bench/vldb/unified/adaptive/packed.rs)
+The [sequential reader](../bench/vldb/unified/adaptive/packed/mod.rs)
 consumes each packed word at most once. A reservoir of 128 bits
 handles every width through 64, including codes that cross word
 boundaries. The iterator charges the whole field up front, even
@@ -3636,7 +3636,7 @@ induction. Each comparison costs at least 17 nominal bytes,
 with a possible additional word for a split code. A known
 in-range source also needs the final comparison. Values at or
 below the first label take the first-label comparison directly.
-The [axis implementation](../bench/vldb/unified/adaptive/packed.rs)
+The [axis implementation](../bench/vldb/unified/adaptive/packed/axis.rs)
 tests these bounds on both contiguous and sparse axes with
 lengths 1 through 2,048.
 

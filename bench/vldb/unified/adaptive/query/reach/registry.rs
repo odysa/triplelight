@@ -306,7 +306,7 @@ impl Registry {
         for part in leaf.into_predicate(self.predicate, w) {
             let group = handle(self.groups.len())?;
             let mut axes = [0..0, 0..0];
-            for (side, axis) in part.axes.into_iter().enumerate() {
+            for (side, axis) in part.axes.both().iter().enumerate() {
                 let base = self.slots.len();
                 for id in axis.sweep(w) {
                     let key = self.terms.intern(id, side, w, &mut self.stats)?;

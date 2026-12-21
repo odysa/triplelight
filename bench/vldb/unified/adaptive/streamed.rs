@@ -78,9 +78,9 @@ impl Part {
     fn source_key(&self) -> (u64, u64, bool, u64) {
         (
             self.predicate,
-            self.axes[0].base(),
+            self.axes[0].header().base(),
             self.axes[0].len() > 1,
-            self.axes[1].base(),
+            self.axes[1].header().base(),
         )
     }
 
@@ -103,7 +103,7 @@ impl Part {
     pub(super) fn strictly_precedes(&self, next: &Self) -> bool {
         let mut work = Work::default();
         let end = self.axes[0].id(self.axes[0].len() - 1, &mut work);
-        let start = next.axes[0].base();
+        let start = next.axes[0].header().base();
         if end != start {
             return end < start;
         }

@@ -30,6 +30,7 @@ pub(crate) struct Traffic {
 
 #[derive(Default)]
 pub(crate) struct Schedule {
+    pub(crate) synthesis: crate::adaptive::Synthesis,
     pub(crate) projection: AxisBill,
     pub(crate) directory_calls: u64,
     pub(crate) reopened: u64,
@@ -169,7 +170,7 @@ impl<R: Read + Seek> Archive<R> {
         t.leaves += 1;
         guard(&bytes[..8] == b"TLTILE01" && read_word(&bytes[12..]) == span.rows)?;
         t.parts += u64::from(u32::from_le_bytes(bytes[8..12].try_into().unwrap()));
-        Relation::open(&bytes)
+        Relation::restore(&bytes, &mut t.local, &mut t.schedule.synthesis)
     }
 
     fn children(

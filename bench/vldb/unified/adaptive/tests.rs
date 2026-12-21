@@ -161,6 +161,7 @@ fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
             (Strategy::Products, false),
             (Strategy::Aligned, false),
             (Strategy::Repaired, false),
+            (Strategy::Occurrences, false),
         ] {
             let r = checked(&rows, mode, replicas);
             for order in ORDERS {
@@ -233,6 +234,7 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
         Strategy::Products,
         Strategy::Aligned,
         Strategy::Repaired,
+        Strategy::Occurrences,
     ] {
         for copies in [false, true] {
             let r = checked(&rows, mode, copies);
@@ -249,6 +251,7 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
                         | Strategy::Products
                         | Strategy::Aligned
                         | Strategy::Repaired
+                        | Strategy::Occurrences
                 )
             {
                 assert!(r.size().replicas > 0);
@@ -703,6 +706,52 @@ fn endpoint_frequencies_survive_unaligned_bands_and_split_subjects() {
                         );
                         assert_eq!(w.decoded + w.sorted, 0);
                     }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn direct_ids_derive_exactly_one_axis_in_both_directions() {
+    for n in [127usize, 128, 129, 255, 256] {
+        for minor in [0, 1] {
+            let mut rows = Vec::new();
+            for i in 0..n {
+                let x = if i + 1 == n {
+                    u64::MAX
+                } else {
+                    i as u64 * 9967
+                };
+                let y = ((17 * i + 3) % 19) as u64;
+                rows.push(if minor == 0 { [x, 0, y] } else { [y, 0, x] });
+            }
+            rows.sort_unstable();
+            let old = checked(&rows, Strategy::Repaired, false);
+            let new = checked(&rows, Strategy::Occurrences, false);
+            assert!(new.size().payload < old.size().payload);
+            let mut bytes = Vec::new();
+            new.write(&mut bytes).unwrap();
+            let mut stats = crate::adaptive::Synthesis::default();
+            let mut work = Work::default();
+            let opened = Relation::restore(&bytes, &mut work, &mut stats).unwrap();
+            assert_eq!(stats.parts, 1);
+            assert_eq!(stats.rows, n as u64);
+            assert_eq!(stats.representatives, n as u64);
+            let w = usize::BITS as usize - (n - 1).leading_zeros() as usize;
+            assert_eq!(stats.planes, (n.div_ceil(8) * w) as u64);
+            assert_eq!(stats.peak, stats.planes + 3 * n as u64);
+            assert_eq!(work.decoded, 0);
+            assert_eq!(work.sorted, n as u64);
+            assert_eq!(work.buffered, 4 * n as u64);
+            assert_eq!(work.read_bytes, stats.reads);
+            assert!(stats.reads >= n as u64 * 9);
+            for order in ORDERS {
+                compare(&opened, &rows, order, &[], 0, None);
+                for rank in [0, n / 2, n - 1] {
+                    let key = order.map(|j| rows[rank][j]);
+                    compare(&opened, &rows, order, &key[..1], 0, None);
+                    compare(&opened, &rows, order, &key[..2], 0, None);
                 }
             }
         }

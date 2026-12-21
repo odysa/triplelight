@@ -4,6 +4,7 @@ import struct
 
 import axis_check
 import page_check
+import occurrence_check as occurrence
 import repair_check as repair
 from panel import require
 
@@ -11,7 +12,8 @@ LOCAL=("positions","products","aligned")
 FEES={"maplate":None,"mapstrict":0,"fixlate":None,"fixstrict":0}
 ARMS=(*LOCAL,"maplate","mapstrict")
 REPAIR=("repaired","fixlate","fixstrict")
-ALL=(*ARMS,*REPAIR)
+DIRECT="occurrences"
+ALL=(*ARMS,*REPAIR,DIRECT)
 SHAPES=("planes","dense","complete","interval","coupled","patched")
 
 
@@ -74,7 +76,7 @@ def costs(pairs,dims,arm,record=None):
         left=shifts([[b-1-y for y in row] for row in neighbors],cols[::-1])
         if left or right:
             return min(price,overhead+int(not ((right|left)&1)))
-    if arm in REPAIR and price>overhead:
+    if (arm in REPAIR or arm==DIRECT) and price>overhead:
         extra,moved=repair.best(neighbors,cols)
         if price>overhead+extra:
             if record is not None:
@@ -163,11 +165,22 @@ def audit(raw,image,n,k,arm,trace,observe=None):
             require(len(expected)==parts,"predicate count")
             at=20
             covered=0
+            usage=Counter()
             for predicate in sorted(expected):
                 edges=expected[predicate]
                 size=len(edges)
                 require(struct.unpack_from("<QI",payload,at)==(predicate,size),"fragment")
                 at+=12
+                if arm==DIRECT:
+                    labels=[{x:i for i,x in enumerate(sorted(set(v)))} for v in zip(*edges)]
+                    dims=tuple(map(len,labels))
+                    pairs=sorted((labels[0][s],labels[1][o]) for s,o in edges)
+                    ordinary=costs(pairs,dims,arm)
+                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage)
+                    if used is not None:
+                        at+=used
+                        covered+=size
+                        continue
                 ranks=[]
                 for values in zip(*edges):
                     labels=sorted(set(values))
@@ -198,12 +211,14 @@ def audit(raw,image,n,k,arm,trace,observe=None):
                 at+=used
                 covered+=size
             require(len(payload)==at and covered==rows,"body framing")
+            if arm==DIRECT:
+                occurrence.accumulate(counts,usage)
             counts["rows"]+=rows
 
         audit,plans=axis_check.audit(image,n,k,64 if arm in FEES else 0,trace,arm in FEES,
                                      FEES.get(arm),observe,inspect)
         require(next(strips,None) is None and counts["rows"]==n and not source.read(1),"coverage")
-    if arm in REPAIR:
+    if arm in REPAIR or arm==DIRECT:
         counts["support"]={str(k):v for k,v in sorted(supports.items())}
     return audit,plans,dict(counts)
 

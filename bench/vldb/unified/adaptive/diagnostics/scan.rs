@@ -58,9 +58,20 @@ fn finish(mut digest: Digest) -> u64 {
 
 pub(super) fn projection(s: &Schedule) -> String {
     let c = &s.projection;
+    let a = &s.synthesis;
     format!(
-        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{}"#,
-        c.pages, c.bytes, c.ids, c.rejected, c.peak
+        r#","axis_pages":{},"axis_bytes":{},"axis_ids":{},"axis_rejected":{},"peak_axis_bytes":{},"generated_parts":{},"generated_slots":{},"representatives":{},"rank_planes":{},"rank_reads":{},"peak_rank_bytes":{}"#,
+        c.pages,
+        c.bytes,
+        c.ids,
+        c.rejected,
+        c.peak,
+        a.parts,
+        a.rows,
+        a.representatives,
+        a.planes,
+        a.reads,
+        a.peak
     )
 }
 
