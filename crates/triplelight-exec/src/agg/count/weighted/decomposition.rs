@@ -185,6 +185,7 @@ impl Relation {
                 ),
             };
             lanes.push(Lane {
+                perm,
                 key,
                 source,
                 probe: graph.probe(perm),
@@ -194,6 +195,7 @@ impl Relation {
         let prefix_len = if lanes.is_empty() {
             let (_, perm, p) = seed.expect("component connected to its ancestor");
             lanes.push(Lane {
+                perm,
                 key: [p, UNBOUND],
                 source: None,
                 probe: graph.probe(perm),
@@ -233,6 +235,7 @@ impl Relation {
 }
 
 struct Lane<'a> {
+    perm: Perm,
     key: [TermId; 2],
     source: Option<usize>,
     probe: Box<dyn Probe + 'a>,
@@ -286,6 +289,9 @@ pub(super) struct Evaluation<'a> {
     seeks: u64,
     counts: u64,
     hits: u64,
+    tail_intersections: u64,
+    tail_keys: u64,
+    cursor_fallbacks: u64,
 }
 
 impl<'a> Evaluation<'a> {
@@ -297,6 +303,9 @@ impl<'a> Evaluation<'a> {
             seeks: 0,
             counts: 0,
             hits: 0,
+            tail_intersections: 0,
+            tail_keys: 0,
+            cursor_fallbacks: 0,
         }
     }
 
@@ -305,6 +314,9 @@ impl<'a> Evaluation<'a> {
         trace.note("factor_seeks", self.seeks);
         trace.note("degree_probes", self.counts);
         trace.note("factor_cache_hits", self.hits);
+        trace.note("tail_intersections", self.tail_intersections);
+        trace.note("tail_keys", self.tail_keys);
+        trace.note("cursor_fallbacks", self.cursor_fallbacks);
     }
 
     pub(super) fn poll(&self) {
@@ -418,7 +430,72 @@ impl Evaluation<'_> {
         }
     }
 
-    pub(super) fn visit(
+    /// Only the outermost static predicates are submitted as a single
+    /// intersection. The reader can refuse before the first key. The
+    /// callback feeds the same product evaluator as the cursor path, and
+    /// stores speculative entries only until the whole read has succeeded.
+    pub(super) fn roots(
+        &mut self,
+        graph: &(impl Snapshot + ?Sized),
+        node: &mut Program<'_>,
+        emit: &mut dyn FnMut(&mut Self, TermId, u128) -> Option<()>,
+    ) -> Option<()> {
+        if node.prefix_len == 2
+            && node.lanes.len() <= 8
+            && node.lanes.iter().all(|lane| lane.source.is_none())
+        {
+            let lists: Vec<_> = node
+                .lanes
+                .iter()
+                .map(|lane| (lane.perm, lane.key))
+                .collect();
+            let interrupt = self.interrupt;
+            let check = || {
+                if let Some(i) = interrupt {
+                    i.check()
+                }
+            };
+            let mut accepted = Some(());
+            let mut delivered = 0u64;
+            let mut visit = |key| {
+                if delivered.is_multiple_of(1024) {
+                    check();
+                }
+                delivered += 1;
+                if accepted.is_some() {
+                    accepted = self.extend(node, key, emit);
+                }
+            };
+            match crate::bgp::planned_intersection(graph, &lists, &[], &check, Some(&mut visit))
+                .unwrap_or_else(|e| storage_failure(e))
+            {
+                Some(n) if n == delivered => {
+                    self.tail_intersections += 1;
+                    self.tail_keys += n;
+                    return accepted;
+                }
+                None if delivered == 0 => self.cursor_fallbacks += 1,
+                _ => storage_failure(std::io::Error::other("inconsistent tail intersection")),
+            }
+        }
+        self.visit(node, emit)
+    }
+
+    fn extend(
+        &mut self,
+        node: &mut Program<'_>,
+        key: TermId,
+        emit: &mut dyn FnMut(&mut Self, TermId, u128) -> Option<()>,
+    ) -> Option<()> {
+        self.candidates += 1;
+        let weight = self.weight(node, key);
+        if weight != 0 {
+            emit(self, key, weight)?;
+        }
+        Some(())
+    }
+
+    fn visit(
         &mut self,
         node: &mut Program<'_>,
         emit: &mut dyn FnMut(&mut Self, TermId, u128) -> Option<()>,
@@ -426,11 +503,7 @@ impl Evaluation<'_> {
         self.bind(node);
         let mut lower = TermId(1);
         while let Some(key) = self.next(node, lower) {
-            self.candidates += 1;
-            let weight = self.weight(node, key);
-            if weight != 0 {
-                emit(self, key, weight)?;
-            }
+            self.extend(node, key, emit)?;
             let Some(n) = key.0.checked_add(1) else { break };
             lower = TermId(n);
         }
