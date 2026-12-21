@@ -1,0 +1,50 @@
+{
+  "address_bytes": 25769803776,
+  "archived_dictionary_and_manifest": 3086177422,
+  "archived_store_bytes": 26451598094,
+  "census": {
+    "build_bytes": [
+      19179741644,
+      17871729800,
+      16735684080
+    ],
+    "framing_allowance": 4096,
+    "group_bound": 825288511,
+    "image_bytes": 8957254840,
+    "maps_bytes": [
+      465383744,
+      57320,
+      1462477400
+    ],
+    "max_owner_slots": 474134777,
+    "object_bound": 305877616,
+    "open_bytes": 8958303416,
+    "order_slots": {
+      "ops": 2507135596,
+      "osp": 2507135596,
+      "pos": 2507135596,
+      "pso": 2135084506,
+      "sop": 2122927054,
+      "spo": 2122927054
+    },
+    "predicates": 8604,
+    "pso_bytes": 5288489280,
+    "rows": 1253567798,
+    "sp_bytes": 1740843000,
+    "subjects": 92498623,
+    "sweep_bytes": 10028607920,
+    "sweep_mib": 9565
+  },
+  "headroom_bytes": 6343566152,
+  "image_plus_archived_metadata": 12043432262,
+  "objects_only_image_bytes": 9860656480,
+  "receipts": {
+    "crj-closed/oversize-hdt.json": "0dc60bdc40bcc7704da14c91b6785f44336c76ad2f3dbdc20115e29863e0d9d5",
+    "crj-closed/oversize-rust.json": "ff24f8317ec73487cf12d8b5c91321296faec503215ed3fecca3bb5f512faa27",
+    "vldb-wave48/import.json": "c4df99edf8f82570daa1455b07926aa24bd4f4cd253d22097acbe29676551da4",
+    "vldb-wave49/release-check.json": "e1e0cbaaf64a0aa4baeff4ce914cecfec8fd941983b1bcf88f19340989271bca"
+  },
+  "store_manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "sweep_mib": 9984,
+  "unknown_objects_and_groups_image_bytes": 14430974168
+}

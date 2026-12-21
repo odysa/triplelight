@@ -4087,3 +4087,55 @@ python3 -B vertical_panel.py --graph split
 python3 -B stack_panel.py --graph split
 python3 -B split_audit.py
 ```
+
+## A63 supplementary bound from the stored-role census
+
+A tighter ceiling applies to the immutable WD graph identified by the
+[Wave 48 manifest](../bench/results/vldb-wave48/import.json).
+The [second release check](../bench/results/vldb-wave49/release-check.json)
+confirms 825,288,511 source SP groups. The derivation changes only
+objects. Each distinct SP group after import has at least one source
+SP group, so `m ≤ 825,288,511`. Both the [HDT
+census](../bench/results/crj-closed/oversize-hdt.json) and [stored
+order census](../bench/results/crj-closed/oversize-rust.json)
+give `o = 305,877,616` objects and `s = 92,498,623` subjects. Their
+source, variant, mapping and manifest identities are checked by
+[the arithmetic replay](../bench/vldb/unified/succinct/stream_census.py).
+The 8,604 predicate source codes bound the number of distinct predicates.
+
+The prescribed A60 representation stores the subject boundary and
+fourteen predicate bits over at most `m` entries, costing `15V(m)`.
+The unprojected Y stream needs one boundary and at most 29 object
+bits over `n` edges. A47 prices the projected version against this
+candidate including level and prefix framing, so Y cannot exceed
+`30V(n)` plus the fixed image header. Applying the A59 alphabet
+bounds independently to each role gives the following byte envelope.
+
+| Part | Bytes at most |
+|---|---:|
+| Subject boundary and predicate matrix | 1,740,843,000 |
+| Object boundary and matrix or projected replacement | 5,288,489,280 |
+| Three maps including role framing | 1,927,918,464 |
+| Remaining framing allowance | 4,096 |
+| Complete immutable image | 8,957,254,840 |
+
+With only the object cap the image ceiling is 9,860,656,480 bytes.
+The recorded bound with both caps amounts to 7.145 bytes per triple.
+Adding the archived 3,086,177,252-byte lexical dictionary and allowing
+170 bytes for its old manifest gives 12,043,432,262 bytes, or 9.607
+bytes per triple. This arithmetic is 54.47% below the archived
+26,451,598,094-byte store. It assumes unchanged term IDs and metadata
+allowance. A new production manifest, optional query state, allocator
+slack, ingestion streams and temporary files are outside this comparison.
+There is no measured billion-row A60 result in this calculation.
+
+The A63 sweep bound becomes 9,565 MiB. Retaining the wider grant of
+9,984 MiB gives 6,343,566,152 bytes of planned address-space headroom.
+The original startup guard and unconditioned planning files remain
+unchanged. Check the selected feed's graph, row count, SP count and
+alphabet dimensions before applying this tighter bound to a run.
+
+```sh
+python3 -B stream_census.py
+python3 -B -m unittest test_stream_census
+```
