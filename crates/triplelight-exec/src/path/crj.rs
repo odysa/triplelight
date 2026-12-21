@@ -202,8 +202,8 @@ impl<'g> Crj<'g> {
         Some(Cells::Ordinary)
     }
 
-    fn contact(&mut self, axes: [Shore<'_>; 2]) -> Option<[u64; 3]> {
-        search::Contact::count(axes, &mut self.searches, &mut self.calls, &mut self.meter, &mut self.space)
+    fn contact(&mut self, plan: search::ContactPlan, axes: [Shore<'_>; 2]) -> Option<[u64; 3]> {
+        search::Contact::count(plan, axes, &mut self.searches, &mut self.calls, &mut self.meter, &mut self.space)
     }
 
     fn test_cell(&mut self, s: TermId, t: TermId, cells: Cells) -> Option<bool> {
