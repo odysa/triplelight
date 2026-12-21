@@ -178,7 +178,9 @@ impl Study {
     ) -> Option<u64> {
         match arm {
             Strategy::Dense => self.dense.answer(q),
-            Strategy::Leaves16 | Strategy::Degree => q.index(&self.indices[0], order, w),
+            Strategy::Leaves16 | Strategy::Degree | Strategy::Pruned => {
+                q.index(&self.indices[0], order, w)
+            }
             Strategy::Leaves64 | Strategy::Uniform => q.index(&self.indices[1], order, w),
             Strategy::Leaves256 | Strategy::Adaptive => q.index(&self.indices[2], order, w),
             _ => unreachable!(),

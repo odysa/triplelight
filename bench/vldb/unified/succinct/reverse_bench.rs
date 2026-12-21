@@ -202,11 +202,13 @@ enum Strategy {
     Degree,
     Uniform,
     Adaptive,
+    Pruned,
 }
 
 struct Panel {
     native: Production,
     order: Order,
+    pruned: bool,
     succinct: Relation,
     lists: Postings,
     expanded: Option<frontier::Study>,
@@ -261,6 +263,7 @@ impl Panel {
                 | Strategy::Degree
                 | Strategy::Uniform
                 | Strategy::Adaptive
+                | Strategy::Pruned
         ) {
             work.read_bytes.to_string()
         } else {
@@ -296,7 +299,12 @@ impl Panel {
                 if self.expanded.is_some() {
                     arms.push(Strategy::Dense);
                     if self.order == SPO {
-                        arms.extend([Strategy::Degree, Strategy::Uniform, Strategy::Adaptive]);
+                        let first = if self.pruned {
+                            Strategy::Pruned
+                        } else {
+                            Strategy::Degree
+                        };
+                        arms.extend([first, Strategy::Uniform, Strategy::Adaptive]);
                     } else {
                         arms.extend([Strategy::Leaves16, Strategy::Leaves64, Strategy::Leaves256]);
                     }
@@ -316,11 +324,12 @@ impl Panel {
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
-    let forward = args.len() == 10 && args[5] == "forward";
+    let pruned = args.len() == 10 && args[5] == "pruned";
+    let forward = pruned || (args.len() == 10 && args[5] == "forward");
     let frontier = forward || (args.len() == 6 && args[5] == "frontier");
     assert!(
         args.len() == 5 || frontier,
-        "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive]"
+        "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive | pruned off pruned uniform adaptive]"
     );
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
@@ -378,6 +387,7 @@ fn main() {
     let panel = Panel {
         native: Production::attach(&args[2]).unwrap(),
         order: if forward { SPO } else { POS },
+        pruned,
         succinct,
         lists,
         expanded,
