@@ -20,6 +20,7 @@ struct Trace {
     heap: Vec<u64>,
     tables: Option<[Tracker; 4]>,
     reads: u64,
+    count_only: bool,
 }
 thread_local! {
     static TRACE:RefCell<Option<Trace>>= const { RefCell::new(None) };
@@ -36,6 +37,10 @@ impl Drop for Clear {
 pub(super) fn record<T>(column: &T, offset: u64, word: &u64) {
     TRACE.with(|cell| {
         if let Some(trace) = cell.borrow_mut().as_mut() {
+            if trace.count_only {
+                trace.reads += 1;
+                return;
+            }
             let key = column as *const T as usize;
             let source = trace.offsets[&key] + offset;
             if let Some(tables) = &mut trace.tables {
@@ -50,6 +55,23 @@ pub(super) fn record<T>(column: &T, offset: u64, word: &u64) {
             }
         }
     });
+}
+
+/// Opening can build and discard intermediate columns. Count nominal
+/// packed reads without requiring a serialized address for each one.
+pub(super) fn count<R>(action: impl FnOnce() -> R) -> (R, u64) {
+    TRACE.with(|state| {
+        let mut guard = state.borrow_mut();
+        assert!(guard.is_none(), "nested address trace");
+        *guard = Some(Trace {
+            count_only: true,
+            ..Trace::default()
+        });
+    });
+    let _cleanup = Clear;
+    let value = action();
+    let trace = TRACE.with(|state| state.take().unwrap());
+    (value, 8 * trace.reads)
 }
 
 /// Three optional caller arrays modeled independently of packed wire reads.

@@ -7,7 +7,7 @@ mod diagnostics;
 mod grammar;
 mod incidence;
 pub use grammar::Shape;
-pub use incidence::{Routing, ScanMethod, ScanWork};
+pub use incidence::{Certificate, Routing, ScanMethod, ScanWork, Validation};
 mod packed;
 #[cfg(feature = "footprint")]
 pub use diagnostics::Lines;
@@ -280,7 +280,36 @@ impl Relation {
 
     /// Same checks as Index::open. Report the transition from reading
     /// columns and checking permutation shortcuts to verifying the relation.
-    pub fn open_observed(mut image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
+    pub fn open_observed(image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
+        let relation = Self::decode_image(image)?;
+        before_validate();
+        relation.validate()?;
+        Ok(relation)
+    }
+
+    /// Check the same wire invariants using an alternative certificate
+    /// on ordinary reverse images. Unsupported layouts retain the original
+    /// validator. The returned method records the actual choice.
+    pub fn open_checked(image: &[u8], method: Validation) -> io::Result<(Self, Certificate)> {
+        #[cfg(feature = "footprint")]
+        {
+            let (decoded, parse) = diagnostics::count(|| Self::decode_image(image));
+            let relation = decoded?;
+            let (result, check) = diagnostics::count(|| relation.validate_using(method));
+            let mut receipt = result?;
+            receipt.decode_bytes = parse;
+            receipt.check_bytes = check;
+            Ok((relation, receipt))
+        }
+        #[cfg(not(feature = "footprint"))]
+        {
+            let relation = Self::decode_image(image)?;
+            let receipt = relation.validate_using(method)?;
+            Ok((relation, receipt))
+        }
+    }
+
+    fn decode_image(mut image: &[u8]) -> io::Result<Self> {
         let (kind, image_tail) = image
             .strip_prefix(b"TLRA")
             .and_then(|x| x.split_first())
@@ -345,14 +374,16 @@ impl Relation {
         if !image.is_empty() {
             return Err(invalid());
         }
-        before_validate();
-        relation.validate()?;
         Ok(relation)
     }
 
     /// Verify boundaries, nesting, the two incidence views and set semantics.
     /// No edge expansion is needed for a shared run.
     fn validate(&self) -> io::Result<()> {
+        self.validate_using(Validation::Original).map(drop)
+    }
+
+    fn validate_using(&self, method: Validation) -> io::Result<Certificate> {
         let mut w = Work::default();
         let (s, t, c) = (self.subjects.len(), self.p.len(), self.mapping.len());
         if self.by_subject.len() == 0
@@ -382,10 +413,6 @@ impl Relation {
             .validate(s, self.heads(), &self.ranges, &mut w)?;
         let groups = self.by_label.len() - 1;
         self.receivers.validate(t, groups)?;
-        let mut cursors: Vec<_> = (0..self.heads())
-            .map(|h| run(&self.by_subject, h, &mut w))
-            .collect();
-        let mut total = 0u64;
         let mut last = None;
         for i in 0..t {
             if i > 0 && self.pair(i - 1, &mut w) >= self.pair(i, &mut w) {
@@ -401,6 +428,26 @@ impl Relation {
             }
             last = Some([b, a]);
         }
+        if method != Validation::Original
+            && matches!(self.mapping.routing(), Routing::Reverse)
+            && self.stride().is_none()
+            && self.receivers.implicit()
+            && c <= u32::MAX as usize
+            && usize::BITS >= 64
+        {
+            return self.mapping.certify(
+                method,
+                &self.by_subject,
+                &self.by_label,
+                &self.ranges,
+                self.total,
+            );
+        }
+        let before = w.read_bytes;
+        let mut cursors: Vec<_> = (0..self.heads())
+            .map(|h| run(&self.by_subject, h, &mut w))
+            .collect();
+        let mut total = 0u64;
         for i in 0..groups {
             let width = self.receivers.span(i, &mut w).len() as u64;
             let mut posting = grammar::stride::Posting::new(self.layout, s);
@@ -422,7 +469,12 @@ impl Relation {
         if total != self.total {
             return Err(invalid());
         }
-        Ok(())
+        Ok(Certificate {
+            workspace: self.heads() * size_of::<Range<usize>>(),
+            owner_checks: c,
+            incidence_bytes: w.read_bytes - before,
+            ..Certificate::default()
+        })
     }
 }
 

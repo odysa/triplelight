@@ -6,7 +6,7 @@ pub mod contract;
 pub mod radical;
 
 use contract::{Index, Triple, Work, ORDERS};
-use radical::{Relation, Routing, ScanMethod, Shape};
+use radical::{Relation, Routing, ScanMethod, Shape, Validation};
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::time::Instant;
@@ -247,8 +247,40 @@ fn verify_spo(kind: &str, source: &str, path: &str, mode: &str) -> io::Result<()
     Ok(())
 }
 
+fn verify_open(mode: &str, path: &str) -> io::Result<()> {
+    let method = match mode {
+        "open-original" => Validation::Original,
+        "open-heads" => Validation::Heads,
+        "open-ready" => Validation::Ready,
+        "open-smaller" => Validation::Smaller,
+        _ => return Err(io::Error::other("unknown validation mode")),
+    };
+    let image = std::fs::read(path)?;
+    let start = Instant::now();
+    let (db, receipt) = Relation::open_checked(&image, method)?;
+    let open_ns = start.elapsed().as_nanos();
+    let [heads, labels, tokens] = db.incidence_dimensions();
+    let n = db.count(ORDERS[0], &[], &mut Work::default());
+    let choice = match receipt.method {
+        Validation::Original => 0,
+        Validation::Heads => 1,
+        Validation::Ready => 2,
+        Validation::Smaller => unreachable!(),
+    };
+    println!("choice={choice} heads={heads} labels={labels} tokens={tokens} rows={n} open_ns={open_ns} workspace={} probes={} incidence_bytes={}",receipt.workspace,receipt.owner_checks,receipt.incidence_bytes);
+    #[cfg(feature = "footprint")]
+    println!(
+        "decode_bytes={} check_bytes={}",
+        receipt.decode_bytes, receipt.check_bytes
+    );
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
+    if let [mode, path] = args.as_slice() {
+        return verify_open(mode, path);
+    }
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
             "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",

@@ -3583,3 +3583,128 @@ rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/i
 python3 -B study/fixtures/scans/spo.py "$OUT/small.jsonl" --exe "$OUT/scan" --sources "$SOURCE"
 python3 -B study/fixtures/scans/spo.py "$OUT/large.jsonl" --exe "$OUT/scan" --large --rows "$SPO" --image "$IMAGE"
 ```
+
+## Certifying reverse incidence without inverse queries
+
+The scan experiment excludes opening the index from its logical query
+counter. Opening has its own cost. This alternative proves exactly the
+same ordering and graph conditions as the existing reverse validator
+using only the stored direction of the incidence permutation.
+
+**Before**
+
+```text
+decoded columns → verify permutation and cycle samples
+                → check common catalogs, boundaries and span directories
+                → for every post, find its head and advance a local cursor
+                → invert that cursor's slot through cycles to check its label
+```
+
+**After**
+
+```text
+same decoder, permutation, cycle and common metadata checks
+  → accumulate exact area from head degrees and widths
+  → read direct local positions in label order
+       ├─ require the next available position of its head
+       └─ repeated label only → check increasing disjoint spans
+```
+
+The opt-in route applies to ordinary subject order with reverse
+incidence, implicit singleton receivers, 64-bit hosts and C≤2³²−1.
+Other images use the original validator. Decoder checks are unchanged.
+In particular, opening recomputes the permutation cycles, checks that
+every cycle closes on its first unseen node and verifies all inverse
+shortcuts. This establishes a bijection before either new certificate
+runs. No method accepts partial input or substitutes a checksum for
+an order or coverage proof.
+
+**Equivalence.** Number posting slots j in label order. Their stored
+images i are local owner slots. Each head owns a nonempty contiguous
+range of i. At any fixed label, the old validator requires its owners'
+subject intervals to be disjoint and increasing. This is automatic for
+one posting. For two or more, both new methods enforce the same test
+in the same posting order. In particular a head cannot occur twice at
+one label.
+
+Consider the subsequence of local slots reaching one head h. Every
+slot in its range is used exactly once by bijectivity. The labels of
+this subsequence are strictly increasing by posting order and the
+disjointness condition. The original inverse-cursor test asks whether
+the kth arrival's label equals the label stored at h's kth local slot.
+Because labels here are unique, equality holds exactly when the kth
+arrival *is* the kth local slot. This gives a direct comparison, with
+no inverse traversal. Checking one area per head, its number of slots
+times its subject width, gives the same checked total as summing the
+width once per occurrence. Every receiver has width one.
+
+**Two implementations.** `Heads` starts one u32 cursor at the beginning
+of each local range. Find each arrival's head by predecessor, compare
+the slot against its cursor and advance. The other implementation,
+`Ready`, marks the first slot of every range in an initially empty
+bitmap. Reject a slot whose bit is clear, otherwise set the next bit
+if there is one. Bits need never be cleared. Within a head, position
+i after its first slot can become available only by processing i−1.
+Setting a bit at a head boundary is idempotent. By induction, passing
+these tests is equivalent to strictly increasing local order. The
+argument depends on the independent bijection check. Readiness alone
+would not reject a repeated arrival at a marked position.
+
+When any label repeats, a second, immutable bitmap holds head starts
+and a u32 prefix count for each 64-bit word. Its inclusive rank at i
+minus one gives the head ordinal in constant time. Compute it only
+inside repeated labels. With D=C the rank structure is unnecessary.
+With H=C each head has exactly one slot and both routes can use i
+itself as the head with no auxiliary order state.
+
+Let W=⌈C/64⌉, and J be the number of tokens belonging to labels with
+at least two postings. When C>D, C−D+1≤J≤min(C,2(C−D)). With no
+repeats J=0. The incidence phase has the following costs for H<C,
+excluding heap slack, decoded image, cycle verification and common
+metadata checks.
+
+| Method | Temporary vector B | Core work with constant-time spans |
+| --- | ---: | --- |
+| Original on measured 64-bit host | 16H | C head predecessors, C bounded inverse walks and C label predecessors |
+| Heads | 4H | H degrees, C head predecessors, J disjointness checks |
+| Ready | 8W if D=C, else 20W | H degrees, C readiness probes, J ranks and disjointness checks |
+
+Add a directory lookup for each requested span when using folded
+catalogs. `Smaller` chooses the smaller certificate by these requested
+lengths, with readiness at equality. At H=1 and C=D=8,192, one cursor
+takes four bytes and the bitmap takes 1,024. A small head count can
+therefore reverse the memory outcome even when the graph is compact.
+
+**Checks.** Test all 720 permutation assignments to six slots in five
+heads. Each permutation has valid recomputed shortcuts. An independent
+enumeration accepts 38 by checking local labels, ordering, and actual
+edge overlap. Also test duplicate collapse, all 512 subsets on three
+subjects and three terminals, folded directories, 63/64/65 and
+127/128/129 boundaries, truncated images, bad cardinality, corrupted
+samples and fallback. All accepted images must reserialize identically.
+
+**Protocol.** Use 8,192 unique labels in a single head, then repeat
+those labels on a third subject after a disjoint middle subject,
+then one unique label per subject. Compare all three validators and
+independently recover the original rows. For the immutable 10M input
+repeat the validator comparison using its archived image digest.
+Run once per method in fixed order in separate shared-host processes.
+Read the file before starting the diagnostic timer. Include decoding
+and validation in that timer. Distinguish file length, packed reads
+during decoding, packed reads during structural checks and the subset
+due to incidence. These counters exclude unmetered temporary vector
+accesses. The observer counts every packed get, including base values
+and temporary columns. The experiment checks equal decoding work
+and equal common validation work across methods before comparing the
+incidence phases. No isolated speed claim follows from these starts.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/open"
+"$OUT/open" open-original "$IMAGE"
+"$OUT/open" open-heads "$IMAGE"
+"$OUT/open" open-ready "$IMAGE"
+"$OUT/open" open-smaller "$IMAGE"
+python3 -B study/fixtures/scans/opening.py "$OUT/extremes.jsonl" --exe "$OUT/open"
+python3 -B study/fixtures/scans/opening.py "$OUT/large.jsonl" --exe "$OUT/open" --large --image "$IMAGE"
+```
