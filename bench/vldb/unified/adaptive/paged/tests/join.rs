@@ -142,3 +142,102 @@ fn split_high_degree_anchors_reuse_candidates_and_defer_nonanchors() {
         }
     }
 }
+
+fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
+    use crate::paged::{batch, Batch, Sharing, Witnesses};
+    let fresh = || Once {
+        file: Cursor::new(image),
+        seen: vec![false; image.len()],
+    };
+    let mut union = vec![false; image.len()];
+    let mut reference = Vec::new();
+    for (i, &[s, p, q, r]) in queries.iter().enumerate() {
+        let mut source = fresh();
+        let mut t = Traffic::default();
+        let mut reader = Archive::open(&mut source, &mut t).unwrap();
+        crate::paged::endpoint_counts(
+            &mut reader,
+            s,
+            [p, q, r],
+            Witnesses::SeparateAnchor,
+            &mut t,
+            &mut |y, n| {
+                reference.push((i, y, n));
+                true
+            },
+        )
+        .unwrap();
+        for (used, local) in union.iter_mut().zip(source.seen) {
+            *used |= local;
+        }
+    }
+    reference.truncate(stop);
+    for mode in [Sharing::Pages, Sharing::Stars] {
+        let mut source = fresh();
+        let mut t = Traffic::default();
+        let mut reader = Archive::open(&mut source, &mut t).unwrap();
+        let mut got = Vec::new();
+        let stats = batch(&mut reader, queries, mode, &mut t, &mut |i, y, n| {
+            got.push((i, y, n));
+            got.len() < stop
+        })
+        .unwrap();
+        assert_eq!(got, reference);
+        assert_eq!(source.seen, union);
+        let Batch {
+            unique_stars,
+            join,
+            known_rows,
+            cross_hits,
+            row_labels,
+            column_labels,
+        } = stats;
+        assert!(unique_stars <= 2 * queries.len());
+        assert!(cross_hits == 0 || known_rows > 0);
+        assert!(row_labels >= join.projected && column_labels >= join.projected);
+    }
+}
+
+#[test]
+fn requests_preserve_identity_and_touch_exactly_the_union_of_individual_covers() {
+    let mut rows = Vec::new();
+    for s in (0..36u64).chain([u64::MAX]) {
+        for p in [0, 1, u64::MAX] {
+            for o in (0..36u64).chain([u64::MAX]) {
+                if (s ^ p ^ o) % 5 < 2 {
+                    rows.push([s, p, o]);
+                }
+            }
+        }
+    }
+    let mut queries = Vec::new();
+    for s in (0..14u64).chain([u64::MAX, 0]) {
+        for pqr in [[0; 3], [1, 0, 1], [u64::MAX, 0, 1], [0, 19, 1]] {
+            queries.push([s, pqr[0], pqr[1], pqr[2]]);
+        }
+    }
+    for plan in [
+        None,
+        Some(Plan::Online),
+        Some(Plan::Known(rows.len() as u64)),
+    ] {
+        let (data, _) = packed(&rows, 9, plan);
+        for n in [1, 5, 64] {
+            compare_batch(&data, &queries[..n], usize::MAX);
+            compare_batch(&data, &queries[..n], 1);
+        }
+        let mut t = Traffic::default();
+        let mut reader = Archive::open(Cursor::new(data), &mut t).unwrap();
+        for n in [0, 65] {
+            let result = crate::paged::batch(
+                &mut reader,
+                &vec![[0; 4]; n],
+                crate::paged::Sharing::Stars,
+                &mut t,
+                &mut |_, _, _| panic!("unexpected answer"),
+            );
+            assert_eq!(result.is_err(), n > 64);
+        }
+        assert_eq!(t.leaves, 0);
+    }
+}

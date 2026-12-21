@@ -499,6 +499,12 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
+    if matches!(arm.as_str(), "many_single" | "many_pages" | "many_stars") {
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::group::probe(&data, &arm, &trace).unwrap();
+        return;
+    }
     if arm == "disk" {
         let order = args.next().unwrap().parse().unwrap();
         let batch = args.next().unwrap().parse().unwrap();
