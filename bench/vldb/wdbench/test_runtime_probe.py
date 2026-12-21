@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from budget_report import FIELDS, validate
 from worker import worker_env
+from runtime_probe import LARGE, SMALL, check_spill
 
 
 class RuntimeProbe(unittest.TestCase):
@@ -47,3 +48,14 @@ class RuntimeProbe(unittest.TestCase):
                        dict(flat_bytes=7), dict(force_rows=False), dict(unknown_field=0)):
             with self.assertRaises(ValueError):
                 validate(record | change, 2, 1, 0)
+
+    def test_spill_accounting_matches_the_planted_record_widths(self):
+        for case, failed, force, size in (
+            ("wide", True, False, LARGE*40), ("wide", False, True, LARGE*40),
+            ("wide", False, False, 0), ("counts", False, True, 0), ("order", False, True, SMALL*24)
+        ):
+            row = dict(spill_bytes=size, aborted_spill_bytes=size if failed else 0, peak_spill_bytes=size)
+            check_spill(row, case, failed, force)
+            for field in row:
+                with self.assertRaises(ValueError):
+                    check_spill(row | {field: row[field] + 8}, case, failed, force)
