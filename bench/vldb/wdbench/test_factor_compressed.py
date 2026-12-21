@@ -162,3 +162,31 @@ class Compressed(unittest.TestCase):
         self.assertEqual(scope["prior_select"], dict(typed=26, unsupported_bnode=3,
                                                      oversized_rows=11, memory_limit=7))
         self.assertEqual(scope["controls"], dict(typed=26, typed_rows=49330, blank=3, blank_rows=72963))
+
+    def test_preserved_capture_and_all_traced_work(self):
+        from factor_compressed_report import compact, reduce
+
+        archive = FOLDER / "trials.jsonl.gz"
+        report = (FOLDER / "report.json").read_bytes()
+        self.assertEqual(digest(archive.read_bytes()), "5ce22470a399fa51a6d4dc1fcdae59fce2ca51211f76b7f3206d827a884085b9")
+        self.assertEqual(digest(report), "9df83e959c7ab23174720ead37a671db0e51cadd593cb7a63e0569958880b0f3")
+        replay = compact(reduce(archive))
+        self.assertEqual((json.dumps(replay, sort_keys=True, indent=2) + "\n").encode(), report)
+        self.assertEqual(replay["host"]["worker"]["revision"], "ea1d7b4c148fb5efa72aaa32727e91e43ee525c2")
+        for panel in replay["panels"].values():
+            self.assertEqual(panel["outcomes"], {"ok": 3584})
+            self.assertEqual(panel["processes"], 1792)
+            self.assertEqual(len(panel["cases"]), 14)
+            for request, summary in panel["summary"].items():
+                selection = panel["selections"][request]["packed"]
+                self.assertEqual(selection, dict(ineligible=2, declined=2, accepted=10))
+                for mode in ORDERS:
+                    scalar = summary["work"][mode + "/scalar"]
+                    packed = summary["work"][mode + "/packed"]
+                    self.assertLess(packed["scalar_probes"], scalar["scalar_probes"])
+                    if request == "initial":
+                        self.assertGreater(packed["index_bytes"], scalar["index_bytes"])
+                        self.assertEqual(packed["build"], 21)
+                    else:
+                        self.assertEqual(packed["hit"], 21)
+                        self.assertEqual(packed["index_bytes"], 0)
