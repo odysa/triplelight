@@ -1,0 +1,22 @@
+{
+  "cases": 411,
+  "counts_sha256": "ddfd7ccc333e4fc36022fb9d74612ce9e5fa32fb54c6edd1e87db515f8d1f897",
+  "graph_sha256": "42ed6d0f950485ffbfa8da3b7ae9a162f182adcca6de030c93eed5b296715669",
+  "input_sha256": "56afe9f5d19d228e2f212d4d65a1f6523655dab5de85bd2e14f98759c4e8bc39",
+  "join": {
+    "answers_sha256": "5cb34ac9dc02e0d3969c546fad173363fd26ef7b76bf9eb24796c09af36c4f2b",
+    "statuses": {
+      "count": 406,
+      "overflow": 1,
+      "predicate_join": 4
+    }
+  },
+  "scan": {
+    "answers_sha256": "835f1aa0e95ac27b2aca8a7d7962635168ea1f114ec639c0b5c20ca0a75abc98",
+    "statuses": {
+      "arm_join": 191,
+      "leaf_join": 55,
+      "stars": 165
+    }
+  }
+}
