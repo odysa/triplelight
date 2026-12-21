@@ -1,0 +1,539 @@
+{
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "design": {
+    "address_bytes": 25769803776,
+    "disk_reserve": 4294967296,
+    "grant": 23622320128,
+    "materialized": {
+      "TL_SUCCINCT_ALIGN": "fork-merge",
+      "TL_SUCCINCT_ASSEMBLY": "emit",
+      "TL_SUCCINCT_AXIS": "ternary-price",
+      "TL_SUCCINCT_BUILD": "fused",
+      "TL_SUCCINCT_FORK_SCAN": "all",
+      "TL_SUCCINCT_ROUTE": "fan",
+      "TL_SUCCINCT_SEEK": "pair",
+      "TL_SUCCINCT_SELECT": "table",
+      "TL_SUCCINCT_SPILL": "pair",
+      "TL_SUCCINCT_SWEEP": "all",
+      "TL_SUCCINCT_SWEEP_MIB": "1792",
+      "TL_SUCCINCT_WIDE": "ordinal"
+    },
+    "panels": {
+      "native": [
+        {
+          "action": "build",
+          "arm": "full",
+          "cache": "cold",
+          "extra_disk": 15032385536,
+          "inputs": [
+            "pos",
+            "spo"
+          ],
+          "orders": [
+            "pos",
+            "spo"
+          ],
+          "rows": 1253567798,
+          "seconds": 2700
+        },
+        {
+          "action": "verify",
+          "arm": "full",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 1253567798,
+          "seconds": 2700
+        },
+        {
+          "action": "spo",
+          "arm": "full",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "spo",
+            "image"
+          ],
+          "orders": [
+            "spo"
+          ],
+          "rows": 1253567798,
+          "seconds": 2700
+        },
+        {
+          "action": "pos",
+          "arm": "full",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "pos",
+            "image"
+          ],
+          "orders": [
+            "pos"
+          ],
+          "rows": 1253567798,
+          "seconds": 2700
+        }
+      ],
+      "projection": [
+        {
+          "action": "build",
+          "arm": "0-batch",
+          "cache": "cold",
+          "extra_disk": 5368709120,
+          "inputs": [
+            "rows.bin"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "proof",
+          "arm": "0-batch",
+          "cache": "unknown",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "cold",
+          "arm": "0-batch",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "warm",
+          "arm": "0-batch",
+          "cache": "warm",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "sort",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 2400000000,
+          "inputs": [
+            "rows.bin"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "build",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 5368709120,
+          "inputs": [
+            "pos.bin",
+            "rows.bin"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "proof",
+          "arm": "1-stream",
+          "cache": "unknown",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "cold",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "warm",
+          "arm": "1-stream",
+          "cache": "warm",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "sort",
+          "arm": "2-stream",
+          "cache": "cold",
+          "extra_disk": 2400000000,
+          "inputs": [
+            "rows.bin"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "build",
+          "arm": "2-stream",
+          "cache": "cold",
+          "extra_disk": 5368709120,
+          "inputs": [
+            "pos.bin",
+            "rows.bin"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "proof",
+          "arm": "2-stream",
+          "cache": "unknown",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "cold",
+          "arm": "2-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "warm",
+          "arm": "2-stream",
+          "cache": "warm",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "build",
+          "arm": "3-batch",
+          "cache": "cold",
+          "extra_disk": 5368709120,
+          "inputs": [
+            "rows.bin"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "proof",
+          "arm": "3-batch",
+          "cache": "unknown",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "cold",
+          "arm": "3-batch",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "warm",
+          "arm": "3-batch",
+          "cache": "warm",
+          "extra_disk": 0,
+          "inputs": [
+            "image"
+          ],
+          "orders": [],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "spo",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "rows.bin",
+            "image"
+          ],
+          "orders": [
+            "spo"
+          ],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "sop",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "rows.bin",
+            "image"
+          ],
+          "orders": [
+            "sop"
+          ],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "pso",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "rows.bin",
+            "image"
+          ],
+          "orders": [
+            "pso"
+          ],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "pos",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "rows.bin",
+            "image"
+          ],
+          "orders": [
+            "pos"
+          ],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "osp",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "rows.bin",
+            "image"
+          ],
+          "orders": [
+            "osp"
+          ],
+          "rows": 100000000,
+          "seconds": 360
+        },
+        {
+          "action": "ops",
+          "arm": "1-stream",
+          "cache": "cold",
+          "extra_disk": 0,
+          "inputs": [
+            "rows.bin",
+            "image"
+          ],
+          "orders": [
+            "ops"
+          ],
+          "rows": 100000000,
+          "seconds": 360
+        }
+      ]
+    },
+    "programs": {
+      "../../layout_trials.py": {
+        "bytes": 19952,
+        "sha256": "ac77b4efac2767445d72198988607a157ef6667d43518c89765f309f203beed5"
+      },
+      "field.py": {
+        "bytes": 10076,
+        "sha256": "da0f52cc5ce1f7353d7f1825ae9f646ede001d4dc69b2d0ae2f8f0c67136cd6f"
+      },
+      "flow_checks.py": {
+        "bytes": 5532,
+        "sha256": "90b59b5c4232dd1a6d92c78988528e4bce9144a99369d91f4cf2115d8af0dbac"
+      },
+      "flow_meter.py": {
+        "bytes": 5582,
+        "sha256": "2d96ea815be78334e04bef6d3f4c7a02073e30712dcee0ba63a95feadf744814"
+      },
+      "matrix.py": {
+        "bytes": 10333,
+        "sha256": "6a87a62d6de7ab4395ac3f9161d1fbafb66467bab0ae80e5ea186ac9f695617d"
+      },
+      "order_policy.py": {
+        "bytes": 4675,
+        "sha256": "d951679523e3af35a76bf4e426d58d207bad519504626088a71c0dab8b0ff697"
+      },
+      "order_receipts.py": {
+        "bytes": 10508,
+        "sha256": "a7f01d2f1eaf4f1d2bc3bc404f5e1ffcedb6927b97c409e48ae9e6a024b6f62c"
+      },
+      "order_register.py": {
+        "bytes": 1342,
+        "sha256": "a5fdc20bfecbdaf7a8928bcdc72a8b33c03653ea2b7b9cf61e3d79b10af631cc"
+      },
+      "order_run.py": {
+        "bytes": 10180,
+        "sha256": "5351bf1080d76d3c37a70096dec5d790c17c33872ad127aa6fd2ca06c02f674a"
+      },
+      "questions.py": {
+        "bytes": 9107,
+        "sha256": "e8d310d4226713d868623e158f96ace20aa8a2f7efdc5c225df846d13a2e58ad"
+      },
+      "resources.py": {
+        "bytes": 4684,
+        "sha256": "6577595c546cbdf92565be1b6d1c66997bd2c3eb83a2253f0a657955a6d94bc6"
+      },
+      "scale_audit.py": {
+        "bytes": 11573,
+        "sha256": "2f1bae3c5d0ebcea89097519eb2976e7151540e09f2874b2486fc00339be56a3"
+      },
+      "scale_feed.py": {
+        "bytes": 6532,
+        "sha256": "6a5f81914db12505ce17915824df536cd49f0c7e51191aae65e6aa795a3209af"
+      },
+      "scale_policy.py": {
+        "bytes": 3978,
+        "sha256": "cbb1207595572e6d10ec60be57e906ba067877ee505dd81262dc1799e370710d"
+      }
+    },
+    "reader": {
+      "TL_SUCCINCT_ALIGN": "fork-merge",
+      "TL_SUCCINCT_FORK_SCAN": "merge",
+      "TL_SUCCINCT_ROUTE": "fan",
+      "TL_SUCCINCT_SEEK": "pair",
+      "TL_SUCCINCT_SELECT": "table",
+      "TL_SUCCINCT_SOURCE": "bounded",
+      "TL_SUCCINCT_SPILL": "pair",
+      "TL_SUCCINCT_SWEEP": "carry",
+      "TL_SUCCINCT_SWEEP_MIB": "9984",
+      "TL_SUCCINCT_WIDE": "pages"
+    },
+    "sampled_pipe_rss": 25769803776,
+    "schema": "succinct-order-v1",
+    "subject_bound": 92498623
+  },
+  "driver": "64b209b533c4cc805fd5ab9e4c65b6397f0f0f50",
+  "name": "l4-orders-01",
+  "offline": "a2a7684ad4185904627ad7863b4747761ab1a4c42f570b544b19bd60dba885f9",
+  "page": 4096,
+  "platform": "Linux x86_64",
+  "primary": {
+    "bytes": 6396,
+    "sha256": "5555a25627d0ac37a133aec8041d21ace3dd713bc645d9348b574b7323144c04"
+  },
+  "sources": {
+    "batch": {
+      "archive": "f9a70035a7611b2301d0edf2270ce5251750498cf857589e14dbdf4589c795f7",
+      "build": [
+        "5341b4e9419a76f09a6871b76b5bf91bc57850d2",
+        "6f15cf8a6901229486261abf95f8fec07e39467b"
+      ],
+      "compiler": "be69adad9137eaa0bdac1dd07e2fe286b1831fc8bad193ea27806ca0c7c8e7c6",
+      "executables": {
+        "relation-trial": "relation-trial",
+        "stream": "stream"
+      }
+    },
+    "feed": {
+      "archive": "326edbe9cae12f78f15a132f79284017c236604e8c568c31ecb5d8fc31751f40",
+      "build": [
+        "a2577cd77c8f468a55d6651c8edcc500993947de"
+      ],
+      "compiler": "be69adad9137eaa0bdac1dd07e2fe286b1831fc8bad193ea27806ca0c7c8e7c6",
+      "executables": {
+        "production-feed": "production-feed"
+      }
+    },
+    "pages": {
+      "archive": "be7a672284765ce91871533fa35aad8c78b1a6f3f625639ca4750fedb3be404a",
+      "build": [
+        "4f2b2951026d7f618420b77e25598fd144444542",
+        "8ff04ca6de05235b0a4c439b69eaeff2a48ce239"
+      ],
+      "compiler": "be69adad9137eaa0bdac1dd07e2fe286b1831fc8bad193ea27806ca0c7c8e7c6",
+      "executables": {
+        "order-feed": "order-feed",
+        "stream": "checked-stream",
+        "succinct-replay": "succinct-replay"
+      }
+    }
+  },
+  "tools": {
+    "checked-stream": {
+      "bytes": 4718736,
+      "sha256": "3ce5df44dbe5b214b823b3373acbce3caac1b288f45b05fe5ea9c7e20ed8c2a0"
+    },
+    "order-feed": {
+      "bytes": 4534568,
+      "sha256": "6c3076e67fffe6bab4b537c774bda2ba9b079117d529282a0285e9aca929b8fd"
+    },
+    "production-feed": {
+      "bytes": 1284488,
+      "sha256": "9eaf822800c1280c029eafd150d6109685b3851563f7d0f60ae844f562563308"
+    },
+    "relation-trial": {
+      "bytes": 33451952,
+      "sha256": "50d7fd8969da1def4741b7179a4cb9245f18242c23277a78022590a017ce9826"
+    },
+    "stream": {
+      "bytes": 4621000,
+      "sha256": "a1778b9c7fe00f454fe9e5ca9ded5bd08ec1f8a2369de6dd608361870f61e31f"
+    },
+    "succinct-replay": {
+      "bytes": 5074592,
+      "sha256": "b7f3ed15a28199be486c008692edb252e359a1d81c83d60356281e905f1a0741"
+    }
+  }
+}
