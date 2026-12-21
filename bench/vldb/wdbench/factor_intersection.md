@@ -203,3 +203,83 @@ zero denominators separately and include the five fallback controls.
 Compare separately with the paired ordinary race. Process counters
 are scoped to the measured exchange. No cold-cache claim follows
 from a fresh application process.
+
+## Paired diagnostic
+
+All 1,536 scalar requests in the [capture](../../results/optional-intersection/trials.jsonl.gz)
+matched the constructed typed counts. The graph, store file hashes
+and the three control probe totals matched the earlier archive.
+The [report](../../results/optional-intersection/report.json)
+includes all 24 case and scale combinations. At each scale the
+seven active cases had fewer calls than their paired races. Each of
+the five remaining controls had exactly its race's operator trace
+after excluding the three extra fields. Those fields count activated
+components, meetings and unmatched final candidates.
+
+| Roots | Direct probes | Exception probes | Race probes | Intersection probes | Median vs cheaper forced | Maximum vs cheaper forced |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 15,375 | 6,442 | 8,777 | 3,449 | 1.207 | 1.49951 |
+| 16,384 | 245,775 | 98,602 | 131,657 | 49,529 | 1.207 | 1.49997 |
+
+Totals sum the seven active cases. Ratios compare within each case.
+The small support of one skewed optional posting cost six calls on
+both graphs, compared with nine for race and five for exceptions.
+Dense overlap approached the 3/2 upper bound against direct. The
+large disjoint case needed only four probes and three application
+reads totaling 2,801 index bytes. Its paired race issued 65,539
+probes and 151 reads totaling 80,045 bytes. This case explains much
+of the aggregate gap.
+
+The work comparison does not carry over directly to reads. Four
+of seven initial large cases read more index bytes than the race,
+two tied and one read fewer. The binary mandatory case needed 29
+reads totaling 21,359 bytes against 17 reads totaling 12,971 bytes
+for both exceptions and race. Its index byte ratio of 1.647 exceeded
+1.5 even though the probe ratio against exceptions was 115/82.
+All repeats required zero new index bytes. The OS attributed zero
+disk reads and page-ins during every timed exchange.
+
+Each cell below gives the lower median and maximum over the seven
+active cases. The comparator is the cheaper forced arm for each
+metric. The final column instead uses the paired race for CPU.
+All times come from untraced runs.
+
+| Roots | Request | CPU | Elapsed | CPU vs race |
+| ---: | --- | ---: | ---: | ---: |
+| 1,024 | Initial | 0.930 / 1.068 | 0.925 / 1.112 | 0.976 / 1.056 |
+| 1,024 | Repeat | 0.830 / 1.125 | 0.925 / 1.045 | 0.897 / 1.068 |
+| 16,384 | Initial | 0.979 / 1.091 | 1.056 / 1.117 | 0.941 / 1.204 |
+| 16,384 | Repeat | 0.720 / 1.033 | 0.716 / 1.142 | 0.709 / 1.003 |
+
+Transport CPU lower medians were 8,625 and 12,666 ns. Traced to
+plain CPU ratios across 28 active pairs had lower medians of
+1.255 and 1.442 for the initial and repeat requests at the smaller
+scale and 1.287 and 1.647 at the larger scale. The largest elapsed
+ratio was 155.884 on the large repeated spike, with 4,371,292 ns
+traced against 28,042 ns plain. Its CPU ratio was 3.648. Neither
+trace overhead nor host contention is separately identified.
+These are shared-host diagnostics and the schedule stays opt-in.
+
+## Reproduction
+
+The measured source revision is
+`f4dea12c170522b0ab0c9870a6a99dbe8f9ffd79`.
+Use the same build recipe and loader as the [race panel](factor_race.md)
+at this new worker revision. Keep the earlier evidence and outputs
+separate. To verify the archived record, use an empty output folder.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-intersection
+python3 -B "$B/factor_race_report.py" --intersection "$P/trials.jsonl.gz" "$OUT/report.json"
+cmp "$P/report.json" "$OUT/report.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_intersection.py
+```
+
+For a fresh capture on Darwin, set `NEW` to another empty folder.
+
+```sh
+nice -n 10 python3 -B "$B/factor_race.py" --intersection "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+python3 -B "$B/factor_race_report.py" --intersection "$NEW/trials.jsonl.gz" "$NEW/report.json"
+```
