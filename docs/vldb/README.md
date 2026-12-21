@@ -21,7 +21,9 @@ end-to-end cost.
   probing the graph. The [finite check](navigation.py) tests both.
   A [general rate bound](directory-rate.md) prices the directory.
   The [joint bound](directory-joint.md) prices the rest of the
-  store at this rate and gives the full one-bit tradeoff. A
+  store at this rate and gives the first-order one-bit tradeoff.
+  A [finite modal code](directory-modal.md) attains the exact
+  payload minimum on a family of ternary blocks. A
   [packed storage study](directory-shifts.md) counts metadata
   and public tables in finite implementations.
 * [The experiment ledger](experiments.md) regenerates the measured

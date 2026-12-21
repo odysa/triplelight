@@ -116,6 +116,10 @@ $$
 
 bits. This includes no full public codebook. At $C=3$, $t=m/3$,
 there are $m$ tags and room for exactly $2m/3$ residual bits.
+The [finite mode study](directory-modal.md) asks how many bits
+those residuals require when there are exactly $C$ states and
+$m=C(t-1)+1$. Hiding selected mode occurrences can sharpen the
+fixed-width cost while preserving the first-order rate.
 
 ## Why sharing cannot remove the penalty
 
