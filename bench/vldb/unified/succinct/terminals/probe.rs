@@ -1,5 +1,5 @@
 use super::super::{bits::Span, Relation};
-use super::Terminals;
+use super::{certificates, Terminals};
 use crate::contract::{Order, Triple, Work};
 use std::{cmp::Reverse, collections::BinaryHeap};
 
@@ -42,6 +42,17 @@ impl Filter {
         0..end
     }
 
+    fn rows(&self, index: &Terminals, w: &mut Work) -> Span {
+        if let Some(o) = self.fixed[2].filter(|_| certificates()) {
+            let end = o
+                .checked_add(1)
+                .map_or(index.rows.len(), |x| index.at([x, 0], w));
+            index.at([o, 0], w)..end
+        } else {
+            0..index.rows.len()
+        }
+    }
+
     fn key(&self, row: Triple) -> Triple {
         self.order.map(|i| row[i])
     }
@@ -74,7 +85,8 @@ impl<'a> Cursor<'a> {
             heap: BinaryHeap::new(),
         };
         if !range.is_empty() {
-            for (i, r) in leaves.rows.iter().enumerate() {
+            for i in cursor.filter.rows(leaves, w) {
+                let r = &leaves.rows[i];
                 w.read_bytes += leaves.row_bytes();
                 if cursor.filter.accepts(2, r.key[0]) && cursor.filter.accepts(1, r.key[1]) {
                     cursor.push(i, range.start, w);
@@ -138,8 +150,30 @@ impl Terminals {
         if r.is_empty() {
             return 0;
         }
+        if certificates() {
+            if let [s, Some(p), Some(o)] = filter.fixed {
+                return self.lookup([o, p], w).map_or(0, |bits| {
+                    if s.is_some() {
+                        bits.test(r.start, w) as u64
+                    } else {
+                        bits.ones() as u64
+                    }
+                });
+            }
+            if filter.fixed[0].is_some()
+                && filter.fixed[2].is_none()
+                && r.start < self.complete_until
+            {
+                w.read_bytes += 16;
+                return if filter.accepts(1, self.rows[0].key[1]) {
+                    self.rows.len() as u64
+                } else {
+                    0
+                };
+            }
+        }
         let mut n = 0;
-        for row in &self.rows {
+        for row in &self.rows[filter.rows(self, w)] {
             w.read_bytes += self.row_bytes();
             if filter.accepts(2, row.key[0]) && filter.accepts(1, row.key[1]) {
                 n += if filter.fixed[0].is_some() {
@@ -176,8 +210,25 @@ impl Terminals {
         if r.is_empty() {
             return cold;
         }
+        if certificates() && prefix.len() == 2 && order[2] == 2 {
+            let first = self.at([lo, 0], w);
+            for row in &self.rows[first..] {
+                w.read_bytes += self.row_bytes();
+                let [o, p] = row.key;
+                if cold.is_some_and(|t| t[2] <= o) {
+                    break;
+                }
+                if filter.fixed[1] == Some(p)
+                    && (r.start < self.complete_until || row.bits.test(r.start, w))
+                {
+                    w.decoded += 1;
+                    return Some([filter.fixed[0]?, p, o]);
+                }
+            }
+            return cold;
+        }
         let mut first = cold.map(|row| filter.key(row));
-        for row in &self.rows {
+        for row in &self.rows[filter.rows(self, w)] {
             w.read_bytes += self.row_bytes();
             let [o, p] = row.key;
             if !filter.accepts(1, p) || !filter.accepts(2, o) {

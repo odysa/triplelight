@@ -258,6 +258,22 @@ pub(super) enum Members {
 }
 
 impl Members {
+    /// A conservative lower bound on the initial all-ones run. Only a
+    /// complete mask or the first stored exception is needed.
+    pub(super) fn complete_prefix(&self) -> usize {
+        match self {
+            Self::Dense(bits) if bits.ones() == bits.len() => bits.len(),
+            Self::List(a) if a.negative => {
+                if a.count == 0 {
+                    a.n
+                } else {
+                    a.get(0, &mut Work::default())
+                }
+            }
+            _ => 0,
+        }
+    }
+
     pub(super) fn storage(&self) -> (usize, usize) {
         match self {
             Self::Dense(bits) => (0, bits.len().div_ceil(64) + bits.len().div_ceil(512)),

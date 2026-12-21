@@ -795,3 +795,62 @@ fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
     border.push([64, 0, 0]);
     assert_eq!(check(&border, 4), [1, 65, 65]);
 }
+
+#[test]
+fn irregular_subject_maps_decline_unproved_coverage() {
+    let alphabet = |x: &[u64]| super::Alphabet::sorted(x.to_vec());
+    let even = alphabet(&[0, 2, 4, 6, 8, 10]);
+    assert!(even.covers(&alphabet(&[0, 4, 8])));
+    assert!(even.covers(&alphabet(&[10])));
+    assert!(even.covers(&alphabet(&[])));
+    assert!(!even.covers(&alphabet(&[1, 3])));
+    assert!(!even.covers(&alphabet(&[2, 3])));
+    assert!(!even.covers(&alphabet(&[2, 4, 12])));
+    assert!(!alphabet(&[0, 2, 3]).covers(&alphabet(&[2])));
+    assert!(alphabet(&[0, u64::MAX]).covers(&alphabet(&[u64::MAX])));
+    assert!(!alphabet(&[0, u64::MAX]).covers(&alphabet(&[u64::MAX - 1])));
+}
+
+#[test]
+fn complete_regions_mixed_memberships_and_absent_boundaries() {
+    for stray in [false, true] {
+        let mut input = Vec::new();
+        for i in 0..513 {
+            for object in [1, 7, u64::MAX] {
+                if i < 510 || object != 7 {
+                    input.push([2 * i, 5, object]);
+                }
+            }
+            if i % 16 == 0 {
+                input.push([2 * i, 5, 6]);
+            }
+        }
+        if stray {
+            input.push([101, 5, 6]);
+        }
+        input.sort_unstable();
+        let relation = Relation::construct(&input, 3);
+        assert_eq!(relation.decomposition()[0], 3);
+        let mut bytes = Vec::new();
+        relation.write(&mut bytes).unwrap();
+        let relation = Relation::open(&bytes).unwrap();
+        for order in ORDERS {
+            let all = sorted(&input, order);
+            for s in [0, 101, 102, 1022, 1024, u64::MAX] {
+                for p in [5, 6] {
+                    for o in [1, 2, 6, 7, 8, u64::MAX] {
+                        check_lookups(&relation, &all, order, [s, p, o]);
+                    }
+                }
+            }
+        }
+        let po = |object| ([1, 2, 0], [5, object]);
+        let sp = |s, p| ([0, 1, 2], [s, p]);
+        let count = |a, b| relation.intersect_count(a, b, &mut Work::default());
+        assert_eq!(count(po(1), po(6)), 33);
+        assert_eq!(count(po(6), po(7)), 32);
+        assert_eq!(count(sp(0, 5), sp(32, 5)), 4);
+        assert_eq!(count(sp(32, 5), sp(1024, 5)), 3);
+        assert_eq!(count(sp(32, 5), sp(1024, 6)), 0);
+    }
+}

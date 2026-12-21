@@ -17,6 +17,11 @@ use std::io;
 const MAX_ROWS: usize = 256;
 type Pair = [u64; 2];
 
+fn certificates() -> bool {
+    static ROWS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ROWS.get_or_init(|| std::env::var("TL_SUCCINCT_CERTIFICATES").as_deref() == Ok("rows"))
+}
+
 struct Row {
     key: Pair, // O,P
     bits: Members,
@@ -26,9 +31,35 @@ pub(super) struct Terminals {
     subjects: Alphabet,
     rows: Vec<Row>,
     signed: bool,
+    // If nonzero, every support ordinal below this limit is incident to
+    // every row and all rows have the same predicate.
+    complete_until: usize,
 }
 
 impl Terminals {
+    fn new(subjects: Alphabet, rows: Vec<Row>, signed: bool) -> Self {
+        let mut complete_until = 0;
+        if certificates() {
+            complete_until = subjects.len();
+            for row in &rows {
+                if row.key[1] != rows[0].key[1] {
+                    complete_until = 0;
+                    break;
+                }
+                complete_until = complete_until.min(row.bits.complete_prefix());
+                if complete_until == 0 {
+                    break;
+                }
+            }
+        }
+        Self {
+            subjects,
+            rows,
+            signed,
+            complete_until,
+        }
+    }
+
     pub(super) fn signed(&self) -> bool {
         self.signed
     }
@@ -97,14 +128,7 @@ impl Terminals {
                 Row { key, bits }
             })
             .collect();
-        (
-            Some(Self {
-                subjects,
-                rows,
-                signed,
-            }),
-            removed,
-        )
+        (Some(Self::new(subjects, rows, signed)), removed)
     }
 
     /// The extraction unit is an entire O label. Project the remaining
@@ -182,11 +206,7 @@ impl Terminals {
             }
             rows.push(Row { key, bits });
         }
-        Ok(Self {
-            subjects,
-            rows,
-            signed,
-        })
+        Ok(Self::new(subjects, rows, signed))
     }
 }
 

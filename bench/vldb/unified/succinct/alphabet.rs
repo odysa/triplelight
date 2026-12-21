@@ -64,6 +64,28 @@ impl Alphabet {
         Self::sorted(ids)
     }
 
+    /// An arithmetic proof of coverage. Irregular alphabets decline.
+    pub fn covers(&self, other: &Self) -> bool {
+        if other.len() == 0 {
+            return true;
+        }
+        let Self::Progression { base, step, len } = self else {
+            return false;
+        };
+        let Self::Progression {
+            base: lo,
+            step: delta,
+            len: n,
+        } = other
+        else {
+            return false;
+        };
+        lo >= base
+            && (lo - base).is_multiple_of(*step)
+            && (*n == 1 || delta.is_multiple_of(*step))
+            && lo + delta * (*n as u64 - 1) <= base + step * (*len as u64 - 1)
+    }
+
     pub fn compact(self) -> Self {
         let Self::List(ids) = self else {
             return self;

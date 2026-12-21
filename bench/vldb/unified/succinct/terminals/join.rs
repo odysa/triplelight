@@ -1,5 +1,5 @@
 use super::super::Relation;
-use super::{probe::charge, Members, Terminals};
+use super::{certificates, probe::charge, Members, Terminals};
 use crate::contract::{Index, Order, Work};
 
 type Binding = (Order, [u64; 2]);
@@ -60,6 +60,13 @@ impl Terminals {
         let Some(query) = base.tail(0, ids, w) else {
             return 0;
         };
+        if certificates()
+            && out.is_none()
+            && row.ones() == self.subjects.len()
+            && self.subjects.covers(&base.domain[0])
+        {
+            return base.cardinality(query, w) as u64;
+        }
         let mut hits = 0;
         base.enumerate(query, 0..base.domain[0].len(), w, &mut |ordinal, w| {
             let id = base.domain[0].get(ordinal, w);
@@ -87,6 +94,16 @@ impl Terminals {
         let (Some(s), Some(t)) = (self.subjects.lookup(s, w), self.subjects.lookup(t, w)) else {
             return base.meet(a, b, w, out);
         };
+        if out.is_none() && s.max(t) < self.complete_until {
+            w.read_bytes += 16;
+            let n = if p == q && self.rows[0].key[1] == p {
+                self.rows.len()
+            } else {
+                0
+            };
+            return n as u64 + base.meet(a, b, w, None);
+        }
+        let reuse = certificates() && p == q;
         let mut hot = Vec::new();
         let mut matches = 0;
         for row in &self.rows {
@@ -94,7 +111,11 @@ impl Terminals {
             let [o, prop] = row.key;
             if prop == p
                 && row.bits.test(s, w)
-                && self.lookup([o, q], w).is_some_and(|bits| bits.test(t, w))
+                && if reuse {
+                    row.bits.test(t, w)
+                } else {
+                    self.lookup([o, q], w).is_some_and(|bits| bits.test(t, w))
+                }
             {
                 matches += 1;
                 if out.is_some() {
