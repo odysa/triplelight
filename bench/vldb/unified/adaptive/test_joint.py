@@ -50,6 +50,39 @@ class Joint(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ref.recover(changed,entry,values,0,rows,position_check.costs)
 
+    def test_registered_controls_and_order_work(self):
+        from pathlib import Path
+        import axis_panel
+        import degree_panel
+        root=Path(__file__).resolve().parent/"evidence"
+        trials={}
+        for path in sorted(root.glob("joint-*-v40.jsonl")):
+            if "degrees" in path.name:
+                continue
+            for row in axis_panel.replay(path):
+                key=(row["case"],row["k"],row["layout"])
+                self.assertNotIn(key,trials)
+                trials[key]=row
+        self.assertEqual(len(trials),96)
+        for case,k in {(case,k) for case,k,_ in trials}:
+            ref=trials[case,k,"occurrences"]
+            trial=trials[case,k,"occurstrict"]
+            self.assertLessEqual(trial["bytes"],ref["bytes"])
+            self.assertEqual(trial["queued"],ref["queued"])
+            self.assertEqual(trial["generated_slots"],ref["generated_slots"]+
+                             trial["activated"]-trial["retired"])
+        self.assertEqual(trials["citations",128,"occurstrict"]["rotated"],115200)
+        self.assertEqual(trials["skew",256,"occurstrict"]["bytes"],2_937_008)
+        self.assertEqual(trials["wide",256,"occurpriced"]["groups"],0)
+        self.assertLess(trials["wide",256,"fixstrict"]["bytes"],trials["wide",256,"occurpriced"]["bytes"])
+        answers=0
+        for path in sorted(root.glob("joint-degrees-*-v40.jsonl")):
+            for row in degree_panel.replay(path):
+                if row["task"]!="rows":
+                    self.assertEqual(row["decoded"],0)
+                answers+=row["queries"]
+        self.assertEqual(answers,1440)
+
 
 if __name__=="__main__":
     unittest.main()
