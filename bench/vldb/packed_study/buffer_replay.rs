@@ -1,5 +1,7 @@
 //! Standalone verifier for the binary POS journal. Only stdin and the
 //! snapshot row count are inputs. No access to the store, engine or log.
+mod writer_forecast;
+
 use std::{
     collections::BTreeMap,
     io::{self, Read},
@@ -228,6 +230,12 @@ fn main() -> io::Result<()> {
         .parse()
         .expect("integer count");
     let journal = Journal::read(io::stdin().lock(), rows)?;
+    if let Some(option) = std::env::args().nth(2) {
+        assert_eq!(option, "--writers", "unknown replay option");
+        assert_eq!(std::env::args().count(), 3, "unexpected replay arguments");
+        writer_forecast::report(&journal);
+        return Ok(());
+    }
     let baseline = journal.price(0, false);
     for (i, (name, q, c)) in SCENARIOS.into_iter().enumerate() {
         let ordered = journal.price(1 << i, false);
