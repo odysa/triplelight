@@ -5,6 +5,7 @@ from pathlib import Path
 import random
 import unittest
 
+import band_model
 import disk_panel
 import grid_model
 import page_check
@@ -52,7 +53,7 @@ class Grid(unittest.TestCase):
             for cardinality in [1,2,32]:
                 rows = sorted((i//127, rng.randrange(cardinality), i) for i in range(n))
                 raw = b"".join(page_check.TRIPLE.pack(*row) for row in rows)
-                for mode in ["auto","online"]:
+                for mode in ["auto","online",*band_model.MODES]:
                     cuts = dict(epochs=0, windows=0, largest=0, groups=0, mixed=0, extra=0, fallback=0, ops_rows=0)
                     strips = list(page_check.adaptive(BytesIO(raw),n,k,mode,cuts))
                     self.assertEqual(rows,sorted(row for strip in strips for row in strip))
@@ -67,6 +68,29 @@ class Grid(unittest.TestCase):
                         self.assertLessEqual(stats["fence_active"],bound["active_bound"])
                         self.assertLessEqual(stats["fence_pending"],bound["pending_bound"])
                         self.assertLessEqual(24*bound["pending_bound"],estimate["live_bytes"])
+
+    def test_bound_can_improve_while_actual_fragmentation_increases(self):
+        rows=[(2,1,0),(3,2,1),(5,2,1),(1,3,0),(4,3,0),(0,3,1)]
+        cuts={}
+        strips=list(band_model.repartition(rows,2,2,True,cuts))
+        self.assertEqual(sorted(rows),sorted(r for s in strips for r in s))
+        self.assertEqual((cuts["bound"],cuts["uniform_bound"]),(6,7))
+        self.assertEqual((cuts["parts"],cuts["uniform"]),(5,4))
+
+    def test_small_band_optimum_matches_all_boundary_sets(self):
+        rng=random.Random(3409)
+        for r in [2,3,4]:
+            for n in range(1,r*r+1):
+                for k in [1,3,7]:
+                    rows=sorted([(i,rng.randrange(2*r),rng.randrange(3)) for i in range(n*k-rng.randrange(k))],
+                                key=lambda row:(row[1],row[2],row[0]))
+                    def all_choices():
+                        for cuts in combinations(range(1,n),min(r,n)-1):
+                            sizes=[b-a for a,b in zip((0,*cuts),(*cuts,n),strict=True)]
+                            if max(sizes)<=r:
+                                yield sum(bound for _,_,bound in band_model.emit(rows,k,sizes,False)),sizes
+                    sizes,price=band_model.boundaries(rows,k,r)
+                    self.assertEqual((price,sizes),min(all_choices()))
 
     def test_recorded_resizing(self):
         auto = list(disk_panel.replay(ROOT / "auto-v17.jsonl"))

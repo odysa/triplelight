@@ -10,7 +10,9 @@ import struct
 import subprocess
 import tempfile
 
+import band_model
 import page_check
+import seeded
 import panel
 import stream_panel
 import grid_model
@@ -131,6 +133,10 @@ def check(header, record, images, hashes):
             cuts = audit.pop("cuts")
             require(0 <= cuts["fallback"] <= cuts["windows"] and 0 <= cuts["ops_rows"] <= n,
                     "sorting budget")
+            if mode in band_model.MODES:
+                require(e["parts"]==cuts["parts"]<=cuts["bound"]<=cuts["uniform_bound"] and
+                        cuts["uniform"]<=cuts["uniform_bound"] and cuts["chosen"]<=cuts["groups"] and
+                        0<=cuts["regressed"]<=cuts["changed"]<=cuts["fallback"],"fragment counts")
             estimate = grid_model.adaptive_dimensions(n,cap,cap,mode)
             require(cuts["epochs"] == estimate["epochs"] and cuts["largest"] <= estimate["largest"]
                     and cuts["groups"] <= estimate["groups"], "cut budget")
@@ -198,6 +204,10 @@ def inputs(args, tmp):
                         for o in range(q):
                             file.write(struct.pack("<QQQ",s,p,o))
             info = dict(rows=q*q*t, dump_sha256=sha(path), side=q, predicates=t)
+        elif name == "skew":
+            path=tmp/"skew.bin"
+            with path.open("xb") as out:
+                info=seeded.generate(out,1_000_000)
         elif name == "raw":
             path = args.raw.resolve(strict=True)
             require(args.rows > 0 and path.stat().st_size == 24*args.rows and
@@ -217,6 +227,7 @@ def run(args):
     require(args.factor >= 0 and (not args.factor or
             (args.mode == "fixed" and args.factor & (args.factor-1) == 0)), "grid factor")
     files = [*HERE.rglob("*.rs"), HERE / "panel.py", HERE / "stream_panel.py", HERE / "page_check.py", HERE / "grid_model.py",
+             HERE / "band_model.py", HERE / "seeded.py",
              Path(__file__), HERE.parent / "contract.rs", HERE.parent / "permutations.rs",
              HERE.parent / "operations.rs"]
     with tempfile.TemporaryDirectory(prefix="tl-ordered-",dir=args.workspace) as scratch:
@@ -308,7 +319,7 @@ def main():
     p.add_argument("--binary",type=Path)
     p.add_argument("--input",type=Path)
     p.add_argument("--workspace",type=Path)
-    p.add_argument("--cases",nargs="+",choices=["ontology","citations","wide","cube","thin","raw"],
+    p.add_argument("--cases",nargs="+",choices=["ontology","citations","wide","cube","thin","skew","raw"],
                    default=["ontology","citations","wide"])
     p.add_argument("--raw",type=Path)
     p.add_argument("--rows",type=int)
@@ -317,7 +328,7 @@ def main():
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--cap",type=int,default=4096)
     p.add_argument("--factor",type=int,default=0)
-    p.add_argument("--mode",choices=["fixed","auto","online"],default="fixed")
+    p.add_argument("--mode",choices=["fixed","auto","online",*band_model.MODES],default="fixed")
     p.add_argument("--predicates",type=int,help="optional cardinality for analytical dimensions only")
     p.add_argument("--batches",nargs="+",type=int,default=[256,1024,4096])
     p.add_argument("--pairs",type=int,default=1)

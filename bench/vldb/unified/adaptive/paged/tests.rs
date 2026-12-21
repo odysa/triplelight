@@ -95,6 +95,8 @@ fn ordered_prefixes_intervals_and_split_subjects_in_all_six_orders() {
             Some(Plan::Fixed(4)),
             Some(Plan::Online),
             Some(Plan::Known(rows.len() as u64)),
+            Some(Plan::Bounded(None)),
+            Some(Plan::Bounded(Some(rows.len() as u64))),
         ]
         .map(|r| (k, r))
     }) {
@@ -194,6 +196,8 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
             Some(Plan::Fixed(4)),
             Some(Plan::Online),
             Some(Plan::Known(rows.len() as u64)),
+            Some(Plan::Bounded(None)),
+            Some(Plan::Bounded(Some(rows.len() as u64))),
         ]
         .map(|r| (k, r))
     }) {
@@ -279,7 +283,12 @@ fn grid_validates_input_order_before_repacking_and_checks_dimensions() {
 fn validate_known_length_and_online_stream_failures() {
     for n in [0u64, 1, 3, 4, 15, 16, 17, 63, 64, 65, 97] {
         let rows = (0..n).map(|i| [i, i % 2, u64::MAX - i]).collect::<Vec<_>>();
-        for plan in [Plan::Online, Plan::Known(n)] {
+        for plan in [
+            Plan::Online,
+            Plan::Known(n),
+            Plan::Bounded(Some(n)),
+            Plan::Bounded(None),
+        ] {
             let (data, _) = packed(&rows, 4, Some(plan));
             let query = Query::new(ORDERS[0], &[], 0, None).unwrap();
             assert_eq!(visit(&data, query, usize::MAX).unwrap().0, rows);
@@ -300,16 +309,76 @@ fn validate_known_length_and_online_stream_failures() {
             );
         }
         for expected in [0, n / 2, n + 1, n + 4].into_iter().filter(|m| *m != n) {
-            let input = rows.iter().copied().map(Ok);
-            let result = grid(
-                input,
-                &mut Vec::new(),
-                4,
-                Plan::Known(expected),
-                Policy::default(),
-                |_, _, _| 1,
-            );
-            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+            for plan in [Plan::Known(expected), Plan::Bounded(Some(expected))] {
+                let input = rows.iter().copied().map(Ok);
+                let result = grid(
+                    input,
+                    &mut Vec::new(),
+                    4,
+                    plan,
+                    Policy::default(),
+                    |_, _, _| 1,
+                );
+                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+            }
         }
+    }
+}
+
+#[test]
+fn vocabulary_boundaries_preserve_tied_point_and_pair_lookups() {
+    let mut rows = vec![[u64::MAX; 3]];
+    for i in 0..4089u64 {
+        rows.push([
+            i / 19,
+            (i * 11) % 47,
+            if i % 5 == 0 { u64::MAX } else { i % 23 },
+        ]);
+    }
+    rows.sort_unstable();
+    rows.dedup();
+    for plan in [Plan::Bounded(None), Plan::Bounded(Some(rows.len() as u64))] {
+        let (image, _) = packed(&rows, 7, Some(plan));
+        for order in ORDERS {
+            let mut reference = rows.clone();
+            reference.sort_unstable_by_key(|r| order.map(|i| r[i]));
+            for example in rows
+                .iter()
+                .step_by(389)
+                .copied()
+                .chain([[u64::MAX; 3], [0, u64::MAX, 1]])
+            {
+                let key = order.map(|i| example[i]);
+                for len in [2, 3] {
+                    let query = Query::new(order, &key[..len], 0, None).unwrap();
+                    let (found, traffic) = visit(&image, query, usize::MAX).unwrap();
+                    let expected: Vec<_> = reference
+                        .iter()
+                        .copied()
+                        .filter(|r| order.map(|i| r[i])[..len] == key[..len])
+                        .collect();
+                    assert_eq!(found, expected);
+                    assert_eq!(traffic.schedule.reopened, 0);
+                    if len == 3 {
+                        assert!(traffic.leaves <= 41)
+                    }
+                }
+            }
+        }
+        let mut bad = rows.clone();
+        bad[98] = bad[97];
+        assert_eq!(
+            grid(
+                bad.into_iter().map(Ok),
+                &mut Vec::new(),
+                7,
+                plan,
+                Policy::default(),
+                |_, _, _| 1
+            )
+            .unwrap_err()
+            .kind(),
+            io::ErrorKind::InvalidData
+        );
     }
 }
