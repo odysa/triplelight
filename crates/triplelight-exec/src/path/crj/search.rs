@@ -3,6 +3,7 @@
 //! discovery order, independently of how other searches are interleaved.
 mod arena;
 mod assist;
+mod cover;
 mod deferred;
 mod postings;
 mod spokes;
@@ -516,6 +517,15 @@ impl<'g> Searches<'g> {
             return Some(Proof::Zero(incident(&mut **out) || incident(&mut **incoming)))
         }
         self.p.is_none().then_some(Proof::Zero(false))
+    }
+
+    pub(super) fn schedule(
+        &mut self, table: &mut Table<super::Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
+    ) -> Option<()> {
+        match mode {
+            Mode::Cover { .. } | Mode::Matched => self.schedule_matching(table, mode, meter, space),
+            _ => self.schedule_sink(table, mode, meter, space),
+        }
     }
 
     pub(super) fn resolve(

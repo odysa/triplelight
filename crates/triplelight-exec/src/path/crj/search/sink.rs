@@ -231,7 +231,7 @@ impl Trail {
 }
 
 impl Searches<'_> {
-    pub(in super::super) fn schedule(
+    pub(super) fn schedule_sink(
         &mut self, table: &mut Table<Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<()> {
         let (wide, solo, rule) = match mode {
