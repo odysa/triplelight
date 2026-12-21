@@ -38,6 +38,14 @@ class Dispatch(unittest.TestCase):
             with self.assertRaises(ValueError):
                 events(bad)
 
+    def test_gap_mask_anchors_and_widths(self):
+        row = b"packed_gap_mask rows=765 anchors=8 width1=1 width2=0 width3=2 width4=0"
+        self.assertEqual(events(row), {"gap_mask.rows": 765, "gap_mask.anchors": 8,
+                                      "gap_mask.width1": 1, "gap_mask.width3": 2})
+        for bad in [row.replace(b"anchors=8", b"anchors=763"), row.replace(b"width1=1", b"width1=0")]:
+            with self.assertRaises(ValueError):
+                events(bad)
+
     def test_singleton_and_unversioned_posting_counters(self):
         raw = (b"packed_unary rows=500 direct_frames=1\n"
                b"packed_tail action=hit shape=sparse rows=777 bytes=500 direct_frames=0\n")

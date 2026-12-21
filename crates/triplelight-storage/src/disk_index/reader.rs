@@ -292,6 +292,7 @@ impl DiskIndex<3> {
 /// the offsets and fence through `tail_words` before publishing them.
 pub(super) enum TailFrame<'a> {
     Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
+    Gaps(block_codec::GapMask<'a>),
     Column(&'a [TermId]),
     Rows(&'a [[TermId;3]]),
 }
@@ -302,6 +303,7 @@ impl TailFrame<'_> {
             Self::Packed { bytes, prev, last } => {
                 block_codec::tail_words(bytes, prev, last, &mut add)?;
             }
+            Self::Gaps(gaps) => gaps.words(&mut add)?,
             Self::Column(ids) => {
                 let (mut word, mut bits) = (0, 0);
                 for &TermId(x) in ids {
@@ -357,6 +359,10 @@ impl DiskIndex<3> {
         } else {
             Projection::Off
         };
+        static GAP_MASK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let gap_mask = projection != Projection::Off
+            && self.codec == Some(block_codec::Format::Adaptive)
+            && *GAP_MASK.get_or_init(|| std::env::var("TL_PACKED_GAPS").as_deref() == Ok("words"));
         let mut lane = [TermId(0); BLOCK_ROWS as usize];
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
         let mut expected = None;
@@ -379,6 +385,13 @@ impl DiskIndex<3> {
                     accept(TailFrame::Packed { bytes, prev, last })?;
                     direct_frames += 1;
                     access::Delivery::Mask
+                } else if attempted && gap_mask && block_codec::GapMask::accepts(bytes) {
+                    self.verify_bytes(i, bytes)?;
+                    let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
+                    let gaps = block_codec::GapMask::open(bytes, n, prefix, prev, self.last_keys[i])?;
+                    let (width, anchors) = gaps.profile();
+                    accept(TailFrame::Gaps(gaps))?;
+                    access::Delivery::Gaps(width, anchors)
                 } else if attempted
                     && let Some(source) = self.project_tail(i, bytes, prefix, &mut lane)?
                 {
