@@ -100,7 +100,7 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
-        let cuts = self.bands.cuts();
+        let cuts = self.band_mask();
         if cuts != 0 {
             writer.header(&[u64::from_le_bytes(*CHAIN), cuts])?;
         }

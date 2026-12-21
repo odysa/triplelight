@@ -168,6 +168,25 @@ impl Bits {
         count
     }
 
+    /// Builder-only. Set positions in ordinal order, independent of the
+    /// order in which a transposition emitted the delimiters.
+    pub(super) fn positions(&self) -> impl Iterator<Item = usize> + '_ {
+        self.words
+            .iter()
+            .copied()
+            .enumerate()
+            .flat_map(|(i, mut word)| {
+                std::iter::from_fn(move || {
+                    if word == 0 {
+                        return None;
+                    }
+                    let position = i * 64 + word.trailing_zeros() as usize;
+                    word &= word - 1;
+                    Some(position)
+                })
+            })
+    }
+
     /// Sequential delimiter enumeration for a bounded column scan.
     pub(super) fn cuts(&self, w: &mut Work) -> Vec<u32> {
         let mut cuts = Vec::with_capacity(self.ones + 1);

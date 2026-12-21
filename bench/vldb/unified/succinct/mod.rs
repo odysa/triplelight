@@ -152,6 +152,10 @@ impl Relation {
         }
     }
 
+    pub(super) fn band_mask(&self) -> u64 {
+        self.bands.cuts()
+    }
+
     pub(super) fn decomposition(&self) -> [usize; 10] {
         self.terminals.as_ref().map_or([0; 10], Terminals::shape)
     }

@@ -52,15 +52,19 @@ impl Bands {
         policy: &str,
     ) -> Self {
         let n = input.len();
-        let starts = Bits::starts(n, positions.iter().copied());
+        let starts = Bits::starts(n, positions.into_iter());
         let bits = width(alphabet);
         let cuts = plan::choose(&input, &starts, bits, policy);
-        let mut layer = Self::assemble(input, starts, bits, cuts);
-        layer.excess = Excess::build(&positions, &layer.starts, n);
-        layer
+        Self::assemble(input, starts, bits, cuts, true)
     }
 
-    fn assemble<C: Code>(mut input: Vec<C>, starts: Bits, bits: usize, cuts: u64) -> Self {
+    fn assemble<C: Code>(
+        mut input: Vec<C>,
+        starts: Bits,
+        bits: usize,
+        cuts: u64,
+        root: bool,
+    ) -> Self {
         let shift = head(cuts);
         let width = bits - shift;
         if shift == 0 {
@@ -104,23 +108,30 @@ impl Bands {
             *dest += 1;
         }
         drop(cursor);
-        drop(starts);
         input.truncate(written);
         packets.truncate(written.div_ceil(64));
         packets.shrink_to_fit();
+        let starts_top = Bits::from_words(written, packets);
+        let excess = if root {
+            Excess::build(&starts, &starts_top)
+        } else {
+            None
+        };
+        drop(starts);
         let labels = C::finish(input, 1 << width, false);
         let child = Self::assemble(
             suffix,
             Bits::from_words(n, children),
             shift,
             cuts ^ (1 << shift),
+            false,
         );
         Self {
-            starts: Bits::from_words(written, packets),
+            starts: starts_top,
             labels,
             shift,
             child: Some(Box::new(child)),
-            excess: None,
+            excess,
         }
     }
 

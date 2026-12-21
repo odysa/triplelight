@@ -238,7 +238,7 @@ fn main() {
     let open = start.elapsed();
     assert_eq!(index.size(), size);
     let shape = index.decomposition();
-    println!("# image={} payload={} navigation={} replicas={} framing={} build_ns={} write_ns={} open_ns={} envelope_bytes={} exact_classes={} singletons={}",bytes.len(),size.payload,size.navigation,size.replicas,size.framing,build.as_nanos(),write.as_nanos(),open.as_nanos(),shape[7],shape[8],shape[9]);
+    println!("# image={} payload={} navigation={} replicas={} framing={} build_ns={} write_ns={} open_ns={} envelope_bytes={} exact_classes={} singletons={} band_mask={}",bytes.len(),size.payload,size.navigation,size.replicas,size.framing,build.as_nanos(),write.as_nanos(),open.as_nanos(),shape[7],shape[8],shape[9],index.band_mask());
     if let Some(mode) = args.get(4) {
         assert_eq!(mode, "build");
         if let Some(path) = args.get(5) {

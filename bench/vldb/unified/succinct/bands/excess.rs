@@ -32,28 +32,31 @@ impl Excess {
         Bits::stream_bytes(high) + 8 * low as u128
     }
 
-    pub(super) fn build(source: &[usize], packets: &Bits, n: usize) -> Option<Box<Self>> {
-        let max = n - packets.len();
+    pub(super) fn build(source: &Bits, packets: &Bits) -> Option<Box<Self>> {
+        let max = source.len() - packets.len();
         if max == 0 {
             return None;
         }
-        let (shift, upper, lower) = parts(source.len(), max);
+        let (shift, upper, lower) = parts(source.ones(), max);
         let mut low = vec![0; lower];
-        let high = Bits::starts(
-            upper,
-            source.iter().enumerate().map(|(i, &edge)| {
-                let excess = edge - packets.cut(i, &mut Work::default());
-                if shift != 0 {
-                    let value = (excess as u64) & ((1 << shift) - 1);
-                    let at = i * shift;
-                    low[at / 64] |= value << (at % 64);
-                    if at % 64 + shift > 64 {
-                        low[at / 64 + 1] |= value >> (64 - at % 64);
-                    }
-                }
-                i + (excess >> shift)
-            }),
-        );
+        let high =
+            Bits::starts(
+                upper,
+                source.positions().zip(packets.positions()).enumerate().map(
+                    |(i, (edge, packet))| {
+                        let excess = edge - packet;
+                        if shift != 0 {
+                            let value = (excess as u64) & ((1 << shift) - 1);
+                            let at = i * shift;
+                            low[at / 64] |= value << (at % 64);
+                            if at % 64 + shift > 64 {
+                                low[at / 64 + 1] |= value >> (64 - at % 64);
+                            }
+                        }
+                        i + (excess >> shift)
+                    },
+                ),
+            );
         Some(Box::new(Self {
             high,
             low,
