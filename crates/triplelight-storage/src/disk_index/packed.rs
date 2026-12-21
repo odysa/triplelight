@@ -18,6 +18,7 @@ use std::{
         atomic::{AtomicU64, AtomicUsize, Ordering},
     },
 };
+use triplelight_core::storage::TailCache;
 use words::Words;
 
 const LISTS: usize = 8;
@@ -154,12 +155,12 @@ struct Residents {
 }
 
 impl Residents {
+    fn find(&self, key: Key) -> Option<&Arc<Posting>> {
+        self.slots.iter().flatten().find(|p| p.prefix == key)
+    }
+
     fn get(&self, key: Key) -> Option<Arc<Posting>> {
-        self.slots
-            .iter()
-            .flatten()
-            .find(|p| p.prefix == key)
-            .cloned()
+        self.find(key).cloned()
     }
 
     fn clear(&mut self) {
@@ -286,6 +287,25 @@ impl Pool {
         entries.clear();
         self.keys.store(0, Ordering::Relaxed);
         Ok(())
+    }
+
+    /// Observe the existing complete-posting cache without waiting,
+    /// acknowledging a CLOCK hit, reserving bytes or constructing a tail.
+    fn profile(&self, key: Key) -> (TailCache, bool) {
+        let state = match self.mode {
+            Mode::Decoded | Mode::Stream => TailCache::Stream,
+            Mode::Full | Mode::Reuse => {
+                if self.keys.load(Ordering::Relaxed) & flag(key) != 0
+                    && let Ok(entries) = self.residents.try_lock()
+                    && entries.find(key).is_some()
+                {
+                    TailCache::Resident
+                } else {
+                    TailCache::Reusable
+                }
+            }
+        };
+        (state, self.mode != Mode::Decoded)
     }
 
     fn lookup(&self, key: Key) -> io::Result<Option<Arc<Posting>>> {
@@ -432,6 +452,10 @@ impl DiskIndex<3> {
 
     pub(crate) fn has_packed_tails(&self) -> bool {
         self.packed.is_some()
+    }
+
+    pub(super) fn tail_cache(&self, key: Key) -> Option<(TailCache, bool)> {
+        self.packed.as_deref().map(|pool| pool.profile(key))
     }
 
     fn plan(&self, key: Key, check: &dyn Fn()) -> io::Result<Option<Plan>> {

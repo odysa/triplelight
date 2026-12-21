@@ -39,7 +39,7 @@ impl DiskIndex<3> {
         };
         let blocks = &self.blocks[start..end];
         let (local, references, sampled) = self.footprint(blocks);
-        Some(PrefixProfile::new(
+        let profile = PrefixProfile::new(
             encoding,
             bounds,
             blocks.len() as u64,
@@ -48,7 +48,38 @@ impl DiskIndex<3> {
             references,
             self.osp.is_some(),
             sampled,
-        ))
+        );
+        let [a, b] = prefix else { return Some(profile) };
+        let Some((state, direct)) = self.tail_cache([*a, *b]) else {
+            return Some(profile);
+        };
+        let projectable = if direct {
+            self.projection_candidates(profile.blocks(), references)
+        } else {
+            0
+        };
+        Some(profile.with_tail(state, self.cached_estimate(start, end), projectable))
+    }
+
+    // One nonblocking membership test in each of at most eight strata.
+    // A failed lock counts as a miss. Never change eviction bits or memoize.
+    fn cached_estimate(&self, start: usize, end: usize) -> u64 {
+        let len = (end - start) as u64;
+        let samples = len.min(8);
+        let mut hits = 0;
+        for i in 0..samples {
+            let begin = len * i / samples;
+            let width = len * (i + 1) / samples - begin;
+            // A fixed midpoint can sample the very same cache shard in
+            // every stratum. Five is coprime with the sixteen shards.
+            let offset = (width / 2 + 5 * i) % width;
+            let id = start as u64 + begin + offset;
+            let shard = &self.cache[id as usize % self.cache.len()];
+            if shard.try_read().is_ok_and(|c| c.entries.contains_key(&id)) {
+                hits += width;
+            }
+        }
+        hits
     }
 
     fn footprint(&self, blocks: &[BlockMeta]) -> (u64, u64, bool) {
@@ -161,12 +192,80 @@ mod tests {
     }
 
     #[test]
+    fn cache_estimate_neither_refreshes_nor_constructs_a_posting() {
+        use crate::disk_index::packed;
+        use std::sync::atomic::Ordering;
+        use triplelight_core::storage::TailCache;
+
+        let path = std::env::temp_dir().join(format!("rdf-profile-cache-{}", std::process::id()));
+        let n = 8 * BLOCK_ROWS;
+        let key = [TermId(1), TermId(2)];
+        let rows = (1..=n).map(|i| Ok([key[0], key[1], TermId(i)]));
+        write_index_format(
+            File::create(&path).unwrap(),
+            n,
+            rows,
+            IndexVersion::V5(Packing::Standard),
+        )
+        .unwrap();
+        let mut index = DiskIndex::<3>::open(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        index.enable_test_tails();
+        let profile = || index.prefix_profile(&key).unwrap();
+        assert_eq!(profile().tail_cache(), TailCache::Reusable);
+        assert_eq!(profile().projectable_blocks(), 8);
+        assert_eq!(profile().cached_blocks(), 0);
+        index.get(0).unwrap();
+        {
+            let shard = index.cache[0].read().unwrap();
+            let seen = &shard.entries[&0].1;
+            seen.store(false, Ordering::Relaxed);
+            assert_eq!(profile().cached_blocks(), 1);
+            assert!(!seen.load(Ordering::Relaxed));
+        }
+        {
+            let _busy = index.cache[0].write().unwrap();
+            assert_eq!(profile().cached_blocks(), 0);
+        }
+        assert_eq!(profile().tail_cache(), TailCache::Reusable);
+        let pair = [(&index, key), (&index, key)];
+        assert_eq!(
+            packed::intersect_tails(&[], pair.into_iter(), &|| {}, None).unwrap(),
+            Some(n)
+        );
+        assert_eq!(profile().tail_cache(), TailCache::Resident);
+        index.clear_cache().unwrap();
+        assert_eq!(profile().tail_cache(), TailCache::Reusable);
+        assert_eq!(profile().cached_blocks(), 0);
+    }
+
+    #[test]
+    fn power_of_two_widths_sample_distinct_cache_shards() {
+        let path = std::env::temp_dir().join(format!("rdf-profile-shards-{}", std::process::id()));
+        let n = 128 * BLOCK_ROWS;
+        let rows = (1..n as usize + 1).map(|i| [TermId(1), TermId(2), TermId(i as u64)]);
+        write_index(File::create(&path).unwrap(), rows).unwrap();
+        let mut index = DiskIndex::<3>::open(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        index.enable_test_tails();
+        for block in 0..128 {
+            index.get(block * BLOCK_ROWS).unwrap();
+        }
+        assert_eq!(index.cached_estimate(0, 128), 128);
+        for shard in &index.cache {
+            let _busy = shard.write().unwrap();
+            assert!(index.cached_estimate(0, 128) >= 112);
+        }
+    }
+
+    #[test]
     fn projected_descriptors_and_bounded_sampling() {
         let dir = std::env::temp_dir().join(format!("rdf-profile-pos-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let n = 87 * BLOCK_ROWS + 13;
         for (name, order) in [("pso", [0, 2, 1]), ("osp", [1, 2, 0])] {
-            let rows = (1..n as usize + 1).map(|i| order.map(|j: usize| TermId([1, 2, i as u64][j])));
+            let rows =
+                (1..n as usize + 1).map(|i| order.map(|j: usize| TermId([1, 2, i as u64][j])));
             write_index(File::create(dir.join(name)).unwrap(), rows).unwrap();
         }
         for share in [false, true] {

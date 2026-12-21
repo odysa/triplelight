@@ -2,7 +2,7 @@
 //! physically equivalent alternatives. Neither estimates nor forcing can
 //! bypass storage validation, reservations, cancellation or checked counts.
 //! Callers keep their old dispatch when no policy was requested.
-use crate::storage::{Encoding, PrefixProfile};
+use crate::storage::{Encoding, PrefixProfile, TailCache};
 use std::sync::OnceLock;
 
 #[cfg(test)]
@@ -19,6 +19,7 @@ pub enum Reason {
     MissingProfile,
     Cardinality,
     Cost,
+    Residency,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -29,7 +30,15 @@ pub enum Outcome {
     Error,
 }
 
-/// Estimated cold access. Local payload bytes include reference descriptors.
+// Paired forced choices on one synthetic graph. Keep the initial prices
+// for other shapes and for the pre-training automatic intersection policy.
+// See bench/results/vldb-representation/initial for all training observations.
+type Prices = &'static [u64; 7];
+const ANALYTIC: Prices = &[2, 1, 8192, 192, 8, 64, 8192];
+const CARDINALITY: Prices = &[0, 0, 0, 128, 4, 64, 32768];
+const PHYSICAL: Prices = &[2, 1, 8192, 128, 4, 64, 32768];
+
+/// Estimated logical access. Local payload bytes include reference descriptors.
 /// One reference adds a donor read of uncertain size. Decode counts triple
 /// rows of checked frames, excluding the direct final-lane comparisons.
 #[derive(Default, Debug, Clone, Copy)]
@@ -44,19 +53,15 @@ struct Work {
 }
 
 impl Work {
-    fn add_access(&mut self, p: PrefixProfile, visits: u64, projected: bool) {
-        let blocks = p.blocks().max(1);
-        let scale = |amount| {
-            (u128::from(amount) * u128::from(visits.min(blocks))).div_ceil(u128::from(blocks))
-                as u64
-        };
-        // The first and last candidate frames can straddle a prefix.
-        // Only full interior packed frames are candidates for direct reads.
-        let full = if projected && p.encoding() == Encoding::Packed && !p.shared() {
-            p.row_bounds().0.saturating_sub(1)
-        } else {
-            0
-        };
+    fn fraction(amount: u64, part: u64, total: u64) -> u64 {
+        (u128::from(amount) * u128::from(part.min(total))).div_ceil(u128::from(total.max(1))) as u64
+    }
+
+    fn add_access(&mut self, p: PrefixProfile, visits: u64, lanes: u64) {
+        let scale = |amount| Self::fraction(amount, visits, p.blocks());
+        // Only the interior is known to contain complete frames. Distribute
+        // the eligible local and donor lanes proportionally over that span.
+        let full = Self::fraction(p.row_bounds().0.saturating_sub(1), lanes, p.blocks());
         let decoded = p.decoded_rows().saturating_sub(full);
         self.local = self.local.saturating_add(scale(p.local_bytes()));
         self.decode = self
@@ -77,13 +82,11 @@ impl Work {
         ]
     }
 
-    /// Initial analytic work units. A larger score means more predicted
-    /// work, with no wall-time guarantee. Keep separate from BGP ordering.
-    fn score(self) -> u128 {
-        const WEIGHTS: [u64; 7] = [2, 1, 8192, 192, 8, 64, 8192];
+    /// Relative work units, with no wall-time guarantee.
+    fn score(self, prices: Prices) -> u128 {
         self.features()
             .into_iter()
-            .zip(WEIGHTS)
+            .zip(*prices)
             .map(|(x, weight)| u128::from(x) * u128::from(weight))
             .sum()
     }
@@ -100,6 +103,11 @@ struct Profiles {
     blocks: u64,
     local: u64,
     references: u64,
+    available: u64,
+    reusable: u64,
+    resident: u64,
+    cached: u64,
+    projectable: u64,
 }
 
 impl Profiles {
@@ -114,6 +122,14 @@ impl Profiles {
         self.blocks = self.blocks.saturating_add(p.blocks());
         self.local = self.local.saturating_add(p.local_bytes());
         self.references = self.references.saturating_add(p.references());
+        self.available += u64::from(p.tail_cache() != TailCache::Unavailable);
+        self.reusable += u64::from(matches!(
+            p.tail_cache(),
+            TailCache::Resident | TailCache::Reusable
+        ));
+        self.resident += u64::from(p.tail_cache() == TailCache::Resident);
+        self.cached = self.cached.saturating_add(p.cached_blocks());
+        self.projectable = self.projectable.saturating_add(p.projectable_blocks());
     }
 }
 
@@ -127,6 +143,7 @@ pub struct Decision<T> {
     exact_inputs: bool,
     profiles: Profiles,
     alternatives: [Work; 2],
+    prices: Prices,
     scratch: u64,
     budget: Option<u64>,
 }
@@ -146,7 +163,7 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
 
     /// Predicted work of the two alternatives in documented order.
     pub fn scores(&self) -> [u128; 2] {
-        self.alternatives.map(Work::score)
+        self.alternatives.map(|work| work.score(self.prices))
     }
 
     pub fn record(&self) {
@@ -187,7 +204,8 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
                 r#"{{"schema":"repr-1","shape":"{}","operator":"{:?}","reason":"{:?}","outcome":"{:?}","#,
                 r#""inputs":{:?},"exact_inputs":{},"rows":{},"scratch":{},"budget":{},"arms":{},"known":{},"#,
                 r#""sampled":{},"shared":{},"packed":{},"adaptive":{},"blocks":{},"local_bytes":{},"#,
-                r#""references":{},"features":{:?},"scores":{:?}}}"#
+                r#""available":{},"reusable":{},"resident":{},"cached_blocks":{},"projectable_blocks":{},"#,
+                r#""references":{},"features":{:?},"prices":{:?},"scores":{:?}}}"#
             ),
             self.shape,
             self.operator,
@@ -206,8 +224,14 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
             p.adaptive,
             p.blocks,
             p.local,
+            p.available,
+            p.reusable,
+            p.resident,
+            p.cached,
+            p.projectable,
             p.references,
             self.alternatives.map(Work::features),
+            self.prices,
             self.scores()
         )
     }
@@ -267,7 +291,7 @@ impl Star {
         self.inputs = self.inputs.saturating_add(rows);
         self.profiles.observe(profile);
         if let Some(p) = profile {
-            self.scan.add_access(p, p.blocks(), false);
+            self.scan.add_access(p, p.blocks(), 0);
         }
         self
     }
@@ -294,7 +318,9 @@ impl Star {
             Policy::Auto if self.profiles.known != self.profiles.arms => {
                 (Operator::Current, Reason::MissingProfile)
             }
-            Policy::Auto if rows.score() > factor.score() * 2 => (Operator::Factor, Reason::Cost),
+            Policy::Auto if rows.score(ANALYTIC) > factor.score(ANALYTIC) * 2 => {
+                (Operator::Factor, Reason::Cost)
+            }
             Policy::Auto => (Operator::Current, Reason::Cost),
         };
         Decision {
@@ -308,6 +334,7 @@ impl Star {
             budget,
             profiles: self.profiles,
             alternatives: [rows, factor],
+            prices: ANALYTIC,
         }
     }
 }
@@ -381,7 +408,7 @@ impl Rectangle {
                 ..Work::default()
             };
             if let Some(p) = profile {
-                work.add_access(p, roots, false);
+                work.add_access(p, roots, 0);
             }
             work
         };
@@ -400,7 +427,9 @@ impl Rectangle {
                 };
                 (direction, Reason::Cardinality)
             }
-            Sweep::Auto if second.score() < first.score() => (Direction::ColumnFirst, Reason::Cost),
+            Sweep::Auto if second.score(ANALYTIC) < first.score(ANALYTIC) => {
+                (Direction::ColumnFirst, Reason::Cost)
+            }
             Sweep::Auto => (Direction::RowFirst, Reason::Cost),
         };
         Decision {
@@ -414,6 +443,7 @@ impl Rectangle {
             budget,
             profiles,
             alternatives: [first, second],
+            prices: ANALYTIC,
         }
     }
 }
@@ -423,6 +453,9 @@ pub enum Access {
     Cursor,
     Packed,
     Auto,
+    Cardinality,
+    Calibrated,
+    Adaptive,
 }
 impl Access {
     pub fn parse(value: &str) -> Option<Self> {
@@ -430,6 +463,9 @@ impl Access {
             "cursor" => Some(Self::Cursor),
             "packed" => Some(Self::Packed),
             "auto" => Some(Self::Auto),
+            "cardinality" => Some(Self::Cardinality),
+            "calibrated" => Some(Self::Calibrated),
+            "adaptive" => Some(Self::Adaptive),
             _ => None,
         }
     }
@@ -485,39 +521,73 @@ impl Intersection {
             comparisons: smallest,
             ..Work::default()
         };
-        let mut packed = Work {
-            setup: n,
-            seeks: n.saturating_mul(2),
-            ..Work::default()
+        let prices = match policy {
+            Access::Cardinality => CARDINALITY,
+            Access::Adaptive | Access::Calibrated => PHYSICAL,
+            _ => ANALYTIC,
         };
+        let adaptive = policy == Access::Adaptive;
+        let physical = matches!(policy, Access::Adaptive | Access::Calibrated);
+        let mut packed = Work::default();
         for &(rows, profile) in arms {
-            packed.comparisons = packed.comparisons.saturating_add(rows);
+            if adaptive && profile.is_some_and(|p| p.tail_cache() == TailCache::Resident) {
+                // A complete posting avoids rebuilding this arm. A concurrent
+                // eviction changes the price, never the executor's checks.
+                packed.comparisons = packed.comparisons.saturating_add(smallest);
+            } else {
+                packed.setup += 1;
+                packed.seeks += 2;
+                packed.comparisons = packed.comparisons.saturating_add(rows);
+                if let Some(p) = profile {
+                    let lanes = if physical {
+                        p.projectable_blocks()
+                    } else if p.encoding() == Encoding::Packed && !p.shared() {
+                        p.blocks()
+                    } else {
+                        0
+                    };
+                    packed.add_access(p, p.blocks(), lanes);
+                }
+            }
             if let Some(p) = profile {
-                // A monotone cursor touches at most one block per candidate.
-                // A full posting visits the whole interval once. For skewed
-                // inputs a windowed reader can skip unneeded target blocks.
-                cursor.add_access(p, smallest, false);
-                packed.add_access(p, p.blocks(), true);
+                // A monotone seek stream can revisit decoded blocks via the
+                // shared cache. The packed reader streams its own payloads.
+                let visits = smallest.min(p.blocks());
+                let cold = if adaptive {
+                    Work::fraction(visits, p.blocks() - p.cached_blocks(), p.blocks())
+                } else {
+                    visits
+                };
+                cursor.add_access(p, cold, 0);
             }
         }
         let (operator, reason) = match policy {
             Access::Cursor => (Kernel::Cursor, Reason::Forced),
             Access::Packed => (Kernel::Packed, Reason::Forced),
-            Access::Auto if !(2..=8).contains(&n) => (Kernel::Cursor, Reason::Unsupported),
-            Access::Auto if self.profiles.known != n => (Kernel::Cursor, Reason::MissingProfile),
-            Access::Auto if smallest < 32 || largest < 512 => (Kernel::Cursor, Reason::Cardinality),
-            Access::Auto if packed.score() < cursor.score() => (Kernel::Packed, Reason::Cost),
-            Access::Auto => (Kernel::Cursor, Reason::Cost),
+            _ if n == 0 || n > 8 || (n == 1 && policy == Access::Auto) => {
+                (Kernel::Cursor, Reason::Unsupported)
+            }
+            _ if self.profiles.known != n => (Kernel::Cursor, Reason::MissingProfile),
+            Access::Cardinality | Access::Calibrated | Access::Adaptive
+                if self.profiles.available != n =>
+            {
+                (Kernel::Cursor, Reason::Unsupported)
+            }
+            Access::Adaptive if self.profiles.resident == n => (Kernel::Packed, Reason::Residency),
+            _ if smallest < 32 || largest < 512 => (Kernel::Cursor, Reason::Cardinality),
+            _ if packed.score(prices) < cursor.score(prices) => (Kernel::Packed, Reason::Cost),
+            _ => (Kernel::Cursor, Reason::Cost),
         };
         Decision {
             operator,
             reason,
             shape: "intersection",
             inputs: [smallest, largest],
-            exact_inputs: !self.estimated,
+            exact_inputs: !self.estimated && n <= 8,
             rows: smallest,
             profiles: self.profiles,
             alternatives: [cursor, packed],
+            prices,
             scratch: 0,
             budget: None,
         }

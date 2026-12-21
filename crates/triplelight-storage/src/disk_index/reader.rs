@@ -199,10 +199,14 @@ impl Projection {
     }
 
     fn accepts(self, bytes: &[u8]) -> bool {
+        self.allows(bytes.len() == super::shared::REFERENCE)
+    }
+
+    fn allows(self, reference: bool) -> bool {
         match self {
             Self::Off => false,
-            Self::Local => bytes.len() != super::shared::REFERENCE,
-            Self::Shared => bytes.len() == super::shared::REFERENCE,
+            Self::Local => !reference,
+            Self::Shared => reference,
             Self::All => true,
         }
     }
@@ -218,6 +222,20 @@ impl DiskIndex<3> {
                 Some(block_codec::Format::Rotated(_)) => self.osp.is_some(),
                 _ => false,
             }
+    }
+
+    /// Directory estimate, before clipping prefixes or checking
+    /// actual lane encodings. References may themselves be sampled.
+    pub(super) fn projection_candidates(&self, blocks: u64, references: u64) -> u64 {
+        if self.supports_lanes() {
+            return blocks;
+        }
+        if !self.supports_projected_tail() {
+            return 0;
+        }
+        let policy = Projection::configured();
+        u64::from(policy.allows(false)) * (blocks - references)
+            + u64::from(policy.allows(true)) * references
     }
 
     /// Input is one unverified logical block. Only a successful Some

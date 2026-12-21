@@ -26,6 +26,9 @@ fn independent_controls_fail_closed() {
     assert_eq!(Sweep::parse("column"), Some(Sweep::Column));
     assert_eq!(Sweep::parse("off"), Some(Sweep::Off));
     assert_eq!(Access::parse("auto"), Some(Access::Auto));
+    assert_eq!(Access::parse("cardinality"), Some(Access::Cardinality));
+    assert_eq!(Access::parse("calibrated"), Some(Access::Calibrated));
+    assert_eq!(Access::parse("adaptive"), Some(Access::Adaptive));
     for s in ["", "1", "enabled", "AUTO", " auto"] {
         assert_eq!(Policy::parse(s), None);
         assert_eq!(Sweep::parse(s), None);
@@ -149,6 +152,64 @@ fn fixed_endpoints_distinguish_cost_from_storage_admission() {
     );
     let large = (0..9).fold(Intersection::default(), |i, _| i.arm(Some(1), None));
     assert_eq!(large.choose(Access::Auto).reason(), Reason::Unsupported);
+}
+
+#[test]
+fn observed_cache_state_changes_costs_without_overriding_capabilities() {
+    let pair = |mode, cached, lanes, policy| {
+        let input = |rows| {
+            profile(rows, Encoding::Adaptive, false).map(|p| p.with_tail(mode, cached, lanes))
+        };
+        Intersection::default()
+            .arm(Some(512), input(512))
+            .arm(Some(32_000), input(32_000))
+            .choose(policy)
+    };
+    let cold = pair(TailCache::Stream, 0, u64::MAX, Access::Adaptive);
+    let hot = pair(TailCache::Stream, u64::MAX, u64::MAX, Access::Adaptive);
+    assert_eq!(cold.operator(), Kernel::Packed);
+    assert_eq!(hot.operator(), Kernel::Cursor);
+    assert!(cold.scores()[0] > hot.scores()[0]);
+    assert_eq!(cold.scores()[1], hot.scores()[1]);
+    let physical = pair(TailCache::Stream, u64::MAX, u64::MAX, Access::Calibrated);
+    assert_eq!(physical.scores(), cold.scores());
+    assert_eq!(physical.operator(), Kernel::Packed);
+    let cardinality = pair(TailCache::Stream, 0, u64::MAX, Access::Cardinality);
+    assert_eq!(cardinality.operator(), Kernel::Cursor);
+    assert_eq!(
+        cardinality.scores(),
+        pair(TailCache::Resident, u64::MAX, 0, Access::Cardinality).scores()
+    );
+    let decoded = pair(TailCache::Stream, 0, 0, Access::Adaptive);
+    assert_eq!(decoded.operator(), Kernel::Cursor);
+    assert!(decoded.scores()[1] > cold.scores()[1]);
+    let resident = pair(TailCache::Resident, u64::MAX, 0, Access::Adaptive);
+    assert_eq!(resident.operator(), Kernel::Packed);
+    assert_eq!(resident.reason(), Reason::Residency);
+    let off = pair(TailCache::Unavailable, 0, 0, Access::Adaptive);
+    assert_eq!(off.reason(), Reason::Unsupported);
+    for policy in [Access::Auto, Access::Packed, Access::Cursor] {
+        let before = pair(TailCache::Stream, 0, 0, policy);
+        let after = pair(TailCache::Resident, u64::MAX, u64::MAX, policy);
+        assert_eq!(before.scores(), after.scores());
+        assert_eq!(before.operator(), after.operator());
+    }
+    let one = profile(5000, Encoding::Packed, false)
+        .map(|p| p.with_tail(TailCache::Resident, 0, p.blocks()));
+    assert_eq!(
+        Intersection::default()
+            .arm(None, one)
+            .choose(Access::Adaptive)
+            .operator(),
+        Kernel::Packed
+    );
+    assert_eq!(
+        Intersection::default()
+            .arm(None, one)
+            .choose(Access::Auto)
+            .operator(),
+        Kernel::Cursor
+    );
 }
 
 #[test]

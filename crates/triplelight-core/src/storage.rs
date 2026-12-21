@@ -211,10 +211,20 @@ pub enum Encoding {
     Adaptive,
 }
 
-/// Directory information for costing access to a sorted prefix. The block
-/// interval includes uncertain boundary blocks. It describes cold logical
-/// access, independent of cache residency, with no payload reads. It is
-/// never an answer to a count, existence or membership test.
+/// Advisory state of a complete, checked posting. A resident can disappear
+/// before admission. An unobserved hit can appear or be hidden by contention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TailCache {
+    Unavailable,
+    Stream,
+    Reusable,
+    Resident,
+}
+
+/// Costing information for a sorted prefix. The directory describes the
+/// cold logical interval, including uncertain boundary blocks. A two-key
+/// prefix may also report sampled cache state. No payload reads occur and
+/// the profile never answers a count, existence or membership test.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PrefixProfile {
     encoding: Encoding,
@@ -225,6 +235,9 @@ pub struct PrefixProfile {
     references: u64,
     shared: bool,
     sampled: bool,
+    tail: TailCache,
+    cached_blocks: u64,
+    projectable_blocks: u64,
 }
 
 impl PrefixProfile {
@@ -236,8 +249,23 @@ impl PrefixProfile {
         encoding: Encoding, bounds: (u64, u64), blocks: u64, decoded_rows: u64,
         local_bytes: u64, references: u64, shared: bool, sampled: bool,
     ) -> Self {
-        Self { encoding, bounds, blocks, decoded_rows, local_bytes, references, shared, sampled }
+        Self {
+            encoding, bounds, blocks, decoded_rows, local_bytes, references, shared, sampled,
+            tail: TailCache::Unavailable, cached_blocks: 0, projectable_blocks: 0,
+        }
     }
+    /// Both the number of already decoded blocks and the number eligible
+    /// for direct access may be estimates. Only the reader validates lanes.
+    #[must_use]
+    pub fn with_tail(mut self, state: TailCache, cached: u64, projectable: u64) -> Self {
+        self.tail = state;
+        self.cached_blocks = cached.min(self.blocks);
+        self.projectable_blocks = projectable.min(self.blocks);
+        self
+    }
+    pub fn tail_cache(self) -> TailCache { self.tail }
+    pub fn cached_blocks(self) -> u64 { self.cached_blocks }
+    pub fn projectable_blocks(self) -> u64 { self.projectable_blocks }
     pub fn encoding(self) -> Encoding { self.encoding }
     pub fn row_bounds(self) -> (u64, u64) { self.bounds }
     pub fn blocks(self) -> u64 { self.blocks }
