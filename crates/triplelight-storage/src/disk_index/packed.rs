@@ -498,8 +498,25 @@ impl DiskIndex<3> {
         self.packed = Some(Box::new(Pool::new(Mode::Full, Shape::Adaptive, 1 << 18)));
     }
 
-    pub(crate) fn has_packed_tails(&self) -> bool {
+    #[cfg(test)]
+    pub(crate) fn packed_live_bytes(&self) -> Option<usize> {
+        self.packed
+            .as_ref()
+            .map(|pool| pool.limit - pool.available.load(Ordering::Relaxed))
+    }
+
+    /// PSO alone has a larger cache divisor. On a tiny cache it can
+    /// lack a pool while some other order has one. Check the owners
+    /// of all resolved inputs before any prefix lookup or reservation.
+    pub(crate) fn allows_packed_tails<'a>(
+        &self,
+        mut inputs: impl ExactSizeIterator<Item = (&'a Self, Key)>,
+    ) -> bool {
+        static OWNERS: OnceLock<bool> = OnceLock::new();
         self.packed.is_some()
+            || (*OWNERS.get_or_init(|| std::env::var("TL_PACKED_GUARD").as_deref() == Ok("owners"))
+                && (1..=LISTS).contains(&inputs.len())
+                && inputs.all(|(index, _)| index.packed.is_some()))
     }
 
     fn plan(&self, key: Key, check: &dyn Fn()) -> io::Result<Option<Plan>> {
