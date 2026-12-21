@@ -16,6 +16,7 @@ from evidence import DUMPS, HERE, RESULTS, require
 NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
 LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
 FRONTIERS = {
+    "frontier-a9": "daa6cb109b72861e7cc06a902819386108acc42d",
     "frontier-a8": "e2382cfa99d6b76aac3fe20b29aa623418597057",
 }
 STUDIES = {
@@ -188,6 +189,8 @@ def replay(output, data, study):
                 path.mkdir(exist_ok=True)
                 timing = "-l" if platform.system() == "Darwin" else "-v"
                 env = {"RAYON_NUM_THREADS": "1", "TMPDIR": temp}
+                if study == "frontier-a9":
+                    env["TL_SUCCINCT_SEEK"] = "pair"
                 if study == "a8-64":
                     env["TL_SUCCINCT_LEAVES"] = "64"
                 if study.startswith("a7-"):

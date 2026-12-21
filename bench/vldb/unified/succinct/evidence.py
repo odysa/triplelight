@@ -18,6 +18,7 @@ REVISIONS = {
     "a4": "b5da5fdc84b0b6d53eb728ef64718bb96bf5719a",
     "a5": "22e82ff2a41d9b832b027abc4d87f5bc6a757dc2",
     "a8-64": "00dba0d9a6d860ee14be9206b89efece55dca859",
+    "a9-64": "daa6cb109b72861e7cc06a902819386108acc42d",
 }
 SCALE = {"a5-10m": REVISIONS["a5"], "a6-10m": "f36e769789e85b4d49515c55234ba60192b6a650"}
 DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
@@ -69,7 +70,7 @@ def audit(path, fixture, version):
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
-        if version == "a8-64":
+        if version.endswith("-64"):
             require(r["buffered"] >= n, path)
         elif version == "a6-10m":
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "pso"), path)
@@ -82,15 +83,15 @@ def audit(path, fixture, version):
             r = rows[f"{name}_{label}"]
             require(r["calls"] == q, (path, name, label))
             materialized = name in ("adjacency", "seek")
-            if version == "a8-64" and name == "seek":
+            if version.endswith("-64") and name == "seek":
                 require(r["decoded"] >= r["matched"], path)
-            elif version == "a8-64" and label == "so" and name in ("intersect", "common"):
+            elif version.endswith("-64") and label == "so" and name in ("intersect", "common"):
                 require(r["decoded"] == 0 or r["decoded"] >= r["matched"], path)
             else:
                 require(r["decoded"] == (r["matched"] if materialized else 0), path)
             if name in ("seek", "contains"):
                 require(r["matched"] == q, path)
-            if version == "a8-64":
+            if version.endswith("-64"):
                 if label in ("sp", "po") and name == "common":
                     require(r["sorted"] == 0 and r["buffered"] == 0, path)
             elif label == "sp" or (label == "po" and version != "a1"):
@@ -125,7 +126,8 @@ def audit_all():
         counters = audit(path, "uniform", version)
         scale.append({op: values[:2] for op, values in counters.items()})
     require(scale[0] == scale[1], "10M output mismatch")
-    print("Audited 44 original runs, 1056 operation records and 4 replays.")
+    total = (len(SYNTHETIC) + len(DUMPS)) * len(REVISIONS) + len(SCALE)
+    print(f"Audited {total} original runs, {total * 24} operation records and 4 replays.")
 
 
 def git(*arguments):
@@ -182,8 +184,10 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version == "a8-64":
+            if version.endswith("-64"):
                 env["TL_SUCCINCT_LEAVES"] = "64"
+            if version == "a9-64":
+                env["TL_SUCCINCT_SEEK"] = "pair"
             subprocess.run(
                 ["/usr/bin/time", timing, "nice", "-n", "16", exe, *params],
                 stdout=out, stderr=err, env=env, check=True,
