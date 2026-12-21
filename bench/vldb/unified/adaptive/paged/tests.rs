@@ -9,14 +9,14 @@ fn image(rows: &[Triple], cap: usize) -> (Vec<u8>, Size) {
     packed(rows, cap, None)
 }
 
-fn packed(rows: &[Triple], cap: usize, factor: Option<usize>) -> (Vec<u8>, Size) {
+fn packed(rows: &[Triple], cap: usize, plan: Option<Plan>) -> (Vec<u8>, Size) {
     let mut bytes = Vec::new();
     let policy = Policy {
         strategy: Strategy::Anchors,
         ..Policy::default()
     };
     let source = rows.iter().copied().map(Ok);
-    let size = if let Some(r) = factor {
+    let size = if let Some(r) = plan {
         grid(source, &mut bytes, cap, r, policy, |_, _, _| 1)
     } else {
         write(source, &mut bytes, cap, policy, |_, _, _| 1)
@@ -86,10 +86,15 @@ fn ordered_prefixes_intervals_and_split_subjects_in_all_six_orders() {
             }
         }
     }
-    for (cap, r) in [1, 5, 64, rows.len() + 1]
-        .into_iter()
-        .flat_map(|k| [None, Some(4)].map(|r| (k, r)))
-    {
+    for (cap, r) in [1, 5, 64, rows.len() + 1].into_iter().flat_map(|k| {
+        [
+            None,
+            Some(Plan::Fixed(4)),
+            Some(Plan::Online),
+            Some(Plan::Known(rows.len() as u64)),
+        ]
+        .map(|r| (k, r))
+    }) {
         let (data, _) = packed(&rows, cap, r);
         for order in ORDERS {
             for len in 0..=3 {
@@ -180,10 +185,15 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
             }
         }
     }
-    for (cap, r) in [7, 23, 64]
-        .into_iter()
-        .flat_map(|k| [None, Some(4)].map(|r| (k, r)))
-    {
+    for (cap, r) in [7, 23, 64].into_iter().flat_map(|k| {
+        [
+            None,
+            Some(Plan::Fixed(4)),
+            Some(Plan::Online),
+            Some(Plan::Known(rows.len() as u64)),
+        ]
+        .map(|r| (k, r))
+    }) {
         let (data, _) = packed(&rows, cap, r);
         let leaves = rows.len().div_ceil(cap);
         for order in ORDERS {
@@ -225,9 +235,16 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
 fn grid_validates_input_order_before_repacking_and_checks_dimensions() {
     let attempt = |input: Vec<io::Result<Triple>>, k, r| {
         let mut output = Vec::new();
-        grid(input, &mut output, k, r, Policy::default(), |_, _, _| 1)
-            .unwrap_err()
-            .kind()
+        grid(
+            input,
+            &mut output,
+            k,
+            Plan::Fixed(r),
+            Policy::default(),
+            |_, _, _| 1,
+        )
+        .unwrap_err()
+        .kind()
     };
     for (k, r) in [
         (0, 1),
@@ -249,8 +266,47 @@ fn grid_validates_input_order_before_repacking_and_checks_dimensions() {
         attempt(vec![Ok([0; 3]), Err(io::Error::other("source"))], 2, 4),
         io::ErrorKind::Other
     );
-    let (empty, _) = packed(&[], 64, Some(8));
+    let (empty, _) = packed(&[], 64, Some(Plan::Fixed(8)));
     let q = Query::new(ORDERS[5], &[], 0, None).unwrap();
     let (result, t) = visit(&empty, q, 1).unwrap();
     assert!(result.is_empty() && t.directory == 28);
+}
+
+#[test]
+fn validate_known_length_and_online_stream_failures() {
+    for n in [0u64, 1, 3, 4, 15, 16, 17, 63, 64, 65, 97] {
+        let rows = (0..n).map(|i| [i, i % 2, u64::MAX - i]).collect::<Vec<_>>();
+        for plan in [Plan::Online, Plan::Known(n)] {
+            let (data, _) = packed(&rows, 4, Some(plan));
+            let query = Query::new(ORDERS[0], &[], 0, None).unwrap();
+            assert_eq!(visit(&data, query, usize::MAX).unwrap().0, rows);
+            let mut input: Vec<_> = rows.iter().copied().map(Ok).collect();
+            input.push(Err(io::Error::other("source")));
+            assert_eq!(
+                grid(
+                    input,
+                    &mut Vec::new(),
+                    4,
+                    plan,
+                    Policy::default(),
+                    |_, _, _| 1
+                )
+                .unwrap_err()
+                .kind(),
+                io::ErrorKind::Other
+            );
+        }
+        for expected in [0, n / 2, n + 1, n + 4].into_iter().filter(|m| *m != n) {
+            let input = rows.iter().copied().map(Ok);
+            let result = grid(
+                input,
+                &mut Vec::new(),
+                4,
+                Plan::Known(expected),
+                Policy::default(),
+                |_, _, _| 1,
+            );
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+        }
+    }
 }

@@ -1,8 +1,10 @@
+mod partition;
 use super::{checksum, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::{Policy, Relation},
     contract::{Index, Size, Triple},
 };
+pub(crate) use partition::Plan;
 use std::io::{self, Write};
 
 struct Writer<'a> {
@@ -146,59 +148,25 @@ pub(crate) fn write(
     writer.finish(count, cap as u32, MAGIC)
 }
 
-/// Pack consecutive SPO windows into rank slices of POS, then OPS.
+/// Pack consecutive SPO windows into rank slices of POS, optionally OPS.
 /// Ties are broken in the specified orders, including for constant
 /// predicates. This preserves the full-scan pending-row bound.
 pub(crate) fn grid(
     input: impl IntoIterator<Item = io::Result<Triple>>,
     out: &mut dyn Write,
     cap: usize,
-    factor: usize,
+    plan: Plan,
     policy: Policy,
     demand: impl Fn(u64, bool, u64) -> u16,
 ) -> io::Result<Size> {
     let mut writer = Writer::new(out, cap, policy)?;
-    let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "invalid grid dimensions");
-    let group = cap.checked_mul(factor).ok_or_else(invalid)?;
-    let width = group.checked_mul(factor).ok_or_else(invalid)?;
-    if !factor.is_power_of_two() || width > isize::MAX as usize / size_of::<Triple>() {
-        return Err(invalid());
-    }
-    let mut source = input.into_iter().fuse();
-    let mut window = Vec::new();
-    let mut previous = None;
-    let mut count = 0u64;
-    loop {
-        window.clear();
-        for row in source.by_ref().take(width) {
-            let row = row?;
-            if previous.is_some_and(|last| last >= row) {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "expected ascending SPO",
-                ));
-            }
-            previous = Some(row);
-            window.push(row);
-        }
-        count = count
-            .checked_add(window.len() as u64)
-            .ok_or_else(|| io::Error::other("triple count overflow"))?;
-        window.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
-        for band in window.chunks_mut(group) {
-            band.sort_unstable_by_key(|&[s, p, o]| [o, p, s]);
-            for strip in band.chunks_mut(cap) {
-                strip.sort_unstable();
-                let mut entry = Entry::empty();
-                let data = strip.iter().copied().map(|row| {
-                    entry.extend(row);
-                    Ok(row)
-                });
-                writer.leaf(Relation::streamed(data, None, cap, policy, &demand)?, entry)?;
-            }
-        }
-        if window.len() < width {
-            return writer.finish(count, cap as u32, GRID);
-        }
-    }
+    let count = partition::partition(input, cap, plan, |strip| {
+        let mut entry = Entry::empty();
+        let data = strip.iter().copied().map(|row| {
+            entry.extend(row);
+            Ok(row)
+        });
+        writer.leaf(Relation::streamed(data, None, cap, policy, &demand)?, entry)
+    })?;
+    writer.finish(count, cap as u32, GRID)
 }
