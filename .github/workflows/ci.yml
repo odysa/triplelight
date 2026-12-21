@@ -238,6 +238,14 @@ jobs:
           cmp "$controls/checked.json" "$RUNNER_TEMP/packed-controls.json"
           export TL_PACKED_BGP=adaptive TL_PACKED_LAYOUT=adaptive TL_PACKED_ORDER=pair
           export TL_PACKED_TAIL=full TL_PACKED_FILTER=hybrid TL_PACKED_MULTI=adaptive TL_PACKED_BORROW=1
+          set -o pipefail
+          (
+            export TL_PACKED_SOURCE=all TL_PACKED_GAPS=words TL_PACKED_TRACE=1
+            TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v6.log"
+            grep -E 'packed_gap_mask rows=[1-9]' "$RUNNER_TEMP/packed-v6.log"
+            cargo test --locked -p triplelight-storage --lib shared_pos_handles_mixed -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-osp.log"
+            grep -E 'packed_access .*shared_frames=[1-9].*donor_retries=[1-9]' "$RUNNER_TEMP/packed-osp.log"
+          )
           TL_PACKED_TRACE=1 cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v5.log"
           grep -F 'packed_seed access=packed-seed rows=513' "$RUNNER_TEMP/packed-v5.log"
           grep -E 'packed_tail action=build .*direct_frames=[1-9]' "$RUNNER_TEMP/packed-v5.log"
