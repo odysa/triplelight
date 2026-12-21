@@ -1,0 +1,213 @@
+{
+  "actions": [
+    "scale",
+    "journal",
+    "extra"
+  ],
+  "address_space": 25769803776,
+  "audit": "6f43ac3df8a319faa64fbec7c67692c8b2071b38",
+  "boot": "0f8526e0-ba36-4f90-80e2-2f842399fff2",
+  "design": {
+    "address_space": 25769803776,
+    "builders": [
+      "subjects",
+      "refine",
+      "bands",
+      "ranked"
+    ],
+    "cache": [
+      "cold",
+      "warm"
+    ],
+    "draws": 17,
+    "driver": {
+      "group_panel.py": {
+        "bytes": 3741,
+        "sha256": "67fd05a1ccde0bd6130083e147f07ba63a832477af2cc29284a011b0086dc989"
+      },
+      "matrix.py": {
+        "bytes": 10333,
+        "sha256": "6a87a62d6de7ab4395ac3f9161d1fbafb66467bab0ae80e5ea186ac9f695617d"
+      },
+      "questions.py": {
+        "bytes": 9107,
+        "sha256": "e8d310d4226713d868623e158f96ace20aa8a2f7efdc5c225df846d13a2e58ad"
+      },
+      "resources.py": {
+        "bytes": 4684,
+        "sha256": "6577595c546cbdf92565be1b6d1c66997bd2c3eb83a2253f0a657955a6d94bc6"
+      },
+      "scale_audit.py": {
+        "bytes": 11573,
+        "sha256": "2f1bae3c5d0ebcea89097519eb2976e7151540e09f2874b2486fc00339be56a3"
+      },
+      "scale_feed.py": {
+        "bytes": 6532,
+        "sha256": "6a5f81914db12505ce17915824df536cd49f0c7e51191aae65e6aa795a3209af"
+      },
+      "scale_linux.sh": {
+        "bytes": 2241,
+        "sha256": "f138bdd257afd5653d06c5f38c32beb38a9ff04cc33d654be2cb260514fe2fda"
+      },
+      "scale_policy.py": {
+        "bytes": 3978,
+        "sha256": "cbb1207595572e6d10ec60be57e906ba067877ee505dd81262dc1799e370710d"
+      },
+      "scale_run.py": {
+        "bytes": 7186,
+        "sha256": "316fd4c0ba4bbf704c0982a2f796bb91403fa8b579ee6dea4a526aff4fc3d8ac"
+      },
+      "scale_scans.py": {
+        "bytes": 6434,
+        "sha256": "0f6499355d3811e64678dceb634f9a14c46e114ebae3344ffdd5bdf77ac58f19"
+      }
+    },
+    "input": "cold",
+    "keep": 100000000,
+    "launches": [
+      [
+        "A",
+        "B",
+        "C",
+        "D-span",
+        "D-fixed",
+        "E",
+        "E-anchors-fold",
+        "F",
+        "F-runs-reverse",
+        "G-build-ranked",
+        "G-joint-span-bounded"
+      ],
+      [
+        "G-joint-span-bounded",
+        "G-build-ranked",
+        "F-runs-reverse",
+        "F",
+        "E-anchors-fold",
+        "E",
+        "D-fixed",
+        "D-span",
+        "C",
+        "B",
+        "A"
+      ]
+    ],
+    "phase_seconds": 360,
+    "proof": "unknown",
+    "rows": 1253567798,
+    "rows_retained_at_most": 3000000,
+    "schema": "unified-scale-v1",
+    "seed": 21764,
+    "settings": {
+      "A": {},
+      "B": {},
+      "C": {},
+      "D-fixed": {
+        "TL_SUCCINCT_CUTS": "span",
+        "TL_SUCCINCT_POS": "compact",
+        "TL_SUCCINCT_ROUTE": "fan",
+        "TL_SUCCINCT_SELECT": "table",
+        "TL_SUCCINCT_SPILL": "pair",
+        "TL_SUCCINCT_SWEEP": "all"
+      },
+      "D-span": {
+        "TL_SUCCINCT_CUTS": "span"
+      },
+      "E": {},
+      "E-anchors-fold": {},
+      "F": {},
+      "F-runs-reverse": {},
+      "G-build-ranked": {
+        "TL_FIBER_BUILD": "ranked",
+        "TL_FIBER_GAP": "bounded",
+        "TL_FIBER_WALK": "both",
+        "TL_SUCCINCT_CUTS": "span"
+      },
+      "G-joint-span-bounded": {
+        "TL_FIBER_GAP": "bounded",
+        "TL_FIBER_WALK": "both",
+        "TL_SUCCINCT_CUTS": "span"
+      }
+    }
+  },
+  "files": {
+    "drivers.sha256": {
+      "bytes": 92557,
+      "sha256": "7ad5dfd2806f18db49ffd872a104c755494062f4eef5ddb9bf562c41daf9f6a9"
+    },
+    "package/allocation/pos_audit": {
+      "bytes": 727376,
+      "sha256": "0c2fd6bf139643edd202f2525c0efebae25cfc8885c1021c96119ed0527b56d2"
+    },
+    "package/checks": {
+      "bytes": 1756,
+      "sha256": "ed6ba063006af53d20521e30503e66ee35ca8b93df61737ca5ebad80bedb87f2"
+    },
+    "package/suite/census": {
+      "bytes": 4549544,
+      "sha256": "2856a000270151814e7e1deb9def93c5bdd9fa23de731113001c6a9653cf4b4a"
+    },
+    "package/suite/ingest": {
+      "bytes": 4851192,
+      "sha256": "33a67038b481c566e37dc6c75dab0b926ced87121f19d5b8d85dcec8d89ec466"
+    },
+    "package/suite/panel": {
+      "bytes": 5698352,
+      "sha256": "1ad53b4d6ac2f338457e244716c72a635741d6138a7823a0a6ab9079add2eafc"
+    },
+    "package/suite/production-feed": {
+      "bytes": 1267504,
+      "sha256": "777fe268db9de2c11245bb80d5a843608b8114020ab570cf734c243c15c62f4f"
+    },
+    "package/suite/reference-scans": {
+      "bytes": 814376,
+      "sha256": "73602ea01ac5073a6da19117ebe9d080d4e63ed61453a248e876b5d03333bcd5"
+    },
+    "package/suite/registry": {
+      "bytes": 4530976,
+      "sha256": "086a9ee07b7f78bb7a57f4929c31c3c7863fc889945dffced94a8791f028f6b9"
+    },
+    "package/suite/relation-trial": {
+      "bytes": 20995496,
+      "sha256": "2d4b759c2ebb4cd8ec99d1887452657f07819709493891c6859e350872540cba"
+    },
+    "package/suite/scan": {
+      "bytes": 5044360,
+      "sha256": "2b9096ef9741996495ab32b720c6cee7faf9da1741aa5d01f4b08dfe98bb91a6"
+    },
+    "package/suite/tile": {
+      "bytes": 6086208,
+      "sha256": "3cbbd2d811fbe5671cc76148de5a6a4b1c4102308d23f0ff0cf66c850be24277"
+    },
+    "supplement/package/allocation/pos_audit": {
+      "bytes": 752248,
+      "sha256": "82e29cff7d1722b1e2be66ed6a3e98be75c7c71269e7382776f57cdf3122268b"
+    },
+    "supplement/package/checks": {
+      "bytes": 817,
+      "sha256": "06b1ba204a0f8f98a86622d2f349cedd509510c5728ca4d6d27e85e89f7846e4"
+    },
+    "wd2-field-vm": {
+      "bytes": 4753,
+      "sha256": "27095ca68c44e0ee0db801f53a65e97e830f16fb076f3f66b48cee0f77433ba2"
+    }
+  },
+  "name": "l4-scale-01",
+  "page_size": 4096,
+  "platform": "Linux x86_64",
+  "primary": "46e68cda37f79f8616dc1b795b1827b42c495d49",
+  "schema": "level4-serial-v1",
+  "secondary": [
+    "journal on complete WD snapshot, upper 5400 s child",
+    "alternative grammar and strip constructors on retained SPO"
+  ],
+  "sources": {
+    "package/allocation/revision": "b9fda48ccb614179e32296be0e5f138c94e5267a",
+    "package/suite/reference-revision": "f2ae4bd9fbd9722c66d46147941b50b78532f9cb",
+    "package/suite/revision": "a44025e88490064349b08208b640163865b54dde",
+    "package/suite/scan-revision": "e3fb10a31ad8f49b02e28e2bc20e8ffab5a00be9",
+    "package/suite/tile-revision": "c3f2c7695dc0356112540527e99b0a22976bf1c7",
+    "supplement/package/allocation/revision": "31edb45000f95c1c8ef8ec58da11dd2f639205c8"
+  },
+  "supplement": "4bbfe0eda4ff0f3d2fbe476afea2cc3f452b4d2b"
+}
