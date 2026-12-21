@@ -8,6 +8,7 @@ mod contract;
 mod operations;
 #[path = "../permutations.rs"]
 mod permutations;
+mod stream_meter;
 use adaptive::{Policy, Relation, Strategy};
 use contract::{Index, Triple, Work, ORDERS};
 use operations::{aggregate, contains, forward, neighbors, predicates, reverse, scan, triangles};
@@ -297,6 +298,14 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
+    if arm == "stream" {
+        let cap = args.next().unwrap();
+        let scratch = args.next().unwrap();
+        let output = args.next().unwrap();
+        assert!(args.next().is_none());
+        stream_meter::probe(&data, &cap, &scratch, &output).unwrap();
+        return;
+    }
     let q = args.next().unwrap().parse::<usize>().unwrap();
     assert!(args.next().is_none() && q > 0);
     let rows = source(&data);
@@ -305,6 +314,21 @@ fn main() {
         "cyclic" => panel::<Copies<3>>(&rows, q, Copies::build),
         "six" => panel::<Copies<6>>(&rows, q, Copies::build),
         "auto" => panel::<Relation>(&rows, q, Relation::build),
+        "window4" | "window64" => panel::<Relation>(&rows, q, |input| {
+            let cap = if arm == "window4" { 4096 } else { 65536 };
+            let options = Policy {
+                strategy: Strategy::Anchors,
+                ..Policy::default()
+            };
+            Relation::streamed(
+                input.iter().copied().map(Ok),
+                None,
+                cap,
+                options,
+                |_, _, _| 1,
+            )
+            .unwrap()
+        }),
         "sparse" | "tiled" | "trained" | "copy" | "adjacent" | "matched" | "trained_pairs"
         | "complete" | "margins" | "cover" | "trained_cover" | "dual" | "bands" | "balanced"
         | "band4" | "band7" | "anchors" | "anchor4" | "anchor7" | "pruned" | "catalog"
