@@ -61,6 +61,10 @@ jobs:
           python3 -B "$w/latency.py" report --run "$r/sweep7-ids.json" "$r/sweep7-ids-time.json" --run "$r/sweep7-http.json" "$r/sweep7-http-time.json" | cmp - "$r/latencies.md"
           python3 -B "$w/report.py" "$RUNNER_TEMP/wdbench-full.md" --scope "$s/scope.json" --original "$r/original.json" --derived "$r/derived.json" --candidate wdoptional "$s/full/wdoptional-ids.json" --candidate sweep7 "$r/sweep7-ids.json" --candidate sweep7 "$r/sweep7-http.json" --baseline wdoptional
           cmp "$RUNNER_TEMP/wdbench-full.md" "$r/coverage.md"
+      - name: Verify competitive bounds and exact offline eviction schedules
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
+          python3 -B -m bench.vldb.crj.eviction.checks
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
