@@ -832,3 +832,93 @@ scales illustrate convergence and are not measured workloads.
 python3 -B -m bench.vldb.crj.rectangle_proof.rebuild_bounds \
     | cmp - bench/results/crj-rectangle-proof/rebuild-bounds.json
 ```
+
+## 7. Composing recovery with row suspension
+
+The [window](crj-rectangle-proof.md) saves opening arrivals and
+recycles completed row tapes. Recovery in Section 2 requires the
+**column** prefixes, plus the chronological proposals already
+computed while the corresponding row was present. It never
+reconstructs an earlier row. This gives a composition rule.
+At every linked row boundary, keep the unopened flags, first
+arrivals of future rows, credited total, per-row deferred credits,
+reservations, proposal ledger and all reverse tapes. Reconstruct
+the owners as before. At each subsequent row expand its suspended
+opening, settle every retained obligation, then release the row.
+By the suspension invariant and the two-clock induction, the
+complete decision and event stream equals that of full retained
+Restore. Sorted lookup changes no chosen rank when key order and
+masses are preserved. Both executions must be funded. There is no
+prediction here of which auxiliary table a memory limit may deny.
+
+```mermaid
+flowchart LR
+  subgraph before["Restore"]
+    P[Complete row prefixes] --> H[Nomination history]
+    H --> A[Recover owners]
+  end
+  subgraph after["Recover"]
+    W[One suspended term per row] --> R[One resumed row]
+    R --> T[Proposal at the current clock]
+    T --> S[Release completed row]
+    S --> R
+    T --> C[Recover owners at row boundary]
+    B[Retained column tapes] --> C
+  end
+```
+
+[Independent unit replay](../bench/results/crj-rectangle-proof/recover-units.json)
+at native revision `d139e50295e7171e05a5462268c35a119cd2ab31`
+uses full row tapes for the reference, including per-cell demand,
+event and verdict order. The table counts both sweeps separately.
+The byte columns are reported native peak charges. The full
+allocator prediction for the private chains does not extend to
+these ranked upgrades.
+
+| Case | Sweep | Count | OPT | Events | Visits | Restore bytes | Recover bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Credit 127 | Row | 95,005 | 766 | 1,270 | 1,370 | 135,536 | 86,696 |
+| Credit 127 | Column | 95,005 | 766 | 1,270 | 1,370 | 125,296 | 78,504 |
+| Anchor 127 | Row | 95,637 | 767 | 1,276 | 1,323 | 133,808 | 86,800 |
+| Anchor 127 | Column | 95,637 | 767 | 1,276 | 1,323 | 133,808 | 86,800 |
+
+All eight traces agreed with the independently computed order
+hashes. The Credit row sweep carried one future positive and
+replaced it on exhaustion. Anchor transferred and redeemed one
+reservation in both orientations. A further eight Recover-only
+captures covered Decoy, Cached, Threshold and Evict at width 192
+in both orders. In Evict row order, 192 nominations include a
+retired candidate. One promotion reconstructed 191 surviving
+assignments with 2,304 traversal events and 2,465 visits.
+The [weighted panel](../bench/results/crj-rectangle-proof/contact-recover.json)
+checked 28 smaller cases with full transitive closure and exact
+meeting cuts. They cover suspension and retained fallthrough, with
+zero proposals. The larger unit cases supply the upgrade evidence.
+
+The unit worker SHA-256 was
+`2b586fc744a00f6e9e6faf2286e7986d544347ef0730ba33783adc28371f7526`
+and the query worker SHA-256 was
+`52c52c51419015fdb47c91b13cbeb664699429f96089ccf9328b4833a2f7e67d`.
+The same workers also reproduced the preceding Window, Compact
+and Sorted receipts byte for byte. With the weighted setup from
+Section 5, run the three native fixture modules in one invocation.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+TL_CRJ_FRAME=control TL_CRJ_FRAME_ORDER=1 \
+    "$unit" path::crj::rectangle::tests::contact::rent:: \
+    path::crj::rectangle::tests::contact::transfer:: \
+    path::crj::rectangle::tests::contact::window:: \
+    --test-threads 1 --nocapture > "$private/recover.log"
+for task in recover window
+do
+    python3 -B -m "$proof.${task}_units" "$private/recover.log" \
+        | cmp - "$out/$task-units.json"
+done
+python3 -B -m "$proof.capture_weighted" "$private/recover" \
+    --factor contact-recover --root "$native" --worker "$worker" \
+    --profile "$profile" --library "$library"
+python3 -B -m "$proof.contact_traces" "$private/recover" \
+    --policy recover | cmp - "$out/contact-recover.json"
+```

@@ -146,7 +146,8 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
     ranked = policy in ("double", "prefix", "universal", "dense", "runs", "bits",
                         *rank_dispatch.PACKED)
     rank_fields = {}
-    active = ranked or policy in ("frontier", "pivot", *rent.ADAPTIVE, *transfer.POLICIES)
+    transfer_plan = "restore" if policy == "recover" else policy
+    active = ranked or transfer_plan in ("frontier", "pivot", *rent.ADAPTIVE, *transfer.POLICIES)
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
     m, n = map(len, distinct)
     transpose = m < n
@@ -184,8 +185,8 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
         if proof is None or proof[1] != (key[1] in closure[key[0]]):
             raise ArithmeticError("bulk certificate hides an unresolved or wrong answer")
     if active or linked:
-        if policy in (*rent.ADAPTIVE, *transfer.DELAYED) or (policy in transfer.EAGER and not certified):
-            visited, decisions, rank_fields = transfer.replay(job, rows, columns, closure, policy)
+        if transfer_plan in (*rent.ADAPTIVE, *transfer.DELAYED) or (policy in transfer.EAGER and not certified):
+            visited, decisions, rank_fields = transfer.replay(job, rows, columns, closure, transfer_plan)
             changes = {}
         elif not active:
             visited, decisions, changes = _retire(job, rows, columns, visited, closure)
@@ -213,7 +214,7 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
                   contact="certified" if certified else "meeting")
     fields.update({"contact_" + k: v for k, v in prefix.items()})
     fields.update(rank_fields)
-    if policy in WINDOW_CONTROLS:
+    if policy in (*WINDOW_CONTROLS, "recover"):
         size = 256 * (m + n) if policy == "window" else 32 * (m + n) + 128 * min(m, n)
         fields.update(factor_bytes=2560 + size, factor_request=2560 + size)
         _expect(2560 + size, plan["scratch"], "factor plan charge")
@@ -247,7 +248,7 @@ if __name__ == "__main__":
     parser.add_argument("private", type=Path)
     policies = ("sample", "live", "groups", "retire", "frontier", "pivot", "double",
                 "prefix", "universal", "dense", "runs", "bits", *rank_dispatch.PACKED,
-                *rent.ADAPTIVE, *transfer.POLICIES, *WINDOW_CONTROLS)
+                *rent.ADAPTIVE, *transfer.POLICIES, *WINDOW_CONTROLS, "recover")
     parser.add_argument("--policy", choices=policies, default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))
