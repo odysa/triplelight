@@ -1,5 +1,6 @@
 //! Directional query prices on a common fixed-order partition.
 //! Independent occupied components can use different transfer axes.
+mod fringe;
 mod lower;
 mod sparse;
 mod transfer;
@@ -17,6 +18,8 @@ pub struct Goal<'a> {
     /// Occupied cells held in translated exact-component cache keys.
     /// A value of zero disables reuse.
     pub reuse_limit: usize,
+    /// Try exact tree extensions on components with an open gap after refusal.
+    pub peel: bool,
 }
 
 #[derive(Debug, Default)]
@@ -29,6 +32,9 @@ pub struct Report {
     pub cached_cells: usize,
     pub reverse: usize,
     pub deferred: usize,
+    pub peeled: usize,
+    pub improved: usize,
+    pub resolved: usize,
     pub max_width: usize,
     pub transitions: u64,
     pub work: u64,
@@ -74,6 +80,7 @@ impl Patch {
 struct Plan {
     patches: BTreeMap<Vec<Cell>, Patch>,
     reuse_limit: usize,
+    peel: bool,
     tiles: Vec<Tile>,
     remaining: u64,
     alpha: u128,
@@ -138,7 +145,22 @@ impl Plan {
                 cost = value;
                 rotate = !rotate;
             }
-            self.report.lower += bound;
+            let mut floor = bound;
+            if self.peel && cost > bound {
+                if let Some((other, n)) = fringe::solve(&cells, self.alpha) {
+                    self.report.peeled += n;
+                    floor = floor.max(other.bound);
+                    if other.cost < cost {
+                        self.report.improved += 1;
+                        tiles = other.tiles;
+                        cost = other.cost;
+                        rotate = !reverse;
+                    }
+                    assert!(floor <= cost);
+                    self.report.resolved += usize::from(floor == cost);
+                }
+            }
+            self.report.lower += floor;
             self.report.deferred += 1;
         }
         if rotate {
@@ -199,6 +221,7 @@ pub(super) fn solve(rows: &[Triple], goal: Goal<'_>) -> Option<Solution> {
         remaining: goal.transfer_limit,
         patches: BTreeMap::new(),
         reuse_limit: goal.reuse_limit,
+        peel: goal.peel,
         alpha,
         report,
     };
