@@ -142,13 +142,18 @@ def process(program, store, flags, stderr):
                 child.kill()
 
 
-def trial(program, store, count, meter, identity, item):
+def policy(identity, _folder):
     flags = environment("off")
     flags["TL_OPTIONAL_MASS"] = identity["route"]
     if identity["traced"]:
         flags.update(TRIPLELIGHT_TRACE_PLAN="1", TRIPLELIGHT_TRACE_BLOCK_CACHE="1")
+    return flags, lambda raw: trace(raw, identity["route"])
+
+
+def trial(program, store, count, meter, identity, item, configure=policy):
     result = dict(**identity, query=digest(item.query()), count=item.count, attempts=[])
     with TemporaryDirectory() as tmp:
+        flags, inspect = configure(identity, Path(tmp))
         flags["TRIPLELIGHT_SCRATCH_DIR"] = tmp
         log = Path(tmp) / "trace"
         try:
@@ -160,7 +165,7 @@ def trial(program, store, count, meter, identity, item):
                     with deadline(5):
                         row = receive(child, meter, item)
                         try:
-                            row["plan"] = trace(reader.read(), identity["route"])
+                            row["plan"] = inspect(reader.read())
                         except ValueError:
                             row["plan"] = None
                             result["failure"] = "invalid_trace"
@@ -176,7 +181,8 @@ def trial(program, store, count, meter, identity, item):
     return result
 
 
-def capture(destination, loader, folder, revision, routes=ROUTES):
+def collect(destination, loader, folder, revision, panels, configure):
+    """Own the worker lifetime and archive for every physical schedule."""
     tool = release(folder, "factor_probe", revision)
     meter = Meter()
     host = dict(system=platform.system(), machine=platform.machine(), release=platform.release(),
@@ -186,13 +192,18 @@ def capture(destination, loader, folder, revision, routes=ROUTES):
             sink.write(json.dumps(row, sort_keys=True, separators=(",", ":")).encode() + b"\n")
 
         save(host)
-        for size in SIZES:
-            with build(loader, b"".join(source_graph(size, routes))) as (store, info):
+        for size, graph, requests in panels:
+            with build(loader, b"".join(graph)) as (store, info):
                 save(dict(size=size, source=info))
-                for identity, item in schedule(size, routes):
-                    save(trial(folder / "factor_probe", store, info["triples"], meter, identity, item))
+                for identity, item in requests:
+                    save(trial(folder / "factor_probe", store, info["triples"], meter, identity, item, configure))
             require(release(folder, "factor_probe", revision) == tool)
         save(dict(complete=True))
+
+
+def capture(destination, loader, folder, revision, routes=ROUTES):
+    panels = ((size, source_graph(size, routes), schedule(size, routes)) for size in SIZES)
+    collect(destination, loader, folder, revision, panels, policy)
 
 
 def controls(parser):

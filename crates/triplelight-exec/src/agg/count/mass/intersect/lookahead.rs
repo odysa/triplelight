@@ -14,7 +14,7 @@ pub(super) enum Lookahead {
 
 impl Lookahead {
     pub(super) fn new(mode: Mode, joined: bool) -> Self {
-        if !matches!(mode, Mode::Follow) {
+        if !mode.follows() {
             Self::Ordered
         } else if joined {
             Self::AfterMatch

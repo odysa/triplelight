@@ -15,11 +15,18 @@ pub(super) fn count<S: Snapshot + ?Sized>(
     check: &dyn Fn(),
 ) -> Mass {
     work.components += 1;
+    let mut counts = [0; super::MAX_ATOMS];
     let (first, rows) = star
         .mandatory
         .iter()
         .enumerate()
-        .map(|(i, s)| (i, s.total(star.graph, work)))
+        .map(|(i, s)| {
+            let rows = s.total(star.graph, work);
+            if mode.packed() {
+                counts[i] = rows;
+            }
+            (i, rows)
+        })
         .min_by_key(|(_, n)| *n)
         .expect("mandatory key");
     if rows == 0 {
@@ -41,7 +48,14 @@ pub(super) fn count<S: Snapshot + ?Sized>(
             return anchor(true).finish(work, check);
         }
         if !singleton {
-            return super::intersect::joined(star, first, mode, work, check);
+            return super::intersect::joined(
+                star,
+                first,
+                mode,
+                &counts[..star.mandatory.len()],
+                work,
+                check,
+            );
         }
     }
     if mode.intersects()

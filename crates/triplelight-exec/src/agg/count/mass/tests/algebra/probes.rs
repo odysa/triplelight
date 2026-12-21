@@ -86,6 +86,32 @@ impl Snapshot for Meter {
         self.tick(&self.seeks)?;
         self.facts.seek(perm, prefix, target)
     }
+    fn intersect_tails(
+        &self,
+        lists: &[(Perm, [TermId; 2])],
+        check: &dyn Fn(),
+        mut emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> Result<Option<u64>, StorageError> {
+        let [(perm, prefix), others @ ..] = lists else {
+            return Ok(None);
+        };
+        let mut count = 0;
+        for batch in self.facts.scan(*perm, prefix) {
+            for &key in &batch?.cols[2] {
+                check();
+                if others
+                    .iter()
+                    .all(|(p, [a, b])| self.facts.count(*p, &[*a, *b, key]).unwrap() == 1)
+                {
+                    if let Some(visit) = &mut emit {
+                        visit(key);
+                    }
+                    count += 1;
+                }
+            }
+        }
+        Ok(Some(count))
+    }
 }
 
 #[test]

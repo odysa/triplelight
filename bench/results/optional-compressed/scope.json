@@ -1,0 +1,36 @@
+{
+  "controls": {
+    "blank": 3,
+    "blank_rows": 72963,
+    "typed": 26,
+    "typed_rows": 49330
+  },
+  "directions": {
+    "pos": 47
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "mirrors": "05396229b3d3ce5822bf59f740ca002cd59cb74b21bcb4a9896fc6bc2962a4c6",
+  "prior_select": {
+    "memory_limit": 7,
+    "oversized_rows": 11,
+    "typed": 26,
+    "unsupported_bnode": 3
+  },
+  "references": {
+    "derived-counts.json": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+    "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+    "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+  },
+  "totals": {
+    "aliases": 0,
+    "complete_lengths": 40,
+    "components": 47,
+    "grouped": 1,
+    "requests": 47
+  },
+  "widths": {
+    "2": 45,
+    "3": 2
+  }
+}
