@@ -1,5 +1,6 @@
 //! The second run can exchange bytes between the build and probe,
 //! preserving total bytes and counts while changing future headroom.
+mod lengths;
 use super::{DEMANDS, LONG, Scratch, TermId, Triplet, attempt, id, probe};
 
 const CORE: [&str; 3] = ["staged_packed", "terminal", "certified"];
@@ -12,6 +13,27 @@ const MODES: [&str; 8] = [
     "covers",
     "ring",
     "strict",
+];
+
+const BOUNDARIES: [(usize, usize, usize); 18] = [
+    (412, 257, 288),
+    (412, 257, 289),
+    (185, 513, 15),
+    (185, 513, 16),
+    (185, 513, 22),
+    (185, 513, 23),
+    (256, 513, 2),
+    (256, 513, 16),
+    (257, 513, 2),
+    (269, 513, 2),
+    (270, 513, 2),
+    (354, 513, 2),
+    (355, 513, 2),
+    (445, 513, 13),
+    (445, 513, 14),
+    (468, 513, 1),
+    (468, 513, 2),
+    (469, 513, 1),
 ];
 
 fn files(
@@ -112,26 +134,7 @@ fn final_reserve_and_future_certificates_are_independently_necessary() {
     for (early, late) in DEMANDS {
         run(false, 412, early, late, &CORE);
     }
-    for (count, early, late) in [
-        (412, 257, 288),
-        (412, 257, 289),
-        (185, 513, 15),
-        (185, 513, 16),
-        (185, 513, 22),
-        (185, 513, 23),
-        (256, 513, 2),
-        (256, 513, 16),
-        (257, 513, 2),
-        (269, 513, 2),
-        (270, 513, 2),
-        (354, 513, 2),
-        (355, 513, 2),
-        (445, 513, 13),
-        (445, 513, 14),
-        (468, 513, 1),
-        (468, 513, 2),
-        (469, 513, 1),
-    ] {
+    for (count, early, late) in BOUNDARIES {
         run(false, count, early, late, &MODES);
     }
     for late in [2, 16] {

@@ -1,4 +1,4 @@
-//! Guaranteed output capacities using only future file counts.
+//! Guaranteed output capacities using file counts and available lengths.
 //! A reader and a table coexist with all existing output slots.
 //! The old output's reachable length and the new one's required
 //! admission space use opposite ends of the table-size interval.
@@ -28,46 +28,72 @@ impl Future {
         budget: &MemoryBudget,
         held: u64,
         width: usize,
-        counts: impl Iterator<Item = u64>,
+        counts: impl Iterator<Item = (u64, Option<u64>)>,
     ) -> Self {
         let policy = budget.spill_growth();
         if matches!(policy, SpillGrowth::Together | SpillGrowth::Staged) {
             return Self::Keep;
         }
-        let mut counts = counts.filter(|&n| n != 0);
+        let mut counts = counts.filter(|&(n, _)| n != 0);
         let Some(first) = counts.next() else {
             return Self::Last;
         };
         if policy == SpillGrowth::Terminal {
             return Self::Keep;
         }
-        // At most MAX_PARTITIONS counts, no file metadata calls or
-        // speculative reservations. Both size bounds increase with n.
-        let (small, large) = counts.fold((first, first), |(lo, hi), n| (lo.min(n), hi.max(n)));
-        let headers = |n| usize::try_from(n).ok().and_then(ring_shape).map(|(_, h)| h);
-        let (Some(low), Some(high)) = (headers(small), headers(large)) else {
-            return Self::Keep;
+        // No file metadata calls or speculative reservations. If a
+        // length was unavailable, use both conservative count bounds.
+        let interval = |(n, bytes): (u64, Option<u64>)| {
+            let (_, ring) = ring_shape(usize::try_from(n).ok()?)?;
+            let flat = (n as u128 * width as u128)
+                .saturating_mul(size_of::<crate::model::TermId>() as u128);
+            let (lower, upper) = if !budget.try_packed_index() {
+                (flat, flat)
+            } else if let Some(bytes) = bytes {
+                let cost = flat.min(bytes as u128);
+                (cost, cost)
+            } else {
+                (packed::ordinal_minimum(n, width).min(flat), flat)
+            };
+            #[cfg(test)]
+            let lower = if policy == SpillGrowth::RingOnly {
+                0
+            } else {
+                lower
+            };
+            Some((ring.saturating_add(lower), ring.saturating_add(upper)))
         };
-        let flat = |n: u64| {
-            (n as u128 * width as u128).saturating_mul(size_of::<crate::model::TermId>() as u128)
-        };
-        let payload = if budget.try_packed_index() {
-            packed::ordinal_minimum(small, width).min(flat(small))
-        } else {
-            flat(small)
-        };
-        #[cfg(test)]
-        let payload = if policy == SpillGrowth::RingOnly {
-            0
-        } else {
-            payload
-        };
-
+        // With counts alone each endpoint is monotone in n. Preserve
+        // the two-extrema fast path for those files. Exact payloads
+        // need individual checks because they need not be monotone.
+        let (mut low, mut high) = (u128::MAX, 0);
+        let (mut smallest, mut largest) = (u64::MAX, 0);
+        for (n, bytes) in std::iter::once(first).chain(counts) {
+            if bytes.is_none() {
+                smallest = smallest.min(n);
+                largest = largest.max(n);
+                continue;
+            }
+            let Some((lo, hi)) = interval((n, bytes)) else {
+                return Self::Keep;
+            };
+            low = low.min(lo);
+            high = high.max(hi);
+        }
+        if largest != 0 {
+            let (Some((lo, _)), Some((_, hi))) =
+                (interval((smallest, None)), interval((largest, None)))
+            else {
+                return Self::Keep;
+            };
+            low = low.min(lo);
+            high = high.max(hi);
+        }
         let total = budget.available() as u128 + held as u128;
         let room = total.saturating_sub(minimum_reader(width));
         Self::Later {
-            coexist: room.saturating_sub(high).saturating_sub(flat(large)),
-            ceiling: room.saturating_sub(low).saturating_sub(payload),
+            coexist: room.saturating_sub(high),
+            ceiling: room.saturating_sub(low),
             #[cfg(test)]
             policy,
         }
@@ -94,6 +120,7 @@ impl Future {
         #[cfg(test)]
         let target = match policy {
             SpillGrowth::Eager => return largest,
+            SpillGrowth::Smaller => return old.saturating_sub(1).max(n + 1),
             SpillGrowth::FitsOnly => return target,
             SpillGrowth::CoverageOnly => largest,
             _ => target,

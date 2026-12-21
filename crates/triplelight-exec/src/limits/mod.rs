@@ -60,6 +60,10 @@ pub(crate) enum SpillGrowth {
     Staged,
     Terminal,
     Certified,
+    LengthBits,
+    LengthRank,
+    #[cfg(test)]
+    Smaller,
     #[cfg(test)]
     Eager,
     #[cfg(test)]
@@ -165,6 +169,16 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_certified_spill_growth(mut self, future_pairs: bool) -> Self {
         self.spill_growth = if future_pairs { SpillGrowth::Certified } else { SpillGrowth::Terminal };
+        self
+    }
+    /// Experimental. Tighten future table bounds with the lengths of
+    /// packed join runs. Select either a running residual (false) or
+    /// an enumerative rank (true). Requires streaming and packed
+    /// retention to be enabled independently.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_spill_length_growth(mut self, enumerative: bool) -> Self {
+        self.spill_growth = if enumerative { SpillGrowth::LengthRank } else { SpillGrowth::LengthBits };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }

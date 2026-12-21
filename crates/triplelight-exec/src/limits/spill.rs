@@ -7,7 +7,8 @@
 //! is killed cannot remove it, so each directory holds a `LOCK` file locked by its owner for as long as it exists, and
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
 pub(crate) mod packed;
-use super::{MemoryBudget, accounting::Run, record::Encoding};
+use packed::words::{Format, Plain, Rank, Residual, Tally, Word};
+use super::{MemoryBudget, SpillGrowth, accounting::Run, record::Encoding};
 use crate::model::TermId;
 use std::fs::File;
 use std::hash::{BuildHasher, Hasher};
@@ -21,19 +22,21 @@ pub(crate) struct Spill {
     /// Held (locked) while the directory exists: `sweep_stale` leaves it alone.
     _lock: File,
     width: usize,
-    rows: Vec<u64>,
+    entries: Vec<Word>,
+    format: Format,
     run: Option<Run>,
     encoding: Encoding,
 }
 
 /// Count actual file writes, including buffers flushed while unwinding.
 /// A short write is charged only for the prefix accepted by the file.
-struct Output<'a> {
+struct Output<'a, C> {
     file: File,
     run: Option<&'a Run>,
+    tally: C,
 }
 
-impl Write for Output<'_> {
+impl<C> Write for Output<'_, C> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let n = self.file.write(buf)?;
         if let Some(run) = self.run { run.wrote(n) }
@@ -44,11 +47,30 @@ impl Write for Output<'_> {
 }
 
 impl Spill {
+    fn join_format(budget: &MemoryBudget) -> Format {
+        if budget.spill_encoding == Encoding::Raw || !budget.try_packed_index() {
+            return Format::Plain;
+        }
+        match budget.spill_growth() {
+            SpillGrowth::LengthBits => Format::Residual,
+            SpillGrowth::LengthRank => Format::Rank,
+            #[cfg(test)]
+            SpillGrowth::Smaller => Format::Residual,
+            _ => Format::Plain,
+        }
+    }
+
     /// Temporary heap payload during one write. The caller separately
     /// accounts for the per-file row counts kept in a finished run.
-    pub(crate) fn write_workspace(width: usize, files: usize, buffer: usize) -> u128 {
-        files as u128 * (buffer as u128 + size_of::<BufWriter<Output>>() as u128)
-            + 8 * (width as u128 + 1)
+    pub(crate) fn write_workspace(
+        budget: &MemoryBudget, width: usize, files: usize, buffer: usize,
+    ) -> u128 {
+        let writer = match Self::join_format(budget) {
+            Format::Plain => size_of::<BufWriter<Output<Plain>>>(),
+            Format::Residual => size_of::<BufWriter<Output<Residual>>>(),
+            Format::Rank => size_of::<BufWriter<Output<Rank>>>(),
+        };
+        files as u128 * (buffer as u128 + writer as u128) + 8 * (width as u128 + 1)
     }
 
     /// Writes `records`, each `(file, seq, row)` with `row` of `width` IDs, into `files` record files under a new
@@ -56,6 +78,28 @@ impl Spill {
     /// file keeps its records in the order given. `check` runs every 4096 records (cancellation). The bytes written
     /// count as spilled (`phase::spilled`).
     pub(crate) fn write<'r>(
+        budget: &MemoryBudget, width: usize, shape: (usize, usize),
+        records: impl IntoIterator<Item = (usize, u64, &'r [TermId])>,
+        check: impl FnMut(),
+    ) -> io::Result<Spill> {
+        Self::write_with::<Plain>(budget, width, shape, records, check)
+    }
+
+    /// Streaming joins supply distinct source positions. Select a
+    /// writer once before entering the record loop.
+    pub(crate) fn write_join<'r>(
+        budget: &MemoryBudget, width: usize, shape: (usize, usize),
+        records: impl IntoIterator<Item = (usize, u64, &'r [TermId])>,
+        check: impl FnMut(),
+    ) -> io::Result<Spill> {
+        match Self::join_format(budget) {
+            Format::Plain => Self::write(budget, width, shape, records, check),
+            Format::Residual => Self::write_with::<Residual>(budget, width, shape, records, check),
+            Format::Rank => Self::write_with::<Rank>(budget, width, shape, records, check),
+        }
+    }
+
+    fn write_with<'r, C: Tally>(
         budget: &MemoryBudget,
         width: usize,
         (files, buffer): (usize, usize),
@@ -68,10 +112,13 @@ impl Spill {
         let scratch = budget.scratch_dir().expect("spill needs a scratch directory");
         let (dir, lock) = fresh_dir(scratch)?;
         // From here on the directory is owned, so an error or unwind below still removes it.
-        let mut out = Spill { dir, _lock: lock, width, rows: vec![0; files], run: budget.track_spill(), encoding: budget.spill_encoding };
+        let mut out = Spill {
+            dir, _lock: lock, width, entries: vec![Word::default(); files],
+            format: C::FORMAT, run: budget.track_spill(), encoding: budget.spill_encoding,
+        };
         let mut writers = Vec::with_capacity(files);
         for f in 0..files {
-            let sink = Output { file: File::create(out.path(f))?, run: out.run.as_ref() };
+            let sink = Output { file: File::create(out.path(f))?, run: out.run.as_ref(), tally: C::default() };
             writers.push(BufWriter::with_capacity(buffer, sink));
         }
         let (mut record, mut bytes) = (Vec::with_capacity(record_bytes), 0u64);
@@ -80,24 +127,31 @@ impl Spill {
             if row.len() != width { return Err(io::Error::new(io::ErrorKind::InvalidInput, "wrong spill row width")) }
             out.encoding.encode(&mut record, seq, row)?;
             writers[f].write_all(&record)?;
-            out.rows[f] += 1;
+            writers[f].get_mut().tally.record(&mut out.entries[f], &record)?;
             bytes += record.len() as u64;
         }
         // Scratch runs need no durability: flush (keeping its error), no fsync.
-        for w in writers { w.into_inner().map_err(|e| e.into_error())?; }
+        for (word, writer) in out.entries.iter_mut().zip(writers) {
+            let sink = writer.into_inner().map_err(|e| e.into_error())?;
+            sink.tally.finish(word);
+        }
         check();
         if let Some(run) = &mut out.run { run.finish() }
         crate::phase::spilled(bytes);
         Ok(out)
     }
-    pub(crate) fn files(&self) -> usize { self.rows.len() }
+    pub(crate) fn files(&self) -> usize { self.entries.len() }
     /// Records in file `f`.
-    pub(crate) fn rows(&self, f: usize) -> u64 { self.rows[f] }
+    pub(crate) fn rows(&self, f: usize) -> u64 { self.format.count(self.entries[f]) }
+    /// In-memory record count and optional byte length. No file access.
+    pub(crate) fn extent(&self, f: usize) -> (u64, Option<u64>) {
+        self.format.extent(self.entries[f], self.width)
+    }
     /// File `f`'s `(seq, row)` records, in the order written, read as a stream through a `buffer`-byte reader.
     pub(crate) fn read(&self, f: usize, buffer: usize) -> io::Result<impl Iterator<Item = io::Result<(u64, Vec<TermId>)>> + use<>> {
         let mut file = BufReader::with_capacity(buffer, File::open(self.path(f))?);
         let mut buf = vec![0u8; 8 * (self.width + 1)];
-        let rows = self.rows[f];
+        let rows = self.rows(f);
         let encoding = self.encoding;
         Ok((0..rows).map(move |i| encoding.decode(&mut file, &mut buf, i + 1 == rows)))
     }
@@ -109,7 +163,7 @@ impl Spill {
         let mut file = BufReader::with_capacity(buffer, File::open(self.path(f))?);
         let mut buf = vec![0u8; 8 * (self.width + 1)];
         let mut row = Vec::with_capacity(self.width);
-        let rows = self.rows[f];
+        let rows = self.rows(f);
         for i in 0..rows {
             if i.is_multiple_of(4096) { check() }
             let seq = self.encoding.decode_into(&mut file, &mut buf, i + 1 == rows, &mut row)?;
@@ -216,6 +270,21 @@ pub(crate) fn partitions_for(bytes: u64, available: u64) -> (usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_writer_is_charged_at_its_actual_buffered_size() {
+        let flat = MemoryBudget::new(1 << 20);
+        let active = || MemoryBudget::new(1 << 20).with_streaming_join_spill()
+            .with_inline_packed_spills().with_packed_join_index();
+        let bits = active().with_spill_length_growth(false);
+        let dense = active().with_spill_length_growth(true);
+        let size = |budget| Spill::write_workspace(budget, 3, 1, 0) - 32;
+        let (a, b, c) = (size(&flat), size(&bits), size(&dense));
+        assert_eq!(a, size_of::<BufWriter<Output<Plain>>>() as u128);
+        assert_eq!(b, size_of::<BufWriter<Output<Residual>>>() as u128);
+        assert_eq!(c, size_of::<BufWriter<Output<Rank>>>() as u128);
+        eprintln!("length-layout {} {} {} {a} {b} {c}", size_of::<Word>(), size_of::<Rank>(), size_of::<Spill>());
+    }
 
     #[test]
     fn rows_come_back_by_partition_in_input_order_and_the_directory_is_removed() {

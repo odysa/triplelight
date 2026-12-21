@@ -1,5 +1,6 @@
 //! One plan validates both file layouts and owns all packed traversal.
 //! The normal spill interface need not understand a join's build index.
+pub(super) mod words;
 use super::{Encoding, Spill};
 use crate::limits::record::{Archive, Frame};
 use std::fs::File;
@@ -41,7 +42,16 @@ impl<'a> Plan<'a> {
             return Ok(None);
         }
         let bytes = std::fs::metadata(build.path(part))?.len();
-        let flat = build.rows(part) as u128 * build.width as u128 * 8;
+        // The in-memory length only guides future reservations.
+        // Validate the real file before choosing this build layout.
+        let (count, expected) = build.extent(part);
+        if expected.is_some_and(|n| n != bytes) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "spill length disagrees with completed writer",
+            ));
+        }
+        let flat = count as u128 * build.width as u128 * 8;
         if bytes as u128 > flat {
             return Ok(None);
         }

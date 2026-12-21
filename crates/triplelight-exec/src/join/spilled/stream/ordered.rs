@@ -38,7 +38,11 @@ impl<'a> Ordered<'a> {
 
     /// Called before charging this pair's index, while only the prior
     /// output, fixed run metadata and outer reservations are live.
-    pub(super) fn begin_pair(&mut self, width: usize, remaining: impl Iterator<Item = u64>) {
+    pub(super) fn begin_pair(
+        &mut self,
+        width: usize,
+        remaining: impl Iterator<Item = (u64, Option<u64>)>,
+    ) {
         if matches!(self.order, Order::Tagged(_)) {
             self.future = staged::Future::plan(self.budget, self.held.bytes(), width, remaining);
         }
