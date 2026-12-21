@@ -191,3 +191,79 @@ over four observations per mode and phase, comparing with the
 paired race and the cheaper forced arm per metric. Retain ties,
 zero denominators, negative results and the cost of tracing.
 This diagnostic uses one low-priority worker on a shared host.
+
+## Paired diagnostic
+
+The [capture](../../results/optional-joined/trials.jsonl.gz) contains
+3,072 matching typed counts. The [reduced record](../../results/optional-joined/report.json)
+retains all controls and both graph scales. The earlier probe
+counts, graph hashes and store hashes matched. Explicit mapping
+enumeration on the new cases also produced the construction counts.
+
+At each scale the six active cases all used fewer probes than
+race. Against the better forced method two used fewer, two tied
+and two used more. The lower median ratio was one at both scales.
+
+| Roots | Direct probes | Exception probes | Race probes | Joined probes | Maximum vs cheaper forced |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 18,514 | 32,106 | 29,412 | 16,642 | 1.49963 |
+| 16,384 | 294,994 | 508,266 | 459,491 | 262,402 | 1.49998 |
+
+On the larger graph the disjoint mandatory join had zero live
+roots and took exactly 32,771 probes under both forced modes
+and the joined operator. Its paired race needed 65,539 probes.
+The fully aligned case paid 98,211 probes, exactly the lower
+and upper bound, against 65,475 direct. Two independent uses
+of one dense posting instead tied direct at 65,539 probes.
+The case with a failed group paid 32,883 against 32,965
+exception probes and 81,923 direct.
+
+All active initial queries read as many index bytes as the
+cheaper forced method for that metric. The large failed group
+read 118,433 bytes against 124,093 for race. All other active
+initials tied race. Repeats needed no additional index bytes.
+The OS attributed zero disk reads and page-ins throughout.
+
+Each cell below shows the lower median and maximum paired ratios
+over the six cases. The first two columns of ratios use the
+cheaper forced method per metric. All times use plain workers.
+
+| Roots | Request | CPU | Elapsed | CPU vs race |
+| ---: | --- | ---: | ---: | ---: |
+| 1,024 | Initial | 1.032 / 1.062 | 0.994 / 1.131 | 0.736 / 1.033 |
+| 1,024 | Repeat | 1.229 / 1.565 | 1.224 / 1.562 | 0.598 / 1.408 |
+| 16,384 | Initial | 0.938 / 1.568 | 0.941 / 1.619 | 0.514 / 1.084 |
+| 16,384 | Repeat | 1.048 / 1.637 | 1.005 / 1.664 | 0.495 / 1.445 |
+
+Large aligned repeat CPU was 10,785,500 ns against 6,590,459 ns
+direct. The binary source with only 32 live roots lost to the
+race on repeated CPU at both scales despite using 163 probes
+against 260 for race. Transport CPU medians were 9,167 and
+11,667 ns. Median tracing CPU ratios over the 24 arm and case
+pairs were 1.249 and 1.279 for the small initial and repeated
+requests, then 1.035 and 1.006 on the large graph. The largest
+traced-to-plain elapsed ratio was 109.296 on a small repeat.
+Timing and trace overhead on this shared host remain confounded.
+The negative comparisons are retained and the mode stays opt-in.
+
+## Reproduction
+
+Build worker revision `9e751d7edd3b94842631a9883f112c8fd2cf88f4`
+using the [race panel recipe](factor_race.md) and its loader.
+Replay the archive in an empty output folder.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-joined
+python3 -B "$B/factor_race_report.py" --joined "$P/trials.jsonl.gz" "$OUT/report.json"
+cmp "$P/report.json" "$OUT/report.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_joined.py
+```
+
+For a fresh diagnostic on Darwin, use another empty output folder.
+
+```sh
+nice -n 10 python3 -B "$B/factor_race.py" --joined "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+python3 -B "$B/factor_race_report.py" --joined "$NEW/trials.jsonl.gz" "$NEW/report.json"
+```

@@ -6,6 +6,8 @@ import unittest
 from factor_fixtures import graph
 from factor_joined import access, additional, joined, verify
 from factor_race import JOINED, SIZES, cases, schedule, trace
+from factor_race_report import compact, reduce
+from test_factor_panel import explicit
 from factor_union_panel import validate
 
 FOLDER = Path(__file__).resolve().parents[2] / "results/optional-joined"
@@ -81,3 +83,26 @@ class Joined(unittest.TestCase):
         self.assertEqual((plan["base_probes"], plan["seeks"], plan["counts"]), (5, 3, 4))
         with self.assertRaises(ValueError):
             trace(row, "union")
+
+    def test_enumerated_bags(self):
+        facts = [line.split()[:3] for line in graph()]
+        for item in additional(1024):
+            self.assertEqual(explicit(facts, item.body), item.count, item.name)
+
+    def test_preserved_capture(self):
+        report = compact(reduce(FOLDER / "trials.jsonl.gz", JOINED), JOINED)
+        self.assertEqual(json.dumps(report, sort_keys=True, indent=2) + "\n", (FOLDER / "report.json").read_text())
+        self.assertEqual(report["source"], "c74653c2adbd52484a5d5813f59560ae049a06960b426414b46d70c828e859ee")
+        self.assertEqual(report["host"]["worker"]["revision"], "9e751d7edd3b94842631a9883f112c8fd2cf88f4")
+        for panel in report["panels"].values():
+            self.assertEqual(panel["outcomes"], {"ok": 1536})
+            self.assertEqual(len(panel["cases"]), 24)
+            self.assertEqual(panel["joins"]["cases"], 6)
+            self.assertEqual(panel["joins"]["versus_race"]["probes"]["fewer"], 6)
+            for case in panel["cases"].values():
+                if case["active"]:
+                    self.assertLessEqual(case["minimum"], case["probes"]["joined"])
+                    self.assertLessEqual(case["probes"]["joined"], case["bound"])
+        dense = report["panels"]["16384"]["cases"]["joined_aligned"]
+        self.assertEqual(dense["minimum"], dense["bound"])
+        self.assertGreater(dense["probes"]["joined"], dense["probes"]["direct"])
