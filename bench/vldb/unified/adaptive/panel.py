@@ -21,7 +21,8 @@ PRUNED = ["catalog", "pruned", "catalog7", "pruned7"]
 WINDOWS = ["window4", "window64"]
 ROUTES = ["route4", "route64", "trained_route4", "trained_route64"]
 FACTORS = ["sum_six", "sum_dual", "sum_pair", "sum_stream", "sum_fold",
-           "sum_10_pair", "sum_10_stream", "sum_10_fold"]
+           "sum_10_pair", "sum_10_stream", "sum_10_fold",
+           "sum_reverse", "sum_cross", "sum_10_reverse", "sum_10_cross"]
 OPS = ["spo", "sop", "pso", "pos", "osp", "ops", "contains", "seek", "fwd", "rev",
        "predicates", "pattern", "count", "intersect", "intersect_count", "join", "aggregate"]
 EXTRA = ["adjacent_count", "adjacent_merge"]
@@ -93,7 +94,7 @@ def check(config, row, references):
             require(op["results"] == head["rows"] and op["decoded"] >= head["rows"], "scan")
         if name == "sum":
             require(op["results"] == n and 0 <= op["multi_buffered"] <= n, "aggregate cardinality")
-            if arm.endswith("_fold"):
+            if arm.endswith(("_fold", "_cross")):
                 require(op["decoded"] == op["sorted"] == 0, "compressed fold materialized triples")
             if arm.endswith("_stream"):
                 require(op["buffered"] == 0, "streamed aggregate retained candidates")

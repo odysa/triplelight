@@ -7,7 +7,7 @@ use super::super::{
     packed::{lower, Packed},
 };
 use super::pruning::Mask;
-use super::selector::Circuit;
+use super::selector::{Circuit, Projection};
 use crate::contract::Work;
 use std::{io, ops::Range};
 
@@ -77,6 +77,21 @@ fn select(mut mask: u64, n: usize) -> usize {
 }
 
 impl Stream {
+    pub(super) fn selected(
+        &self,
+        block: usize,
+        live: u64,
+        rows: &mut Projection,
+        w: &mut Work,
+    ) -> u64 {
+        let at = block * (self.bits + 1) + 1;
+        let mut cached = [0u64; super::choice::MAX_BITS];
+        let planes = &mut cached[..self.bits];
+        planes.copy_from_slice(&self.data[at..at + self.bits]);
+        w.read_bytes += 8 * self.bits as u64;
+        u64::from(rows.matching(planes, live).count_ones())
+    }
+
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
         self.ends.save(sink, Field::Index)?;
         for &word in &self.data {

@@ -162,3 +162,60 @@ fn skipped_chunks_preserve_a_borrow_only_when_the_target_continues() {
     assert_eq!(traffic[1].0, traffic[0].0 + 4 + 2 * 16 + 2 * 8);
     assert!(traffic[1].1 < traffic[0].1);
 }
+
+#[test]
+fn arbitrary_rectangles_and_word_coalescing_match_explicit_edges() {
+    let dims = [2057, 131];
+    let input = edges(dims);
+    let mut seed = 31u64;
+    let mut random = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        seed >> 32
+    };
+    for bits in 0..=choice::MAX_BITS {
+        for strategy in [Strategy::Bands, Strategy::Anchors] {
+            let policy = Policy {
+                strategy,
+                band_bits: Some(bits as u8),
+                ..Policy::default()
+            };
+            let grid = Bands::build(dims, input.clone(), policy, |_, _| 0);
+            for trial in 0..32 {
+                let x = (0..dims[0] as u32)
+                    .filter(|_| trial == 0 || random() % 103 < trial * 3)
+                    .collect::<Vec<_>>();
+                let y = (0..dims[1] as u32)
+                    .filter(|_| trial % 8 == 0 || random() % 97 < trial * 3)
+                    .collect::<Vec<_>>();
+                let expected = input
+                    .iter()
+                    .filter(|[i, j]| x.binary_search(i).is_ok() && y.binary_search(j).is_ok())
+                    .count();
+                let mut w = Work::default();
+                let got = grid.rectangle(&x, &y, dims[0], &mut w);
+                assert_eq!(got, expected as u64, "{bits} {strategy:?} {trial}");
+                assert_eq!(w.decoded + w.sorted, 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_full_rectangle_needs_only_the_band_limits() {
+    let dims = [1024, 17];
+    let input = edges(dims);
+    let rows: Vec<_> = (0..dims[0] as u32).collect();
+    let targets: Vec<_> = (0..dims[1] as u32).collect();
+    let policy = Policy {
+        strategy: Strategy::Anchors,
+        band_bits: Some(10),
+        ..Policy::default()
+    };
+    let bands = Bands::build(dims, input.clone(), policy, |_, _| 0);
+    let mut work = Work::default();
+    assert_eq!(
+        bands.rectangle(&rows, &targets, dims[0], &mut work),
+        input.len() as u64
+    );
+    assert!(work.read_bytes <= 21);
+}

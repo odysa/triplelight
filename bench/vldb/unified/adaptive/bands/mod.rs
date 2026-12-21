@@ -4,6 +4,7 @@
 mod choice;
 mod inverse;
 mod pruning;
+mod rectangle;
 mod selector;
 mod stream;
 use super::{
@@ -77,20 +78,21 @@ pub(super) struct Bands {
 pub(super) struct Batch<'a> {
     axis: &'a Axis,
     bounds: std::ops::RangeInclusive<u64>,
-    bands: &'a Bands,
+    stream: &'a Stream,
+    occurrences: &'a Ends,
+    bits: usize,
     anchor: usize,
     members: selector::Set,
 }
 
 impl Batch<'_> {
-    /// False means the ID belongs outside this local band and needs
-    /// the ordinary exact intersection path.
+    /// A false return leaves the ID for the other source bands.
     pub(super) fn include(&mut self, id: u64, w: &mut Work) -> bool {
         if !self.bounds.contains(&id) {
             return false;
         }
         if let Some(rank) = self.axis.rank(id, w) {
-            let mask = (1 << self.bands.bits) - 1;
+            let mask = (1 << self.bits) - 1;
             self.members.insert(rank & mask, w);
         }
         true
@@ -100,17 +102,30 @@ impl Batch<'_> {
         if self.members.empty() {
             return 0;
         }
-        let b = self.bands;
-        let span = b.occurrences.range(self.anchor >> b.bits, w);
+        let span = self.occurrences.range(self.anchor >> self.bits, w);
         if let Some(other) = self.members.lone() {
-            return b.data.hits(span, self.anchor, other).count(w);
+            return self.stream.hits(span, self.anchor, other).count(w);
         }
-        b.data
-            .fold(span, self.anchor, self.members.compile(b.bits), w)
+        self.stream
+            .fold(span, self.anchor, self.members.compile(self.bits), w)
     }
 }
 
 impl Bands {
+    fn segment(&self, tag: usize, col: usize, w: &mut Work) -> Range<usize> {
+        let group = self.tags.group(tag);
+        if let Some(first) = self
+            .tags
+            .start(tag, col, |w| self.occurrences.range(group, w), w)
+        {
+            first..self.data.finish_at(first, w)
+        } else {
+            let entries = self.distinct.range(group, w);
+            let q = self.locate(&entries, col, w);
+            self.data.position(q, w)..self.data.position(q + 1, w)
+        }
+    }
+
     pub(super) fn batch<'a>(&'a self, axis: &'a Axis, anchor: usize, w: &mut Work) -> Batch<'a> {
         w.read_bytes += 5;
         let width = 1 << self.bits;
@@ -119,7 +134,9 @@ impl Bands {
         Batch {
             axis,
             anchor,
-            bands: self,
+            stream: &self.data,
+            occurrences: &self.occurrences,
+            bits: self.bits,
             members: selector::Set::default(),
             bounds: axis.id(start, w)..=axis.id(end - 1, w),
         }
@@ -394,17 +411,7 @@ impl BandStripe<'_> {
                 if *base >= limits.end {
                     return None;
                 }
-                *slots = if let Some(first) =
-                    matrix
-                        .tags
-                        .start(tag, *origin, |w| matrix.occurrences.range(group, w), w)
-                {
-                    first..matrix.data.finish_at(first, w)
-                } else {
-                    let entries = matrix.distinct.range(group, w);
-                    let q = matrix.locate(&entries, *origin, w);
-                    matrix.data.position(q, w)..matrix.data.position(q + 1, w)
-                };
+                *slots = matrix.segment(tag, *origin, w);
             },
         }
     }

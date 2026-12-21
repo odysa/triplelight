@@ -72,6 +72,43 @@ pub(super) struct Circuit {
     values: Vec<u64>,
 }
 
+/// Projection from local row IDs onto a word of occurrence positions.
+pub(super) enum Projection {
+    All,
+    One(usize),
+    Several(Circuit),
+}
+
+impl Projection {
+    pub(super) fn new(rows: &[u32], total: usize, bits: usize, w: &mut Work) -> Self {
+        if rows.len() == total {
+            return Self::All;
+        }
+        let mask = (1 << bits) - 1;
+        if let [rank] = rows {
+            return Self::One(*rank as usize & mask);
+        }
+        let mut set = Set::default();
+        for &rank in rows {
+            set.insert(rank as usize & mask, w);
+        }
+        Self::Several(set.compile(bits))
+    }
+
+    pub(super) fn matching(&mut self, planes: &[u64], mut live: u64) -> u64 {
+        match self {
+            Self::All => live,
+            Self::One(rank) => {
+                for (i, &word) in planes.iter().enumerate() {
+                    live &= if *rank >> i & 1 != 0 { word } else { !word };
+                }
+                live
+            }
+            Self::Several(circuit) => live & circuit.evaluate(planes),
+        }
+    }
+}
+
 impl Circuit {
     pub(super) fn evaluate(&mut self, planes: &[u64]) -> u64 {
         let values = &mut self.values;

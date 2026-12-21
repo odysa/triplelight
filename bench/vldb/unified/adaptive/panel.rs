@@ -326,6 +326,37 @@ fn streamed_count<T: Index>(index: &T, s: u64, [p, q, r]: Triple, w: &mut Work) 
     n
 }
 
+fn reversed_count<T: Index>(index: &T, s: u64, [p, q, r]: Triple, w: &mut Work) -> u128 {
+    let mut roots = Vec::new();
+    neighbors(index, forward(s, p), w, &mut |x| {
+        roots.push(x);
+        true
+    });
+    w.buffered += roots.len() as u64;
+    let mut endpoints = Vec::new();
+    if p != r {
+        neighbors(index, forward(s, r), w, &mut |y| {
+            endpoints.push(y);
+            true
+        });
+        w.buffered += endpoints.len() as u64;
+    }
+    let ys = if p == r { &roots } else { &endpoints };
+    let mut n = 0;
+    for &y in ys {
+        let mut i = 0;
+        neighbors(index, reverse(y, q), w, &mut |x| {
+            i += roots[i..].partition_point(|&id| id < x);
+            if roots.get(i) == Some(&x) {
+                n += 1;
+                i += 1;
+            }
+            i < roots.len()
+        });
+    }
+    n
+}
+
 fn sums<T: Index>(index: T, keys: &[Triple], compute: impl Fn(&T, u64, Triple, &mut Work) -> u128) {
     batch("sum", keys.len(), |i, w, h| {
         let [s, p, _] = keys[i];
@@ -355,7 +386,9 @@ fn factors(rows: &[Triple], n: usize, arm: &str) {
         Relation::with_policy(rows, options, |_, _, _| 0)
     });
     match arm.split('_').next_back().unwrap() {
-        "fold" => sums(index, &keys, Relation::aggregate),
+        "fold" => sums(index, &keys, Relation::local_aggregate),
+        "cross" => sums(index, &keys, Relation::aggregate),
+        "reverse" => sums(index, &keys, reversed_count),
         "stream" => sums(index, &keys, streamed_count),
         "dual" | "pair" => sums(index, &keys, aggregate),
         _ => panic!("unknown aggregate arm"),
