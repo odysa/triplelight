@@ -1775,8 +1775,8 @@ $O(m+n+E+2^k(n+P))$ including ordered forward arrival lists. The
 work bound with variable parameters is
 $O((m+n+\theta E+D+2^k(n+E))\log(n+1)+kQ)$.
 The scan to select a promoted vertex runs at most $k$ times.
-This is a small fixed-budget design. It does not justify promoting
-an unrestricted number of vertices.
+For an alternative supporting unbounded promotions through a single
+assignment per column, see the [witness overlap proof](crj-witness-overlap.md).
 
 ### How many witnesses are needed?
 

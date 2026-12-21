@@ -95,6 +95,20 @@ class _Layer:
         return j
 
 
+def _layout(right):
+    groups = {}
+    for t, cursor in right.items():
+        if cursor.first is not None and cursor.first is not _UNOPENED:
+            groups.setdefault(cursor.first, []).append(t)
+    order = [t for group in groups.values() for t in group]
+    end = {}
+    size = 0
+    for label, group in groups.items():
+        size += len(group)
+        end[label] = size
+    return order, end
+
+
 class _Index:
     def __init__(self, left, right, columns, opened, stats, symmetric, threshold):
         self._left = left
@@ -104,19 +118,10 @@ class _Index:
         self._columns = columns
         freq = Counter(left[s].first for s in opened)
         self._tracked = {v for v, k in freq.items() if symmetric and k >= threshold}
-        groups = {}
-        for t, cursor in right.items():
-            if cursor.first is not None and cursor.first is not _UNOPENED:
-                groups.setdefault(cursor.first, []).append(t)
-        self._order = [t for group in groups.values() for t in group]
-        self._end = {}
-        size = 0
-        for label, group in groups.items():
-            size += len(group)
-            self._end[label] = size
+        self._order, self._end = _layout(right)
         self._pos = {t: j for j, t in enumerate(self._order)}
         self.mass = sum(columns[t] for t in self._order)
-        self._layers = [_Layer(size, stats)]
+        self._layers = [_Layer(len(self._order), stats)]
         self._pivots = {}
         for t in self._order:
             for v in right[t].reached:
