@@ -2,20 +2,16 @@
 //! ordering used for sorting have different rules. In particular, a numeric
 //! NaN is unordered but a comparison against it is still a valid boolean.
 use super::{is_stringish, num, num_cmp, xsd_local};
-use oxsdatatypes::{Boolean, DateTime};
+use oxsdatatypes::{Boolean, Date, DateTime, Time};
 use std::cmp::Ordering;
 use triplelight_rdf::{Literal, Term};
 
-fn operand(literal: &Literal) -> &str {
-    literal.value().trim_matches([' ', '\t', '\n', '\r'])
-}
-
-fn bool_value(literal: &Literal) -> Option<Boolean> {
-    operand(literal).parse().ok()
-}
-
-fn timestamp(literal: &Literal) -> Option<DateTime> {
-    operand(literal).parse().ok()
+fn value<T: std::str::FromStr>(literal: &Literal) -> Option<T> {
+    literal
+        .value()
+        .trim_matches([' ', '\t', '\n', '\r'])
+        .parse()
+        .ok()
 }
 
 fn same_language(x: &Literal, y: &Literal) -> bool {
@@ -37,9 +33,10 @@ pub(super) fn relation(a: &Term, b: &Term, test: impl FnOnce(Ordering) -> bool) 
         return None;
     }
     let order = match xsd_local(x) {
-        Some("boolean") => bool_value(x)?.partial_cmp(&bool_value(y)?)?,
-        Some("dateTime") => timestamp(x)?.partial_cmp(&timestamp(y)?)?,
-        Some("date" | "time") => x.value().cmp(y.value()),
+        Some("boolean") => value::<Boolean>(x)?.partial_cmp(&value(y)?)?,
+        Some("dateTime") => value::<DateTime>(x)?.partial_cmp(&value(y)?)?,
+        Some("date") => value::<Date>(x)?.partial_cmp(&value(y)?)?,
+        Some("time") => value::<Time>(x)?.partial_cmp(&value(y)?)?,
         _ if is_stringish(x) => x.value().cmp(y.value()),
         _ => return None,
     };
@@ -65,15 +62,21 @@ pub(super) fn equal(a: &Term, b: &Term) -> Option<bool> {
     if let (Some(m), Some(n)) = (num(a), num(b)) {
         return Some(num_cmp(m, n) == Some(Ordering::Equal));
     }
-    if x.datatype() == y.datatype() {
-        match xsd_local(x) {
-            Some("boolean") => return Some(bool_value(x)? == bool_value(y)?),
-            Some("dateTime") => return Some(timestamp(x)? == timestamp(y)?),
-            Some("date" | "time") => return Some(x.value() == y.value()),
-            _ => {}
-        }
+    // SPARQL 1.1 §17.4.1.7. Once numerical promotion has ruled out
+    // unordered values, identity also covers unsupported literal terms.
+    if x == y {
+        return Some(true);
     }
-    // SPARQL 1.1 §17.4.1.7. Identical unsupported terms are equal. Distinct
-    // typed literals without a value comparison raise an expression error.
-    (x == y).then_some(true)
+    if x.datatype() != y.datatype() {
+        return None;
+    }
+    // Equality on a temporal type can be defined in cases where its
+    // partial order is indeterminate. Do not derive one from the other.
+    Some(match xsd_local(x)? {
+        "boolean" => value::<Boolean>(x)? == value(y)?,
+        "dateTime" => value::<DateTime>(x)? == value(y)?,
+        "date" => value::<Date>(x)? == value(y)?,
+        "time" => value::<Time>(x)? == value(y)?,
+        _ => return None,
+    })
 }

@@ -109,6 +109,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     fn ordered_is_time_at_11(b: &[u8]) -> bool {
         b.len() >= 19
             && b[10] == b'T'
+            // 24:00:00 denotes the next midnight, outside the text interval.
+            && &b[11..13] != b"24"
             && b[11..19]
                 .iter()
                 .enumerate()
@@ -1189,6 +1191,18 @@ mod tests {
     use crate::{query_with, Options, QueryResult};
     use std::collections::HashMap;
     use triplelight_rdf::{NamedNode, Term, TermRef};
+
+    #[test]
+    fn range_proof_rejects_midnight_aliases_on_either_side() {
+        for (suffix, kind) in [("", OrderedKind::DateTimeNoTz), ("Z", OrderedKind::DateTimeUtc)] {
+            let next = format!("2026-05-01T00:00:00{suffix}");
+            let end = format!("2026-04-30T24:00:00{suffix}");
+            assert!(Ctx::<OrderedSnap>::ordered_matches(kind, &next));
+            assert!(!Ctx::<OrderedSnap>::ordered_matches(kind, &end));
+            let bound = Literal::new_typed_literal(end, xsd::DATE_TIME);
+            assert!(Ctx::<OrderedSnap>::ordered_classify(&bound).is_none());
+        }
+    }
 
     /// Text-ordered in-memory snapshot supporting `literal_text_bound` and `Probe`, with configurable IRI ID spacing
     /// so tests can exercise both the dense direct-indexed tile path and the sparse hash-map fallback.
