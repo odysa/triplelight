@@ -55,11 +55,8 @@ fn exercise(input: &[Row], yes: impl Fn(usize) -> bool, mode: SlotMode) -> (Choi
             mode,
         )
         .unwrap();
-        let d = loan.table.len();
+        let d = loan.seed(|id| Some(yes(id)));
         let positive = (0..d).filter(|&id| yes(id)).count();
-        for id in 0..d {
-            loan.table.commit(id as u32, yes(id));
-        }
         let choice = loan.choose(&space).unwrap();
         let marks = loan.mark(&choice, &space).unwrap();
         let p = expected.len();
@@ -173,9 +170,7 @@ fn unpublished_chunks_roll_back_on_late_missing_proofs() {
                 mode,
             )
             .unwrap();
-            for i in 0..96 {
-                loan.table.commit(i, false);
-            }
+            loan.seed(|i| (i < 96).then_some(false));
             assert!(
                 loan.choose(&space)
                     .and_then(|c| loan.mark(&c, &space))
@@ -205,9 +200,7 @@ fn retention_interrupt_before_or_after_ownership_transfer_exposes_no_ordinal() {
                 MODES[5],
             )
             .unwrap();
-            for i in 0..33 {
-                loan.table.commit(i, i % 2 == 0);
-            }
+            loan.seed(|i| Some(i.is_multiple_of(2)));
             let choice = loan.choose(&space).unwrap();
             loan.mark(&choice, &space).unwrap();
             let mut checks = 0;
