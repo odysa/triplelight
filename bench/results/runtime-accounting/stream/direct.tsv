@@ -1,0 +1,17 @@
+case	stream	ids	status	limit	peak	spill	aborted	refusals	refused	unwound	materialized
+io	true	false	storage	1048576	131232	0	0	0	0	131232	17
+retry	true	false	ok	1048576	131232	408	0	0	0	131232	250
+left	false	false	limit	172032	86016	98400	98400	1	196896	0	4100
+left	false	true	limit	172032	86016	98400	98400	1	196896	0	4100
+left	true	false	ok	172032	43232	98400	0	0	0	0	4109
+left	true	true	ok	172032	43232	98400	0	0	0	0	4109
+right	false	false	limit	172032	86016	98400	98400	1	327904	0	4100
+right	false	true	limit	172032	86016	98400	98400	1	327904	0	4100
+right	true	false	ok	172032	43232	98400	0	0	0	0	4109
+right	true	true	ok	172032	43232	98400	0	0	0	0	4109
+dense	false	false	limit	65536	32768	2304	2304	1	129024	0	96
+dense	true	false	limit	65536	63371	2304	2304	1	24576	51083	96
+dense	false	false	ok	131072	129024	2304	0	0	0	0	7008
+dense	true	false	ok	131072	122763	2304	0	0	0	0	7008
+dense	false	false	ok	524288	262144	2304	0	0	0	0	7008
+dense	true	false	ok	524288	208779	2304	0	0	0	0	7008
