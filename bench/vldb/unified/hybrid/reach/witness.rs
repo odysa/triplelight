@@ -1,7 +1,10 @@
 //! Merging the least positive arrival per expansion class into discovery.
 //! A seeded root is present in the FIFO before it is a meeting witness.
 use super::{row::Hit, Budget, Failure, Key, Stats};
-use std::collections::{HashMap, HashSet};
+mod least;
+use least::Least;
+pub use least::Seed;
+use std::collections::HashSet;
 use std::mem::size_of;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
@@ -13,11 +16,29 @@ pub enum Reuse {
     Raw,
     Joint,
     Epoch,
+    Refined(Seed),
+    Stamped(Seed),
 }
 
 impl Reuse {
-    pub(super) fn minimum(self) -> bool {
-        !matches!(self, Self::Separate | Self::Leader)
+    pub(super) fn direct(self) -> Self {
+        match self {
+            Self::Refined(_) => Self::Minimum,
+            Self::Stamped(_) => Self::Epoch,
+            _ => self,
+        }
+    }
+
+    fn seed(self, unit_classes: bool) -> Option<Seed> {
+        match self {
+            Self::Separate | Self::Leader => None,
+            Self::Refined(k) | Self::Stamped(k) => Some(if k == Seed::Unit && !unit_classes {
+                Seed::Implicit
+            } else {
+                k
+            }),
+            _ => Some(Seed::Eager),
+        }
     }
 }
 
@@ -52,10 +73,7 @@ enum Store {
         seen: HashSet<Key>,
         literals: HashSet<u64>,
     },
-    Least {
-        by_class: HashMap<u64, Witness>,
-        empty: bool,
-    },
+    Least(Least),
 }
 
 pub(super) struct Discovery {
@@ -65,33 +83,36 @@ pub(super) struct Discovery {
 }
 
 impl Discovery {
-    pub(super) fn new(root: Key, minimum: bool) -> Self {
-        let store = if minimum {
-            let mut by_class = HashMap::new();
-            if let Some(id) = root {
-                by_class.insert(id, Witness::default());
-            }
-            Store::Least {
-                by_class,
-                empty: root.is_none(),
-            }
+    /// Reserve the cursor and initial queue record before constructing any table.
+    pub(super) fn open(
+        root: Key,
+        meeting: Option<Reuse>,
+        unit_classes: bool,
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) -> Result<Self, Failure> {
+        let seed = meeting.and_then(|r| r.seed(unit_classes));
+        let delayed = seed == Some(Seed::Late) && root.is_some();
+        budget.add(if delayed { 2 } else { 3 }, stats)?;
+        let store = if let Some(seed) = seed {
+            Store::Least(Least::new(root, seed))
         } else {
             Store::Full {
                 seen: HashSet::from([root]),
                 literals: HashSet::new(),
             }
         };
-        Self {
+        Ok(Self {
             root,
             returned: false,
             store,
-        }
+        })
     }
 
     pub(super) fn records(&self) -> usize {
         match &self.store {
             Store::Full { seen, literals } => seen.len() + literals.len(),
-            Store::Least { by_class, empty } => by_class.len() + usize::from(*empty),
+            Store::Least(index) => index.records(self.root.is_some() && !self.returned),
         }
     }
 
@@ -103,10 +124,10 @@ impl Discovery {
                 totals[0] += seen.len() * n + literals.len() * size_of::<u64>();
                 totals[1] += seen.capacity() * n + literals.capacity() * size_of::<u64>();
             }
-            Store::Least { by_class, .. } => {
-                let unit = size_of::<(u64, Witness)>();
-                totals[0] += by_class.len() * unit;
-                totals[1] += by_class.capacity() * unit;
+            Store::Least(index) => {
+                let [used, capacity] = index.bytes();
+                totals[0] += used;
+                totals[1] += capacity;
             }
         }
         totals
@@ -115,7 +136,7 @@ impl Discovery {
     fn contains(&self, key: Key) -> bool {
         match &self.store {
             Store::Full { seen, .. } => seen.contains(&key),
-            Store::Least { by_class, empty } => key.map_or(*empty, |k| by_class.contains_key(&k)),
+            Store::Least(index) => self.root == key || index.seen(key),
         }
     }
 
@@ -131,7 +152,7 @@ impl Discovery {
     pub(super) fn literal(&self, key: Key) -> bool {
         match &self.store {
             Store::Full { literals, .. } => key.is_some_and(|k| literals.contains(&k)),
-            Store::Least { .. } => unreachable!("minimum mode stores direct credit separately"),
+            Store::Least(_) => unreachable!("minimum mode stores direct credit separately"),
         }
     }
 
@@ -163,28 +184,8 @@ impl Discovery {
                     seen.insert(key);
                 }
             }
-            Store::Least { by_class, empty } => {
-                if fresh {
-                    budget.add(2, stats)?;
-                }
-                if let Some(k) = key {
-                    // No ID is a sentinel. The seeded slot becomes readable
-                    // only on its first positive arrival, even at u64::MAX.
-                    if first {
-                        stats.tables.inserts += 1;
-                        by_class.insert(k, arrival);
-                        update = Some(arrival);
-                    } else {
-                        let previous = by_class.get_mut(&k).unwrap();
-                        if hit.id < previous.id {
-                            *previous = arrival;
-                            stats.tables.replacements += 1;
-                            update = Some(arrival);
-                        }
-                    }
-                } else if fresh {
-                    *empty = true;
-                }
+            Store::Least(index) => {
+                update = index.accept(key, arrival, fresh, first, budget, stats)?;
             }
         }
         self.returned |= key == self.root;
@@ -195,11 +196,8 @@ impl Discovery {
         stats.tables.probes += 1;
         match &self.store {
             Store::Full { literals, .. } => literals.contains(&value.id),
-            Store::Least { by_class, .. } => {
-                (self.returned || self.root != Some(value.opposite))
-                    && by_class
-                        .get(&value.opposite)
-                        .is_some_and(|prior| prior.id == value.id)
+            Store::Least(index) => {
+                (self.returned || self.root != Some(value.opposite)) && index.matches(value)
             }
         }
     }
@@ -213,13 +211,13 @@ impl Discovery {
                     large.contains(k)
                 })
             }
-            (Store::Least { by_class: a, .. }, Store::Least { by_class: b, .. }) => {
-                let (small, base, large) = if a.len() <= b.len() {
+            (Store::Least(a), Store::Least(b)) => {
+                let (small, base, large) = if a.smaller_than(b) {
                     (a, self, other)
                 } else {
                     (b, other, self)
                 };
-                small.iter().any(|(&k, &w)| {
+                small.arrivals().any(|(k, w)| {
                     (base.returned || base.root != Some(k)) && large.matches(w, stats)
                 })
             }

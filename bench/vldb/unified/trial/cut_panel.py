@@ -13,6 +13,18 @@ SUPPORT = ("base", "support", "last", "exhaust", "saturate", "either")
 DISCOVERY = ("baseline", "leader", "minimum", "raw", "joint", "epoch")
 
 
+SEEDS = (
+    "minseed",
+    "epochseed",
+    "minlate",
+    "epochlate",
+    "minunit",
+    "epochunit",
+    "minsplit",
+    "epochsplit",
+)
+
+
 def flags(variant, job):
     policy = job["policy"]
     opts = dict(
@@ -24,7 +36,7 @@ def flags(variant, job):
         mask_words=2**19,
         owner_keys=2**20,
     )
-    if variant in DISCOVERY:
+    if variant in DISCOVERY + SEEDS:
         opts["reuse"] = "separate" if variant == "baseline" else variant
         opts["support"] = "support" if policy in ("Forward", "Reverse") else "either"
     elif variant != "base":
@@ -37,12 +49,14 @@ def grid(predictions, kind):
         items = {"role": predictions}
         variants = SUPPORT
     else:
-        items, variants = predictions, DISCOVERY
+        items = predictions
+        variants = SEEDS if kind == "seed" else DISCOVERY
         roles.require(set(items) == {"role", "joint"}, "expected both quotients")
     for name, prices in items.items():
+        policies = ("Meeting",) if kind == "seed" else roles.ORDERS
         pairs = [(row["policy"], row["projection"]) for row in prices]
         roles.require(
-            sorted(pairs) == sorted(product(roles.ORDERS, roles.MODES)),
+            sorted(pairs) == sorted(product(policies, roles.MODES)),
             "incomplete forecast",
         )
         for job in prices:
@@ -66,11 +80,20 @@ def verify(row, request, job, variant, name):
         fields["meetings"] == job["meetings"] and fields["reuse"] == job["reuse"],
         "certificates",
     )
-    if variant in DISCOVERY:
+    if variant in DISCOVERY + SEEDS:
         counters = row["tables"]
         roles.require(
             0 <= counters["peak_bytes"] <= counters["peak_capacity_bytes"], "table fill"
         )
+        if variant in SEEDS:
+            prices = job["expected"][variant]
+            roles.require(counters["peak_bytes"] == prices["bytes"], "occupied")
+            roles.require(
+                prices["capacity_low"]
+                <= counters["peak_capacity_bytes"]
+                <= prices["capacity_high"],
+                "capacity envelope",
+            )
         if variant not in ("baseline", "leader") and job["policy"] == "Meeting":
             roles.require(counters["decreased"] == job["decreases"], "minima")
     return "exact"
@@ -170,7 +193,7 @@ def panel(source, release, target, kind, timeout):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("kind", choices=("support", "discovery"))
+    p.add_argument("kind", choices=("support", "discovery", "seed"))
     for k in ("source", "release", "target"):
         p.add_argument(k, type=Path)
     p.add_argument("--timeout", type=int, default=180)

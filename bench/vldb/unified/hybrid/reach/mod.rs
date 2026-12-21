@@ -7,7 +7,7 @@ mod factors;
 mod support;
 mod witness;
 pub use support::Support;
-pub use witness::{Reuse, Tables};
+pub use witness::{Reuse, Seed, Tables};
 mod heads;
 mod marks;
 mod row;
