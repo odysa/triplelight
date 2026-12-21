@@ -163,8 +163,7 @@ fn prepare(kind: &str, source: &str, path: &str) -> io::Result<()> {
 
 /// Compare the reconstructed graph to an independent canonical stream
 /// without retaining all source rows or relying on a hash collision bound.
-fn verify_spo(kind: &str, source: &str, path: &str, mode: &str) -> io::Result<()> {
-    let db = Relation::open(&std::fs::read(path)?)?;
+fn verify_spo(db: Relation, kind: &str, source: &str, mode: &str, budget: usize) -> io::Result<()> {
     let mut last = None;
     let mut rows = input(kind, source)?.filter(|item| {
         let Ok(row) = item else {
@@ -197,7 +196,7 @@ fn verify_spo(kind: &str, source: &str, path: &str, mode: &str) -> io::Result<()
                 return Ok(None);
             }
         };
-        db.try_scan_spo(method, 256 << 20, w, &mut compare)
+        db.try_scan_spo(method, budget, w, &mut compare)
             .map(Some)
             .ok_or_else(|| io::Error::other("SPO sweep declined"))
     };
@@ -247,7 +246,7 @@ fn verify_spo(kind: &str, source: &str, path: &str, mode: &str) -> io::Result<()
     Ok(())
 }
 
-fn verify_open(mode: &str, path: &str) -> io::Result<()> {
+fn checked(mode: &str, path: &str) -> io::Result<Relation> {
     let method = match mode {
         "open-original" => Validation::Original,
         "open-heads" => Validation::Heads,
@@ -273,13 +272,24 @@ fn verify_open(mode: &str, path: &str) -> io::Result<()> {
         "decode_bytes={} check_bytes={}",
         receipt.decode_bytes, receipt.check_bytes
     );
-    Ok(())
+    Ok(db)
 }
 
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     if let [mode, path] = args.as_slice() {
-        return verify_open(mode, path);
+        return checked(mode, path).map(drop);
+    }
+    if let [mode, source, image, rest @ ..] = args.as_slice() {
+        if let Some(route) = mode.strip_prefix("ready-") {
+            let budget = match (route,rest) {
+                ("verify-spo",[])=>0,
+                ("blocks-spo"|"scatter-spo"|"smaller-spo",[])=>256<<20,
+                ("blocks-spo"|"scatter-spo"|"smaller-spo",[bytes])=>bytes.parse().map_err(io::Error::other)?,
+                _=>return Err(io::Error::other("ready-verify-spo SPO IMAGE or ready-{blocks,scatter,smaller}-spo SPO IMAGE [SCAN_BYTES]")),
+            };
+            return verify_spo(checked("open-ready", image)?, "file", source, route, budget);
+        }
     }
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
@@ -299,7 +309,13 @@ fn main() -> io::Result<()> {
     match mode.as_str() {
         "verify" => return verify(kind, source, output),
         "verify-spo" | "cycle-spo" | "blocks-spo" | "scatter-spo" | "smaller-spo" => {
-            return verify_spo(kind, source, output, mode)
+            return verify_spo(
+                Relation::open(&std::fs::read(output)?)?,
+                kind,
+                source,
+                mode,
+                256 << 20,
+            )
         }
         "prepare" => return prepare(kind, source, output),
         _ => {}

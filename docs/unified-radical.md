@@ -3708,3 +3708,20 @@ rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/i
 python3 -B study/fixtures/scans/opening.py "$OUT/extremes.jsonl" --exe "$OUT/open"
 python3 -B study/fixtures/scans/opening.py "$OUT/large.jsonl" --exe "$OUT/open" --large --image "$IMAGE"
 ```
+
+**Combined verification.** A separate CLI opens with readiness once,
+prints the opening counters, and passes the resident relation directly
+to one of the full SPO comparators. It accepts a canonical raw SPO file
+or `-` for standard input. `ready-verify-spo` retains the original point
+traversal. The other modes accept an optional final scan-vector budget
+in bytes, defaulting to 268,435,456. This budget covers only the
+requested scan vectors. A declined scan or row mismatch causes
+nonzero exit. The last line with `verified=1` is printed only after
+exact stream exhaustion. Existing command signatures remain available.
+
+```sh
+"$OUT/open" ready-verify-spo "$SPO" "$IMAGE"
+"$OUT/open" ready-scatter-spo "$SPO" "$IMAGE" 268435456
+"$OUT/open" ready-blocks-spo "$SPO" "$IMAGE" 268435456
+"$OUT/open" ready-smaller-spo "$SPO" "$IMAGE" 268435456
+```
