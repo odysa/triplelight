@@ -13,12 +13,17 @@ from audit_pack import require
 def term_block(payload, kind):
     """One front-coded dictionary block with canonical unsigned LEB128."""
     limit = (16 << 20) + 8192
+    require(kind in (1, 2, 3), "unknown term kind")
     require(3 <= len(payload) <= limit, "term block dimensions")
-    if payload[0] == 1 and kind == 3:
+    if payload[0] == 1:
+        require(kind in (1, 3), "invalid compressed term kind")
         from compression import zstd
         decoder = zstd.ZstdDecompressor()
-        raw = decoder.decompress(payload[1:], max_length=limit + 1)
-        require(decoder.eof and not decoder.unused_data and 2 <= len(raw) <= limit, "invalid literal frame")
+        try:
+            raw = decoder.decompress(payload[1:], max_length=limit + 1)
+        except zstd.ZstdError as exc:
+            raise ValueError("invalid compressed term frame") from exc
+        require(decoder.eof and not decoder.unused_data and 2 <= len(raw) <= limit, "invalid compressed term frame")
         payload = b"\0" + raw
     require(payload[0] == 0, "unknown term block codec")
     count = int.from_bytes(payload[1:3], "little")

@@ -92,6 +92,27 @@ class PrefixOracle(unittest.TestCase):
         with self.assertRaises(ValueError):
             term_block(payload + payload, 3)
 
+    def test_zstd_iri_frame_requires_valid_kind_and_exact_coverage(self):
+        try:
+            from compression import zstd
+        except ImportError:
+            self.skipTest("Python 3.14+ needed for IRI frame test")
+        ident = (1 << 60) + 1
+        encoded = bytes([129] + [128] * 7 + [16])
+        raw = b"\2\0" + encoded + b"\0\3<a>\1\1\2b>"
+        payload = b"\1" + zstd.compress(raw)
+        self.assertEqual(term_block(payload, 1), {b"<a>": ident, b"<b>": ident + 1})
+        for kind in (0, 2, 3, 4):
+            with self.assertRaises(ValueError):
+                term_block(payload, kind)
+        for broken in (payload[:-1], payload + payload[1:], b"\1!?", b"\2" + raw):
+            with self.assertRaises(ValueError):
+                term_block(broken, 1)
+        blank = b"\1\0" + bytes([129] + [128] * 7 + [32]) + b"\0\3_:a"
+        self.assertEqual(term_block(b"\0" + blank, 2), {b"_:a": (2 << 60) + 1})
+        with self.assertRaisesRegex(ValueError, "compressed term kind"):
+            term_block(b"\1" + zstd.compress(blank), 2)
+
     def test_tagged_iri_dictionary_rejects_partial_and_changed_blocks(self):
         first = (1 << 60) + 1
         encoded = bytes([129] + [128] * 7 + [16])
