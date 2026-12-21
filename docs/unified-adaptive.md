@@ -2041,3 +2041,920 @@ nice -n 15 python3 -B "$d/panel.py" "$new_rectangles" --binary /tmp/tl-panel \
   --arms sum_six sum_dual sum_stream sum_fold sum_reverse sum_cross \
     sum_10_fold sum_10_reverse sum_10_cross
 ```
+
+## Revision 13. Exact endpoint multiplicities
+
+A fourth edge (y,t,z) extending the triangle makes each witness pair
+(x,y) contribute |Nₜ(y)| solutions. More generally define
+
+```text
+W = Σ_{x in Nₚ(s), y in Nᵣ(s)} [(x,q,y) is present] w(y).
+```
+
+Each weight is an arbitrary nonnegative u64. W fits in u128 because
+each participating q edge is counted at most once and the relation
+has fewer than 2⁶⁴ edges. The `weighted_aggregate` callback receives
+the endpoint and the caller's work counters. One example is
+
+```rust
+index.weighted_aggregate(s, [p, q, r], work, |y, w| {
+    index.count(ORDERS[0], &[y, t], w)
+})
+```
+
+This supports the stated join bag semantics. A general SPARQL numeric
+expression can require signed types, errors, unbound values or
+different overflow behavior, outside this experiment.
+
+```mermaid
+flowchart LR
+  A[Before, one pending mask] --> B[Population count after source selection]
+  C[After, first interval weight] --> D[Base contribution]
+  E[Other interval weights] --> F[XOR differences from base]
+  F --> G[Pending masks by changed bit]
+  H[One source row projection] --> G
+  H --> D
+  G --> I[Add or subtract bit contributions]
+  D --> I
+```
+
+The [query](../bench/vldb/unified/adaptive/query/aggregate.rs) collects
+global roots and evaluates each endpoint weight at most once. It
+drops zero weights. Each q fragment maps the relevant source and
+target ranks, including boundary subjects in every fragment where
+they occur. The disjoint q edge sets imply additivity across
+fragments. Band matrices use the inverse rectangle path. Other
+matrices enumerate each selected row in increasing local rank and
+look up its targets in the weighted list.
+
+For a pending word let B be the first interval's weight and R the
+final matched occurrence mask. For each later disjoint mask U of
+weight V, set the positions of U in plane k when bit k of V XOR B is
+one. Write Dₖ for the combined plane. The
+[weighted accumulator](../bench/vldb/unified/adaptive/bands/weights.rs)
+computes
+
+```text
+B popcount(R) + Σₖ (1 − 2 bitₖ(B)) 2ᵏ popcount(R AND Dₖ).
+```
+
+At a matched position each changed bit of B toggles exactly once,
+as the selected target segments are disjoint. The formula therefore
+adds exactly the original weight of every matched edge. Subtraction
+cannot underflow because each negative term removes only originally
+set bits from matched positions. The count is performed with u128
+arithmetic. Complete row selections can multiply the interval length
+by its weight directly. Complete column selections can bypass the
+inverse directory only if all weights are equal.
+
+The extra state is a base value, changed-bit set and at most 64 word
+masks for each active band. Plane storage grows through the highest
+changed bit. Equal weights need no planes. Marking an interval takes
+time proportional to one plus the population of the XOR. Finishing
+a word uses one source projection and one population per changed
+bit. This is the established bit-sliced summation identity applied
+to a word of disjoint occurrence intervals. The question tested here
+is whether one source projection per word compensates for maintaining
+these query-local masks.
+
+### Degree and irregular-weight controls
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/weights-v13.jsonl)
+at `79a06c29e25f736bd8a39a1ce686d89943c0cbd4` retained 48 completed
+starts. Each ran the same 32 requests twice, once with the deterministic
+full-width `mix(y)` and once with |Nₚ(y)|, using p = q = r = t.
+All controls compute each weight once per endpoint. The reverse
+control reuses the global root list when p = r. It visits reverse
+neighbors and tests global root membership. Six copies and dual
+use this same control algorithm. Times are pooled medians in µs
+from two starts.
+
+| Input | Mix reverse | Mix masks | Degree reverse | Degree masks | Degree dual | Degree six |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 1.75 | 3.27 | 2.62 | 4.19 | 1.17 | 4.38 |
+| Citations | 103.56 | 45.71 | 177.37 | 132.33 | 80.21 | 101.71 |
+| Random | 4.94 | 4.52 | 8.56 | 8.25 | 2.21 | 9.10 |
+| Repeated | 3.27 | 2.58 | 8.10 | 7.75 | 6.71 | 35.62 |
+| Hubs | 7.40 | 4.27 | 11.06 | 6.04 | 9.10 | 43.15 |
+| Dense | 28,740 | 2,881 | 30,638 | 1,923 | 30,418 | 32,986 |
+
+In citations the irregular-weight path charged 32,278 buffered
+positions compared with 900 for reverse. The degree-weighted path
+charged 11,472 and read 13,926,240 logical bytes. The same queries
+under reverse read 26,486,217 bytes. In ontology the reduction in
+logical traffic accompanied a latency regression. The degree
+callback itself can dominate because a requested endpoint need not
+have any matching witness.
+
+The Rust suite added 8,192 random and extreme word cases and a
+four-edge graph check across fragments and matrix families, including
+zero and maximum weights with sums larger than u64.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_weights" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms weight_six weight_dual weight_reverse weight_cross
+```
+
+## Revision 14. Endpoint counts before weights
+
+Revision 13 resolved weights before checking whether the endpoint
+would contribute. Its plane storage was unnecessary for some queries.
+The selected source projection is independent of the endpoint. The
+[revised traversal](../bench/vldb/unified/adaptive/bands/rectangle.rs)
+can compute a whole source-selection word the first time a target
+touches it, then reuse that projected word for each later target
+interval.
+
+```mermaid
+flowchart LR
+  A[Before, lookup all weights] --> B[Pending weight masks]
+  B --> C[Row projection and weighted sum]
+  D[After, successive target intervals] --> E[Cache current projected row word per band]
+  E --> F[Count selected positions of each endpoint]
+  F --> G[Sum counts across fragments]
+  G --> H[Lookup each positive endpoint's weight once]
+  H --> I[Weighted sum]
+```
+
+Let Pᵦ be the source projection for a particular word of a particular
+band. If Uᵧ are the bits occupied by a target y in that word, its
+contribution is popcount(Pᵦ AND Uᵧ). Clipping by Uᵧ excludes any
+positions outside the band or the final image. Inverse segments for
+a given band remain strictly increasing across targets. A band
+never returns to an earlier word, hence one projected word suffices.
+A complete band uses the segment length immediately. Each contributing
+edge is in exactly one fragment, band, word and target interval. Adding
+the local counts therefore gives the exact witness frequency m(y).
+
+`Relation::endpoint_counts` returns positive (y,m(y)) pairs in order,
+regardless of whether a particular weight expression is applied.
+It adds each fragment's counts to the sorted global endpoint slots.
+The callback can stop emission. Computation of the frequency vector
+precedes the first callback. If p = r the query uses one root vector.
+The direct comparison computes the same delayed weights from ordinary
+reverse traversal. Both evaluate a weight exactly once per positive
+endpoint. This differs from skipping zero-weight endpoints before
+the membership test. If many weights are known to be zero in advance,
+early evaluation can be preferable.
+
+This plan removes weight bitplanes at the cost of one u64 count per
+candidate endpoint, plus global-to-local mappings in each fragment.
+A predicate with many fragments can remap the same endpoint list many
+times. The plan also loses the fast path for a full object axis with
+equal weights because it first produces all individual frequencies.
+
+### Observed activation and timing
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/endpoint-v14.jsonl)
+at `e1e84d4e123205a7055b28ebadda95f0dd1761d3` contains 72 completed
+starts. Each used 32 requests, with two starts per method and graph.
+The new controls count actual weight callbacks. Both methods agree
+on all positive endpoint counts and all weighted answer digests.
+Degree times are pooled medians in µs.
+
+| Input | Eager lookups | Delayed lookups | Reverse | Delayed reverse | Weight planes | Projected |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 58 | 0 | 2.69 | 1.50 | 2.88 | 1.21 |
+| Citations | 900 | 776 | 176.77 | 166.21 | 128.81 | 108.48 |
+| Random | 128 | 0 | 8.40 | 3.50 | 8.04 | 2.21 |
+| Repeated | 1,024 | 64 | 8.38 | 3.17 | 7.81 | 1.83 |
+| Hubs | 1,088 | 1,088 | 9.88 | 11.25 | 6.81 | 5.04 |
+| Dense | 32,000 | 32,000 | 30,448 | 30,470 | 1,934 | 4,553 |
+
+The ontology and random traces contain no positive triangle endpoints.
+They measure rejection only. Mixed-predicate tests and small exhaustive
+graphs remain necessary. In citations, projected irregular weights
+charged 9,813 buffered positions compared with 32,278 for the weight
+planes. The projected median was 38.67 µs compared with 43.65 µs.
+For degree weights the projected path read 11,812,480 logical bytes
+and still trailed the 80.90 µs dual control. The dense case was slower
+because it could use the full-axis shortcut only in the earlier plan.
+These results favor selective dispatch.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_endpoint" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms weight_six weight_dual weight_reverse weight_delay weight_cross weight_lazy
+```
+
+## Revision 15. All six orders from the append-only tree
+
+The [disk merge](../bench/vldb/unified/adaptive/paged/read/merge.rs)
+uses the unchanged `TLPAGE01` file. The ordered suffixes supported
+in revision 10 continue to concatenate windows directly. Other
+orders now have an exact external traversal. Each call specifies
+a positive suspension budget B in triples per leaf. The default B
+is 64. Windows contain at most W input triples. Only the current
+window is decoded into its local bidirectional index.
+
+```mermaid
+flowchart LR
+  A[Before, ordered suffix] --> B[Direct tree walk]
+  C[Before, globally interleaved suffix] --> D[Unsupported]
+  E[After, ordered suffix] --> B
+  F[After, interleaved suffix] --> G[Heap of subtree lower bounds and actual heads]
+  G --> H[Open least subtree or resume its leaf]
+  H --> I{Key no larger than next bound}
+  I -->|Yes| J[Emit directly]
+  I -->|No| K[Stage up to B rows]
+  K --> G
+```
+
+Best-first traversal of a spatial directory is established by
+[Hjaltason and Samet](https://www.cs.umd.edu/users/hjs/pubs/incnear2.pdf#page=11).
+[Graefe](https://courses.cs.duke.edu/fall19/compsci516/Papers/graefe.pdf#page=14)
+discusses merge fan-in and input buffering. The experiment concerns
+how those methods interact with a *restartable compressed relation*
+whose on-disk order stays fixed. Opening a leaf restores both local
+directions. A bookmark consists of an order key rather than a second
+physical traversal structure.
+
+### Order, resumption and stopping
+
+Every unopened subtree has a lexicographic lower bound from its
+coordinate minima, tightened by the caller's fixed coordinates and
+range. Independently taking minima can yield a tuple absent from the
+graph. This remains a valid lower bound. A suspended leaf has an
+exact next key from its pending rows. Pop the least bound and use the
+least remaining bound as a threshold. An internal node expands into
+its matching children. A leaf emits its pending rows up to the
+threshold, then continues reading if they were exhausted. Newly
+decoded keys no larger than the threshold go directly to the sink.
+Stage up to B later keys, release the local index and reinsert the
+leaf with its first staged key.
+
+With the heap item removed, every other remaining row is at least
+the threshold. The current row is first in its own stream. It is
+therefore safe to emit when no larger than the threshold. The source
+set contains no duplicate triple. If a lower bound equals the current
+row, no actual row elsewhere can equal it. Each emitted row retires
+one position and each internal expansion retires one tree node.
+An underestimated bound can cause an early open and buffering. It
+cannot change the output order. A false sink return ends the scan.
+
+When the last visited key is K and d coordinates were fixed, visit
+the disjoint suffix pieces for i = 2, 1, …, d. Piece i fixes
+K[0..i], then requires coordinate i to exceed K[i]. For i = d it
+retains the original exclusive upper bound. For i > d the old range
+coordinate is fixed to a known legal value. Skip an overflowing
+successor or an empty interval. These pieces partition all later
+keys by their first differing coordinate and appear in increasing
+lexicographic order. The bookmark follows the last staged row.
+Resumption happens only after the pending rows are consumed.
+
+### Bounds and independent metering
+
+Let L leaves have counts nᵢ, serialized lengths cᵢ and D total tree
+bytes including the footer. An unfinished read stages a full B rows.
+When every source position of a leaf has been seen, it needs no
+final empty resume. A complete sorted scan reads an application-level
+byte count V satisfying
+
+```text
+D + Σ cᵢ ≤ V ≤ D + Σ cᵢ ceil(nᵢ / B).
+```
+
+There are at most L live heap heads and Σ min(B,nᵢ) pending triples.
+Including the extra live window, the memory model is O(W + L B).
+This bounds pending positions separately from heap capacity,
+allocator behavior and the in-memory local decoder. The heap work
+is O(H log(L+1)) for H insertions. Each local request can also merge
+the leaf's own predicate streams. Their head insertions, buffers and
+decoded rows are charged separately through the common counters.
+There is no temporary run file.
+
+For an unrestricted full scan, a leaf whose first-coordinate interval
+is disjoint from every other leaf requires only one read. Any other
+subtree whose first-coordinate minimum precedes it must already have
+been expanded. A remaining bound cannot lie in the leaf's interval,
+because the bound's first coordinate is a minimum of some actual
+other leaf. All its rows can be drained. The Python predictor applies
+this stronger bound independently using raw source windows. It also
+sets a single-read bound on the direct SPO walk.
+
+The [measurement wrapper](../bench/vldb/unified/adaptive/diagnostics/scan.rs)
+counts actual file read calls, seek calls and returned bytes. The
+tree separately accumulates descriptor bytes, whole-window bytes,
+reopened bytes and prefix-range visits. The Python driver verifies
+their agreement and checks every scan against both bounds. It records
+the process peak, pending-row peak, queue allocation peak and child
+block I/O. Queue allocation counts the heap's actual capacity and
+the pending deques' capacities. This excludes allocator headers and
+the temporary node being processed. When available, the Linux
+`/proc/self/io` difference records storage read bytes for the
+process. This counter is unavailable for the macOS observations.
+Application reads can be served entirely from the page cache.
+
+### Observations
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/disk-v15.jsonl)
+at `7803ed4202ec90cc7d813dfa4dad4aa1718c7d69` includes three
+builds, three independent raw sorting processes and 108 scan starts.
+All scans checked strict lexicographic order during execution and
+matched the count and ordered digest from the raw sort. Two process
+starts contribute to each median. W = 4,096 throughout.
+
+| Source | Order | B | Actual bytes | Interval upper | File reads | Peak queued rows | RSS MiB | Scan ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | SPO | 256 | 334,964 | 334,964 | 20 | 0 | 2.68 | 39.5 |
+| Ontology | PSO | 256 | 1,068,916 | 5,276,564 | 59 | 4,597 | 2.88 | 35.2 |
+| Ontology | OPS | 256 | 5,276,564 | 5,276,564 | 282 | 4,552 | 3.15 | 38.3 |
+| Citations | SPO | 256 | 1,261,420 | 1,261,420 | 91 | 0 | 2.49 | 62.8 |
+| Citations | OPS | 256 | 20,076,500 | 20,076,500 | 1,383 | 17,041 | 3.23 | 147.8 |
+| Citations | OPS | 1,024 | 5,023,492 | 5,023,492 | 349 | 69,666 | 4.81 | 94.9 |
+| Citations | OPS | 4,096 | 1,261,420 | 1,261,420 | 91 | 293,517 | 10.70 | 80.8 |
+| Wide IDs | SOP | 256 | 11,261,008 | 11,261,008 | 251 | 0 | 2.62 | 163.8 |
+| Wide IDs | OPS | 256 | 179,882,696 | 179,882,696 | 3,913 | 62,232 | 4.18 | 792.7 |
+| Wide IDs | OPS | 1,024 | 44,982,784 | 44,982,784 | 983 | 249,940 | 8.86 | 334.3 |
+| Wide IDs | OPS | 4,096 | 11,261,008 | 11,261,008 | 251 | 998,532 | 25.70 | 236.8 |
+
+Full POS, OSP and OPS attained the upper byte bound on all three
+inputs. The method supports all six orders, yet a small queue can
+multiply traffic almost sixteenfold. The wide-ID SOP windows had
+disjoint subject bounds and needed one read even at B = 256.
+Increasing B to W can retain nearly all decoded triples in the worst
+case. This motivates reducing the size of independently opened
+units within source windows.
+
+### Scale projection and commands
+
+The [driver](../bench/vldb/unified/adaptive/disk_panel.py) computes
+dimensions without constructing a graph. These are projected limits
+for W = 65,536. Pending bytes use 24 bytes per triple and exclude the
+other memory costs described above. All sizes are bytes.
+
+| Rows | B | Windows | Directory | Max pending bytes | Max reads per window |
+|---:|---:|---:|---:|---:|---:|
+| 10,000,000 | 4,096 | 153 | 8,796 | 15,040,512 | 16 |
+| 10,000,000 | 16,384 | 153 | 8,796 | 60,162,048 | 4 |
+| 100,000,000 | 4,096 | 1,526 | 87,028 | 150,011,904 | 16 |
+| 100,000,000 | 16,384 | 1,526 | 87,028 | 600,047,616 | 4 |
+
+For a registered external input use `--cases raw --raw FILE --rows N
+--sha256 HASH`, with a new ledger and a workspace on the desired
+volume. The driver streams the raw-file checksum and independently
+checks the directory against each source window. It runs the
+memory-resident raw sort oracle only up to `--oracle-limit` rows,
+default one million. Above this limit it checks SPO equality,
+ordering, counts and agreement of repeated ordered digests. A skipped
+independent oracle is recorded explicitly. These larger workloads
+have not been measured here.
+
+```sh
+nice -n 15 python3 -B "$d/disk_panel.py" "$new_disk" --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/disk_panel.py" --plan 10000000 100000000 --cap 65536 --batches 4096 16384
+```
+
+## Revision 16. A single read per strip with bounded pending rows
+
+### Question and precedents
+
+Can we open each compressed strip at most once in every logical
+order, with a smaller queue than a whole decoded relation? An
+external merge is unnecessary if directory bounds and the way we cut
+the input control the number of unfinished strips simultaneously.
+
+[Leutenegger, Edgington and Lopez, §2](https://citeseerx.ist.psu.edu/document?doi=e680839472e7f5cab0f12fcc7c4aba6834a2e096&repid=rep1&type=pdf)
+already describe recursive sorting into rank slices for R-tree packing.
+[Lee and Wong](https://research.ibm.com/publications/worst-case-analysis-for-region-and-partial-region-searches-in-multidimensional-binary-search-trees-and-balanced-quad-trees)
+analyze multidimensional region search, including the familiar
+two-thirds exponent for three dimensions. [Qi et al.](https://www.vldb.org/pvldb/vol11/p621-qi.pdf)
+use rank space to obtain worst-case guarantees for window queries.
+[Thonangi et al.](https://www.vldb.org/pvldb/vol6/p721-thonangi.pdf)
+study permutations on random-access block storage. Here the candidate
+contribution is a tie-sensitive rule with a proof for all six sorted
+output streams and a matching lower bound on undelivered records in
+a restricted single-read model. The packing primitive and the
+two-thirds exponent have clear precedents. Priority remains open.
+
+### Construction and file
+
+```text
+Before (15)
+strict SPO -> W consecutive rows -> local bidirectional image -> append tree
+read       -> SPO walk or lower-bound merge -> reopen when a queue runs dry
+
+After (16)
+strict SPO -> W = K R² consecutive rows -> rank by POS
+                -> R bands of K R rows -> rank each band by OPS
+                    -> K-row strips -> local SPO -> same local image -> append tree
+read       -> lower-bound merge for every order -> drain from one open per strip
+```
+
+Take power-of-two R ≥ 1 and strip capacity 1 ≤ K < 2³². Final
+groups may be short. The [writer](../bench/vldb/unified/adaptive/paged/build.rs)
+checks source order and uniqueness before local reordering, including
+across windows. It uses in-place unstable sorting with the indicated
+**total** keys. Every triple belongs to one strip. The page tree of
+revision 10 uses capacity K and the eight-byte footer tag `TLGRID01`.
+R only controls construction. The reader requires no copy of the
+original order or of R. The 56-byte descriptors, checksums, radix-64
+carry chain and local images are unchanged. Grid files always use
+the merge for multiple strips, including SPO and fixed prefixes.
+
+Additional packing work is O(N log(W+1)) comparisons, one window of
+triples, one local image under construction and the carry chain.
+There are no scratch runs. A full sorted scan with batch B ≥ K opens
+every strip once. All directory blocks are read once. Application
+read bytes equal file size, with one seek per strip, directory block
+and footer. Reads may be nonsequential. The previous analysis of
+smaller B and the cost of heap operations still applies.
+
+### Upper bound with repeated IDs
+
+A descriptor spans a **closed lexicographic interval** in any order.
+Its left and right endpoints are the coordinate minima and maxima
+put in that order. Neither corner has to occur. Every child interval
+lies inside its parent. The sequence of popped heap keys is
+nondecreasing. After a step with popped key x, every queued strip
+holding rows has lower corner ≤ x and upper corner ≥ x. The lower
+inequality follows from its earlier opening. Its pending head is at
+least x and belongs to the strip. This argument also applies when a
+prefix or range raises a lower bound. Exact rows already emitted need
+no storage.
+
+**Separation lemma.** For any sequence of nonempty, strictly
+lexicographically separated sets in d coordinates, at most 2d−1
+corner intervals can contain a given key x. For d = 1 the intervals
+are disjoint. Among sets containing several primary values, at most
+two can span x₁, one arriving at it and one leaving it. A set
+straddling it strictly excludes both. Remaining candidates have only
+primary x₁ and are separated in d−1 coordinates. Induction gives
+the bound. Any subset of a set has a narrower corner interval.
+
+Write F = ⌈N/(K R²)⌉. At a tree level with g = 64ʰ ≤ R strips per
+subtree, each subtree falls inside one band by power-of-two alignment.
+Set u = R/g, so there are at most Ru such subtrees per source window.
+The following bounds count intervals containing a single key,
+including the leaf case g = 1.
+
+| Order | Bound | Reason |
+|---|---:|---|
+| SPO | 5Ru | At most five source windows by separation. |
+| SOP | 2Ru + 3RF | Two mixed-S windows. In a pure-S window each band is ordered by OP. |
+| PSO | 2Fu + 3Ru | Two mixed-P bands per window. For fixed P the source windows are separated by SO, so pure-P bands contribute from at most three windows. |
+| POS | 2Fu + 3F | Two mixed-P bands per window. Pure-P bands of the requested predicate remain separated by OS throughout that window. |
+| OSP | 2RF + 3Ru | Two mixed-O subtrees per band. For fixed O the source windows are separated by SP. |
+| OPS | 5RF | At most five per band by separation. |
+
+For PSO and OSP, project each source window onto the fixed label
+**before** using separation. A pure-label descendant is a subset
+of this projection. The projection may be empty. In each row of the
+table it suffices to include every descendant of each mixed ancestor
+that spans the primary threshold.
+
+Thus at most min(N, 5K max(R², RF)) rows are queued. Count the
+in-flight strip separately. For the unresolved heap, ancestors of
+its entries have been expanded at keys ≤ x and have descendant
+corners ≥ x. The set of these ancestors is connected at the root.
+Each ancestor adds at most 63 positions to a frontier starting with
+one. Sum the table over internal levels, limiting each by the actual
+number of subtrees. Above g = R, use ⌈N/(Kg)⌉, a geometric tail.
+The head bound is O((1+log₆₄ R) max(R², RF)), also capped by the
+total strip count. Allocations, decoder memory and operating-system
+caches have separate costs. For R within a constant factor of
+(N/K)^(1/3), the pending count is O(K^(1/3) N^(2/3)).
+
+### A lower bound in the same model
+
+Consider N = q³ distinct triples in [0,q)³, partitioned arbitrarily
+into whole strips of K ≥ 2 rows, K dividing N. Every requested row
+requires opening its strip. Each strip is read in full once. We count
+opened but undelivered records, including the current strip. This
+models a reader that retains one pending position per such record.
+It places **no information-theoretic lower bound on bytes** for a
+reader able to retain compressed generators or reconstruct records
+from other information.
+
+For a strip with coordinate minima m, take a cut immediately before
+primary coordinate value t in one leading order. If mᵢ < t, the
+strip has been opened. Every row y of it with yᵢ ≥ t remains due.
+Sum these compulsory residual counts over three leading coordinates
+and all 3(q−1) cuts. Each row contributes its Manhattan distance to m.
+The K displacement vectors are distinct and nonnegative. At most
+C(j+2,3) can have distance below positive integer j, by counting
+solutions of a three-coordinate sum with a slack variable. Hence some
+scan and cut retain at least
+
+```text
+ceil[ (N/K) · Σ(j≥1) max(0, K − C(j+2,3)) / (3(q−1)) ]
+```
+
+records. The first Θ(K^(1/3)) terms are each Ω(K) for sufficiently
+large K. The resulting Ω(K^(1/3) N^(2/3)) matches the order of the
+pending bound for the rank slices, excluding bookkeeping. This is a
+worst case over inputs and requested orders.
+
+A separate **rank forecast** checks the implementation on the cube.
+Order strip lower corners by the requested key. At corner (a,b,c)
+let A be the total capacity in rows opened through this corner.
+All keys below the corner have been delivered. At most one additional
+key equal to it could also have been delivered. Before draining the
+current strip the residual count is within one of A − (a q² + b q + c).
+When corners coincide use the end of the tie group for the maximum.
+Let H be the maximum forecast. The measured peak of queued rows is
+between H−K−1 and H because one strip can be in flight. The
+[tests](../bench/vldb/unified/adaptive/test_grid.py) also check the
+lower bound against all 141 equal-size partitions of the 2³ cube
+for K = 2, 4, 8 and 500 random larger partitions.
+
+### Matched measurements
+
+The [grid ledger](../bench/vldb/unified/adaptive/evidence/grid-v16.jsonl)
+and [equal-strip control](../bench/vldb/unified/adaptive/evidence/grid-control-v16.jsonl)
+use the same binary at `45ca11abe1ed69a22ed146312fcd58936030d5d6`,
+K = B = 256, and R = 16 for the grid. Both use the anchors policy.
+Every scan verified ordering and matched an independent raw sort.
+The 96 scans used one file read per strip, internal node and footer,
+zero reopenings and no scratch runs. The independent
+[validator](../bench/vldb/unified/adaptive/page_check.py) regenerates
+each strip from the raw input and checks every directory corner.
+The [predictor](../bench/vldb/unified/adaptive/grid_model.py) sweeps
+closed intervals and separately verifies the dimension bounds.
+
+| Input | Control bytes | Grid bytes | Reads per scan | Build ms, control / grid | Build+check RSS MiB, control / grid |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 418,696 | 343,864 | 287 | 36.6 / 22.9 | 4.00 / 6.91 |
+| Citations | 1,601,444 | 1,286,404 | 1,403 | 82.7 / 109.8 | 3.53 / 6.86 |
+| Wide IDs | 11,238,584 | 10,675,056 | 3,971 | 335.3 / 207.0 | 2.92 / 6.17 |
+| Cube 96³ | 2,809,764 | 3,499,516 | 3,512 | 114.6 / 270.7 | 3.05 / 6.69 |
+
+| Input | Order | Control queued | Grid queued | Grid sweep bound | Scan ms, control / grid |
+|---|---|---:|---:|---:|---:|
+| Ontology | SPO | 0 | 57,173 | 65,536 | 13.4 / 24.8 |
+| Ontology | OPS | 63,951 | 1,721 | 2,304 | 24.3 / 9.2 |
+| Citations | SPO | 0 | 59,500 | 65,536 | 23.4 / 113.9 |
+| Citations | OPS | 257,568 | 1,580 | 2,048 | 115.9 / 40.0 |
+| Wide IDs | SPO | 0 | 63,128 | 65,536 | 127.9 / 145.3 |
+| Wide IDs | OPS | 973,636 | 7,792 | 8,448 | 237.4 / 185.2 |
+| Cube 96³ | SPO | 0 | 57,251 | 65,536 | 68.9 / 153.5 |
+| Cube 96³ | OPS | 875,712 | 46,599 | 58,880 | 535.7 / 130.6 |
+
+The cube lower bound is 22,374 records for any admissible layout.
+The six rank forecasts exceeded the corresponding observed queue
+peaks by one to seven rows. Cube OSP and OPS still reached all 3,456
+heap heads. On citations the single predicate leaves very little
+reverse pressure but a large subject queue. On the cube the grid
+produced 21,774 predicate parts versus 11,520, increasing framing
+and total bytes. Against revision 15's larger 4,096-row strips,
+wide-ID traffic fell to one read per byte at B = 256, while seek
+count increased from 251 for its single-read mode to 3,971. These
+are local training diagnostics, one build per layout and medians of
+two scan processes with no controlled cold cache. Separate ledgers
+do not imply randomized cross-layout timing.
+
+### Dimensions only
+
+K = B = 256. The bound below charges 24 bytes per pending triple.
+It excludes heap heads, one strip being processed, file buffers and
+the local index decoder. Large panels remain unmeasured.
+
+| Rows | R | Source rows per window | Windows | Directory bytes | Seeks | Max pending bytes |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10,000,000 | 32 | 262,144 | 39 | 2,227,308 | 39,686 | 38,338,560 |
+| 100,000,000 | 64 | 1,048,576 | 96 | 22,271,964 | 396,829 | 188,743,680 |
+| 1,250,000,000 | 128 | 4,194,304 | 299 | 278,397,948 | 4,960,321 | 1,175,715,840 |
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o /tmp/tl-panel
+python3 -B -m unittest discover -s "$d" -p 'test_*.py'
+python3 -B "$d/disk_panel.py" "$new_grid" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --factor 16 --batches 256 --cases ontology citations wide cube
+python3 -B "$d/disk_panel.py" "$new_control" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --batches 256 --cases ontology citations wide cube
+python3 -B "$d/disk_panel.py" --plan 100000000 --cap 256 --batches 256 --factor 64
+```
+
+## Revision 17. Predicate counts determine the number of rank cuts
+
+### Why change the builder?
+
+On citations, 1,580 queued rows for OPS went with 59,500 for SPO.
+The fixed layout spends a full axis of cuts on a constant predicate.
+The new [partitioner](../bench/vldb/unified/adaptive/paged/build/partition.rs)
+stops after fewer source rows when the local predicate vocabulary
+is small. Only the builder changes. The reader, full strip capacity,
+checksums and persisted file format stay the same.
+
+```text
+Before     fixed W -> POS -> OPS inside bands -> K-row strips
+After      declared N or doubling epochs -> bounded set of predicates
+                 -> stop at a rank boundary by local cardinality
+                    few predicates -> POS ------------------> K-row strips
+                    many           -> POS -> OPS in bands --> K-row strips
+```
+
+### Stopping rule and proof
+
+Let L = ⌈N/K⌉. Mode `auto` uses the input row count, checks it
+and treats all L strips as one epoch. Mode `online` accepts a
+strict stream of unknown length. It uses consecutive epochs of
+1, 1, 2, 4, 8, … strips, stopping at source exhaustion. Within an
+epoch of capacity E take the smallest power of two R with R³ ≥ E.
+Extend a source window by R strips at a time, truncated at the end
+of the epoch or input. Count distinct predicates t up to R+1.
+Stop as soon as M² ≥ E min(t,R) for M strips in the window, or at
+the epoch or source boundary. If t ≤ R, slice the POS ordering
+directly into K-row strips. Otherwise use revision 16's OPS
+subdivision in bands of R strips. This is always possible within
+R² strips by the choice of R. The last strip alone may be short.
+The online builder never needs the future length or a global
+predicate dictionary.
+
+For window i define gᵢ = min(Mᵢ,tᵢ,Rᵢ). Use hᵢ = 1 for a direct
+POS window and hᵢ = gᵢ for a subdivided one. Set
+U = max Mᵢ, G = Σ gᵢ, H = Σ hᵢ, C = G−H and F to the number of
+windows. A direct window has at most tᵢ−1 strips crossing a
+predicate boundary. Within a single predicate its remaining strips
+are separated by OS. In a subdivided window use the previous
+analysis with at most Rᵢ bands of up to Rᵢ strips each. A window
+with fewer than Rᵢ strips can always be charged its actual Mᵢ.
+
+| Order | Active strips, including corner ties |
+|---|---:|
+| SPO | 5U |
+| SOP | 2U + 3G |
+| PSO | 2H + 3U |
+| POS | 2H + 3F |
+| OSP | 2G + C + 3U |
+| OPS | 5G |
+
+For SOP the two mixed-S windows can each contribute U. In the
+remaining windows a constant subject leaves only OP. The direct
+packing has at most one active pure strip per predicate when S is
+constant, plus the strips crossing predicate boundaries. For PSO
+and POS a direct window has at most two mixed-P strips covering a
+fixed P. For OSP each direct pure-P run contributes up to two
+mixed-O strips. Charge its mixed-P strips separately through C.
+Pure-O candidates belong to at most three windows after projecting
+on O. For OPS a direct pure-P run contributes up to three strips
+by separation in OS, plus the mixed-P strips. When gᵢ = Mᵢ < tᵢ
+charge the whole window through gᵢ. At any internal level, count
+nodes crossing window or band boundaries separately by F + G.
+Those contained within one band or direct window obey the same
+separation argument. The heap bound follows as in revision 16.
+
+Let T be the global predicate count, used only for the analysis.
+Within an epoch, Uₑ ≤ R ⌈√(E min(T,R))/R⌉. Each window reaching the
+stopping condition satisfies gᵢ ≤ Mᵢ²/E. Summing gives Gₑ ≤ Uₑ
+plus at most min(T,R) for the single boundary window. These two
+bounds are O(min(E^(2/3), √(ET))). The geometric sum over the
+doubling epochs has the same order at E = L. Consequently pending
+rows and the source window are each bounded by
+
+```text
+O(min(K^(1/3) N^(2/3), √(K N T)))   for 1 ≤ K ≤ N.
+```
+
+Heap heads have a separate O((U+G) log(L+1)) bound. Counting
+predicates adds O(N log(R+1)) work and O(R+1) labels within an
+epoch. An allocated window vector may retain its largest capacity
+between windows. The measured process peak includes subsequent
+verification.
+
+### Weighted threshold lower bound
+
+For low predicate counts, give each predicate cut weight w and
+each subject and object cut weight one. On the full box
+[0,q) × [0,t) × [0,q), N = tq², the weighted count of cuts is
+2(q−1)+w(t−1). The sum of compulsory residuals now counts weighted
+distance from each strip minimum. At most
+
+```text
+Σ over 0 ≤ p < t and wp < j of C(j−wp+1,2)
+```
+
+displacement vectors have weighted distance below j. Substitute
+this sum for C(j+2,3) in revision 16's lower bound and divide by
+the weighted count of cuts. With w = ⌊√K⌋ and t√K ≤ q, the first
+Θ(√K) terms permit only predicate displacement zero and each charge
+Ω(K) rows. Thus some order retains Ω(N√K/q) = Ω(√(KNt)) records.
+Together with the cube example for high cardinality, this witnesses
+the two regimes on families of inputs within the indivisible-strip
+model. Other representations can retain unresolved rows in more
+compact form. There is no general lower bound here on resident
+memory in bytes.
+
+### Evidence and regressions
+
+[Known-length observations](../bench/vldb/unified/adaptive/evidence/auto-v17.jsonl)
+and [unknown-length observations](../bench/vldb/unified/adaptive/evidence/online-v17.jsonl)
+at `bb341c35552a71e12b5b4adc5778eb137d3b355c` use the same binary,
+K = B = 256. The thin graph has shape 640 × 2 × 640. It also has
+[chronological](../bench/vldb/unified/adaptive/evidence/thin-0-v17.jsonl)
+and [fixed R = 16](../bench/vldb/unified/adaptive/evidence/thin-16-v17.jsonl)
+controls. All 144 scans agreed with independent raw sorting, each
+reading exactly one image worth of application bytes. The separate
+Python verifier reconstructed every stopping decision and checked
+all corners. No file other than the index received construction data.
+
+| Input | Known / online windows | Known / online OPS-sort rows | Known / online image bytes | Known / online max pending | Fixed R=16 max pending |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 7 / 20 | 0 / 32,768 | 357,144 / 372,124 | 9,617 / 11,449 | 57,173 |
+| Citations | 29 / 81 | 0 / 0 | 1,329,300 / 1,372,468 | 12,121 / 14,744 | 59,500 |
+| Wide IDs | 41 / 105 | 0 / 512 | 10,847,504 / 10,908,912 | 23,108 / 47,412 | 63,128 |
+| Cube | 15 / 49 | 884,736 / 884,736 | 3,724,828 / 5,700,652 | 53,327 / 96,993 | 57,251 |
+| Thin | 40 / 93 | 0 / 0 | 1,180,836 / 1,273,268 | 19,230 / 45,082 | 64,266 |
+
+The weighted lower bound on the thin graph is 8,829 records.
+Its chronological control reached 327,040 queued rows. The
+known-length plan performs well on these low-cardinality inputs.
+Its wide-ID OPS queue grew from the fixed layout's 7,792 to 20,204
+to reduce the worst queue across orders. Doubling retains an
+asymptotic guarantee but increases the number of simultaneous
+partially consumed windows. On the cube it incurred a severe space
+and queue penalty. Known-length build times for the five rows of
+the table were 12.6, 58.0, 128.4, 167.3 and 90.4 ms. Corresponding
+online times were 14.0, 113.5, 148.8, 186.2 and 88.7 ms. Shared
+machine timings from a single build each are diagnostic only.
+
+| Rows | Plan | Worst pending bytes, any T | Pending bytes if T ≤ 2 | Source rows, any T |
+|---:|---|---:|---:|---:|
+| 10,000,000 | known | 60,162,048 | 11,833,344 | 409,600 |
+| 10,000,000 | online | 73,543,680 | 21,964,800 | 262,144 |
+| 100,000,000 | known | 266,600,448 | 33,067,008 | 1,835,008 |
+| 100,000,000 | online | 319,887,360 | 67,584,000 | 1,048,576 |
+| 1,250,000,000 | known | 1,316,487,168 | 122,720,256 | 9,109,504 |
+| 1,250,000,000 | online | 1,681,735,680 | 236,912,640 | 8,388,608 |
+
+These are conservative dimensions at 24 bytes per queued triple
+and K = B = 256, excluding the heap and active decoder. The number
+of reads and directory bytes match revision 16 for equal N and K.
+The predicate cap is a planning sensitivity and never passed to
+the builder.
+
+```sh
+python3 -B "$d/disk_panel.py" "$new_auto" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --mode auto --batches 256 --cases ontology citations wide cube thin
+python3 -B "$d/disk_panel.py" "$new_online" --input "$registered_dumps" --binary /tmp/tl-panel --cap 256 --mode online --batches 256 --cases ontology citations wide cube thin
+python3 -B "$d/disk_panel.py" --plan 10000000 100000000 --cap 256 --mode auto --batches 256 --predicates 2
+```
+
+## Exact point and pair access in the packed page tree
+
+### How many false-positive strips are possible?
+
+The [reader](../bench/vldb/unified/adaptive/paged/read.rs)
+rejects a child when a fixed coordinate falls outside its stored
+interval. A full point must therefore lie in the three-dimensional
+box of each opened strip. The following bounds permit equal subject,
+predicate and object IDs across different rows. They concern a single
+request on a valid tree, with enough staging capacity to avoid
+reopening a strip.
+
+**A point touches at most 41 strips.** In the source SPO sequence, at
+most two windows spanning the requested subject can contain other
+subjects too. Among windows containing only that subject, at most
+two spanning the predicate contain other predicates. At most one
+remaining window covers the object because its SP pair is constant.
+
+In a window with multiple subjects, the POS split gives at most two
+mixed-P bands covering the requested P. Each has at most five
+candidate strips by OPS separation. Across the pure-P bands the
+strips remain separated in OS, giving at most three more. This
+gives 13. With S constant, the corresponding bounds are two bands
+of three plus one, giving seven. When S and P are both constant,
+the physical order is O throughout. Direct POS windows satisfy the
+same bounds by separation. Summing gives 2·13 + 2·7 + 1 = 41.
+
+**Directory depth.** Consider the disjoint consecutive intervals
+of strips at one internal level. For those crossing a source window
+boundary, enlarge each to complete windows. The first, third, fifth
+and subsequent odd intervals are disjoint after enlargement. A
+crossing interval in between must have passed a window boundary.
+The even intervals have the same property. SPO separation limits
+the total to ten point candidates. Within one window repeat this
+argument for groups crossing POS band boundaries. This adds up to
+ten for a mixed-S window and six for a pure-S window by separation
+in PO. Remaining groups contained in a band obey the previous
+13 and seven bounds. For an SP-constant window all the groups are
+ordered O, including those crossing a band. Thus at most
+10 + 2·(10+13) + 2·(6+7) + 1 = 83 nodes at any nonroot internal
+level can require reading. There is one unconditional root, plus
+the footer. With L strips the number of reads for a complete
+membership probe is O(1+log₆₄ L). The original measurement check
+at `0641a647` used the looser 5³ leaf bound and 185 per internal
+level. The more precise argument uses the ordering of pure bands.
+
+**Two fixed coordinates.** Let Z be the exact number of returned
+triples. At most ⌈Z/K⌉ strips can consist solely of matching
+triples, since only the last one can be short. For the remaining
+candidates use U, G, F and C from revision 17.
+
+| Fixed fields | Extra candidate strips | Argument |
+|---|---:|---|
+| SP | 4U | At most two mixed-S windows and two constant-S mixed-P windows. |
+| SO | 2U + 2G + C | Charge mixed-S windows in full. For fixed S use the mixed-O analysis of the OSP scan. |
+| PO | 10F | Per window at most two mixed-P bands. In each there are at most two mixed-O strips and two pure-O mixed-P strips. Across pure-P bands at most two strips mix O. |
+
+A direct POS window satisfies the PO case with at most four
+partially matching strips. These are worst-case upper bounds.
+An interval on the third field can discard more candidates. For
+a narrower interval the general pair bound uses Z for the entire
+pair. A singleton interval on the third field has the point bound.
+
+### Ten million triples
+
+The [generator](../bench/vldb/unified/adaptive/seeded.py) at
+`a7202e5c5ce75a1a4b0a77aea3da1c5c8172fe3b` produced one immutable
+240,000,000-byte file, strict SPO u64 triples in little-endian
+order. Seed `0x17a2b3c4d5e6f709` gave SHA-256
+`6b78433760f3a1c8aa79f958fe34fc5f1925a1bfa1629299a4f57c17e5c56a8d`.
+A separate system checksum agreed. Each of 500,000 subjects has
+20 outgoing edges. Objects occupy distinct residues modulo 20.
+Four slots point within the local subject cluster, four into a
+small hub population and twelve across the full subject domain.
+The most common predicates have 40%, 20% and 15% of edges. The
+first half uses eight predicates, the second 128. This synthetic
+input has fixed degree on the subject side.
+
+[The ledger](../bench/vldb/unified/adaptive/evidence/scale-v17-10m.jsonl)
+records the four builds and their queries at
+`0641a6477dc1d0ee08e9f574723b21f04a7450e3`, one worker. The
+[driver](../bench/vldb/unified/adaptive/scale_panel.py) verifies
+the raw SHA-256 before and after the run. It keeps one output image
+at a time and requires at least 15 GiB free while polling children.
+The peak sampled sum of named workspace file lengths was
+412,202,289 bytes, including the raw input, largest index, manifest
+and query trace. This excludes allocation granularity and temporary
+process logs. Each construction streamed into the final file with
+zero bytes of spill. The separate raw-sort oracle peaked at
+482,197,504 bytes RSS. Timing here is a single local macOS
+observation per layout and order, with no controlled cold cache or
+randomized interleaving.
+
+All use K = B = 256. The table counts complete files without an
+external RDF term dictionary. Navigation includes the common
+2,227,308-byte directory apart from its checks and footer, which are
+in framing. The replica field is zero. Physical strip order changes
+how many local predicate fragments pay for repeated axes and headers.
+
+| Physical order | Parts | Payload | Navigation | Framing | File bytes | B/triple | Build + write s | Build + verify peak MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chronological | 1,464,844 | 73,470,928 | 21,460,248 | 77,270,656 | 172,201,832 | 17.22 | 3.288 | 4.22 |
+| Fixed R = 32 | 113,668 | 39,730,616 | 7,842,872 | 7,009,504 | 54,582,992 | 5.46 | 2.456 | 18.23 |
+| Known length | 137,705 | 40,986,528 | 8,201,576 | 8,259,428 | 57,447,532 | 5.74 | 1.766 | 23.52 |
+| Online | 137,005 | 42,224,584 | 8,311,744 | 8,223,028 | 58,759,356 | 5.88 | 2.833 | 17.45 |
+
+The known-length builder used 46 source windows, 13 requiring OPS
+subdivision and a largest window of 1,600 strips. Online used 148
+windows across 17 epochs, 41 subdivisions and a largest window of
+1,024 strips. All four reopened images matched the complete source
+row by row in SPO. Every one of 24 scans checked strict increase and
+matched its order's count and rolling 64-bit digest from a separate
+raw sort. Each issued 39,686 reads and as many seeks, including
+39,063 strips, 622 internal nodes and one footer. Each returned
+exactly the file size. These are application reads, subject to the
+operating-system cache.
+
+| Physical order | SPO s | SOP s | PSO s | POS s | OSP s | OPS s | Max queued triples | Max scan RSS bytes |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chronological | 4.22 | 5.06 | 3.19 | 7.86 | 10.32 | 9.64 | 9,761,190 | 254,361,600 |
+| Fixed R = 32 | 2.80 | 3.14 | 2.61 | 1.87 | 2.20 | 2.38 | 233,283 | 10,108,928 |
+| Known length | 2.88 | 2.84 | 2.73 | 2.02 | 1.98 | 2.02 | 320,968 | 11,534,336 |
+| Online | 3.60 | 3.76 | 3.29 | 2.40 | 3.30 | 4.01 | 263,512 | 19,595,264 |
+
+The [probe](../bench/vldb/unified/adaptive/diagnostics/prefix.rs)
+takes four registered rows covering local, hub, common and rare
+targets. For each row in every order it requests a full point,
+a guaranteed miss with a different object of the same residue,
+a complete two-value prefix, a singleton interval on the free
+coordinate and a seek under the first field. All 480 probes matched
+the independent raw-sort oracle. Counts and rolling digests are
+checked, with a separate strict-order assertion. The driver
+recomputes the tree from raw strip coordinates and predicts the
+number of matching nodes and strip bytes. Equality is required for
+complete probes. A seek may stop earlier. The sample is deliberately
+small, and several logical orders share the same lookup.
+
+| Physical order | Hit bytes | Miss bytes | Pair bytes | Unit range bytes | Seek bytes | Largest pair in strips |
+|---|---:|---:|---:|---:|---:|---:|
+| Chronological | 303,144 | 303,144 | 1,278,245,928 | 303,144 | 36,516,800 | 39,063 |
+| Fixed R = 32 | 333,216 | 327,936 | 5,197,192 | 333,216 | 736,424 | 208 |
+| Known length | 347,760 | 347,808 | 5,076,032 | 347,760 | 856,200 | 322 |
+| Online | 377,184 | 377,136 | 10,245,888 | 377,184 | 1,666,320 | 344 |
+
+Each column of byte totals covers 24 calls. Pair probes returned
+2,724 triples per layout. Exact hits needed at most two chronological
+strips and three in the packed layouts. Thus the large savings on
+pairs accompany *more* exact-point traffic. The chronological pair
+median was 55.7 µs yet its maximum reached 1.65 s. Known-length
+pair calls had a 572.2 µs median and 1.27 ms maximum. The expensive
+chronological calls dominate total bytes even though most calls were
+cheap. These controls isolate ordering within the experimental
+architecture. Conclusions about production systems require their
+separate common-input runs.
+
+```sh
+mkdir "$new_source"
+python3 -B "$d/seeded.py" "$new_source/rows.bin" --rows 10000000 --seed 0x17a2b3c4d5e6f709 --reserve-gib 15 > "$new_source/manifest.json"
+nice -n 15 python3 -B "$d/scale_panel.py" "$new_scale" --input "$new_source" --binary /tmp/tl-panel --cap 256 --factor 32 --reserve-gib 15 --scratch-mib 700
+python3 -B "$d/scale_panel.py" --replay "$d/evidence/scale-v17-10m.jsonl"
+```
+
+The generator also accepts `-` for a binary stdout stream, in which
+case its JSON receipt goes to stderr. A 100-million-row source would
+take 2,400,000,000 bytes before indexing. It has not been generated
+here. The listed 700 MiB envelope and raw-sort verification harness
+were sized for ten million.

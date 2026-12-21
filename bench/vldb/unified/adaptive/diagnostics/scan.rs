@@ -1,0 +1,144 @@
+//! The counting wrapper sees actual Read and Seek calls. Directory
+//! accounting and predicted bounds are computed by the reader itself.
+#[path = "prefix.rs"]
+pub(crate) mod prefix;
+use crate::{
+    contract::{Triple, Work, ORDERS},
+    paged::{Archive, Query, Schedule, Traffic},
+    Digest,
+};
+use std::{
+    fs::File,
+    io::{self, Read, Seek, SeekFrom},
+    time::Instant,
+};
+
+struct Meter {
+    file: File,
+    bytes: u64,
+    reads: u64,
+    seeks: u64,
+}
+
+impl Read for Meter {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        self.reads += 1;
+        let n = self.file.read(out)?;
+        self.bytes += n as u64;
+        Ok(n)
+    }
+}
+impl Seek for Meter {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.seeks += 1;
+        self.file.seek(pos)
+    }
+}
+
+fn storage_bytes() -> Option<u64> {
+    let stats = std::fs::read_to_string("/proc/self/io").ok()?;
+    stats
+        .lines()
+        .find_map(|line| line.strip_prefix("read_bytes: ")?.parse().ok())
+}
+
+fn finish(mut digest: Digest) -> u64 {
+    digest.word(0);
+    digest.word(digest.count);
+    digest.hash
+}
+
+/// Separate, untimed correctness process. The caller supplies a
+/// maximum source size and launches it only for bounded fixtures.
+pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
+    for (i, order) in ORDERS.into_iter().enumerate() {
+        rows.sort_unstable_by_key(|row| order.map(|k| row[k]));
+        let mut digest = Digest::default();
+        for &row in &rows {
+            digest.row(row);
+        }
+        let count = digest.count;
+        let hash = finish(digest);
+        println!(r#"{{"order":{i},"rows":{count},"hash":{hash}}}"#);
+        if let Some(path) = trace {
+            prefix::answers(path, i, &rows).unwrap();
+        }
+    }
+}
+
+pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
+    let order = ORDERS[rank];
+    let file = File::open(path)?;
+    let length = file.metadata()?.len();
+    let mut meter = Meter {
+        file,
+        reads: 0,
+        seeks: 0,
+        bytes: 0,
+    };
+    let mut traffic = Traffic::default();
+    let mut digest = Digest::default();
+    let mut previous = None;
+    let query = Query::new(order, &[], 0, None)?;
+    let before = storage_bytes();
+    let start = Instant::now();
+    let mut archive = Archive::open(&mut meter, &mut traffic)?;
+    archive.buffered(query, batch, &mut traffic, &mut |row| {
+        let key = order.map(|i| row[i]);
+        assert!(
+            previous.is_none_or(|last| last < key),
+            "incorrect global order"
+        );
+        previous = Some(key);
+        digest.row(row)
+    })?;
+    let ns = start.elapsed().as_nanos();
+    let storage = before
+        .and_then(|n| storage_bytes()?.checked_sub(n))
+        .map_or_else(|| "null".into(), |n| n.to_string());
+    let count = digest.count;
+    let hash = finish(digest);
+    let Traffic {
+        directory,
+        images,
+        leaves,
+        parts,
+        local,
+        schedule,
+    } = traffic;
+    let Work {
+        read_bytes,
+        decoded,
+        buffered,
+        sorted,
+    } = local;
+    let Schedule {
+        directory_calls,
+        reopened,
+        repeated_bytes,
+        upper_bytes,
+        ranges,
+        staged,
+        direct,
+        pushes,
+        peak_heads,
+        peak_rows,
+        peak_queue_bytes,
+    } = schedule;
+    let upper = u128::from(directory) + upper_bytes;
+    let Meter {
+        bytes,
+        reads,
+        seeks,
+        ..
+    } = meter;
+    assert_eq!(bytes, images + directory);
+    assert_eq!(length + repeated_bytes, bytes);
+    assert_eq!(seeks, leaves + directory_calls);
+    assert!(reads >= seeks && u128::from(bytes) <= upper);
+    assert_eq!(count, staged + direct);
+    println!(
+        r#"{{"order":{rank},"batch":{batch},"rows":{count},"hash":{hash},"ns":{ns},"file_bytes":{length},"file_reads":{reads},"file_seeks":{seeks},"file_read_bytes":{bytes},"storage_bytes":{storage},"upper_bytes":{upper},"directory_calls":{directory_calls},"directory_bytes":{directory},"window_reads":{leaves},"window_bytes":{images},"parts_opened":{parts},"reopened":{reopened},"repeat_bytes":{repeated_bytes},"ranges":{ranges},"staged":{staged},"direct":{direct},"pushes":{pushes},"peak_heads":{peak_heads},"peak_pending_rows":{peak_rows},"peak_queue_bytes":{peak_queue_bytes},"local_read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
+    );
+    Ok(())
+}

@@ -1,0 +1,51 @@
+{
+  "exhaustive": {
+    "assignments": 62856,
+    "equal": 10896,
+    "fewer": 12841,
+    "more": 39119,
+    "tight": 4012,
+    "violations_without_final_rule": 860
+  },
+  "scope": {
+    "assigned": 115,
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "mirrors": "7aabe7428120f8e347146f924b25323312f05d233b864884296e62174ee90ec6",
+    "prior_jena": {
+      "earlier_screen": {
+        "equal_lengths": 4,
+        "oversized_bytes": 5,
+        "oversized_rows": 9,
+        "rows": 114376,
+        "unsupported_bnode": 2
+      },
+      "intersection": {
+        "equal_lengths": 22,
+        "oversized_bytes": 10,
+        "oversized_rows": 80,
+        "rows": 13844,
+        "unsupported_bnode": 3
+      },
+      "overlap": {
+        "equal_lengths": 1,
+        "oversized_rows": 7,
+        "rows": 0
+      }
+    },
+    "reports": {
+      "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+      "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+      "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+    },
+    "totals": {
+      "anchored-unary": 74,
+      "components": 115,
+      "eligible": 459,
+      "in_prior_screen": 8,
+      "known_lengths": 77,
+      "optional-product": 32,
+      "other-optional-star": 9,
+      "prior_select_resource_limit": 38
+    }
+  }
+}

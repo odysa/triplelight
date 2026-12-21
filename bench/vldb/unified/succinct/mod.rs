@@ -66,11 +66,30 @@ impl Relation {
             }
             objects.shrink_to_fit();
         }
+        Self::assemble::<C>(input, &removed, terminals, preordered, objects)
+    }
+
+    /// Revisit an immutable SPO input with one exclusion bit per original
+    /// row. No independent stream of surviving triples needs to be sorted.
+    #[cfg(feature = "fiber")]
+    fn selected(input: &[Triple], removed: &[u64]) -> Self {
+        assert_eq!(removed.len(), input.len().div_ceil(64));
+        assert!(u32::try_from(input.len()).is_ok());
+        Self::assemble::<u32>(input, removed, None, false, Vec::new())
+    }
+
+    fn assemble<C: Code>(
+        input: &[Triple],
+        removed: &[u64],
+        terminals: Option<Terminals>,
+        preordered: bool,
+        mut objects: Vec<u64>,
+    ) -> Self {
         let mut subjects = Vec::new();
         let mut starts = Vec::new();
         let mut labels = Vec::new();
         let mut n = 0;
-        for [s, p, o] in distinct(input, &removed) {
+        for [s, p, o] in distinct(input, removed) {
             if subjects.last() != Some(&s) {
                 subjects.push(s);
                 starts.push(labels.len());
@@ -96,7 +115,7 @@ impl Relation {
         let subjects = Bits::starts(m, starts.into_iter());
         let by_id = |col: usize, id: u64| domain[col].lower(id, &mut Work::default());
         let mut freq = vec![0; domain[1].len()];
-        for [_, p, _] in distinct(input, &removed) {
+        for [_, p, _] in distinct(input, removed) {
             freq[by_id(1, p)] += 1usize;
         }
         let mut offset = 0;
@@ -116,7 +135,7 @@ impl Relation {
         let mut positions = Vec::with_capacity(m);
         let mut stream = vec![C::default(); n];
         let mut previous = None;
-        for [s, p, o] in distinct(input, &removed) {
+        for [s, p, o] in distinct(input, removed) {
             let cursor = &mut freq[by_id(1, p)];
             if previous != Some((s, p)) {
                 positions.push(*cursor);

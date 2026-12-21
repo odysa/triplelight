@@ -1,0 +1,102 @@
+//! Single-call physical diagnostic. A process owns one input image, one
+//! preparation, one complete product and every charge, including refusal.
+use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
+use crate::succinct::hybrid::reach::{Navigator, Preparation, Projection, Schedule, Stats};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::{fs, io, time::Instant};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    predicate: u64,
+    star: bool,
+    left: Vec<(u64, u64)>,
+    right: Vec<(u64, u64)>,
+    projection: String,
+    policy: String,
+    mask_words: usize,
+    #[serde(default)]
+    positions: bool,
+    #[serde(default)]
+    retire: bool,
+    #[serde(default)]
+    defer: bool,
+    owner_keys: usize,
+    records: usize,
+}
+
+fn work(w: Work) -> Value {
+    json!({"read_bytes":w.read_bytes,"decoded":w.decoded,"sorted":w.sorted,"buffered":w.buffered})
+}
+
+pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
+    let request: Request = serde_json::from_slice(&fs::read(&args[3])?)?;
+    let mode = match request.projection.as_str() {
+        "Raw" => Projection::Raw,
+        "Group" => Projection::Group,
+        "Coalesced" => Projection::Coalesced,
+        "Cells" => Projection::Cells,
+        "Stream" => Projection::Stream,
+        "Marks" => Projection::Marks,
+        _ => return Err(invalid("unknown projection")),
+    };
+    let policy = match request.policy.as_str() {
+        "Forward" => Schedule::Forward,
+        "Reverse" => Schedule::Reverse,
+        "Paired" => Schedule::Paired,
+        "Meeting" => Schedule::Meeting,
+        "Early" => Schedule::Early,
+        _ => return Err(invalid("unknown schedule")),
+    };
+    let now = Instant::now();
+    let db = Fibers::<J>::open(&fs::read(&args[2])?)?;
+    let open = now.elapsed().as_nanos();
+    let mut prep = Preparation::default();
+    let now = Instant::now();
+    let nav = Navigator::prepare(&db, mode, request.mask_words, request.owner_keys, &mut prep);
+    let prepare = now.elapsed().as_nanos();
+    let mut out = json!({
+        "retire":request.retire, "defer":request.defer, "positions":request.positions, "schema":"fiber-reach-v2", "arm":Fibers::<J>::NAME, "size":stats(&db),
+        "projection":request.projection,"policy":request.policy,"open_ns":open,
+        "prepare":{"ns":prepare,"work":work(prep.work),"mask_bytes":prep.mask_bytes,
+            "retained":prep.retained_aliases,"positions":prep.positions,
+            "peak_owner_keys":prep.peak_owner_keys},
+    });
+    match nav {
+        Err(e) => out["failure"] = json!(format!("prepare-{e:?}")),
+        Ok(nav) => {
+            let nav = if request.positions {
+                nav.positions()
+            } else {
+                nav
+            };
+            let nav = if request.retire { nav.retire() } else { nav };
+            let nav = if request.defer { nav.defer() } else { nav };
+            let mut counters = Stats::default();
+            let now = Instant::now();
+            let result = nav.count(
+                [&request.left, &request.right],
+                request.predicate,
+                request.star,
+                policy,
+                request.records,
+                &mut counters,
+            );
+            out["ns"] = json!(now.elapsed().as_nanos());
+            out["search"] = json!({
+                "work":work(counters.work),"events":counters.events,"ends":counters.ends,
+                "alias_reads":counters.alias_reads,"suppressed":counters.suppressed,
+                "positions":counters.positions,"seeks":counters.seeks,"rounds":counters.steps,"reuse":counters.reused,
+                "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
+                "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
+            });
+            match result {
+                Ok(x) => out["mass"] = json!(x.to_string()),
+                Err(e) => out["failure"] = json!(format!("query-{e:?}")),
+            }
+        }
+    }
+    println!("{out}");
+    Ok(())
+}

@@ -1491,3 +1491,178 @@ do
         --policy "$policy" | cmp - "$out/contact-$policy.json"
 done
 ```
+
+### A switch across an unfinished product
+
+At a completed row an implementation can replace linked retirement
+with a ranked index. The
+[reference guard](../bench/vldb/crj/rectangle_proof/rent.py)
+uses $m$ rows, $n$ columns, $E$ cumulative events and $V$ explicit
+calls. After initial probes, Forecast selects Switch if the number
+of unresolved first-contact exceptions exceeds $m+n+E$. Rent starts
+with the links. At the first completed nonempty row with
+$V>m+n+E$, it requests Switch only if the number of remaining rows
+times the current live width also exceeds $m+n+E$. A refusal keeps
+the links. All decisions use information already revealed.
+
+```mermaid
+flowchart LR
+  subgraph before["Before · choose once"]
+    A[First contacts] --> B[Linked retirement]
+    A --> C[Ranked index]
+  end
+  subgraph after["After · retain cursors and obligations"]
+    D[First contacts] --> E[Linked rows]
+    E --> F{Calls and remaining area exceed threshold}
+    F -->|No or refused| G[Linked continuation]
+    F -->|Funded| H[Freeze active columns in current order]
+    H --> I[Prime from held reverse arrivals]
+    I --> J[Ranked suffix]
+  end
+```
+
+A linked prefix crossing the threshold contains at most
+$m+2n+E$ calls because a single row adds at most $n$. When the
+remaining area test fails, linked execution therefore uses at most
+$2m+3n+2E_{\rm final}$ calls. This second conclusion excludes a
+denied allocation. It also gives no bound on a funded ranked
+suffix. The promotion order can change after the transition.
+
+The transferred state includes final contributions for settled
+rows, future credits from removed columns, all retained tapes,
+unredeemed first-contact commitments and the original group order.
+A later row replacement must project its positive arrivals against
+**all** demanded columns and replace any earlier credit once.
+Ordering the survivors by their own first appearance can reorder
+the groups if an earlier representative disappeared. Instead
+filter the frozen order. A ranked skip then omits a cell already
+decided in the linked scan. Induction in that order gives the
+same sequence of advances for either choice, provided allocations
+for mandatory progress succeed. An exhausted reverse tape left
+live after the initial probes may be closed before the first
+ranked cell. Its positive arrivals still credit every applicable
+open future row. A reversal of the sweep preserves the original
+role labels even when the longer shore becomes the row axis again.
+
+#### Independent checks
+
+At `038d5c59df40317ec46ff2033f2771e80a9a4e75`, the
+[unit audit](../bench/vldb/crj/rectangle_proof/rent_units.py)
+reconstructs the two weighted factors and the sorted tapes,
+compares explicit signs with graph closure and checks a packing
+of distinct purchase obligations. The
+[164 records](../bench/results/crj-rectangle-proof/rent-units.json)
+include 40 full trials per arm and four reduced-budget cases.
+Full trials span five shapes, both sweeps and sizes 8, 16,
+127 and 256. All four independent full replays have identical
+event order per instance. Native unit diagnostics expose totals,
+so comparisons to native events use aggregates. The small weighted
+query traces below additionally check the exact native order.
+
+| Control | Events | Explicit calls | Starts ranked | Upgrades | Linked throughout |
+|---|---:|---:|---:|---:|---:|
+| Retire | 37,428 | 532,546 | 0 | 0 | 40 |
+| Switch | 37,428 | 12,586 | 40 | 0 | 0 |
+| Forecast | 37,428 | 12,586 | 40 | 0 | 0 |
+| Rent | 37,428 | 35,377 | 0 | 16 | 24 |
+
+Each graph starts with private two-edge arms
+$s_i\to x_i\to H\to y_j\to t_j$. The following prices use
+unrestricted meetings on those ordered tapes, charging each
+neighbor and each list end. All prices are checked by a full
+cut at 8 and 16 in both orientations.
+
+* **Bridge** costs $6n$. More generally let $g\ge2$ sources
+  reach $H$, with $n\ge3$ targets. Their positive rectangle
+  costs $3(g+n)$ by buying each prefix through $H$.
+  A forward prefix below three needs every reverse tape to
+  reach its private $x_i$ or $s_i$ beyond the third event.
+  The distinct surplus covers the deficit. A reverse prefix
+  below three symmetrically needs an extra $y_j$ from every
+  forward tape. If it is empty, each forward tape needs $t_j$
+  as well, so even $g=2$ pays its three units. Deficits on both
+  shores cannot coexist in this rectangle.
+* **Shift** retains only $g=\lfloor n/4\rfloor$ edges from
+  the private $x_i$ into $H$. Each disconnected forward tape
+  costs three to exhaust. Omitting any such exhaust forces
+  all reverse tapes to exhaust at $4g+5$ apiece. Hence the
+  price stays $6n$. With no source connected, **Negative**
+  costs $3n$ by the same argument.
+* **Credit** splits the last source and first target into
+  their own two-edge path. Pay $6(n-1)$ on the remaining
+  square plus two isolated exhaustions at five each.
+  Omitting either forces all $n-1$ opposite ordinary
+  exhaustions, more than the entire $6n+4$. At 127, row
+  order, one future credit survives the change of index and
+  is then replaced exactly once.
+* **Anchor** adds a source entering $y_0$ with weight three
+  and $\lfloor n/2\rfloor$ dummy predecessors into $y_0$.
+  Hub ID order keeps $H$ first among those predecessors.
+  The original square still costs $6n$. Exhaust the new
+  source for five or exhaust at least $n-1$ ordinary reverse
+  tapes. At 127 one reservation survives the switch after
+  nine rows and is redeemed later. Retire takes 16,130 calls,
+  Switch 439 and Rent 1,323, all with 1,276 events.
+
+#### Pressure and negative evidence
+
+The 127-square row bridge starts with 1,143 linked calls and
+794 events at the request boundary. Charges below are native
+internal bytes. Allocation outcomes and the stopping or release
+points are observed inputs to the reference, which checks their
+consequences. No resident-memory or throughput inference follows.
+
+| Cap | Recorded peak | Calls | Events | Result |
+|---:|---:|---:|---:|---|
+| 112,107 | 110,060 | 8,509 | 1,027 | Upgrade denied, interrupted on next pair |
+| 112,108 | 112,108 | 16,129 | 1,266 | Upgrade denied, completed linked |
+| 114,156 | 112,108 | 16,129 | 1,266 | Upgrade denied, completed linked |
+| 120,300 | 119,696 | 8,879 | 1,266 | Upgrade, partial directory, release |
+
+The first case returns no scalar. The verifier checks the
+reported stopping point against a half-finished paired round
+in the unlimited event stream. In the last case directory
+growth stops at reverse exposure 251. The initial reference
+predicted 14,853 calls and 11 dense locks, disagreeing with
+8,879 and 58. The mistake was to build each dense mask from
+only the already indexed positions. At its creation the mask
+can inspect *all retained tapes*, including columns not yet
+primed. The directory's count for the universal test remains
+partial. With this distinction the replay agrees, including
+release after 1,026 events and 1,259 calls.
+
+For the separate weighted query checks, both
+[Forecast](../bench/results/crj-rectangle-proof/contact-forecast.json)
+and [Rent](../bench/results/crj-rectangle-proof/contact-rent.json)
+complete 28 ordered traces, 316 events and 72 calls. Four traces
+per policy finish during opening. All 24 others stay linked.
+These tiny tests therefore validate the inexpensive path and
+the weighted answers, without exercising an upgrade.
+
+Use the [weighted setup](crj-rectangle-proof.md) at the revision
+above. Debug unit and query workers respectively had SHA-256
+`57a20ce9782b64de4e829840aefd046feaf62bc39651f13143b7e42b7458db2e`
+and `4e43792e43e145c16c4b398a602a20ca40bae0d9467f61d37d7a167439b60914`.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+"$unit" path::crj::rectangle::tests::contact::rent:: \
+    --test-threads 1 --nocapture > "$private/rent.log"
+python3 -B -m "$proof.rent_units" "$private/rent.log" \
+    | cmp - "$out/rent-units.json"
+for policy in forecast rent
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+```
+
+[Owner history](crj-owner-history.md) analyzes the possible
+quadratic increase in suffix visits after this switch. It gives
+an exact reconstruction for two eligibility rules and a sharp
+online comparison with explicit event, visit, history and index
+charges.

@@ -1970,3 +1970,228 @@ done
 python3 -B -m "$proof.activation_units" "$private/activation.log" \
     | cmp - "$out/activation-units.json"
 ```
+
+## Suspending opening arrivals and releasing completed rows
+
+A weighted product with $m\ge n$ oriented keys consumes whole
+rows in order. After opening, every row search is either unopened,
+exhausted after one empty posting, or positioned immediately after
+its first arrival. No extra row probe advances that row twice.
+The opening can therefore be suspended in one term per row, using
+a distinguished zero outside the ID domain for the first two cases.
+
+```mermaid
+flowchart LR
+  subgraph prior["Before"]
+    F[All opening searches] --> L[All earlier row tapes retained]
+  end
+  subgraph now["Row window"]
+    P[Opening searches] --> S[Save one arrival per row]
+    S --> M[Resume next row]
+    M --> C[Complete and release row]
+    C --> M
+    R[Column tapes and reservations] --> M
+    T[Pending credits] --> M
+  end
+```
+
+**Suspension invariant.** An unopened row is fully counted by
+its reverse proofs. An exhausted empty row has no positive-length
+path. Neither needs a new credit when a column retires. For each
+other row, restore the cursor at its root with that arrival as
+its last key, work one, and a singleton discovery queue. A
+self-loop enters the arrival set but still does not trigger a
+second expansion. This is exactly the retained state after paying
+for the first arrival. No delivery, reservation or frame record
+is repeated. Earlier rows cannot be revisited under the order
+assumption. Inducting over rows preserves the scalar, explicit
+visits, proof tags and tape order whenever both controls complete.
+The fixed commitments on column tapes and their prepaid events
+stay live.
+
+The extra suspended array costs $8m$ bytes, including its overlap
+with the opening. A decline at that allocation keeps the original
+searches. A successful freeze bounds simultaneous row discoveries
+by the larger of the opening size and the largest individual row,
+plus the suspended terms. Column searches, histories and small
+retained table capacities remain chargeable. This argument does
+not authorize row release for a schedule that later returns to
+an earlier row or uses its tape as a shared resource.
+
+### A sharp width threshold on private chains
+
+Each of $n\ge2$ distinct sources reaches a common hub through $d$
+private internal vertices, and the hub reaches each of $n$ distinct
+targets through $d$ other private vertices. Here $d\ge1$. Use
+the same increasing subscript order on both shores and on the
+hub's forward and reverse lists. These DAGs have a unique directed
+path for every pair. Let $h=2d+1$ be the number of BFS events
+from either endpoint to the hub. The matched opening pays one
+advance on each role. Linked retirement visits every cell, since
+all first labels are private and there are no negative rows. Our
+comparison counts events, including every list end.
+
+**Theorem.** The unrestricted meeting optimum for retained ordered
+tapes is $(4d+2)n$. The paired schedule has
+
+$$
+  W\le 2n+8dn-4d-2\min(d-1,2),
+$$
+
+with equality exactly when $n\ge2d-7$. Both controls in each
+axis layout have this same event count. As $d$ and $n$ grow in
+the equality regime, $W/\mathrm{OPT}$ tends to two. Weighting
+a decided cell changes neither price.
+
+**Proof.** Buying all hub prefixes costs $2nh$. To reach a
+vertex at distance $a>0$ costs at least $2a-1$ events, since
+at least $a$ edge discoveries and $a-1$ intervening list ends
+are required. For a meeting on a path of length $2d+2$ these
+bounds sum to at least $4d+2$. A direct hit costs at least
+$4d+3$. A matching of $n$ pairs has disjoint roles and proves
+the lower bound.
+
+Index rows and columns starting at zero. Each cell's final
+depths depend only on the incoming depths from the previous
+cell of its row and column. The graph and orders are symmetric
+under reversal and exchange of shores. In particular the
+matched opening leaves each depth one and the residual recurrence
+commutes with transposition. The simultaneous pair of advances
+is completed before checking proof. Every diagonal cell therefore
+starts at two equal depths. Induct on those cells. Once a diagonal
+finishes at $(h,h)$, a later off-diagonal cell in its row or
+column has one depth at least $h$ and cannot advance its other
+depth beyond $h$. Thus both incoming diagonal depths are at most
+$h$. Below $h$ the two private chains are disjoint, so the
+diagonal finishes at exactly $(h,h)$. The induction starts at
+$(1,1)$.
+
+Every off-diagonal paid round consumes exactly one of the
+$2n(h-1)$ still-needed advances up to $h$. Each diagonal paid
+round consumes two. All of them are eventually consumed. Writing
+$\Delta$ for the number of residual diagonal rounds gives
+
+$$
+  W=2n+8dn-2\Delta .
+$$
+
+The first diagonal contributes $2d$. The next row starts at
+depth one against column zero at $h$. Beyond the hub, the first
+private predecessor of row one is reached by the column after
+three more events. The next along that row is reached after
+$n+5$, counting the end of the initial private list and the end
+of the hub list. A meeting with the first predecessor requires
+row depth $h-2$. Thus the second diagonal contributes zero for
+$d=1$, one for $d=2$, and at least two for $d\ge3$. In the last
+case exactly two are needed if $n+5\ge2d-2$. If $n+5\le2d-3$,
+the second predecessor and row depth $h-4$ are both available
+by round $2d-3$ of this off-diagonal cell, so the second diagonal
+needs at least three. This already proves strict inequality in
+that range.
+
+Suppose now $n\ge2d-7$. Consider row $i\ge2$. Column $i-2$
+has seen at most $2d$ further advances after its own diagonal,
+from just one intervening cell. Its third private predecessor
+on row $i$ would require at least $3n+3+2i\ge3n+7$ advances
+after reaching the hub. This includes the full first level of
+$n$ arrivals and the second level with an intervening list end
+per vertex. An earlier settlement at row depth below $h-4$
+would require at least that third predecessor, even if the proof
+were direct. Yet the column could then have advanced at most
+$2d+(2d-5)=4d-5$ past the hub. For $d\ge5$ this is less than
+$3n+7$ by the width assumption. For $d\le4$ the same inequality
+follows from $n\ge2$. Hence row $i$ reaches at least $h-4$
+before column $i-1$. That column starts exactly at $h$ and
+needs at least $i+2\ge4$ more advances for the first private
+predecessor of row $i$. The row reaches $h$ by then. All later
+diagonals cost zero, establishing the threshold. ∎
+
+### Independent four-way memory and order audit
+
+The [native panel](../bench/results/crj-rectangle-proof/window-units.json)
+uses revision `80e7c6b9489fecc583bb8f69dae1396905e3cc5f`. Retire
+keeps the axis hash tables and previous rows. Sorted changes
+the axes alone. Window suspends and recycles rows alone. Compact
+applies both. Source $i$ has weight $1+(i\bmod3)$ and target
+$j$ has weight $1+(j\bmod5)$. Both orientations agreed in
+all 24 unrestricted tests. The two larger cases have 43,264
+distinct pairs and count 257,715.
+
+| $n$ | $d$ | OPT | Events | Retire bytes | Sorted | Window | Compact |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 12 | 2 | 120 | 206 | 17,316 | 13,476 | 15,492 | 11,652 |
+| 208 | 9 | 7,904 | 15,352 | 536,452 | 469,892 | 362,724 | 296,164 |
+| 208 | 21 | 17,888 | 35,272 | 929,668 | 863,108 | 594,660 | 528,100 |
+
+The [space model](../bench/vldb/crj/rectangle_proof/window_space.py)
+predicts every peak from the event sequence on this 64-bit layout.
+The axis reservation is $2560+256(m+n)$ with hashes, or
+$2560+32(m+n)+128\min(m,n)$ for checked sorted keys. On these
+square products every first-label group is distinct. Reserving
+$516+48n$ for the linked roster precedes releasing $24n$ bytes
+of histogram payload. Each cursor record costs 48 bytes and
+each arrival record 16. Each table doubles its record capacity
+from four and its four-byte slot count from eight, doubling slots
+before the load exceeds three quarters. Count simultaneous old
+and new buffers at each growth. Recycling frees directories above
+256 slots and keeps smaller capacities. In particular freezing
+at 208 rows returns 20,480 bytes after reserving 1,664 for the
+suspended keys. These are internal charges, excluding process
+memory, allocator overhead and storage.
+
+Use the predicted Compact peak as a second cap for each larger
+case. The [replay](../bench/vldb/crj/rectangle_proof/window_units.py)
+uses lazy BFS streams and one running digest over opening events
+and the interleaved demands, advances and verdicts. Each predicted
+growth denial occurs after the last event was metered but before
+its new arrival could be stored. No observed cutoff is supplied
+to the simulator. The SHA-256 traces and counters agree at all
+four completions and twelve refusals under pressure. The failed
+attempts preserve just their prefixes, without an answer.
+
+| Depth | Plan | Cap | Last successful peak | Predicted denied total | Event | Finished cells |
+|---:|---|---:|---:|---:|---:|---:|
+| 9 | Retire | 296,164 | 249,732 | 307,076 | 6,908 | 439 |
+| 9 | Sorted | 296,164 | 289,668 | 404,356 | 14,208 | 36,608 |
+| 9 | Window | 296,164 | 248,548 | 362,724 | 14,321 | 37,232 |
+| 21 | Retire | 528,100 | 470,916 | 536,452 | 15,863 | 416 |
+| 21 | Sorted | 528,100 | 502,660 | 732,036 | 30,408 | 31,200 |
+| 21 | Window | 528,100 | 365,284 | 594,660 | 30,661 | 31,824 |
+
+A separate sweep checks the theorem at all $1\le d\le20$ and
+$2\le n\le2d+3$, including 204 equal and 256 strict cases.
+Small native weighted inputs exercise more than positive chains.
+[Sorted](../bench/results/crj-rectangle-proof/contact-sorted.json),
+[Window](../bench/results/crj-rectangle-proof/contact-window.json)
+and [Compact](../bench/results/crj-rectangle-proof/contact-compact.json)
+each match the reconstructed RDF bag counts, event and verdict
+orders, and individual two-competitive bounds from the exact cut.
+Each panel comprises 28 tests, 72 explicit calls and 316 events
+against a sum of optima of 204. The windowed plans each restored
+50 openings. The four full opening certificates required no
+suspension. These checks imply no latency comparison.
+
+Use the weighted setup above with the matching revision. The unit
+and query worker SHA-256 values were
+`af9caaa8d19962d10832a80d62f4cc6e92ed7d0403dbef64bc30de02aef57bf9`
+and `2a5f4c5d816df9a474140b6d6b14097efa76732b7513e199834484f496f5bde3`.
+The order flag requires an active frame policy. An initial run
+with that flag alone produced no digest.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+TL_CRJ_FRAME=control TL_CRJ_FRAME_ORDER=1 \
+    "$unit" path::crj::rectangle::tests::contact::window:: \
+    --test-threads 1 --nocapture > "$private/window.log"
+python3 -B -m "$proof.window_units" "$private/window.log" \
+    | cmp - "$out/window-units.json"
+for policy in sorted window compact
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+```

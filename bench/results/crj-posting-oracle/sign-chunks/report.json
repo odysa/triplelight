@@ -1,0 +1,3033 @@
+{
+  "attempts": 1768,
+  "audit_attempts": 104,
+  "best_per_shape": 102165,
+  "diagnostic_changes": {
+    "anchored_to_priced": {
+      "replay_and_retention_ns": {
+        "higher": {
+          "all": 2250.5,
+          "alternating": 271.0,
+          "clustered": 2042.0,
+          "head-tie": 5916.5,
+          "head-trade": 4728.5,
+          "late": 104.0,
+          "none": 3647.0,
+          "tie": 4083.5,
+          "tight": 271.0,
+          "yes-first": 167.0
+        },
+        "lower": 3,
+        "tied": 0
+      },
+      "replay_ns": {
+        "higher": {
+          "all": 2312.5,
+          "alternating": 1667.0,
+          "certificate-bound": 1417.0,
+          "clustered": 1437.5,
+          "head-tie": 5604.5,
+          "head-trade": 4333.5,
+          "late": 312.5,
+          "none": 437.0,
+          "tie": 1082.5,
+          "tight": 104.5,
+          "yes-first": 166.5
+        },
+        "lower": 2,
+        "tied": 0
+      },
+      "retention_ns": {
+        "higher": {
+          "head-tie": 229.0,
+          "head-trade": 1833.0,
+          "no-first": 167.0,
+          "none": 2416.5,
+          "tie": 2979.5,
+          "tight": 42.5,
+          "yes-first": 1145.5
+        },
+        "lower": 6,
+        "tied": 0
+      }
+    },
+    "bitmap_to_stride": {
+      "replay_and_retention_ns": {
+        "higher": {
+          "all": 521.0,
+          "certificate-bound": 2041.5,
+          "clustered": 1229.5,
+          "full-bound": 2416.0,
+          "head-trade": 854.5,
+          "no-first": 459.0,
+          "none": 2833.5,
+          "tie": 501.5,
+          "tight": 21.5,
+          "yes-first": 938.0
+        },
+        "lower": 3,
+        "tied": 0
+      },
+      "replay_ns": {
+        "higher": {
+          "alternating": 291.5,
+          "certificate-bound": 937.5,
+          "clustered": 563.0,
+          "full-bound": 124.5,
+          "head-trade": 750.0,
+          "none": 4083.5,
+          "tie": 167.0,
+          "yes-first": 333.5
+        },
+        "lower": 5,
+        "tied": 0
+      },
+      "retention_ns": {
+        "higher": {
+          "all": 333.0,
+          "certificate-bound": 2083.5,
+          "clustered": 562.5,
+          "full-bound": 2395.5,
+          "head-trade": 250.5,
+          "no-first": 396.0,
+          "none": 83.5,
+          "tie": 167.5,
+          "tight": 291.5,
+          "yes-first": 813.0
+        },
+        "lower": 3,
+        "tied": 0
+      }
+    },
+    "certified_to_retain": {
+      "replay_and_retention_ns": {
+        "higher": {
+          "alternating": 791.0,
+          "certificate-bound": 4625.0,
+          "clustered": 3667.0,
+          "full-bound": 6646.5,
+          "head-tie": 4645.0,
+          "head-trade": 2603.5,
+          "late": 2957.5,
+          "no-first": 7042.0,
+          "none": 8396.5,
+          "tie": 4249.0,
+          "tight": 5103.5,
+          "yes-first": 1291.5
+        },
+        "lower": 1,
+        "tied": 0
+      },
+      "replay_ns": {
+        "higher": {
+          "all": 458.0,
+          "certificate-bound": 833.0,
+          "full-bound": 1271.0,
+          "head-tie": 83.0,
+          "tie": 20.5,
+          "yes-first": 83.5
+        },
+        "lower": 7,
+        "tied": 0
+      },
+      "retention_ns": {
+        "higher": {
+          "alternating": 4396.0,
+          "certificate-bound": 5688.0,
+          "clustered": 4646.0,
+          "full-bound": 7083.0,
+          "head-tie": 4500.5,
+          "head-trade": 2291.0,
+          "late": 2604.0,
+          "no-first": 7103.5,
+          "none": 4000.5,
+          "tie": 4082.5,
+          "tight": 5437.0,
+          "yes-first": 1229.5
+        },
+        "lower": 1,
+        "tied": 0
+      }
+    },
+    "linked_to_retain": {
+      "replay_and_retention_ns": {
+        "higher": {
+          "alternating": 11187.5,
+          "certificate-bound": 25103.5,
+          "clustered": 12208.5,
+          "full-bound": 10396.5,
+          "head-tie": 10958.0,
+          "head-trade": 8187.0,
+          "no-first": 8000.5,
+          "none": 20272.5,
+          "tie": 4728.5,
+          "tight": 5686.0
+        },
+        "lower": 3,
+        "tied": 0
+      },
+      "replay_ns": {
+        "higher": {
+          "alternating": 7416.5,
+          "certificate-bound": 19812.5,
+          "clustered": 9000.5,
+          "full-bound": 6771.5,
+          "head-tie": 6208.5,
+          "head-trade": 6333.0,
+          "no-first": 583.0,
+          "none": 14125.5,
+          "tie": 750.0,
+          "tight": 207.5
+        },
+        "lower": 3,
+        "tied": 0
+      },
+      "retention_ns": {
+        "higher": {
+          "alternating": 3667.0,
+          "certificate-bound": 5812.0,
+          "clustered": 3437.0,
+          "full-bound": 3583.5,
+          "head-tie": 4396.0,
+          "head-trade": 2103.5,
+          "late": 3270.5,
+          "no-first": 7270.5,
+          "none": 3854.5,
+          "tie": 4020.5,
+          "tight": 5353.5,
+          "yes-first": 1855.0
+        },
+        "lower": 1,
+        "tied": 0
+      }
+    },
+    "priced_to_certified": {
+      "replay_and_retention_ns": {
+        "higher": {
+          "all": 270.5,
+          "certificate-bound": 2042.0,
+          "head-trade": 396.5,
+          "late": 521.0,
+          "no-first": 395.5,
+          "tie": 167.5,
+          "tight": 104.5
+        },
+        "lower": 6,
+        "tied": 0
+      },
+      "replay_ns": {
+        "higher": {
+          "certificate-bound": 1667.0,
+          "head-trade": 1520.5,
+          "late": 416.5,
+          "no-first": 187.0,
+          "tie": 146.5,
+          "tight": 124.5
+        },
+        "lower": 7,
+        "tied": 0
+      },
+      "retention_ns": {
+        "higher": {
+          "all": 395.5,
+          "head-trade": 125.5,
+          "late": 333.5,
+          "no-first": 83.5,
+          "tie": 104.5,
+          "tight": 83.0
+        },
+        "lower": 7,
+        "tied": 0
+      }
+    },
+    "stride_to_anchored": {
+      "replay_and_retention_ns": {
+        "higher": {
+          "alternating": 13625.5,
+          "certificate-bound": 13561.5,
+          "clustered": 10021.5,
+          "full-bound": 12292.5,
+          "head-trade": 2521.5,
+          "late": 3771.0,
+          "none": 8395.0,
+          "tight": 82.0,
+          "yes-first": 1582.5
+        },
+        "lower": 4,
+        "tied": 0
+      },
+      "replay_ns": {
+        "higher": {
+          "alternating": 13062.0,
+          "certificate-bound": 12000.0,
+          "clustered": 10833.5,
+          "full-bound": 12146.5,
+          "head-trade": 3708.0,
+          "late": 1416.5,
+          "none": 8000.0,
+          "tight": 333.0,
+          "yes-first": 1333.5
+        },
+        "lower": 4,
+        "tied": 0
+      },
+      "retention_ns": {
+        "higher": {
+          "all": 166.5,
+          "alternating": 1146.0,
+          "certificate-bound": 145.5,
+          "full-bound": 375.0,
+          "late": 2500.5
+        },
+        "lower": 8,
+        "tied": 0
+      }
+    }
+  },
+  "diagnostic_medians": {
+    "all": {
+      "anchored": {
+        "filter_ns": 2015229.5,
+        "group_ns": 167271.0,
+        "ids_ns": 10560813.0,
+        "mark_ns": 1063.0,
+        "replay_and_retention_ns": 35937.5,
+        "replay_ns": 15312.5,
+        "retention_ns": 20520.5,
+        "weight_ns": 14187.0
+      },
+      "bitmap": {
+        "filter_ns": 2054542.0,
+        "group_ns": 168708.5,
+        "ids_ns": 11239417.0,
+        "mark_ns": 1000.0,
+        "replay_and_retention_ns": 38458.0,
+        "replay_ns": 18416.5,
+        "retention_ns": 20021.0,
+        "sign_prefix_ns": 17375.0
+      },
+      "certified": {
+        "filter_ns": 2057875.5,
+        "group_ns": 172312.5,
+        "ids_ns": 10511396.0,
+        "mark_ns": 1042.0,
+        "replay_and_retention_ns": 38458.5,
+        "replay_ns": 16666.5,
+        "retention_ns": 20875.0,
+        "weight_ns": 15583.5
+      },
+      "linked": {
+        "filter_ns": 2036958.0,
+        "group_ns": 167896.0,
+        "ids_ns": 10662917.0,
+        "mark_ns": 28354.5,
+        "replay_and_retention_ns": 48646.5,
+        "replay_ns": 28750.5,
+        "retention_ns": 20000.5
+      },
+      "negative": {
+        "filter_ns": 2033520.5,
+        "group_ns": 169895.5,
+        "ids_ns": 10606958.5,
+        "mark_ns": 5333.0,
+        "replay_and_retention_ns": 25958.5,
+        "replay_ns": 5729.0,
+        "retention_ns": 20291.5
+      },
+      "priced": {
+        "filter_ns": 2038708.5,
+        "group_ns": 177104.0,
+        "ids_ns": 11057187.5,
+        "mark_ns": 1083.0,
+        "replay_and_retention_ns": 38188.0,
+        "replay_ns": 17625.0,
+        "retention_ns": 20479.5,
+        "weight_ns": 16333.5
+      },
+      "retain": {
+        "filter_ns": 2050124.5,
+        "group_ns": 177666.5,
+        "ids_ns": 11058479.0,
+        "mark_ns": 1084.0,
+        "replay_and_retention_ns": 36437.0,
+        "replay_ns": 17124.5,
+        "retention_ns": 19313.0,
+        "weight_ns": 15958.5
+      },
+      "stride": {
+        "filter_ns": 2057896.0,
+        "group_ns": 170104.0,
+        "ids_ns": 10666458.0,
+        "mark_ns": 1042.0,
+        "replay_and_retention_ns": 38979.0,
+        "replay_ns": 18313.0,
+        "retention_ns": 20354.0,
+        "sign_prefix_ns": 17292.0
+      }
+    },
+    "alternating": {
+      "anchored": {
+        "filter_ns": 4108645.5,
+        "group_ns": 172000.0,
+        "ids_ns": 12766396.0,
+        "mark_ns": 10062.0,
+        "replay_and_retention_ns": 69916.5,
+        "replay_ns": 33937.0,
+        "retention_ns": 36062.5,
+        "weight_ns": 23791.5
+      },
+      "bitmap": {
+        "filter_ns": 4128791.5,
+        "group_ns": 176437.5,
+        "ids_ns": 13106479.0,
+        "mark_ns": 9396.0,
+        "replay_and_retention_ns": 56792.5,
+        "replay_ns": 20583.5,
+        "retention_ns": 35958.5,
+        "sign_prefix_ns": 11020.5
+      },
+      "certified": {
+        "filter_ns": 4039458.0,
+        "group_ns": 171333.5,
+        "ids_ns": 13536083.0,
+        "mark_ns": 10541.5,
+        "replay_and_retention_ns": 62896.5,
+        "replay_ns": 27208.0,
+        "retention_ns": 34083.5,
+        "weight_ns": 16666.5
+      },
+      "linked": {
+        "filter_ns": 4068187.5,
+        "group_ns": 172562.5,
+        "ids_ns": 12440229.0,
+        "mark_ns": 17354.0,
+        "replay_and_retention_ns": 52500.0,
+        "replay_ns": 17812.5,
+        "retention_ns": 34812.5
+      },
+      "negative": {
+        "filter_ns": 4045729.0,
+        "group_ns": 169958.0,
+        "ids_ns": 12660020.5,
+        "mark_ns": 17104.5,
+        "replay_and_retention_ns": 53520.5,
+        "replay_ns": 17541.5,
+        "retention_ns": 36000.0
+      },
+      "priced": {
+        "filter_ns": 4091604.0,
+        "group_ns": 172187.5,
+        "ids_ns": 13272520.5,
+        "mark_ns": 10229.5,
+        "replay_and_retention_ns": 70187.5,
+        "replay_ns": 35604.0,
+        "retention_ns": 34208.5,
+        "weight_ns": 25062.0
+      },
+      "retain": {
+        "filter_ns": 4096125.0,
+        "group_ns": 169896.5,
+        "ids_ns": 12641041.5,
+        "mark_ns": 10104.0,
+        "replay_and_retention_ns": 63687.5,
+        "replay_ns": 25229.0,
+        "retention_ns": 38479.5,
+        "weight_ns": 15333.5
+      },
+      "stride": {
+        "filter_ns": 4098937.5,
+        "group_ns": 166979.5,
+        "ids_ns": 13301291.5,
+        "mark_ns": 9895.5,
+        "replay_and_retention_ns": 56291.0,
+        "replay_ns": 20875.0,
+        "retention_ns": 34916.5,
+        "sign_prefix_ns": 10937.5
+      }
+    },
+    "certificate-bound": {
+      "anchored": {
+        "filter_ns": 3705083.0,
+        "group_ns": 175896.0,
+        "ids_ns": 13154937.5,
+        "mark_ns": 9583.5,
+        "replay_and_retention_ns": 74874.5,
+        "replay_ns": 34979.0,
+        "retention_ns": 39458.5,
+        "weight_ns": 25625.0
+      },
+      "bitmap": {
+        "filter_ns": 3670416.5,
+        "group_ns": 172875.0,
+        "ids_ns": 12262312.5,
+        "mark_ns": 9333.5,
+        "replay_and_retention_ns": 59271.5,
+        "replay_ns": 22041.5,
+        "retention_ns": 37229.5,
+        "sign_prefix_ns": 12687.5
+      },
+      "certified": {
+        "filter_ns": 3673354.5,
+        "group_ns": 175520.5,
+        "ids_ns": 12937979.0,
+        "mark_ns": 9271.0,
+        "replay_and_retention_ns": 76687.5,
+        "replay_ns": 38063.0,
+        "retention_ns": 37312.0,
+        "weight_ns": 28604.5
+      },
+      "linked": {
+        "filter_ns": 3524500.0,
+        "group_ns": 171313.0,
+        "ids_ns": 12280438.0,
+        "mark_ns": 18708.5,
+        "replay_and_retention_ns": 56209.0,
+        "replay_ns": 19083.5,
+        "retention_ns": 37188.0
+      },
+      "negative": {
+        "filter_ns": 3650271.0,
+        "group_ns": 176749.5,
+        "ids_ns": 14495333.0,
+        "mark_ns": 20646.0,
+        "replay_and_retention_ns": 59708.5,
+        "replay_ns": 20938.0,
+        "retention_ns": 38666.0
+      },
+      "priced": {
+        "filter_ns": 3667478.5,
+        "group_ns": 177062.5,
+        "ids_ns": 12094583.5,
+        "mark_ns": 9208.5,
+        "replay_and_retention_ns": 74645.5,
+        "replay_ns": 36396.0,
+        "retention_ns": 38500.5,
+        "weight_ns": 25833.5
+      },
+      "retain": {
+        "filter_ns": 3727083.0,
+        "group_ns": 177958.0,
+        "ids_ns": 12970354.0,
+        "mark_ns": 9124.5,
+        "replay_and_retention_ns": 81312.5,
+        "replay_ns": 38896.0,
+        "retention_ns": 43000.0,
+        "weight_ns": 29708.5
+      },
+      "stride": {
+        "filter_ns": 3823895.5,
+        "group_ns": 175458.5,
+        "ids_ns": 12871979.0,
+        "mark_ns": 9459.0,
+        "replay_and_retention_ns": 61313.0,
+        "replay_ns": 22979.0,
+        "retention_ns": 39313.0,
+        "sign_prefix_ns": 13438.0
+      }
+    },
+    "clustered": {
+      "anchored": {
+        "filter_ns": 3488167.0,
+        "group_ns": 165125.5,
+        "ids_ns": 12067833.5,
+        "mark_ns": 8833.0,
+        "replay_and_retention_ns": 68021.0,
+        "replay_ns": 33604.5,
+        "retention_ns": 34896.0,
+        "weight_ns": 23667.0
+      },
+      "bitmap": {
+        "filter_ns": 3518583.5,
+        "group_ns": 175041.5,
+        "ids_ns": 12833083.0,
+        "mark_ns": 9042.0,
+        "replay_and_retention_ns": 56770.0,
+        "replay_ns": 22208.0,
+        "retention_ns": 34604.0,
+        "sign_prefix_ns": 13041.5
+      },
+      "certified": {
+        "filter_ns": 3437000.0,
+        "group_ns": 170667.0,
+        "ids_ns": 12312521.0,
+        "mark_ns": 9313.0,
+        "replay_and_retention_ns": 60979.0,
+        "replay_ns": 28042.0,
+        "retention_ns": 33749.5,
+        "weight_ns": 17604.5
+      },
+      "linked": {
+        "filter_ns": 3492604.0,
+        "group_ns": 172562.5,
+        "ids_ns": 12066292.0,
+        "mark_ns": 17062.5,
+        "replay_and_retention_ns": 52437.5,
+        "replay_ns": 17541.5,
+        "retention_ns": 34958.5
+      },
+      "negative": {
+        "filter_ns": 3516500.0,
+        "group_ns": 171271.0,
+        "ids_ns": 11853104.5,
+        "mark_ns": 16896.0,
+        "replay_and_retention_ns": 51916.5,
+        "replay_ns": 17291.5,
+        "retention_ns": 34625.0
+      },
+      "priced": {
+        "filter_ns": 3566896.0,
+        "group_ns": 172104.5,
+        "ids_ns": 11872041.5,
+        "mark_ns": 8729.0,
+        "replay_and_retention_ns": 70063.0,
+        "replay_ns": 35042.0,
+        "retention_ns": 34603.5,
+        "weight_ns": 25812.5
+      },
+      "retain": {
+        "filter_ns": 3576374.5,
+        "group_ns": 174604.5,
+        "ids_ns": 12157541.5,
+        "mark_ns": 9542.0,
+        "replay_and_retention_ns": 64646.0,
+        "replay_ns": 26542.0,
+        "retention_ns": 38395.5,
+        "weight_ns": 16979.5
+      },
+      "stride": {
+        "filter_ns": 3594875.0,
+        "group_ns": 182854.0,
+        "ids_ns": 13110062.5,
+        "mark_ns": 9354.0,
+        "replay_and_retention_ns": 57999.5,
+        "replay_ns": 22771.0,
+        "retention_ns": 35166.5,
+        "sign_prefix_ns": 13187.5
+      }
+    },
+    "full-bound": {
+      "anchored": {
+        "filter_ns": 3691603.5,
+        "group_ns": 174271.0,
+        "ids_ns": 12075083.5,
+        "mark_ns": 9125.0,
+        "replay_and_retention_ns": 70625.5,
+        "replay_ns": 34188.0,
+        "retention_ns": 36729.0,
+        "weight_ns": 25145.5
+      },
+      "bitmap": {
+        "filter_ns": 3592313.0,
+        "group_ns": 176750.0,
+        "ids_ns": 12103000.0,
+        "mark_ns": 9124.5,
+        "replay_and_retention_ns": 55917.0,
+        "replay_ns": 21917.0,
+        "retention_ns": 33958.5,
+        "sign_prefix_ns": 12646.0
+      },
+      "certified": {
+        "filter_ns": 3453437.5,
+        "group_ns": 167208.5,
+        "ids_ns": 12100479.0,
+        "mark_ns": 9437.5,
+        "replay_and_retention_ns": 60687.0,
+        "replay_ns": 25312.5,
+        "retention_ns": 33771.0,
+        "weight_ns": 16125.0
+      },
+      "linked": {
+        "filter_ns": 3684812.0,
+        "group_ns": 173458.0,
+        "ids_ns": 12279771.0,
+        "mark_ns": 19271.0,
+        "replay_and_retention_ns": 56937.0,
+        "replay_ns": 19812.0,
+        "retention_ns": 37270.5
+      },
+      "negative": {
+        "filter_ns": 3693625.0,
+        "group_ns": 169354.0,
+        "ids_ns": 12439104.0,
+        "mark_ns": 18667.0,
+        "replay_and_retention_ns": 56000.5,
+        "replay_ns": 18979.0,
+        "retention_ns": 36042.0
+      },
+      "priced": {
+        "filter_ns": 3569604.0,
+        "group_ns": 164083.5,
+        "ids_ns": 11859375.0,
+        "mark_ns": 9083.5,
+        "replay_and_retention_ns": 68083.0,
+        "replay_ns": 34083.0,
+        "retention_ns": 35104.0,
+        "weight_ns": 24812.5
+      },
+      "retain": {
+        "filter_ns": 3680000.0,
+        "group_ns": 172187.0,
+        "ids_ns": 12918083.0,
+        "mark_ns": 9624.5,
+        "replay_and_retention_ns": 67333.5,
+        "replay_ns": 26583.5,
+        "retention_ns": 40854.0,
+        "weight_ns": 16812.5
+      },
+      "stride": {
+        "filter_ns": 3757021.5,
+        "group_ns": 171958.0,
+        "ids_ns": 12518791.5,
+        "mark_ns": 9271.0,
+        "replay_and_retention_ns": 58333.0,
+        "replay_ns": 22041.5,
+        "retention_ns": 36354.0,
+        "sign_prefix_ns": 12687.5
+      }
+    },
+    "head-tie": {
+      "anchored": {
+        "filter_ns": 1088208.5,
+        "group_ns": 110854.5,
+        "ids_ns": 7026562.5,
+        "mark_ns": 9583.5,
+        "replay_and_retention_ns": 52125.5,
+        "replay_ns": 16895.5,
+        "retention_ns": 35250.5,
+        "weight_ns": 7208.0
+      },
+      "bitmap": {
+        "filter_ns": 1123166.5,
+        "group_ns": 111458.5,
+        "ids_ns": 7149458.0,
+        "mark_ns": 9437.5,
+        "replay_and_retention_ns": 54166.5,
+        "replay_ns": 18708.5,
+        "retention_ns": 35541.5,
+        "sign_prefix_ns": 9166.5
+      },
+      "certified": {
+        "filter_ns": 1099979.0,
+        "group_ns": 109312.5,
+        "ids_ns": 7040500.0,
+        "mark_ns": 14750.0,
+        "replay_and_retention_ns": 57375.5,
+        "replay_ns": 22021.0,
+        "retention_ns": 35208.0,
+        "weight_ns": 7249.5
+      },
+      "linked": {
+        "filter_ns": 1118646.0,
+        "group_ns": 111500.0,
+        "ids_ns": 7080750.0,
+        "mark_ns": 15354.5,
+        "replay_and_retention_ns": 51062.5,
+        "replay_ns": 15895.5,
+        "retention_ns": 35312.5
+      },
+      "negative": {
+        "filter_ns": 1119479.0,
+        "group_ns": 115875.0,
+        "ids_ns": 7246208.5,
+        "mark_ns": 16521.0,
+        "replay_and_retention_ns": 52417.0,
+        "replay_ns": 16896.0,
+        "retention_ns": 35479.5
+      },
+      "priced": {
+        "filter_ns": 1095729.0,
+        "group_ns": 111729.0,
+        "ids_ns": 7053208.0,
+        "mark_ns": 15125.0,
+        "replay_and_retention_ns": 58042.0,
+        "replay_ns": 22500.0,
+        "retention_ns": 35479.5,
+        "weight_ns": 7312.5
+      },
+      "retain": {
+        "filter_ns": 1101687.5,
+        "group_ns": 107396.0,
+        "ids_ns": 7368687.5,
+        "mark_ns": 14812.5,
+        "replay_and_retention_ns": 62020.5,
+        "replay_ns": 22104.0,
+        "retention_ns": 39708.5,
+        "weight_ns": 7146.0
+      },
+      "stride": {
+        "filter_ns": 1096458.0,
+        "group_ns": 109874.5,
+        "ids_ns": 7048229.5,
+        "mark_ns": 9438.0,
+        "replay_and_retention_ns": 53896.5,
+        "replay_ns": 18521.5,
+        "retention_ns": 35333.5,
+        "sign_prefix_ns": 9000.5
+      }
+    },
+    "head-trade": {
+      "anchored": {
+        "filter_ns": 2478854.0,
+        "group_ns": 112396.0,
+        "ids_ns": 8382625.0,
+        "mark_ns": 9916.5,
+        "replay_and_retention_ns": 51625.5,
+        "replay_ns": 18666.5,
+        "retention_ns": 31958.5,
+        "weight_ns": 8271.0
+      },
+      "bitmap": {
+        "filter_ns": 2496041.5,
+        "group_ns": 110604.5,
+        "ids_ns": 8758375.5,
+        "mark_ns": 9500.0,
+        "replay_and_retention_ns": 48249.5,
+        "replay_ns": 14208.5,
+        "retention_ns": 34145.5,
+        "sign_prefix_ns": 4500.0
+      },
+      "certified": {
+        "filter_ns": 2496916.5,
+        "group_ns": 113375.0,
+        "ids_ns": 8463125.0,
+        "mark_ns": 15167.0,
+        "replay_and_retention_ns": 56750.5,
+        "replay_ns": 24520.5,
+        "retention_ns": 33917.0,
+        "weight_ns": 9063.0
+      },
+      "linked": {
+        "filter_ns": 2544083.5,
+        "group_ns": 112187.5,
+        "ids_ns": 8547625.5,
+        "mark_ns": 16520.5,
+        "replay_and_retention_ns": 51167.0,
+        "replay_ns": 16917.0,
+        "retention_ns": 34104.5
+      },
+      "negative": {
+        "filter_ns": 2511229.0,
+        "group_ns": 110645.5,
+        "ids_ns": 8869187.5,
+        "mark_ns": 14979.5,
+        "replay_and_retention_ns": 48813.0,
+        "replay_ns": 15250.5,
+        "retention_ns": 32896.0
+      },
+      "priced": {
+        "filter_ns": 2477500.0,
+        "group_ns": 108292.0,
+        "ids_ns": 8445312.5,
+        "mark_ns": 14854.5,
+        "replay_and_retention_ns": 56354.0,
+        "replay_ns": 23000.0,
+        "retention_ns": 33791.5,
+        "weight_ns": 8041.5
+      },
+      "retain": {
+        "filter_ns": 2530895.5,
+        "group_ns": 109791.5,
+        "ids_ns": 8683500.5,
+        "mark_ns": 14708.5,
+        "replay_and_retention_ns": 59354.0,
+        "replay_ns": 23250.0,
+        "retention_ns": 36208.0,
+        "weight_ns": 8125.0
+      },
+      "stride": {
+        "filter_ns": 2470395.5,
+        "group_ns": 108479.0,
+        "ids_ns": 8476542.0,
+        "mark_ns": 9625.0,
+        "replay_and_retention_ns": 49104.0,
+        "replay_ns": 14958.5,
+        "retention_ns": 34396.0,
+        "sign_prefix_ns": 5187.5
+      }
+    },
+    "late": {
+      "anchored": {
+        "filter_ns": 1312562.5,
+        "group_ns": 78437.5,
+        "ids_ns": 6664333.5,
+        "mark_ns": 4875.5,
+        "replay_and_retention_ns": 36354.5,
+        "replay_ns": 8979.0,
+        "retention_ns": 27354.5,
+        "weight_ns": 4042.0
+      },
+      "bitmap": {
+        "filter_ns": 1310917.0,
+        "group_ns": 82750.0,
+        "ids_ns": 7108583.0,
+        "mark_ns": 4875.0,
+        "replay_and_retention_ns": 34958.5,
+        "replay_ns": 7750.0,
+        "retention_ns": 27146.0,
+        "sign_prefix_ns": 2750.0
+      },
+      "certified": {
+        "filter_ns": 1319187.5,
+        "group_ns": 83833.5,
+        "ids_ns": 6476687.0,
+        "mark_ns": 5208.5,
+        "replay_and_retention_ns": 36979.5,
+        "replay_ns": 9708.0,
+        "retention_ns": 27562.5,
+        "weight_ns": 4354.5
+      },
+      "linked": {
+        "filter_ns": 1345229.0,
+        "group_ns": 81458.5,
+        "ids_ns": 6528542.0,
+        "mark_ns": 21458.0,
+        "replay_and_retention_ns": 48916.0,
+        "replay_ns": 21979.0,
+        "retention_ns": 26896.0
+      },
+      "negative": {
+        "filter_ns": 1311875.0,
+        "group_ns": 80187.5,
+        "ids_ns": 6449187.5,
+        "mark_ns": 7625.5,
+        "replay_and_retention_ns": 35084.0,
+        "replay_ns": 8021.5,
+        "retention_ns": 27000.0
+      },
+      "priced": {
+        "filter_ns": 1307687.5,
+        "group_ns": 78333.5,
+        "ids_ns": 6463999.5,
+        "mark_ns": 5041.0,
+        "replay_and_retention_ns": 36458.5,
+        "replay_ns": 9291.5,
+        "retention_ns": 27229.0,
+        "weight_ns": 4270.5
+      },
+      "retain": {
+        "filter_ns": 1374833.5,
+        "group_ns": 82125.0,
+        "ids_ns": 7894875.0,
+        "mark_ns": 4958.5,
+        "replay_and_retention_ns": 39937.0,
+        "replay_ns": 9375.0,
+        "retention_ns": 30166.5,
+        "weight_ns": 4396.5
+      },
+      "stride": {
+        "filter_ns": 1259979.5,
+        "group_ns": 77250.0,
+        "ids_ns": 6371895.5,
+        "mark_ns": 4646.5,
+        "replay_and_retention_ns": 32583.5,
+        "replay_ns": 7562.5,
+        "retention_ns": 24854.0,
+        "sign_prefix_ns": 2541.5
+      }
+    },
+    "no-first": {
+      "anchored": {
+        "filter_ns": 634250.0,
+        "group_ns": 78687.5,
+        "ids_ns": 5579687.5,
+        "mark_ns": 5125.0,
+        "replay_and_retention_ns": 51062.0,
+        "replay_ns": 9145.5,
+        "retention_ns": 41750.0,
+        "weight_ns": 3958.5
+      },
+      "bitmap": {
+        "filter_ns": 642021.0,
+        "group_ns": 80416.0,
+        "ids_ns": 5579042.0,
+        "mark_ns": 4875.5,
+        "replay_and_retention_ns": 51583.0,
+        "replay_ns": 9834.0,
+        "retention_ns": 41791.5,
+        "sign_prefix_ns": 4812.5
+      },
+      "certified": {
+        "filter_ns": 635729.5,
+        "group_ns": 79917.0,
+        "ids_ns": 5447063.0,
+        "mark_ns": 5125.0,
+        "replay_and_retention_ns": 51270.5,
+        "replay_ns": 9145.5,
+        "retention_ns": 42000.5,
+        "weight_ns": 3937.5
+      },
+      "linked": {
+        "filter_ns": 653687.0,
+        "group_ns": 82874.5,
+        "ids_ns": 5598270.5,
+        "mark_ns": 8146.0,
+        "replay_and_retention_ns": 50312.0,
+        "replay_ns": 8416.5,
+        "retention_ns": 41833.5
+      },
+      "negative": {
+        "filter_ns": 638750.5,
+        "group_ns": 78812.5,
+        "ids_ns": 5523396.0,
+        "mark_ns": 21354.0,
+        "replay_and_retention_ns": 63438.0,
+        "replay_ns": 21791.5,
+        "retention_ns": 41583.0
+      },
+      "priced": {
+        "filter_ns": 630353.5,
+        "group_ns": 78354.5,
+        "ids_ns": 5450854.5,
+        "mark_ns": 5000.0,
+        "replay_and_retention_ns": 50875.0,
+        "replay_ns": 8958.5,
+        "retention_ns": 41917.0,
+        "weight_ns": 3917.0
+      },
+      "retain": {
+        "filter_ns": 637625.5,
+        "group_ns": 78624.5,
+        "ids_ns": 5907292.0,
+        "mark_ns": 4979.0,
+        "replay_and_retention_ns": 58312.5,
+        "replay_ns": 8999.5,
+        "retention_ns": 49104.0,
+        "weight_ns": 3895.5
+      },
+      "stride": {
+        "filter_ns": 635354.5,
+        "group_ns": 79063.0,
+        "ids_ns": 5543750.0,
+        "mark_ns": 4958.0,
+        "replay_and_retention_ns": 52042.0,
+        "replay_ns": 9833.5,
+        "retention_ns": 42187.5,
+        "sign_prefix_ns": 4709.0
+      }
+    },
+    "none": {
+      "anchored": {
+        "filter_ns": 4866791.5,
+        "group_ns": 173874.5,
+        "ids_ns": 13403688.0,
+        "mark_ns": 1250.0,
+        "replay_and_retention_ns": 70062.0,
+        "replay_ns": 21667.0,
+        "retention_ns": 47417.0,
+        "weight_ns": 19979.5
+      },
+      "bitmap": {
+        "filter_ns": 4910500.0,
+        "group_ns": 179062.5,
+        "ids_ns": 13358792.0,
+        "mark_ns": 1166.0,
+        "replay_and_retention_ns": 58833.5,
+        "replay_ns": 9583.5,
+        "retention_ns": 49229.5,
+        "sign_prefix_ns": 8396.0
+      },
+      "certified": {
+        "filter_ns": 4841437.5,
+        "group_ns": 168729.0,
+        "ids_ns": 13350000.0,
+        "mark_ns": 1104.0,
+        "replay_and_retention_ns": 67833.5,
+        "replay_ns": 21000.0,
+        "retention_ns": 49375.0,
+        "weight_ns": 19687.5
+      },
+      "linked": {
+        "filter_ns": 4891479.5,
+        "group_ns": 172521.0,
+        "ids_ns": 13423542.0,
+        "mark_ns": 5479.5,
+        "replay_and_retention_ns": 55957.5,
+        "replay_ns": 5979.0,
+        "retention_ns": 49521.0
+      },
+      "negative": {
+        "filter_ns": 4887770.5,
+        "group_ns": 170666.5,
+        "ids_ns": 14641521.0,
+        "mark_ns": 28167.0,
+        "replay_and_retention_ns": 77770.5,
+        "replay_ns": 28541.5,
+        "retention_ns": 49271.0
+      },
+      "priced": {
+        "filter_ns": 5005417.0,
+        "group_ns": 172229.5,
+        "ids_ns": 13955791.5,
+        "mark_ns": 1229.0,
+        "replay_and_retention_ns": 73709.0,
+        "replay_ns": 22104.0,
+        "retention_ns": 49833.5,
+        "weight_ns": 20770.5
+      },
+      "retain": {
+        "filter_ns": 4885708.0,
+        "group_ns": 169458.5,
+        "ids_ns": 16799229.0,
+        "mark_ns": 1187.0,
+        "replay_and_retention_ns": 76230.0,
+        "replay_ns": 20104.5,
+        "retention_ns": 53375.5,
+        "weight_ns": 18771.0
+      },
+      "stride": {
+        "filter_ns": 4947708.0,
+        "group_ns": 175771.0,
+        "ids_ns": 13432042.0,
+        "mark_ns": 1229.5,
+        "replay_and_retention_ns": 61667.0,
+        "replay_ns": 13667.0,
+        "retention_ns": 49313.0,
+        "sign_prefix_ns": 12458.5
+      }
+    },
+    "tie": {
+      "anchored": {
+        "filter_ns": 105083.5,
+        "group_ns": 38041.5,
+        "ids_ns": 3530041.5,
+        "mark_ns": 13479.0,
+        "replay_and_retention_ns": 44895.5,
+        "replay_ns": 14229.5,
+        "retention_ns": 30666.5,
+        "weight_ns": 708.5
+      },
+      "bitmap": {
+        "filter_ns": 108812.5,
+        "group_ns": 41646.0,
+        "ids_ns": 3827937.5,
+        "mark_ns": 14333.0,
+        "replay_and_retention_ns": 48749.5,
+        "replay_ns": 15083.5,
+        "retention_ns": 33770.5,
+        "sign_prefix_ns": 750.0
+      },
+      "certified": {
+        "filter_ns": 107500.0,
+        "group_ns": 41604.0,
+        "ids_ns": 4572833.0,
+        "mark_ns": 14770.5,
+        "replay_and_retention_ns": 49146.5,
+        "replay_ns": 15458.5,
+        "retention_ns": 33750.5,
+        "weight_ns": 667.0
+      },
+      "linked": {
+        "filter_ns": 107479.0,
+        "group_ns": 42083.5,
+        "ids_ns": 3718854.5,
+        "mark_ns": 14375.0,
+        "replay_and_retention_ns": 48667.0,
+        "replay_ns": 14729.0,
+        "retention_ns": 33812.5
+      },
+      "negative": {
+        "filter_ns": 108249.5,
+        "group_ns": 41229.5,
+        "ids_ns": 3756229.0,
+        "mark_ns": 13917.0,
+        "replay_and_retention_ns": 48646.0,
+        "replay_ns": 14187.5,
+        "retention_ns": 34437.5
+      },
+      "priced": {
+        "filter_ns": 106041.5,
+        "group_ns": 41104.5,
+        "ids_ns": 3706937.5,
+        "mark_ns": 14646.0,
+        "replay_and_retention_ns": 48979.0,
+        "replay_ns": 15312.0,
+        "retention_ns": 33646.0,
+        "weight_ns": 666.5
+      },
+      "retain": {
+        "filter_ns": 112667.0,
+        "group_ns": 41541.5,
+        "ids_ns": 3790333.5,
+        "mark_ns": 14583.5,
+        "replay_and_retention_ns": 53395.5,
+        "replay_ns": 15479.0,
+        "retention_ns": 37833.0,
+        "weight_ns": 750.0
+      },
+      "stride": {
+        "filter_ns": 109500.5,
+        "group_ns": 41541.0,
+        "ids_ns": 4025895.5,
+        "mark_ns": 14687.5,
+        "replay_and_retention_ns": 49251.0,
+        "replay_ns": 15250.5,
+        "retention_ns": 33938.0,
+        "sign_prefix_ns": 584.0
+      }
+    },
+    "tight": {
+      "anchored": {
+        "filter_ns": 107229.5,
+        "group_ns": 41145.5,
+        "ids_ns": 3750021.0,
+        "mark_ns": 10084.0,
+        "replay_and_retention_ns": 49603.5,
+        "replay_ns": 10770.5,
+        "retention_ns": 38812.0,
+        "weight_ns": 667.0
+      },
+      "bitmap": {
+        "filter_ns": 108854.0,
+        "group_ns": 41645.5,
+        "ids_ns": 3834541.5,
+        "mark_ns": 9771.0,
+        "replay_and_retention_ns": 49500.0,
+        "replay_ns": 10646.0,
+        "retention_ns": 38750.0,
+        "sign_prefix_ns": 750.0
+      },
+      "certified": {
+        "filter_ns": 109541.5,
+        "group_ns": 41667.0,
+        "ids_ns": 3925625.0,
+        "mark_ns": 10063.0,
+        "replay_and_retention_ns": 49979.0,
+        "replay_ns": 10999.5,
+        "retention_ns": 38937.5,
+        "weight_ns": 792.0
+      },
+      "linked": {
+        "filter_ns": 111187.5,
+        "group_ns": 42270.5,
+        "ids_ns": 3786417.0,
+        "mark_ns": 10208.0,
+        "replay_and_retention_ns": 49396.5,
+        "replay_ns": 10563.0,
+        "retention_ns": 39021.0
+      },
+      "negative": {
+        "filter_ns": 117541.5,
+        "group_ns": 42229.5,
+        "ids_ns": 3762333.0,
+        "mark_ns": 18792.0,
+        "replay_and_retention_ns": 58541.5,
+        "replay_ns": 19271.0,
+        "retention_ns": 39333.5
+      },
+      "priced": {
+        "filter_ns": 108937.5,
+        "group_ns": 41375.0,
+        "ids_ns": 3834208.0,
+        "mark_ns": 10083.0,
+        "replay_and_retention_ns": 49874.5,
+        "replay_ns": 10875.0,
+        "retention_ns": 38854.5,
+        "weight_ns": 729.0
+      },
+      "retain": {
+        "filter_ns": 113812.5,
+        "group_ns": 41208.0,
+        "ids_ns": 3765167.0,
+        "mark_ns": 9979.0,
+        "replay_and_retention_ns": 55082.5,
+        "replay_ns": 10770.5,
+        "retention_ns": 44374.5,
+        "weight_ns": 771.0
+      },
+      "stride": {
+        "filter_ns": 108583.5,
+        "group_ns": 41104.0,
+        "ids_ns": 3755416.5,
+        "mark_ns": 9792.0,
+        "replay_and_retention_ns": 49521.5,
+        "replay_ns": 10437.5,
+        "retention_ns": 39041.5,
+        "sign_prefix_ns": 666.5
+      }
+    },
+    "yes-first": {
+      "anchored": {
+        "filter_ns": 1319437.5,
+        "group_ns": 81146.0,
+        "ids_ns": 6182687.5,
+        "mark_ns": 5209.0,
+        "replay_and_retention_ns": 36250.0,
+        "replay_ns": 9354.5,
+        "retention_ns": 25833.5,
+        "weight_ns": 3979.5
+      },
+      "bitmap": {
+        "filter_ns": 1307646.0,
+        "group_ns": 76312.5,
+        "ids_ns": 6351229.0,
+        "mark_ns": 4937.0,
+        "replay_and_retention_ns": 33729.5,
+        "replay_ns": 7687.5,
+        "retention_ns": 26021.0,
+        "sign_prefix_ns": 2604.5
+      },
+      "certified": {
+        "filter_ns": 1326166.0,
+        "group_ns": 80021.0,
+        "ids_ns": 6191541.5,
+        "mark_ns": 5229.5,
+        "replay_and_retention_ns": 36333.0,
+        "replay_ns": 9270.5,
+        "retention_ns": 26937.5,
+        "weight_ns": 3979.0
+      },
+      "linked": {
+        "filter_ns": 1328854.0,
+        "group_ns": 80937.0,
+        "ids_ns": 6180104.0,
+        "mark_ns": 21667.0,
+        "replay_and_retention_ns": 48395.0,
+        "replay_ns": 22166.0,
+        "retention_ns": 26312.0
+      },
+      "negative": {
+        "filter_ns": 1304771.0,
+        "group_ns": 81083.0,
+        "ids_ns": 6636666.5,
+        "mark_ns": 7833.5,
+        "replay_and_retention_ns": 35105.0,
+        "replay_ns": 8229.5,
+        "retention_ns": 26854.5
+      },
+      "priced": {
+        "filter_ns": 1315500.0,
+        "group_ns": 78917.0,
+        "ids_ns": 6227292.0,
+        "mark_ns": 5312.5,
+        "replay_and_retention_ns": 36417.0,
+        "replay_ns": 9521.0,
+        "retention_ns": 26979.0,
+        "weight_ns": 4104.0
+      },
+      "retain": {
+        "filter_ns": 1328396.0,
+        "group_ns": 80250.5,
+        "ids_ns": 6185479.5,
+        "mark_ns": 5124.5,
+        "replay_and_retention_ns": 37624.5,
+        "replay_ns": 9354.0,
+        "retention_ns": 28167.0,
+        "weight_ns": 4104.5
+      },
+      "stride": {
+        "filter_ns": 1302708.5,
+        "group_ns": 79021.0,
+        "ids_ns": 6120333.0,
+        "mark_ns": 5083.5,
+        "replay_and_retention_ns": 34667.5,
+        "replay_ns": 8021.0,
+        "retention_ns": 26834.0,
+        "sign_prefix_ns": 2645.5
+      }
+    }
+  },
+  "diagnostics_per_cell": 16,
+  "failures": [],
+  "host": "shared-host",
+  "invariants": {
+    "all": {
+      "edges": 8192,
+      "events": 8192,
+      "ordered_raw": "ff39a96b5b43315f6a8ae60f492a921f9a89c344b4db913c223e161feb0f0d26",
+      "peak_bytes": 1016832,
+      "peak_reserved_bytes": 1016832,
+      "rounds": 4096,
+      "seeks": 8192
+    },
+    "alternating": {
+      "edges": 8192,
+      "events": 16384,
+      "ordered_raw": "e07d35266a600160310896b0a5ce47793ac64f4406056bda2bb9b158684d37eb",
+      "peak_bytes": 1025024,
+      "peak_reserved_bytes": 1025024,
+      "rounds": 8192,
+      "seeks": 16384
+    },
+    "certificate-bound": {
+      "edges": 8192,
+      "events": 16640,
+      "ordered_raw": "5f41bc60f39c38453f9c0bd22335c49c918b0f5aa162616a725637beec43d414",
+      "peak_bytes": 1126064,
+      "peak_reserved_bytes": 1126064,
+      "rounds": 8320,
+      "seeks": 16640
+    },
+    "clustered": {
+      "edges": 8192,
+      "events": 16384,
+      "ordered_raw": "648c295700f02861af3ddd60644a77d3de177ff78b2cdf006e8612c6fb90e600",
+      "peak_bytes": 1025024,
+      "peak_reserved_bytes": 1025024,
+      "rounds": 8192,
+      "seeks": 16384
+    },
+    "full-bound": {
+      "edges": 8192,
+      "events": 16640,
+      "ordered_raw": "5f41bc60f39c38453f9c0bd22335c49c918b0f5aa162616a725637beec43d414",
+      "peak_bytes": 1025024,
+      "peak_reserved_bytes": 1025024,
+      "rounds": 8320,
+      "seeks": 16640
+    },
+    "head-tie": {
+      "edges": 4096,
+      "events": 4100,
+      "ordered_raw": "92f67073c0a68660f39daa378c817bcb4f367b453cb198f69226f8047900c51f",
+      "peak_bytes": 590312,
+      "peak_reserved_bytes": 590312,
+      "rounds": 2050,
+      "seeks": 4100
+    },
+    "head-trade": {
+      "edges": 4096,
+      "events": 12284,
+      "ordered_raw": "42ff94120af067f3b6e96d8387d6b2a271af154947468349a1af1ba9219bb16d",
+      "peak_bytes": 594416,
+      "peak_reserved_bytes": 594416,
+      "rounds": 6142,
+      "seeks": 12284
+    },
+    "late": {
+      "edges": 2050,
+      "events": 6146,
+      "ordered_raw": "ef718f2c469985c186b4e2ab6327aa8e5bcb98b78648b5e3ba5c113ad61107f9",
+      "peak_bytes": 547100,
+      "peak_reserved_bytes": 547100,
+      "rounds": 3073,
+      "seeks": 6146
+    },
+    "no-first": {
+      "edges": 2050,
+      "events": 2054,
+      "ordered_raw": "4fac5845c546b2ea59ba418d84b7808cea4d2fa19a6e0208d8dfef2875f8b29e",
+      "peak_bytes": 545060,
+      "peak_reserved_bytes": 545060,
+      "rounds": 1027,
+      "seeks": 2054
+    },
+    "none": {
+      "edges": 8192,
+      "events": 24576,
+      "ordered_raw": "0aded66656246d5ae60afe6aa5f622ce16660d6cafb87ba2d364cbcd97b25d5b",
+      "peak_bytes": 1025024,
+      "peak_reserved_bytes": 1025024,
+      "rounds": 12288,
+      "seeks": 24576
+    },
+    "tie": {
+      "edges": 6,
+      "events": 14,
+      "ordered_raw": "42ff94120af067f3b6e96d8387d6b2a271af154947468349a1af1ba9219bb16d",
+      "peak_bytes": 164668,
+      "peak_reserved_bytes": 164668,
+      "rounds": 7,
+      "seeks": 14
+    },
+    "tight": {
+      "edges": 6,
+      "events": 14,
+      "ordered_raw": "d794c63a9fd11aa26bbf14f997d127cf09c6a4622a54b1abf01c1ceb9e0c8fa5",
+      "peak_bytes": 164652,
+      "peak_reserved_bytes": 164652,
+      "rounds": 7,
+      "seeks": 14
+    },
+    "yes-first": {
+      "edges": 2050,
+      "events": 6146,
+      "ordered_raw": "cc18c894be16082bfbaf10dae066e8ad77c81cdde059fdfd309d384b17529e2c",
+      "peak_bytes": 547100,
+      "peak_reserved_bytes": 547100,
+      "rounds": 3073,
+      "seeks": 6146
+    }
+  },
+  "once_per_shape": {
+    "anchored": {
+      "marked_labels": 15232,
+      "marked_rows": 18643,
+      "total": 118101,
+      "weight_chunks": 992,
+      "weight_reads": 7879
+    },
+    "bitmap": {
+      "marked_labels": 15232,
+      "marked_rows": 18643,
+      "total": 124466,
+      "weight_chunks": 0,
+      "weight_reads": 15236
+    },
+    "certified": {
+      "marked_labels": 11140,
+      "marked_rows": 18644,
+      "total": 107292,
+      "weight_chunks": 162,
+      "weight_reads": 1989
+    },
+    "linked": {
+      "marked_labels": 15236,
+      "marked_rows": 26836,
+      "total": 130837,
+      "weight_chunks": 0,
+      "weight_reads": 0
+    },
+    "negative": {
+      "marked_labels": 16517,
+      "marked_rows": 26579,
+      "total": 131347,
+      "weight_chunks": 0,
+      "weight_reads": 0
+    },
+    "priced": {
+      "marked_labels": 11140,
+      "marked_rows": 18644,
+      "total": 114012,
+      "weight_chunks": 992,
+      "weight_reads": 7879
+    },
+    "retain": {
+      "marked_labels": 11140,
+      "marked_rows": 18644,
+      "total": 107292,
+      "weight_chunks": 162,
+      "weight_reads": 1989
+    },
+    "stride": {
+      "marked_labels": 15232,
+      "marked_rows": 18643,
+      "total": 124466,
+      "weight_chunks": 0,
+      "weight_reads": 15236
+    }
+  },
+  "structure": {
+    "all": {
+      "arms": {
+        "anchored": {
+          "complement": true,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "19/17",
+          "selected_labels": 0,
+          "total": 4864,
+          "weight_chunks": 128,
+          "weight_reads": 0
+        },
+        "bitmap": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "mask_words": 128,
+          "ratio": "69/34",
+          "selected_labels": 0,
+          "total": 8832,
+          "weights": 4096
+        },
+        "certified": {
+          "complement": true,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "37/34",
+          "selected_labels": 0,
+          "total": 4736,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 4096,
+          "marked_rows": 4096,
+          "mask_words": 128,
+          "ratio": "81/17",
+          "selected_labels": 0,
+          "total": 20736,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 4352,
+          "weights": 0
+        },
+        "priced": {
+          "complement": true,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "19/17",
+          "selected_labels": 0,
+          "total": 4864,
+          "weight_chunks": 128,
+          "weight_reads": 0
+        },
+        "retain": {
+          "complement": true,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "37/34",
+          "selected_labels": 0,
+          "total": 4736,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "mask_words": 128,
+          "ratio": "69/34",
+          "selected_labels": 0,
+          "total": 8832,
+          "weights": 4096
+        }
+      },
+      "best": 4352
+    },
+    "alternating": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "117/98",
+          "selected_labels": 2048,
+          "total": 14976,
+          "weight_chunks": 128,
+          "weight_reads": 1920
+        },
+        "bitmap": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "117/98",
+          "selected_labels": 2048,
+          "total": 14976,
+          "weights": 2048
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "101/98",
+          "selected_labels": 2048,
+          "total": 12928,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 12544,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 12544,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "117/98",
+          "selected_labels": 2048,
+          "total": 14976,
+          "weight_chunks": 128,
+          "weight_reads": 1920
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "101/98",
+          "selected_labels": 2048,
+          "total": 12928,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "117/98",
+          "selected_labels": 2048,
+          "total": 14976,
+          "weights": 2048
+        }
+      },
+      "best": 12544
+    },
+    "certificate-bound": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12300,
+          "ratio": "1233/1025",
+          "selected_labels": 1984,
+          "total": 14796,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "bitmap": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "mask_words": 134,
+          "ratio": "3667/3075",
+          "selected_labels": 1984,
+          "total": 14668,
+          "weights": 1984
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12300,
+          "ratio": "1233/1025",
+          "selected_labels": 1984,
+          "total": 14796,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "linked": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "mask_words": 134,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 12300,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2112,
+          "marked_rows": 2283,
+          "mask_words": 134,
+          "ratio": "13/12",
+          "selected_labels": 0,
+          "total": 13325,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12300,
+          "ratio": "1233/1025",
+          "selected_labels": 1984,
+          "total": 14796,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12300,
+          "ratio": "1233/1025",
+          "selected_labels": 1984,
+          "total": 14796,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "stride": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "mask_words": 134,
+          "ratio": "3667/3075",
+          "selected_labels": 1984,
+          "total": 14668,
+          "weights": 1984
+        }
+      },
+      "best": 12300
+    },
+    "clustered": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "235/196",
+          "selected_labels": 2048,
+          "total": 15040,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "bitmap": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "117/98",
+          "selected_labels": 2048,
+          "total": 14976,
+          "weights": 2048
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "101/98",
+          "selected_labels": 2048,
+          "total": 12928,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 12544,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 12544,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "235/196",
+          "selected_labels": 2048,
+          "total": 15040,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "oracle": 12544,
+          "ratio": "101/98",
+          "selected_labels": 2048,
+          "total": 12928,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 2048,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "117/98",
+          "selected_labels": 2048,
+          "total": 14976,
+          "weights": 2048
+        }
+      },
+      "best": 12544
+    },
+    "full-bound": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12288,
+          "ratio": "77/64",
+          "selected_labels": 1984,
+          "total": 14784,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "bitmap": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "mask_words": 128,
+          "ratio": "229/192",
+          "selected_labels": 1984,
+          "total": 14656,
+          "weights": 1984
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12288,
+          "ratio": "33/32",
+          "selected_labels": 1984,
+          "total": 12672,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 12288,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2112,
+          "marked_rows": 2112,
+          "mask_words": 128,
+          "ratio": "25/24",
+          "selected_labels": 0,
+          "total": 12800,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12288,
+          "ratio": "77/64",
+          "selected_labels": 1984,
+          "total": 14784,
+          "weight_chunks": 128,
+          "weight_reads": 1984
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "oracle": 12288,
+          "ratio": "33/32",
+          "selected_labels": 1984,
+          "total": 12672,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 1984,
+          "marked_rows": 1984,
+          "mask_words": 128,
+          "ratio": "229/192",
+          "selected_labels": 1984,
+          "total": 14656,
+          "weights": 1984
+        }
+      },
+      "best": 12288
+    },
+    "head-tie": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "oracle": 8446,
+          "ratio": "10749/8446",
+          "selected_labels": 2047,
+          "total": 10749,
+          "weight_chunks": 64,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 2048,
+          "complement": false,
+          "index_accesses": 192,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "inspected": 2048,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "12731/8446",
+          "selected_labels": 2047,
+          "total": 12731,
+          "weights": 2047
+        },
+        "certified": {
+          "complement": true,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 1,
+          "marked_rows": 2047,
+          "oracle": 8446,
+          "ratio": "4319/4223",
+          "selected_labels": 1,
+          "total": 8638,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 2048,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "5246/4223",
+          "selected_labels": 0,
+          "total": 10492,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 2048,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 8446,
+          "weights": 0
+        },
+        "priced": {
+          "complement": true,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 1,
+          "marked_rows": 2047,
+          "oracle": 8446,
+          "ratio": "8703/8446",
+          "selected_labels": 1,
+          "total": 8703,
+          "weight_chunks": 64,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": true,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 1,
+          "marked_rows": 2047,
+          "oracle": 8446,
+          "ratio": "4319/4223",
+          "selected_labels": 1,
+          "total": 8638,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 2048,
+          "complement": false,
+          "index_accesses": 192,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "inspected": 2048,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "12731/8446",
+          "selected_labels": 2047,
+          "total": 12731,
+          "weights": 2047
+        }
+      },
+      "best": 8446
+    },
+    "head-trade": {
+      "arms": {
+        "anchored": {
+          "complement": true,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "oracle": 8449,
+          "ratio": "10749/8449",
+          "selected_labels": 2047,
+          "total": 10749,
+          "weight_chunks": 64,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 2048,
+          "complement": true,
+          "index_accesses": 192,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "inspected": 2048,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "10685/8449",
+          "selected_labels": 2047,
+          "total": 10685,
+          "weights": 1
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 8449,
+          "ratio": "8641/8449",
+          "selected_labels": 1,
+          "total": 8641,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 2048,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 8449,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 2048,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "10492/8449",
+          "selected_labels": 0,
+          "total": 10492,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 8449,
+          "ratio": "8706/8449",
+          "selected_labels": 1,
+          "total": 8706,
+          "weight_chunks": 64,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 8449,
+          "ratio": "8641/8449",
+          "selected_labels": 1,
+          "total": 8641,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 2048,
+          "complement": true,
+          "index_accesses": 192,
+          "index_words": 64,
+          "indexed_labels": 2048,
+          "inspected": 2048,
+          "marked_labels": 2047,
+          "marked_rows": 2047,
+          "mask_words": 128,
+          "ratio": "10685/8449",
+          "selected_labels": 2047,
+          "total": 10685,
+          "weights": 1
+        }
+      },
+      "best": 8449
+    },
+    "late": {
+      "arms": {
+        "anchored": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 96,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "inspected": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "5474/5377",
+          "selected_labels": 1024,
+          "total": 5474,
+          "weights": 1
+        },
+        "certified": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "linked": {
+          "answers": 1025,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 3072,
+          "mask_words": 128,
+          "ratio": "10498/5377",
+          "selected_labels": 0,
+          "total": 10498,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 5377,
+          "weights": 0
+        },
+        "priced": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "stride": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 96,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "inspected": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "5474/5377",
+          "selected_labels": 1024,
+          "total": 5474,
+          "weights": 1
+        }
+      },
+      "best": 5377
+    },
+    "no-first": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 1025,
+          "complement": false,
+          "index_accesses": 96,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "inspected": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "6497/5377",
+          "selected_labels": 1024,
+          "total": 6497,
+          "weights": 1024
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5475/5377",
+          "selected_labels": 1024,
+          "total": 5475,
+          "weight_chunks": 1,
+          "weight_reads": 1
+        },
+        "linked": {
+          "answers": 1025,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 5377,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 3072,
+          "mask_words": 128,
+          "ratio": "10498/5377",
+          "selected_labels": 0,
+          "total": 10498,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5475/5377",
+          "selected_labels": 1024,
+          "total": 5475,
+          "weight_chunks": 1,
+          "weight_reads": 1
+        },
+        "stride": {
+          "answers": 1025,
+          "complement": false,
+          "index_accesses": 96,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "inspected": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "6497/5377",
+          "selected_labels": 1024,
+          "total": 6497,
+          "weights": 1024
+        }
+      },
+      "best": 5377
+    },
+    "none": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "19/17",
+          "selected_labels": 0,
+          "total": 4864,
+          "weight_chunks": 128,
+          "weight_reads": 0
+        },
+        "bitmap": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "mask_words": 128,
+          "ratio": "37/34",
+          "selected_labels": 0,
+          "total": 4736,
+          "weights": 0
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "37/34",
+          "selected_labels": 0,
+          "total": 4736,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "linked": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 4352,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 4096,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 4096,
+          "marked_rows": 4096,
+          "mask_words": 128,
+          "ratio": "81/17",
+          "selected_labels": 0,
+          "total": 20736,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "19/17",
+          "selected_labels": 0,
+          "total": 4864,
+          "weight_chunks": 128,
+          "weight_reads": 0
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "oracle": 4352,
+          "ratio": "37/34",
+          "selected_labels": 0,
+          "total": 4736,
+          "weight_chunks": 0,
+          "weight_reads": 0
+        },
+        "stride": {
+          "answers": 4096,
+          "complement": false,
+          "index_accesses": 384,
+          "index_words": 128,
+          "indexed_labels": 4096,
+          "inspected": 4096,
+          "marked_labels": 0,
+          "marked_rows": 0,
+          "mask_words": 128,
+          "ratio": "37/34",
+          "selected_labels": 0,
+          "total": 4736,
+          "weights": 0
+        }
+      },
+      "best": 4352
+    },
+    "tie": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 6404,
+          "ratio": "6405/6404",
+          "selected_labels": 1,
+          "total": 6405,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 3,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "inspected": 3,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "6405/6404",
+          "selected_labels": 1,
+          "total": 6405,
+          "weights": 1
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 6404,
+          "ratio": "6405/6404",
+          "selected_labels": 1,
+          "total": 6405,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "linked": {
+          "answers": 3,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 6404,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 3,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "6405/6404",
+          "selected_labels": 0,
+          "total": 6405,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 6404,
+          "ratio": "6405/6404",
+          "selected_labels": 1,
+          "total": 6405,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "oracle": 6404,
+          "ratio": "6405/6404",
+          "selected_labels": 1,
+          "total": 6405,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "stride": {
+          "answers": 3,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "inspected": 3,
+          "marked_labels": 1,
+          "marked_rows": 2048,
+          "mask_words": 128,
+          "ratio": "6405/6404",
+          "selected_labels": 1,
+          "total": 6405,
+          "weights": 1
+        }
+      },
+      "best": 6404
+    },
+    "tight": {
+      "arms": {
+        "anchored": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "oracle": 4355,
+          "ratio": "4356/4355",
+          "selected_labels": 1,
+          "total": 4356,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 3,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "inspected": 3,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "mask_words": 128,
+          "ratio": "4356/4355",
+          "selected_labels": 1,
+          "total": 4356,
+          "weights": 1
+        },
+        "certified": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "oracle": 4355,
+          "ratio": "4356/4355",
+          "selected_labels": 1,
+          "total": 4356,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "linked": {
+          "answers": 3,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 4355,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 3,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 2,
+          "marked_rows": 2730,
+          "mask_words": 128,
+          "ratio": "8451/4355",
+          "selected_labels": 0,
+          "total": 8451,
+          "weights": 0
+        },
+        "priced": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "oracle": 4355,
+          "ratio": "4356/4355",
+          "selected_labels": 1,
+          "total": 4356,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": false,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "oracle": 4355,
+          "ratio": "4356/4355",
+          "selected_labels": 1,
+          "total": 4356,
+          "weight_chunks": 0,
+          "weight_reads": 1
+        },
+        "stride": {
+          "answers": 3,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 3,
+          "inspected": 3,
+          "marked_labels": 1,
+          "marked_rows": 1365,
+          "mask_words": 128,
+          "ratio": "4356/4355",
+          "selected_labels": 1,
+          "total": 4356,
+          "weights": 1
+        }
+      },
+      "best": 4355
+    },
+    "yes-first": {
+      "arms": {
+        "anchored": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "bitmap": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 96,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "inspected": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "5474/5377",
+          "selected_labels": 1024,
+          "total": 5474,
+          "weights": 1
+        },
+        "certified": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5475/5377",
+          "selected_labels": 1024,
+          "total": 5475,
+          "weight_chunks": 1,
+          "weight_reads": 1
+        },
+        "linked": {
+          "answers": 1025,
+          "complement": false,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1,
+          "marked_rows": 3072,
+          "mask_words": 128,
+          "ratio": "10498/5377",
+          "selected_labels": 0,
+          "total": 10498,
+          "weights": 0
+        },
+        "negative": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 0,
+          "index_words": 0,
+          "indexed_labels": 0,
+          "inspected": 0,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "1",
+          "selected_labels": 0,
+          "total": 5377,
+          "weights": 0
+        },
+        "priced": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5506/5377",
+          "selected_labels": 1024,
+          "total": 5506,
+          "weight_chunks": 32,
+          "weight_reads": 1
+        },
+        "retain": {
+          "complement": true,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "oracle": 5377,
+          "ratio": "5475/5377",
+          "selected_labels": 1024,
+          "total": 5475,
+          "weight_chunks": 1,
+          "weight_reads": 1
+        },
+        "stride": {
+          "answers": 1025,
+          "complement": true,
+          "index_accesses": 96,
+          "index_words": 32,
+          "indexed_labels": 1025,
+          "inspected": 1025,
+          "marked_labels": 1024,
+          "marked_rows": 1024,
+          "mask_words": 128,
+          "ratio": "5474/5377",
+          "selected_labels": 1024,
+          "total": 5474,
+          "weights": 1
+        }
+      },
+      "best": 5377
+    }
+  },
+  "verified": 1768
+}

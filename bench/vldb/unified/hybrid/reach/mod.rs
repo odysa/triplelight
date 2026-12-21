@@ -1,0 +1,189 @@
+//! Query-local reachability over the unchanged fiber image. No new edge list.
+//! Reached endpoint roles and expandable roles are distinct. Only an actual
+//! RDF ID, never equality of two unrelated leaders, certifies a meeting.
+mod factors;
+mod heads;
+mod marks;
+mod row;
+mod search;
+#[cfg(test)]
+mod tests;
+
+use super::{merge, Fibers};
+use crate::contract::{Index, Order, Work};
+use marks::Mask;
+
+type Key = Option<u64>;
+const FORWARD: Order = [0, 1, 2];
+const REVERSE: Order = [2, 1, 0];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Projection {
+    /// Identity FIFO on the same physical quotient.
+    Raw,
+    /// One list per continuation class, coalescing the empty class.
+    Group,
+    /// Joint cells including one shared empty continuation per endpoint.
+    Coalesced,
+    /// All leaders plus the first live member of every other joint cell.
+    Cells,
+    /// Within each list also suppress aliases of prior continuation classes.
+    Marks,
+    /// Identical marks, obtained lazily without building terminal masks.
+    Stream,
+}
+
+impl Projection {
+    fn live_only(self) -> bool {
+        matches!(self, Self::Cells | Self::Marks | Self::Stream)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Schedule {
+    Forward,
+    Reverse,
+    /// Deliberately uncompetitive, returns after a decisive forward half.
+    Early,
+    Paired,
+    Meeting,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Failure {
+    Overflow,
+    Budget,
+}
+
+#[derive(Default, Debug)]
+pub struct Preparation {
+    pub work: Work,
+    pub mask_bytes: usize,
+    pub retained_aliases: usize,
+    pub positions: usize,
+    pub peak_owner_keys: usize,
+}
+
+#[derive(Default, Debug)]
+pub struct Stats {
+    pub work: Work,
+    pub events: [u64; 2],
+    pub ends: u64,
+    pub alias_reads: u64,
+    pub suppressed: u64,
+    pub seeks: u64,
+    pub positions: u64,
+    pub steps: u64,
+    pub reused: u64,
+    pub meetings: u64,
+    pub class_pairs: u64,
+    pub starts: [u64; 2],
+    pub diagonal: u128,
+    pub peak_records: usize,
+}
+
+impl<const JOINT: bool> Fibers<JOINT> {
+    fn role(&self, axis: usize, id: u64, w: &mut Work) -> Key {
+        let head = self.directory(axis).unwrap().representative(id, w);
+        let active = if self.core.terminals.is_some() {
+            let order = if axis == 0 { FORWARD } else { REVERSE };
+            self.core.count(order, &[head], w) > 0
+        } else {
+            self.core.domain[axis].lookup(head, w).is_some()
+        };
+        active.then_some(head)
+    }
+}
+
+/// Borrow a compressed relation and optionally derive two terminal bitmaps.
+/// Construction counters and the owner scratch limit are separate from a call.
+pub struct Navigator<'a, const JOINT: bool> {
+    db: &'a Fibers<JOINT>,
+    mode: Projection,
+    masks: [Mask; 2],
+    positions: bool,
+    retire: bool,
+    defer: bool,
+}
+
+impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
+    pub fn prepare(
+        db: &'a Fibers<JOINT>,
+        mode: Projection,
+        max_words: usize,
+        max_owner_keys: usize,
+        prep: &mut Preparation,
+    ) -> Result<Self, Failure> {
+        let mut masks = [Mask::All, Mask::All];
+        if matches!(
+            mode,
+            Projection::Coalesced | Projection::Cells | Projection::Marks
+        ) {
+            let mut words = max_words;
+            for (index, axis) in [0, 2].into_iter().enumerate() {
+                masks[index] =
+                    Mask::build(db, axis, mode.live_only(), &mut words, max_owner_keys, prep)?;
+            }
+        }
+        Ok(Self {
+            db,
+            mode,
+            masks,
+            positions: false,
+            retire: false,
+            defer: false,
+        })
+    }
+
+    /// Retain one interval per active list, including its inverse position.
+    pub fn positions(mut self) -> Self {
+        self.positions = true;
+        self
+    }
+
+    /// Retire a root when the ordered product will never pivot on it again.
+    pub fn retire(mut self) -> Self {
+        self.retire = true;
+        self
+    }
+
+    /// Avoid starting a cursor if the shared opposite cursor decides the pivot.
+    pub fn defer(mut self) -> Self {
+        self.defer = true;
+        self
+    }
+
+    fn has_predicate(&self, p: u64, work: &mut Work) -> bool {
+        if self.db.core.terminals.is_none() {
+            self.db.core.domain[1].lookup(p, work).is_some()
+        } else {
+            self.db.core.count([1, 0, 2], &[p], work) != 0
+        }
+    }
+
+    fn key(&self, axis: usize, value: u64, w: &mut Work) -> Key {
+        if self.mode == Projection::Raw {
+            Some(value)
+        } else {
+            self.db.role(axis, value, w)
+        }
+    }
+}
+
+/// Bound the number of live dynamic records across the factor and all cursors.
+/// This is a logical cap. Byte and RSS observations require a separate meter.
+struct Budget {
+    used: usize,
+    limit: usize,
+}
+
+impl Budget {
+    fn add(&mut self, n: usize, stats: &mut Stats) -> Result<(), Failure> {
+        if n > self.limit - self.used {
+            return Err(Failure::Budget);
+        }
+        self.used += n;
+        stats.peak_records = stats.peak_records.max(self.used);
+        Ok(())
+    }
+}

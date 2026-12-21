@@ -89,7 +89,7 @@ impl Stream {
         let planes = &mut cached[..self.bits];
         planes.copy_from_slice(&self.data[at..at + self.bits]);
         w.read_bytes += 8 * self.bits as u64;
-        u64::from(rows.matching(planes, live).count_ones())
+        rows.matching(planes, live)
     }
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {

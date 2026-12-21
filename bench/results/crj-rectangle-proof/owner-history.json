@@ -1,0 +1,1325 @@
+{
+  "families": [
+    {
+      "n": 12,
+      "optimum": 88,
+      "runs": {
+        "full": {
+          "calls": 37,
+          "events": 146,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 37,
+          "events": 146,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 144,
+          "events": 146,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 12,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 144,
+          "cuts": 12,
+          "events": 146,
+          "history": 40,
+          "linked": 144,
+          "nominations": 12,
+          "owned": 12,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 12,
+          "upgrade": false
+        },
+        "restore": {
+          "calls": 144,
+          "cuts": 12,
+          "events": 146,
+          "history": 40,
+          "linked": 144,
+          "nominations": 12,
+          "owned": 12,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 12,
+          "upgrade": false
+        },
+        "switch": {
+          "calls": 37,
+          "events": 146,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "decoy"
+    },
+    {
+      "n": 18,
+      "optimum": 132,
+      "runs": {
+        "full": {
+          "calls": 57,
+          "events": 222,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 57,
+          "events": 222,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 324,
+          "events": 222,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 13,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 324,
+          "cuts": 18,
+          "events": 222,
+          "history": 60,
+          "linked": 324,
+          "nominations": 18,
+          "owned": 18,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 13,
+          "upgrade": false
+        },
+        "restore": {
+          "calls": 324,
+          "cuts": 18,
+          "events": 222,
+          "history": 60,
+          "linked": 324,
+          "nominations": 18,
+          "owned": 18,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 13,
+          "upgrade": false
+        },
+        "switch": {
+          "calls": 57,
+          "events": 222,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "decoy"
+    },
+    {
+      "n": 48,
+      "optimum": 352,
+      "runs": {
+        "full": {
+          "calls": 157,
+          "events": 602,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 157,
+          "events": 602,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 556,
+          "events": 602,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 10,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 556,
+          "cuts": 10,
+          "events": 602,
+          "history": 160,
+          "linked": 2304,
+          "nominations": 48,
+          "owned": 10,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 10,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 556,
+          "cuts": 10,
+          "events": 602,
+          "history": 160,
+          "linked": 2304,
+          "nominations": 48,
+          "owned": 10,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 10,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 157,
+          "events": 602,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "decoy"
+    },
+    {
+      "n": 147,
+      "optimum": 1078,
+      "runs": {
+        "full": {
+          "calls": 487,
+          "events": 1856,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 487,
+          "events": 1856,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 8175,
+          "events": 1856,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 9,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 1647,
+          "cuts": 9,
+          "events": 1856,
+          "history": 490,
+          "linked": 21609,
+          "nominations": 147,
+          "owned": 9,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 9,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 1647,
+          "cuts": 9,
+          "events": 1856,
+          "history": 490,
+          "linked": 21609,
+          "nominations": 147,
+          "owned": 9,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 9,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 487,
+          "events": 1856,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "decoy"
+    },
+    {
+      "n": 192,
+      "optimum": 1408,
+      "runs": {
+        "full": {
+          "calls": 637,
+          "events": 2426,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 637,
+          "events": 2426,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 13560,
+          "events": 2426,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 9,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 2157,
+          "cuts": 9,
+          "events": 2426,
+          "history": 640,
+          "linked": 36864,
+          "nominations": 192,
+          "owned": 9,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 9,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 2157,
+          "cuts": 9,
+          "events": 2426,
+          "history": 640,
+          "linked": 36864,
+          "nominations": 192,
+          "owned": 9,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 9,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 637,
+          "events": 2426,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "decoy"
+    },
+    {
+      "n": 258,
+      "optimum": 1892,
+      "runs": {
+        "full": {
+          "calls": 857,
+          "events": 3262,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 857,
+          "events": 3262,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 23900,
+          "events": 3262,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 9,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 2905,
+          "cuts": 9,
+          "events": 3262,
+          "history": 860,
+          "linked": 66564,
+          "nominations": 258,
+          "owned": 9,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 9,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 2905,
+          "cuts": 9,
+          "events": 3262,
+          "history": 860,
+          "linked": 66564,
+          "nominations": 258,
+          "owned": 9,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 9,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 857,
+          "events": 3262,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "decoy"
+    },
+    {
+      "n": 12,
+      "optimum": 66,
+      "runs": {
+        "full": {
+          "calls": 27,
+          "events": 106,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 70,
+          "events": 106,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 143,
+          "events": 106,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 10,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 143,
+          "cuts": 12,
+          "events": 106,
+          "history": 12,
+          "linked": 143,
+          "nominations": 0,
+          "owned": 0,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 10,
+          "upgrade": false
+        },
+        "restore": {
+          "calls": 143,
+          "cuts": 12,
+          "events": 106,
+          "history": 20,
+          "linked": 143,
+          "nominations": 4,
+          "owned": 11,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 10,
+          "upgrade": false
+        },
+        "switch": {
+          "calls": 27,
+          "events": 106,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "cached"
+    },
+    {
+      "n": 18,
+      "optimum": 100,
+      "runs": {
+        "full": {
+          "calls": 41,
+          "events": 162,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 142,
+          "events": 162,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 164,
+          "events": 162,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 8,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 223,
+          "cuts": 8,
+          "events": 162,
+          "history": 18,
+          "linked": 323,
+          "nominations": 0,
+          "owned": 0,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 8,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 163,
+          "cuts": 8,
+          "events": 162,
+          "history": 30,
+          "linked": 323,
+          "nominations": 6,
+          "owned": 7,
+          "promotions": 1,
+          "retired": 0,
+          "rows": 8,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 41,
+          "events": 162,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "cached"
+    },
+    {
+      "n": 48,
+      "optimum": 270,
+      "runs": {
+        "full": {
+          "calls": 111,
+          "events": 442,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 862,
+          "events": 442,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 372,
+          "events": 442,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 6,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 1043,
+          "cuts": 6,
+          "events": 442,
+          "history": 48,
+          "linked": 2303,
+          "nominations": 0,
+          "owned": 0,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 371,
+          "cuts": 6,
+          "events": 442,
+          "history": 80,
+          "linked": 2303,
+          "nominations": 16,
+          "owned": 5,
+          "promotions": 1,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 111,
+          "events": 442,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "cached"
+    },
+    {
+      "n": 147,
+      "optimum": 831,
+      "runs": {
+        "full": {
+          "calls": 342,
+          "events": 1366,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 7495,
+          "events": 1366,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 1164,
+          "events": 1366,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 6,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 8072,
+          "cuts": 6,
+          "events": 1366,
+          "history": 147,
+          "linked": 21608,
+          "nominations": 0,
+          "owned": 0,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 1163,
+          "cuts": 6,
+          "events": 1366,
+          "history": 245,
+          "linked": 21608,
+          "nominations": 49,
+          "owned": 5,
+          "promotions": 1,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 342,
+          "events": 1366,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "cached"
+    },
+    {
+      "n": 192,
+      "optimum": 1086,
+      "runs": {
+        "full": {
+          "calls": 447,
+          "events": 1786,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 12670,
+          "events": 1786,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 1524,
+          "events": 1786,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 6,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 13427,
+          "cuts": 6,
+          "events": 1786,
+          "history": 192,
+          "linked": 36863,
+          "nominations": 0,
+          "owned": 0,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 1523,
+          "cuts": 6,
+          "events": 1786,
+          "history": 320,
+          "linked": 36863,
+          "nominations": 64,
+          "owned": 5,
+          "promotions": 1,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 447,
+          "events": 1786,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "cached"
+    },
+    {
+      "n": 258,
+      "optimum": 1460,
+      "runs": {
+        "full": {
+          "calls": 601,
+          "events": 2402,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 22702,
+          "events": 2402,
+          "nominations": 0,
+          "promotions": 0,
+          "rows": 0,
+          "upgrade": false
+        },
+        "rent": {
+          "calls": 2052,
+          "events": 2402,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 6,
+          "upgrade": true
+        },
+        "replay": {
+          "calls": 23723,
+          "cuts": 6,
+          "events": 2402,
+          "history": 258,
+          "linked": 66563,
+          "nominations": 0,
+          "owned": 0,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 2051,
+          "cuts": 6,
+          "events": 2402,
+          "history": 430,
+          "linked": 66563,
+          "nominations": 86,
+          "owned": 5,
+          "promotions": 1,
+          "retired": 0,
+          "rows": 6,
+          "upgrade": true
+        },
+        "switch": {
+          "calls": 601,
+          "events": 2402,
+          "nominations": 0,
+          "promotions": 1,
+          "rows": 0,
+          "upgrade": false
+        }
+      },
+      "shape": "cached"
+    }
+  ],
+  "grids": {
+    "cuts": 10906,
+    "instances": 3102,
+    "nominations": 1030,
+    "owned": 1190,
+    "residual": 1984,
+    "retired": 42,
+    "upgrade": 12
+  },
+  "streams": {
+    "exhaustive": {
+      "repeated_offer": 48708,
+      "retired_candidate": 50560,
+      "streams": 60521,
+      "surplus_ranks": 29436
+    },
+    "sampled": {
+      "repeated_offer": 511,
+      "retired_candidate": 461,
+      "streams": 512,
+      "surplus_ranks": 172
+    }
+  },
+  "symbolic_bounds": [
+    {
+      "eager_mass": "122704498565/148354495511",
+      "gamma": 1,
+      "length": 2097152,
+      "minimax": "270591846285/148354495511",
+      "n": 128
+    },
+    {
+      "eager_mass": "22395651509/36943476743",
+      "gamma": 2,
+      "length": 2097152,
+      "minimax": "81606205469/36943476743",
+      "n": 128
+    },
+    {
+      "eager_mass": "20250403305/48498253219",
+      "gamma": 3,
+      "length": 2097152,
+      "minimax": "109094041681/48498253219",
+      "n": 128
+    },
+    {
+      "eager_mass": "306413728232487595/308214893618198393",
+      "gamma": 1,
+      "length": 68719476736,
+      "minimax": "9218868712641982477/4623223404272975895",
+      "n": 4096
+    },
+    {
+      "eager_mass": "43666165098028705/44395229144263339",
+      "gamma": 2,
+      "length": 68719476736,
+      "minimax": "131719568869563753/44395229144263339",
+      "n": 4096
+    },
+    {
+      "eager_mass": "1524562915699571375/1574096839497012581",
+      "gamma": 3,
+      "length": 68719476736,
+      "minimax": "18442240749966405653/4722290518491037743",
+      "n": 4096
+    },
+    {
+      "eager_mass": "322312580783738128673451/322430638820015618357113",
+      "gamma": 1,
+      "length": 281474976710656,
+      "minimax": "9671111410137891387408397/4836459582300234275356695",
+      "n": 65536
+    },
+    {
+      "eager_mass": "35807043286530400317167/35844209772072687302277",
+      "gamma": 2,
+      "length": 281474976710656,
+      "minimax": "967120979239764547657183/322597887948654185720493",
+      "n": 65536
+    },
+    {
+      "eager_mass": "1611070991869045385177775/1614317595559649264620901",
+      "gamma": 3,
+      "length": 281474976710656,
+      "minimax": "19342517967055045042307093/4842952786678947793862703",
+      "n": 65536
+    }
+  ],
+  "thresholds": [
+    {
+      "compact": 100,
+      "n": 12,
+      "optimum": 94,
+      "runs": {
+        "full": {
+          "calls": 23,
+          "events": 158,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 23,
+          "events": 158,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 100,
+          "cuts": 12,
+          "events": 158,
+          "history": 36,
+          "linked": 100,
+          "nominations": 8,
+          "owned": 12,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 12,
+          "upgrade": false
+        },
+        "restore": {
+          "calls": 100,
+          "cuts": 12,
+          "events": 158,
+          "history": 36,
+          "linked": 100,
+          "nominations": 8,
+          "owned": 12,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 12,
+          "upgrade": false
+        }
+      }
+    },
+    {
+      "compact": 222,
+      "n": 18,
+      "optimum": 141,
+      "runs": {
+        "full": {
+          "calls": 35,
+          "events": 240,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 35,
+          "events": 240,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 222,
+          "cuts": 18,
+          "events": 240,
+          "history": 54,
+          "linked": 222,
+          "nominations": 12,
+          "owned": 18,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 18,
+          "upgrade": false
+        },
+        "restore": {
+          "calls": 222,
+          "cuts": 18,
+          "events": 240,
+          "history": 54,
+          "linked": 222,
+          "nominations": 12,
+          "owned": 18,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 18,
+          "upgrade": false
+        }
+      }
+    },
+    {
+      "compact": 392,
+      "n": 24,
+      "optimum": 188,
+      "runs": {
+        "full": {
+          "calls": 47,
+          "events": 322,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 47,
+          "events": 322,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 392,
+          "cuts": 24,
+          "events": 322,
+          "history": 72,
+          "linked": 392,
+          "nominations": 16,
+          "owned": 24,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 22,
+          "upgrade": false
+        },
+        "restore": {
+          "calls": 392,
+          "cuts": 24,
+          "events": 322,
+          "history": 72,
+          "linked": 392,
+          "nominations": 16,
+          "owned": 24,
+          "promotions": 0,
+          "retired": 0,
+          "rows": 22,
+          "upgrade": false
+        }
+      }
+    },
+    {
+      "compact": 6512,
+      "n": 132,
+      "optimum": 1034,
+      "runs": {
+        "full": {
+          "calls": 263,
+          "events": 1798,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 263,
+          "events": 1798,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 1481,
+          "cuts": 15,
+          "events": 1798,
+          "history": 396,
+          "linked": 11660,
+          "nominations": 88,
+          "owned": 15,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 15,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 1481,
+          "cuts": 15,
+          "events": 1798,
+          "history": 396,
+          "linked": 11660,
+          "nominations": 88,
+          "owned": 15,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 15,
+          "upgrade": true
+        }
+      }
+    },
+    {
+      "compact": 8944,
+      "n": 156,
+      "optimum": 1222,
+      "runs": {
+        "full": {
+          "calls": 311,
+          "events": 2126,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "paid": {
+          "calls": 311,
+          "events": 2126,
+          "nominations": 0,
+          "promotions": 2,
+          "rows": 0,
+          "upgrade": false
+        },
+        "replay": {
+          "calls": 1753,
+          "cuts": 15,
+          "events": 2126,
+          "history": 468,
+          "linked": 16276,
+          "nominations": 104,
+          "owned": 15,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 15,
+          "upgrade": true
+        },
+        "restore": {
+          "calls": 1753,
+          "cuts": 15,
+          "events": 2126,
+          "history": 468,
+          "linked": 16276,
+          "nominations": 104,
+          "owned": 15,
+          "promotions": 2,
+          "retired": 0,
+          "rows": 15,
+          "upgrade": true
+        }
+      }
+    }
+  ],
+  "worlds": [
+    {
+      "common": 352,
+      "length": 1296,
+      "n": 36,
+      "prices": [
+        {
+          "eager_mass": "1084717/1841563",
+          "gamma": 1,
+          "minimax": "12735337/9207815"
+        }
+      ],
+      "runs": [
+        {
+          "full": {
+            "calls": 71,
+            "events": 356,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "paid": {
+            "calls": 71,
+            "events": 356,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "replay": {
+            "calls": 351,
+            "cuts": 9,
+            "events": 356,
+            "history": 108,
+            "linked": 1296,
+            "nominations": 36,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          },
+          "restore": {
+            "calls": 351,
+            "cuts": 9,
+            "events": 356,
+            "history": 108,
+            "linked": 1296,
+            "nominations": 36,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          }
+        },
+        {
+          "full": {
+            "calls": 71,
+            "events": 5544,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "paid": {
+            "calls": 71,
+            "events": 5544,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "replay": {
+            "calls": 351,
+            "cuts": 9,
+            "events": 5544,
+            "history": 108,
+            "linked": 1261,
+            "nominations": 36,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          },
+          "restore": {
+            "calls": 351,
+            "cuts": 9,
+            "events": 5544,
+            "history": 108,
+            "linked": 1261,
+            "nominations": 36,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          }
+        }
+      ]
+    },
+    {
+      "common": 472,
+      "length": 2304,
+      "n": 48,
+      "prices": [
+        {
+          "eager_mass": "19567061/28288151",
+          "gamma": 1,
+          "minimax": "40778461/28288151"
+        }
+      ],
+      "runs": [
+        {
+          "full": {
+            "calls": 95,
+            "events": 476,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "paid": {
+            "calls": 95,
+            "events": 476,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "replay": {
+            "calls": 471,
+            "cuts": 9,
+            "events": 476,
+            "history": 144,
+            "linked": 2304,
+            "nominations": 48,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          },
+          "restore": {
+            "calls": 471,
+            "cuts": 9,
+            "events": 476,
+            "history": 144,
+            "linked": 2304,
+            "nominations": 48,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          }
+        },
+        {
+          "full": {
+            "calls": 95,
+            "events": 9696,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "paid": {
+            "calls": 95,
+            "events": 9696,
+            "nominations": 0,
+            "promotions": 1,
+            "rows": 0,
+            "upgrade": false
+          },
+          "replay": {
+            "calls": 471,
+            "cuts": 9,
+            "events": 9696,
+            "history": 144,
+            "linked": 2257,
+            "nominations": 48,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          },
+          "restore": {
+            "calls": 471,
+            "cuts": 9,
+            "events": 9696,
+            "history": 144,
+            "linked": 2257,
+            "nominations": 48,
+            "owned": 9,
+            "promotions": 1,
+            "retired": 0,
+            "rows": 9,
+            "upgrade": true
+          }
+        }
+      ]
+    }
+  ]
+}

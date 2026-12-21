@@ -6,11 +6,14 @@ import json
 from pathlib import Path
 
 from ..oracle.cut import minimum
-from . import activation_dispatch, rank_dispatch
+from . import activation_dispatch, rank_dispatch, rent, transfer
 from .probe_traces import _Replay
 from .rectangle_checks import _staircase
 from .traces import _expect
 from .weighted_traces import _input, validate
+
+
+WINDOW_CONTROLS = ("sorted", "window", "compact")
 
 
 def _first(job, role):
@@ -139,10 +142,12 @@ def _retire(job, rows, columns, candidates, closure):
 
 def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, policy):
     live = policy != "sample"
+    linked = policy in ("retire", *WINDOW_CONTROLS)
     ranked = policy in ("double", "prefix", "universal", "dense", "runs", "bits",
                         *rank_dispatch.PACKED)
     rank_fields = {}
-    active = ranked or policy in ("frontier", "pivot")
+    transfer_plan = "restore" if policy == "recover" else policy
+    active = ranked or transfer_plan in ("frontier", "pivot", *rent.ADAPTIVE, *transfer.POLICIES)
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
     m, n = map(len, distinct)
     transpose = m < n
@@ -165,11 +170,11 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
     cells = [pair(s, t) for s, t in product(rows, columns)]
     if "contact_policy" in log or live:
         prefix.update(policy=policy, **extras)
-        expected_index = (active or policy in ("groups", "retire")) and not certified
+        expected_index = (active or linked or policy == "groups") and not certified
         if log["contact_index_declined"] or (log["contact_index_bytes"] > 0) != expected_index:
             raise ValueError("missing grouping index or unexpected allocation")
     visited = [] if certified else cells
-    if active or policy in ("groups", "retire"):
+    if active or linked or policy == "groups":
         visited = _exceptions(job, rows, columns, pair)
         prefix["bulk"] = len(cells) - len(visited)
         if (not visited) != certified:
@@ -179,8 +184,11 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
         proof = job._answer(key)
         if proof is None or proof[1] != (key[1] in closure[key[0]]):
             raise ArithmeticError("bulk certificate hides an unresolved or wrong answer")
-    if active or policy == "retire":
-        if not active:
+    if active or linked:
+        if transfer_plan in (*rent.ADAPTIVE, *transfer.DELAYED) or (policy in transfer.EAGER and not certified):
+            visited, decisions, rank_fields = transfer.replay(job, rows, columns, closure, transfer_plan)
+            changes = {}
+        elif not active:
             visited, decisions, changes = _retire(job, rows, columns, visited, closure)
         elif certified:
             visited, decisions, changes = [], [], activation_dispatch.fields()
@@ -206,6 +214,14 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
                   contact="certified" if certified else "meeting")
     fields.update({"contact_" + k: v for k, v in prefix.items()})
     fields.update(rank_fields)
+    if policy in (*WINDOW_CONTROLS, "recover"):
+        size = 256 * (m + n) if policy == "window" else 32 * (m + n) + 128 * min(m, n)
+        fields.update(factor_bytes=2560 + size, factor_request=2560 + size)
+        _expect(2560 + size, plan["scratch"], "factor plan charge")
+        if policy != "sorted":
+            opened = sum(v is not None for v in _first(job, job.row).values())
+            fields.update(window_bytes=0 if certified else 8 * len(rows), window_declined=False,
+                          window_resumed=0 if certified else opened, window_released=0)
     for field, value in fields.items():
         _expect(value, log[field], "dispatch " + field)
     for field, value in dict(count=scalar, sources=m, targets=n,
@@ -231,7 +247,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("private", type=Path)
     policies = ("sample", "live", "groups", "retire", "frontier", "pivot", "double",
-                "prefix", "universal", "dense", "runs", "bits", *rank_dispatch.PACKED)
+                "prefix", "universal", "dense", "runs", "bits", *rank_dispatch.PACKED,
+                *rent.ADAPTIVE, *transfer.POLICIES, *WINDOW_CONTROLS, "recover")
     parser.add_argument("--policy", choices=policies, default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))

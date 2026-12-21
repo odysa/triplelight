@@ -7,11 +7,59 @@ from pathlib import Path
 import panel
 import band_census
 import stream_panel
+import disk_panel
 
 ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_all_disk_scans_match_raw_sort_and_overlap_forecasts(self):
+        runs = list(disk_panel.replay(ROOT / "disk-v15.jsonl"))
+        self.assertEqual(sum(r["n"] for r in runs), 108)
+        for row in runs:
+            self.assertTrue(row["oracle"])
+            if row["permutation"] in ("pos", "osp", "ops"):
+                self.assertEqual(row["file_read_bytes"], row["maximum"])
+            if row["permutation"] == "spo" or row["batch"] == 4096:
+                self.assertEqual(row["file_bytes"], row["file_read_bytes"])
+            if row["permutation"] == "sop" and row["case"] == "wide":
+                self.assertEqual(row["overlapping"], 0)
+                self.assertEqual(row["interval_upper"], row["file_bytes"])
+        large = disk_panel.dimensions(100_000_000,65536,4096)
+        self.assertEqual(large["windows"], 1526)
+        self.assertEqual(large["directory_bytes"], 87028)
+        self.assertEqual(large["pending_bytes"], 150011904)
+
+    def test_endpoint_projection_delays_each_live_endpoint_exactly_once(self):
+        reports = panel.replay(ROOT / "endpoint-v14.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 72)
+        cases = {(r["data"], r["arm"]): r["operations"] for r in reports}
+        for data, live in zip(("ontology", "citations", "random", "repeated", "hubs", "dense"),
+                              (0, 776, 0, 64, 1088, 32000), strict=True):
+            for op in ("degree", "weight"):
+                self.assertEqual(cases[data, "weight_lazy"][op]["weight_calls"], live)
+                self.assertEqual(cases[data, "weight_delay"][op]["weight_calls"], live)
+                self.assertGreaterEqual(cases[data, "weight_cross"][op]["weight_calls"], live)
+                self.assertEqual(cases[data, "weight_cross"][op]["weight_calls"],
+                                 cases[data, "weight_reverse"][op]["weight_calls"])
+        self.assertEqual(cases["citations", "weight_lazy"]["weight"]["buffered"], 9813)
+        self.assertGreater(cases["dense", "weight_lazy"]["degree"]["bytes"],
+                           cases["dense", "weight_cross"]["degree"]["bytes"])
+
+    def test_per_endpoint_multiplicity_and_weight_plane_overhead(self):
+        reports = panel.replay(ROOT / "weights-v13.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 48)
+        cases = {(r["data"], r["arm"]): r for r in reports}
+        for data in ("ontology", "citations", *panel.GENERATED):
+            direct = cases[data, "weight_cross"]
+            self.assertEqual(direct["bytes"], cases[data, "weight_reverse"]["bytes"])
+            for op in direct["operations"].values():
+                self.assertEqual(op["decoded"] + op["sorted"], 0)
+        sums = cases["citations", "weight_cross"]["operations"]
+        self.assertEqual(sums["weight"]["buffered"], 32278)
+        self.assertEqual(sums["degree"]["buffered"], 11472)
+        self.assertEqual(sums["degree"]["bytes"], 13926240)
+
     def test_selected_rectangle_costs_and_inverse_controls(self):
         runs = panel.replay(ROOT / "rectangles-v12.jsonl")
         self.assertEqual(sum(r["n"] for r in runs), 108)

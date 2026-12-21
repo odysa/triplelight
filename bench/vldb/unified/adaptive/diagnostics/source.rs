@@ -3,7 +3,7 @@
 use crate::{
     adaptive::{Policy, Relation, Strategy},
     contract::{Index, Triple, Work, ORDERS},
-    paged::{self, Archive, Query, Traffic},
+    paged::{self, Archive, Plan, Query, Traffic},
 };
 use std::{
     fs::File,
@@ -45,22 +45,45 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         ..Policy::default()
     };
     let full = cap == "loaded";
-    let streamed = cap.starts_with("pages");
-    let limit = if full {
-        0
+    let auto = cap.strip_prefix("auto");
+    let online = cap.strip_prefix("online");
+    let (limit, factor) = if let Some(grid) = cap.strip_prefix("grid") {
+        let (k, r) = grid.split_once('x').expect("grid KxR");
+        (
+            k.parse::<usize>().expect("strip rows"),
+            Some(r.parse::<usize>().expect("slice count")),
+        )
+    } else if let Some(width) = auto.or(online) {
+        (width.parse::<usize>().expect("strip rows"), None)
+    } else if full {
+        (0, None)
     } else {
-        cap.trim_start_matches("pages")
-            .parse::<usize>()
-            .expect("input row cap")
+        (
+            cap.trim_start_matches("pages")
+                .parse::<usize>()
+                .expect("input row cap"),
+            None,
+        )
     };
     let clock = Instant::now();
     let file = File::open(data)?;
     let bytes = file.metadata()?.len();
+    let (mode, plan) = if auto.is_some() {
+        ("auto", Some(Plan::Known(bytes / 24)))
+    } else if online.is_some() {
+        ("online", Some(Plan::Online))
+    } else {
+        ("fixed", factor.map(Plan::Fixed))
+    };
     let mut count = 0u64;
     let source = rows(BufReader::with_capacity(BUFFER, file)).inspect(|_| count += 1);
-    let (index, size, build, write) = if streamed {
+    let (index, size, build, write) = if plan.is_some() || cap.starts_with("pages") {
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
-        let size = paged::write(source, &mut sink, limit, policy, |_, _, _| 1)?;
+        let size = if let Some(r) = plan {
+            paged::grid(source, &mut sink, limit, r, policy, |_, _, _| 1)?
+        } else {
+            paged::write(source, &mut sink, limit, policy, |_, _, _| 1)?
+        };
         sink.flush()?;
         (None, size, clock.elapsed().as_nanos(), 0)
     } else {
@@ -105,13 +128,16 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         std::str::from_utf8(&head[..8]).unwrap()
     } else {
         let mut file = Archive::open(image, &mut charge)?;
-        file.visit(
-            Query::new(ORDERS[0], &[], 0, None)?,
-            &mut charge,
-            &mut compare,
-        )?;
+        let q = Query::new(ORDERS[0], &[], 0, None)?;
+        let format = if plan.is_some() {
+            file.buffered(q, limit, &mut charge, &mut compare)?;
+            "TLGRID01"
+        } else {
+            file.visit(q, &mut charge, &mut compare)?;
+            "TLPAGE01"
+        };
         assert_eq!(charge.directory + charge.images, length);
-        "TLPAGE01"
+        format
     };
     assert!(reference.next().is_none());
     assert_eq!(checked, count);
@@ -122,6 +148,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         leaves,
         parts,
         local,
+        ..
     } = charge;
     let Work {
         read_bytes,
@@ -135,8 +162,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         navigation,
         replicas,
     } = size;
+    let factor = factor.unwrap_or(0);
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}}}"#
     );
     Ok(())
 }

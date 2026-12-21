@@ -158,8 +158,11 @@ pub(super) struct Meter {
     replay_ns: u128,
     replay_bytes: Option<usize>,
     retained: Option<usize>,
-    marked: Option<(usize, bool)>,
+    marked: Option<(usize, usize, bool, u128)>,
+    sign_index: Option<[usize; 3]>,
+    retention_ns: Option<u128>,
     sign_prefix: Option<(usize, [usize; 2], u128)>,
+    weight_probe: Option<[usize; 2]>,
     ordinal_order: Option<([u32; 3], [u32; 3])>,
     total_ns: u128,
     probe_ns: u128,
@@ -246,11 +249,26 @@ impl Meter {
         self.replay_bytes = Some(bytes);
     }
 
-    pub(super) fn sign_prefix(&mut self, started: Option<Instant>, labels: usize, mass: [usize; 2]) {
-        if let Some(t) = started { self.sign_prefix = Some((labels, mass, t.elapsed().as_nanos())) }
+    pub(super) fn sign_prefix(
+        &mut self, started: Option<Instant>, labels: usize, mass: [usize; 2], weighed: Option<[usize; 2]>,
+    ) {
+        if let Some(t) = started {
+            self.sign_prefix = Some((labels, mass, t.elapsed().as_nanos()));
+            self.weight_probe = weighed;
+        }
     }
 
-    pub(super) fn marked(&mut self, rows: usize, complement: bool) { self.marked = Some((rows, complement)) }
+    pub(super) fn marked(&mut self, started: Option<Instant>, rows: usize, labels: usize, complement: bool) {
+        if let Some(t) = started { self.marked = Some((rows, labels, complement, t.elapsed().as_nanos())) }
+    }
+
+    pub(super) fn sign_index(&mut self, covered: usize, selected: usize, writes: usize) {
+        self.sign_index = Some([covered, selected, writes]);
+    }
+
+    pub(super) fn compacted(&mut self, started: Option<Instant>) {
+        if let Some(t) = started { self.retention_ns = Some(t.elapsed().as_nanos()) }
+    }
 
     pub(super) fn replayed(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.replay_ns = t.elapsed().as_nanos() }
@@ -567,12 +585,27 @@ impl Meter {
             }
             if let Some((k, [no, yes], ns)) = self.sign_prefix {
                 use std::fmt::Write;
-                write!(&mut product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
-                    \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
+                if let Some([reads, chunks]) = self.weight_probe {
+                    write!(&mut product, ",\"weight_labels\":{k},\"weight_lower_no\":{no},\
+                        \"weight_lower_yes\":{yes},\"weight_ns\":{ns},\"weight_reads\":{reads},\
+                        \"weight_chunks\":{chunks}").unwrap();
+                } else {
+                    write!(&mut product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
+                        \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
+                }
             }
-            if let Some((n, complement)) = self.marked {
+            if let Some((n, labels, complement, ns)) = self.marked {
                 use std::fmt::Write;
-                write!(&mut product, ",\"marked_rows\":{n},\"complement\":{complement}").unwrap();
+                write!(&mut product, ",\"marked_rows\":{n},\"marked_labels\":{labels},\"complement\":{complement},\"mark_ns\":{ns}").unwrap();
+            }
+            if let Some([covered, selected, writes]) = self.sign_index {
+                use std::fmt::Write;
+                write!(&mut product, ",\"indexed_labels\":{covered},\"selected_labels\":{selected},\
+                    \"index_words\":{writes}").unwrap();
+            }
+            if let Some(ns) = self.retention_ns {
+                use std::fmt::Write;
+                write!(&mut product, ",\"retention_ns\":{ns}").unwrap();
             }
             if self.factor_request != 0 {
                 use std::fmt::Write;

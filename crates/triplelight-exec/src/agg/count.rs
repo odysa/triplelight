@@ -1,4 +1,5 @@
-//! Exact aggregate pushdown for pure BGPs. Unsupported algebra keeps the ordinary evaluator.
+//! Exact aggregate pushdown. Unsupported algebra keeps the ordinary evaluator.
+mod mass;
 use crate::{Ctx, Row, UNBOUND, bgp, pattern, storage_failure};
 use crate::{
     model::{Perm, TermId},
@@ -29,6 +30,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             && let [(out, AggregateExpression::CountSolutions { distinct: false })] = aggs
             && let Some(n) = self.try_count_rectangle(inner).or_else(|| self.try_count_closed(inner))
                 .or_else(|| self.try_count_open(inner))
+                .or_else(|| self.try_star_product(inner))
         {
             let mut row = self.empty_row();
             row[self.var(out)] = self.count_literal(n);

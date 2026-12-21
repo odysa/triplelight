@@ -1,17 +1,26 @@
 //! Reversible ordinal replay. A demand directory already stores the
 //! original pair for each ordinal. Borrow one or both bound endpoints
 //! until the batch commits or has to restore the input.
-use super::protocol::{SignRule, SlotMode};
+mod weights;
+
+use super::protocol::{SignRule, SlotMode, WeightRule};
 use super::{Meter, Mode, Row, Searches, Space, Table, TermId, Verdict};
 use std::ops::Range;
 
 impl SlotMode {
     fn linked(self) -> bool {
-        matches!(self, Self::Linked) || self.weighted()
+        matches!(self, Self::Linked | Self::Negative) || self.weighted()
     }
 
     fn weighted(self) -> bool {
-        matches!(self, Self::Minority | Self::Prefix(_))
+        matches!(
+            self,
+            Self::Minority
+                | Self::Prefix(_)
+                | Self::List { .. }
+                | Self::Bitmap { .. }
+                | Self::Chunks { .. }
+        )
     }
 }
 
@@ -44,8 +53,53 @@ impl SignRule {
     }
 }
 
+/// Dense replay keeps masks in a tail and indexes signs at the front.
+/// Interleaved replay uses opposite ends of each full 32-row chunk.
+#[derive(Clone, Copy)]
+struct Positions {
+    base: usize,
+    step: usize,
+}
+
+impl Positions {
+    fn new(n: usize, mode: SlotMode) -> Self {
+        if matches!(mode, SlotMode::Chunks { .. }) {
+            Self { base: 0, step: 32 }
+        } else {
+            Self {
+                base: n - n.div_ceil(32),
+                step: 1,
+            }
+        }
+    }
+
+    fn mask(self, chunk: usize) -> usize {
+        self.base + self.step * chunk
+    }
+
+    fn signs(self, chunk: usize) -> usize {
+        self.step * (chunk + 1) - 1
+    }
+}
+
+enum SignIndex {
+    List([u32; 2]),
+    Bitmap(u32),
+}
+
+#[derive(Default)]
+struct Marks {
+    rows: usize,
+    labels: usize,
+    covered: usize,
+    selected: usize,
+    writes: usize,
+}
+
 #[derive(Default)]
 struct Choice {
+    index: Option<SignIndex>,
+    weighed: Option<[usize; 2]>,
     complement: bool,
     labels: usize,
     mass: [usize; 2],
@@ -129,7 +183,159 @@ impl<'a> Loan<'a> {
         Some(())
     }
 
-    fn choose(&self, space: &Space<'_>) -> Option<Choice> {
+    /// After inspecting a verdict, its count word becomes available. Never
+    /// overwrite a later multiplicity. No row moves until the remaining
+    /// verdicts have also been validated.
+    fn indexed(&mut self, space: &Space<'_>, mut index: SignIndex, early: bool) -> Option<Choice> {
+        let n = self.rows.len();
+        let tail = n - n.div_ceil(32);
+        let mut choice = Choice::default();
+        let positions = Positions::new(n, self.mode);
+        for id in 0..self.table.len() {
+            if id.is_multiple_of(4096) {
+                space.check()
+            }
+            let yes = self.table.answer(id as u32)?;
+            // Like the full control, a full scan need only add positives.
+            if early || yes {
+                choice.mass[usize::from(yes)] += (self.rows[id][self.target].0 >> 32) as usize;
+            }
+            match &mut index {
+                SignIndex::List(heads) => {
+                    // The last ceil(n/32) words belong to the row masks.
+                    // Validate their labels a second time in the suffix.
+                    if id < tail {
+                        let head = &mut heads[usize::from(yes)];
+                        self.store(id, *head);
+                        *head = id as u32 + 1;
+                    }
+                }
+                SignIndex::Bitmap(partial) => {
+                    *partial |= u32::from(yes) << (id % 32);
+                    if id % 32 == 31 {
+                        // Both placements preserve unconsumed counts.
+                        self.store(positions.signs(id / 32), *partial);
+                        *partial = 0;
+                    }
+                }
+            }
+            choice.labels = id + 1;
+            if early
+                && let Some(complement) =
+                    SignRule::Exact.decide(n, self.table.len() - choice.labels, choice.mass)
+            {
+                choice.complement = complement;
+                break;
+            }
+        }
+        if !early {
+            choice.complement = choice.mass[1] > n / 2;
+            choice.mass[0] = n - choice.mass[1];
+        }
+        choice.index = Some(index);
+        Some(choice)
+    }
+
+    fn store(&mut self, id: usize, high: u32) -> usize {
+        let word = &mut self.rows[id][self.target].0;
+        let old = *word;
+        *word = (old & u64::from(u32::MAX)) | (u64::from(high) << 32);
+        (old >> 32) as usize
+    }
+
+    /// Preserve the final label's head on every complete sign-word write.
+    /// Moving a row-mask clear here also reveals the first label's weight.
+    /// No ordinal or occurrence link is overwritten by either operation.
+    fn anchored(&mut self, rule: WeightRule, space: &Space<'_>) -> Option<Choice> {
+        let n = self.rows.len();
+        let labels = self.table.len();
+        let mut partial = 0u32;
+        let mut weights = weights::Weights::default();
+        let prefix = matches!(
+            rule,
+            WeightRule::MaskPrefix
+                | WeightRule::MaskBudget
+                | WeightRule::MaskInterleave
+                | WeightRule::MaskGroups
+                | WeightRule::MaskEager
+        );
+        let eager = rule.eager(n, labels);
+        let mut reads = 0;
+        let mut known_until = 0;
+        let choice = |partial, labels, reads, chunks, (complement, mass)| Choice {
+            index: Some(SignIndex::Bitmap(partial)),
+            weighed: Some([reads, chunks]),
+            complement,
+            labels,
+            mass,
+        };
+        for id in 0..labels {
+            if id.is_multiple_of(4096) {
+                space.check()
+            }
+            let yes = self.table.answer(id as u32)?;
+            partial |= u32::from(yes) << (id % 32);
+            match id % 32 {
+                0 if rule.uses_masks() => weights.mask(yes, self.store(id, 0)),
+                31 => {
+                    weights.label(yes, Some(self.store(id, partial)));
+                    partial = 0;
+                }
+                _ if yes && reads < eager => {
+                    let count = (self.rows[id][self.target].0 >> 32) as usize;
+                    weights.label(true, Some(count));
+                    reads += 1;
+                    known_until = id + 1;
+                }
+                _ => weights.label(yes, None),
+            }
+            // A decision at any earlier point in this chunk would use
+            // the same number of index words. Keep the last 31 bits in
+            // the scalar and validate the remaining suffix during marking.
+            if prefix
+                && id % 32 == 30
+                && id + 1 < labels
+                && let Some(result) = weights.prefix(n, labels)
+            {
+                return Some(choice(partial, id + 1, reads, 0, result));
+            }
+        }
+
+        let [additional, chunks] = weights.weigh(
+            n,
+            rule,
+            partial,
+            known_until,
+            |id| (self.rows[id][self.target].0 >> 32) as u32,
+            || space.check(),
+        );
+        reads += additional;
+        Some(choice(
+            partial,
+            labels,
+            reads,
+            chunks,
+            weights.choose(n, rule)?,
+        ))
+    }
+
+    fn choose(&mut self, space: &Space<'_>) -> Option<Choice> {
+        match self.mode {
+            SlotMode::Negative => {
+                return Some(Choice {
+                    complement: true,
+                    ..Choice::default()
+                });
+            }
+            SlotMode::Chunks {
+                rule: WeightRule::Stride,
+                ..
+            } => return self.indexed(space, SignIndex::Bitmap(0), false),
+            SlotMode::Chunks { rule, .. } => return self.anchored(rule, space),
+            SlotMode::List { early } => return self.indexed(space, SignIndex::List([0, 0]), early),
+            SlotMode::Bitmap { early } => return self.indexed(space, SignIndex::Bitmap(0), early),
+            _ => {}
+        }
         let n = self.rows.len();
         let labels = self.table.len();
         if let SlotMode::Prefix(rule) = self.mode {
@@ -144,6 +350,8 @@ impl<'a> Loan<'a> {
                 if let Some(complement) = rule.decide(n, labels - k, mass) {
                     return Some(Choice {
                         complement,
+                        index: None,
+                        weighed: None,
                         labels: k,
                         mass,
                     });
@@ -169,55 +377,153 @@ impl<'a> Loan<'a> {
             complement: yes > n / 2,
             labels,
             mass: [n - yes, yes],
+            index: None,
+            weighed: None,
         })
     }
 
-    /// Store 32 acceptance bits per target high word in a dense tail.
-    /// The low words remain available as list heads, including when all
-    /// pairs are distinct. Visit each occurrence of the selected side once.
-    fn mark(&mut self, complement: bool, space: &Space<'_>) -> Option<usize> {
+    /// The selected label's low word still heads its occurrence chain.
+    /// Source links never share space with a sign index or acceptance mask.
+    fn mark_chain(
+        &mut self,
+        mut head: u32,
+        positions: Positions,
+        visits: &mut usize,
+        space: &Space<'_>,
+    ) {
+        while head != 0 {
+            if visits.is_multiple_of(4096) {
+                space.check()
+            }
+            let i = head as usize - 1;
+            self.rows[positions.mask(i / 32)][self.target].0 |= 1 << (32 + i % 32);
+            head = (self.rows[i][self.source].0 >> 32) as u32;
+            *visits += 1;
+        }
+    }
+
+    /// The index covers only labels already checked during sign selection.
+    /// Validate the entire remaining suffix even when no rows can survive.
+    fn mark(&mut self, choice: &Choice, space: &Space<'_>) -> Option<Marks> {
         let target = self.target;
         let tail = self.rows.len() - self.rows.len().div_ceil(32);
-        for (i, row) in self.rows[tail..].iter_mut().enumerate() {
+        let positions = Positions::new(self.rows.len(), self.mode);
+        let cleared = match self.mode {
+            SlotMode::Chunks { rule, .. } if rule.uses_masks() => choice.labels.div_ceil(32),
+            _ => 0,
+        };
+        for (i, row) in self.rows[positions.base..]
+            .iter_mut()
+            .step_by(positions.step)
+            .skip(cleared)
+            .enumerate()
+        {
             if i.is_multiple_of(4096) {
                 space.check()
             }
-            row[target].0 &= u32::MAX as u64;
+            row[target].0 &= u64::from(u32::MAX);
         }
-        let mut visits = 0usize;
-        for id in 0..self.table.len() {
+        let mut marks = Marks::default();
+        match choice.index {
+            None => {}
+            Some(SignIndex::List(heads)) => {
+                marks.covered = choice.labels.min(tail);
+                marks.writes = marks.covered;
+                let mut current = heads[usize::from(!choice.complement)];
+                while current != 0 {
+                    let id = current as usize - 1;
+                    let label = self.rows[id][target].0;
+                    current = (label >> 32) as u32;
+                    self.mark_chain(label as u32, positions, &mut marks.rows, space);
+                    marks.selected += 1;
+                }
+            }
+            Some(SignIndex::Bitmap(partial)) => {
+                marks.covered = choice.labels;
+                marks.writes = choice.labels / 32;
+                for c in 0..choice.labels.div_ceil(32) {
+                    if c.is_multiple_of(128) {
+                        space.check()
+                    }
+                    let mut signs = if c < marks.writes {
+                        (self.rows[positions.signs(c)][target].0 >> 32) as u32
+                    } else {
+                        partial
+                    };
+                    if choice.complement {
+                        let count = (choice.labels - c * 32).min(32);
+                        signs = !signs & (u32::MAX >> (32 - count));
+                    }
+                    while signs != 0 {
+                        let id = c * 32 + signs.trailing_zeros() as usize;
+                        let head = self.rows[id][target].0 as u32;
+                        self.mark_chain(head, positions, &mut marks.rows, space);
+                        marks.selected += 1;
+                        signs &= signs - 1;
+                    }
+                }
+            }
+        }
+        marks.labels = marks.selected;
+        for id in marks.covered..self.table.len() {
             if id.is_multiple_of(4096) {
                 space.check()
             }
-            if self.table.answer(id as u32)? == complement {
-                continue;
-            }
-            let mut head = self.rows[id][target].0 as u32;
-            while head != 0 {
-                if visits.is_multiple_of(4096) {
-                    space.check()
-                }
-                let i = head as usize - 1;
-                self.rows[tail + i / 32][target].0 |= 1 << (32 + i % 32);
-                head = (self.rows[i][self.source].0 >> 32) as u32;
-                visits += 1;
+            if self.table.answer(id as u32)? != choice.complement {
+                marks.labels += 1;
+                let head = self.rows[id][target].0 as u32;
+                self.mark_chain(head, positions, &mut marks.rows, space);
             }
         }
-        Some(visits)
+        Some(marks)
+    }
+
+    /// A mask at the first row of its chunk can be carried through
+    /// retain_mut. Commit only after all fallible work and a final poll.
+    /// The owned vector is private until complete. On a later interrupt
+    /// it is dropped with the aborted query, without publishing ordinals
+    /// or depending on retain_mut's internal panic-recovery layout.
+    fn retain_chunks(&mut self, complement: bool, mut poll: impl FnMut()) {
+        poll();
+        let mut committed = std::mem::take(self.rows);
+        self.pending = 0..0;
+        let mut index = 0usize;
+        let mut mask = 0u32;
+        committed.retain_mut(|row| {
+            if index.is_multiple_of(32) {
+                if index != 0 && index.is_multiple_of(4096) {
+                    poll();
+                }
+                mask = (row[self.target].0 >> 32) as u32;
+            }
+            let keep = (mask & 1 != 0) != complement;
+            mask >>= 1;
+            index += 1;
+            if keep {
+                let pair = self.table.demand(row[self.source].0 as u32);
+                row[self.source] = pair.0;
+                row[self.target] = pair.1;
+            }
+            keep
+        });
+        *self.rows = committed;
     }
 
     /// Read chunk c before moving any of its rows. Its mask lives at
-    /// N-ceil(N/32)+c >= 32*c, so earlier chunks cannot have moved it.
+    /// 32*c or N-ceil(N/32)+c, so earlier chunks cannot have moved it.
     /// Every unprocessed ordinal stays in the suffix for rollback on drop.
     fn compact(&mut self, complement: bool, space: &Space<'_>) {
+        if matches!(self.mode, SlotMode::Chunks { retain: true, .. }) {
+            return self.retain_chunks(complement, || space.check());
+        }
         let target = self.target;
         let chunks = self.rows.len().div_ceil(32);
-        let tail = self.rows.len() - chunks;
+        let positions = Positions::new(self.rows.len(), self.mode);
         for c in 0..chunks {
             if c.is_multiple_of(128) {
                 space.check()
             }
-            let mut mask = (self.rows[tail + c][target].0 >> 32) as u32;
+            let mut mask = (self.rows[positions.mask(c)][target].0 >> 32) as u32;
             if complement {
                 // Only real rows invert. Padding in the final chunk stays zero.
                 let count = (self.rows.len() - c * 32).min(32);
@@ -251,20 +557,20 @@ impl<'a> Loan<'a> {
         result?;
         let started = meter.begin();
         if self.mode.linked() {
-            let Choice {
-                complement,
-                labels,
-                mass,
-            } = self.choose(space)?;
+            let choice = self.choose(space)?;
             if self.mode.weighted() {
-                meter.sign_prefix(started, labels, mass);
+                meter.sign_prefix(started, choice.labels, choice.mass, choice.weighed);
             }
-            // The certificate decides only cost. Marking still validates
-            // every verdict, even past the prefix, before compaction.
-            let marked = self.mark(complement, space)?;
-            meter.marked(marked, complement);
+            let mark_started = meter.begin();
+            let marked = self.mark(&choice, space)?;
+            meter.marked(mark_started, marked.rows, marked.labels, choice.complement);
+            if choice.index.is_some() {
+                meter.sign_index(marked.covered, marked.selected, marked.writes);
+            }
             meter.replayed(started);
-            self.compact(complement, space);
+            let retain_started = meter.begin();
+            self.compact(choice.complement, space);
+            meter.compacted(retain_started);
             return Some(());
         }
         let accept = if self.mode == SlotMode::Bits {
@@ -349,6 +655,15 @@ mod tests {
     use super::*;
     use crate::{Interrupt, MemoryBudget};
 
+    const LINKED: [SlotMode; 6] = [
+        SlotMode::Linked,
+        SlotMode::Minority,
+        SlotMode::List { early: false },
+        SlotMode::List { early: true },
+        SlotMode::Bitmap { early: false },
+        SlotMode::Bitmap { early: true },
+    ];
+
     fn bindings() -> Vec<Row> {
         (0..300)
             .flat_map(|n| [n, n, 0])
@@ -364,8 +679,8 @@ mod tests {
         // refusal may have replaced a different length of the prefix.
         let mut refusals = 0;
         let mut accepted = 0;
-        for (mode, limit) in [SlotMode::Direct, SlotMode::Linked, SlotMode::Minority]
-            .into_iter()
+        for (mode, limit) in std::iter::once(SlotMode::Direct)
+            .chain(LINKED)
             .flat_map(|mode| (0..32768).step_by(127).map(move |n| (mode, n)))
         {
             let mut rows = input.clone();
@@ -441,7 +756,7 @@ mod tests {
             )
             .unwrap();
             loan.table.commit(0, false);
-            assert_eq!(loan.mark(false, &space), Some(0));
+            assert_eq!(loan.mark(&Choice::default(), &space).unwrap().rows, 0);
             interrupt.cancel();
             loan.discard_rejected(&space);
         }))
@@ -491,7 +806,7 @@ mod tests {
                         vec![TermId(i), TermId(u64::MAX - id), TermId(id << 44)]
                     })
                     .collect();
-                for (residue, mode) in [SlotMode::Linked, SlotMode::Minority]
+                for (residue, mode) in LINKED
                     .into_iter()
                     .flat_map(|mode| [0, 1, 2, 3].map(|r| (r, mode)))
                 {
@@ -516,11 +831,34 @@ mod tests {
                         for id in 0..loan.table.len() as u32 {
                             loan.table.commit(id, u64::from(id) % 3 < residue);
                         }
-                        let complement = loan.choose(&space).unwrap().complement;
-                        let marked = loan.mark(complement, &space).unwrap();
+                        let choice = loan.choose(&space).unwrap();
+                        let complement = choice.complement;
+                        let marks = loan.mark(&choice, &space).unwrap();
+                        let marked = marks.rows;
+                        let k = choice.labels;
+                        let (covered, writes) = match mode {
+                            SlotMode::List { .. } => {
+                                let z = k.min(input.len() * 31 / 32);
+                                (z, z)
+                            }
+                            SlotMode::Bitmap { .. } => (k, k / 32),
+                            _ => (0, 0),
+                        };
+                        let selected = (0..covered)
+                            .filter(|&id| (id as u64 % 3 < residue) != complement)
+                            .count();
+                        assert_eq!(
+                            (marks.covered, marks.writes, marks.selected),
+                            (covered, writes, selected)
+                        );
+                        assert!(selected <= k.saturating_sub(1).min(marked));
+                        let all = (0..loan.table.len())
+                            .filter(|&id| (id as u64 % 3 < residue) != complement)
+                            .count();
+                        assert_eq!(all, marks.labels);
                         assert_eq!(
                             complement,
-                            mode == SlotMode::Minority && expected.len() > input.len() / 2
+                            mode.weighted() && expected.len() > input.len() / 2
                         );
                         assert_eq!(
                             marked,
@@ -557,7 +895,7 @@ mod tests {
             for id in 0..loan.table.len() as u32 - 1 {
                 loan.table.commit(id, true);
             }
-            assert!(loan.mark(false, &space).is_none());
+            assert!(loan.mark(&Choice::default(), &space).is_none());
         }
         assert_eq!(rows, input);
     }
@@ -565,3 +903,66 @@ mod tests {
 
 #[cfg(test)]
 mod sign_tests;
+
+#[cfg(test)]
+impl Loan<'_> {
+    /// Plant a complete or partial verdict fixture in directory order.
+    fn seed(&mut self, answer: impl Fn(usize) -> Option<bool>) -> usize {
+        for id in 0..self.table.len() {
+            if let Some(yes) = answer(id) {
+                self.table.commit(id as u32, yes);
+            }
+        }
+        self.table.len()
+    }
+
+    /// Rehearse indexed replay without moving or releasing any row.
+    /// Only this owner mutates the layout or restores spent weights.
+    /// Observers receive immutable inputs and the finished counters.
+    fn rehearse<T: Copy>(
+        &mut self,
+        space: &Space<'_>,
+        trials: impl IntoIterator<Item = (SlotMode, T)>,
+        expected: impl Fn(usize) -> bool,
+        mut prepare: impl FnMut(T, &[Row], &Table<Verdict>),
+        mut emit: impl FnMut(T, [usize; 6], u128),
+    ) {
+        let weights: Vec<_> = self.rows.iter().map(|row| row[self.target]).collect();
+        for (mode, trial) in trials {
+            self.mode = mode;
+            let positions = Positions::new(self.rows.len(), mode);
+            for (r, &weight) in self.rows.iter_mut().zip(&weights) {
+                r[self.target] = weight;
+            }
+            prepare(trial, self.rows, self.table);
+            let t = std::time::Instant::now();
+            let choice = self.choose(space).unwrap();
+            let marks = self.mark(&choice, space).unwrap();
+            std::hint::black_box(&self.rows);
+            let ns = t.elapsed().as_nanos();
+            for i in 0..self.rows.len() {
+                let mask = self.rows[positions.mask(i / 32)][self.target].0;
+                let marked = mask & (1 << (32 + i % 32)) != 0;
+                assert_eq!(marked ^ choice.complement, expected(i));
+            }
+            emit(
+                trial,
+                [
+                    choice.labels,
+                    marks.rows,
+                    marks.labels,
+                    marks.covered,
+                    marks.selected,
+                    marks.writes,
+                ],
+                ns,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod locality;
+
+#[cfg(test)]
+mod chunk_tests;

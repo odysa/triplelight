@@ -41,6 +41,53 @@ def laggard(n, k=32):
     return (Snapshot(range(end + 2 * n), edges), left, right), 7 * n - n // k + k - 1
 
 
+def late_root(n, k=32):
+    """A last row proven at an actual root, never at its first label."""
+    if n < 7 or not 3 <= k <= n // 2 or n % k:
+        raise ValueError("need at least seven rows and nonempty equal groups")
+    x = k + 10 * n
+    a = x + n + 1
+    left = [(x + 1 + i, 1) for i in range(n)]
+    right = [(a + 1 + 3 * n + i, 1) for i in range(n)]
+    final = left[-1][0]
+    edges = [(s, a if i else x) for i, (s, _) in enumerate(left[:-1])]
+    edges.extend((v, h) for v in range(k, x + 1) for h in range(k))
+    edges.extend(((a, k - 1), (final, k - 1)))
+    edges.extend((a, z) for z in range(a + 1, a + 1 + 2 * n))
+    for j, (t, _) in enumerate(right):
+        y, h = a + 1 + 2 * n + j, j * k // n
+        edges.extend(((h, y), (y, t)))
+        if h < k - 1:
+            edges.extend(((final, y), (a, y)))
+    end = a + 1 + 4 * n
+    edges.extend((x, z) for z in range(end, end + 2 * n))
+    return (Snapshot(range(end + 2 * n), edges), left, right), 8 * n - 2 * (n // k) + k - 3
+
+
+def turnover(n, k=32):
+    """Half the roster expires, demoting a useful final owner."""
+    if n < 12 or k < 3 or n % (2 * k):
+        raise ValueError("need a balanced first half and a nonempty second half")
+    x = k + 10 * n + 1
+    a, base = x + 1, x + 2
+    left = [(base + n + i, 1) for i in range(n)]
+    right = [(base + 2 * n + i, 1) for i in range(n)]
+    edges = [(s, a if i else x) for i, (s, _) in enumerate(left[:-1])]
+    edges.extend(((left[-1][0], 0), (0, a), (k, a), (a, k)))
+    edges.extend((v, h) for v in range(k + 1, x + 1) for h in range(1, k + 1))
+    for j, (t, _) in enumerate(right):
+        if j >= n // 2:
+            edges.append((a, t))
+        else:
+            y, h = base + j, 1 + 2 * j * k // n
+            edges.extend(((h, y), (y, t)))
+            if h < k:
+                edges.append((a, y))
+    end = base + 3 * n
+    edges.extend((x, z) for z in range(end, end + 5 * n))
+    return (Snapshot(range(end + 5 * n), edges), left, right), 7 * n + k + 1 - n // (2 * k)
+
+
 def surplus(n, k, extra=32, *, front=False, mixed=False):
     """A complete positive rectangle with permanently local, unassigned columns."""
     if k < 2 or not 1 <= extra <= n - k:

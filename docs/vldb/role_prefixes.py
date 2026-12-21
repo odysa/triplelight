@@ -19,12 +19,14 @@ class Tape:
     labels: dict
 
 
-def _classes(domain, adj, attributes):
+def _classes(domain, adj, attributes, opposite=None):
     """Number each class by the minimum ID having that complete signature."""
     leader = {}
     result = {}
     for v in sorted(domain):
         key = tuple(adj.get(v, ())), frozenset(attributes.get(v, ()))
+        if opposite is not None and any(key):
+            key = (*key, opposite[v])
         result[v] = leader.setdefault(key, v)
     return result
 
@@ -37,17 +39,42 @@ def _attributes(triples):
     return outgoing, incoming
 
 
-def _mask(row, tail, head, excluded, pins):
-    seen_tail, seen_head = set(), set()
-    for x in row:
-        keep = tail[x] not in seen_tail or head[x] not in seen_head
-        seen_tail.add(tail[x])
-        seen_head.add(head[x])
-        if pins and x not in excluded:
-            pins -= 1
-            keep = True
-        if keep:
-            yield x
+@dataclass(frozen=True)
+class Mask:
+    """Select first classes or joint cells. Only the seed must expand when dead."""
+
+    cells: bool = False
+    continuation: str = "charge"
+
+    def _keep(self, row, tail, head, live, excluded, pins):
+        seen, reached = set(), set()
+        for x in row:
+            token = (tail[x], head[x]) if self.cells else tail[x]
+            keep = head[x] not in reached or (tail[x] in live and token not in seen)
+            seen.add(token)
+            reached.add(head[x])
+            if pins and x not in excluded:
+                pins -= 1
+                keep = True
+            if keep:
+                yield x
+
+    def lists(self, edges, other, tail, head, excluded, pins, reverse_lists):
+        if self.continuation == "charge":
+            live = set(tail.values())
+        elif self.continuation == "global":
+            live = {tail[x] for x in edges.keys() | other.keys()}
+        elif self.continuation == "predicate":
+            live = {tail[x] for x in edges}
+        else:
+            raise ValueError("expected charge, global or predicate")
+        result = {}
+        for leader in live:
+            row = edges.get(leader, ())
+            # Only negative controls request a changed order or fewer pins.
+            ordered = reversed(row) if reverse_lists else row
+            result[leader] = tuple(self._keep(ordered, tail, head, live, excluded, pins))
+        return result
 
 
 def _tape(root, rows, tail, head, excluded, seats):
@@ -56,12 +83,12 @@ def _tape(root, rows, tail, head, excluded, seats):
     enqueued = {root}
     tape = Tape([], {}, {})
     for v in queue:
-        for x in rows[v]:
+        for x in rows.get(v, ()):
             tape.steps.append((v, x))
             tape.hits.setdefault(head[x], len(tape.steps))
             if seats is None or (len(tape.labels) < seats and x not in excluded):
                 tape.labels.setdefault(x, len(tape.steps))
-            if tail[x] not in enqueued:
+            if tail[x] in rows and tail[x] not in enqueued:
                 enqueued.add(tail[x])
                 queue.append(tail[x])
         tape.steps.append((v, None))
@@ -90,7 +117,8 @@ class Projection:
     """One deterministic batch. None means unrestricted meetings, 0 direct only."""
 
     def __init__(self, graph, pairs, *, plus=True, inverse=False, seats=None,
-                 other_predicates=(), pins=None, reverse_lists=False, literal=False):
+                 other_predicates=(), pins=None, reverse_lists=False, literal=False, mask=Mask(),
+                 joint=False):
         if seats is not None and (type(seats) is not int or seats < 0):
             raise ValueError("seats must be a nonnegative integer or None")
         pairs = list(dict.fromkeys(pairs))
@@ -102,22 +130,18 @@ class Projection:
         adj, back = graph.orient(inverse)
         self.source = _classes(domain, adj, outgoing)
         self.target = _classes(domain, back, incoming)
+        if joint:
+            # Active fibers use the common refinement. The absent role has no expansion.
+            s, o = self.source, self.target
+            self.source = _classes(domain, adj, outgoing, o)
+            self.target = _classes(domain, back, incoming, s)
         if pins is None:
             pins = seats or 0
         if type(pins) is not int or pins < 0:
             raise ValueError("expected a nonnegative pin count")
 
-        def lists(edges, tail, head):
-            result = {}
-            for leader in set(tail.values()):
-                row = edges.get(leader, ())
-                # Only negative controls request a changed order or fewer pins.
-                ordered = reversed(row) if reverse_lists else row
-                result[leader] = tuple(_mask(ordered, tail, head, excluded, pins))
-            return result
-
-        forward = lists(adj, self.source, self.target)
-        reverse = lists(back, self.target, self.source)
+        forward = mask.lists(adj, outgoing, self.source, self.target, excluded, pins, reverse_lists)
+        reverse = mask.lists(back, incoming, self.target, self.source, excluded, pins, reverse_lists)
         bridge = None
         if seats is None and not literal:
             bridge = {self.key(x, x) for x in graph.nodes}
