@@ -1,0 +1,38 @@
+{
+  "arms": {
+    "bitmap": {
+      "covered_all": 59048,
+      "fewer_accesses": 59048,
+      "fewer_lookups": 59048,
+      "more_accesses": 0,
+      "tied_accesses": 0,
+      "tight_selected": 28797
+    },
+    "bitmap-exact": {
+      "covered_all": 59048,
+      "fewer_accesses": 59048,
+      "fewer_lookups": 59048,
+      "more_accesses": 0,
+      "tied_accesses": 0,
+      "tight_selected": 12849
+    },
+    "list": {
+      "covered_all": 57002,
+      "fewer_accesses": 0,
+      "fewer_lookups": 59046,
+      "more_accesses": 59046,
+      "tied_accesses": 2,
+      "tight_selected": 28048
+    },
+    "list-exact": {
+      "covered_all": 58500,
+      "fewer_accesses": 0,
+      "fewer_lookups": 59046,
+      "more_accesses": 59046,
+      "tied_accesses": 2,
+      "tight_selected": 12849
+    }
+  },
+  "compositions": 59048,
+  "limit": 10
+}

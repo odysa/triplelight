@@ -7,7 +7,7 @@ from statistics import median
 
 from . import linked_dispatch as audit
 from .sign_cases import CASES, fixture, signatures
-from .sign_capture import CLOCKS, COUNTERS, DIRECTORY, POLICIES, PREFIX, blocks, source
+from .sign_capture import CLOCKS, COUNTERS, DIRECTORY, POLICIES, PREFIX, REVISION, blocks, source
 from .sign_prefix import predict
 
 
@@ -15,8 +15,8 @@ def is_count(value):
     return type(value) is int and value >= 0
 
 
-def check_source(meta):
-    expected = source(*fixture())
+def check_source(meta, revision=REVISION):
+    expected = source(*fixture(), revision)
     hashes = {"worker_sha256", "builder_sha256"}
     if meta.get("host") == "gcp-diagnostic":
         hashes.add("boot_sha256")
