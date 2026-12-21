@@ -9,6 +9,9 @@ mod operations;
 mod paged;
 #[path = "../permutations.rs"]
 mod permutations;
+#[path = "diagnostics/scan.rs"]
+mod scan_meter;
+#[path = "diagnostics/source.rs"]
 mod stream_meter;
 use adaptive::{Policy, Relation, Strategy};
 use contract::{Index, Triple, Work, ORDERS};
@@ -496,6 +499,20 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
+    if arm == "disk" {
+        let order = args.next().unwrap().parse().unwrap();
+        let batch = args.next().unwrap().parse().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::probe(&data, order, batch).unwrap();
+        return;
+    }
+    if arm == "truth" {
+        let rows = args.next().unwrap().parse::<u64>().unwrap();
+        assert!(args.next().is_none());
+        assert_eq!(fs::metadata(&data).unwrap().len(), 24 * rows);
+        scan_meter::truth(source(&data));
+        return;
+    }
     if arm == "stream" {
         let cap = args.next().unwrap();
         let scratch = args.next().unwrap();

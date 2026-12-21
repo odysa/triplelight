@@ -122,6 +122,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         leaves,
         parts,
         local,
+        ..
     } = charge;
     let Work {
         read_bytes,
