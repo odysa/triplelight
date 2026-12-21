@@ -19,6 +19,7 @@ REVISIONS = {
     "a5": "22e82ff2a41d9b832b027abc4d87f5bc6a757dc2",
     "a8-64": "00dba0d9a6d860ee14be9206b89efece55dca859",
     "a9-64": "daa6cb109b72861e7cc06a902819386108acc42d",
+    "a10-64": "1fc1cd87d0b5fc69c51a25627ce35dda5f14c3a4",
 }
 SCALE = {"a5-10m": REVISIONS["a5"], "a6-10m": "f36e769789e85b4d49515c55234ba60192b6a650"}
 DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
@@ -108,6 +109,7 @@ def stem(fixture):
 def audit_all():
     for fixture in (*SYNTHETIC, *DUMPS):
         expected = None
+        ranked_reference = None
         for version in REVISIONS:
             path = RESULTS / version / f"{stem(fixture)}.csv"
             counters = audit(path, fixture, version)
@@ -116,6 +118,12 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in ("a9-64", "a10-64"):
+                meta, _ = read(path)
+                facts = counters, tuple(meta[k] for k in ("image", "payload", "navigation", "framing"))
+                if ranked_reference is None:
+                    ranked_reference = facts
+                require(facts == ranked_reference, (fixture, version, "assembly changed the index"))
     for version, fixture in (("a1", "ontology"), ("a4", "repeated"), ("a4", "sparse"), ("a8-64", "citations")):
         replay_path = RESULTS / "replay" / f"{stem(fixture)}.csv"
         original = RESULTS / version / replay_path.name
@@ -186,7 +194,9 @@ def replay(version, fixture, source, output):
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
             if version.endswith("-64"):
                 env["TL_SUCCINCT_LEAVES"] = "64"
-            if version == "a9-64":
+            if version == "a10-64":
+                env["TL_SUCCINCT_BUILD"] = "ranked"
+            if version in ("a9-64", "a10-64"):
                 env["TL_SUCCINCT_SEEK"] = "pair"
             subprocess.run(
                 ["/usr/bin/time", timing, "nice", "-n", "16", exe, *params],
