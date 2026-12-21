@@ -178,6 +178,8 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
         Sharing::Stars,
         Sharing::Classes,
         Sharing::Cut,
+        Sharing::Ranks,
+        Sharing::Planes,
     ] {
         let mut source = fresh();
         let mut t = Traffic::default();
@@ -198,6 +200,9 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
             row_labels,
             column_labels,
             baseline,
+            planes,
+            budget,
+            terminals,
             ..
         } = stats;
         let price = join.projected + row_labels + column_labels;
@@ -205,6 +210,8 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
             Sharing::Pages | Sharing::Stars => assert_eq!(price, baseline),
             Sharing::Classes => limit = price,
             Sharing::Cut => assert!(price <= baseline.min(limit)),
+            Sharing::Ranks => assert_eq!((planes, budget, terminals), (0, 0, 0)),
+            Sharing::Planes => assert!(planes <= budget && budget <= 10 * terminals),
         }
         assert!(unique_stars <= 2 * queries.len());
         assert!(cross_hits == 0 || known_rows > 0);

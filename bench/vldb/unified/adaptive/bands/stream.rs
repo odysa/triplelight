@@ -77,6 +77,12 @@ fn select(mut mask: u64, n: usize) -> usize {
 }
 
 impl Stream {
+    /// Use the packed words in order. The scanner must own the
+    /// boundary word across neighboring source bands.
+    pub(super) fn blocks(&self) -> impl Iterator<Item = &[u64]> {
+        self.data.chunks_exact(self.bits + 1)
+    }
+
     pub(super) fn selected(
         &self,
         block: usize,
