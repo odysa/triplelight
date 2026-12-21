@@ -1,0 +1,252 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "train",
+    "workload_sha256": "d85d5ea11cff4ef0139aa022b83f559828fc6400b0bb6e067404b0a39439a6f6",
+    "graph_sha256": "4dd8ccc70c1a284f17473bb07d690115cd7ba49ad0d2aed5d1bcdf1cbf1371a4"
+  },
+  "expected_triples": 19479,
+  "query_sha256": {
+    "empty-column-8": "e6e6efeddb9c32dedfafce595dee7305657975a42b6b5388676fcef3f54de6e0",
+    "empty-row-8": "9396eb964beeb8871518c118396e0b766097263c044760dd2bd71c46f58fbf35",
+    "cross-8": "05080423378b0f28979597a6a4d29b0d9565d82e9c9f209c837b695de37e9118",
+    "mixed-8": "60c97371296f12fae1ed90fb92f5335c91a643ba983fcab5ecb8be69c94b56ce",
+    "mixed-late-center-8": "b967cf20051f21f044797d76b267f13aa3ac3dfb67219ce75527ae2a7109b95c",
+    "dense-8": "b9c1616e74a44bed06b15d8ebdd0b5dfbf918014ba03b1be7ef5f79273292eca",
+    "one-slot-8": "b6820b51e9c954e420de2a59c9180c03c12a5cc6f26309319c777576490e0d35",
+    "disjoint-8": "930032d89730aa4f8822bacb97a8f18c9562300fcb0da60c27f06e0d34469705",
+    "direct-8": "6f6151de763151100a068f740c0b3502aa5b3998b9d0a4f3612225fb0bb0f2fa",
+    "duplicates-8": "160e3e24affb1de1724c9ae706655b6f2cae719a02519fd0819cac1095f13ba7",
+    "sorted-8": "df6d1a1a65d44ef57d2b2acf1c442c9985af04114397c3198eacadc3ba1eb078",
+    "geometric-8": "ae86dc745ef9a94657342ef322d8c2e8409d85fd251df2701285f53e874291e3",
+    "long-inverse-8": "8c16cc119955f695a63d54e338d2adb52bc56a06082cd5d4331bf179bd48c5ff",
+    "hub-8": "6469754056796a268006a18310f63f2772b9552ee00b2a4ec83d20c3a6e2caa5",
+    "anchor-8": "c590674aebe11f6df04c38840d0db8d9691ddb85bd2bc7a07452bcc449e3f46a",
+    "nonempty-return-8": "d8c60c158dbd9e95d37384e30a1d6cf5ae9422045f50998e638b10ef5a857ec4",
+    "identity-8": "999e0934ea62dfee4ffa4e9e25df35a43f6087e9f68803ed11f386d0aa706d8f",
+    "absent-link-8": "84eaaf1eab827c92217a804351f495226748e477b56303a983a779f103412c48",
+    "empty-column-32": "74ec30b0199bc125c74bffc792b7cc9e56f7ebe4ac9a32fff3d7ac94e1649132",
+    "empty-row-32": "4c25fc77077f4b3a9556ee89814231715f63feec522a7b375aa3906d592b612f",
+    "cross-32": "2288217b1a838ee6373ba55f296422c2f65f91bef01b29f078dbb65d800653c5",
+    "mixed-32": "ee0250ed60ca3c376c23615b4343c8ce83b42f0ab7e1f3fe79836c5438ece86d",
+    "mixed-late-center-32": "57b1f9d85bfe1f03b83abd890fc4b41d4bac16cc3b595e43402364c20a04f5c0",
+    "dense-32": "4742e980292a6741c12d391a412f843938c488a63bc3973bcc5d2273c0e570aa",
+    "one-slot-32": "609716704914ed08d555c495682ac6a91d38711d414f37e2d922f32309e7891a",
+    "disjoint-32": "bdbce38cf99a3ab5b76bd9f736afcdda2ea6787b5b6845ec00ac49994c94d598",
+    "direct-32": "e86199cbf822106cf3ce0f7b2b8aea175dcab15057c3f185d7404afc7adf7537",
+    "duplicates-32": "7e5c4a51db11a53516a7ddb2fd4f160825493fb6e6581c73f23cf1b1edfed3c1",
+    "sorted-32": "d72e16b6032af505a32663b85d6ad9c451cf0f0f3e0dbb9711ea0453f66633ca",
+    "geometric-32": "1c8f83f90a1afcbff407b3ab68edcad8c9756639686f528cbc885af4a2c3eaf4",
+    "long-inverse-32": "effc64d7a4f77a98a2f08515fb3d61a4ea641632a864fc4eaee8edee028e0f10",
+    "hub-32": "de834b910c789c2a5c82855a2a071cd73c7852f1f28577e09a1545603a7736d2",
+    "anchor-32": "4addf8530e5581aaeafb5f390ad170e41061b23fd3421df2f69441fe8ac7b5b8",
+    "nonempty-return-32": "feb62a0d0dc86b629e8c3119bb5e68bca83a9488f6b93a1eb2f3deaec2bf9e30",
+    "identity-32": "639cf1c4133dbc415fdf7cb484cc21f6da0304a78680df60cfdb2dbdea7ffc08",
+    "absent-link-32": "6af203e5cfaa2a3e6165a98a48fe5f2b22860a94724eb6729b15154ad4e5f9e7",
+    "empty-column-128": "64b23406988398f949e7f5b6c6e5efb3ddb5a07756d62c9a02621722858a7131",
+    "empty-row-128": "0f463391527d882ef8fd0d63cb8d2f74bc2fb3a43819ab6749c910ae005e8e46",
+    "cross-128": "088e2e983af5431d1f6658778b84e845303ead78e32d13e58b241aa423356374",
+    "mixed-128": "79cc38c8e6f177ccf7cc30f97ef181cc764bfef5fcc97e82d00f203ca73f26aa",
+    "mixed-late-center-128": "f22ab963849fc82f29eba3109b3708e25234b2f7c5c42a1b184d80e58946b815",
+    "dense-128": "01671dd03c6ac0d3db5960cd7ccb35692f4b2ea023c259e1d8bbfba9e42b78c3",
+    "one-slot-128": "a1944219ab06640a630c01f5c2b9900782ae305a55c870cf191be367e402247a",
+    "disjoint-128": "b44f5caed7d0947e1190eb6c48fea977e969d6e943656c2b6eaa9967b29f7cab",
+    "direct-128": "c78534e17aa51221afd82fb494ca84e5967080f2e4adcc30f95809285fc13d53",
+    "duplicates-128": "54debf62fe235b4d4574c1fc51cb0e48fc9c529974002bd36ace984ce658f99a",
+    "sorted-128": "5a0a364ed293c042044fbdbb22ad8536bce7587eca3153c6154df22436cf095c",
+    "geometric-128": "f7eb13236ee4242224c87d2db8ebdd18911b82459f61cd9825ef453eea47f9c2",
+    "long-inverse-128": "905c30b8a277deaef8d1017460686d62df8d21238e3f75820a852a08b6129fbf",
+    "hub-128": "7997f003fcddb443f40c136400cf16a476728afec2b89eb6b1717dc4f7c83233",
+    "anchor-128": "5682c41c0c1a66b00df10177abb7d5e3da8b455fee5752045d973da7628fbf49",
+    "nonempty-return-128": "da53d3abbd733ecec71f12c0f2c870ee86de5c56e1d99c8f8e8ca698a8e8e786",
+    "identity-128": "1c3732c6a449fbaa2737a3ecec2a1b741dc349f863dfd6d6e4c16c00825bfad6",
+    "absent-link-128": "b26b0cbf0336b2ee63d89dc3d1ec1a81191d92f46ec1c392ec842c47debe71a2"
+  },
+  "boot_sha256": null,
+  "kernel": "27.0.0",
+  "mode": "ids",
+  "binaries": {
+    "main": "fdff7409e144a38dd74576920d6119670f469179c99013a4a5561ad7b188080d",
+    "release": "fdff7409e144a38dd74576920d6119670f469179c99013a4a5561ad7b188080d"
+  },
+  "store": "f47d066decb7fbc02c79f2a9136e940f360714dba6cd14927f10ad888b410273",
+  "cache_mib": 32,
+  "memory_mib": 32,
+  "stats": false,
+  "threads": 1,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 12,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-21T11:32:34Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "forward"
+    ],
+    [
+      0,
+      "reverse"
+    ],
+    [
+      0,
+      "heuristic"
+    ],
+    [
+      0,
+      "independent"
+    ],
+    [
+      0,
+      "paired"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "cover"
+    ],
+    [
+      0,
+      "cover-reverse"
+    ],
+    [
+      0,
+      "matched"
+    ]
+  ],
+  "policy_controls": {
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "forward": {
+      "crj": "forward",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "reverse": {
+      "crj": "reverse",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "heuristic": {
+      "crj": "heuristic",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "independent": {
+      "crj": "independent",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "paired": {
+      "crj": "paired",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "cover": {
+      "crj": "cover",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "cover-reverse": {
+      "crj": "cover-reverse",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "matched": {
+      "crj": "matched",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    }
+  },
+  "factor_policy": {}
+}
