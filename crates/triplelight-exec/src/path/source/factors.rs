@@ -9,7 +9,7 @@ use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
     model::{Perm, TermId},
-    path::{Crj, crj::{Reuse, rectangle}},
+    path::{Crj, crj::{FanPlan, Reuse, rectangle}},
     pattern::Slot,
     sparql::{GraphPattern, TermPattern, TriplePattern},
     storage::Snapshot,
@@ -22,6 +22,7 @@ enum Policy {
     Adaptive,
     Filter,
     Masked(Reuse),
+    Prefix(FanPlan),
     Count(rectangle::Strategy),
 }
 
@@ -29,6 +30,9 @@ fn policy() -> Option<Policy> {
     static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
     *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
         Ok("1") => Some(Policy::Filter),
+        Ok("fan-online") => Some(Policy::Prefix(FanPlan::Online)),
+        Ok("fan-bag") => Some(Policy::Prefix(FanPlan::Bag)),
+        Ok("fan-prefix") => Some(Policy::Prefix(FanPlan::Prefix)),
         Ok("fan-single") => Some(Policy::Masked(Reuse::Singleton)),
         Ok("fan-exact") => Some(Policy::Masked(Reuse::Exact)),
         Ok("fan-restrict") => Some(Policy::Masked(Reuse::Restrict)),
@@ -227,6 +231,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     as usize;
                 let _held = self.reserve(limit as u64 * 8);
                 let mut group = Vec::with_capacity(limit);
+                if let Some(Policy::Prefix(plan)) = policy() {
+                    batch.count = batch.crj.prefixed_fan(plan, x == s, &mut group,
+                        |scratch, visit| on_data!(self, |g| fan(g, p, scratch, visit, || self.check())),
+                        |center, first, second| {
+                            row[c] = center;
+                            row[x] = first;
+                            row[y] = second;
+                            emit(&row);
+                        })?;
+                    return Some(out.values);
+                }
                 if let Some(Policy::Masked(reuse)) = policy() {
                     batch.count = batch.crj.masked_fan(reuse, self.budget, x == s,
                         |visit| on_data!(self, |g| fan(g, p, &mut group, visit, || self.check())),
@@ -291,7 +306,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let policy = policy()?;
-        if matches!(policy, Policy::Filter | Policy::Masked(_)) { return None; }
+        if matches!(policy, Policy::Filter | Policy::Masked(_) | Policy::Prefix { .. }) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
         };
@@ -326,7 +341,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (n, m) = (self.count(p, &k), self.count(q, &h));
         let slots = rectangle::strip_slots();
         let (strategy, slots) = match policy {
-            Policy::Filter | Policy::Masked(_) => return None,
+            Policy::Filter | Policy::Masked(_) | Policy::Prefix { .. } => return None,
             Policy::Count(strategy) => (strategy, slots),
             Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
         };

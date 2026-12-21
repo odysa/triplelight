@@ -2,6 +2,8 @@
 //! receives one boolean verdict. Retention is committed only after the
 //! whole batch is decided. Failure drops the complete speculation.
 mod frames;
+mod fan;
+pub(super) use fan::Plan as FanPlan;
 mod index;
 mod labels;
 mod masks;
@@ -180,6 +182,57 @@ impl<'g> Crj<'g> {
         result.map(|_| rows)
     }
 
+    /// The producer owns a reusable, already charged scan buffer and
+    /// all speculative bindings. CRJ owns the demand and replay phases.
+    pub(super) fn prefixed_fan(
+        &mut self, plan: FanPlan, normal: bool, scratch: &mut Vec<TermId>,
+        scan: impl FnOnce(&mut Vec<TermId>, &mut dyn FnMut(TermId, &[TermId]) -> Option<()>) -> Option<()>,
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<usize> {
+        let online = plan == FanPlan::Online;
+        if online && self.mode.staged() { return None }
+        let started = self.meter.begin();
+        let mut bag = fan::Fan::new(plan);
+        let orient = |x, y| if normal { (x, y) } else { (y, x) };
+        scan(scratch, &mut |center, values| {
+            let square = bag.insert(center, values, &mut self.space)?;
+            if online {
+                square.stream(center, |x, y, known| {
+                    let pair = orient(x, y);
+                    if known {
+                        self.check();
+                        self.verdicts.answer(self.verdicts.find(pair)?)
+                    } else {
+                        self.test(pair.0, pair.1)
+                    }
+                }, &mut emit)
+            } else {
+                square.defer(|x, y| {
+                    let pair = orient(x, y);
+                    if self.mode.staged() {
+                        if self.calls.is_multiple_of(4096) { self.check() }
+                        self.calls += 1;
+                        self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
+                    } else {
+                        self.test(pair.0, pair.1)?;
+                    }
+                    Some(())
+                })
+            }
+        })?;
+        self.meter.grouped(started);
+        let (rows, stats) = bag.summary();
+        let mut replay = None;
+        if !online {
+            if self.mode.staged() { self.schedule()? }
+            replay = self.meter.begin();
+            bag.replay(&self.space, scratch,
+                |x, y| self.verdicts.answer(self.verdicts.find(orient(x, y))?), emit)?;
+        }
+        self.meter.fan(started, replay, stats);
+        Some(rows)
+    }
+
     fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
         self.meter.factor(self.cfg, keys, mass, stats)
     }
@@ -335,6 +388,13 @@ impl<'g> Crj<'g> {
         Some(())
     }
 
+    fn schedule(&mut self) -> Option<()> {
+        let started = self.meter.begin();
+        let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
+        self.meter.end(started);
+        result
+    }
+
     fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
         let n = rows.len().div_ceil(64);
         let mut accept = Vec::new();
@@ -344,10 +404,7 @@ impl<'g> Crj<'g> {
             let started = self.meter.begin();
             self.group(rows, (a,b))?;
             self.meter.grouped(started);
-            let started = self.meter.begin();
-            let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
-            self.meter.end(started);
-            result?;
+            self.schedule()?;
             let started = self.meter.begin();
             for (i, row) in rows.iter().enumerate() {
                 if i.is_multiple_of(4096) { self.check() }
