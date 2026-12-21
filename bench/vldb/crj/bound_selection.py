@@ -77,13 +77,16 @@ def plan_summary(lines):
         header, *steps = line.split(" | ")
         fields = dict(kv.split("=", 1) for kv in header.split()[1:])
         where = fields.get("path_selection", "stream")
-        require(where in ("late", "bound", "stream"), "unknown selection position")
+        require(where in ("late", "bound", "stream", "lookahead"), "unknown selection position")
         summary = dict(position=where, out=int(fields["out"]),
                        order=[int(x) for x in fields.get("order", "").split(",") if x], steps=[])
         for step in steps:
             counts = re.search(r" in=(\d+) out=(\d+)(?: kept=\d+)? us=\d+$", step)
             require(counts, "missing plan counters")
             summary["steps"].append(list(map(int, counts.groups())))
+        if where == "lookahead":
+            for item in ("selection_probes", "selection_choices"):
+                summary[item] = int(fields[item])
         if where == "bound":
             for item in ("selection_in", "selection_kept", "selection_bytes"):
                 summary[item] = int(fields[item])
@@ -187,8 +190,13 @@ def plan_check(plan, bound):
     fields = {"position", "order", "steps", "out"}
     if early:
         fields |= {"selection_in", "selection_kept", "selection_bytes"}
-    require(set(plan) == fields and position in ("late", "bound", "stream")
-            and (not early or bound), "invalid selection position")
+    if position == "lookahead":
+        fields |= {"selection_probes", "selection_choices"}
+        require(1 <= plan["selection_choices"] <= 7
+                and plan["selection_choices"] <= plan["selection_probes"] <= 256,
+                "invalid witness counters")
+    require(set(plan) == fields and position in ("late", "bound", "stream", "lookahead")
+            and (position in ("late", "stream") or bound), "invalid selection position")
     require(sorted(plan["order"]) == list(range(len(plan["steps"]))), "incomplete join order")
     require(type(plan["out"]) is int and plan["out"] >= 0 and plan["steps"], "invalid output rows")
     prev = 1

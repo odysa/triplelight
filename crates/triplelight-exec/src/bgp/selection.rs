@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 pub(super) type Selection<'a> = (usize, Box<dyn FnMut(TermId) -> bool + 'a>);
 
-fn bound_enabled() -> bool {
+pub(super) fn bound_enabled() -> bool {
     static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ENABLED.get_or_init(|| std::env::var("TL_CRJ_SELECT").as_deref() == Ok("bound"))
 }
