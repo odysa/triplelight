@@ -33,14 +33,17 @@ impl Layout {
         u32::try_from(hi.0.checked_sub(lo.0)?).ok()?;
         let first = usize::try_from(range.start / BLOCK_ROWS).ok()?;
         let last = usize::try_from((range.end - 1) / BLOCK_ROWS).ok()?;
-        if last <= first {
-            return None;
-        }
         // Allow four bytes per boundary ID. For every intervening lane,
         // its minimum is at least the previous fence plus one, hence
         // width <= bits(high - previous - 1). Eight trailing zero bytes
         // make the final unaligned 64-bit load safe even for a singleton (width zero).
-        let boundary = BLOCK_ROWS - range.start % BLOCK_ROWS + (range.end - 1) % BLOCK_ROWS + 1;
+        let boundary = if first == last {
+            // A short prefix may occupy only part of one logical frame.
+            // Count that slice exactly once, including a full aligned frame.
+            range.end - range.start
+        } else {
+            BLOCK_ROWS - range.start % BLOCK_ROWS + (range.end - 1) % BLOCK_ROWS + 1
+        };
         let mut bytes = PAD + 4 * boundary as usize;
         for (i, pair) in directory[first..last].windows(2).enumerate() {
             if i.is_multiple_of(256) {
