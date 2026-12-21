@@ -34,6 +34,11 @@ pub(super) struct Work {
     avoided_bytes: u64,
     grouped_calls: u64,
     raw_overlap: u64,
+    boundary_frames: u64,
+    boundary_payload: u64,
+    boundary_matches: u64,
+    boundary_rows: u64,
+    boundary_references: u64,
 }
 
 impl Work {
@@ -113,7 +118,24 @@ impl Work {
         }
     }
 
+    /// Memoized endpoints represent logical rows without issuing any
+    /// positional request. The prefix lookup paid its actual read cost.
+    pub(super) fn boundary(&mut self, rows: usize, matched: usize, bytes: usize) {
+        self.boundary_frames += 1;
+        self.boundary_rows += rows as u64;
+        self.boundary_matches += matched as u64;
+        self.boundary_payload += bytes as u64;
+        self.boundary_references += u64::from(bytes == shared::REFERENCE);
+    }
+
     pub(super) fn report(self) {
+        if self.boundary_frames != 0 {
+            eprintln!(
+                "packed_boundary frames={} payload_bytes={} matched_rows={} frame_rows={} references={}",
+                self.boundary_frames, self.boundary_payload, self.boundary_matches,
+                self.boundary_rows, self.boundary_references,
+            );
+        }
         if self.grouped_calls != 0 {
             eprintln!(
                 "packed_run avoided_calls={} extra_bytes={}",

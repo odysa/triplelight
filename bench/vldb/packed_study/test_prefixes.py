@@ -2,8 +2,7 @@
 from collections import Counter
 import unittest
 
-from check_donor import paired
-from check_pairs import SLOTS, traffic
+from check_donor import SLOTS, paired, traffic
 from check_prefixes import oracle
 from donor_oracle import LIMIT, plan
 from donor_pairs import ARMS, schedule

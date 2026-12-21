@@ -68,7 +68,7 @@ def ordered(osp, at, key):
     return (p, o) == key and raw[0] == raw[2] == 0 and raw[1] != 193
 
 
-def describe(plain, shared):
+def describe(plain, shared, *, boundaries=False):
     """Check all POS rows and independently derive answers from nonshared SPO."""
     files = {name: inventory(root) for name, root in (("A", plain), ("AS", shared))}
     compare(files["A"], files["AS"])
@@ -107,22 +107,32 @@ def describe(plain, shared):
         # Verify the full prefix, including any inline first or last POS
         # frame. Reject cases that would require an additional logical
         # read boundary in the run planner's independent model.
-        seen, sizes = Counter(), Counter()
+        seen, sizes, edges = Counter(), Counter(), defaultdict(Counter)
         for rank in range(a.blocks):
-            keys = set()
-            for p, o, s in a.read(rank):
+            keys = Counter()
+            frame = a.read(rank)
+            for p, o, s in frame:
                 key = p, o
                 if key in answers:
                     require(ID.unpack_from(answers[key], seen[key])[0] == s, "SPO/POS mismatch")
                     seen[key] += ID.size
-                    keys.add(key)
-            for key in keys:
+                    keys[key] += 1
+            for key, matches in keys.items():
                 sizes[key] += lengths[rank]
+                if boundaries and matches < len(frame):
+                    edge = edges[key]
+                    edge.update(frames=1, matched_rows=matches, frame_rows=len(frame),
+                                A=a.entry(rank)[4], AS=lengths[rank])
+                    if lengths[rank] == REFERENCE.size:
+                        descriptor = REFERENCE.unpack_from(pos.data, pos.offsets[rank])
+                        edge.update(references=1, donor_bytes=descriptor[3]+descriptor[5])
         require(max(sizes.values()) <= (256 << 10) - LIMIT, "prefix too large for oracle")
         cases = []
         for key, body in answers.items():
             require(seen[key] == len(body) > 0, "incomplete SPO answer")
             cases.append(dict(rows=len(body)//8, sha256=sha256(body).hexdigest(),
                               predicted=plan(groups[key])))
+            if boundaries:
+                cases[-1]["boundary"] = edges[key]
         return answers, dict(triples=spo.count, files=files, pos_rows_sha256=identities.hexdigest(),
                              geometry=geometry, cases=cases)
