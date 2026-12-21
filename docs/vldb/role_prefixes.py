@@ -19,12 +19,14 @@ class Tape:
     labels: dict
 
 
-def _classes(domain, adj, attributes):
+def _classes(domain, adj, attributes, opposite=None):
     """Number each class by the minimum ID having that complete signature."""
     leader = {}
     result = {}
     for v in sorted(domain):
         key = tuple(adj.get(v, ())), frozenset(attributes.get(v, ()))
+        if opposite is not None and any(key):
+            key = (*key, opposite[v])
         result[v] = leader.setdefault(key, v)
     return result
 
@@ -115,7 +117,8 @@ class Projection:
     """One deterministic batch. None means unrestricted meetings, 0 direct only."""
 
     def __init__(self, graph, pairs, *, plus=True, inverse=False, seats=None,
-                 other_predicates=(), pins=None, reverse_lists=False, literal=False, mask=Mask()):
+                 other_predicates=(), pins=None, reverse_lists=False, literal=False, mask=Mask(),
+                 joint=False):
         if seats is not None and (type(seats) is not int or seats < 0):
             raise ValueError("seats must be a nonnegative integer or None")
         pairs = list(dict.fromkeys(pairs))
@@ -127,6 +130,11 @@ class Projection:
         adj, back = graph.orient(inverse)
         self.source = _classes(domain, adj, outgoing)
         self.target = _classes(domain, back, incoming)
+        if joint:
+            # Active fibers use the common refinement. The absent role has no expansion.
+            s, o = self.source, self.target
+            self.source = _classes(domain, adj, outgoing, o)
+            self.target = _classes(domain, back, incoming, s)
         if pins is None:
             pins = seats or 0
         if type(pins) is not int or pins < 0:

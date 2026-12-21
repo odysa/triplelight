@@ -270,6 +270,10 @@ reverse root at a time, using 32-bit depths when three times the
 triple count fits. Its RSS, scans and sort costs are outside the
 event metric.
 
+The [joint refinement and YAGO extension](role-refinement.md)
+adds the shared-directory control, eight additional path panels,
+and a verifier for physical search counters.
+
 The [tests](test_role_prices.py) check all 511 nonempty directed
 three-ID graphs, with and without an additional predicate loop,
 and the four-ID clipping example. Independent positive distances

@@ -11,10 +11,11 @@ import unittest
 
 from bench.vldb.crj.oracle import cut, graph
 from . import role_prices
+from .role_native import matrices
 from .role_arrays import ROW
 from .role_costs import paired, solve, verify
-from .role_prefixes import Mask, Projection
-from .test_role_prefixes import _embedding
+from .role_prefixes import Mask, Projection, costs
+from .test_role_prefixes import _embedding, paired_regression
 
 
 def _steps(certs, early):
@@ -67,6 +68,36 @@ class CostTests(unittest.TestCase):
         self.assertEqual(len(cases), 30)
         self.assertEqual(sum(c["corners"] for c in cases), 22998)
         self.assertEqual(sum(c[k]["packs"] for c in cases for k in ("direct", "literal")), 15620)
+
+    def test_refinement_and_independent_counters(self):
+        checks = 0
+        comparisons = 0
+        for yago in (False, True):
+            summaries = []
+            for joint in (False, True):
+                evidence = list(matrices(yago, joint))
+                checks += sum(len(attempts) for _, _, _, attempts in evidence)
+                path = role_prices.archive(yago, joint)
+                name = "joint-prices.json" if joint else "prices.json"
+                summaries.append(json.loads(path.with_name(name).read_bytes())["graphs"])
+            roles, joint = summaries
+            for name, row in roles.items():
+                a, b = row["modes"], joint[name]["modes"]
+                self.assertEqual(a["Raw"], b["Raw"])
+                for mode, rule in product(role_prices.MODES[1:], ("direct", "literal")):
+                    self.assertLessEqual(a[mode][rule]["optimum"], b[mode][rule]["optimum"])
+                    comparisons += 1
+        self.assertEqual((checks, comparisons), (650, 130))
+
+    def test_paired_work_can_increase_under_coarsening(self):
+        for k in (4, 8, 64, 256):
+            g, pairs, extra = paired_regression(k)
+            for cells, live in product((False, True), ("charge", "global", "predicate")):
+                args = dict(other_predicates=extra, literal=True, mask=Mask(cells, live))
+                fine = Projection(g, pairs, joint=True, **args)
+                coarse = Projection(g, pairs, joint=False, **args)
+                self.assertEqual(costs(fine.certs), (2 * k - 1, 2 * k))
+                self.assertEqual(costs(coarse.certs), (2 * k - 2, 4 * k - 6))
 
 
 class _All(Mask):
@@ -122,10 +153,13 @@ class ProfileTests(unittest.TestCase):
         subprocess.run(["rustc", "--edition=2021", "-O", "-D", "warnings",
                         str(src), "-o", str(cls.binary)], check=True)
 
-    def _check(self, rows, count):
+    def _check(self, rows, count, joint=False):
         path = self.path / "rows.bin"
         path.write_bytes(b"".join(ROW.pack(*r) for r in rows))
-        events = subprocess.check_output([self.binary, path, "0"]).decode("ascii")
+        cmd = [self.binary, path, "0"]
+        if joint:
+            cmd.append("--joint")
+        events = subprocess.check_output(cmd).decode("ascii")
         packet, g, pairs = _reference(rows)
         extra = [r for r in rows if r[1] != 0]
         masks = dict(Group=_All(), Coalesced=Mask(True), Cells=Mask(True, "global"),
@@ -136,7 +170,7 @@ class ProfileTests(unittest.TestCase):
                 expected = raw
             else:
                 model = Projection(g, pairs, literal=True, other_predicates=extra,
-                                   mask=masks[mode])
+                                   mask=masks[mode], joint=joint)
                 expected = model.certs
                 self._corners(model, g, raw, count)
             numbered = dict(zip(_ranks(expected), expected.values()))
@@ -167,14 +201,23 @@ class ProfileTests(unittest.TestCase):
                 count["canonical"] += 1
 
     def test_all_three_term_graphs_and_mixed_predicates(self):
+        self._graphs(False)
+
+    def test_joint_graphs(self):
+        self._graphs(True)
+
+    def _graphs(self, joint):
         count = Counter()
         pairs = list(product(range(3), repeat=2))
         for bits in range(1, 512):
             rows = [(x, 0, y) for i, (x, y) in enumerate(pairs) if bits & (1 << i)]
-            self._check(rows, count)
-            self._check(sorted(rows + [(2, 1, 2)]), count)
-        self._check([(1, 0, 0), (1, 0, 2), (3, 0, 0), (3, 0, 1), (3, 0, 2)], count)
-        self.assertEqual(count, dict(matrices=6138, entries=38511, clips=995, canonical=31305))
+            self._check(rows, count, joint)
+            self._check(sorted(rows + [(2, 1, 2)]), count, joint)
+        self._check([(1, 0, 0), (1, 0, 2), (3, 0, 0), (3, 0, 1), (3, 0, 2)], count, joint)
+        if joint:
+            self.assertEqual(count, dict(matrices=6138, entries=42261, clips=265, canonical=35055))
+        else:
+            self.assertEqual(count, dict(matrices=6138, entries=38511, clips=995, canonical=31305))
 
 
 if __name__ == "__main__":

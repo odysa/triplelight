@@ -15,10 +15,23 @@ HERE = Path(__file__).resolve().parent
 BENCH = HERE.parents[1] / "bench"
 REGISTRY = BENCH / "vldb/unified/radical/results/spans/registry"
 DEFAULT = BENCH / "results/role-prefix-panels/proofs.json.gz"
+YAGO = BENCH / "results/role-prefix-yago"
 GRAPHS = ("10m-adaptive", "pilot-citations", "pilot-ontology",
           "pilot-compact", "pilot-expanded")
 MODES = ("Raw", "Group", "Coalesced", "Cells", "Marks", "Predicate")
 FORMAT = "ordered-role-prefixes-v1"
+
+
+def cases(yago=False):
+    if yago:
+        return {f"{view}-{label}": f"pilot-{view}" for view in ("compact", "expanded")
+                for label in ("label", "location", "neighbors", "subClassOf")}
+    return {graph: graph for graph in GRAPHS}
+
+
+def archive(yago=False, joint=False):
+    root = YAGO if yago else DEFAULT.parent
+    return root / ("joint-proofs.json.gz" if joint else "proofs.json.gz")
 
 
 def digest(blob):
@@ -84,39 +97,46 @@ def profiles(events, packet):
     require(next(lines, None) is None, "unexpected trailing rows")
 
 
-def packet(name):
-    raw = (REGISTRY / f"{name}.json").read_bytes()
+def packet(name, yago=False):
+    registry = YAGO / "registry" if yago else REGISTRY
+    raw = (registry / f"{name}.json").read_bytes()
     return json.loads(raw), digest(raw)
 
 
-def build(binary, source):
+def build(binary, source, *, yago=False, joint=False):
     result = {}
-    for graph in GRAPHS:
-        reference, checksum = packet(graph)
-        path = source / f"l4-{graph}" / "rows.bin"
+    for graph, snapshot in cases(yago).items():
+        reference, checksum = packet(graph, yago)
+        path = source / f"l4-{snapshot}" / "rows.bin"
         rows = digest(path.read_bytes())
-        expected = f"{rows}  {graph}"
+        expected = f"{rows}  {snapshot}"
         require(expected in (REGISTRY / "README.md").read_text().splitlines(),
                 f"unregistered snapshot for {graph}")
-        events = subprocess.check_output([binary.resolve(), path]).decode("ascii")
+        job = [binary.resolve(), path]
+        if yago:
+            job.append(str(reference["predicate"]))
+        if joint:
+            job.append("--joint")
+        events = subprocess.check_output(job).decode("ascii")
         proofs = {mode: {kind: solve(certs) for kind, certs in rules.items()}
                   for mode, rules in profiles(events, reference)}
         result[graph] = dict(rows=rows, packet=checksum, events=events, proofs=proofs)
-    return dict(format=FORMAT, source=digest((HERE / "role_events.rs").read_bytes()),
+    return dict(format=FORMAT, joint=joint, source=digest((HERE / "role_events.rs").read_bytes()),
                 graphs=result)
 
 
-def verify(bundle):
-    require(bundle["format"] == FORMAT and set(bundle["graphs"]) == set(GRAPHS),
+def verify(bundle, *, yago=False, joint=False):
+    require(bundle["format"] == FORMAT and set(bundle["graphs"]) == set(cases(yago)),
             "incomplete panel")
+    require(bundle.get("joint", False) is joint, "wrong role refinement")
     require(bundle["source"] == digest((HERE / "role_events.rs").read_bytes()),
             "source hash mismatch")
     result = {}
-    for graph in GRAPHS:
+    for graph, snapshot in cases(yago).items():
         data = bundle["graphs"][graph]
-        reference, checksum = packet(graph)
+        reference, checksum = packet(graph, yago)
         require(checksum == data["packet"], "changed registry")
-        expected = f"{data['rows']}  {graph}"
+        expected = f"{data['rows']}  {snapshot}"
         require(expected in (REGISTRY / "README.md").read_text().splitlines(),
                 "unregistered snapshot")
         report = {k: reference[k] for k in ("rows", "predicate", "predicate_edges",
@@ -139,21 +159,25 @@ def verify(bundle):
             modes[mode] = prices
         report["modes"] = modes
         result[graph] = report
-    return dict(format=FORMAT, source=bundle["source"], graphs=result)
+    return dict(format=FORMAT, joint=joint, source=bundle["source"], graphs=result)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--proofs", type=Path, default=DEFAULT)
+    parser.add_argument("--proofs", type=Path)
+    parser.add_argument("--joint", action="store_true")
+    parser.add_argument("--yago", action="store_true")
     parser.add_argument("--rebuild", nargs=2, type=Path, metavar=("BINARY", "SOURCE"))
     args = parser.parse_args()
+    path = args.proofs or archive(args.yago, args.joint)
+    opts = dict(yago=args.yago, joint=args.joint)
     if args.rebuild:
-        bundle = build(*args.rebuild)
-        result = verify(bundle)
+        bundle = build(*args.rebuild, **opts)
+        result = verify(bundle, **opts)
         encoded = json.dumps(bundle, sort_keys=True, separators=(",", ":")).encode()
-        args.proofs.write_bytes(gzip.compress(encoded, mtime=0))
+        path.write_bytes(gzip.compress(encoded, mtime=0))
     else:
-        result = verify(json.loads(gzip.decompress(args.proofs.read_bytes())))
+        result = verify(json.loads(gzip.decompress(path.read_bytes())), **opts)
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
