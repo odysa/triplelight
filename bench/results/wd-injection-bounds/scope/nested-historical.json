@@ -1,0 +1,279 @@
+{
+  "binaries": {
+    "revision": "92570ffdfee3dfcebfcad57a3893a2397410a0d5698d75a3eda576e1e1dd60cf",
+    "triplelight": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532",
+    "wdbench-ids": "d3a5a8bd5b69f0b8ef197589d5d76b6d62ecbb746f9586b338e38478f9eb38fa",
+    "wdbench-owned": "f3f600e2884e7aee627408d693b7bc13f90ea2b6c82db51cd26cf5ed9ef89b14"
+  },
+  "limits": {
+    "cache_mb": 8,
+    "grace": 3,
+    "max_bytes": 8388608,
+    "max_rows": 100000,
+    "memory_mb": 128,
+    "startup_timeout": 30,
+    "timeout": 5
+  },
+  "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f",
+  "suite": "601c4d5306e44151896359dacee0def65a33212f187f073d5bda724e84eb1e1f",
+  "trials": {
+    "nested-conflict": {
+      "cases": {
+        "nested-conflict": {
+          "expected": [
+            1,
+            "23d85857cc9c62438876bcd2dbe774d3f26d4dcd73dd9116a5f72eaf2ea7754a"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                2,
+                "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+              ],
+              "status": "different"
+            },
+            "ids": {
+              "observed": [
+                2,
+                "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+              ],
+              "status": "different"
+            },
+            "owned": {
+              "observed": [
+                2,
+                "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+              ],
+              "status": "different"
+            }
+          },
+          "query": "7ef6ce1318698c3349c7f92a26e1200b3e0c89f6b0182cc15c5829e86d57e6a1"
+        },
+        "nested-conflict-count": {
+          "expected": [
+            1,
+            "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            },
+            "ids": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            },
+            "owned": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            }
+          },
+          "query": "865251755005de42264e24e3b29069f16e01a6e557bfb2a2973ee7bcfade522e"
+        }
+      },
+      "dataset": "ac64a9264e5606e9466d2ecbff08d7ce185f283950e6304732074f30adf04277",
+      "triples": 4
+    },
+    "two-omissions": {
+      "cases": {
+        "two-omissions": {
+          "expected": [
+            1,
+            "3428ff3166fbb0d2cdab51a69a53e213c9803d80d766363b2db101bde595b4f4"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                2,
+                "a9a1769b23bc027ff5afe1236e1d41ee0a51dbaea6e98c80ee39aeda6891a174"
+              ],
+              "status": "different"
+            },
+            "ids": {
+              "observed": [
+                2,
+                "a9a1769b23bc027ff5afe1236e1d41ee0a51dbaea6e98c80ee39aeda6891a174"
+              ],
+              "status": "different"
+            },
+            "owned": {
+              "observed": [
+                2,
+                "a9a1769b23bc027ff5afe1236e1d41ee0a51dbaea6e98c80ee39aeda6891a174"
+              ],
+              "status": "different"
+            }
+          },
+          "query": "e67585de99399d750fbdd328aa474f1759da84a2400c54cf95125b957bccb47c"
+        },
+        "two-omissions-count": {
+          "expected": [
+            1,
+            "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            },
+            "ids": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            },
+            "owned": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            }
+          },
+          "query": "323117adade4b16349b0b99e28da8d6cdf78e27931b1174162fbd3cec97b7ffa"
+        }
+      },
+      "dataset": "9ea7cb86818d82df76b2f3e2a9934ea4ba5baf5dae47da44f7147a1327c5cbdd",
+      "triples": 5
+    },
+    "w3c": {
+      "cases": {
+        "nested-opt-1": {
+          "expected": [
+            1,
+            "1f1e9100abb3013886e19fe760a4db693c4508eaeafed01bf18a558698f77283"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                2,
+                "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+              ],
+              "status": "different"
+            },
+            "ids": {
+              "observed": [
+                2,
+                "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+              ],
+              "status": "different"
+            },
+            "owned": {
+              "observed": [
+                2,
+                "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+              ],
+              "status": "different"
+            }
+          },
+          "query": "2715dbbc4b4391af8a63033405f5cc9b8fdd54fa38c8e35131fab9f1e4ac3193"
+        },
+        "nested-opt-1-count": {
+          "expected": [
+            1,
+            "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            },
+            "ids": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            },
+            "owned": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "different"
+            }
+          },
+          "query": "8fdbc69f757f7f8e9c277d38226d324cfb4131d9f7f500f32f32f28d604015ea"
+        },
+        "nested-opt-2": {
+          "expected": [
+            2,
+            "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                2,
+                "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+              ],
+              "status": "match"
+            },
+            "ids": {
+              "observed": [
+                2,
+                "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+              ],
+              "status": "match"
+            },
+            "owned": {
+              "observed": [
+                2,
+                "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+              ],
+              "status": "match"
+            }
+          },
+          "query": "6f4090f577b839227543b48a9ead4a3b2bca95db1fcb16a5eaadcf0c839364c1"
+        },
+        "nested-opt-2-count": {
+          "expected": [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          "outcomes": {
+            "http": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "match"
+            },
+            "ids": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "match"
+            },
+            "owned": {
+              "observed": [
+                1,
+                "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+              ],
+              "status": "match"
+            }
+          },
+          "query": "6dfd8b7a04441914804faeb7adea5350ab87b67093a0925df12788b0f8ab808e"
+        }
+      },
+      "dataset": "5e0a6008a5c54407e6d086d506ab68082132ab9df043bff28f4b774692d950f9",
+      "triples": 4
+    }
+  }
+}

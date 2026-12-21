@@ -1,0 +1,983 @@
+{
+  "arq": "4.3.2",
+  "cases": {
+    "dependent-product": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:b>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> <urn:boundary:c> . ?x1 <urn:boundary:q> <urn:boundary:d> }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p> <urn:boundary:c> . ?x0 <urn:boundary:q> <urn:boundary:d> }"
+      ]
+    },
+    "different-partitions": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b70320f405d2419703031680dadc65f2f84cf69075ede6392bbed462ef356017"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b70320f405d2419703031680dadc65f2f84cf69075ede6392bbed462ef356017"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { { <urn:boundary:a> <urn:boundary:p> ?x1 } UNION { ?x0 <urn:boundary:p> <urn:boundary:b> } }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 }"
+      ]
+    },
+    "distinct": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b8e8ec0ca15ebf2e990b0858bb427e4c929fc6b4eec3c669ba89bcbbd1cce3c9"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b8e8ec0ca15ebf2e990b0858bb427e4c929fc6b4eec3c669ba89bcbbd1cce3c9"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 }",
+        "SELECT DISTINCT ?x0 WHERE { ?x0 <urn:boundary:p> ?x1 }"
+      ]
+    },
+    "edge-direction": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "9a636a4b4c38564e94824251638b92b6381b72e27de170507916de13f7b7f6e2"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "9a636a4b4c38564e94824251638b92b6381b72e27de170507916de13f7b7f6e2"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:p> ?x1 }",
+        "SELECT * WHERE { ?x1 <urn:boundary:p> <urn:boundary:a> }"
+      ]
+    },
+    "hidden-sequence": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "13412adf1e9adf8077751f6913dd3484d68541f5b9ea470922cdf546dba976b0"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "f22431d73daa16b0df02dc7c8b322595f1b0ab20abc0e1f3244a7a86fc1115d9"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:b>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ],
+        [
+          "<urn:boundary:c>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ],
+        [
+          "<urn:boundary:d>",
+          "<urn:boundary:r>",
+          "<urn:boundary:e>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "13412adf1e9adf8077751f6913dd3484d68541f5b9ea470922cdf546dba976b0"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "f22431d73daa16b0df02dc7c8b322595f1b0ab20abc0e1f3244a7a86fc1115d9"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:p>/<urn:boundary:q> ?x0 . ?x0 <urn:boundary:r> <urn:boundary:e> }",
+        "SELECT * WHERE { ?x0 <urn:boundary:r> <urn:boundary:e> }"
+      ]
+    },
+    "inactive": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "106ee0ada02db53ea5e936649dbf84990ead8f0f491a364e93b1e8f387be7863"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "106ee0ada02db53ea5e936649dbf84990ead8f0f491a364e93b1e8f387be7863"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { <urn:boundary:u> <urn:boundary:p>* ?x0 }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p>* ?x0 }"
+      ]
+    },
+    "lost-witness": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b8e8ec0ca15ebf2e990b0858bb427e4c929fc6b4eec3c669ba89bcbbd1cce3c9"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b8e8ec0ca15ebf2e990b0858bb427e4c929fc6b4eec3c669ba89bcbbd1cce3c9"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 . ?x0 <urn:boundary:q> <urn:boundary:d> }",
+        "SELECT * WHERE { ?x0 <urn:boundary:q> <urn:boundary:d> }"
+      ]
+    },
+    "nested-conflict": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "23d85857cc9c62438876bcd2dbe774d3f26d4dcd73dd9116a5f72eaf2ea7754a"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:r>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:b>",
+          "<urn:boundary:p>",
+          "<urn:boundary:d>"
+        ],
+        [
+          "<urn:boundary:b>",
+          "<urn:boundary:p>",
+          "<urn:boundary:e>"
+        ],
+        [
+          "<urn:boundary:e>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:r> <urn:boundary:c> . <urn:boundary:b> <urn:boundary:p> ?x1 }",
+        "SELECT * WHERE { ?x0 <urn:boundary:r> <urn:boundary:c> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?x1 OPTIONAL { ?x0 <urn:boundary:q> <urn:boundary:d> } } }"
+      ]
+    },
+    "optional-identity": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "905392c28d46e88eb4814e37dcf7ccd83a808bab4f7a53691eda5a781c21b91c"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "cc7ca96a29fd3a26e478b759640dac3416eca739a983dfec713b5ef1b0a33ee6"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "905392c28d46e88eb4814e37dcf7ccd83a808bab4f7a53691eda5a781c21b91c"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "cc7ca96a29fd3a26e478b759640dac3416eca739a983dfec713b5ef1b0a33ee6"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:p>? ?x0 }",
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:p>+ ?x0 }"
+      ]
+    },
+    "plain-projection": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b8e8ec0ca15ebf2e990b0858bb427e4c929fc6b4eec3c669ba89bcbbd1cce3c9"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "8df4ba53def70a93835f1949d88876f40e1b57c6be67a209d6a8e09106e7dea2"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        2
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "b8e8ec0ca15ebf2e990b0858bb427e4c929fc6b4eec3c669ba89bcbbd1cce3c9"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "8df4ba53def70a93835f1949d88876f40e1b57c6be67a209d6a8e09106e7dea2"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 }",
+        "SELECT ?x0 WHERE { ?x0 <urn:boundary:p> ?x1 }"
+      ]
+    },
+    "predicate-name": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "9695dd44f4b742011d4a78f1960bd6abd0009165e4fd769cb2602dfdd35ef3a5"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "9695dd44f4b742011d4a78f1960bd6abd0009165e4fd769cb2602dfdd35ef3a5"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 }",
+        "SELECT * WHERE { ?x0 <urn:boundary:q> ?x1 }"
+      ]
+    },
+    "predicate-only": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "9cd1f39e74c2e5a2b6a35b984b35256c9016852d12aadc6087fc1a1edd3df49a"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "9cd1f39e74c2e5a2b6a35b984b35256c9016852d12aadc6087fc1a1edd3df49a"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "9cd1f39e74c2e5a2b6a35b984b35256c9016852d12aadc6087fc1a1edd3df49a"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "60c04e12dd7d3e620d3f7fb77af1e3233edc52b7e0c93e8339faf024ac038f67"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 ?x3 ?x1 }",
+        "SELECT * WHERE { ?x0 ?x3 ?x1 . ?x3 <urn:boundary:q>* ?x3 }"
+      ]
+    },
+    "skipped-arm": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "56896a0dc9a9bf181cded1d4a7932793873bc1911f5cd44e3eb51a151c5be24b"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "db5458fc2a7df362bde92d15ab47d1b71f590967650c7db4b7bad8b396d65761"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:q>",
+          "<urn:boundary:d>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "56896a0dc9a9bf181cded1d4a7932793873bc1911f5cd44e3eb51a151c5be24b"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "db5458fc2a7df362bde92d15ab47d1b71f590967650c7db4b7bad8b396d65761"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:q> ?x0 . <urn:boundary:a> <urn:boundary:p> ?x1 }",
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:q> ?x0 OPTIONAL { <urn:boundary:a> <urn:boundary:q> ?x1 } OPTIONAL { <urn:boundary:a> <urn:boundary:p> ?x1 } }"
+      ]
+    },
+    "term-lexical": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "\"1\"^^<http://www.w3.org/2001/XMLSchema#integer>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p> \"01\"^^<http://www.w3.org/2001/XMLSchema#integer> }"
+      ]
+    },
+    "term-local-name": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "afdaab715fc4d5a1ca60dc9d324fd01138ec577fea99646348d8bf1e34115e0f"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> <urn:boundary:b> }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p> <urn:other:b> }"
+      ]
+    },
+    "two-omissions": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "876e2a073569da16ac05963f314ab45967e01c6ae4a947fef01b48cfb3f85c69"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "3428ff3166fbb0d2cdab51a69a53e213c9803d80d766363b2db101bde595b4f4"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:r>",
+          "<urn:boundary:c>"
+        ],
+        [
+          "<urn:boundary:b>",
+          "<urn:boundary:p>",
+          "<urn:boundary:d>"
+        ],
+        [
+          "<urn:boundary:b>",
+          "<urn:boundary:p>",
+          "<urn:boundary:e>"
+        ],
+        [
+          "<urn:boundary:d>",
+          "<urn:boundary:q>",
+          "<urn:boundary:a>"
+        ],
+        [
+          "<urn:boundary:e>",
+          "<urn:boundary:q>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "876e2a073569da16ac05963f314ab45967e01c6ae4a947fef01b48cfb3f85c69"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "a9a1769b23bc027ff5afe1236e1d41ee0a51dbaea6e98c80ee39aeda6891a174"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:r> ?x0 . <urn:boundary:b> <urn:boundary:p> ?x1 }",
+        "SELECT * WHERE { <urn:boundary:a> <urn:boundary:r> ?x0 OPTIONAL { <urn:boundary:d> <urn:boundary:q> ?x2 } OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?x1 OPTIONAL { <urn:boundary:e> <urn:boundary:q> ?x2 } } }"
+      ]
+    },
+    "union-tag": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "61b641cdb67654a36df9fca7434706341f14241d2913b0c848d16c9c01145488"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        }
+      ],
+      "expected": [
+        2,
+        1
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            2,
+            "61b641cdb67654a36df9fca7434706341f14241d2913b0c848d16c9c01145488"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 (<urn:boundary:p>|<urn:boundary:p>) ?x1 }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 }"
+      ]
+    },
+    "variable-reuse": {
+      "arq": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "expected": [
+        1,
+        0
+      ],
+      "graph": [
+        [
+          "<urn:boundary:a>",
+          "<urn:boundary:p>",
+          "<urn:boundary:b>"
+        ]
+      ],
+      "native": [
+        {
+          "status": "ok",
+          "typed": [
+            1,
+            "5feaf4f29907515de9605e50724fe809a2bab6ad43c77589652756e0a91541ec"
+          ]
+        },
+        {
+          "status": "ok",
+          "typed": [
+            0,
+            "c6a8279cd9a00b3493c9cbf30d4c2005378831e4f117811b4594d3aeba8ff1c0"
+          ]
+        }
+      ],
+      "queries": [
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x1 }",
+        "SELECT * WHERE { ?x0 <urn:boundary:p> ?x0 }"
+      ]
+    }
+  },
+  "dependency": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "native_sha256": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+}
