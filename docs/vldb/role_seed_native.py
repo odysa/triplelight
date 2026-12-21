@@ -67,9 +67,23 @@ def tables(row, method, seed, reuse, nrows):
                    aliases=common["aliases"], decreases=t["decreased"])
 
 
-def check_plan(new, old, method):
+class SeedCampaign:
+    """Bind one release and its frozen method grid to the common physical audit."""
+
+    source, binary, methods = SOURCE, BINARY, METHODS
+    kind, fields = "seed", ()
+    measure = staticmethod(tables)
+
+    def __init__(self):
+        self.data = ledger()
+
+    def prices(self, family, label):
+        return role_seed.decode(self.data[family][label])
+
+
+def check_plan(new, old, method, binary):
     require(old["timeout"] == 180 and old["jobs"][:len(ORDER)] == JOBS and
-            new["pins"]["binary"]["sha256"] == BINARY and
+            new["pins"]["binary"]["sha256"] == binary and
             old["pins"]["binary"]["sha256"] == prior.BINARY and
             without(new["pins"], "binary") == without(old["pins"], "binary") and
             without(new, "pins") == dict(without(old, "pins"), jobs=JOBS, timeout=420,
@@ -86,11 +100,11 @@ def contrast(current, baseline):
     return checks
 
 
-def panel(folder, control, label, method, seed, support, reuse, partial, anchor):
+def panel(folder, control, label, method, seed, support, reuse, partial, anchor, campaign):
     stats = Counter()
     if partial and not (folder / "plan.json").is_file():
         return stats
-    check_plan(read(folder / "plan.json"), read(control / "plan.json"), method)
+    check_plan(read(folder / "plan.json"), read(control / "plan.json"), method, campaign.binary)
     arm = label.split("-", 1)[0]
     for i, mode in enumerate(ORDER):
         source, previous = folder / str(i), control / str(i)
@@ -103,40 +117,44 @@ def panel(folder, control, label, method, seed, support, reuse, partial, anchor)
         expected = dict(forecast, seed=seed[mode][1][method]["peak"])
         observed = paired_row(source, dict(request, reuse=method), arm, expected, "seed")
         require(observed["reuse"] == method and observed["residual"] == baseline["residual"]
-                and without(fixed(observed), "tables", "reuse") == fixed(baseline),
+                and without(fixed(observed), "tables", "reuse", *campaign.fields) == fixed(baseline),
                 f"{source} changed traversal")
-        stats.update(tables(observed, method, seed[mode], reuse[mode, POLICY], len(request["left"])))
+        stats.update(campaign.measure(observed, method, seed[mode], reuse[mode, POLICY],
+                                      len(request["left"])))
         key = mode, method.startswith("epoch")
         values = observed["tables"]
         if method.endswith("seed"):
             anchor[key] = values
-        stats.update(contrast(values, anchor[key]))
+        if campaign.kind == "seed":
+            stats.update(contrast(values, anchor[key]))
     return stats
 
 
-def audit(root, old, prices, partial=False, manifest=None):
-    root = role_worker.load(root, SOURCE, BINARY, METHODS, ("either",), prices["panels"], manifest)
+def audit(root, old, campaign, partial=False, manifest=None):
+    methods, labels = campaign.methods, campaign.data["panels"]
+    root = role_worker.load(root, campaign.source, campaign.binary, methods, ("either",), labels,
+                            manifest)
     old = prior.archive(old) if (old / "index.json").exists() else old
     previous = read(role_support.LEDGER)["panels"]
     predicted = read(role_reuse.PACKET)["panels"]
-    totals = {tag: Counter() for tag in METHODS}
-    for label, lines in prices["panels"].items():
+    totals = {tag: Counter() for tag in methods}
+    for label in labels:
         support = role_support.parse("\n".join(previous[label]["lines"]))
         reuse = role_reuse.compare(predicted[label], support, label.startswith("joint-"))
-        seed = role_seed.decode(lines)
+        seed = campaign.prices("panels", label)
         anchor = {}
-        for tag in METHODS:
+        for tag in methods:
             path = root / tag / "either" / label
             totals[tag].update(panel(path, old / "either" / label, label, tag, seed,
-                                     support, reuse, partial, anchor))
+                                     support, reuse, partial, anchor, campaign))
     require(partial or all(t["verified"] == 156 for t in totals.values()), "incomplete main grid")
     return totals
 
 
-def controls(kind, source, measured, manifest, compilers):
+def controls(kind, source, measured, campaign, compilers):
     """Regenerate candidate input prices directly from the two parent profilers."""
     old, reuse = compilers
-    check = manifest["fixtures"][kind]
+    check = campaign.data["fixtures"][kind]
     for name in ("packet.json", "rows.bin", "prices.json"):
         raw = (source / name).read_bytes()
         require(measured["pins"][name] == dict(bytes=len(raw), sha256=digest(raw)), "input drift")
@@ -151,14 +169,14 @@ def controls(kind, source, measured, manifest, compilers):
         support = role_support.parse(role_support.run(old, path, arm == "joint", packet))
         before = role_reuse.compare(role_reuse.execute(reuse, path, arm, packet),
                                     support, arm == "joint")
-        seeds = role_seed.decode(manifest["stress"][arm + "-" + kind])
+        seeds = campaign.prices("stress", arm + "-" + kind)
         expected = []
         for mode, (common, prices) in seeds.items():
             base = support[mode, POLICY]
             parent = before[mode, POLICY]
             require(all(common[k] == base[k] for k in role_seed.HEAD[:5])
                     and common["mass"] == packet["positive"], "stress replay changed")
-            table = {k: prices[k] for k in METHODS}
+            table = {k: prices[k] for k in campaign.methods}
             expected.append(dict(parent, policy=POLICY, projection=mode, expected=table,
                                  **{k: v["peak"] for k, v in table.items()}))
             result.append((arm, mode, base, parent, seeds[mode]))
@@ -166,7 +184,7 @@ def controls(kind, source, measured, manifest, compilers):
     return packet, result
 
 
-def admission(path, request, arm, size, variant, base, before, seed, short, canonical):
+def admission(path, request, arm, size, variant, base, before, seed, short, canonical, campaign):
     actual = role_capacity.check_output(path)
     verdict = read(path / "verdict.json")
     cap = request["records"]
@@ -193,21 +211,22 @@ def admission(path, request, arm, size, variant, base, before, seed, short, cano
             and all(search[k] == base[k] for k in ("pairs", "meetings", "reuse")),
             f"{path} changed schedule or answer")
     residual(actual, base, "either")
-    same = without(fixed(actual), "tables", "reuse"), actual["residual"]
+    same = without(fixed(actual), "tables", "reuse", *campaign.fields), actual["residual"]
     key = arm, request["projection"]
     require(canonical.setdefault(key, same) == same, "different reader or release work")
-    t = tables(actual, variant, seed, before, len(request["left"]))
+    t = campaign.measure(actual, variant, seed, before, len(request["left"]))
     return t + Counter(exact=1)
 
 
-def pressure(folder, source, prices, programs):
+def pressure(folder, source, campaign, programs):
     plan = read(folder / "plan.json")
-    require(plan["schema"] == "role-capacity-v1" and plan["kind"] == "seed"
-            and plan["jobs"] == 192 and plan["timeout"] == 180
+    exact = 2 * len(ORDER) * len(campaign.methods)
+    require(plan["schema"] == "role-capacity-v1" and plan["kind"] == campaign.kind
+            and plan["jobs"] == 2 * exact and plan["timeout"] == 180
             and plan["settings"] == dict(TL_FIBER_GAP="bounded", TL_FIBER_WALK="both",
                                          TL_SUCCINCT_CUTS="span")
-            and plan["pins"]["release"]["sha256"] == BINARY, "different run")
-    packet, jobs = controls(folder.name, source, plan, prices, programs)
+            and plan["pins"]["release"]["sha256"] == campaign.binary, "different run")
+    packet, jobs = controls(folder.name, source, plan, campaign, programs)
     sizes = {}
     for arm in ("joint", "role"):
         build = role_capacity.check_output(folder / arm)
@@ -220,28 +239,26 @@ def pressure(folder, source, prices, programs):
         sizes[arm] = build["size"]
     fixed_input = {k: packet[k] for k in ("predicate", "left", "right")}
     canonical, summary = {}, Counter()
-    agenda = product(jobs, METHODS, (False, True))
+    agenda = product(jobs, campaign.methods, (False, True))
     for i, ((arm, mode, base, parent, seed), tag, short) in enumerate(agenda):
         req = dict(fixed_input, policy=POLICY, projection=mode, reuse=tag, retire=True,
                    positions=True, support="either", mask_words=2**19, owner_keys=2**20,
                    records=seed[1][tag]["peak"] - int(short), star=False)
         summary.update(admission(folder / str(i), req, arm, sizes[arm], tag, base, parent,
-                                 seed, short, canonical))
-    require(len(canonical) == 12 and summary["exact"] == summary["refused"] == 96
-            and read(folder / "counts.json") == dict(exact=96, refused=96), "incomplete caps")
+                                 seed, short, canonical, campaign))
+    require(len(canonical) == 12 and summary["exact"] == summary["refused"] == exact
+            and read(folder / "counts.json") == dict(exact=exact, refused=exact), "incomplete caps")
     return summary
 
 
-def stress(root, source, prices, programs):
-    require((root / "revision").read_text().strip() == SOURCE, "different stress revision")
-    return {kind: pressure(root / kind, source / kind, prices, programs)
-            for kind in prices["fixtures"]}
+def stress(root, source, campaign, programs):
+    require((root / "revision").read_text().strip() == campaign.source, "different stress revision")
+    return {kind: pressure(root / kind, source / kind, campaign, programs)
+            for kind in campaign.data["fixtures"]}
 
 
-def main():
-    args = role_worker.options(__doc__)
-    data = ledger()
-    totals = {"panels": audit(args.results, args.baseline, data, args.partial, args.manifest)}
+def run(campaign, args):
+    totals = {"panels": audit(args.results, args.baseline, campaign, args.partial, args.manifest)}
     if args.stress:
         with TemporaryDirectory() as work:
             programs = Path(work) / "support", Path(work) / "reuse"
@@ -249,9 +266,9 @@ def main():
                             "overflow-checks=yes", role_support.SOURCES[0], "-o", programs[0]],
                            check=True)
             role_reuse.compile_profiler(programs[1])
-            totals["stress"] = stress(*args.stress, data, programs)
-    print(json.dumps(totals, sort_keys=True, indent=2))
+            totals["stress"] = stress(*args.stress, campaign, programs)
+    return totals
 
 
 if __name__ == "__main__":
-    main()
+    print(json.dumps(run(SeedCampaign(), role_worker.options(__doc__)), sort_keys=True, indent=2))

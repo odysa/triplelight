@@ -31,15 +31,21 @@ def call(command, settings):
 
 
 def collect(program, output):
+    run_trials(program, output, dict(binary=WORKER, plan=CONTROL, schema="role-supplement-v1"),
+               lambda _name, case: schedule(case))
+
+
+def run_trials(program, output, header, jobs):
+    """Record all four immutable inputs, preserving failed attempts and worker output."""
     spec = registration()
-    require(digest(program.read_bytes()) == WORKER, "unregistered worker")
+    require(digest(program.read_bytes()) == header["binary"], "unregistered worker")
     with output.open("xb") as handle, gzip.GzipFile(filename="", fileobj=handle, mode="wb",
                                                     mtime=0) as archive:
         def emit(record):
             archive.write((json.dumps(record, sort_keys=True, separators=(",", ":"))+"\n").encode())
             archive.flush()
 
-        emit(dict(binary=WORKER, plan=CONTROL, schema="role-supplement-v1"))
+        emit(header)
         for name, case in spec["cases"].items():
             with TemporaryDirectory() as folder:
                 root = Path(folder)
@@ -51,13 +57,13 @@ def collect(program, output):
                     result = call([program, "G-"+arm, "build", rows, image], spec["settings"])
                     checksum = digest(image.read_bytes()) if image.is_file() else None
                     emit(dict(result=result, arm=arm, case=name, image=checksum))
-                for arm, _, _, q, _, _ in schedule(case):
+                for arm, _, _, q, _, _ in jobs(name, case):
                     request = root / "request.json"
                     request.write_text(json.dumps(q, sort_keys=True, separators=(",", ":"))+"\n")
                     result = call([program, "G-"+arm, "reach", root / (arm+".img"), request],
                                   spec["settings"])
                     emit(dict(result=result, arm=arm, case=name, request=q))
-    require(digest(program.read_bytes()) == WORKER, "worker changed")
+    require(digest(program.read_bytes()) == header["binary"], "worker changed")
 
 
 def registration():
