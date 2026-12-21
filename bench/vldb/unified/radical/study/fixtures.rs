@@ -6,6 +6,8 @@ pub enum Pattern {
     Comb,
     Singleton,
     Skew,
+    Grid,
+    Steps,
 }
 
 impl Pattern {
@@ -15,6 +17,8 @@ impl Pattern {
             "comb" => Some(Self::Comb),
             "singleton" => Some(Self::Singleton),
             "skew" => Some(Self::Skew),
+            "grid" => Some(Self::Grid),
+            "steps" => Some(Self::Steps),
             _ => None,
         }
     }
@@ -22,6 +26,46 @@ impl Pattern {
     pub fn rows(self, n: u64) -> Vec<Triple> {
         assert!(n >= 16);
         let shape = self;
+        if matches!(shape, Pattern::Grid) {
+            let width = n.isqrt();
+            assert!(width * width == n && width % 2 == 0);
+            let mut rows = Vec::with_capacity(n as usize);
+            for s in 0..width {
+                for t in 0..width {
+                    let outer_s = s == 0 || s == width - 1;
+                    let outer_t = t == 0 || t == width - 1;
+                    let present = match (outer_s, outer_t) {
+                        (false, false) => true,
+                        (true, false) => t % 2 == 1,
+                        (false, true) => s % 2 == 1,
+                        (true, true) => false,
+                    };
+                    if present {
+                        rows.push([s, 1, t]);
+                    }
+                }
+            }
+            for i in 0..n - rows.len() as u64 {
+                rows.push([width + i, 2, i]);
+            }
+            return rows;
+        }
+        if matches!(shape, Pattern::Steps) {
+            assert_eq!(n % 10, 0);
+            let mut rows = Vec::with_capacity(n as usize);
+            for i in 0..n / 10 {
+                for s in 0..4 {
+                    for t in 0..4 {
+                        let bit = if i % 2 == 0 { 4 * t + s } else { 4 * s + t };
+                        if 15996u16 >> bit & 1 == 1 {
+                            rows.push([i * 4 + s, 1, i * 4 + t]);
+                        }
+                    }
+                }
+            }
+            assert_eq!(rows.len() as u64, n);
+            return rows;
+        }
         if matches!(shape, Pattern::Flip) {
             let width = n.isqrt() - 1;
             let extra = n - width * width - width - width.div_ceil(2);

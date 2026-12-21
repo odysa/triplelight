@@ -1654,3 +1654,47 @@ The first structure check identified a dependency cycle between chord
 selection and query pricing. Selection now takes only capacities and
 geometry. The layout driver compiles prices before constructing the
 network.
+
+### Fixed-price structural protocol
+
+Use reverse routing throughout. For each graph compare five images,
+the two fixed orientations, the minimum count and the two independently
+priced directions. Give each rectangle price three. Probe every active
+subject over all PO labels and every active label over all subjects.
+Give a key of zero-based rank i weight five if floor(i/4) mod 3 = 0,
+otherwise one. The same formula is used on both axes. Each direction
+pays the weighted sum of matching rectangles plus three per incidence.
+The measured index byte counters perform the rank probes once per key,
+multiplying the resulting visit counts by weight. This is a structural
+experiment on the specified demands. It measures neither elapsed-time
+prediction nor generalization to unseen queries.
+
+Use the earlier comb, flip, shift and hub sources. Add two adversarial
+controls. Steps repeats the 4×4 mask 15,996, alternating its orientation,
+using disjoint diagonal blocks. Every block has ten cells. Grid uses a
+998×998 solid interior with alternate occupied positions on each border,
+empty outer corners and a separate predicate for 2,000 singleton rows.
+Its two chord directions conflict densely. Each synthetic graph has one
+million distinct edges. Include the two structural training inputs with
+their unchanged dictionary IDs. A 1,600-row smoke trial first verifies
+the generator and objectives on all synthetic shapes.
+
+Each process serializes and reopens one image. Count visits through the
+reader, verify all six full scans by independent sorting, record the
+network size and check the flow certificates. In the subject direction
+the savings plus achieved loss must equal the loss of the horizontal
+base. In the label direction compare to the vertical base. Minimum count
+must agree with both run identities and the unit-capacity flow. No
+measured layout may beat the claimed optimum on its objective.
+Neither delivery of row bindings nor physical directory accesses are
+part of the mathematical objective. Peak process RSS includes input,
+probe arrays, index and checking. Use one worker with a 2 GiB ceiling.
+The receipt deliberately omits timers.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
+python3 -B study/tilings.py "$OUT/small.jsonl" --exe "$OUT/tilings" --n 1600
+python3 -B study/tilings.py "$OUT/structural.jsonl" --exe "$OUT/tilings" --sources "$SOURCE"
+python3 -B study/tilings.py "$OUT/structural.jsonl"
+```
