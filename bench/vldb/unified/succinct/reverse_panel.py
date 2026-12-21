@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from evidence import DUMPS, HERE, RESULTS, band_env, read, require
+from evidence import DUMPS, HERE, RESULTS, band_env, joint_env, quotient_env, read, require
 import cover_score
 
 NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
@@ -29,7 +29,16 @@ CHAINS = {
     for base in ("core", "shared")
     for axis in ("spo", "pos")
 }
+QUOTIENT = "frontier-a25-quotient-pos"
+GUIDES = {
+    "Succinct": "a24-off",
+    "Greedy": "a20-off",
+    "PackedOne": "a23-1",
+    "LiftedOne": "a24-1",
+    "LiftedThree": "a24-3",
+}
 FRONTIERS = {
+    QUOTIENT: "5e55590234d5602a1bd1295203b28109388a1a84",
     **CHAINS,
     **FORWARD,
     "frontier-a13-priced": "a2302a042734566d907fd78d1ff5526584ae0958",
@@ -61,7 +70,9 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if study in CHAINS:
+        if study == QUOTIENT:
+            arms.update(GUIDES)
+        elif study in CHAINS:
             arms.update({"Optimal", "Near", "Route", "Fused"})
         elif study == ENVELOPE:
             arms.update({"Pruned", "Shared", "All"})
@@ -120,11 +131,13 @@ def inspect(path, probes, cycles=None, study=None):
 
 
 def check_budgets(path, graph, probes, cycles, study):
-    lines = path.read_text().splitlines()[:6 if study in CHAINS else 5]
+    lines = path.read_text().splitlines()[:6 if study in CHAINS or study == QUOTIENT else 5]
     meta = [dict((k, int(v)) for k, v in (t.split("=") for t in line.split()[1:])) for line in lines]
     n = DUMPS[graph][0]
     require(meta[-1]["triples"] == n and meta[-1]["queries"] == probes, path)
     require(meta[-1]["rounds"] == cycles, path)
+    if study == QUOTIENT:
+        return check_guides(path, graph, meta)
     if study in CHAINS:
         return check_chain(path, graph, meta, study)
     if study in FORWARD:
@@ -244,7 +257,7 @@ def build(path, study):
     subprocess.run([*compile_args, "--test", "-o", path / "tests"], check=True)
     subprocess.run([path / "tests", "--test-threads=1"], check=True, stdout=sys.stderr)
     subprocess.run([*compile_args, "-o", exe], check=True)
-    if study in FORWARD or study in CHAINS:
+    if study in FORWARD or study in CHAINS or study == QUOTIENT:
         subprocess.run([*compile_args[:6], source / base / "succinct/main.rs", "-o", path / "standalone"], check=True)
     return exe
 
@@ -321,8 +334,54 @@ def check_chain(path, graph, meta, study):
     return meta[:5]
 
 
+def check_guides(path, graph, meta):
+    require(meta[4]["dense_pos_allocated"] > 0 and meta[-1]["pos_only_allocated"] > 0, path)
+    with (path.parent.parent / f"{graph}.images.csv").open() as stream:
+        manifest = list(csv.DictReader(stream))
+    require([r["policy"] for r in manifest] == list(GUIDES), path)
+    with (RESULTS / "build-a22.csv").open() as stream:
+        stable = {r["arm"]: r["sha256"] for r in csv.DictReader(stream) if r["fixture"] == graph}
+    with (RESULTS / "bands/phase.csv").open() as stream:
+        phase = {r["shift"]: r["image_sha256"] for r in csv.DictReader(stream) if r["graph"] == graph}
+    digests = {"Succinct": stable["stable-both"], "Greedy": stable["greedy"],
+               "LiftedOne": phase["1"], "LiftedThree": phase["3"]}
+    for i, row in enumerate(manifest):
+        strategy = row["policy"]
+        control, _ = read(RESULTS / GUIDES[strategy] / f"{graph}.csv")
+        require(int(row["bytes"]) == int(control["image"]), path)
+        require((row["magic"] == "TLSUCC09") == (int(control["replicas"]) != 0), path)
+        if strategy in digests:
+            require(row["sha256"] == digests[strategy], (path, strategy))
+        if i:
+            measured = meta[i-1]
+            require(measured["mode"] == i-1 and measured["envelope"] == int(control["envelope_bytes"]), path)
+            require(all(measured[k] == int(control[k]) for k in ("image", "band_mask", "replicas")), path)
+            require(measured["exact"] == measured["singletons"] == 0, path)
+        else:
+            require(int(control["image"]) == meta[-1]["succinct_bytes"], path)
+    published = RESULTS / "frontier/a25-quotient-pos" / f"{graph}.images.csv"
+    if published.exists():
+        with published.open() as stream:
+            require(list(csv.DictReader(stream)) == manifest, (path, "guide manifest"))
+    return meta[:5]
+
+
+def image_policies(study, base):
+    if study != QUOTIENT:
+        return {arm: band_env(f"a18-{base}-{arm}") for arm in ("off", "optimal")}
+    return {
+        "Succinct": quotient_env("off"),
+        "Greedy": joint_env("off", trace=False) | {"TL_SUCCINCT_LIVE": "1"},
+        "PackedOne": quotient_env("1"),
+        "LiftedOne": quotient_env("1") | {"TL_SUCCINCT_PHASE": "ef"},
+        "LiftedThree": quotient_env("3") | {"TL_SUCCINCT_PHASE": "ef"},
+    }
+
+
 def chain_controls(temp, output, data, exe, builder, study):
     base, axis = study.split("-")[-2:]
+    policies = image_policies(study, base)
+    panel = "quotient-pos" if study == QUOTIENT else f"chain-{axis}"
     for graph, (n, expected) in DUMPS.items():
         case = data / f"l4-pilot-{graph}"
         require(sha256((case / "rows.bin").read_bytes()).hexdigest() == expected, graph)
@@ -332,12 +391,15 @@ def chain_controls(temp, output, data, exe, builder, study):
         with (output / f"{graph}.images.csv").open("x") as stream:
             table = csv.writer(stream, lineterminator="\n")
             table.writerow(("policy", "bytes", "magic", "sha256"))
-            for policy in ("off", "optimal"):
+            for policy, options in policies.items():
                 path = temp / f"{graph}.{policy}.img"
-                env = shared | band_env(f"a18-{base}-{policy}")
+                env = shared | options
                 subprocess.run(["/usr/bin/nice", "-n", "16", builder, f"@{case / 'rows.bin'}", str(n),
                                 "512", "build", path], stdout=sys.stderr, check=True, env=env)
                 raw = path.read_bytes()
+                if study == QUOTIENT and policy in ("PackedOne", "LiftedOne", "LiftedThree"):
+                    original = images[0].read_bytes()
+                    require(raw[16:len(original) + 8] == original[:-8], (graph, "core changed"))
                 table.writerow((policy, len(raw), raw[:8].decode(), sha256(raw).hexdigest()))
                 images.append(path)
         for label, q, cycles in (("smoke", "32", "1"), ("full", "512", "2")):
@@ -346,8 +408,8 @@ def chain_controls(temp, output, data, exe, builder, study):
             timing = "-l" if platform.system() == "Darwin" else "-v"
             with (dest / f"{graph}.csv").open("xb") as out, (dest / f"{graph}.time").open("xb") as err:
                 subprocess.run(["/usr/bin/time", timing, "/usr/bin/nice", "-n", "16", exe,
-                                case / "rows.bin", case / "db", q, cycles, f"chain-{axis}", *images],
-                               env=shared | band_env(f"a18-{base}-off"), stdout=out, stderr=err, check=True)
+                                case / "rows.bin", case / "db", q, cycles, panel, *images],
+                               env=shared | next(iter(policies.values())), stdout=out, stderr=err, check=True)
 
 
 def replay(output, data, study):
@@ -359,7 +421,7 @@ def replay(output, data, study):
         require(sha256(dictionary.read_bytes()).hexdigest() == DICTIONARIES[name], dictionary)
     with tempfile.TemporaryDirectory() as temp:
         exe = build(Path(temp), study)
-        if study in CHAINS:
+        if study in CHAINS or study == QUOTIENT:
             chain_controls(Path(temp), output, data, exe, Path(temp) / "standalone", study)
             return
         if study in FORWARD:
