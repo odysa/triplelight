@@ -4,6 +4,7 @@
 //! same partition. The answer comes out in `join_rows`'s order (probe rows in input order, each one's matches in
 //! build-row order): every output row is tagged with its (probe, build) input positions and the partitions' rows are
 //! merged on them.
+mod stream;
 use super::{join_key, join_rows, merge_compatible};
 use crate::limits::spill;
 use crate::model::TermId;
@@ -27,11 +28,14 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     fn join_spilled(&self, key: &[usize], left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
         let budget = self.budget.expect("spill needs a budget");
+        if budget.streams_join_spill() {
+            return stream::join(budget, self.vars.len(), key, left, right, || self.check());
+        }
         let bytes = (left.len() + right.len()) as u64 * self.row_bytes();
         let (parts, buffer) = spill::partitions_for(bytes, budget.available());
         let hasher = std::hash::RandomState::new();
         let (l, r) = {
-            // Both sides' writers at once: twice the buffers.
+            // Preserve the legacy two-array charge. The experimental path accounts for sequential writes.
             let _buffers = self.reserve(2 * (parts * buffer) as u64);
             let write = |rows: &[Row]| {
                 let records = rows.iter().enumerate().map(|(seq, row)| (spill::partition(&hasher, key, row, parts), seq as u64, row.as_slice()));

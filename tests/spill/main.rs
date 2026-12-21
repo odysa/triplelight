@@ -1,5 +1,5 @@
-//! GROUP BY spilling under the memory budget (#111): what happens when a spilled query is stopped, when the scratch
-//! directory is unusable, and when the grouped answer itself does not fit.
+//! Blocked execution under query limits. Each suite tests spill cleanup and error behavior.
+mod join;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

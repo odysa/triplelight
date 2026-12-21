@@ -42,6 +42,13 @@ impl Write for Output<'_> {
 }
 
 impl Spill {
+    /// Temporary heap payload during one write. The caller separately
+    /// accounts for the per-file row counts kept in a finished run.
+    pub(crate) fn write_workspace(width: usize, files: usize, buffer: usize) -> u128 {
+        files as u128 * (buffer as u128 + size_of::<BufWriter<Output>>() as u128)
+            + 8 * (width as u128 + 1)
+    }
+
     /// Writes `records`, each `(file, seq, row)` with `row` of `width` IDs, into `files` record files under a new
     /// directory in the budget scratch space, through one `buffer`-byte writer per file (the caller charges `files * buffer`). Each
     /// file keeps its records in the order given. `check` runs every 4096 records (cancellation). The bytes written
