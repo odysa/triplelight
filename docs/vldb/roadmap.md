@@ -267,3 +267,15 @@ order and call prices fixed. Repeat on another graph and report lost
 coverage, donor requests, all six file sizes and first and repeated
 latency on the same requests. A result on that experiment would test
 the writer's cost model independently of a new relation layout.
+
+## Bounded discovery in the relation worker
+
+The [four archived discovery studies](role-worker.md#sealed-worker-panels)
+separate pending endpoint hits, first returns to a seed and the cost
+of packing witnesses. A smaller steady table can have a larger
+replacement peak or much higher insertion work. Retain cap refusals,
+direct probes and shifted words when comparing candidate policies.
+The next experiment must exercise distinct terms that share a role
+including the zero-length identity case. Verify the ordered arrival
+of demand within each source and target class before inferring any
+new bound on certificate reuse.

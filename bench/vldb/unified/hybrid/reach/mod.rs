@@ -1,7 +1,13 @@
 //! Query-local reachability over the unchanged fiber image. No new edge list.
 //! Reached endpoint roles and expandable roles are distinct. Only an actual
 //! RDF ID, never equality of two unrelated leaders, certifies a meeting.
+mod axis;
+mod direct;
 mod factors;
+mod support;
+mod witness;
+pub use support::Support;
+pub use witness::{Reuse, Seed, Tables};
 mod heads;
 mod marks;
 mod row;
@@ -80,6 +86,12 @@ pub struct Stats {
     pub starts: [u64; 2],
     pub diagonal: u128,
     pub peak_records: usize,
+    pub tables: Tables,
+    pub expired_hits: u64,
+    pub skipped_hits: u64,
+    pub prepaid_pairs: u64,
+    pub payment_probes: u64,
+    pub releases: [u64; 3],
 }
 
 impl<const JOINT: bool> Fibers<JOINT> {
@@ -104,6 +116,8 @@ pub struct Navigator<'a, const JOINT: bool> {
     positions: bool,
     retire: bool,
     defer: bool,
+    support: Support,
+    reuse: Reuse,
 }
 
 impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
@@ -132,6 +146,8 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
             positions: false,
             retire: false,
             defer: false,
+            support: Support::All,
+            reuse: Reuse::Separate,
         })
     }
 
@@ -150,6 +166,28 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
     /// Avoid starting a cursor if the shared opposite cursor decides the pivot.
     pub fn defer(mut self) -> Self {
         self.defer = true;
+        self
+    }
+
+    /// All filtered scans finish a row before retiring its forward root.
+    pub fn support(mut self, policy: Support) -> Self {
+        if policy.trims() {
+            self.retire = true;
+        }
+        self.support = policy;
+        self
+    }
+
+    /// Reuse only with pending support. Retain explicit terminal keys when
+    /// prepayment cannot be justified by existing discovery records.
+    pub fn reuse(mut self, mode: Reuse) -> Self {
+        self.reuse = mode;
+        if mode != Reuse::Separate {
+            self.retire = true;
+            if self.support == Support::All {
+                self.support = Support::Pending;
+            }
+        }
         self
     }
 

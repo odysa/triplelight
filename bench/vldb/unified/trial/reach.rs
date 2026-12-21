@@ -1,7 +1,9 @@
 //! Single-call physical diagnostic. A process owns one input image, one
 //! preparation, one complete product and every charge, including refusal.
 use super::{contract::Work, invalid, stats, succinct::hybrid::Fibers, Index};
-use crate::succinct::hybrid::reach::{Navigator, Preparation, Projection, Schedule, Stats};
+use crate::succinct::hybrid::reach::{
+    Navigator, Preparation, Projection, Reuse, Schedule, Seed, Stats, Support,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{fs, io, time::Instant};
@@ -22,6 +24,10 @@ struct Request {
     retire: bool,
     #[serde(default)]
     defer: bool,
+    #[serde(default)]
+    support: Option<String>,
+    #[serde(default)]
+    reuse: Option<String>,
     owner_keys: usize,
     records: usize,
 }
@@ -49,6 +55,43 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         "Early" => Schedule::Early,
         _ => return Err(invalid("unknown schedule")),
     };
+    let support = match request.support.as_deref() {
+        None => Support::All,
+        Some(_) if !request.retire => return Err(invalid("support filtering needs retirement")),
+        Some("support") => Support::Pending,
+        Some("last") => Support::Last,
+        Some("exhaust") => Support::Exhaust,
+        Some("saturate") => Support::Saturate,
+        Some("either") => Support::Either,
+        _ => return Err(invalid("unknown support policy")),
+    };
+    let reuse = match request.reuse.as_deref() {
+        None => Reuse::Separate,
+        Some(_) if request.support.is_none() => {
+            return Err(invalid("reuse requires pending support"))
+        }
+        Some("separate") => Reuse::Separate,
+        Some("leader") => Reuse::Leader,
+        Some("minimum") => Reuse::Minimum,
+        Some("raw") => Reuse::Raw,
+        Some("joint") => Reuse::Joint,
+        Some("epoch") => Reuse::Epoch,
+        Some("minseed") => Reuse::Refined(Seed::Implicit),
+        Some("epochseed") => Reuse::Stamped(Seed::Implicit),
+        Some("minlate") => Reuse::Refined(Seed::Late),
+        Some("epochlate") => Reuse::Stamped(Seed::Late),
+        Some("minunit") => Reuse::Refined(Seed::Unit),
+        Some("epochunit") => Reuse::Stamped(Seed::Unit),
+        Some("minsplit") => Reuse::Refined(Seed::Split),
+        Some("epochsplit") => Reuse::Stamped(Seed::Split),
+        Some("min8") => Reuse::Refined(Seed::Vector(8)),
+        Some("min64") => Reuse::Refined(Seed::Vector(64)),
+        Some("minall") => Reuse::Refined(Seed::Vector(usize::MAX)),
+        Some("epoch8") => Reuse::Stamped(Seed::Vector(8)),
+        Some("epoch64") => Reuse::Stamped(Seed::Vector(64)),
+        Some("epochall") => Reuse::Stamped(Seed::Vector(usize::MAX)),
+        _ => return Err(invalid("unknown discovery policy")),
+    };
     let now = Instant::now();
     let db = Fibers::<J>::open(&fs::read(&args[2])?)?;
     let open = now.elapsed().as_nanos();
@@ -63,6 +106,12 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             "retained":prep.retained_aliases,"positions":prep.positions,
             "peak_owner_keys":prep.peak_owner_keys},
     });
+    if let Some(label) = &request.support {
+        out["support"] = json!(label);
+    }
+    if let Some(label) = &request.reuse {
+        out["reuse"] = json!(label);
+    }
     match nav {
         Err(e) => out["failure"] = json!(format!("prepare-{e:?}")),
         Ok(nav) => {
@@ -73,6 +122,7 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
             };
             let nav = if request.retire { nav.retire() } else { nav };
             let nav = if request.defer { nav.defer() } else { nav };
+            let nav = nav.support(support).reuse(reuse);
             let mut counters = Stats::default();
             let now = Instant::now();
             let result = nav.count(
@@ -91,6 +141,31 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                 "meetings":counters.meetings,"pairs":counters.class_pairs,"starts":counters.starts,
                 "diagonal":counters.diagonal.to_string(),"peak_records":counters.peak_records,
             });
+            if request.reuse.is_some() {
+                out["tables"] = json!({
+                    "peak_bytes":counters.tables.peak[0],"peak_capacity_bytes":counters.tables.peak[1],
+                    "inserted":counters.tables.inserts, "decreased":counters.tables.replacements,
+                    "meeting_probes":counters.tables.probes, "payment_probes":counters.payment_probes,
+                });
+            }
+            if matches!(
+                reuse,
+                Reuse::Refined(Seed::Vector(_)) | Reuse::Stamped(Seed::Vector(_))
+            ) {
+                let t = &counters.tables;
+                out["vector"] = json!({
+                    "discovery_bytes":t.peak[2],"discovery_capacity":t.peak[3],
+                    "transient":t.transient[0],"transient_discovery":t.transient[1],
+                    "grows":t.grows,"copied_words":t.copied_words,"shifted_words":t.shifted_words,
+                    "lifts":t.lifts,"lifted_keys":t.lifted_keys,
+                });
+            }
+            if request.support.is_some() {
+                out["residual"] = json!({
+                    "expired_hits":counters.expired_hits, "skipped_hits":counters.skipped_hits,
+                    "prepaid_pairs":counters.prepaid_pairs,"releases":counters.releases,
+                });
+            }
             match result {
                 Ok(x) => out["mass"] = json!(x.to_string()),
                 Err(e) => out["failure"] = json!(format!("query-{e:?}")),

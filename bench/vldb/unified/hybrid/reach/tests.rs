@@ -50,6 +50,20 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
         if positions {
             compact = compact.positions();
         }
+        let support = Navigator::prepare(
+            &db,
+            mode,
+            usize::MAX,
+            usize::MAX,
+            &mut Preparation::default(),
+        )
+        .unwrap()
+        .support(Support::Either);
+        let support = if positions {
+            support.positions()
+        } else {
+            support
+        };
         for policy in SCHEDULES {
             for star in [false, true] {
                 let mut stats = Stats::default();
@@ -59,6 +73,64 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
                     Ok(expected[star as usize]),
                     "{input:?} {mode:?} {policy:?} {star}"
                 );
+                let mut paid = Stats::default();
+                assert_eq!(
+                    support.count([&a, &b], 7, star, policy, stats.peak_records, &mut paid),
+                    result
+                );
+                assert_eq!(
+                    (paid.events, paid.reused, paid.meetings, paid.starts),
+                    (stats.events, stats.reused, stats.meetings, stats.starts)
+                );
+                assert!(paid.peak_records <= stats.peak_records);
+                for reuse in [
+                    Reuse::Leader,
+                    Reuse::Minimum,
+                    Reuse::Raw,
+                    Reuse::Joint,
+                    Reuse::Epoch,
+                    Reuse::Refined(Seed::Implicit),
+                    Reuse::Stamped(Seed::Implicit),
+                    Reuse::Refined(Seed::Late),
+                    Reuse::Stamped(Seed::Late),
+                    Reuse::Refined(Seed::Unit),
+                    Reuse::Stamped(Seed::Unit),
+                    Reuse::Refined(Seed::Split),
+                    Reuse::Stamped(Seed::Split),
+                    Reuse::Refined(Seed::Vector(8)),
+                    Reuse::Refined(Seed::Vector(64)),
+                    Reuse::Refined(Seed::Vector(usize::MAX)),
+                    Reuse::Stamped(Seed::Vector(8)),
+                    Reuse::Stamped(Seed::Vector(64)),
+                    Reuse::Stamped(Seed::Vector(usize::MAX)),
+                ] {
+                    let plan = Navigator::prepare(
+                        &db,
+                        mode,
+                        usize::MAX,
+                        usize::MAX,
+                        &mut Preparation::default(),
+                    )
+                    .unwrap()
+                    .support(Support::Either)
+                    .reuse(reuse);
+                    let plan = if positions { plan.positions() } else { plan };
+                    let mut smaller = Stats::default();
+                    assert_eq!(
+                        plan.count([&a, &b], 7, star, policy, paid.peak_records, &mut smaller),
+                        result,
+                        "{input:?} {mode:?} {policy:?} reuse {reuse:?} {star}"
+                    );
+                    assert_eq!(smaller.events, paid.events);
+                    assert_eq!(smaller.starts, paid.starts);
+                    assert_eq!(smaller.meetings, paid.meetings);
+                    assert_eq!(smaller.reused, paid.reused);
+                    assert_eq!(smaller.releases, paid.releases);
+                    assert_eq!(smaller.prepaid_pairs, paid.prepaid_pairs);
+                    assert_eq!(smaller.work.read_bytes, paid.work.read_bytes);
+                    assert!(smaller.peak_records <= paid.peak_records);
+                    assert!(smaller.tables.peak[0] <= smaller.tables.peak[1]);
+                }
                 let mut compact_stats = Stats::default();
                 assert_eq!(
                     compact.count(
@@ -252,4 +324,71 @@ fn defer_an_entire_row_and_retire_interrupted_queues() {
         nav().count([&a, &a], 8, false, Schedule::Reverse, peak, &mut stats),
         Err(Failure::Budget)
     );
+}
+
+#[test]
+fn every_release_policy_consumes_the_current_pivot_before_prepayment() {
+    let input = [
+        [0, 3, 0],
+        [0, 3, 1],
+        [1, 3, 2],
+        [2, 3, 1],
+        [4, 3, 7],
+        [9, 1, 2],
+    ];
+    let mut bags = [(0, 1), (1, 2), (2, 3), (1, 4), (3, 1), (9, 5)];
+    let targets = [(2, 1), (1, 7), (0, 2), (4, 1), (2, 5), (7, 2), (3, 3)];
+    let db = Fibers::<false>::build(&input);
+    for policy in SCHEDULES {
+        for mode in PROJECTIONS {
+            for star in [false, true] {
+                bags.rotate_left(1);
+                let run = |reclaim, defer, cap| {
+                    let nav = Navigator::prepare(&db, mode, 256, 256, &mut Preparation::default())
+                        .unwrap()
+                        .positions()
+                        .retire()
+                        .support(reclaim);
+                    let nav = if defer { nav.defer() } else { nav };
+                    let mut stats = Stats::default();
+                    let answer = nav.count([&bags, &targets], 3, star, policy, cap, &mut stats);
+                    (answer, stats)
+                };
+                for defer in [false, true] {
+                    let (answer, base) = run(Support::All, defer, usize::MAX);
+                    assert!(answer.is_ok());
+                    for reclaim in [
+                        Support::Pending,
+                        Support::Last,
+                        Support::Exhaust,
+                        Support::Saturate,
+                        Support::Either,
+                    ] {
+                        let (value, test) = run(reclaim, defer, base.peak_records);
+                        assert_eq!(value, answer);
+                        assert_eq!(
+                            (
+                                test.events,
+                                test.reused,
+                                test.meetings,
+                                test.steps,
+                                test.starts
+                            ),
+                            (
+                                base.events,
+                                base.reused,
+                                base.meetings,
+                                base.steps,
+                                base.starts
+                            )
+                        );
+                        assert_eq!(
+                            run(reclaim, defer, test.peak_records - 1).0,
+                            Err(Failure::Budget)
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

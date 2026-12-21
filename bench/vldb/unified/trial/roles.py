@@ -22,18 +22,29 @@ def require(ok, why):
 
 
 def validate(q):
-    require(q["schema"] == "ordered-positive-17-v1" and q["outer"] == "left", "format")
+    require(
+        q["schema"] in {"ordered-positive-17-v1", "ordered-positive-product-v1"}
+        and q["outer"] == "left",
+        "format",
+    )
     left, right, d = q["left"], q["right"], q["distance"]
     for bag in (left, right):
-        require(len(bag) == 17 and bag == sorted(bag), "bag order")
+        if q["schema"] == "ordered-positive-17-v1":
+            require(len(bag) == 17, "wrong fixed width")
+        require(bag and bag == sorted(bag), "bag order")
         for x, w in bag:
             require(
                 type(x) is int and 0 <= x < 2**64 and type(w) is int and w > 0, "term"
             )
-    require(len(d) == 17 and all(len(row) == 17 for row in d), "distance matrix")
+    require(
+        len(d) == len(left) and all(len(row) == len(right) for row in d),
+        "distance matrix",
+    )
     require(all(type(x) is int and x >= 0 for row in d for x in row), "distance")
     mass = [
-        left[i][1] * right[j][1] for i, j in product(range(17), repeat=2) if d[i][j]
+        left[i][1] * right[j][1]
+        for i, j in product(range(len(left)), range(len(right)))
+        if d[i][j]
     ]
     require(len(mass) == q["pairs"] and sum(mass) == q["positive"], "mass")
     return {k: q[k] for k in ("left", "right", "predicate")}
@@ -42,6 +53,8 @@ def validate(q):
 def check(row, request, expected, joint):
     require(row["schema"] == "fiber-reach-v2", "reader version")
     require(row["positions"] == request["positions"], "navigation")
+    require(row.get("reuse") == request.get("reuse"), "reuse")
+    require(row.get("support") == request.get("support"), "support")
     for choice in ("retire", "defer"):
         require(row.get(choice, False) == request.get(choice, False), choice)
     require(row["arm"] == ("joint" if joint else "role") + "-fibers", "arm")
@@ -83,6 +96,12 @@ def launch(args):
     for key in ("retire", "defer"):
         if getattr(args, key):
             flags[key] = True
+    if args.support:
+        require(args.retire, "support filtering needs retirement")
+        flags["support"] = args.support
+    if args.reuse:
+        require(args.support, "reuse requires support")
+        flags["reuse"] = args.reuse
     jobs = list(product(args.policies, args.modes))
     require(jobs and len(jobs) == len(set(jobs)), "launch schedule")
     pins = {k: identity(getattr(args, k)) for k in ("image", "packet", "binary")}
@@ -137,6 +156,34 @@ if __name__ == "__main__":
     p.add_argument("--positions", action="store_true")
     p.add_argument("--retire", action="store_true")
     p.add_argument("--defer", action="store_true")
+    p.add_argument(
+        "--support", choices=("support", "last", "exhaust", "saturate", "either")
+    )
+    p.add_argument(
+        "--reuse",
+        choices=(
+            "separate",
+            "leader",
+            "minimum",
+            "raw",
+            "joint",
+            "epoch",
+            "minseed",
+            "epochseed",
+            "minlate",
+            "epochlate",
+            "minunit",
+            "epochunit",
+            "minsplit",
+            "epochsplit",
+            "min8",
+            "min64",
+            "minall",
+            "epoch8",
+            "epoch64",
+            "epochall",
+        ),
+    )
     p.add_argument("--joint", action="store_true")
     p.add_argument("--timeout", type=int, default=180)
     p.add_argument("--mask-words", type=int, default=2**19)
