@@ -1,0 +1,209 @@
+{
+  "accepted": 0,
+  "analysis": "bottleneck",
+  "arm": "minority4",
+  "cache_events": null,
+  "case": "alternating",
+  "exit_code": 54,
+  "frames": [
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166878,
+      "declared": 166878,
+      "extra_lf": 0,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166878,
+      "declared": 166878,
+      "extra_lf": 0,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166878,
+      "declared": 166878,
+      "extra_lf": 0,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166878,
+      "declared": 166878,
+      "extra_lf": 0,
+      "recovered": true
+    },
+    {
+      "actual": 166878,
+      "declared": 166878,
+      "extra_lf": 0,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 166881,
+      "declared": 166878,
+      "extra_lf": 3,
+      "recovered": true
+    },
+    {
+      "actual": 2,
+      "declared": 166878,
+      "extra_lf": 2,
+      "recovered": false
+    }
+  ],
+  "host": "shared-host",
+  "input_sha256": "c3678ba63316bc456eb5f2a365149e1b71bf80074ee41acc7d97bb763b2d7793",
+  "output_sha256": "e6ac76ee11d491fa87a7abaddf39f371831640f48f40cc49e9f3d74902c35189",
+  "revision": "5b3e2257b31dc3e1374f5e0c4bc8daaa4fc0cacd",
+  "scope": "target process",
+  "time_limit_seconds": 20,
+  "worker_sha256": "847b95a9045e0afc7fe300b92f05dda4f01584c18ad24ab87b1462c4d31e2424"
+}
