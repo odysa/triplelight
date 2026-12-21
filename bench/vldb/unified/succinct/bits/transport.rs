@@ -1,5 +1,6 @@
 //! Stable passage of compact payloads through a matrix. A window denotes
 //! positions at the current level, independently of the payload offsets.
+mod fan;
 mod routes;
 use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
@@ -102,7 +103,7 @@ impl Bits {
                         self.direct_scatter(r, zeros, tags, tmp, w);
                         return true;
                     }
-                    Route::Byte => {
+                    Route::Byte | Route::ByteNarrow | Route::Fan => {
                         self.byte_scatter(r, zeros, tags, tmp, w);
                         return true;
                     }
@@ -207,7 +208,10 @@ impl Matrix {
 
     /// Space-bounded inverse for subject- and predicate-first scans.
     pub(in super::super) fn restore(&self, n: usize, budget: usize, w: &mut Work) -> Vec<u32> {
-        if matches!(Route::configured(), Route::Narrow | Route::Both) {
+        if matches!(
+            Route::configured(),
+            Route::Narrow | Route::Both | Route::ByteNarrow | Route::Fan
+        ) {
             return self.narrow(n, w);
         }
         if 2 * n <= budget {

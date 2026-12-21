@@ -11,6 +11,8 @@ pub(super) enum Route {
     Byte,
     Narrow,
     Both,
+    ByteNarrow,
+    Fan,
 }
 
 impl Route {
@@ -21,6 +23,8 @@ impl Route {
             Ok("byte") => Self::Byte,
             Ok("narrow") => Self::Narrow,
             Ok("both") => Self::Both,
+            Ok("byte-narrow") => Self::ByteNarrow,
+            Ok("fan") => Self::Fan,
             _ => Self::Original,
         })
     }
@@ -129,6 +133,9 @@ impl Matrix {
             std::mem::swap(&mut suffix, &mut next);
         }
         drop(next);
+        if (1..=8).contains(&low) && Route::configured() == Route::Fan {
+            return super::fan::gather(&self.layers[..low], &suffix, w);
+        }
         let mut values = Vec::with_capacity(n);
         values.extend(suffix.into_iter().map(u32::from));
         w.buffered += n as u64;
@@ -169,7 +176,10 @@ mod tests {
     #[test]
     fn inverse_promotion_preserves_labels_around_16_bits() {
         for n in [1, 3, 63, 64, 131, 521] {
-            for sigma in [1, 2, 255, 256, 257, 65536, 65537, 1000000] {
+            for sigma in [
+                1, 2, 255, 256, 257, 65536, 65537, 170001, 412300, 1000000, 2000000, 4000000,
+                6000000, 12000000,
+            ] {
                 for lsd in [true, false] {
                     let input = (0..n)
                         .map(|k| (k * 0x1c07usize + 301) % sigma)
