@@ -6,6 +6,7 @@
 //! unmatched probe has already paid for the anchor's first discovery of
 //! that row, so that discovery cannot fund a second row event.
 mod exceptions;
+mod retire;
 
 use super::{END, Meter, Pair, Proof, Searches, Space, TermId, UNBOUND};
 use crate::id_hash::IdMap;
@@ -16,6 +17,7 @@ pub(in crate::path::crj) enum Plan {
     Sample,
     Live,
     Groups,
+    Retire,
 }
 
 impl Plan {
@@ -24,6 +26,7 @@ impl Plan {
             Self::Sample => "sample",
             Self::Live => "live",
             Self::Groups => "groups",
+            Self::Retire => "retire",
         }
     }
 }
@@ -180,10 +183,19 @@ impl Groups {
     fn exceptions(
         self,
         weights: &[u64],
+        active_rows: Option<usize>,
         space: &mut Space<'_>,
     ) -> Option<Option<(exceptions::Index, u64)>> {
-        let layout = exceptions::Layout::choose(&self.first, self.frequency.len(), space);
-        let bytes = layout.charge();
+        let labels = self.frequency.len();
+        let (layout, extra) = if let Some(rows) = active_rows {
+            (
+                exceptions::Layout::linked(self.first.len(), labels),
+                retire::extra(rows, labels),
+            )
+        } else {
+            (exceptions::Layout::choose(&self.first, labels, space), 0)
+        };
+        let bytes = layout.charge() + extra;
         // prepare reserved one first ID and at least one directory
         // slot per column. Reuse only that payload, never spare capacity,
         // hashing metadata, prepaid commitments or the retained searches.
@@ -219,6 +231,7 @@ struct Trial {
     candidate_work: [u64; 2],
     index_bytes: u64,
     index_declined: bool,
+    retired: retire::Totals,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
 }
@@ -243,6 +256,9 @@ impl Trial {
             let [direct, meet, single] = self.incidence;
             let [buckets, live] = cardinalities;
             let [visits, retired] = self.candidate_work;
+            if plan == Plan::Retire {
+                self.retired.record(s);
+            }
             write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
             write!(s, r#","contact_policy":"{}","contact_visits":{visits},"contact_retired":{retired},"contact_unopened":{},"contact_reverse_pairs":{}"#, plan.name(), self.unopened, self.reverse_pairs).unwrap();
             write!(s, r#","contact":"{status}","contact_transposed":{reverse},"contact_events":{events},"contact_edges":{edges},"contact_ns":{}"#, self.prelude_ns).unwrap();
@@ -620,10 +636,14 @@ impl<'a> Product<'a> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
-        if self.plan == Plan::Groups {
+        if matches!(self.plan, Plan::Groups | Plan::Retire) {
+            let active = (self.plan == Plan::Retire).then_some(self.rows.keys.len());
             let labels = std::mem::take(&mut self.groups);
-            if let Some((index, bytes)) = labels.exceptions(self.columns.mass, space)? {
+            if let Some((index, bytes)) = labels.exceptions(self.columns.mass, active, space)? {
                 self.trial.index_bytes = bytes;
+                if active.is_some() {
+                    return self.retire(index, walks, calls, meter, space);
+                }
                 return self.grouped(index, walks, calls, meter, space);
             }
             self.trial.index_declined = true;
