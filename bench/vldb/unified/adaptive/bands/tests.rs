@@ -33,7 +33,7 @@ fn exact_physical_price_all_widths_and_cross_chunk_borrow() {
         let stored = grid.encoded_bytes();
         assert_eq!(
             stored,
-            choice::bytes(bits, dims, input.len(), distinct.len())
+            choice::price(bits, dims, input.len(), distinct.len(), false)
         );
         smallest = smallest.min(stored);
         for side in 0..2 {

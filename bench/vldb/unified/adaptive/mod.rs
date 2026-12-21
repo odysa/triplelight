@@ -29,6 +29,7 @@ pub enum Strategy {
     Dual,
     Bands,
     Balanced,
+    Anchors,
 }
 
 #[derive(Clone, Copy, Debug)]

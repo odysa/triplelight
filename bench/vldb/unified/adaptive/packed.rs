@@ -14,7 +14,13 @@ pub(super) struct Packed {
 
 impl Packed {
     pub(super) fn new(values: &[u64]) -> Self {
-        let width = 64 - values.iter().copied().max().unwrap_or(0).leading_zeros() as usize;
+        let max = values.iter().copied().max().unwrap_or(0);
+        Self::with_limit(values, max)
+    }
+
+    pub(super) fn with_limit(values: &[u64], max: u64) -> Self {
+        debug_assert!(values.iter().all(|&v| v <= max));
+        let width = 64 - max.leading_zeros() as usize;
         let mut words = vec![0; (values.len() * width).div_ceil(64)];
         if width != 0 {
             for (i, &v) in values.iter().enumerate() {

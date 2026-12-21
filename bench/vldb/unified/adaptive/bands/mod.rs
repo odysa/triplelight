@@ -2,11 +2,12 @@
 //! consists of these targets and their ordered occurrence segments.
 //! An inverse route lists occupied bands, with no local row positions.
 mod choice;
+mod inverse;
 mod stream;
 use super::{
     image::{guard, Field, Input, Sink},
     packed::{lower, Packed},
-    Policy,
+    Policy, Strategy,
 };
 use crate::contract::Work;
 use std::{io, ops::Range};
@@ -65,7 +66,7 @@ pub(super) struct Bands {
     distinct: Ends,
     inverse: Ends,
     targets: Packed,
-    tags: Packed,
+    tags: inverse::Inverse,
     data: Stream,
 }
 
@@ -98,25 +99,29 @@ impl Bands {
         let occurrences = Ends::take(&mut occurrence_at);
         let distinct = Ends::take(&mut target_at);
         let mut targets = vec![0; n];
-        let mut tags = Vec::with_capacity(n);
+        let fast = policy.strategy == Strategy::Anchors;
+        let mut tags = inverse::Writer::new(fast, groups, dims[1], pairs.len(), n);
         let mut inverse_count = Vec::with_capacity(dims[1]);
         let mut data = Writer::new(bits, pairs.len());
         for (column, mut slot) in head.into_iter().enumerate() {
-            let first = tags.len();
+            let mut active = 0;
+            let mut start = None;
             while slot != NONE {
                 let [row, next] = pairs[slot as usize];
                 let g = (row as usize) >> bits;
                 let last = next == NONE || pairs[next as usize][0] >> bits != row >> bits;
+                start.get_or_insert(occurrence_at[g]);
                 data.push(occurrence_at[g], row as usize, last);
                 occurrence_at[g] += 1;
                 if last {
                     targets[target_at[g]] = column as u64;
                     target_at[g] += 1;
-                    tags.push(g as u64);
+                    tags.append(g, column, start.take().unwrap()..occurrence_at[g]);
+                    active += 1;
                 }
                 slot = next;
             }
-            inverse_count.push(tags.len() - first);
+            inverse_count.push(active);
         }
         let inverse = Ends::take(&mut inverse_count);
         let result = Self {
@@ -125,11 +130,11 @@ impl Bands {
             distinct,
             inverse,
             targets: Packed::new(&targets),
-            tags: Packed::new(&tags),
+            tags: tags.finish(groups, dims[1]),
             data: data.finish(),
         };
         debug_assert_eq!(
-            choice::bytes(bits, dims, pairs.len(), n),
+            choice::price(bits, dims, pairs.len(), n, fast),
             result.encoded_bytes()
         );
         result
@@ -143,16 +148,21 @@ impl Bands {
     }
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
-        sink.put(&[5, self.bits as u8], Field::Frame)?;
+        sink.put(&[self.tags.kind(), self.bits as u8], Field::Frame)?;
         self.occurrences.save(sink, Field::Data)?;
         self.distinct.save(sink, Field::Index)?;
         self.inverse.save(sink, Field::Index)?;
         self.targets.save(sink, Field::Data)?;
-        self.tags.save(sink, Field::Index)?;
+        self.tags.save(sink)?;
         self.data.save(sink)
     }
 
-    pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
+    pub(super) fn open(
+        src: &mut Input,
+        dims: [usize; 2],
+        count: usize,
+        fast: bool,
+    ) -> io::Result<Self> {
         let bits = usize::from(src.u8()?);
         guard(bits <= choice::MAX_BITS)?;
         let groups = dims[0].div_ceil(1 << bits);
@@ -163,11 +173,11 @@ impl Bands {
         let (inverse, t) = Ends::open(src, dims[1], count)?;
         guard(t == m)?;
         let targets = Packed::open(src)?;
-        let tags = Packed::open(src)?;
-        guard(targets.len() == m && tags.len() == m)?;
+        let tags = inverse::Inverse::open(src, fast, groups, dims[1], count, m)?;
+        guard(targets.len() == m)?;
         let mut w = Work::default();
         for i in 0..m {
-            guard(targets.get(i, &mut w) < dims[1] as u64 && tags.get(i, &mut w) < groups as u64)?;
+            guard(targets.get(i, &mut w) < dims[1] as u64)?;
         }
         let data = Stream::open(src, bits, count, m)?;
         Ok(Self {
@@ -231,7 +241,7 @@ impl Bands {
             let mut tags = self.inverse.range(origin, w);
             if limits.start >> self.bits != 0 {
                 tags.start = lower(tags.start, tags.end, |i| {
-                    self.tags.get(i, w) < (limits.start >> self.bits) as u64
+                    self.tags.group(self.tags.tag(i, w)) < (limits.start >> self.bits)
                 });
             }
             Path::Column {
@@ -292,14 +302,23 @@ impl BandStripe<'_> {
                         return Some(rank);
                     }
                 }
-                let group = matrix.tags.get(tags.next()?, w) as usize;
+                let tag = matrix.tags.tag(tags.next()?, w);
+                let group = matrix.tags.group(tag);
                 *base = group << matrix.bits;
                 if *base >= limits.end {
                     return None;
                 }
-                let entries = matrix.distinct.range(group, w);
-                let q = matrix.locate(&entries, *origin, w);
-                *slots = matrix.data.position(q, w)..matrix.data.position(q + 1, w);
+                *slots = if let Some(first) =
+                    matrix
+                        .tags
+                        .start(tag, *origin, |w| matrix.occurrences.range(group, w), w)
+                {
+                    first..matrix.data.finish_at(first, w)
+                } else {
+                    let entries = matrix.distinct.range(group, w);
+                    let q = matrix.locate(&entries, *origin, w);
+                    matrix.data.position(q, w)..matrix.data.position(q + 1, w)
+                };
             },
         }
     }

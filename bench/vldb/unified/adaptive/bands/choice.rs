@@ -2,6 +2,7 @@
 //! A boundary at the highest differing bit disappears exactly once
 //! as the groups coarsen. No candidate image or reverse sort is needed.
 use super::super::{Policy, Prices, Strategy};
+use super::inverse;
 
 pub(super) const MAX_BITS: usize = 10;
 
@@ -13,15 +14,27 @@ fn packed(n: usize, max: usize) -> usize {
     5 + 8 * (n * width(max)).div_ceil(64)
 }
 
-pub(super) fn bytes(bits: usize, dims: [usize; 2], edges: usize, distinct: usize) -> usize {
+pub(super) fn price(
+    bits: usize,
+    dims: [usize; 2],
+    edges: usize,
+    distinct: usize,
+    fast: bool,
+) -> usize {
     let [rows, cols] = dims;
     let groups = rows.div_ceil(1 << bits);
     let blocks = edges.div_ceil(64);
+    let tags = if fast {
+        let k = inverse::best(groups, cols, edges, distinct);
+        inverse::bytes(k, groups, cols, edges, distinct)
+    } else {
+        packed(distinct, groups - 1)
+    };
     2 + packed(groups, edges - groups)
         + packed(groups, distinct - groups)
         + packed(cols, distinct - cols)
         + packed(distinct, cols - 1)
-        + packed(distinct, groups - 1)
+        + tags
         + packed(blocks, distinct)
         + 8 * blocks * (bits + 1)
 }
@@ -67,10 +80,10 @@ impl Profile {
         Self { bands, ends }
     }
 
-    fn cost(&self, bits: usize, dims: [usize; 2], prices: Option<Prices>) -> u128 {
+    fn cost(&self, bits: usize, dims: [usize; 2], prices: Option<Prices>, fast: bool) -> u128 {
         let (edges, _) = self.ends[dims[0]];
         let Weight { count, visits } = self.bands[bits];
-        let image = bytes(bits, dims, edges, count) as u128;
+        let image = price(bits, dims, edges, count, fast) as u128;
         let Some(prices) = prices else { return image };
         let group = 1usize << bits;
         let mut scans = 0u128;
@@ -108,6 +121,13 @@ pub(super) fn choose(
     );
     let options = 0..=MAX_BITS.min(width(dims[0] - 1));
     options
-        .min_by_key(|&bits| profile.cost(bits, dims, balanced.then_some(policy.prices)))
+        .min_by_key(|&bits| {
+            profile.cost(
+                bits,
+                dims,
+                balanced.then_some(policy.prices),
+                policy.strategy == Strategy::Anchors,
+            )
+        })
         .unwrap()
 }

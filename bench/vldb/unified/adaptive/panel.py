@@ -16,6 +16,7 @@ ARMS = ["one", "cyclic", "six", "sparse", "auto", "tiled", "trained", "copy"]
 PAIRS = ["adjacent", "matched", "trained_pairs", "complete"]
 COVERS = ["cover", "trained_cover", "dual"]
 BANDS = ["bands", "balanced", "band4", "band7"]
+ANCHORS = ["anchors", "anchor4", "anchor7"]
 OPS = ["spo", "sop", "pso", "pos", "osp", "ops", "contains", "seek", "fwd", "rev",
        "predicates", "pattern", "count", "intersect", "intersect_count", "join", "aggregate"]
 EXTRA = ["adjacent_count", "adjacent_merge"]
@@ -208,7 +209,7 @@ def main():
     p.add_argument("--pairs", type=int, default=1)
     p.add_argument("--queries", type=int, default=96)
     p.add_argument("--deadline", type=float, default=180)
-    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+COVERS+BANDS+["margins"], default=ARMS)
+    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+COVERS+BANDS+ANCHORS+["margins"], default=ARMS)
     p.add_argument("--cases", nargs="+", choices=[*GENERATED, "ontology", "citations"],
                    default=["ontology", "citations"])
     args = p.parse_args()

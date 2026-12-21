@@ -135,6 +135,16 @@ impl Stream {
         self.data[block * (self.bits + 1)]
     }
 
+    pub(super) fn finish_at(&self, start: usize, w: &mut Work) -> usize {
+        let mut block = start / 64;
+        let mut bits = self.terminal(block, w) & (u64::MAX << (start % 64));
+        while bits == 0 {
+            block += 1;
+            bits = self.terminal(block, w);
+        }
+        64 * block + bits.trailing_zeros() as usize + 1
+    }
+
     pub(super) fn local(&self, slot: usize, w: &mut Work) -> usize {
         let at = (slot / 64) * (self.bits + 1);
         let mut row = 0;
