@@ -113,6 +113,11 @@ impl Terminals {
             if s == t && out.is_none() {
                 return degree as u64 + base.meet(a, b, w, None);
             }
+            if out.is_none() {
+                if let Some(count) = directory.common(s, t, &self.rows, w) {
+                    return count + base.meet(a, b, w, None);
+                }
+            }
             cover = left & directory.get(t, w).1;
             if cover == 0 {
                 return base.meet(a, b, w, out);

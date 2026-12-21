@@ -193,6 +193,7 @@ fn fit(mut profiles: Vec<Profile>, k: usize, budget: usize) -> Option<Directory>
         classes: Vec::new(),
         table: table.into_boxed_slice(),
         codes,
+        envelopes: None,
     })
 }
 

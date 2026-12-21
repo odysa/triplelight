@@ -134,8 +134,23 @@ impl Relation {
         }
     }
 
-    pub(super) fn decomposition(&self) -> [usize; 7] {
-        self.terminals.as_ref().map_or([0; 7], Terminals::shape)
+    pub(super) fn with_envelopes(mut self, mode: &str) -> Self {
+        if let Some(leaves) = &mut self.terminals {
+            leaves.prepare_envelopes(mode);
+        }
+        self
+    }
+
+    fn configure(self) -> Self {
+        if let Ok(policy) = std::env::var("TL_SUCCINCT_ENVELOPE") {
+            self.with_envelopes(&policy)
+        } else {
+            self
+        }
+    }
+
+    pub(super) fn decomposition(&self) -> [usize; 10] {
+        self.terminals.as_ref().map_or([0; 10], Terminals::shape)
     }
 
     fn fixed(&self, order: Order, prefix: &[u64], w: &mut Work) -> Option<[usize; 3]> {
@@ -224,7 +239,7 @@ impl Index for Relation {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
-        Self::construct(sorted, budget)
+        Self::construct(sorted, budget).configure()
     }
 
     fn size(&self) -> Size {
@@ -236,7 +251,7 @@ impl Index for Relation {
     }
 
     fn open(image: &[u8]) -> io::Result<Self> {
-        Self::decode(image)
+        Self::decode(image).map(Self::configure)
     }
 
     fn visit(

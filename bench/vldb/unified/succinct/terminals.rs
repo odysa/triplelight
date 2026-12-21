@@ -81,8 +81,26 @@ impl Terminals {
         }
     }
 
-    pub(super) fn shape(&self) -> [usize; 7] {
-        let mut totals = [self.rows.len(), self.subjects.len(), 0, 0, 0, 0, 0];
+    pub(super) fn prepare_envelopes(&mut self, mode: &str) {
+        if let Some(directory) = &mut self.directory {
+            directory.configure(&self.rows, self.subjects.len(), mode);
+        }
+    }
+
+    pub(super) fn shape(&self) -> [usize; 10] {
+        let [bytes, exact, singles] = self.directory.as_ref().map_or([0; 3], Directory::footprint);
+        let mut totals = [
+            self.rows.len(),
+            self.subjects.len(),
+            0,
+            0,
+            0,
+            0,
+            0,
+            bytes,
+            exact,
+            singles,
+        ];
         for row in &self.rows {
             totals[2] += row.bits.ones();
             let (class, words) = row.bits.storage();

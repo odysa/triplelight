@@ -1,5 +1,6 @@
 //! One byte per active subject. Decode to the exact selected degree plus
 //! a cover of its object rows. Every candidate is still verified in place.
+mod envelope;
 mod planner;
 mod pruned;
 
@@ -122,6 +123,7 @@ impl Census {
             classes,
             table,
             codes,
+            envelopes: None,
         })
     }
 }
@@ -130,6 +132,7 @@ pub(super) struct Directory {
     classes: Vec<(usize, usize)>,
     table: Box<[Profile]>,
     codes: Vec<u64>,
+    envelopes: Option<Box<envelope::Envelopes>>,
 }
 
 fn decode_table(classes: &[(usize, usize)], k: usize) -> io::Result<Box<[Profile]>> {
@@ -157,6 +160,22 @@ fn decode_table(classes: &[(usize, usize)], k: usize) -> io::Result<Box<[Profile
 }
 
 impl Directory {
+    pub(super) fn configure(&mut self, rows: &[Row], n: usize, mode: &str) {
+        if self.pruned() {
+            self.envelopes = envelope::Envelopes::build(self, rows, n, mode);
+        }
+    }
+
+    pub(super) fn footprint(&self) -> [usize; 3] {
+        self.envelopes.as_ref().map_or([0; 3], |e| e.footprint())
+    }
+
+    pub(super) fn common(&self, s: usize, t: usize, rows: &[Row], w: &mut Work) -> Option<u64> {
+        let envelope = self.envelopes.as_ref()?;
+        w.read_bytes += 16;
+        envelope.common([self.code(s), self.code(t)], [s, t], rows, w)
+    }
+
     fn code(&self, s: usize) -> usize {
         (self.codes[s / 8] >> ((s % 8) * 8) & 255) as usize
     }
@@ -223,6 +242,7 @@ impl Directory {
             classes: Vec::new(),
             table: table[..size].into(),
             codes,
+            envelopes: None,
         })
     }
 
@@ -254,6 +274,7 @@ impl Directory {
             classes,
             table,
             codes,
+            envelopes: None,
         };
         directory.verify(rows, n)?;
         Ok(directory)
