@@ -85,7 +85,8 @@ if __name__ == "__main__":
                "contact-frontier", "contact-pivot", "contact-double", "contact-prefix",
                "contact-universal", "contact-dense", "contact-runs", "contact-bits",
                "contact-cache", "contact-branch", "contact-fold", "contact-switch",
-               "contact-reset", "contact-fill", "contact-deficit", "contact-discount")
+               "contact-reset", "contact-fill", "contact-deficit", "contact-discount",
+               "contact-forecast", "contact-rent")
     parser.add_argument("--factor", choices=choices, default="cells")
     args = parser.parse_args()
     capture(args.root.resolve(), args.output.resolve(), args.worker.resolve(),
