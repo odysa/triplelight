@@ -471,3 +471,56 @@ targets, with respective masses 256 and 128.
 python3 -B -m docs.vldb.role_support_stress /tmp/role-support "$NEW_DIR" \
   | cmp - bench/results/role-prefix-panels/support-stress.json
 ```
+
+## Physical replay
+
+The compressed v3 release contains the literal output files for
+156 panels and 2,652 successful attempts. Its [verifier](role_support_native.py)
+checks the manifest digest and all compressed file digests,
+sizes and attempt inventories. It matches the worker digest in
+each plan and reopens the [GR controls](../../bench/results/role-prefix-panels/recovery.json.gz).
+It requires exact answers, logical peaks, starts, round counts,
+traversal work, residual conservation and unchanged image and
+input pins. The v3 reader is `6f64b38a`. The G10 and GR controls
+use the same 180-second supervisor limit. No wall-time ratio
+is implied by these shared-host diagnostics.
+
+```sh
+python3 -B -m docs.vldb.role_support_native bench/results/role-recovery-v3
+python3 -B -m unittest docs.vldb.test_role_panels
+```
+
+The verifier also accepts two original unpacked directories,
+first the G10 run then GR. The [threshold verifier](role_capacity.py)
+uses the separate directory of capacity trials and the regenerated
+`$NEW_DIR` from the preceding stress command.
+
+```sh
+python3 -B -m docs.vldb.role_capacity "$THRESHOLDS" "$NEW_DIR"
+```
+
+All 780 distinct one-way and paired controls matched the forecasts,
+including the 480 from additional YAGO predicates. The 26 cases
+with unchanged peak were all one-way label queries, 14 forward
+and 12 reverse. Twenty had zero deliveries to discard. Six did
+discard deliveries without changing the peak. For the 156 Meeting
+cases the largest individual peak was 144,006 under GR, 100,389
+under Trim and 79,716 under Either. Each maximum occurred on the
+same separate-role Raw citations packet.
+
+| Release choice | Paired tests | Expired keys | Prepaid positives | Peak below Trim |
+| --- | ---: | ---: | ---: | ---: |
+| Trim | 468 | 21,724 | 0 | 0 |
+| Last | 468 | 21,724 | 0 | 230 |
+| Exhaust | 468 | 20,402 | 1,322 | 346 |
+| Saturate | 468 | 21,120 | 604 | 230 |
+| Either | 468 | 19,970 | 1,754 | 346 |
+
+All five arms discarded 73,893,388 irrelevant direct deliveries
+apiece. Each newly retained key was credited once, giving equal
+totals across different expiration times. The separately generated
+three $k=128$ families gave 540 successful runs at their predicted
+record cap and 540 query-budget refusals exactly one below it.
+The cap comparisons include the original control and the five
+release choices for each of 30 policy and projection combinations.
+The failures returned no partial mass.
