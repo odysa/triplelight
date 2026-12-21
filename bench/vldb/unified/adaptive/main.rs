@@ -29,6 +29,13 @@ fn main() {
     loaded.intersect(left, right, &mut work, &mut |_| true);
     assert_eq!(loaded.intersect_count(left, right, &mut work), 1);
     assert_eq!(loaded.aggregate(1, [0, 0, 0], &mut work), 0);
+    loaded.endpoint_counts(1, [0, 0, 0], &mut work, |_, _, _| {
+        panic!("expected no endpoint")
+    });
+    assert_eq!(
+        loaded.weighted_aggregate(1, [0, 0, 0], &mut work, |_, _| u64::MAX),
+        0
+    );
     println!("{work:?}");
 }
 #[cfg(test)]

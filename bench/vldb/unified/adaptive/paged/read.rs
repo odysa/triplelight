@@ -1,4 +1,5 @@
-use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, MAGIC};
+mod merge;
+use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::Relation,
     contract::{Index, Order, Triple, Work, ORDERS},
@@ -13,6 +14,22 @@ pub(crate) struct Traffic {
     pub(crate) leaves: u64,
     pub(crate) parts: u64,
     pub(crate) local: Work,
+    pub(crate) schedule: Schedule,
+}
+
+#[derive(Default)]
+pub(crate) struct Schedule {
+    pub(crate) directory_calls: u64,
+    pub(crate) reopened: u64,
+    pub(crate) repeated_bytes: u64,
+    pub(crate) upper_bytes: u128,
+    pub(crate) ranges: u64,
+    pub(crate) staged: u64,
+    pub(crate) direct: u64,
+    pub(crate) pushes: u64,
+    pub(crate) peak_heads: usize,
+    pub(crate) peak_rows: usize,
+    pub(crate) peak_queue_bytes: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -36,12 +53,6 @@ impl<'a> Query<'a> {
                 "invalid prefix",
             ));
         }
-        if !order[prefix.len()..].is_sorted() {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "requires a global merge",
-            ));
-        }
         // A fully fixed key has no next coordinate to restrict.
         let (lo, hi) = if prefix.len() == 3 {
             (0, None)
@@ -56,15 +67,21 @@ impl<'a> Query<'a> {
         })
     }
 
-    fn overlaps(&self, e: &Entry) -> bool {
+    fn lower(&self, e: &Entry) -> Option<Triple> {
+        let mut low = e.low;
         for (&v, &k) in self.prefix.iter().zip(&self.order) {
             if v < e.low[k] || v > e.high[k] {
-                return false;
+                return None;
+            }
+            low[k] = v;
+        }
+        if let Some(&k) = self.order.get(self.prefix.len()) {
+            low[k] = low[k].max(self.lo);
+            if e.high[k] < low[k] || self.hi.is_some_and(|hi| hi <= low[k]) {
+                return None;
             }
         }
-        self.order
-            .get(self.prefix.len())
-            .is_none_or(|&k| e.high[k] >= self.lo && self.hi.is_none_or(|hi| hi > e.low[k]))
+        Some(self.order.map(|i| low[i]))
     }
 }
 
@@ -80,6 +97,7 @@ pub(crate) struct Archive<R> {
     source: R,
     root: Span,
     cap: u64,
+    source_order: bool,
 }
 
 impl<R: Read + Seek> Archive<R> {
@@ -88,8 +106,10 @@ impl<R: Read + Seek> Archive<R> {
         let mut data = [0u8; FOOTER];
         source.read_exact(&mut data)?;
         traffic.directory += FOOTER as u64;
+        traffic.schedule.directory_calls += 1;
         let (head, tail) = data.split_at(FOOTER - CHECK);
-        guard(&head[..8] == MAGIC && checksum(head) == tail)?;
+        let source_order = &head[..8] == MAGIC;
+        guard((source_order || &head[..8] == GRID) && checksum(head) == tail)?;
         let rows = read_word(&head[8..]);
         let cap = u64::from(u32::from_le_bytes(head[16..].try_into().unwrap()));
         guard(cap != 0 && (bytes == 0) == (rows == 0))?;
@@ -102,6 +122,7 @@ impl<R: Read + Seek> Archive<R> {
         Ok(Self {
             source,
             cap,
+            source_order,
             root: Span {
                 start: 0,
                 bytes,
@@ -111,13 +132,7 @@ impl<R: Read + Seek> Archive<R> {
         })
     }
 
-    fn leaf(
-        &mut self,
-        span: Span,
-        q: Query<'_>,
-        t: &mut Traffic,
-        emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> io::Result<bool> {
+    fn leaf(&mut self, span: Span, t: &mut Traffic) -> io::Result<Relation> {
         guard(span.bytes >= 28)?;
         let mut bytes = vec![0u8; usize::try_from(span.bytes).map_err(io::Error::other)?];
         self.source.seek(SeekFrom::Start(span.start))?;
@@ -126,25 +141,15 @@ impl<R: Read + Seek> Archive<R> {
         t.leaves += 1;
         guard(&bytes[..8] == b"TLTILE01" && read_word(&bytes[12..]) == span.rows)?;
         t.parts += u64::from(u32::from_le_bytes(bytes[8..12].try_into().unwrap()));
-        let leaf = Relation::open(&bytes)?;
-        let mut more = true;
-        leaf.visit(q.order, q.prefix, q.lo, q.hi, &mut t.local, &mut |r| {
-            more = emit(r);
-            more
-        });
-        Ok(more)
+        Relation::open(&bytes)
     }
 
-    fn walk(
+    fn children(
         &mut self,
         span: Span,
         q: Query<'_>,
         t: &mut Traffic,
-        emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> io::Result<bool> {
-        if span.height == 0 {
-            return self.leaf(span, q, t, emit);
-        }
+    ) -> io::Result<Vec<(Triple, Span)>> {
         // This height spans at most 64 children and all but the last
         // child contain a complete power of 64 windows.
         let height = span.height - 1;
@@ -157,6 +162,8 @@ impl<R: Read + Seek> Archive<R> {
         let mut data = vec![0u8; len as usize];
         self.source.read_exact(&mut data)?;
         t.directory += len;
+        t.schedule.directory_calls += 1;
+        let mut out = Vec::new();
         let (entries, tail) = data.split_at(data.len() - CHECK);
         guard(checksum(entries) == tail)?;
         let (mut start, mut remaining) = (span.start, span.rows);
@@ -170,13 +177,41 @@ impl<R: Read + Seek> Archive<R> {
                 rows,
                 height,
             };
-            if q.overlaps(&entry) && !self.walk(child, q, t, emit)? {
-                return Ok(false);
+            if let Some(key) = q.lower(&entry) {
+                out.push((key, child));
+                t.local.buffered += 1;
             }
             start += entry.bytes;
             remaining -= rows;
         }
         guard(start == at && remaining == 0)?;
+        Ok(out)
+    }
+
+    fn walk(
+        &mut self,
+        span: Span,
+        q: Query<'_>,
+        t: &mut Traffic,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> io::Result<bool> {
+        if span.height == 0 {
+            let leaf = self.leaf(span, t)?;
+            t.schedule.upper_bytes += u128::from(span.bytes);
+            t.schedule.ranges += 1;
+            let mut more = true;
+            leaf.visit(q.order, q.prefix, q.lo, q.hi, &mut t.local, &mut |row| {
+                t.schedule.direct += 1;
+                more = emit(row);
+                more
+            });
+            return Ok(more);
+        }
+        for (_, child) in self.children(span, q, t)? {
+            if !self.walk(child, q, t, emit)? {
+                return Ok(false);
+            }
+        }
         Ok(true)
     }
 
@@ -186,8 +221,28 @@ impl<R: Read + Seek> Archive<R> {
         traffic: &mut Traffic,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> io::Result<()> {
-        if self.root.rows > 0 && (q.prefix.len() == 3 || q.hi.is_none_or(|hi| hi > q.lo)) {
-            self.walk(self.root, q, traffic, emit)?;
+        self.buffered(q, 64, traffic, emit)
+    }
+
+    pub(crate) fn buffered(
+        &mut self,
+        q: Query<'_>,
+        limit: usize,
+        t: &mut Traffic,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> io::Result<()> {
+        if limit == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "zero merge buffer",
+            ));
+        }
+        if self.root.rows > 0 && q.hi.is_none_or(|hi| hi > q.lo) {
+            if self.root.height == 0 || self.source_order && q.order[q.prefix.len()..].is_sorted() {
+                self.walk(self.root, q, t, emit)?;
+            } else {
+                self.merge(q, limit, t, emit)?;
+            }
         }
         Ok(())
     }
