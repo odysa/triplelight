@@ -1,6 +1,7 @@
 //! Mandatory component proofs can remove work only when empty. Every
 //! incomplete or supported component returns to the ordinary evaluator.
 mod faults;
+mod flow;
 mod oracle;
 mod scope;
 

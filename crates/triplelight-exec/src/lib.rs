@@ -207,7 +207,7 @@ pub enum QueryErrorKind {
 }
 
 #[doc(hidden)]
-pub use limits::{ComponentOutcome, ComponentReport};
+pub use limits::{ComponentFlow, ComponentOutcome, ComponentReport};
 pub use limits::{Interrupt, MemoryBudget, MemoryReport, OverBudget, QueryLimits, Reservation};
 pub use limits::spill::sweep_stale as sweep_stale_spills;
 use limits::{Interrupted, OverBudgetStop};

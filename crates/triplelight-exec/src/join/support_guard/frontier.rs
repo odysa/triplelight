@@ -169,6 +169,12 @@ impl<'a> Queue<'a> {
             if let Some(id) = t.pop() {
                 return Some(id);
             }
+            // A partially drained batch may run out of ready vertices,
+            // then discover more in this same tier. Only a superseded
+            // tier is guaranteed never to receive another append.
+            if self.read_tier + 1 == self.count {
+                return None;
+            }
             self.read_tier += 1;
         }
         None

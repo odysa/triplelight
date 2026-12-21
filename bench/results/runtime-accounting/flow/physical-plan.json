@@ -1,0 +1,121 @@
+{
+  "arms": [
+    "off",
+    "reset-count",
+    "reset-align",
+    "count-1",
+    "count-2",
+    "count-all",
+    "seek-1",
+    "seek-2",
+    "seek-all",
+    "omit",
+    "coin-0",
+    "coin-1",
+    "coin-max"
+  ],
+  "bytes": 33554432,
+  "columns": [
+    "case",
+    "mode",
+    "arm",
+    "status",
+    "rows",
+    "decision",
+    "vertices",
+    "frontier",
+    "scratch",
+    "batches",
+    "omissions",
+    "work",
+    "lookups",
+    "closure",
+    "leading",
+    "spoke",
+    "counts",
+    "probes",
+    "initialization",
+    "peak",
+    "admitted",
+    "materialized",
+    "materialized_bytes",
+    "refusals",
+    "refused",
+    "spill",
+    "unwound",
+    "reserved",
+    "live",
+    "cleanup"
+  ],
+  "fixtures": {
+    "dense": 96,
+    "mixed": 96,
+    "owners": 75,
+    "repeat": 15,
+    "single": 60,
+    "sparse": 96,
+    "sponsor": 60,
+    "support": 96
+  },
+  "input_sha256": "30205e7c34642b0aa4d225455901e4e8ac063e18d313b6bdfb3c924220a13d16",
+  "modes": [
+    "ids",
+    "owned"
+  ],
+  "pairs": [
+    [
+      "seek-1",
+      "count-1"
+    ],
+    [
+      "seek-2",
+      "count-2"
+    ],
+    [
+      "seek-all",
+      "count-all"
+    ],
+    [
+      "seek-1",
+      "reset-align"
+    ],
+    [
+      "seek-2",
+      "reset-align"
+    ],
+    [
+      "seek-all",
+      "reset-align"
+    ],
+    [
+      "omit",
+      "seek-all"
+    ],
+    [
+      "coin-0",
+      "seek-all"
+    ],
+    [
+      "coin-1",
+      "seek-all"
+    ],
+    [
+      "coin-max",
+      "seek-all"
+    ],
+    [
+      "coin-0",
+      "reset-align"
+    ]
+  ],
+  "schema": 1,
+  "sources": {
+    "cases.py": "75f161b7a5adf22ef6224c0feed86a59c8046aa38ef93b48262e8848033a2909",
+    "minimax.py": "6bdf49bba64055efc20230d72c71781ab903aa64c968a4ac2ba00af7e1ec803e",
+    "model.py": "8522c8d618243c544e32fed98a680e620a72c7d77c1d5bbe7b4f35615b12b71d",
+    "physical.py": "44c5a8c38da4c61e2affc3d10ab2d4da901b8ffcf24b8359c0189d34eec6c488",
+    "physical_cost.py": "5d296556e3ca59db0e8d3efd9c4c1e0c845c706e92b8d8126934c004791e8b52"
+  },
+  "tickets": 15444,
+  "work": 4194304
+}

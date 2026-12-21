@@ -1,6 +1,7 @@
 //! Optional necessary-condition check for one disconnected mandatory
 //! SELECT component. A complete, witness-free reverse closure proves the
 //! entire product empty. A witness never licenses emitting any solution.
+mod flow;
 mod frontier;
 #[cfg(test)]
 mod tests;
@@ -148,14 +149,17 @@ impl<'a> Star<&'a NamedNode> {
         })
     }
 
-    fn prepare(self, search: &mut Search<'_>) -> Result<Star<TermId>, Stop> {
+    fn prepare(
+        self,
+        mut resolve: impl FnMut(&NamedNode) -> Result<TermId, Stop>,
+    ) -> Result<Star<TermId>, Stop> {
         let mut spokes = [None; MAX];
         let mut fixed = 0;
         for (i, s) in self.spokes.into_iter().flatten().enumerate() {
             spokes[i] = Some(Spoke {
-                predicate: search.lookup(s.predicate)?,
+                predicate: resolve(s.predicate)?,
                 incoming: s.incoming,
-                fixed: s.fixed.map(|x| search.lookup(x)).transpose()?,
+                fixed: s.fixed.map(&mut resolve).transpose()?,
             });
             // Both sequence arms test the same fixed spokes first, in
             // source order. A gap skips only centers the scalar arm
@@ -166,9 +170,9 @@ impl<'a> Star<&'a NamedNode> {
             }
         }
         Ok(Star {
-            anchor: search.lookup(self.anchor)?,
-            closure: search.lookup(self.closure)?,
-            leading: self.leading.map(|x| search.lookup(x)).transpose()?,
+            anchor: resolve(self.anchor)?,
+            closure: resolve(self.closure)?,
+            leading: self.leading.map(&mut resolve).transpose()?,
             spokes,
         })
     }
@@ -235,27 +239,41 @@ impl Search<'_> {
         Ok(hit)
     }
 
+    fn contains(&mut self, s: &Spoke<TermId>, center: TermId) -> Result<bool, Stop> {
+        let perm = if s.incoming { Perm::Pos } else { Perm::Pso };
+        let keys = [s.predicate, center, s.fixed.unwrap_or(UNBOUND)];
+        let prefix = &keys[..2 + usize::from(s.fixed.is_some())];
+        (self.check)();
+        self.meter.step(Step::Count)?;
+        let count = self
+            .graph
+            .count(perm, prefix)
+            .unwrap_or_else(|e| storage_failure(e));
+        (self.check)();
+        Ok(count != 0)
+    }
+
+    fn fixed_end(
+        &mut self,
+        s: &Spoke<TermId>,
+        value: TermId,
+        center: TermId,
+    ) -> Result<Option<TermId>, Stop> {
+        let perm = if s.incoming { Perm::Pso } else { Perm::Pos };
+        self.seek(Step::Spoke, perm, [s.predicate, value], center)
+    }
+
     fn supports(
         &mut self,
         rule: &Star<TermId>,
         center: TermId,
-        aligned: bool,
+        fixed_checked: bool,
     ) -> Result<bool, Stop> {
         for s in rule.spokes.iter().flatten() {
-            if aligned && s.fixed.is_some() {
+            if fixed_checked && s.fixed.is_some() {
                 continue;
             }
-            let perm = if s.incoming { Perm::Pos } else { Perm::Pso };
-            let keys = [s.predicate, center, s.fixed.unwrap_or(UNBOUND)];
-            let prefix = &keys[..2 + usize::from(s.fixed.is_some())];
-            (self.check)();
-            self.meter.step(Step::Count)?;
-            let count = self
-                .graph
-                .count(perm, prefix)
-                .unwrap_or_else(|e| storage_failure(e));
-            (self.check)();
-            if count == 0 {
+            if !self.contains(s, center)? {
                 return Ok(false);
             }
         }
@@ -274,8 +292,7 @@ impl Search<'_> {
             if align {
                 for s in rule.spokes.iter().flatten() {
                     let Some(value) = s.fixed else { continue };
-                    let perm = if s.incoming { Perm::Pso } else { Perm::Pos };
-                    let Some(y) = self.seek(Step::Spoke, perm, [s.predicate, value], c)? else {
+                    let Some(y) = self.fixed_end(s, value, c)? else {
                         return Ok(false);
                     };
                     if y > c {
@@ -295,27 +312,53 @@ impl Search<'_> {
         Ok(false)
     }
 
-    fn walk(&mut self, rule: Star<TermId>) -> Result<bool, Stop> {
-        let mut queue = frontier::Queue::new(self.budget, self.check, rule.anchor);
-        let mut x = rule.anchor; // the zero-length member, even on a cycle
-        self.meter.add_vertex()?;
-        loop {
-            if self.witness(&rule, x)? {
+    fn expand(
+        &mut self,
+        closure: TermId,
+        x: TermId,
+        queue: &mut frontier::Queue<'_>,
+    ) -> Result<(), Stop> {
+        let mut from = UNBOUND;
+        while let Some(y) = self.seek(Step::Closure, Perm::Pos, [closure, x], from)? {
+            queue.discover(y, &mut self.meter)?;
+            let Some(next) = y.0.checked_add(1) else {
+                break;
+            };
+            from = TermId(next);
+        }
+        Ok(())
+    }
+}
+
+// Traversal owns the FIFO and optional batch. Storage access and
+// syntactic admission remain independent of the scheduling choice.
+fn walk(search: &mut Search<'_>, rule: Star<TermId>) -> Result<bool, Stop> {
+    let mut queue = frontier::Queue::new(search.budget, search.check, rule.anchor);
+    let mut x = rule.anchor; // the zero-length member, even on a cycle
+    search.meter.add_vertex()?;
+    let mut batch = match (rule.leading, search.meter.flow()) {
+        (Some(p), Some((width, mode))) => Some(flow::Batch::new(search, p, width, mode)?),
+        _ => None,
+    };
+    loop {
+        if let Some(batch) = &mut batch {
+            batch.gather(x, &mut queue);
+            if batch.witness(search, &rule)? {
                 return Ok(true);
             }
-            let mut from = UNBOUND;
-            while let Some(y) = self.seek(Step::Closure, Perm::Pos, [rule.closure, x], from)? {
-                queue.discover(y, &mut self.meter)?;
-                let Some(next) = y.0.checked_add(1) else {
-                    break;
-                };
-                from = TermId(next);
+            for vertex in batch.vertices() {
+                search.expand(rule.closure, vertex, &mut queue)?;
             }
-            let Some(next) = queue.pop() else {
-                return Ok(false);
-            };
-            x = next;
+        } else {
+            if search.witness(&rule, x)? {
+                return Ok(true);
+            }
+            search.expand(rule.closure, x, &mut queue)?;
         }
+        let Some(next) = queue.pop() else {
+            return Ok(false);
+        };
+        x = next;
     }
 }
 
@@ -346,8 +389,8 @@ pub(crate) fn empty(
         check,
     };
     let outcome = match shape
-        .prepare(&mut search)
-        .and_then(|plan| search.walk(plan))
+        .prepare(|iri| search.lookup(iri))
+        .and_then(|plan| walk(&mut search, plan))
     {
         Ok(false) => Stop::Empty,
         Ok(true) => Stop::Witness,
