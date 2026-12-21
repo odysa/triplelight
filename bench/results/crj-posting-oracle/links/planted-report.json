@@ -1,0 +1,48 @@
+{
+  "attempts": 36,
+  "minority": {
+    "all": {
+      "complement": true,
+      "marked_rows": 0,
+      "pairs": 3,
+      "retained_rows": 192,
+      "rows": 192
+    },
+    "dominant": {
+      "complement": true,
+      "marked_rows": 16,
+      "pairs": 17,
+      "retained_rows": 4096,
+      "rows": 4112
+    },
+    "none": {
+      "complement": false,
+      "marked_rows": 0,
+      "pairs": 3,
+      "retained_rows": 0,
+      "rows": 192
+    },
+    "partial": {
+      "complement": false,
+      "marked_rows": 2,
+      "pairs": 2,
+      "retained_rows": 2,
+      "rows": 33
+    },
+    "rare": {
+      "complement": false,
+      "marked_rows": 16,
+      "pairs": 17,
+      "retained_rows": 16,
+      "rows": 4112
+    },
+    "tie": {
+      "complement": false,
+      "marked_rows": 2048,
+      "pairs": 3,
+      "retained_rows": 2048,
+      "rows": 4096
+    }
+  },
+  "triples": 25519
+}
