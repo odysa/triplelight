@@ -674,3 +674,63 @@ cd bench/vldb/unified/radical
 python3 -B study/tilings.py results/rect/small-fringe.jsonl --controls results/rect/small.jsonl --pair results/rect/small-joint.jsonl
 python3 -B study/tilings.py results/rect/fringe.jsonl --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
 ```
+
+## Folded span directories
+
+At ec86b918fce0a7234961b8cfef81c346e62083f2 all 36
+[small images](spans/small-spans.jsonl) and 48
+[full images](spans/spans.jsonl) completed. The 504 ordered scans
+agreed with independent sorting. Every sampled seek and repeated-arm
+count was checked against the input. The active weighted visits,
+replica bytes and logical incidence counts matched within each
+comparison. The earlier minimum-count image sizes and original
+probe counters matched the pinned control ledger. Peak process
+RSS on the full study was 350,027,776 bytes. None reached the
+300-second process deadline.
+
+The three size columns give complete serialized index bytes excluding
+the RDF term dictionary. For scans, add nominal bytes inspected in
+all six orders. Each ratio is relative to the same logical layout with
+its original directory. Search and rank fold only axes that save space.
+
+| Graph | Layout | Original | Search | Rank | Search scan ratio | Rank scan ratio |
+|---|---|---:|---:|---:|---:|---:|
+| steps | runs | 6,375,253 | 6,375,253 | 6,375,253 | 1.00 | 1.00 |
+| steps | minimum | 6,750,288 | 6,412,850 | 6,441,046 | 1.49 | 1.11 |
+| grid | runs | 32,877 | 25,790 | 26,192 | 1.00 | 1.00 |
+| grid | minimum | 32,877 | 25,790 | 26,192 | 1.00 | 1.00 |
+| comb | runs | 3,346,581 | 3,346,581 | 3,346,581 | 1.00 | 1.00 |
+| comb | minimum | 3,179,096 | 3,179,096 | 3,179,096 | 1.00 | 1.00 |
+| flip | runs | 2,823,045 | 2,823,045 | 2,823,045 | 1.00 | 1.00 |
+| flip | minimum | 12,208 | 12,208 | 12,208 | 1.00 | 1.00 |
+| shift | runs | 648,885 | 648,885 | 648,885 | 1.00 | 1.00 |
+| shift | minimum | 648,885 | 648,885 | 648,885 | 1.00 | 1.00 |
+| hub | runs | 8,619,437 | 8,244,446 | 8,244,976 | 1.02 | 1.04 |
+| hub | minimum | 10,318,760 | 7,974,714 | 7,981,150 | 0.86 | 0.88 |
+| GO-basic | runs | 550,309 | 458,614 | 464,504 | 1.20 | 1.05 |
+| GO-basic | minimum | 643,864 | 461,018 | 470,446 | 1.19 | 1.01 |
+| citations | runs | 1,279,381 | 1,197,830 | 1,201,864 | 1.31 | 1.08 |
+| citations | minimum | 1,366,024 | 1,200,706 | 1,208,286 | 1.39 | 1.10 |
+
+GO-basic minimum maps 38,185 subject and 24,422 receiver heads to
+12,588 and 683 records. Citations maps 26,867 and 23,948 to 3,934
+and 1,895. Both real examples retain a smaller image with ordinary
+runs under either folding option. Measured bytes include repeated
+inspections, with no cache-line or elapsed-time interpretation.
+
+A smaller directory can increase other work. Steps minimum used
+5.34 times as many logical read bytes for the repeated-arm witness
+count with binary search and 1.76 times with rank. Citations runs
+increased these reads by 44% and 12%, respectively. On comb, none
+of the directories accepted folding. Each of the 1,024 sample
+positions per order made two seeks. In the runs layout SOP
+inspected 144,911,264,424 logical bytes and OSP 146,622,120,200.
+POS inspected just 4,326,392 and OPS 4,308,880. The former pair
+can scan a large subject neighborhood to check the object.
+Changing only the interval directory leaves this cost intact.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/spans/small-spans.jsonl --spans --controls results/rect/small.jsonl
+python3 -B study/tilings.py results/spans/spans.jsonl --spans --controls results/rect/structural.jsonl
+```
