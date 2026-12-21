@@ -12,6 +12,21 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_selected_rectangle_costs_and_inverse_controls(self):
+        runs = panel.replay(ROOT / "rectangles-v12.jsonl")
+        self.assertEqual(sum(r["n"] for r in runs), 108)
+        cases = {(r["data"], r["arm"]): r for r in runs}
+        for name in ("ontology", "citations", *panel.GENERATED):
+            for prefix in ("sum_", "sum_10_"):
+                fold, reverse, cross = [cases[name, prefix + arm] for arm in ("fold", "reverse", "cross")]
+                self.assertEqual(fold["bytes"], reverse["bytes"])
+                self.assertEqual(fold["bytes"], cross["bytes"])
+                if name == "hubs":
+                    self.assertEqual(fold["operations"]["sum"]["bytes"], cross["operations"]["sum"]["bytes"])
+        self.assertEqual(cases["citations", "sum_cross"]["operations"]["sum"]["buffered"], 7190)
+        self.assertEqual(cases["citations", "sum_cross"]["operations"]["sum"]["bytes"], 2617877)
+        self.assertEqual(cases["dense", "sum_cross"]["operations"]["sum"]["bytes"], 2785448)
+
     def test_shared_counts_require_local_witnesses(self):
         reports = panel.replay(ROOT / "factors-v11.jsonl")
         self.assertEqual(sum(r["n"] for r in reports), 96)

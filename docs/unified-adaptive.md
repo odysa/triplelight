@@ -1914,3 +1914,130 @@ nice -n 15 python3 -B "$d/panel.py" "$new_factors" --binary /tmp/tl-panel \
   --cases ontology citations random repeated hubs dense \
   --arms sum_six sum_dual sum_pair sum_stream sum_fold sum_10_pair sum_10_stream sum_10_fold
 ```
+
+## Revision 12. Cross-band endpoint selection
+
+The fixed-subject aggregate is also a rectangle of the binary q
+relation. Let X consist of Nₚ(s) projected onto active source ranks of
+q and Y consist of Nᵣ(s) projected onto active object ranks of q.
+The answer counts the q edges in X × Y. Matrix methods for triangles
+and sparse accumulation are well established, including
+[Davis on GraphBLAS triangle counting](https://people.engr.tamu.edu/davis/publications_files/Davis_HPEC18.pdf#page=3)
+and [Buluç and Gilbert on sparse matrix multiplication](https://people.eecs.berkeley.edu/~aydin/spgemm_sisc12.pdf#page=2).
+The experiment targets an occurrence-order invariant specific to this
+layout. A query selects disjoint, monotonically ordered intervals of
+one compressed edge stream by reading the *opposite* directory. One
+pending mask per active band suffices for the entire rectangle.
+
+```mermaid
+flowchart LR
+  A[Before, out-of-band witness] --> B[Another pairwise intersection]
+  C[After, local witnesses] --> D[Joint anchor fold]
+  E[Other active source ranks] --> F[Row projection per active band]
+  G[Sorted endpoint ranks] --> H[Inverse directory of occupied bands]
+  H --> I[Match active bands and recover segment intervals]
+  I --> J[One pending word mask per active band]
+  F --> K[Count masked row occurrences]
+  J --> K
+  K --> L[Add to anchor count]
+  D --> L
+```
+
+The [planner](../bench/vldb/unified/adaptive/query/aggregate.rs) handles
+q = r with the revision 11 fold on the anchor band. It excludes those
+rows from X before selecting other bands. For q ≠ r every selected row
+belongs to X. Repeated q fragments and non-band matrices use the
+earlier exact path. For a single band matrix with no remaining X,
+there is no extra endpoint pass. Otherwise collect the remaining
+source ranks and sorted target ranks. For q = r the target ranks come
+directly from the matrix. Other predicates map through their shared
+global IDs. Every surviving sequence is strictly increasing.
+
+The [rectangle operator](../bench/vldb/unified/adaptive/bands/rectangle.rs)
+partitions X by band. A complete band needs no row projection, one
+selected source needs one equality test and other cases use the
+decision diagram from revision 11. Iterate Y in order. A target's
+inverse entries list its occupied bands in increasing order. Skip a
+nonselected band without recovering its occurrence span. If the
+next active band lies ahead and at least 16 entries remain, search
+for it by lower bound. The threshold is a heuristic. The same
+segment lookup serves the reverse reader and this operator.
+
+For each hit, the target occupies one contiguous segment. Segments
+for successive targets in a band are disjoint and in increasing
+position order. Consequently the last 64-position word touched by a
+range is the only word that can also receive any future range. OR the
+selected bits into that word, evaluate the band's row projection
+when a later word arrives and flush all pending words before returning.
+Only selected bits of matching source ranks contribute. A complete
+source band contributes the segment length immediately. When Y
+covers the whole object axis, the entire band range is selected
+without accessing any inverse entries. All tests use population
+counts over disjoint positions. No repeated endpoint is collapsed
+across distinct witnesses.
+
+The first standalone audit found a dependency cycle from the pending
+mask helper back to the storage matrix. Row projection construction
+now needs only local width, selected ranks and row count. The shared
+anchor fold reads its occurrence bounds and stream independently of
+the inverse traversal. The revised structural check passes.
+
+### Cost and limitations
+
+Let A denote active non-anchor bands, T the number of inspected
+inverse tags including lower-bound steps, H the number of selected
+band-target pairs and C the sum over active bands of the number of
+distinct selected words. Each nonempty band holds one pending word.
+A physical word spanning a band boundary can be read once per
+affected band. Recovering H intervals uses the anchor or ordinal
+addresses described earlier, including repeated terminal reads.
+The bound of one read per selected word per band applies to **row
+planes**. The search cost is O(T log(A + 1)) plus resolving H
+intervals. Evaluating projections costs O(Σ_g C_g (b + G_g + 1))
+after compilation. Completely selected bands bypass this evaluation.
+
+Temporary storage is O(|X| + |Y| + A + Σ_g G_g + 2ᵇ). The counter
+charges each retained intermediate ID or rank, active band, selected
+position inserted into a membership set and pending word position.
+Nominal index traffic excludes accesses to temporary data. A direct
+aggregate returning zero decoded triples can still use substantial
+working memory and issue many index probes.
+
+### Matched controls
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/rectangles-v12.jsonl)
+at `26d13f322843c8c7051a3f86857d16da64c4c7b0` contains 108 successful
+starts. The reverse control collects X as global IDs, reuses it for Y
+when p = r and intersects it with each ordinary reverse neighborhood.
+All four methods in the first four timing columns operate on the
+same anchored image. The six-copy control uses the common independent
+front-coded permutations. Values are pooled medians in µs over two
+starts with 32 requests each.
+
+| Input | Stream | Local fold | Reverse | Rectangle | Six copies | Dual |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 3.15 | 3.50 | 2.58 | 2.44 | 6.52 | 1.17 |
+| Citations | 203.06 | 193.71 | 152.60 | 79.62 | 76.42 | 30.65 |
+| Random | 13.92 | 24.50 | 6.88 | 4.69 | 12.88 | 1.73 |
+| Repeated | 30.79 | 28.90 | 4.94 | 2.69 | 61.77 | 23.60 |
+| Hubs | 6.27 | 1.38 | 10.12 | 1.58 | 50.96 | 15.52 |
+| Dense | 20,951 | 20,415 | 42,338 | 35.29 | 25,306 | 11,270 |
+
+The dense case benefits from both full-axis shortcuts. It should not
+be extrapolated to irregular graphs. The hub case runs the local fold
+alone, with identical logical traffic in both arms. In citations the
+rectangle read 2,617,877 logical bytes compared with 15,497,574 for
+reverse and 22,165,773 for streaming. It charged 7,190 temporary
+positions, compared with 900 and zero respectively. Its p95 was
+235.54 µs, behind the dual control's 161.38 µs. The anchored citation
+image took 1,026,112 bytes, the dual image 1,512,993 and six copies
+13,898,509. The dictionary is common and excluded from each figure.
+Image size and aggregate speed still trade off.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_rectangles" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms sum_six sum_dual sum_stream sum_fold sum_reverse sum_cross \
+    sum_10_fold sum_10_reverse sum_10_cross
+```
