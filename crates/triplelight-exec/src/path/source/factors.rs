@@ -61,6 +61,7 @@ fn policy() -> Option<Policy> {
         Ok("contact-sorted") => Some(Policy::Count(rectangle::Strategy::ContactSorted)),
         Ok("contact-window") => Some(Policy::Count(rectangle::Strategy::ContactWindow)),
         Ok("contact-compact") => Some(Policy::Count(rectangle::Strategy::ContactCompact)),
+        Ok("contact-reclaim") => Some(Policy::Count(rectangle::Strategy::ContactReclaim)),
         Ok("contact-recover") => Some(Policy::Count(rectangle::Strategy::ContactRecover)),
         Ok("contact-groups") => Some(Policy::Count(rectangle::Strategy::ContactGroups)),
         Ok("contact-live") => Some(Policy::Count(rectangle::Strategy::ContactLive)),

@@ -192,6 +192,14 @@ impl Product<'_> {
                 }
                 if column {
                     self.close_column(walks, i + 1, j, &mut ledger, space)?;
+                    if self.plan == super::Plan::Reclaim {
+                        walks.release_column(
+                            !self.reverse,
+                            columns.key(j),
+                            &mut self.trial.reclamation,
+                            space,
+                        )?;
+                    }
                 }
                 let value = if row {
                     Value::Row(self.close_row(walks, i, &ledger[i], space)?)

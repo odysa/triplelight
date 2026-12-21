@@ -32,12 +32,7 @@ impl Searches<'_> {
         first: TermId,
         space: &mut Space<'_>,
     ) -> Option<()> {
-        let side = if reverse {
-            &mut self.reverse
-        } else {
-            &mut self.forward
-        };
-        side.resume_first(root, first, space)
+        self.side_mut(reverse).resume_first(root, first, space)
     }
 }
 
