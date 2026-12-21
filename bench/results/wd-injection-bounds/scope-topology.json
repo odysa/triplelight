@@ -1,0 +1,19 @@
+{
+  "finite": {
+    "bags": 19683,
+    "equal": 35,
+    "graphs": 260,
+    "rows": 320
+  },
+  "format": "optional-boundary-v1",
+  "possible_sha256": "6145b7d63b95802ead4bd30e970f7788f08a5d7e75fc92d768684a96109f0144",
+  "summary": {
+    "originals": 498,
+    "possible_exposures": 1,
+    "prior_exact": 1,
+    "prior_rows": 192,
+    "right_operands": 1291,
+    "self_idempotent": 1
+  },
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8"
+}
