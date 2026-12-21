@@ -9,7 +9,7 @@ from audit import policy
 from prepare import require
 from runtime import Receipt
 from trial import build, release
-from verify_frames import Index, ROW
+from verify_frames import Index, REFERENCE, ROW
 
 
 def inspect(store):
@@ -30,18 +30,36 @@ def inspect(store):
                     sha256=content.hexdigest())
 
 
+def requests(store):
+    # Same whole-frame case as verify_frames.pos_requests. That helper's
+    # public entry point requires sliced POS, which this revision predates.
+    with ExitStack() as stack:
+        pos = Index(store / "pos", stack)
+        require(pos.magic == b"RDFPOS02", "unexpected POS format")
+        donors = []
+        for index, offset in enumerate(pos.offsets):
+            length = pos.entry(index)[4] & 0xffffffff
+            if length == REFERENCE.size:
+                whole = REFERENCE.unpack_from(pos.data, offset)
+                donors.append([index, whole[3], whole[5]])
+        return donors
+
+
 def run(args):
     ledger = Receipt(args.scale, args.output)
     settings = policy()["build"]
     ledger.save("release", system=release("system", args.system))
-    for name in ("S", "AS"):
+    for name in (("AS",) if args.requests else ("S", "AS")):
         keys = ["TL_SHARED_POS", "TL_POS_CALL_BYTES"]
         if name == "AS":
             keys.append("TL_ADAPTIVE")
         with TemporaryDirectory(dir=args.scale) as work:
             store = Path(work) / "db"
             build(ledger, args.system, store, {k: settings[k] for k in keys}, engine="system", cell=name)
-            ledger.save("frames", cell=name, **inspect(store))
+            if args.requests:
+                ledger.save("requests", cell=name, donors=requests(store))
+            else:
+                ledger.save("frames", cell=name, **inspect(store))
     ledger.save("complete")
 
 
@@ -49,4 +67,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("system", "scale", "output"):
         parser.add_argument(field, type=Path)
+    parser.add_argument("--requests", action="store_true")
     run(parser.parse_args())

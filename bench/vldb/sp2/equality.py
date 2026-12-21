@@ -79,7 +79,7 @@ def expected(name, case):
     count = Counter({pair: case.left_repeats * case.right_repeats for pair in case.equal})
     answers = {
         "pairs": bag(["p", "q"], [row(i, j) for i, j in count.elements()]),
-        "distinct": bag(["p"], [{"p": row(i, 0)["p"]} for i in {l for l, _ in case.equal}]),
+        "distinct": bag(["p"], [{"p": row(i, 0)["p"]} for i in {left for left, _ in case.equal}]),
         "ask": dict(boolean=bool(case.equal)),
     }
     if name in ("incompatible", "unbound", "opaque", "nan"):

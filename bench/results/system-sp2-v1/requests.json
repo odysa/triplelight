@@ -1,0 +1,28 @@
+{
+  "debit": 64,
+  "extra_bytes": 198675,
+  "extra_calls": 1232,
+  "frames": 3908,
+  "layout": {
+    "A": {
+      "calls": 3908,
+      "charged": 1885539,
+      "payload": 1635427,
+      "pos_payload": 1635427
+    },
+    "AS": {
+      "calls": 5140,
+      "charged": 2090431,
+      "payload": 1761471,
+      "pos_payload": 1562796
+    },
+    "off": {
+      "calls": 3908,
+      "charged": 2748279,
+      "payload": 2498167,
+      "pos_payload": 2498167
+    }
+  },
+  "sha256": "2a6310433d73b6f42bf5b0319f21e6bcea1e123a315c10cd211552d977f937ae",
+  "two_donors": 1232
+}

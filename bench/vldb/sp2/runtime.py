@@ -14,8 +14,9 @@ from types import SimpleNamespace
 from answers import checked
 from prepare import ARCHIVE, digest, queries, require
 
-BENCH = Path(__file__).resolve().parents[1]
-sys.path[1:1] = [str(BENCH / "wdbench"), str(BENCH)]
+# Leave the SP² module directory ahead of the sibling WD scripts.
+sys.path.insert(1, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(1, str(Path(__file__).resolve().parents[1] / "wdbench"))
 import storage
 from worker import DeadlineExceeded, Worker, deadline, session
 

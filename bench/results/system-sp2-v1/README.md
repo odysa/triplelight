@@ -178,6 +178,30 @@ row coverage, the incremental saving is 59.0 bytes per referenced
 block, 0.35% of the original store. Coverage alone overstates
 the incremental opportunity on this workload.
 
+### A smaller store can request more bytes
+
+The [physical request model](requests.json) charges one application
+miss per POS block. Each complete borrowed range issues one extra
+request for contiguous OSP frames. Charge their entire payloads and
+64 byte-equivalents per request, excluding equal directory overhead.
+This is a structural estimate. Cache hits, prefetch, page rounding and
+workload frequency can change measured traffic.
+
+| 1M layout | POS payload | All payload bytes | Calls | Charged bytes |
+|---|---:|---:|---:|---:|
+| System, flags off | 2,498,167 | 2,498,167 | 3,908 | 2,748,279 |
+| A | 1,635,427 | 1,635,427 | 3,908 | 1,885,539 |
+| AS | 1,562,796 | 1,761,471 | 5,140 | 2,090,431 |
+
+Every reference spans two contiguous donor frames. Their total
+198,675 bytes exceed the POS payload savings by 126,044 bytes.
+Including the additional calls, AS costs 204,892 byte-equivalents
+more than A and 657,848 fewer than the flags-off configuration.
+The [pinned selection rule](https://github.com/odysa/triplelight/blob/55fd50c1e349afde8d337f4d089cff0f5493d42e/crates/triplelight-storage/src/disk_index/shared.rs#L39-L50)
+compares each candidate with a V5 inline encoding. An adaptive inline
+comparator can be substantially cheaper. This interaction supports
+testing the price against the *actual* alternative encoding.
+
 ## Targeted counterexamples
 
 A separate equality regression suite found four pre-existing
@@ -198,5 +222,67 @@ of 11 in the separate Boolean probe.
 These cases limit claims about arbitrary FILTER equality. The reported
 SP²Bench completions do not establish general SPARQL equivalence.
 [Exact discrepancies](summary.json) and their observed signatures
-remain pinned to the original binaries. Corrected releases require
-new receipts.
+remain pinned to the original binaries. The follow-up below retains
+separate receipts.
+
+## Corrective release checks
+
+The first correction used query logic revision
+`5c838df5b9725d0ee24ce96ec23cebbe1f9074d1`. The second used
+`2239b075b6d66bd417cfca537db66f069cb14eff`. Both ran with empty
+controls. For the second, the CLI built at the stated commit.
+While the embedded build waited for the output lock, its checkout
+advanced to `a56ed96bcbee7751242d2638470a38ac35c59ae5`. The source
+diff changes comments in the range proof and a test. The actual
+binary hashes are bound separately in [the corrective journal](comparison.json.gz).
+The replay script builds a clean tree at the query logic revision.
+
+The [correction summary](comparison.json) keeps the original 89-check
+panel, a wider differential matrix and a calendar-range test separate.
+Each operand pair exercises nine operators in both VALUES and a graph
+scan, for 612 scalar decisions per interface. Only 544 decisions have
+a common answer from ARQ and PyOxigraph. Keep the remaining 68 visible
+as external disagreement. The same query produces correlated cells,
+so these counts measure coverage and cannot support independent trials.
+
+| Query logic | Original checks | Consensus matches per interface | Differences per interface | Calendar checks |
+|---|---:|---:|---:|---:|
+| Main `3264a034` | 63 / 89 | 336 / 544 | 208 | 9 / 30 |
+| Integrated `55fd50c1` | 63 / 89 | 336 / 544 | 208 | 9 / 30 |
+| First correction `5c838df5` | 89 / 89 | 432 / 544 | 112 | 15 / 30 |
+| Second correction `2239b075` | 89 / 89 | 468 / 544 | 76 | 30 / 30 |
+
+For each release, the three interfaces produced identical vectors.
+The second correction agreed with all common answers for equality,
+inequality, term identity and membership. Four of its 76 differences
+involve inclusive comparisons with NaN. Another 72 involve each of
+four ordering operators, two binding forms and nine pairs of identical
+malformed or opaque terms.
+
+The calendar test joins two grouped counts on either side of March 1.
+A distinct record spelled February 29 at 24:00 belongs to March. In
+the first correction, a canonical lower bound omitted that record
+while its equivalent hour-24 spelling retained it. Both external
+engines and a direct per-item count establish the expected result.
+The malformed date variant includes February 30 and checks that its
+filter error discards the record.
+
+The [operator matrix](comparison.csv) preserves the individual votes.
+Both reference engines report true for `NaN <= NaN` and `NaN >= NaN`.
+The [SPARQL numeric operator table](https://www.w3.org/TR/sparql11-query/#OperatorMapping)
+defines each inclusive comparison using a strict comparison or equality.
+[XPath numeric comparisons](https://www.w3.org/TR/xpath-functions/#comp.numeric)
+make both components false for NaN, consistent with TripleLight's
+corrected result. Ordering malformed or opaque literals can also
+produce an expression error where both reference engines order
+identical lexical terms. Treat those cases as unresolved portability
+differences. The [XPath time comparison](https://www.w3.org/TR/xpath-functions/#func-time-equal)
+informs the offset-equivalent clock tests. SPARQL 1.1's explicit
+temporal ordering entry covers `xsd:dateTime`.
+
+On a byte-identical rebuild of the 10,303-triple main store, the
+second correction matched all 17 HTTP answers and all 14 SELECT
+answers on each embedded interface. The three ASK queries still
+returned `unexpected_result` on both SELECT-only embedded workers.
+This single correctness pass contributes no timing samples to the
+original trial. We did not rerun the larger scales on the corrections.
