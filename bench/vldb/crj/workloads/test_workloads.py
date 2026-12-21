@@ -16,6 +16,24 @@ class Workloads(unittest.TestCase):
         self.data = generate(self.root, "tiny", [4])
         self.cases = {c["family"]: c for c in self.data["cases"]}
 
+    def test_cycles_distinguish_missing_facts_from_negative_covers(self):
+        sizes = SIZES["cycles"]
+        data = generate(self.root.parent / "cycles", "cycles", sizes)
+        self.assertEqual(len(data["cases"]), 8*len(sizes))
+        for case in data["cases"]:
+            family, n = case["family"], case["n"]
+            expected = 2 if family in ("cheap-first", "expensive-first") else 0
+            if family == "hub-positive":
+                expected = 2*n + 1
+            self.assertEqual(case["typed"][0], expected)
+            self.assertEqual(case["rows"], case["pairs"])
+            if family == "hub-missing":
+                self.assertEqual(case["pairs"], 2*n)
+            elif family == "private-tails":
+                self.assertEqual(case["pairs"], n)
+            elif family.startswith("hub-"):
+                self.assertEqual(case["pairs"], 2*n + 1)
+
     def test_dependencies_hold_back_decisive_postings(self):
         sizes = SIZES["dependencies"]
         data = generate(self.root.parent / "dependencies", "dependencies", sizes)

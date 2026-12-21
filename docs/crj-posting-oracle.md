@@ -2805,3 +2805,618 @@ python3 -B -m "$s" project "$WORKER" "$PRIVATE/bid-worker/probe" \
     --revision 495c42b3d8a2cc7815b634fc997534a4c758be7a > "$PRIVATE/bid-worker.jsonl"
 python3 -B -m "$s" report --ledger "$PRIVATE/bid-worker.jsonl"
 ```
+
+## Sign equivalence and simultaneous exclusion
+
+Fix the distinct demanded pairs, one orientation, one predicate, two
+variable endpoints and either plus or star. An offline plan chooses one
+deterministic prefix per role root. It can buy the prefixes in either
+direction and discharge the demands in any proof order. Charge a posting
+cell once per orientation and a delivery once per role root using it.
+No unobserved adjacency signs, external answers or free traversals are
+available. A known absent predicate and the active-domain test for a star
+diagonal retain their original zero-work rules.
+
+### Which negative facts can be shared?
+
+Let $p=(s,t)$ and let $A_s,B_t$ be the first $w$ distinct non-self
+neighbors in the forward and reverse seed postings seen so far. A side
+is complete only after its seed list end, with a nonempty untruncated
+window. Draw $p\to q$ when a distinct, non-diagonal demand $q$ belongs to
+
+$$
+(A_s\times\{t\})\ \cup\ (\{s\}\times B_t)\ \cup\ (A_s\times B_t).
+$$
+
+Every such arc says that **true** $q$ implies true $p$. The witnessed
+edge or edges concatenate with the path for $q$. Thus **false** $p$
+implies false $q$. The arcs persist even if a cursor later overflows its
+window. Every strongly connected component (SCC) has one sign. Ordinary
+chronological proofs already transmit a grounded positive along reverse
+arcs. Contracting an SCC also transmits a grounded negative. An arbitrary
+cycle on its own supplies neither sign.
+
+Consider a second rule. Each member of a proposed negative group must
+have **its own** complete cut. It chooses either complete axis, or their
+cross product when both sides are complete. Every corresponding demand
+must be previously false or in this group. Missing pairs and skipped
+diagonals invalidate the cut. Test the physical direct, meeting and free
+certificates first. The whole rule applies to any nonempty group passing
+these checks, including the special case of every member of a sink SCC.
+
+**Shortest witness proof.** If some grouped pair is true, choose one with
+a shortest witnessing walk among all true group members. A star identity
+is already settled. A shortest nonempty walk of length greater than one
+cannot start or end with a self-loop, even on a plus diagonal. A one-edge
+answer was seen at the complete posting. A two-edge answer at a joint cut
+was seen at the common vertex. In all other cases delete the initial edge,
+the final edge, or both as specified by the cut. A strictly shorter
+nonempty true demand remains. It cannot be previously false or belong
+to this group. This proves simultaneous exclusion.
+
+For example, take edges $0\leftrightarrow1$ and $1\to2$. Request
+$(0,2),(1,2)$. Reveal the full posting of 0 and just the first
+neighbor of 1. The two rows are equivalent. Using that equivalence to
+supply the **missing** cut of 1 would prove two true demands false.
+Adding a second neighbor outside the retained window is unsafe for the
+same reason. No provisional sign may propagate to help justify its own
+group.
+
+The [finite oracle](../bench/vldb/crj/postings/signs.py) uses six proof
+systems. Every system includes the ordinary direct, meeting, exhaustion
+and earlier-demand rules.
+
+| System | Extra negative transfer | Simultaneous exclusion |
+|---|---|---|
+| `chronology` | None | No |
+| `component` | Within witnessed SCCs | No |
+| `one_way` | Along every witnessed arc | No |
+| `simultaneous` | None | Yes |
+| `coupled` | Within witnessed SCCs | Yes |
+| `combined` | Along every witnessed arc | Yes |
+
+At fixed prefixes, compute the ordinary positive closure and ground the
+physical negatives. For simultaneous exclusion, start with all remaining
+unresolved rows. Repeatedly drop each row with no complete cut supported
+by previous negatives and surviving rows. No member of any valid group
+can be deleted, by induction. The survivors can themselves be discharged
+as one group. Alternate exclusion and allowed transfers to a fixed point.
+All premises persist. This calculates exact feasibility for a given
+prefix vector. In particular it does not force the online scheduler's
+choice of which component to inspect first.
+
+### A paid exhaustion invariant
+
+For a final set of paid cells write $F_s$ when every posting cell of
+every forward-reachable vertex from $s$, including $s$ itself and all
+list ends, is paid. Define $R_t$ symmetrically. Each is exactly the set
+of cells sufficient to exhaust that root in its own orientation. **Every
+nonfree negative $(s,t)$ in all six systems has $F_s$ or $R_t$.**
+
+A physical exhaustion gives one side immediately. For the other steps
+use induction on completed proofs. If $p$ is false, its paid side passes
+to any demand $q$ on an outgoing arc because reachability on that side
+can only shrink. This includes transfer around an SCC. A free off-graph
+star negative cannot occur in a required non-diagonal contact. If the
+predicate is absent all demands use the common free rules.
+
+For simultaneous exclusion, let $d_F(s)$ be the shortest distance to a
+vertex with **any** unpaid outgoing cell. Use infinity if none exists.
+Define $d_R(t)$ on reverse postings. If a newly discharged group violates
+the claim, choose a violating member minimizing the finite sum
+$d_F(s)+d_R(t)$. A complete forward posting has no missing seed cell,
+so $d_F(s)>0$ and some retained non-self neighbor has distance one less.
+The reverse case is symmetric. Choose the corresponding shorter premise
+on the required axis or both such neighbors for the product. Both
+distances stay finite and their sum decreases. This contradicts either
+the induction hypothesis on an earlier negative or minimality in the
+group. A chronological complete cut is the special case of a singleton
+group. This argument uses *distance to an unpaid cell*, separate from
+the shortest positive witness argument.
+
+**Conversion to an ordinary plan.** Retain every paid prefix. For each
+nonfree negative, finish an exhaustion on a paid side. Such completions
+require no additional distinct cells. Positive transfers along reverse
+arcs can be replayed from their true witnesses in increasing dependency
+distance. These are ordinary chronological proofs. Even the ordinary
+negative cuts can now be omitted. Thus the optimal pure posting cost
+is identical in all six systems. This statement concerns all-order
+directional plans. A particular online schedule can still change both
+its reads and deliveries.
+
+Let $r$ bound the number of roots per orientation. Each oriented cell
+has at most one delivery per such root. For any stronger certificate
+using $U$ cells and $E$ deliveries, $U\le E$ and the converted plan
+uses at most $rU$ deliveries. With $J_{\rm strong}$ and
+$J_{\rm chron}$ the respective optimal prices,
+
+$$
+(\alpha+\beta)J_{\rm chron}
+\ \le\ (\alpha+r\beta)J_{\rm strong},
+\qquad J_{\rm strong}\le J_{\rm chron}.
+$$
+
+The result includes either zero price and is independent of which
+physical cursor purchased a shared cell. It does not grant unpriced,
+externally resolved negatives. For example, on $0\to1$, handing out
+$(1,2)$ as a free negative would let the two cells for 0 settle $(0,2)$
+without paying for an exhaustion from 0 or to 2. Seek locality, block
+decoding, scheduling work and elapsed time have no price in this theorem.
+
+### Separating the optima
+
+Use plus throughout. Each source has a demand to the same unreachable
+target. Give that target more fresh, unrequested incoming leaves than the
+total delivery cost of the indicated ordinary forward plan. A reverse
+exhaustion is then too expensive at every tariff, and the reverse
+contacts cannot supply a cut. Order the indicated first neighbors before
+any private chain or shared tail.
+
+* **Ring.** Link $k\ge2$ sources in a directed ring, then attach a fresh
+  private chain of length $L\ge1$ to each. Every full forward prefix has
+  $P=2k(L+1)$ cells, the same set for every source. No complete cut can
+  account for a private child. Chronology and simultaneous exclusion
+  alone require $kP$ deliveries. SCC transfer needs $P+k-1$ by exhausting
+  one root and taking one first edge from every other. This is necessary
+  because any unexhausted member needs an outgoing contact to share a
+  component. One-way transfer needs $P+k-2$. One exhausted anchor reaches
+  its successor and another $k-2$ first edges propagate to all remaining
+  members. Any gap before the last vertex requires another full anchor,
+  which costs more. All attain $U=P$. For fixed $k=r$ and growing $L$,
+  the ratio against SCC transfer approaches the conversion bound at every
+  tariff.
+* **Path.** Remove the closing ring edge. For $k=2,L=1$ the forward
+  prefixes cost seven and three. SCCs cannot help. A one-way transfer
+  from the first exhaustion suffices even if the second prefix is empty.
+* **Shared tail.** Use $k$ disjoint pairs $a_i\leftrightarrow b_i$.
+  Each of these sources also points to $z$. Add a chain of length $L$
+  from $z$. Demand the $2k$ paired sources and $z$. Use width at least
+  two. Write $Z=2L+1$. The common pure posting optimum is $Z+6k$.
+  Each paired source exhausts in $Z+6$ deliveries. In chronological
+  order $z$ needs its own exhaustion, and the first member of each pair
+  needs an exhaustion. Its partner then needs a complete seed list of
+  three deliveries. Thus $E=Z+k(Z+9)$. SCC transfer replaces each
+  partner's three deliveries by one, giving $Z+k(Z+7)$. Unrestricted
+  one-way transfer needs $k(Z+6)$ since the first exhaustion can also
+  settle $z$, but there is no arc between different pairs. With
+  simultaneous exclusion, exhaust $z$ and complete the two seed lists
+  in each pair. Their only obligations are each other and the already
+  false $z$ demand. This attains the posting lower bound in deliveries
+  too. Taking $L=k$ separates simultaneous exclusion from anchored
+  transfer by a linear factor in $k$.
+
+Each indicated plan minimizes both coordinates together on these families.
+This need not hold in general. On disjoint cycles
+$0\to1\to2\to0$ and $3\to5\to4\to3$ request $(0,3),(1,4),(2,5)$.
+At width one, completing all six seed lists costs $(U,E)=(12,12)$.
+Each pair has only a joint cut to the next pair. Simultaneous exclusion
+succeeds with no anchored negative. Its optimum for deliveries alone is
+12, for postings alone six and at price $(1,1)$ the optimum is 24.
+The two separate minima cannot be combined.
+
+The [checker](../bench/vldb/crj/postings/sign_checks.py) enumerates
+every directional prefix vector for all directed graphs on three
+vertices with demands $(0,2),(1,2)$ and on two with diagonal demands.
+It includes self loops, both path lengths, both orientations and widths
+one and four. Across these 4,224 instances and 1,771,520 vectors, each
+system has the same delivery minimum. The [separate witnesses](../bench/results/crj-posting-oracle/signs/checks.json)
+add 135,317 exhaustive vectors with strict differences. Every vector,
+including an incomplete one, must pass the independent graph truth check
+and the paid exhaustion invariant for each inferred negative. The
+finite oracle caps prefix lengths and vector counts. Exceeding a cap
+raises a limit error.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_signs
+python3 -B -m bench.vldb.crj.postings.sign_checks | cmp - "$r/signs/checks.json"
+```
+
+## Scheduling the stronger inferences against chronology
+
+The [component policy](../bench/vldb/crj/postings/cycles.py) explores
+the first live sink as before. It tests a direct answer or ordinary
+citation before adding a vertex. On popping a nontrivial sink it may
+apply either of two rules.
+
+* `transfer` joins all the members in a permanent equivalence class.
+  The first grounded verdict discharges every member with that sign.
+  The witnessed arcs are permanent. No class can partially disappear.
+* `descent` tests the simultaneous rule on this entire sink before
+  advancing. Every pending obligation of a member stays inside the
+  sink. The independent replay tests the actual required pairs again.
+  The worker retains one conditional flag while scanning each row.
+* `both` tries descent first, otherwise joins the class. If a later
+  descent discharges a previously joined class, one member is counted
+  as an explicit descent and the others as transfers. `priced` uses
+  both rules and the grouped bids at $(4,1)$.
+
+These are local rules on the unresolved table. They need not find every
+certificate of the corresponding offline systems. Their full-round and
+bid lower bounds are for **ordinary chronology**. Indeed the earliest
+member of the live sink in any ordinary plan must use a next token of
+the sink. Otherwise every earlier fact it needs would already be settled
+online, since every visible arc to an unsettled row ends inside the
+sink. All fact signs are exact, irrespective of how the online policy
+established them. Thus full rounds still hit disjoint delivery tokens,
+and the earlier mixed-price charging argument still gives
+$Y\le J_{\rm chron}$ and paid cost at most $dY$. The online stronger
+proofs need not be feasible at their observed price in the ordinary
+model. The conversion bound above gives a comparison to stronger optima
+where needed.
+
+### Why advancing a single representative needs a budget
+
+Let $m\ge3$, $s=m+1$, $q=m+2$, $t=m+3$. Put $s\leftrightarrow q$,
+$q\to t$, $i\to t$ and $s\to t+i$ for $1\le i\le m$. Request
+$(s,t),(q,t)$ in that order. The first two singleton rounds discover
+the mutual contacts. A full third round reads three distinct roles
+including the cheap second event of $q$. Total delivery count is seven.
+`anchor` always takes the first-discovered member's two roles in a
+cycle. Its reverse search reaches $q$ only on step $m+1$ and the
+forward distractions do not help. It spends $2(m+1)$ deliveries.
+The ordinary directional optimum is three by taking the first event
+of $s$ and the first two of $q$. No earlier prefix proves $q$ and
+both demands cannot be proved by those two events alone. This is
+unbounded loss even on a two-member sink at width one.
+
+`reserve` uses both inference rules but only spends an extra pair
+when already funded. Let $F$ count previous full rounds, $D$ be their
+largest number of distinct roles, and $E$ include all deliveries.
+Initially all are zero. Choose the representative alone only in a
+nontrivial sink, after fewer than three consecutive representative
+rounds and when $E+2\le DF$. Otherwise take a full round, update $D$
+and reset the streak. The invariant $E\le DF$ follows by induction.
+A full round adds at most the new $D$ deliveries and raises $F$ by
+one. A representative pair fits by construction. Full obligations
+still have disjoint tokens even with intervening uncharged advances.
+Consequently $F\le E^*_{\rm chron}$ and
+$E\le D E^*_{\rm chron}$. The streak cap bounds consecutive delays.
+It is unnecessary for the price proof.
+
+An alternative per-token cadence illustrates the importance of tracking
+a disappearing component. Take the representative every time, increment
+one counter per other distinct next token and also advance it on its
+$d$th exposure. Clear its counter on **any** advance, preserving all
+other counters across pivots. An optimal token appears at most $d$
+times. Hence $R\le d E^*_{\rm chron}$ rounds. With $H$ the largest
+full offer, all extra deliveries consume disjoint blocks of $d$
+non-representative exposures. Their count is at most $(H-2)R/d$.
+The resulting factor is $2d+H-2$. This variant is a proof alternative
+and has no worker measurements here.
+
+The [schedule check](../bench/vldb/crj/postings/cycle_checks.py)
+includes all 4,224 graph cases above, 1,024 six-vertex cases with two
+mutual contacts and reverse distractions, and four explicit controls.
+For each schedule it reconstructs the delivered prefixes, checks
+feasibility in the appropriate stronger system and compares the charged
+rows to an optimal plan for each ordinary order. It checks the priced
+dual against the exact chronological mixed optimum. The
+[31,512 schedules](../bench/results/crj-posting-oracle/signs/cycles.json)
+include 5,120 class joins and 208 simultaneous groups in the six-vertex
+cases. The reserve also has negative controls. At five pairs, a length
+two shared tail and width four it spends 74 deliveries versus 60 for
+`both`. The budget is a worst-case guarantee.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_cycles
+python3 -B -m bench.vldb.crj.postings.cycle_checks | cmp - "$r/signs/cycles.json"
+```
+
+### Cycle worker replay
+
+The [independent reconstruction](../bench/vldb/crj/postings/cycle_dispatch.py)
+repeats the first-pop DFS and checks the witness set at every collective
+exclusion. It replays the frozen ten batches at each width, with the
+ordinary answers as a separate check. The [170 runs](../bench/results/crj-posting-oracle/signs/runs.jsonl)
+of worker `58e8aa9a49cecc5c8e2157014d5375e004054af2` match their typed
+HDT witnesses. The five controls reproduce the earlier results. Each
+of the 120 new runs matches the [forecasts](../bench/results/crj-posting-oracle/signs/predictions.jsonl)
+including counters for reads, offers, contacts, transfers and exclusions.
+
+| Rule | Width 1 deliveries | Width 4 deliveries | Width 4 rounds | Width 4 DFS visits |
+|---|---:|---:|---:|---:|
+| Ordinary sink | 561,578 | 541,232 | 270,504 | 723,387 |
+| Transfer | 561,578 | 541,232 | 270,504 | 723,383 |
+| Descent | 561,578 | 541,256 | 270,567 | 723,371 |
+| Both | 561,578 | 541,256 | 270,567 | 723,369 |
+| Permanent anchor | 561,802 | 541,456 | 270,728 | 723,712 |
+| Reserve | 561,746 | 541,346 | 270,654 | 723,542 |
+
+All differences in these delivery counts come from `c2rpqs/143`.
+Transfer alone saves four frame visits at each width and no deliveries.
+At width four, one simultaneous group discharges three negative demands.
+With both rules, one receives the explicit proof and two receive transfers.
+Earlier resolution changes the subsequent schedule. It adds 24 deliveries
+against the ordinary sink. The reserve spends 84 and 54 representative
+rounds at widths one and four, respectively. Neither improves deliveries.
+
+Under $(4,1)$ component bidding, width one retains 503,140 deliveries
+and 105,370 reads. Width four changes from 490,869 to 490,922 deliveries
+and from 104,898 to 104,907 reads, adding 89 price units. In the priced
+schema `sink_roles` counts offers and `full_rounds` includes every bid
+round, even if only one role advances. The delivery-only bound on $F$
+does not apply to those rounds. These are logical measurements. None
+of these comparisons establishes a wall-time improvement.
+
+```sh
+s=bench.vldb.crj.postings.cycle_dispatch
+python3 -B -m "$s" report
+# Optional private reconstruction from the original meeting transcripts.
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" > "$PRIVATE/cycle-predictions.jsonl"
+cmp "$PRIVATE/cycle-predictions.jsonl" "$r/signs/predictions.jsonl"
+# Build the worker at the revision above before capturing the 17 arms.
+python3 -B -m "$s" capture "$SOURCE" "$STORE" "$WORKER" "$PRIVATE/cycle-worker"
+python3 -B -m "$s" project "$PRIVATE/cycle-predictions.jsonl" "$WORKER" \
+    "$PRIVATE/cycle-worker/probe" --revision 58e8aa9a49cecc5c8e2157014d5375e004054af2 \
+    > "$PRIVATE/cycle-runs.jsonl"
+```
+
+### Why the early negative increases work on query 143
+
+The [trajectory check](../bench/vldb/crj/postings/cycle_effect.py)
+holds the graph, role order, demand order, width four and price fixed.
+It independently switches on component transfer and simultaneous
+exclusion in a two-by-two design. All four unit-delivery arms have
+worker measurements. At price $(4,1)$ the ordinary and combined arms
+have measurements. The two interventions in between are simulator
+counterfactuals. Every arm must reproduce the complete ordinary answer
+map. The [receipt](../bench/results/crj-posting-oracle/signs/effect.json)
+contains aggregates only. All comparisons of actual role identities,
+cursor positions and immutable posting keys run privately.
+
+There is exactly one eligible group, with three forward roots and one
+common reverse. Holding transfer enabled, the sequence of role steps and
+round boundaries is identical until the collective proof. Without the proof
+the scheduler continues advancing this component. With it the scheduler
+moves immediately to other demands. Every bypassed position is delivered
+later. In both treatments the **four component roles end at exactly
+the same lengths**. The intervening schedule changes other prefixes.
+
+| Tariff | Common rounds | Common deliveries | Initially bypassed rounds | Initially bypassed deliveries | Deliveries until all bypassed positions recur |
+|---|---:|---:|---:|---:|---:|
+| $(0,1)$ | 37,635 | 75,392 | 51 | 204 | 369,411 |
+| $(4,1)$ | 51,321 | 65,337 | 47 | 151 | 11,597 |
+
+Compare the final prefix of each role with and without exclusion.
+Shorter prefixes remove suffixes. Longer prefixes add suffixes. In
+the next table the price of a repeated arrival still counts as one
+delivery. A fresh arrival means the first occurrence in that role,
+including a genuine return to its seed. A cell is a distinct oriented
+posting position in the global union. The cell count on the uncached
+policy is an offline statistic.
+
+| Tariff | Changed roles | Suffix deliveries | First arrivals | Repeats | List ends | Distinct cells |
+|---|---:|---:|---:|---:|---:|---:|
+| $(0,1)$ removed | 3 | 83 | 61 | 4 | 18 | 28 |
+| $(0,1)$ added | 6 | 107 | 82 | 3 | 22 | 32 |
+| $(4,1)$ removed | 6 | 35 | 11 | 4 | 20 | 4 |
+| $(4,1)$ added | 8 | 88 | 40 | 1 | 47 | 13 |
+
+The net 24 extra deliveries include 21 first arrivals, four list ends
+and **one fewer** repeat. At price $(4,1)$, 29 extra first arrivals
+plus 27 extra list ends and three fewer repeats explain the 53 extra
+deliveries. The nine added distinct cells cost 36 more units. Transfer
+alone has a separate zero-net effect at this tariff. It trades one
+first arrival for another across two more roles. Comparing the
+measured ordinary and combined policies directly therefore adds 89
+and removes 36 deliveries. Isolating exclusion adds 88 and removes 35.
+
+**Seven-vertex witness.** Take edges $a\leftrightarrow b$,
+$x\to t$, $y\to t$, $x\to u$ and $u\to v$. Request
+$(a,t),(b,t),(a,u),(b,v),(u,t)$ in that order. All answers are false.
+After seven deliveries the first two rows have a complete mutual cut.
+Continuing them to exhaustion takes six deliveries and resolves the
+remaining work for free. Excluding both early saves those six deliveries
+at first, but later demands replay all six alongside two new deliveries
+on each of reverse $u$, reverse $v$ and forward $u$. The original three
+roles end at lengths four, four and five in both runs. Total deliveries
+rise from 13 to 19 even with zero repeated arrivals. With $(4,1)$
+bids, deliveries rise from 14 to 15, postings from ten to eleven and
+the bill from 54 to 59.
+
+```sh
+s=bench.vldb.crj.postings.cycle_effect_dispatch
+python3 -B -m "$s" small
+python3 -B -m "$s" report
+# Optional private reconstruction from the expanded trace.
+python3 -B -m "$s" forecast "$SOURCE" "$STORE" "$READER" \
+    "$PRIVATE/original" "$PRIVATE/expanded" | cmp - "$r/signs/effect.json"
+```
+
+## Paying for implications through earlier answers
+
+The chronological lower bound does **not** automatically extend to
+the component comparator. A later plan can advance an already answered
+pair to expose new implications.
+
+### A retired center
+
+Fix $k,m\ge1$ and width $w=k$. Make two disjoint bidirectional stars,
+with centers $s_0,t_0$ and corresponding children $s_i,t_i$ for
+$1\le i\le k$. Add $m$ private outgoing leaves at every source and
+$m$ private incoming leaves at every target. Place mutual edges before
+leaves. Each search within the appropriate star exhausts after
+
+$$
+P=(k+1)(2m+1)+2k
+$$
+
+deliveries. Give a fresh $x$ exactly $P$ fresh outgoing leaves.
+Request $(x,t_0)$ first, then $(s_i,t_i)$ for $0\le i\le k$, all
+plus. Optionally prepend a pair $(a,b)$ in two new disconnected fans
+of equal full search length $B>P$ in their respective directions.
+Take $B=0$ without these fans.
+
+The first star demand exhausts reverse $t_0$ after $P$ paired rounds.
+The center demand then resolves without opening any forward edge at
+$s_0$. Each remaining pair sees the center demand as a joint contact.
+The individual axes have missing pairs. The joint cut is truncated or
+has unrequested private children. There are no mutual arcs among the
+remaining live demands. Every one takes $P$ paired rounds. Total live
+full rounds are $B+(k+1)P$ and the maximum number of roles per round
+is two.
+
+An offline SCC plan can pay $B+P$, expose all $k$ center spokes of
+$s_0$, and expose one spoke each at $s_i$ and reverse $t_i$ for every
+child. This proves all signs in $B+P+3k$ deliveries. A scheduler
+that retires the center immediately can violate even the claimed
+factor of two against this comparator.
+
+**Exact prices.** At every nonnegative tariff with positive sum,
+start with $(\alpha+\beta)(P+B)$ and add the following cost per child.
+
+| Permitted certificates | Additional cost per child |
+|---|---:|
+| Chronology or simultaneous exclusion alone | $\beta P$ |
+| Component transfer, with or without exclusion | $\min(\beta P,2\alpha+3\beta)$ |
+| Unrestricted one-way transfer, with or without exclusion | $\min(\beta P,\alpha+\beta)$ |
+
+The extra disconnected fans must pay a full side. The demand from $x$
+needs at least $P$ deliveries and cells. No complete cut covers a child.
+If $j$ children avoid exhausting either principal, the others cost at
+least $(k-j)P$ deliveries on disjoint roles. A child avoiding exhaustion
+needs a contact **from** the center, hence one of $j$ distinct center
+spokes. SCC transfer also needs the return contact, hence the first
+delivery on each of that child's two principals. These contacts cost
+at least $j$ additional cells, or $2j$ with SCC transfer. Indeed the
+forward center and child postings are disjoint from the reverse star.
+If $x$ exhausted forward instead, its $2P+1$ cells alone already cover
+that lower bound. The resulting price is linear in $j$. Both endpoints
+are attainable by exhausting every reverse principal, or exposing all
+required contacts. No other member can connect two children without
+the center.
+
+**Physical guards are a different rule.** Once reverse $t_0$ exhausts,
+its closed region contains every $t_i$ and excludes every $s_i$. A
+stored guard for that region can settle each new query immediately.
+A fixed-opposite-endpoint citation alone cannot do that, as both
+coordinates differ from the center. A policy retaining the largest
+completed guard in each direction is sensitive to the optional fans.
+Both sides exhaust together at length $B$, retaining unrelated larger
+guards. At $k=4,m=8$ the old `closure-meeting`, `frontier4`,
+`frontier16`, `cited4` and `cited16` replays all cost 186 deliveries
+when $B=0$ and 1,120 when $B=95$. A directory retaining every closed
+guard would still find the useful region. The construction does not
+rule out that stronger memory model.
+
+### Constructing a valid obligation
+
+The [bounded reference policy](../bench/vldb/crj/postings/sign_rows.py)
+uses only delivered prefixes. Before each round, saturate all available
+proofs of the chosen system, including the permitted transfers and
+simultaneous groups. Write $L$ for the unresolved demands. Stop if
+$L$ is empty. Select a region $C$ as follows.
+
+1. For chronology or standalone simultaneous exclusion, use a smallest
+   outgoing closure starting at a live demand in the graph induced by
+   $L$. No proof needs to traverse through an earlier negative.
+2. With SCC transfer, include **all** visible outgoing contacts,
+   including ones to settled demands. Choose a smallest outgoing closure
+   starting at a live demand. All live vertices there are mutually
+   reachable. Otherwise some reachable live vertex would have a smaller
+   closure. A reached settled vertex is necessarily false, since a
+   settled positive would propagate back to the starting demand. It
+   cannot reach any of these live vertices, or they would already be
+   in a settled SCC.
+3. With unrestricted one-way transfer use the whole demand table.
+   A future negative could arrive from a previously unrelated demand.
+   No settled negative currently points to an unresolved vertex.
+
+Offer both next roles of every live demand in $C$, once per distinct
+role root. In cases 2 and 3 also protect against **new** contacts from
+retired negatives. A sufficient first version offers every role there
+whose seed posting is still open and has fewer than $w$ non-self
+neighbors. Other windows cannot generate a new arc. A previously
+settled demand needs no new cut to justify its own sign.
+
+Here is a tighter variant. Find a set of settled negatives whose two
+windows cannot grow and whose visible arcs stay within that set.
+Start with all such immutable pairs and repeatedly remove each vertex
+with an outgoing arc to a removed or ineligible vertex. Add this
+permanently closed set to the protected negatives. Write $N$ for the
+union of these and the settled negatives in $C$. We need to block
+possible new contacts from $N$ to a boundary consisting of the live
+demands and the other negatives. A new arc from a known negative to a
+known positive would contradict the signs. The additional immutable vertices
+require no offers.
+
+* When a potential contact requires growth on exactly one side,
+  force that role into the offer.
+* When both sides have to grow, offering **either** role blocks the
+  contact. All such possibilities for a given owner $(s,t)$ give the
+  same edge between forward $s$ and reverse $t$. Discard edges
+  incident to already offered roles. A minimum bipartite vertex cover
+  supplies the least additional cardinality for these local conditions.
+  The [ordinary prefix cut](../bench/vldb/crj/oracle/cut.py) with
+  unit thresholds computes it.
+
+There is no need to enumerate candidate endpoint products. Combine
+each seed and its retained neighbors as the visible coordinate set.
+An unfinished coordinate can only gain IDs above its last retained
+non-self ID, using $-1$ before any such ID. This conservatively allows
+an unseen member even when unobserved list contents would preclude it.
+For the non-diagonal boundary demands, store the largest source at each
+target and largest target at each source. Comparing those maxima on
+the at most $w+1$ visible opposite coordinates detects one-sided
+growth. A visible pair in the boundary is impossible by construction.
+If neither single-side test succeeds, sort the source keys and store
+suffix maxima of targets. One successor search tests for a pair
+strictly above both thresholds. A match involving a visible seed
+would already have triggered a single-side test. This construction
+takes linear space in the demand count, plus the cover graph with at
+most one edge per owner. After finding the protected set, the boundary
+queries take $O(n\log n+nw)$ total time for $n$ demands, excluding
+the cover solver. This cost does not include the reference policy's
+repeated full proof closure.
+
+**Why every stronger plan hits the offer.** Suppose a feasible plan
+does not extend any offered role. Take the coordinatewise maximum of
+its prefixes and the online prefixes. This preserves all earlier
+proofs. The live rows under consideration have unchanged prefixes.
+Every reachable retired negative stays inside the protected negative
+region. A new escape would require extending a forced role or both
+ends of a covered edge. Consequently no SCC proof of an unresolved
+sign can newly leave the region and return. In the unrestricted case,
+every unresolved principal is fixed and no negative can acquire a new
+route into the live region. A simultaneous certificate involving
+other rows restricts to its live members in the region, since all
+their visible obligations are internal or already settled. Physical
+and ordinary earlier-fact proofs have the same property. Induction
+on the stronger plan's proof steps now implies that the selected
+live rows were already provable before the offer, a contradiction.
+
+The grouped funding proof therefore holds against the **chosen**
+stronger optimum with $d$ equal to the largest protected offer.
+At unit delivery price, taking the full offer each time charges
+disjoint private tokens. More generally
+$Y\le J^*_{\rm chosen}\le\text{paid}\le dY$. Feasibility in the
+middle follows from the current proof saturation itself. This bound
+prices neither discovering the obligations nor the repeated closures.
+
+### Independent escape tests
+
+A row can be checked against **all** plans by one maximal test. Keep
+each offered role at its current length and give every other role its
+full prefix. If this still fails to prove the batch, every shorter
+vector avoiding the row also fails. The [checker](../bench/vldb/crj/postings/sign_row_checks.py)
+compares 6,720 schedules on 280 small instances with all six exact
+systems and four tariffs. The [receipts](../bench/results/crj-posting-oracle/signs/rows.json)
+record 25,240 such maximal tests. The explicit larger stars use the
+closed-form optima and the same per-row tests. They are separate
+from these schedule counts.
+
+| $k=4,m=8$ | Live-only events | All growing windows | Boundary cover | Largest offer before and after cover | Optimal SCC deliveries |
+|---|---:|---:|---:|---|---:|
+| $B=0$ | 930 | 216 | 206 | 7 to 3 | 105 |
+| $B=95$ | 1,120 | 406 | 396 | 7 to 3 | 200 |
+
+The two-child relabeling in the checker exposes a role pair for which
+both windows could grow. Blocking just one reduces the largest offer
+from five roles to four. These examples concern a tiny, bounded
+reference scheduler and establish no production timing advantage.
+
+```sh
+python3 -B -m unittest bench.vldb.crj.postings.test_sign_rows
+python3 -B -m bench.vldb.crj.postings.sign_row_checks | cmp - "$r/signs/rows.json"
+```

@@ -110,7 +110,7 @@ def _explore(start, inspect):
     return solved, ()
 
 
-def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=False,
+def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=False, cycle=None,
         limit=2_000_000, visits=8_000_000):
     """Answers are inserted in proof order. The caller replays its original rows."""
     if type(width) is not int or width < 1:
@@ -156,8 +156,9 @@ def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=Fa
                 return _RESTART, ()
 
     def advance(sink):
+        anchor = cycle is not None and cycle.representative(sink, stats)
         roots = {}
-        for i in sink:
+        for i in (sink[-1],) if anchor else sink:
             s, t = demands[i]
             roots["f", s] = sources[s]
             roots["r", t] = targets[t]
@@ -166,7 +167,7 @@ def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=Fa
             raise ArithmeticError("an unresolved component made no progress")
         if stats.events + len(selected) > limit:
             raise LimitExceeded("sink_events")
-        if charge is not None:
+        if charge is not None and not anchor:
             charge(tuple(sink), tuple((role, v, cursor.length+1) for (role, v), cursor in roots.items()))
         stats.rounds += 1
         stats.events += len(selected)
@@ -174,9 +175,17 @@ def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=Fa
         stats.scc_members += len(sink)
         stats.max_scc = max(stats.max_scc, len(sink))
         stats.max_roots = max(stats.max_roots, len(roots))
+        if cycle is not None:
+            cycle.record(anchor, roots, selected, stats)
         for key in selected:
             neighbor, _ = roots[key].advance(width)
             stats.edges += neighbor is not None
+
+    def settle(i, value):
+        for member in (i,) if cycle is None else cycle.recipients(i, value):
+            if answers[member] is not None:
+                raise ArithmeticError("duplicate verdict")
+            answers[member] = result[demands[member]] = value
 
     start = 0
     while start < len(demands):
@@ -185,11 +194,18 @@ def run(graph, rows, plus, inverse, width, *, charge=None, finance=None, solo=Fa
             continue
         solved, sink = _explore(start, inspect)
         if solved is None:
-            advance(sink)
+            if (cycle is not None and len(sink) > 1
+                    and cycle.close(sink, demands, index, answers, sources, targets)):
+                for i in reversed(sink):
+                    if answers[i] is None:
+                        cycle.descent_no += 1
+                        settle(i, False)
+            else:
+                advance(sink)
         else:
             i, value = solved
             if value is not _RESTART:
-                answers[i] = result[demands[i]] = value
+                settle(i, value)
     min_progress = 2 if finance is None else 1
     if not min_progress*stats.rounds <= stats.events <= stats.max_roots*stats.rounds:
         raise ArithmeticError("invalid exposure charge")

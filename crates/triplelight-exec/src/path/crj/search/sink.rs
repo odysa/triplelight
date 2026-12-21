@@ -1,10 +1,11 @@
 //! Schedule demands from observed seed contacts. Before any cursor moves,
 //! either commit one proof or find a sink of the live dependency graph.
 //! This graph is implicit. Only arcs of the current DFS are retained.
+mod classes;
 mod prices;
 
 use super::super::Verdict;
-use super::spokes::{Facts, MAX_CONTACTS, Outcome, Plan, WIDTH};
+use super::spokes::{Fact, Facts, MAX_CONTACTS, Outcome, Plan, WIDTH};
 use super::super::protocol::Contacts;
 use super::{END, Mark, Mode, Meter, NonZeroU32, Pair, Proof, Searches, Side, Space, Table};
 use std::ops::Range;
@@ -33,18 +34,20 @@ impl Facts for Links<'_> {
 
     fn singleton(&self, meter: &mut Meter) { meter.sink_round(2, 1) }
 
-    fn probe(&mut self, pair: Pair, _: bool, meter: &mut Meter) -> Option<bool> {
-        let answer = self.table.find(pair).and_then(|id| {
-            let answer = self.table.answer(id);
-            if answer.is_none() {
-                meter.sink_link();
-                self.pending[self.len] = id;
-                self.len += 1;
-            }
-            answer
-        });
+    fn probe(&mut self, pair: Pair, _: bool, meter: &mut Meter) -> Fact {
+        let id = self.table.find(pair);
+        let answer = id.and_then(|i| self.table.answer(i));
         meter.citation(answer);
-        answer
+        match (id, answer) {
+            (_, Some(value)) => Fact::Known(value),
+            (Some(i), None) => {
+                meter.sink_link();
+                self.pending[self.len] = i;
+                self.len += 1;
+                Fact::Pending
+            }
+            _ => Fact::Absent,
+        }
     }
 }
 
@@ -82,6 +85,7 @@ struct Frame {
     parent: u32,
     low: u32,
     children: Range<usize>,
+    covered: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -119,6 +123,7 @@ fn reserve<T>(v: &mut Vec<T>, add: usize, space: &mut Space<'_>) -> Option<()> {
 
 enum Next {
     Inspect(u32),
+    Closed,
     Sink(u32),
 }
 
@@ -137,7 +142,7 @@ impl Trail {
         &mut self.memo[ordinal as usize].marks
     }
 
-    fn push(&mut self, ordinal: u32, roots: Roots, arcs: &[u32], space: &mut Space<'_>) -> Option<()> {
+    fn push(&mut self, ordinal: u32, roots: Roots, arcs: &[u32], covered: bool, space: &mut Space<'_>) -> Option<()> {
         reserve(&mut self.stack, 1, space)?;
         reserve(&mut self.arcs, arcs.len(), space)?;
         let start = self.arcs.len();
@@ -145,7 +150,7 @@ impl Trail {
         let position = self.stack.len() as u32;
         self.stack.push(Frame {
             ordinal, roots, parent: self.top, low: position,
-            children: start..self.arcs.len(),
+            children: start..self.arcs.len(), covered,
         });
         self.memo[ordinal as usize].position = position;
         self.top = position;
@@ -153,17 +158,24 @@ impl Trail {
         Some(())
     }
 
-    fn next(&mut self, space: &Space<'_>) -> Next {
+    /// Only the first pop is guaranteed to be a sink in the current
+    /// graph. Transfer signs or close the component at that exact
+    /// boundary, before exposing any new cursor position.
+    fn next(&mut self, classes: &mut classes::Classes, table: &mut Table<Verdict>,
+        meter: &mut Meter, space: &mut Space<'_>) -> Option<Next> {
         loop {
             let top = self.top;
             let frame = &mut self.stack[top as usize];
             for edge in frame.children.by_ref() {
                 let id = self.arcs[edge];
                 let pos = self.memo[id as usize].position;
-                if pos == END { return Next::Inspect(id) }
+                if pos == END { return Some(Next::Inspect(id)) }
                 frame.low = frame.low.min(pos);
             }
-            if frame.low == top { return Next::Sink(top) }
+            if frame.low == top {
+                let closed = classes.close(&self.stack[top as usize..], table, meter, space)?;
+                return Some(if closed { Next::Closed } else { Next::Sink(top) })
+            }
             if self.depth.is_multiple_of(1024) { space.check() }
             self.depth -= 1;
             self.top = frame.parent;
@@ -176,13 +188,17 @@ impl Trail {
     /// Pop in reverse discovery order. The same term in two directions
     /// denotes two separate cursors. A shared target is paid only once.
     fn advance(
-        &mut self, start: u32, meter: &mut Meter, space: &mut Space<'_>,
+        &mut self, start: u32, cadence: &mut classes::Cadence, meter: &mut Meter, space: &mut Space<'_>,
         mut step: impl FnMut(u32, u32, bool, &mut Meter, &mut Space<'_>) -> Option<()>,
     ) -> Option<()> {
         meter.round(space);
         let mut roles = 0;
         let members = &self.stack[start as usize..];
-        for (i, frame) in members.iter().rev().enumerate() {
+        // A single representative can save repeated negative searches,
+        // at the risk of overlooking a cheap exit at another member.
+        let anchor = cadence.representative(members.len());
+        let active = if anchor { &members[..1] } else { members };
+        for (i, frame) in active.iter().rev().enumerate() {
             if i.is_multiple_of(1024) { space.check() }
             for (id, reverse) in [(frame.roots.0, false), (frame.roots.1, true)] {
                 let word = &mut self.stepped[id as usize / 64][usize::from(reverse)];
@@ -194,6 +210,7 @@ impl Trail {
                 }
             }
         }
+        cadence.record(anchor, roles, meter);
         meter.sink_round(roles, members.len());
         Some(())
     }
@@ -217,11 +234,15 @@ impl Searches<'_> {
     pub(in super::super) fn schedule(
         &mut self, table: &mut Table<Verdict>, mode: Mode, meter: &mut Meter, space: &mut Space<'_>,
     ) -> Option<()> {
-        let (wide, solo, mut bids) = match mode {
+        let (wide, solo, rule) = match mode {
             Mode::Sink { wide, solo } => (wide, solo, None),
-            Mode::Bid { wide, tariff } => (wide, false, Some(prices::Round::new(tariff))),
+            Mode::Bid { wide, .. } => (wide, false, None),
+            Mode::Cycle { wide, rule } => (wide, false, Some(rule)),
             _ => return None,
         };
+        let mut cadence = classes::Cadence::new(rule);
+        let mut classes = classes::Classes::new(rule);
+        let mut bids = mode.tariff().map(prices::Round::new);
         let mut trail = Trail::new(table.len(), space)?;
         let width = if wide { WIDTH } else { 1 };
         let mut start = 0;
@@ -237,6 +258,7 @@ impl Searches<'_> {
                 let r = self.reverse.open(pair.1, false, space)?;
                 let roots = (f,r);
                 let mut links = Links::new(table);
+                let mut covered = false;
                 let mut proof = self.trivial(pair, meter)
                     .or_else(|| self.known(pair, f, r, &mut None, space))
                     .or_else(|| self.new_meeting(roots, marks, space).then_some(Proof::Meet));
@@ -245,20 +267,20 @@ impl Searches<'_> {
                     match self.survey(plan, &mut links, solo, meter, space)? {
                         Outcome::Proven(answer) => proof = Some(answer),
                         Outcome::Restart => break,
-                        Outcome::Pending => {}
+                        Outcome::Pending { covered: pending } => covered = pending,
                     }
                 }
                 if let Some(proof) = proof {
-                    meter.decide(pair, proof, space)?;
-                    table.commit(ordinal, proof.yes());
+                    classes.commit(ordinal, proof, table, meter, space)?;
                     break
                 }
-                trail.push(ordinal, roots, links.pending(), space)?;
-                match trail.next(space) {
+                trail.push(ordinal, roots, links.pending(), covered, space)?;
+                match trail.next(&mut classes, table, meter, space)? {
+                    Next::Closed => break,
                     Next::Inspect(id) => ordinal = id,
                     Next::Sink(first) => {
                         let posting = (self.p?, width);
-                        trail.advance(first, meter, space, |id, root, reverse, meter, space| {
+                        trail.advance(first, &mut cadence, meter, space, |id, root, reverse, meter, space| {
                             let side = if reverse { &mut self.reverse } else { &mut self.forward };
                             if let Some(round) = &mut bids {
                                 round.offer(side, root, id, reverse, space)
