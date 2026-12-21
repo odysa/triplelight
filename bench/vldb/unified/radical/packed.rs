@@ -15,6 +15,7 @@ pub(super) fn integer(input: &mut &[u8]) -> io::Result<u64> {
     Ok(u64::from_le_bytes(bytes))
 }
 
+#[derive(PartialEq)]
 pub(super) struct Column {
     base: u64,
     len: usize,

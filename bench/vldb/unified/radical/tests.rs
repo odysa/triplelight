@@ -6,7 +6,10 @@ fn open(input: &[Triple]) -> Relation {
     open_with(input, Shape::Balanced)
 }
 fn open_with(input: &[Triple], shape: Shape) -> Relation {
-    let grammar = Relation::build_with(input, shape);
+    reopened(input, shape, Routing::Mirrored)
+}
+fn reopened(input: &[Triple], shape: Shape, route: Routing) -> Relation {
+    let grammar = Relation::routed(input, shape, route);
     assert!(Relation::METERED);
     let mut bytes = Vec::new();
     grammar.write(&mut bytes).unwrap();
@@ -41,12 +44,14 @@ fn visit(db: &Relation, order: Order, key: &[u64], lo: u64, hi: Option<u64>) -> 
 
 fn check(source: &[Triple], exhaustive: bool) {
     for shape in [Shape::Balanced, Shape::Flat, Shape::Local] {
-        check_shape(source, exhaustive, shape);
+        for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+            check_shape(source, exhaustive, shape, route);
+        }
     }
 }
 
-fn check_shape(source: &[Triple], exhaustive: bool, shape: Shape) {
-    let db = open_with(source, shape);
+fn check_shape(source: &[Triple], exhaustive: bool, shape: Shape, route: Routing) {
+    let db = reopened(source, shape, route);
     let mut rows = source.to_vec();
     rows.dedup();
     let mut tails = Vec::new();
@@ -204,7 +209,7 @@ fn whole_interval_intersection_and_star_count() {
         .collect();
     let db = open(&rows);
     assert_eq!(db.heads(), 1);
-    assert_eq!(db.owners.len(), 3);
+    assert_eq!(db.mapping.len(), 3);
     let mut w = Work::default();
     assert_eq!(
         db.intersect_count(([1, 2, 0], [2, 3]), ([2, 1, 0], [9, 7]), &mut w),

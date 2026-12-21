@@ -68,23 +68,23 @@ impl Relation {
     fn local(&self, h: usize, t: &Range<usize>, w: &mut Work) -> Range<usize> {
         let span = run(&self.by_subject, h, w);
         if span.len() < 2 {
-            let hit = t.contains(&(self.inverse.get(span.start, w) as usize));
+            let hit = t.contains(&(self.local_label(span.start, w)));
             return span.start..span.start + usize::from(hit);
         }
         let start = if t.start == 0 {
             span.start
         } else {
-            partition(span.clone(), |i| self.inverse.get(i, w) < t.start as u64)
+            partition(span.clone(), |i| self.local_label(i, w) < t.start)
         };
         let end = if t.end == self.p.len() {
             span.end
         } else {
-            partition(start..span.end, |i| self.inverse.get(i, w) < t.end as u64)
+            partition(start..span.end, |i| self.local_label(i, w) < t.end)
         };
         start..end
     }
 
-    /// Priorities (P,O) are native to the inverse. Other local orders
+    /// Priorities (P,O) are native to the local slots. Other local orders
     /// explicitly meter reordering. Only a subject's degree is exposed.
     fn star(
         &self,
@@ -109,7 +109,7 @@ impl Relation {
         let mut buffer = Vec::new();
         while let Some(id) = rule {
             for at in self.local(id, &label, w) {
-                let t = self.inverse.get(at, w) as usize;
+                let t = self.local_label(at, w);
                 let [p, o] = self.pair(t, w);
                 if axis == 2 && !fixed.map_or_else(|| win.has(o), |x| o == x && win.has(p)) {
                     continue;

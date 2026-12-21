@@ -15,7 +15,9 @@ import subprocess
 import sys
 
 CASES = ("identical", "cluster", "stripe", "five", "hub", "random", "wide")
-LAYOUTS = ("balanced", "three", "six", "flat", "local")
+DEFAULT = ("balanced", "three", "six", "flat", "local")
+LAYOUTS = DEFAULT + tuple(f"{shape}-{mode}" for shape in ("balanced", "flat", "local")
+                          for mode in ("forward", "reverse"))
 REAL = ("ontology", "citations")
 OPS = ("member", "forward", "prefix_count", "reverse", "predicates", "common",
        "intersection", "star", "spo", "sop", "pso", "pos", "osp", "ops")
@@ -176,7 +178,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out",type=Path)
     parser.add_argument("--exe",type=Path)
-    parser.add_argument("--layouts",nargs="+",choices=LAYOUTS,default=LAYOUTS)
+    parser.add_argument("--layouts",nargs="+",choices=LAYOUTS,default=DEFAULT)
     parser.add_argument("--turns",type=int,default=2)
     parser.add_argument("--rows",type=int,default=1_000_000)
     parser.add_argument("--sources",type=Path)

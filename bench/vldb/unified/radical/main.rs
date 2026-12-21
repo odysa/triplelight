@@ -4,9 +4,10 @@
 mod contract;
 #[path = "mod.rs"]
 mod radical;
+mod selection;
 
 use contract::{Index, Triple, Work, ORDERS};
-use radical::{Relation, Shape};
+use radical::Relation;
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 
@@ -65,24 +66,6 @@ fn verify(mut rows: Vec<Triple>, db: &Relation) {
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     match args.as_slice() {
-        [task, input, path] if matches!(task.as_str(), "build" | "flat" | "local") => {
-            let rows = load(input)?;
-            let db = match task.as_str() {
-                "flat" => Relation::build_with(&rows, Shape::Flat),
-                "local" => Relation::build_with(&rows, Shape::Local),
-                _ => Relation::build(&rows),
-            };
-            let mut out = BufWriter::new(File::create_new(path)?);
-            db.write(&mut out)?;
-            out.flush()?;
-            println!(
-                "{} metered={} rows={} size={:?}",
-                Relation::NAME,
-                Relation::METERED,
-                db.count(ORDERS[0], &[], &mut Work::default()),
-                db.size()
-            );
-        }
         [task, input, path] if task == "verify" => {
             let db = Relation::open(&std::fs::read(path)?)?;
             verify(load(input)?, &db);
@@ -99,9 +82,28 @@ fn main() -> io::Result<()> {
                 .ok_or_else(|| io::Error::other("no predicates or overflow"))?;
             println!("count={result} {w:?}");
         }
+        [task, input, path] => {
+            let rows = load(input)?;
+            let db = if task=="build" {
+                Relation::build(&rows)
+            } else {
+                let (shape,mode) = selection::parse(task).ok_or_else(|| io::Error::other("unknown layout"))?;
+                Relation::routed(&rows, shape, mode)
+            };
+            let mut out = BufWriter::new(File::create_new(path)?);
+            db.write(&mut out)?;
+            out.flush()?;
+            println!(
+                "{} metered={} rows={} size={:?}",
+                Relation::NAME,
+                Relation::METERED,
+                db.count(ORDERS[0], &[], &mut Work::default()),
+                db.size()
+            );
+        }
         _ => {
             return Err(io::Error::other(
-                "build|flat|local|verify SPO.bin IMAGE | count IMAGE P...",
+                "(build|flat|local)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P...",
             ))
         }
     }

@@ -1,9 +1,12 @@
 //! Experimental alphabetic subject grammar over opaque RDF IDs.
 //! One label = (predicate, object). Its owner rules form an antichain
-//! of subject intervals. The transpose of this incidence is charged in full.
+//! of subject intervals. The incidence can use one map or a mirrored pair.
 mod access;
+mod cycle;
 mod grammar;
+mod incidence;
 pub use grammar::Shape;
+pub use incidence::Routing;
 mod packed;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
@@ -12,7 +15,6 @@ use std::io;
 use std::ops::Range;
 
 type Tail = (Order, [u64; 2]);
-const MAGIC: &[u8; 8] = b"TLRAD001";
 
 pub struct Relation {
     total: u64,
@@ -23,9 +25,8 @@ pub struct Relation {
     p: Column,
     o: Column,
     by_label: Column,
-    owners: Column,
+    mapping: incidence::Map,
     by_subject: Column,
-    inverse: Column,
     reversed: Column,
 }
 
@@ -47,12 +48,19 @@ fn run(col: &Column, id: usize, w: &mut Work) -> Range<usize> {
 
 impl Relation {
     pub fn build_with(sorted: &[Triple], shape: Shape) -> Self {
-        let (subjects, rules) = grammar::factorize(sorted, shape);
-        Self::encode(&subjects, rules)
+        Self::routed(sorted, shape, Routing::Mirrored)
     }
-    /// The label-major incidence is canonical. Its transpose is measured as
-    /// redundant information even though it contains only label numbers.
-    fn encode(subjects: &[u64], rules: impl Iterator<Item = grammar::Production>) -> Self {
+
+    pub fn routed(sorted: &[Triple], shape: Shape, routing: Routing) -> Self {
+        let (subjects, rules) = grammar::factorize(sorted, shape);
+        Self::encode(&subjects, rules, routing)
+    }
+
+    fn encode(
+        subjects: &[u64],
+        rules: impl Iterator<Item = grammar::Production>,
+        routing: Routing,
+    ) -> Self {
         let mut total = 0;
         let mut path: Vec<(usize, usize)> = Vec::new();
         let mut starts = Vec::new();
@@ -80,22 +88,21 @@ impl Relation {
         }
         let by_subject = Column::increasing(&offsets);
         tokens.sort_unstable();
-        let mut owners = Vec::with_capacity(tokens.len());
-        let mut inverse = vec![0; tokens.len()];
+        let count = tokens.len();
+        let mut mapping = incidence::Builder::new(routing, count);
         let mut labels = Vec::new();
         let mut p = Vec::new();
         let mut o = Vec::new();
-        for ([a, b], id) in tokens {
+        for (post, ([a, b], id)) in tokens.into_iter().enumerate() {
             if p.last() != Some(&a) || o.last() != Some(&b) {
-                labels.push(owners.len() as u64);
+                labels.push(post as u64);
                 p.push(a);
                 o.push(b);
             }
-            owners.push(id as u64);
-            inverse[offsets[id] as usize] = (p.len() - 1) as u64;
+            mapping.connect(post, id, offsets[id] as usize, p.len() - 1);
             offsets[id] += 1;
         }
-        labels.push(owners.len() as u64);
+        labels.push(count as u64);
         let mut reversed = (0..p.len() as u64).collect::<Vec<_>>();
         reversed.sort_unstable_by_key(|&i| (o[i as usize], p[i as usize]));
         Relation {
@@ -107,9 +114,8 @@ impl Relation {
             p: Column::new(&p),
             o: Column::new(&o),
             by_label: Column::increasing(&labels),
-            owners: Column::new(&owners),
+            mapping: mapping.finish(),
             by_subject,
-            inverse: Column::new(&inverse),
             reversed: Column::new(&reversed),
         }
     }
@@ -185,36 +191,40 @@ impl Relation {
     }
 
     fn owner(&self, position: usize, w: &mut Work) -> Range<usize> {
-        let id = self.owners.get(position, w);
-        self.span(id as usize, w)
+        let id = self.mapping.owner(position, &self.by_subject, w);
+        self.span(id, w)
     }
 
-    fn columns(&self) -> [&Column; 11] {
-        [
+    fn local_label(&self, position: usize, w: &mut Work) -> usize {
+        self.mapping.label(position, &self.by_label, w)
+    }
+
+    fn columns(&self) -> Vec<&Column> {
+        let mut columns = vec![
             &self.subjects,
             &self.starts,
             &self.lengths,
             &self.p,
             &self.o,
             &self.by_label,
-            &self.owners,
+            self.mapping.direct(),
             &self.parents,
             &self.reversed,
             &self.by_subject,
-            &self.inverse,
-        ]
+        ];
+        self.mapping.append(&mut columns);
+        columns
     }
 
     /// Verify boundaries, nesting, the two incidence views and set semantics.
     /// No edge expansion is needed for a shared run.
     fn validate(&self) -> io::Result<()> {
         let mut w = Work::default();
-        let (s, t, c) = (self.subjects.len(), self.p.len(), self.owners.len());
+        let (s, t, c) = (self.subjects.len(), self.p.len(), self.mapping.len());
         if self.by_subject.len() == 0
             || self.by_label.len() != t.checked_add(1).ok_or_else(invalid)?
             || t != self.o.len()
             || t != self.reversed.len()
-            || c != self.inverse.len()
             || c as u64 > self.total
             || s as u64 > self.total
             || t > c
@@ -288,9 +298,9 @@ impl Relation {
             last = Some([b, a]);
             let mut end = 0;
             for at in run(&self.by_label, i, &mut w) {
-                let h = self.owners.get(at, &mut w) as usize;
+                let h = self.mapping.owner(at, &self.by_subject, &mut w);
                 let cur = cursors.get_mut(h).ok_or_else(invalid)?;
-                if self.inverse.get(cur.next().ok_or_else(invalid)?, &mut w) != i as u64 {
+                if self.local_label(cur.next().ok_or_else(invalid)?, &mut w) != i {
                     return Err(invalid());
                 }
                 let span = self.span(h, &mut w);
@@ -316,16 +326,17 @@ impl Index for Relation {
     }
     fn size(&self) -> Size {
         let cols = self.columns();
+        let replicas = cols.len() - self.mapping.replica_columns();
         let sum = |slice: &[&Column]| slice.iter().map(|c| c.bytes()).sum();
         Size {
             payload: sum(&cols[..7]),
-            navigation: sum(&cols[7..9]),
-            replicas: sum(&cols[9..]),
+            navigation: sum(&cols[7..replicas]),
+            replicas: sum(&cols[replicas..]),
             framing: 16 + packed::HEADER * cols.len() as u64,
         }
     }
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
-        out.write_all(MAGIC)?;
+        out.write_all(self.mapping.magic())?;
         out.write_all(&self.total.to_le_bytes())?;
         for col in self.columns() {
             col.write(out)?;
@@ -333,22 +344,29 @@ impl Index for Relation {
         Ok(())
     }
     fn open(mut image: &[u8]) -> io::Result<Self> {
-        image = image.strip_prefix(MAGIC).ok_or_else(invalid)?;
+        let mode = Routing::identify(image)?;
+        image = &image[8..];
         let total = packed::integer(&mut image)?;
         let mut read = || Column::read(&mut image);
+        let subjects = read()?;
+        let starts = read()?;
+        let lengths = read()?;
+        let p = read()?;
+        let o = read()?;
+        let by_label = read()?;
+        let direct = read()?;
         let relation = Self {
             total,
-            subjects: read()?,
-            starts: read()?,
-            lengths: read()?,
-            p: read()?,
-            o: read()?,
-            by_label: read()?,
-            owners: read()?,
+            subjects,
+            starts,
+            lengths,
+            p,
+            o,
+            by_label,
             parents: read()?,
             reversed: read()?,
             by_subject: read()?,
-            inverse: read()?,
+            mapping: incidence::Map::read(mode, direct, &mut image)?,
         };
         if !image.is_empty() {
             return Err(invalid());

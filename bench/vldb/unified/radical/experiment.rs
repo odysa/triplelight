@@ -6,9 +6,10 @@ mod contract;
 mod permutations;
 #[path = "mod.rs"]
 mod radical;
+mod selection;
 use contract::{Index, Order, Triple, Work, ORDERS};
 use permutations::Copies;
-use radical::{Relation, Shape};
+use radical::Relation;
 use std::collections::BTreeMap;
 use std::hint::black_box;
 use std::io::{self, Read};
@@ -213,9 +214,16 @@ fn run<T: Index>(
         image.len() as u64,
         size.payload + size.navigation + size.replicas + size.framing
     );
-    if image.starts_with(b"TLRAD001") {
+    if image.starts_with(b"TLRAD") {
         let mut at = 16;
-        let mut columns = [0u64; 11];
+        let mut columns = vec![
+            0u64;
+            if image.starts_with(b"TLRAD001") {
+                11
+            } else {
+                13
+            }
+        ];
         for length in &mut columns {
             *length = u64::from_le_bytes(image[at..at + 8].try_into().unwrap());
             let width = image[at + 16] as u64;
@@ -275,18 +283,14 @@ fn main() -> io::Result<()> {
     match index.as_str() {
         "six" => run::<Copies<6>>(rows, Copies::<6>::build, fold),
         "three" => run::<Copies<3>>(rows, Copies::<3>::build, fold),
-        "balanced" | "local" | "flat" => {
-            let shape = match index.as_str() {
-                "local" => Shape::Local,
-                "flat" => Shape::Flat,
-                _ => Shape::Balanced,
-            };
+        other => {
+            let (shape, mode) =
+                selection::parse(other).ok_or_else(|| io::Error::other("unknown index"))?;
             run::<Relation>(
                 rows,
-                |rows| Relation::build_with(rows, shape),
+                |rows| Relation::routed(rows, shape, mode),
                 |db, keys, w| db.witness_count(&keys, w).unwrap(),
             )
         }
-        _ => Err(io::Error::other("unknown index")),
     }
 }

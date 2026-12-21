@@ -374,3 +374,112 @@ matched image removes any advantage due solely to the front-coded
 reference format. Keep all cases even where fewer tokens cost more bytes.
 The standalone build commands are `flat`, `build` and `local`, respectively.
 Production and shared-harness defaults remain unchanged.
+
+## A single mapping between two incidence orders
+
+The matched shape study exposes a second source of redundancy. Even if
+two subjects share every label, the first prototype gives each stored
+token a head number and a transposed label number. This intervention
+keeps the grammar fixed, stores a single permutation of incidence slots
+and measures the navigation paid for dropping one posting list.
+
+```mermaid
+flowchart LR
+  subgraph Mirrored
+    T[Label offset] --> H[Head ID array]
+    R[Head offset] --> P[Label ID array]
+  end
+  subgraph Single
+    A[Head offset] --> I[Local slot]
+    I --> M[One slot permutation]
+    M --> B[Posting slot]
+    B --> L[Label predecessor]
+    B --> J[Sampled cycle walk]
+    J --> I
+    I --> Q[Head predecessor]
+  end
+```
+
+**Numbering.** Number all C tokens by (head, label) to give local slots,
+and by (label, head) to give posting slots. Each token appears exactly
+once under both numberings, so the map π from local to posting slots
+is bijective. Consecutive slots within a head visit strictly increasing
+labels. Consecutive postings within a label visit strictly increasing,
+disjoint subject intervals. Head and label boundary columns are strictly
+increasing, both starting at zero and ending at C. For a slot, predecessor
+of the slot among its group offsets gives the group ID. When every
+group has one token the ID equals the slot. Hence the map and the two
+boundary columns recover both incidence lists without a second full
+map. All previous order, range, intersection and aggregate proofs apply
+with these lookups in place of direct loads.
+
+**Existing technique.** The inverse uses [Munro, Raman, Raman and Rao,
+section 3.1](https://arxiv.org/pdf/1108.1983). [Barbay and
+Navarro](https://arxiv.org/pdf/0902.1038) also study exploiting regularity
+in permutations. This experiment uses a fixed-width permutation and
+charges all of its bits. The shortcut technique is established. The
+question here is how much direct interval and star execution survives
+when one physical orientation of a grammar is removed.
+
+Set L = 16. Scan cycles beginning with the least unseen slot. A cycle
+of length at most L gets no marks. In a longer cycle, mark positions
+0,L,2L,… in traversal order and associate each mark with the preceding
+mark, circularly. A bit mask and exclusive prefix population per 64 slots
+translate a mark into its dense array index with one masked population
+count. To invert a slot x, walk until reaching a mark or an edge back
+to x. On reaching a mark, jump back to the previous mark and resume
+walking until the next edge would reach x. Report the tail of that edge.
+At most one jump is allowed. If x itself is marked, the walk traces the
+preceding gap. Otherwise the walk to the next mark and the walk from
+the preceding mark to x partition the same gap. Thus there are at most
+L direct map probes and L mask probes in either case, including short
+cycles. Forward mode stores π. Reverse mode stores π inverse.
+
+**Wire and charges.** TLRAD002 stores forward mode and TLRAD003 stores
+reverse mode. Relative to TLRAD001, the seventh column now contains the
+permutation. Columns 1 through 6 and 8 through 10 retain their meanings.
+The final transpose is replaced by three columns for masks, exclusive
+population prefixes and preceding marks. Framing grows to 237 bytes.
+Payload includes the permutation. The head boundaries, masks and prefixes
+are charged as navigation. The preceding mark pointers are conservatively
+charged as replicas. The reverse ordering of the distinct label catalog
+also remains charged as navigation. D near C can make this catalog
+index as large as another posting column. A single incidence payload
+does not eliminate navigation redundancy.
+
+Let d(x) = ceil(log₂ max(1,x)), D the distinct label count, H the number
+of active rules and M the number of marks. Replacing both maps removes
+C(d(H) + d(D)) logical bits for C > 0, since every group ID occurs.
+The replacement costs C d(C) plus at most
+
+    ceil(C / 64) (64 + d(M + 1)) + M d(C)
+
+bits for shortcuts, before padding and the extra 34 bytes of framing.
+Every marked cycle of length q has ceil(q/L) marks, so M < 2C/L for
+C > 0. Sparse incidence can leave headroom for savings. Close to
+C = HD, d(C) alone can consume nearly the entire previous budget.
+This bound concerns this encoding. It is not an entropy lower bound on
+all possible representations of the incidence relation.
+
+**Work.** Filling the map uses the existing token sort, scattering each
+posting to the next slot of its owner. A visited bit vector identifies
+cycles while assigning marks. A second traversal of each marked gap
+writes its predecessor pointer in mask-rank order. These passes take
+O(C) time, O(C) bits for masks and visited slots and O(C/64 + M)
+machine words for prefixes and pointers. They never build a full inverse.
+The measured open call reconstructs the shortcuts transiently to check
+bijectivity and exact agreement, then validates both directions and
+interval disjointness. A mapped owner lookup adds O(log H) predecessor
+probes, and a mapped label lookup adds O(log D). The orientation without
+a direct map incurs another O(L) probes. Validation can therefore take
+O(C (L + log(H+1) + log(D+1)) + S + H + D) time. Every compressed
+word and base inspected during execution counts toward logical reads.
+Cycle order can have poor locality.
+
+**Third protocol.** Repeat the matched experiment with
+`--layouts balanced balanced-forward balanced-reverse flat flat-forward flat-reverse`.
+The binary accepts the same suffixes for `build`, `flat` and `local`.
+Keep both orientations and failed cases. Test first on all permutations
+through eight slots, cycles crossing word boundaries, malformed pointers
+and all combinations of the three grouping methods and three orientations
+on the exhaustive tiny RDF universe. No shared default changes.
