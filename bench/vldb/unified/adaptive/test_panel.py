@@ -10,6 +10,23 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_paired_reverse_traffic_and_unchanged_forward_payload(self):
+        results = panel.replay(ROOT / "pairs-v2.jsonl")
+        self.assertEqual(sum(r["n"] for r in results), 72)
+        by_case = {(r["data"], r["arm"]): r for r in results}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            base = by_case[graph, "sparse"]
+            for arm in panel.PAIRS:
+                candidate = by_case[graph, arm]
+                self.assertEqual(candidate["payload"], base["payload"])
+                self.assertEqual(candidate["operations"]["fwd"]["bytes"], base["operations"]["fwd"]["bytes"])
+        self.assertGreater(by_case["ontology", "matched"]["bytes"], by_case["ontology", "sparse"]["bytes"])
+        self.assertEqual(by_case["citations", "matched"]["bytes"], 1478272)
+        self.assertEqual(by_case["citations", "matched"]["operations"]["rev"]["bytes"], 1439734)
+        self.assertEqual(by_case["citations", "complete"]["operations"]["rev"]["bytes"], 967791)
+        self.assertGreater(by_case["random", "complete"]["operations"]["rev"]["bytes"],
+                           by_case["random", "matched"]["operations"]["rev"]["bytes"])
+
     def test_baseline_profiles(self):
         data = {}
         for file, starts in [("training-v1", 32), ("generated-v1", 56)]:

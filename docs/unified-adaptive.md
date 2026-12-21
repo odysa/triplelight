@@ -434,3 +434,127 @@ Use fresh output paths. Each registered training directory contains
 words per triple. The directory names are `l4-pilot-ontology` and
 `l4-pilot-citations`. The driver checks each dump hash and ledger
 replay needs no original data.
+
+## Second design for sparse relations
+
+The first sparse directory pointed at a canonical edge ordinal. For
+a predicate with R rows and E edges its inverse addresses took up to
+ceil(log₂ E) bits each and each address needed a prefix search to
+recover the source row. The second design uses one cheaper membership
+test to disambiguate a projected row pair.
+
+```mermaid
+flowchart LR
+  A[Before, inverse edge ordinal] --> B[Search row ends for source]
+  C[After, inverse row pair] --> D{Multiplicity in this column}
+  D -->|Two| E[Both rows]
+  D -->|One| F{Hot completion available}
+  F -->|No| G[Probe cheaper canonical row]
+  F -->|Yes| H[Read one bit]
+  G --> I[Select one row]
+  H --> I
+  B --> J[Ascending global source IDs]
+  E --> J
+  I --> J
+```
+
+### Representation and probe objective
+
+Keep the canonical sparse forward CSR and the degree columns. Partition
+the sorted rows into blocks of eight and pad the final block with empty
+rows. In each block choose four oriented pairs. A 24-bit permutation
+maps the eight local paired positions back to their original ranks.
+In column j store the pair ordinal of each incident row, repeated for
+both members when both match. A counting scatter over the chosen
+paired order writes these lists already sorted. The pair ordinal takes
+at most ceil(log₂(4 ceil(R / 8))) bits, with zero-width packed columns
+allowed. The decoder collects hits into a 64-bit word covering eight
+consecutive blocks, so arbitrary pairing inside a block preserves
+ordered output and alignment with the other word intersection paths.
+
+Each repeated pair has exactly two members because the input was
+deduplicated. A singleton selects exactly one member. The first member
+is probed in the canonical CSR, and a negative answer proves the second
+member is present. A padded row always fails this probe. The decoder
+can skip even the probe for a column with a stored completion bit per
+reference. This explicit low-bit copy is the only additional replica
+stream. Most of the row identity remains exposed in the navigation
+stream even when no low bits are copied.
+
+For a row i with adjacency set Aᵢ let wᵢ be zero for padding, otherwise
+two packed prefix accesses plus floor(log₂ |Aᵢ|)+1 binary-search
+steps. This upper bound prices every packed access as one unit. Let
+nⱼ be the forecast number of reverse requests to column j. For rows
+a and b the cost of the cheaper orientation is exactly
+
+```text
+c(a,b) = min(wₐ,wᵦ) Σⱼ nⱼ [j ∈ Aₐ Δ Aᵦ].
+```
+
+The indicator is one exactly when a request needs a membership test.
+Both orientations have the same set of such requests. For a set X of
+unpaired local rows, fix the first a and minimize c(a,b) plus the
+optimum on X without a and b over the possible partners b. Induction
+on |X| proves the resulting matching minimizes the stated probe bill.
+There are at most 256 subsets and 105 complete pairings. Computing the
+pair costs by merging sorted row lists costs O(8 E) over all blocks.
+The subset recurrence takes O(8² 2⁸) per block as a loose bound. The
+algorithm does no global permutation sort. Pairing correctness and
+price optimality were separately checked on 4,096 weighted blocks by
+enumerating all 105 possibilities for every block.
+
+The optional completion heuristic runs after choosing pairs. For a
+column of degree d it prices d low bits and one eight-byte directory
+record against the estimated avoided probes minus d accesses. The
+sorted directory maps hot columns to bit offsets. It has a binary
+search cost even on misses. Local pricing excludes this shared cost,
+padding and tie effects. The matching theorem covers the probe bill
+before completion. It gives no optimum for the combination.
+
+Graph reordering for compression has extensive prior work, including
+[Dhulipala et al.](https://www.kdd.org/kdd2016/papers/files/rpp0883-dhulipalaAemb.pdf).
+[Web graph list merging](https://arxiv.org/abs/1006.0809) groups
+neighbor lists and uses membership information. The distinction under
+test is reconstructing the member from multiplicity and one opposite
+membership probe, then minimizing precisely that probe bill. Symmetric
+difference and minimum-cost matching by themselves are established.
+
+### Second training panel
+
+The [second ledger](../bench/vldb/unified/adaptive/evidence/pairs-v2.jsonl)
+uses `561430479da4a0640770f24bce0743e94498eda2`. All 72 starts
+finished with matching digests. No canonical payload or forward read
+count changed between the sparse and paired arms for any graph.
+Reverse bytes below cover the same 96 requests per start. Medians
+pool the two starts. Training and timed request seeds differ. Both
+use the same high-frequency choices and both are development data.
+
+| Input | Arm | Image bytes | Explicit replica bytes | Reverse bytes | Reverse p50 µs | Reverse p99 µs | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Six control | 4,725,300 | 3,721,097 | 91,848 | 1.12 | 3.96 | 16.89 |
+| Ontology | Sparse | 454,363 | 0 | 539,009 | 0.71 | 46.75 | 3.33 |
+| Ontology | Adjacent | 464,880 | 0 | 247,505 | 0.42 | 15.29 | 4.31 |
+| Ontology | Matched | 464,880 | 0 | 229,179 | 0.46 | 13.54 | 8.23 |
+| Ontology | Trained pairs | 464,880 | 0 | 228,197 | 0.42 | 13.25 | 9.57 |
+| Ontology | Complete hot columns | 473,143 | 2,352 | 204,125 | 0.46 | 8.62 | 10.16 |
+| Citations | Six control | 13,898,509 | 12,343,061 | 94,108 | 1.40 | 17.04 | 63.31 |
+| Citations | Sparse | 1,689,367 | 0 | 2,971,187 | 5.19 | 255.29 | 14.27 |
+| Citations | Adjacent | 1,478,272 | 0 | 1,577,735 | 3.33 | 116.75 | 14.82 |
+| Citations | Matched | 1,478,272 | 0 | 1,439,734 | 2.98 | 99.67 | 24.53 |
+| Citations | Trained pairs | 1,478,272 | 0 | 1,355,804 | 3.46 | 87.58 | 25.97 |
+| Citations | Complete hot columns | 1,513,349 | 17,248 | 967,791 | 2.19 | 41.92 | 27.47 |
+
+Pairing reduced logical reads in these two real inputs. It added
+10,517 bytes on ontology, cost more to construct than sparse slots,
+and still trailed the six-order control for citation reverse latency.
+On the generated random graph, completion increased logical reverse
+traffic from 109,298 to 113,053 bytes. The lookup directory matters.
+The arm with the fewest modeled probes need not have the lowest wall
+time. These results do not select a new default.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_pairs" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations dense hubs random repeated \
+  --arms six sparse adjacent matched trained_pairs complete
+python3 -B "$d/panel.py" "$d/evidence/pairs-v2.jsonl" --replay
+```
