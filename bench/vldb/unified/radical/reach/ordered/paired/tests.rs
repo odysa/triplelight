@@ -675,3 +675,5 @@ fn direct_hits_retire_without_a_trace_and_unsupported_dual_is_refused() {
         assert!(duel.serial().is_none());
     }
 }
+
+mod lifetimes;

@@ -62,6 +62,14 @@ impl Record for Step {
 
 pub(super) struct Trace(Log<Step>);
 impl Trace {
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn empty() -> Self {
+        Self(Log::new(true))
+    }
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn retained(&self) -> usize {
+        self.0.retained()
+    }
     pub fn bytes(&self) -> usize {
         self.0.bytes()
     }
@@ -85,6 +93,8 @@ impl Trace {
 }
 
 pub(super) struct Cursor<'db> {
+    #[cfg(any(test, feature = "clock-profile"))]
+    issued: usize,
     backward: bool,
     queue: Log<Visit>,
     trace: Option<Trace>,
@@ -126,7 +136,11 @@ impl<'db> Cursor<'db> {
         budget: &mut Budget,
     ) -> Result<Self, Failure> {
         let paged = budget.ledger().is_some();
+        #[cfg(any(test, feature = "clock-profile"))]
+        let initial = budget.used();
         let mut cursor = Self {
+            #[cfg(any(test, feature = "clock-profile"))]
+            issued: 0,
             backward,
             queue: Log::new(paged),
             trace: trace.then(|| Trace(Log::new(paged))),
@@ -139,6 +153,10 @@ impl<'db> Cursor<'db> {
             balance: 0,
         };
         cursor.seed_queue(heads, budget)?;
+        #[cfg(any(test, feature = "clock-profile"))]
+        {
+            cursor.issued = budget.used() - initial;
+        }
         Ok(cursor)
     }
 
@@ -231,6 +249,8 @@ impl<'db> Cursor<'db> {
         search: &mut Search<'_, 'db>,
         best: &mut Contacts,
     ) -> Result<(), Failure> {
+        #[cfg(any(test, feature = "clock-profile"))]
+        let initial = search.budget.used();
         self.index(search.graph.len(), search.budget)?;
         let mark = self.queue.len();
         let parent = self.next;
@@ -306,6 +326,10 @@ impl<'db> Cursor<'db> {
         }
         search.stats.units[side] += 1;
         status?;
+        #[cfg(any(test, feature = "clock-profile"))]
+        {
+            self.issued += search.budget.used() - initial;
+        }
         search.stats.contacts[1] += (self.queue.len() - mark) as u64;
         for i in mark..self.queue.len() {
             self.probe(i, peer, best);
@@ -324,6 +348,10 @@ impl<'db> Cursor<'db> {
         stats.residual[side] += self.residual;
         stats.allowance[side] += self.largest;
         stats.maximum[side] = stats.maximum[side].max(self.largest);
+    }
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn issued(&self) -> usize {
+        self.issued
     }
     pub fn visits(&self) -> u64 {
         self.queue.len() as u64
