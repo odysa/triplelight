@@ -68,6 +68,7 @@ pub struct MemoryBudget {
     stream_join_spill: Option<(bool, bool)>,
     spill_encoding: record::Encoding,
     packed_join_index: bool,
+    staged_join_growth: bool,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -77,7 +78,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, staged_join_growth: false, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -128,6 +129,13 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_packed_join_index(mut self) -> Self { self.packed_join_index = true; self }
     pub(crate) fn try_packed_index(&self) -> bool { self.packed_join_index }
+    /// Experimental. Charge tagged output moves in their actual sequence
+    /// in a streaming spilled join. Other operators and direct-order
+    /// output keep their original reservation policies.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_staged_spill_growth(mut self) -> Self { self.staged_join_growth = true; self }
+    pub(crate) fn stages_join_growth(&self) -> bool { self.staged_join_growth }
     /// A workspace could not be represented by the allocator or byte ledger.
     /// Record one sentinel refusal even if the nominal budget is u64::MAX.
     pub(crate) fn oversized_workspace(&self) -> ! {

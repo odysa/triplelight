@@ -265,6 +265,7 @@ fn probe_pairs(
         }
         let flipped = l.rows(p) < r.rows(p);
         let (build, probe) = if flipped { (l, r) } else { (r, l) };
+        let protect = protect_prefix && Some(p) != last;
         if budget.try_packed_index() {
             let plan = spill::packed::Plan::measure(build, probe, p)
                 .unwrap_or_else(|e| storage_failure(e));
@@ -277,7 +278,7 @@ fn probe_pairs(
                     build.rows(p),
                     plan,
                     flipped,
-                    protect_prefix && Some(p) != last,
+                    protect,
                     &mut output,
                     &check,
                 );
@@ -308,7 +309,7 @@ fn probe_pairs(
                     ((seq, a), (other, b))
                 };
                 if let Some(merged) = candidate.merge(left.1, right.1) {
-                    output.push(left.0, right.0, merged);
+                    output.push(left.0, right.0, merged, protect.then_some(0));
                 }
             }
         });

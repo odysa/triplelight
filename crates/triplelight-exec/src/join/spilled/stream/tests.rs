@@ -252,7 +252,7 @@ fn a_fitting_direct_bound_survives_every_growth_including_exact_capacity() {
                 let budget = MemoryBudget::new(((maximum + extra) * per) as u64).with_accounting();
                 let mut out = super::Ordered::new(&budget, Some(maximum as u128));
                 for i in 0..maximum {
-                    out.push(i as u64, 0, vec![TermId(i as u64); width]);
+                    out.push(i as u64, 0, vec![TermId(i as u64); width], None);
                 }
                 assert_eq!(out.finish(|| {}).len(), maximum);
                 let report = budget.report().unwrap();
