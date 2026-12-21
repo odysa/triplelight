@@ -1,0 +1,38 @@
+{
+  "exhaustive": {
+    "cuts": 328784,
+    "erasures": 280584,
+    "masks": 48200
+  },
+  "extreme": 28,
+  "invalid": 12,
+  "sample": {
+    "allocated_words": 231417,
+    "delimiter_steps": 740954,
+    "delimiter_words": 748735,
+    "empty_words": 28790,
+    "mask_erases": 1268451,
+    "mask_popcounts": 3155445,
+    "mask_reads": 12269155,
+    "mask_values": 2020154,
+    "mask_writes": 3944191,
+    "masks_dense": 321,
+    "masks_ef": 321,
+    "masks_flat": 219,
+    "rank_comparisons": 945471,
+    "stale_words": 16,
+    "walk_words": 83585,
+    "walks": 861
+  },
+  "stale": {
+    "allocated_words": 15,
+    "empty_words": 2,
+    "mask_erases": 2,
+    "mask_reads": 22,
+    "mask_values": 2,
+    "mask_writes": 15,
+    "masks_dense": 1,
+    "stale_words": 1,
+    "walk_words": 3
+  }
+}
