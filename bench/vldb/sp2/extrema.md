@@ -170,3 +170,65 @@ The private directory retains all supervised attempts. The public report
 contains normalized outcomes, graph and binary digests, typed answer
 signatures, and the two diagnostic ledgers per graph. It excludes source
 requests, row contents, file paths and elapsed times.
+
+## Registered outcomes
+
+The [normalized ledger](../../results/system-sp2-v1/extrema.json) has
+SHA-256 `b4556ef444a6d458925122bf53b529be6b7e69a7b5e9172e3c6304cf6779c909`.
+Its worker came from `498e84caf63c6783508c04ed45ba201d93cc34e6`
+with the executor change at `6e5c0dc19410388e09117ad447ee73895f6bd46e`.
+Rebuilding the projection from the private attempt logs reproduced
+the ledger byte for byte. Verify the public record offline with
+`python3 -B bench/vldb/sp2/extrema.py bench/results/system-sp2-v1/extrema.json`.
+
+All 18 assigned requests are included. Fourteen matched the typed
+reference and four reached the engine timeout. In the table, each
+pair lists the original SELECT first and the derived COUNT second.
+Successful responses for a given request and graph also had identical
+serialized body digests across arms.
+
+| Distinct triples | Control absent | Control enabled | Enabled with trace | SELECT rows | SELECT bytes |
+|---:|---|---|---|---:|---:|
+| 10,303 | both match | both match | both match | 229 | 57,560 |
+| 100,019 | both time out | both match | both match | 4,004 | 1,010,183 |
+| 1,000,206 | both time out | both match | both match | 62,948 | 16,403,193 |
+
+### How much repeated work is possible?
+
+The two sides happen to have equal cardinality at every tested scale.
+The proof also permits different cardinalities. A key can have several
+labels, or no label at all. The graph scan counts the Cartesian pairs
+before the condition, pairs passing key equality, and pairs passing
+both equality and strict order. These are logical sizes. A timed-out
+operator did not necessarily visit all pairs.
+
+| Scale | Left | Right | Cartesian pairs | Same key | Both tests | Live keys | Keys with tied winners |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 10k | 280 | 280 | 78,400 | 3,902 | 1,501 | 180 | 41 |
+| 100k | 4,282 | 4,282 | 18,335,524 | 59,916 | 25,358 | 2,783 | 1,039 |
+| 1M | 66,745 | 66,745 | 4,454,895,025 | 312,247 | 82,152 | 40,766 | 14,541 |
+
+Both traced requests at every scale reproduced the independent left,
+live-key and survivor counts. At 1M, emitting a single winner per key
+would lose 22,182 of the 62,948 output occurrences. The operator keeps
+each qualifying occurrence in place.
+
+| Scale | SELECT peak bytes | COUNT peak bytes | SELECT materialized rows | COUNT materialized rows |
+|---|---:|---:|---:|---:|
+| 10k | 33,640 | 38,120 | 738 | 512 |
+| 100k | 514,376 | 582,888 | 12,290 | 8,289 |
+| 1M | 8,017,744 | 9,085,664 | 192,641 | 129,696 |
+
+The peak is the maximum live execution reservation. Materialized rows
+sum the operator-boundary counters and can count the same occurrence
+more than once. The COUNT projections carry two additional slots per
+mandatory row, hence their larger peak despite a single result row.
+All six traces returned reservations to zero with no refusals or spill.
+No attempt reported nonzero sampled scratch usage. Sampling at 10 ms
+can miss shorter spikes.
+
+This local run measures one known hard query at three sizes. It has
+one worker start per arm and graph, shared-host contention, and no
+controlled cold-cache state. It supports a completion claim at these
+limits. It supplies no speedup ratio, throughput or suite-wide
+comparison. The earlier full-panel timeouts remain recorded.

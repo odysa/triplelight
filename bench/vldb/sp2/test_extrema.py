@@ -1,10 +1,12 @@
 """Independent checks for ordered anti-join diagnostic accounting."""
 from dataclasses import dataclass
+import json
+from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
-from extrema import ARMS, QUERIES, XSD, mirror, order, target, witnesses
-from prepare import SIZES
+from extrema import ARMS, QUERIES, XSD, mirror, order, target, verify, witnesses
+from prepare import SIZES, digest
 from relations import TERMS
 
 
@@ -43,3 +45,45 @@ class Extrema(unittest.TestCase):
         self.assertEqual(expected(17)["variables"], ["total"])
         self.assertEqual(expected(17)["rows"], 1)
         self.assertNotEqual(expected(18)["sha256"], expected(17)["sha256"])
+
+    def test_release(self):
+        path = Path(__file__).resolve().parents[2] / "results/system-sp2-v1/extrema.json"
+        self.assertEqual(digest(path), "b4556ef444a6d458925122bf53b529be6b7e69a7b5e9172e3c6304cf6779c909")
+        report = json.loads(path.read_bytes())
+        verify(report)
+        self.assertEqual(report["protocol"]["worker"]["revision"], "498e84caf63c6783508c04ed45ba201d93cc34e6")
+        for n in SIZES:
+            p = report["panels"][str(n)]
+            for a in p["attempts"]:
+                expected = "timeout" if n > 10_000 and a["phase"] == "off" else "ok"
+                self.assertEqual(a["status"], expected)
+                self.assertEqual(a["peak_sampled_scratch_bytes"], 0)
+            for query in QUERIES:
+                digests = {a["body_sha256"] for a in p["attempts"]
+                           if a["query"] == query and a["status"] == "ok"}
+                self.assertEqual(len(digests), 1)
+            for ledger, plan in zip(p["charges"], p["plans"], strict=True):
+                self.assertEqual(ledger["peak_reserved_bytes"], plan["required"])
+                self.assertEqual(ledger["refusals"], 0)
+                self.assertEqual(ledger["spill_bytes"], 0)
+        self.assertEqual(report["panels"]["1000000"]["witnesses"],
+                         dict(earlier=82_152, groups=40_766, left=66_745, matching=312_247,
+                              product=4_454_895_025, right=66_745, survivors=62_948, tied=14_541))
+
+    def test_reject_changes(self):
+        path = Path(__file__).resolve().parents[2] / "results/system-sp2-v1/extrema.json"
+        for step in range(5):
+            record = json.loads(path.read_bytes())
+            panel = record["panels"]["10000"]
+            if step == 0:
+                panel["attempts"].pop()
+            elif step == 1:
+                panel["attempts"][0]["answer"]["sha256"] = "0" * 64
+            elif step == 2:
+                panel["plans"][0]["groups"] += 1
+            elif step == 3:
+                panel["charges"][1]["reserved_bytes"] = 1
+            else:
+                panel["witnesses"]["right"] += 1
+            with self.assertRaises(ValueError):
+                verify(record)
