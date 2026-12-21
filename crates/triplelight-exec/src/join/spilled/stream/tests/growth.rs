@@ -14,6 +14,35 @@ fn id(n: u64) -> TermId {
     TermId((1 << 60) | n)
 }
 
+fn invoke(
+    budget: &crate::MemoryBudget,
+    first: &str,
+    left: &[Triplet],
+    right: &[Triplet],
+    protect: bool,
+    check: impl Fn(),
+) -> Vec<crate::Row> {
+    let _metadata = charge(budget, 40);
+    let (a, b) = {
+        let buffer = (CAP / 8) as usize;
+        let _writer = charge(budget, Spill::write_workspace(budget, 3, 2, buffer));
+        let write = |rows: &[Triplet]| {
+            let records = rows.iter().enumerate().map(|(i, row)| {
+                let second = match first {
+                    "narrow" => row[0] == id(6),
+                    "wide" => row[0] == id(1),
+                    "together" => false,
+                    _ => panic!("unknown partition order"),
+                };
+                (usize::from(second), i as u64, row.as_slice())
+            });
+            Spill::write_join(budget, 3, (2, buffer), records, || {}).unwrap()
+        };
+        (write(left), write(right))
+    };
+    probe_pairs(budget, 3, &[0], &a, &b, protect, check)
+}
+
 fn attempt(
     scratch: &Scratch,
     first: &str,
@@ -49,12 +78,28 @@ fn attempt(
             packed().test_spill_growth(SpillGrowth::RepackFault {
                 step: usize::from(mode.ends_with("_second")),
                 tags: mode.starts_with("fail_tags"),
+                trial: false,
             }),
             true,
         ),
         "unguarded" | "unguarded_fail" => (
             packed().test_spill_growth(SpillGrowth::Unguarded {
                 fail: mode == "unguarded_fail",
+            }),
+            true,
+        ),
+        "dispatch" => (packed().with_repacking_spill_growth(true, true), true),
+        "tentative" => (packed().with_tentative_spill_growth(0), true),
+        "price1" => (packed().with_tentative_spill_growth(1), true),
+        "price4" => (packed().with_tentative_spill_growth(4), true),
+        "trial_fail_rows_first"
+        | "trial_fail_tags_first"
+        | "trial_fail_rows_second"
+        | "trial_fail_tags_second" => (
+            packed().test_spill_growth(SpillGrowth::RepackFault {
+                step: usize::from(mode.ends_with("_second")),
+                tags: mode.starts_with("trial_fail_tags"),
+                trial: true,
             }),
             true,
         ),
@@ -75,25 +120,7 @@ fn attempt(
     let repack = mode == "prior" || budget.spill_growth().repack().is_some();
     let first_request = AtomicU64::new(0);
     let result = catch_unwind(|| {
-        let _metadata = charge(&budget, 40);
-        let (a, b) = {
-            let buffer = (CAP / 8) as usize;
-            let _writer = charge(&budget, Spill::write_workspace(&budget, 3, 2, buffer));
-            let write = |rows: &[Triplet]| {
-                let records = rows.iter().enumerate().map(|(i, row)| {
-                    let second = match first {
-                        "narrow" => row[0] == id(6),
-                        "wide" => row[0] == id(1),
-                        "together" => false,
-                        _ => panic!("unknown partition order"),
-                    };
-                    (usize::from(second), i as u64, row.as_slice())
-                });
-                Spill::write_join(&budget, 3, (2, buffer), records, || {}).unwrap()
-            };
-            (write(left), write(right))
-        };
-        probe_pairs(&budget, 3, &[0], &a, &b, protect, || {
+        invoke(&budget, first, left, right, protect, || {
             // Each transfer polls before moving its first element.
             // The first cumulative request thus identifies the first
             // candidate independently of the final outcome.
@@ -149,6 +176,22 @@ fn attempt(
             first
         };
         format!("{line} {} {first}", r.admitted_bytes)
+    } else {
+        line
+    };
+    let line = if mode == "dispatch" || budget.spill_growth().trial_weight().is_some() {
+        format!(
+            "{line} {} {} {} {} {} {} {} {} {}",
+            r.spill_trials,
+            r.spill_rewinds,
+            r.spill_discarded_rows,
+            r.spill_trial_records,
+            r.spill_trial_consumed_bytes,
+            r.spill_trial_fetched_bytes,
+            r.spill_replay_records,
+            r.spill_replay_consumed_bytes,
+            r.spill_replay_fetched_bytes,
+        )
     } else {
         line
     };

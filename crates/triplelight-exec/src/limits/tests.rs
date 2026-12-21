@@ -1,4 +1,7 @@
-use super::{Interrupt, Interrupted, MemoryBudget, OverBudget, spill::Spill};
+use super::{
+    Interrupt, Interrupted, MemoryBudget, OverBudget,
+    spill::{Spill, scan_rows},
+};
 use crate::model::TermId;
 use std::sync::Barrier;
 
@@ -187,15 +190,19 @@ fn the_scan_keeps_one_row_and_never_publishes_a_truncated_record() {
     let run = Spill::write(&budget, 2, (1, 8), rows, || {}).unwrap();
     let mut first = None;
     let mut count = 0;
-    run.scan(
+    scan_rows(
+        &run,
         0,
         1,
+        true,
+        None,
         || {},
         |i, row| {
             assert_eq!(i, count);
             assert_eq!(row, records[i as usize]);
             assert_eq!(*first.get_or_insert(row.as_ptr()), row.as_ptr());
             count += 1;
+            true
         },
     )
     .unwrap();
@@ -215,7 +222,19 @@ fn the_scan_keeps_one_row_and_never_publishes_a_truncated_record() {
         .set_len(size - 1)
         .unwrap();
     let mut accepted = 0;
-    let error = run.scan(0, 1, || {}, |_, _| accepted += 1).unwrap_err();
+    let error = scan_rows(
+        &run,
+        0,
+        1,
+        true,
+        None,
+        || {},
+        |_, _| {
+            accepted += 1;
+            true
+        },
+    )
+    .unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
     assert_eq!(accepted, 2);
     drop(run);

@@ -1,7 +1,7 @@
 //! Lookup and compatibility checks on retained packed run bytes.
 //! No ID vector is constructed before a compatible pair is established.
 use super::{Ordered, Ring, reader};
-use crate::limits::spill::packed::Plan;
+use crate::limits::spill::{Replay, packed::Plan};
 use crate::{MemoryBudget, storage_failure};
 
 /// Free bytes gained relative to a decoded table, net of any extra
@@ -17,17 +17,18 @@ fn credit(free: u64, payload_saved: u128) -> u64 {
     saved - (super::reader_window(free) - super::reader_window(decoded_free))
 }
 
-pub(super) fn join(
+pub(super) fn join<const TRIAL: bool>(
     budget: &MemoryBudget,
     key: &[usize],
     width: usize,
     count: u64,
-    plan: Plan<'_>,
+    plan: &Plan<'_>,
+    replay: Option<&Replay<'_>>,
     flipped: bool,
     protect_prefix: bool,
     output: &mut Ordered<'_>,
     check: &impl Fn(),
-) {
+) -> bool {
     let count = usize::try_from(count).unwrap_or_else(|_| budget.oversized_workspace());
     let bytes = plan.bytes();
     let mut ring = Ring::new(budget, key, count, bytes as u128);
@@ -39,14 +40,14 @@ pub(super) fn join(
     });
     let (read, _reader) = reader(budget, width);
     let index = plan
-        .load(read, check, |offset, row| {
+        .load(read, check, replay, |offset, row| {
             let bucket = ring.bucket(|i| row.code(i));
             ring.insert(bucket, offset);
         })
         .unwrap_or_else(|e| storage_failure(e));
     budget.retained_index(bytes);
     let mut visits = 0usize;
-    plan.visit(read, check, |a| {
+    plan.visit(read, check, replay, |a| {
         let bucket = ring.bucket(|i| a.code(i));
         for (_, offset) in ring.chain(bucket) {
             if visits.is_multiple_of(4096) {
@@ -63,9 +64,12 @@ pub(super) fn join(
                 } else {
                     (a.seq(), b.seq())
                 };
-                output.push(left, right, row, margin);
+                if !output.append::<TRIAL>(left, right, row, margin) {
+                    return false;
+                }
             }
         }
+        true
     })
     .unwrap_or_else(|e| storage_failure(e))
 }

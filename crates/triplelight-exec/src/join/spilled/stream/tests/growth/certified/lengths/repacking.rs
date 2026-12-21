@@ -8,6 +8,22 @@ use super::{
 
 const CORE: &[&str] = &["single", "single_credit", "double", "double_credit"];
 
+pub(super) fn fresh(mut run: impl FnMut(&str, usize, usize, usize)) {
+    for late in [0, 249, 252, 300, 303] {
+        run("via", 185, 399, late);
+    }
+    for late in [63, 64, 70, 71, 84, 85] {
+        run("jump", 185, 500, late);
+    }
+    for late in [1, 15, 16, 29, 30, 36, 37, 51, 52] {
+        run("risk", 256, 513, late);
+    }
+    for late in [0, 660, 664, 696, 700] {
+        run("small", 185, 2, late);
+    }
+    run("tiny", 1, 1, 1);
+}
+
 #[test]
 fn arbitrary_safe_replacements_are_covered_by_at_most_two_transactions() {
     let scratch = Scratch::new("repack");
@@ -50,19 +66,7 @@ fn arbitrary_safe_replacements_are_covered_by_at_most_two_transactions() {
         }
     };
     controls(|profile, n, early, late| run(profile, n, early, late, false));
-    for late in [0, 249, 252, 300, 303] {
-        run("via", 185, 399, late, true);
-    }
-    for late in [63, 64, 70, 71, 84, 85] {
-        run("jump", 185, 500, late, true);
-    }
-    for late in [1, 15, 16, 29, 30, 36, 37, 51, 52] {
-        run("risk", 256, 513, late, true);
-    }
-    for late in [0, 660, 664, 696, 700] {
-        run("small", 185, 2, late, true);
-    }
-    run("tiny", 1, 1, 1, true);
+    fresh(|profile, n, early, late| run(profile, n, early, late, true));
     assert_eq!(trials, 405);
     assert!(failures.is_empty(), "{failures:?}");
 }
