@@ -9,6 +9,7 @@ mod pos;
 mod source;
 #[cfg(test)]
 mod tests;
+mod tile;
 
 // Units are u32 ordinal slots. Leave space for a mask guard word, the
 // short navigation path and the depth-bounded call stack.
@@ -75,7 +76,7 @@ impl Relation {
         }
         let mut previous = [u32::MAX; 3];
         let mut ids = [0; 3];
-        sweep.scan(order, prefix, threshold, w, &mut |codes, w| {
+        let mut send = |codes: [u32; 3], w: &mut Work| {
             for j in 0..3 {
                 if previous[j] != codes[j] {
                     let i = codes[j] as usize;
@@ -97,7 +98,9 @@ impl Relation {
             }
             w.decoded += 1;
             out(ids)
-        })
+        };
+        sweep.try_tile(order, prefix, threshold, w, &mut send)
+            || sweep.scan(order, prefix, threshold, w, &mut send)
     }
 }
 

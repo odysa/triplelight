@@ -2,6 +2,7 @@
 //! positions at the current level, independently of the payload offsets.
 mod fan;
 mod routes;
+mod walk;
 use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
 use routes::Route;
@@ -265,6 +266,31 @@ impl Matrix {
             layer.merge(&mut values, &mut tmp, self.shift(d), w);
         }
         values
+    }
+
+    pub(in super::super) fn carry_suffix(
+        &self,
+        window: (usize, u32),
+        r: Span,
+        tags: &mut [u32],
+        tmp: &mut [u32],
+        w: &mut Work,
+        emit: &mut Leaf,
+    ) -> bool {
+        let (remaining, base) = window;
+        if remaining > 0 {
+            w.sorted += r.len() as u64;
+        }
+        let prefix = (base as u64 >> remaining) as u32;
+        descend(
+            &self.layers[self.layers.len() - remaining..],
+            r,
+            prefix,
+            tags,
+            tmp,
+            w,
+            emit,
+        )
     }
 
     /// Arrive at terminal runs in numeric label order. A terminal run
