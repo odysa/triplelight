@@ -142,8 +142,7 @@ class _Flow:
                     cursor[u] += 1
 
 
-def minimum_cut(nodes, arcs):
-    """Return the integral 0-to-1 cut cost and source-side vertex set for a finite directed graph."""
+def _network(nodes, arcs):
     if type(nodes) is not int or nodes < 2:
         raise ValueError("missing source or sink")
     flow = _Flow()
@@ -155,8 +154,26 @@ def minimum_cut(nodes, arcs):
             raise ValueError("invalid cut arc")
         if u != v and capacity:
             flow.arc(u, v, capacity)
-    price, side = flow.cut(0, 1)
+    return flow
+
+
+def minimum_cut(nodes, arcs):
+    """Return the integral 0-to-1 cut cost and source-side vertex set for a finite directed graph."""
+    price, side = _network(nodes, arcs).cut(0, 1)
     return price, frozenset(i for i, active in enumerate(side) if active)
+
+
+def residual_cut(nodes, arcs):
+    """Return the price and positive residual adjacency describing every minimum 0-to-1 cut.
+
+    A source side attains the minimum exactly when it contains 0, excludes 1
+    and is closed under all the returned implications.
+    """
+    flow = _network(nodes, arcs)
+    price, _ = flow.cut(0, 1)
+    adjacency = tuple(tuple(sorted({flow.to[e] for e in edges if flow.capacity[e]}))
+                      for edges in flow.edges)
+    return price, adjacency
 
 
 class PrefixCut:

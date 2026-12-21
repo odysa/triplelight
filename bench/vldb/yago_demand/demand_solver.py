@@ -41,8 +41,8 @@ def unrestricted(case):
     return subset, dict(nodes=next_vertex, arcs=len(arcs), cut=value)
 
 
-def bounded(case, reuse=False, *, verify=False):
-    """A break in the legal continuation path separates the bounded donor objective exactly."""
+def chain_requests(case):
+    """Group demand subspans under the first rank of each continuation chain."""
     chains = list(case.sections(sorted(case.offers)))
     roots = {i: chain[0] for chain in chains for i in chain}
     spans = defaultdict(Counter)
@@ -50,6 +50,12 @@ def bounded(case, reuse=False, *, verify=False):
         for run in case.sections(i for i in ranks if i in roots):
             root = roots[run[0]]
             spans[root][run[0] - root, run[-1] + 1 - root] += weight
+    return chains, spans
+
+
+def bounded(case, reuse=False, *, verify=False):
+    """A break in the legal continuation path separates the bounded donor objective exactly."""
+    chains, spans = chain_requests(case)
     selected = set()
     optimum = 0
     for chain in chains:

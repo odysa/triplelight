@@ -23,6 +23,17 @@ class Chain:
     def carry(self, a):
         return self.bytes[a + 1] - self.bytes[a]
 
+    def batches(self, b, weight, reuse):
+        """Feasible last batches and their margins for a prefix ending before b."""
+        for a in range(b - 1, -1, -1):
+            if not self.fits(a, b, reuse and a > 0):
+                break
+            gain = self.margin[b] - self.margin[a] + weight * (self.savings[b] - self.savings[a + 1])
+            if self.fits(a, b, False):
+                yield a, False, gain
+            if reuse and a:
+                yield a, True, gain + weight * self.carry(a)
+
     def common(self, weight, reuse):
         """For common scans and arbitrary singleton loads, choose batches with a two-state DP."""
         # A certificate on the incoming edge requires selection of the prior rank.
@@ -30,19 +41,11 @@ class Chain:
         traceback = []
         for b in range(1, len(self.ranks) + 1):
             score = source = None
-            for a in range(b - 1, -1, -1):
-                if not self.fits(a, b, reuse and a > 0):
-                    break
-                gain = self.margin[b] - self.margin[a] + weight * (self.savings[b] - self.savings[a + 1])
-                for carry in (False, True):
-                    if carry and (not reuse or not a):
-                        continue
-                    if not self.fits(a, b, carry):
-                        continue
-                    prior, count = ending[a] if carry else best[a]
-                    option = prior + gain + (weight * self.carry(a) if carry else 0), count - (b - a)
-                    if score is None or option > score:
-                        score, source = option, (a, carry)
+            for a, carry, gain in self.batches(b, weight, reuse):
+                prior, count = ending[a] if carry else best[a]
+                option = prior + gain, count - (b - a)
+                if score is None or option > score:
+                    score, source = option, (a, carry)
             ending.append(score)
             traceback.append(source)
             best.append(max(best[-1], score))
@@ -75,7 +78,7 @@ class Chain:
             suffix = queues[-1][0][1] - self.savings[a + 1] + (self.carry(a) if reuse else 0)
         return fresh
 
-    def overlapping(self, spans, reuse):
+    def weighted_columns(self, spans, reuse):
         """Mixed interval differences factor into a batch discount difference and coverage load."""
         n = len(self.ranks)
         expired = defaultdict(list)
@@ -85,27 +88,33 @@ class Chain:
             expired[v].append((u, weight))
         previous = [0] * (n + 1)
         aggregate = [0] * (n + 1)
-        best = [(0, 0)]
-        traceback = []
         for b in range(1, n + 1):
             for u, weight in expired[b - 1]:
                 starts[u] -= weight
             mass = list(accumulate(starts))
             column = self.column(b, reuse)
             current = [0] * (n + 1)
-            score, source = best[-1], None
             for a in range(b - 1, -1, -1):
                 difference = column[a] - column[a + 1] - previous[a] + previous[a + 1]
                 current[a] = current[a + 1] + aggregate[a] - aggregate[a + 1] + mass[a] * difference
+            previous, aggregate = column, current
+            yield current
+
+    def overlapping(self, spans, reuse):
+        """A selected run earns the clipped reward of every intersecting demand."""
+        best = [(0, 0)]
+        traceback = []
+        for b, current in enumerate(self.weighted_columns(spans, reuse), 1):
+            score, source = best[-1], None
+            for a in range(b - 1, -1, -1):
                 value, count = best[max(0, a - 1)]  # require a break before this maximal run
                 option = value + self.margin[b] - self.margin[a] + current[a], count - (b - a)
                 if option > score:
                     score, source = option, a
             best.append(score)
             traceback.append(source)
-            previous, aggregate = column, current
         solution = []
-        b = n
+        b = len(self.ranks)
         while b > 0:
             a = traceback[b - 1]
             if a is None:

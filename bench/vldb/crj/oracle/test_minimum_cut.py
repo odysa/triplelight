@@ -4,7 +4,7 @@ from itertools import product
 from random import Random
 import unittest
 
-from .cut import minimum_cut
+from .cut import minimum_cut, residual_cut
 
 
 class DirectedCut(unittest.TestCase):
@@ -21,6 +21,21 @@ class DirectedCut(unittest.TestCase):
                     selected = (True, False, *interior)
                     costs.append(sum(w for i, j, w in arcs if selected[i] and not selected[j]))
                 self.assertEqual(value, min(costs))
+
+    def test_residual_closure_describes_all_minima(self):
+        rng = Random(10036)
+        for n in range(2, 10):
+            for _ in range(35):
+                arcs = [(rng.randrange(n), rng.randrange(n), rng.randrange(4)) for _ in range(2 * n)]
+                price, implications = residual_cut(n, iter(arcs))
+                self.assertEqual(len(implications), n)
+                self.assertEqual(price, minimum_cut(n, arcs)[0])
+                for interior in product((False, True), repeat=n - 2):
+                    selected = (True, False, *interior)
+                    closed = all(not selected[i] or all(selected[j] for j in adjacent)
+                                 for i, adjacent in enumerate(implications))
+                    actual = sum(w for i, j, w in arcs if selected[i] and not selected[j])
+                    self.assertEqual(closed, actual == price)
 
     def test_empty_parallel_and_large_integers(self):
         self.assertEqual(minimum_cut(2, []), (0, frozenset([0])))

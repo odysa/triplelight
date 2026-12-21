@@ -1,0 +1,936 @@
+{
+  "all_queries": {
+    "assigned": 2658,
+    "categories": {
+      "c2rpqs": 539,
+      "multiple_bgps": 681,
+      "opts": 498,
+      "paths": 660,
+      "single_bgps": 280
+    },
+    "cohort": "872a2ed4f0e804ed6692e76d2a74090c219fa7b17f0dde6082966cb15d0e8d1d",
+    "http": {
+      "memory_limit": 750,
+      "ok": 1211,
+      "oversized_bytes": 533,
+      "oversized_rows": 116,
+      "timeout": 4,
+      "unsupported_bnode": 44
+    },
+    "http_jena": {
+      "mismatches": 0,
+      "typed_pairs": 1065
+    },
+    "ids": {
+      "memory_limit": 750,
+      "ok": 1211,
+      "oversized_bytes": 1,
+      "oversized_rows": 645,
+      "timeout": 7,
+      "unsupported_bnode": 44
+    },
+    "ids_http": {
+      "mismatches": 0,
+      "typed_pairs": 1211
+    },
+    "ids_jena": {
+      "mismatches": 0,
+      "typed_pairs": 1065
+    },
+    "jena": {
+      "client_timeout": 136,
+      "ok": 1065,
+      "oversized_bytes": 429,
+      "oversized_rows": 816,
+      "timeout": 183,
+      "transport_error": 1,
+      "unsupported_bnode": 28
+    },
+    "known_counts": 1901,
+    "rows": 3397047060
+  },
+  "anywhere": {
+    "atoms": {
+      "c2rpqs": {
+        "IIV": 121,
+        "VII": 213,
+        "VIV": 511,
+        "VVI": 5
+      },
+      "multiple_bgps": {
+        "IIV": 30,
+        "VII": 1006,
+        "VIV": 913,
+        "VVI": 13
+      },
+      "opts": {
+        "IIV": 5,
+        "IVV": 1,
+        "VII": 664,
+        "VIV": 1625,
+        "VVI": 1
+      },
+      "paths": {},
+      "single_bgps": {
+        "IIV": 28,
+        "IVI": 3,
+        "IVV": 11,
+        "VII": 168,
+        "VIV": 65,
+        "VVI": 5
+      }
+    },
+    "distinct_keys": 743,
+    "distinct_objects": 663,
+    "groups": {
+      "distinct_pos": {
+        "assigned": 480,
+        "categories": {
+          "c2rpqs": 22,
+          "multiple_bgps": 303,
+          "opts": 155
+        },
+        "cohort": "045a7bcc46d029e84a10ba7888ea111105214274dcaeb6edc84a0d61429546aa",
+        "http": {
+          "memory_limit": 285,
+          "ok": 125,
+          "oversized_bytes": 54,
+          "oversized_rows": 12,
+          "unsupported_bnode": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 118
+        },
+        "ids": {
+          "memory_limit": 285,
+          "ok": 125,
+          "oversized_rows": 66,
+          "unsupported_bnode": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 125
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 118
+        },
+        "jena": {
+          "client_timeout": 6,
+          "ok": 118,
+          "oversized_bytes": 156,
+          "oversized_rows": 184,
+          "timeout": 12,
+          "unsupported_bnode": 4
+        },
+        "known_counts": 195,
+        "rows": 561124511
+      },
+      "object_only": {
+        "assigned": 23,
+        "categories": {
+          "c2rpqs": 5,
+          "multiple_bgps": 12,
+          "opts": 1,
+          "single_bgps": 5
+        },
+        "cohort": "ff1c89541dfd1855f83294e7290174ccd12bf70fa90588af3f9b8f7aaebd3ae7",
+        "http": {
+          "memory_limit": 8,
+          "ok": 11,
+          "oversized_bytes": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 10
+        },
+        "ids": {
+          "memory_limit": 8,
+          "ok": 11,
+          "oversized_rows": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 11
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 10
+        },
+        "jena": {
+          "client_timeout": 2,
+          "ok": 10,
+          "oversized_bytes": 6,
+          "oversized_rows": 5
+        },
+        "known_counts": 15,
+        "rows": 51662965
+      },
+      "osp": {
+        "assigned": 3,
+        "categories": {
+          "single_bgps": 3
+        },
+        "cohort": "448ce998547be7d19c5794848bf0b2fe4aea2e8dc6bbdb81fb24953d165d5fc1",
+        "http": {
+          "ok": 3
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids": {
+          "ok": 3
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "jena": {
+          "ok": 3
+        },
+        "known_counts": 3,
+        "rows": 3
+      },
+      "pos": {
+        "assigned": 1395,
+        "categories": {
+          "c2rpqs": 178,
+          "multiple_bgps": 596,
+          "opts": 453,
+          "single_bgps": 168
+        },
+        "cohort": "766d902fd476e727975cb0c457d1dc3036109e9d9cda5c2cb3fed51a7da06538",
+        "http": {
+          "memory_limit": 579,
+          "ok": 484,
+          "oversized_bytes": 266,
+          "oversized_rows": 41,
+          "unsupported_bnode": 25
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 422
+        },
+        "ids": {
+          "memory_limit": 579,
+          "ok": 484,
+          "oversized_rows": 306,
+          "timeout": 1,
+          "unsupported_bnode": 25
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 484
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 422
+        },
+        "jena": {
+          "client_timeout": 34,
+          "ok": 422,
+          "oversized_bytes": 345,
+          "oversized_rows": 494,
+          "timeout": 77,
+          "unsupported_bnode": 23
+        },
+        "known_counts": 815,
+        "rows": 1865509981
+      },
+      "pos_object_only": {
+        "assigned": 6,
+        "categories": {
+          "multiple_bgps": 5,
+          "opts": 1
+        },
+        "cohort": "b943996cd8185ad83e0e0176f371aea82d188e670644a69afb44d300f668f9bf",
+        "http": {
+          "memory_limit": 3,
+          "ok": 3
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids": {
+          "memory_limit": 3,
+          "ok": 3
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "jena": {
+          "ok": 3,
+          "oversized_bytes": 2,
+          "oversized_rows": 1
+        },
+        "known_counts": 3,
+        "rows": 180
+      },
+      "pos_object_same_subject": {
+        "assigned": 5,
+        "categories": {
+          "multiple_bgps": 5
+        },
+        "cohort": "5f44e9312b9f844284380ebf26e23efaebe0b35cf2d1f39bfb8a61dd2befb65d",
+        "http": {
+          "memory_limit": 2,
+          "ok": 3
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids": {
+          "memory_limit": 2,
+          "ok": 3
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "jena": {
+          "ok": 3,
+          "oversized_bytes": 2
+        },
+        "known_counts": 3,
+        "rows": 180
+      },
+      "pos_osp": {
+        "assigned": 0,
+        "categories": {},
+        "cohort": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "http": {},
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids": {},
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "jena": {},
+        "known_counts": 0,
+        "rows": 0
+      },
+      "pos_osp_extension": {
+        "assigned": 0,
+        "categories": {},
+        "cohort": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "http": {},
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids": {},
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "jena": {},
+        "known_counts": 0,
+        "rows": 0
+      },
+      "repeated_pos": {
+        "assigned": 501,
+        "categories": {
+          "c2rpqs": 26,
+          "multiple_bgps": 315,
+          "opts": 160
+        },
+        "cohort": "5bf8a055ccded1a594753272bc05e9dae7372eb0e532ea29a7b8b93736537423",
+        "http": {
+          "memory_limit": 294,
+          "ok": 130,
+          "oversized_bytes": 60,
+          "oversized_rows": 13,
+          "unsupported_bnode": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 121
+        },
+        "ids": {
+          "memory_limit": 294,
+          "ok": 130,
+          "oversized_rows": 73,
+          "unsupported_bnode": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 130
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 121
+        },
+        "jena": {
+          "client_timeout": 6,
+          "ok": 121,
+          "oversized_bytes": 159,
+          "oversized_rows": 196,
+          "timeout": 15,
+          "unsupported_bnode": 4
+        },
+        "known_counts": 207,
+        "rows": 644832335
+      },
+      "shared_object_distinct_predicates": {
+        "assigned": 8,
+        "categories": {
+          "multiple_bgps": 7,
+          "opts": 1
+        },
+        "cohort": "343454844a0e5128768497e1e6488ef563b2599e6a0d360bd9dbf5ff6d3f9814",
+        "http": {
+          "memory_limit": 7,
+          "ok": 1
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 1
+        },
+        "ids": {
+          "memory_limit": 7,
+          "ok": 1
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 1
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 1
+        },
+        "jena": {
+          "ok": 1,
+          "oversized_bytes": 5,
+          "oversized_rows": 2
+        },
+        "known_counts": 1,
+        "rows": 0
+      },
+      "shared_subject_distinct_objects": {
+        "assigned": 300,
+        "categories": {
+          "c2rpqs": 15,
+          "multiple_bgps": 180,
+          "opts": 105
+        },
+        "cohort": "d403139ad8f0dbd16924901dffbcb4940769a3b53de9ed900f35f8b0c5c6503f",
+        "http": {
+          "memory_limit": 142,
+          "ok": 110,
+          "oversized_bytes": 33,
+          "oversized_rows": 11,
+          "unsupported_bnode": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 105
+        },
+        "ids": {
+          "memory_limit": 142,
+          "ok": 110,
+          "oversized_rows": 44,
+          "unsupported_bnode": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 110
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 105
+        },
+        "jena": {
+          "client_timeout": 5,
+          "ok": 105,
+          "oversized_bytes": 109,
+          "oversized_rows": 70,
+          "timeout": 7,
+          "unsupported_bnode": 4
+        },
+        "known_counts": 158,
+        "rows": 248266715
+      }
+    }
+  },
+  "files": {
+    "c2rpqs": "a3fa446a74c3c05a901708f41616d6d7861ddab7f082ce6107caeba372a7c233",
+    "multiple_bgps": "eda026a5b75018ce0c425d555bf357ddc3af361311ca7d84d9c8fb5ca583d348",
+    "opts": "e6f8d1a24df1af3893f3f7ce4a372c494f5d101133ce5398b59fbd79988f5c7a",
+    "paths": "d2a1aa87a2b256d22b71765648b7136eaa7942a8aa737e0b933e5106d2a81cec",
+    "single_bgps": "9cc37e9fab345adde151f04c3596c26cd716c049f1141cfb232f6cdfee53aa24"
+  },
+  "mandatory": {
+    "atoms": {
+      "c2rpqs": {
+        "IIV": 121,
+        "VII": 213,
+        "VIV": 511,
+        "VVI": 5
+      },
+      "multiple_bgps": {
+        "IIV": 30,
+        "VII": 1006,
+        "VIV": 913,
+        "VVI": 13
+      },
+      "opts": {
+        "IIV": 5,
+        "IVV": 1,
+        "VII": 634,
+        "VIV": 269,
+        "VVI": 1
+      },
+      "paths": {},
+      "single_bgps": {
+        "IIV": 28,
+        "IVI": 3,
+        "IVV": 11,
+        "VII": 168,
+        "VIV": 65,
+        "VVI": 5
+      }
+    },
+    "distinct_keys": 731,
+    "distinct_objects": 653,
+    "groups": {
+      "distinct_pos": {
+        "assigned": 471,
+        "categories": {
+          "c2rpqs": 22,
+          "multiple_bgps": 303,
+          "opts": 146
+        },
+        "cohort": "d7b513b7b21b9147a83c5a7cba59f82aaea15f608433d6c8300e0b0065a901ed",
+        "http": {
+          "memory_limit": 284,
+          "ok": 124,
+          "oversized_bytes": 47,
+          "oversized_rows": 12,
+          "unsupported_bnode": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 117
+        },
+        "ids": {
+          "memory_limit": 284,
+          "ok": 124,
+          "oversized_rows": 59,
+          "unsupported_bnode": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 124
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 117
+        },
+        "jena": {
+          "client_timeout": 6,
+          "ok": 117,
+          "oversized_bytes": 152,
+          "oversized_rows": 180,
+          "timeout": 12,
+          "unsupported_bnode": 4
+        },
+        "known_counts": 187,
+        "rows": 515452949
+      },
+      "object_only": {
+        "assigned": 23,
+        "categories": {
+          "c2rpqs": 5,
+          "multiple_bgps": 12,
+          "opts": 1,
+          "single_bgps": 5
+        },
+        "cohort": "ff1c89541dfd1855f83294e7290174ccd12bf70fa90588af3f9b8f7aaebd3ae7",
+        "http": {
+          "memory_limit": 8,
+          "ok": 11,
+          "oversized_bytes": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 10
+        },
+        "ids": {
+          "memory_limit": 8,
+          "ok": 11,
+          "oversized_rows": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 11
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 10
+        },
+        "jena": {
+          "client_timeout": 2,
+          "ok": 10,
+          "oversized_bytes": 6,
+          "oversized_rows": 5
+        },
+        "known_counts": 15,
+        "rows": 51662965
+      },
+      "osp": {
+        "assigned": 3,
+        "categories": {
+          "single_bgps": 3
+        },
+        "cohort": "448ce998547be7d19c5794848bf0b2fe4aea2e8dc6bbdb81fb24953d165d5fc1",
+        "http": {
+          "ok": 3
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids": {
+          "ok": 3
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "jena": {
+          "ok": 3
+        },
+        "known_counts": 3,
+        "rows": 3
+      },
+      "pos": {
+        "assigned": 1394,
+        "categories": {
+          "c2rpqs": 178,
+          "multiple_bgps": 596,
+          "opts": 452,
+          "single_bgps": 168
+        },
+        "cohort": "da85f342ef4694d8c48968a01b1311ebdaa014ddbc460dcdf55c746abbe7a347",
+        "http": {
+          "memory_limit": 578,
+          "ok": 484,
+          "oversized_bytes": 266,
+          "oversized_rows": 41,
+          "unsupported_bnode": 25
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 422
+        },
+        "ids": {
+          "memory_limit": 578,
+          "ok": 484,
+          "oversized_rows": 306,
+          "timeout": 1,
+          "unsupported_bnode": 25
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 484
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 422
+        },
+        "jena": {
+          "client_timeout": 34,
+          "ok": 422,
+          "oversized_bytes": 345,
+          "oversized_rows": 493,
+          "timeout": 77,
+          "unsupported_bnode": 23
+        },
+        "known_counts": 815,
+        "rows": 1865509981
+      },
+      "pos_object_only": {
+        "assigned": 6,
+        "categories": {
+          "multiple_bgps": 5,
+          "opts": 1
+        },
+        "cohort": "b943996cd8185ad83e0e0176f371aea82d188e670644a69afb44d300f668f9bf",
+        "http": {
+          "memory_limit": 3,
+          "ok": 3
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids": {
+          "memory_limit": 3,
+          "ok": 3
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "jena": {
+          "ok": 3,
+          "oversized_bytes": 2,
+          "oversized_rows": 1
+        },
+        "known_counts": 3,
+        "rows": 180
+      },
+      "pos_object_same_subject": {
+        "assigned": 5,
+        "categories": {
+          "multiple_bgps": 5
+        },
+        "cohort": "5f44e9312b9f844284380ebf26e23efaebe0b35cf2d1f39bfb8a61dd2befb65d",
+        "http": {
+          "memory_limit": 2,
+          "ok": 3
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids": {
+          "memory_limit": 2,
+          "ok": 3
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 3
+        },
+        "jena": {
+          "ok": 3,
+          "oversized_bytes": 2
+        },
+        "known_counts": 3,
+        "rows": 180
+      },
+      "pos_osp": {
+        "assigned": 0,
+        "categories": {},
+        "cohort": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "http": {},
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids": {},
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "jena": {},
+        "known_counts": 0,
+        "rows": 0
+      },
+      "pos_osp_extension": {
+        "assigned": 0,
+        "categories": {},
+        "cohort": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "http": {},
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids": {},
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 0
+        },
+        "jena": {},
+        "known_counts": 0,
+        "rows": 0
+      },
+      "repeated_pos": {
+        "assigned": 489,
+        "categories": {
+          "c2rpqs": 26,
+          "multiple_bgps": 315,
+          "opts": 148
+        },
+        "cohort": "39b56ab4e41e12bff582c6bc155c39a50a6eb24dfef0b37cf699b9852652353f",
+        "http": {
+          "memory_limit": 292,
+          "ok": 128,
+          "oversized_bytes": 52,
+          "oversized_rows": 13,
+          "unsupported_bnode": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 119
+        },
+        "ids": {
+          "memory_limit": 292,
+          "ok": 128,
+          "oversized_rows": 65,
+          "unsupported_bnode": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 128
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 119
+        },
+        "jena": {
+          "client_timeout": 6,
+          "ok": 119,
+          "oversized_bytes": 155,
+          "oversized_rows": 190,
+          "timeout": 15,
+          "unsupported_bnode": 4
+        },
+        "known_counts": 197,
+        "rows": 589979094
+      },
+      "shared_object_distinct_predicates": {
+        "assigned": 8,
+        "categories": {
+          "multiple_bgps": 7,
+          "opts": 1
+        },
+        "cohort": "343454844a0e5128768497e1e6488ef563b2599e6a0d360bd9dbf5ff6d3f9814",
+        "http": {
+          "memory_limit": 7,
+          "ok": 1
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 1
+        },
+        "ids": {
+          "memory_limit": 7,
+          "ok": 1
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 1
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 1
+        },
+        "jena": {
+          "ok": 1,
+          "oversized_bytes": 5,
+          "oversized_rows": 2
+        },
+        "known_counts": 1,
+        "rows": 0
+      },
+      "shared_subject_distinct_objects": {
+        "assigned": 295,
+        "categories": {
+          "c2rpqs": 15,
+          "multiple_bgps": 180,
+          "opts": 100
+        },
+        "cohort": "dbf87eda35033e45ad7b6618f7cff2ba3bc6ba3a8e68ace97bfbe4c5f2eb54ed",
+        "http": {
+          "memory_limit": 141,
+          "ok": 110,
+          "oversized_bytes": 29,
+          "oversized_rows": 11,
+          "unsupported_bnode": 4
+        },
+        "http_jena": {
+          "mismatches": 0,
+          "typed_pairs": 105
+        },
+        "ids": {
+          "memory_limit": 141,
+          "ok": 110,
+          "oversized_rows": 40,
+          "unsupported_bnode": 4
+        },
+        "ids_http": {
+          "mismatches": 0,
+          "typed_pairs": 110
+        },
+        "ids_jena": {
+          "mismatches": 0,
+          "typed_pairs": 105
+        },
+        "jena": {
+          "client_timeout": 5,
+          "ok": 105,
+          "oversized_bytes": 108,
+          "oversized_rows": 66,
+          "timeout": 7,
+          "unsupported_bnode": 4
+        },
+        "known_counts": 154,
+        "rows": 220196827
+      }
+    }
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "opaque": {
+    "c2rpqs": 648,
+    "multiple_bgps": 0,
+    "opts": 0,
+    "paths": 660,
+    "single_bgps": 0
+  },
+  "receipts": {
+    "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "sweep7-http.json": "9e058f60dd314a0711e5440d3b65c548cc6a64b4c94dff52963cd889cc90c881",
+    "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+    "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+  },
+  "revision": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab"
+}

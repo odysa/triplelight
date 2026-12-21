@@ -1,0 +1,1510 @@
+{
+  "compact": {
+    "all": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 310144,
+          "floor": 313976225,
+          "lookup": 86,
+          "lookups": 6640,
+          "native_bytes": 293555969,
+          "plans": "aaf95b30e62e0c23568deb446c2ca082c9476d19b28c61247481c85216252ecb",
+          "shape": "mirror",
+          "wildcard": 282669
+        },
+        {
+          "call": 64,
+          "calls": 310064,
+          "floor": 313395761,
+          "lookup": 0,
+          "lookups": 7294,
+          "native_bytes": 293551665,
+          "plans": "359c9c99e4008e89604d57ff2bce27266206036a0995cb01fb971823ecd5a3ab",
+          "shape": "mirror",
+          "wildcard": 282095
+        },
+        {
+          "call": 64,
+          "calls": 310072,
+          "floor": 313547232,
+          "lookup": 22,
+          "lookups": 6867,
+          "native_bytes": 293551550,
+          "plans": "f8a7908a8ca2530c41a04ff2c916120437578d8dcfaa819517c3a265a2b52040",
+          "shape": "mirror",
+          "wildcard": 282514
+        },
+        {
+          "call": 0,
+          "calls": 316636,
+          "floor": 293562868,
+          "lookup": 22,
+          "lookups": 10239,
+          "native_bytes": 293337610,
+          "plans": "206ba5a3429b7088f00cf98eee8ccdc95f0410d9c37242e321e77b0d65651d47",
+          "shape": "mirror",
+          "wildcard": 280060
+        },
+        {
+          "call": 256,
+          "calls": 301573,
+          "floor": 373660575,
+          "lookup": 278,
+          "lookups": 5457,
+          "native_bytes": 294940841,
+          "plans": "4d893356c6ab5a8a9ea2d4c5cedeafb82b209e3623cc07eee18bffd6ad24cd7b",
+          "shape": "mirror",
+          "wildcard": 292423
+        },
+        {
+          "call": 64,
+          "calls": 357289,
+          "floor": 308328948,
+          "lookup": 86,
+          "lookups": 29,
+          "native_bytes": 285459958,
+          "plans": "9dbae36e3d8e0d98303539d04b489e91d1b5b957d3510e8f85300d73c1a208cd",
+          "shape": "next",
+          "wildcard": 101105
+        },
+        {
+          "call": 64,
+          "calls": 357214,
+          "floor": 308322463,
+          "lookup": 0,
+          "lookups": 270,
+          "native_bytes": 285460767,
+          "plans": "6a46d6c3a00245e420626c090b3604cf8dd364085d9585d75369348991284469",
+          "shape": "next",
+          "wildcard": 100939
+        },
+        {
+          "call": 64,
+          "calls": 357224,
+          "floor": 308325596,
+          "lookup": 22,
+          "lookups": 125,
+          "native_bytes": 285460510,
+          "plans": "20057461902e9de11f9c6ad0d76665cbba36c5be833a8a1c0c615cba96025bd7",
+          "shape": "next",
+          "wildcard": 101074
+        },
+        {
+          "call": 0,
+          "calls": 361122,
+          "floor": 285426268,
+          "lookup": 22,
+          "lookups": 77,
+          "native_bytes": 285424574,
+          "plans": "f167414f1e6a3e5691fe86d537e9de3e70ec84955d2cd060130e0eb149c4494f",
+          "shape": "next",
+          "wildcard": 99983
+        },
+        {
+          "call": 256,
+          "calls": 356304,
+          "floor": 376808494,
+          "lookup": 278,
+          "lookups": 2,
+          "native_bytes": 285594114,
+          "plans": "9d9c3ac2c38023690f07fff4775024f568972f9dd0c16af05ae01c552254f67b",
+          "shape": "next",
+          "wildcard": 102116
+        },
+        {
+          "call": 64,
+          "calls": 2342,
+          "floor": 1925622,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "1601d17309c3b9561df88385e1887a526f6a6f84d397c5969b5a876598fa4f4f",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2342,
+          "floor": 1925622,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "1601d17309c3b9561df88385e1887a526f6a6f84d397c5969b5a876598fa4f4f",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 8,
+          "floor": 1776246,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "cd017abc3a1c6111976085280292832cf533dcc1dd2c3c881e95b6465e9895b6",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 8,
+          "floor": 1776246,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "cd017abc3a1c6111976085280292832cf533dcc1dd2c3c881e95b6465e9895b6",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 140052,
+          "floor": 116219548,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 107256220,
+          "plans": "c38ee61518d6fa67a5e2aa50170f2d490a246360e1d4806fc95c6832bc13d25e",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 140052,
+          "floor": 116219548,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 107256220,
+          "plans": "c38ee61518d6fa67a5e2aa50170f2d490a246360e1d4806fc95c6832bc13d25e",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 442956,
+          "floor": 370122875,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 341773691,
+          "plans": "13d9df38f07adc276f4a0753e41d00e3903ade1aa6ab89fd0e9fdaa69a67452b",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 442956,
+          "floor": 370122875,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 341773691,
+          "plans": "13d9df38f07adc276f4a0753e41d00e3903ade1aa6ab89fd0e9fdaa69a67452b",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 92,
+          "floor": 99662,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 93774,
+          "plans": "2ea0fe5ab5b1d2e1d08de56747c53e7bdc25414af8d986b21e5124c6c0542072",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 92,
+          "floor": 99662,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 93774,
+          "plans": "2ea0fe5ab5b1d2e1d08de56747c53e7bdc25414af8d986b21e5124c6c0542072",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2208,
+          "floor": 2391888,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 2250576,
+          "plans": "4b4e461784db8d89b7aff5611343b00aecba6dda2ed5fa154220007ef6bafaf1",
+          "shape": "cross",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2208,
+          "floor": 2391888,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 2250576,
+          "plans": "4b4e461784db8d89b7aff5611343b00aecba6dda2ed5fa154220007ef6bafaf1",
+          "shape": "cross",
+          "wildcard": 0
+        }
+      ],
+      "placement": "4c1d8081bac25285e56958ceee19acbfd61e2b936fe8135ff468203265e78122",
+      "savings": -1610
+    },
+    "cold": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 310147,
+          "floor": 313976225,
+          "lookup": 86,
+          "lookups": 6637,
+          "native_bytes": 293556035,
+          "plans": "7535fa67ec876ec0605b2da86aff14299ac84a6ac37e51d7b6351cffd3939ac9",
+          "shape": "mirror",
+          "wildcard": 282669
+        },
+        {
+          "call": 64,
+          "calls": 357315,
+          "floor": 308328948,
+          "lookup": 86,
+          "lookups": 3,
+          "native_bytes": 285460530,
+          "plans": "a3a25082dbbadaf805f7cd09ccb927ccb5a7396d7e456f900bbc39a0c1e6a331",
+          "shape": "next",
+          "wildcard": 101105
+        }
+      ],
+      "placement": "039da1efd13dc87de5d48a641a0d4d91638241fbdb98c95bf0ffaedfa800b7ff",
+      "savings": 27792
+    },
+    "controls": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 2342,
+          "floor": 1925622,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "1601d17309c3b9561df88385e1887a526f6a6f84d397c5969b5a876598fa4f4f",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2342,
+          "floor": 1925622,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "1601d17309c3b9561df88385e1887a526f6a6f84d397c5969b5a876598fa4f4f",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 8,
+          "floor": 1776246,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "cd017abc3a1c6111976085280292832cf533dcc1dd2c3c881e95b6465e9895b6",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 8,
+          "floor": 1776246,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1775734,
+          "plans": "cd017abc3a1c6111976085280292832cf533dcc1dd2c3c881e95b6465e9895b6",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 140052,
+          "floor": 116219548,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 107256220,
+          "plans": "c38ee61518d6fa67a5e2aa50170f2d490a246360e1d4806fc95c6832bc13d25e",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 140052,
+          "floor": 116219548,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 107256220,
+          "plans": "c38ee61518d6fa67a5e2aa50170f2d490a246360e1d4806fc95c6832bc13d25e",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 442956,
+          "floor": 370122875,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 341773691,
+          "plans": "13d9df38f07adc276f4a0753e41d00e3903ade1aa6ab89fd0e9fdaa69a67452b",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 442956,
+          "floor": 370122875,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 341773691,
+          "plans": "13d9df38f07adc276f4a0753e41d00e3903ade1aa6ab89fd0e9fdaa69a67452b",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 92,
+          "floor": 99662,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 93774,
+          "plans": "2ea0fe5ab5b1d2e1d08de56747c53e7bdc25414af8d986b21e5124c6c0542072",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 92,
+          "floor": 99662,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 93774,
+          "plans": "2ea0fe5ab5b1d2e1d08de56747c53e7bdc25414af8d986b21e5124c6c0542072",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2208,
+          "floor": 2391888,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 2250576,
+          "plans": "4b4e461784db8d89b7aff5611343b00aecba6dda2ed5fa154220007ef6bafaf1",
+          "shape": "cross",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2208,
+          "floor": 2391888,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 2250576,
+          "plans": "4b4e461784db8d89b7aff5611343b00aecba6dda2ed5fa154220007ef6bafaf1",
+          "shape": "cross",
+          "wildcard": 0
+        }
+      ],
+      "placement": "b0c15b3764a068ead54a4406b50b007f25347df6c4245e464cfbbeb887cd003e",
+      "savings": 0
+    },
+    "paired": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 310144,
+          "floor": 313976225,
+          "lookup": 86,
+          "lookups": 6640,
+          "native_bytes": 293555969,
+          "plans": "aaf95b30e62e0c23568deb446c2ca082c9476d19b28c61247481c85216252ecb",
+          "shape": "mirror",
+          "wildcard": 282669
+        },
+        {
+          "call": 64,
+          "calls": 310064,
+          "floor": 313395761,
+          "lookup": 0,
+          "lookups": 17526,
+          "native_bytes": 293551665,
+          "plans": "6f40c8edf1085ce6c1ec4863633bc015b611447f536dc976655bf6f17c02b46d",
+          "shape": "mirror",
+          "wildcard": 271863
+        },
+        {
+          "call": 64,
+          "calls": 310072,
+          "floor": 313547232,
+          "lookup": 22,
+          "lookups": 6867,
+          "native_bytes": 293551550,
+          "plans": "f8a7908a8ca2530c41a04ff2c916120437578d8dcfaa819517c3a265a2b52040",
+          "shape": "mirror",
+          "wildcard": 282514
+        },
+        {
+          "call": 0,
+          "calls": 316636,
+          "floor": 293562868,
+          "lookup": 22,
+          "lookups": 10239,
+          "native_bytes": 293337610,
+          "plans": "206ba5a3429b7088f00cf98eee8ccdc95f0410d9c37242e321e77b0d65651d47",
+          "shape": "mirror",
+          "wildcard": 280060
+        },
+        {
+          "call": 256,
+          "calls": 301573,
+          "floor": 373660575,
+          "lookup": 278,
+          "lookups": 5457,
+          "native_bytes": 294940841,
+          "plans": "4d893356c6ab5a8a9ea2d4c5cedeafb82b209e3623cc07eee18bffd6ad24cd7b",
+          "shape": "mirror",
+          "wildcard": 292423
+        },
+        {
+          "call": 64,
+          "calls": 357289,
+          "floor": 308328948,
+          "lookup": 86,
+          "lookups": 29,
+          "native_bytes": 285459958,
+          "plans": "9dbae36e3d8e0d98303539d04b489e91d1b5b957d3510e8f85300d73c1a208cd",
+          "shape": "next",
+          "wildcard": 101105
+        },
+        {
+          "call": 64,
+          "calls": 357214,
+          "floor": 308322463,
+          "lookup": 0,
+          "lookups": 10449,
+          "native_bytes": 285460767,
+          "plans": "e19402c077940ce106b5ca44f578d7f27535fb0991f2651b50bea11181af9ffa",
+          "shape": "next",
+          "wildcard": 90760
+        },
+        {
+          "call": 64,
+          "calls": 357224,
+          "floor": 308325596,
+          "lookup": 22,
+          "lookups": 125,
+          "native_bytes": 285460510,
+          "plans": "20057461902e9de11f9c6ad0d76665cbba36c5be833a8a1c0c615cba96025bd7",
+          "shape": "next",
+          "wildcard": 101074
+        },
+        {
+          "call": 0,
+          "calls": 361122,
+          "floor": 285426268,
+          "lookup": 22,
+          "lookups": 77,
+          "native_bytes": 285424574,
+          "plans": "f167414f1e6a3e5691fe86d537e9de3e70ec84955d2cd060130e0eb149c4494f",
+          "shape": "next",
+          "wildcard": 99983
+        },
+        {
+          "call": 256,
+          "calls": 356304,
+          "floor": 376808494,
+          "lookup": 278,
+          "lookups": 2,
+          "native_bytes": 285594114,
+          "plans": "9d9c3ac2c38023690f07fff4775024f568972f9dd0c16af05ae01c552254f67b",
+          "shape": "next",
+          "wildcard": 102116
+        }
+      ],
+      "placement": "5a958323a4ee278270e56948ef1d253fcad3f81c4eb23ff26a548c2417a16879",
+      "savings": 26650
+    }
+  },
+  "expanded": {
+    "all": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 1011927,
+          "floor": 698748771,
+          "lookup": 86,
+          "lookups": 6889,
+          "native_bytes": 633392989,
+          "plans": "ad8cf9e0562ce4a90a9b353c741276c5625086d0ef2ca448904e62e4a6a0cb5e",
+          "shape": "mirror",
+          "wildcard": 985108
+        },
+        {
+          "call": 64,
+          "calls": 1011828,
+          "floor": 698096905,
+          "lookup": 0,
+          "lookups": 8572,
+          "native_bytes": 633339913,
+          "plans": "a396202ec61619ed2d723174aad998efa3bba6fbb4069247f6663796decb9b78",
+          "shape": "mirror",
+          "wildcard": 983800
+        },
+        {
+          "call": 64,
+          "calls": 1011828,
+          "floor": 698277047,
+          "lookup": 22,
+          "lookups": 8109,
+          "native_bytes": 633341657,
+          "plans": "105bc7081e240bdedd5d70904a96e51574825db92d2aeaf41cd3574f5d484a3d",
+          "shape": "mirror",
+          "wildcard": 984263
+        },
+        {
+          "call": 0,
+          "calls": 1014851,
+          "floor": 633419694,
+          "lookup": 22,
+          "lookups": 7680,
+          "native_bytes": 633250734,
+          "plans": "5b7d349b1aa44a367dc04f110a2383060e92ce0f0a71e6f6fbc2595ed443b024",
+          "shape": "mirror",
+          "wildcard": 981952
+        },
+        {
+          "call": 256,
+          "calls": 1004342,
+          "floor": 893320527,
+          "lookup": 278,
+          "lookups": 5888,
+          "native_bytes": 634572111,
+          "plans": "800b1498d82d5ff3e55a9f56011c49ebb63022182f6f4c7a399e2e5e7718c74e",
+          "shape": "mirror",
+          "wildcard": 993580
+        },
+        {
+          "call": 64,
+          "calls": 1395969,
+          "floor": 927536470,
+          "lookup": 86,
+          "lookups": 72,
+          "native_bytes": 838188262,
+          "plans": "e9e74c19fa88e0fe7104624ec8f88bc35b8154dd975faae8cd056aa6945ae093",
+          "shape": "next",
+          "wildcard": 764499
+        },
+        {
+          "call": 64,
+          "calls": 1395928,
+          "floor": 927511683,
+          "lookup": 0,
+          "lookups": 1593,
+          "native_bytes": 838172291,
+          "plans": "33cd2339be2de9209d278902eb92624db0955dba8892fea13c10176b7416bf9d",
+          "shape": "next",
+          "wildcard": 763045
+        },
+        {
+          "call": 64,
+          "calls": 1395931,
+          "floor": 927528760,
+          "lookup": 22,
+          "lookups": 220,
+          "native_bytes": 838184336,
+          "plans": "47ef089e988ba28b18389250577d79c74c147e2a1c89a59e15858ce971ec2adc",
+          "shape": "next",
+          "wildcard": 764415
+        },
+        {
+          "call": 0,
+          "calls": 1417951,
+          "floor": 838082367,
+          "lookup": 22,
+          "lookups": 119,
+          "native_bytes": 838079749,
+          "plans": "3695eeac256afaeb0fc71eab0dbdedb128252eb2e57210741632c7ccc240dbd8",
+          "shape": "next",
+          "wildcard": 758640
+        },
+        {
+          "call": 256,
+          "calls": 1394348,
+          "floor": 1195379527,
+          "lookup": 278,
+          "lookups": 0,
+          "native_bytes": 838426439,
+          "plans": "9ccc550c75ad647341b289374e4b2a5f94b48560ccabcdf88162f8fb47ef0f18",
+          "shape": "next",
+          "wildcard": 765949
+        },
+        {
+          "call": 64,
+          "calls": 7828,
+          "floor": 5054809,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "ca78524a5b15c92432e19a510757697a912d483efc2b149adb0de05b1e0922ed",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 7828,
+          "floor": 5054809,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "ca78524a5b15c92432e19a510757697a912d483efc2b149adb0de05b1e0922ed",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 18,
+          "floor": 4554969,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "03de4f6c9959d3cfd6818384692259527c890b51661055fca4f8188fd6693adb",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 18,
+          "floor": 4554969,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "03de4f6c9959d3cfd6818384692259527c890b51661055fca4f8188fd6693adb",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 841371,
+          "floor": 503181225,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 449333481,
+          "plans": "cf3802ed3a411377079df406f581cbe26dc06c72c2710b1109042c4a59bec538",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 841371,
+          "floor": 503181225,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 449333481,
+          "plans": "cf3802ed3a411377079df406f581cbe26dc06c72c2710b1109042c4a59bec538",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1846464,
+          "floor": 1171084123,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1052910427,
+          "plans": "ffc2de8d894e9faa820392c8b0aa6c0f9eaff560545e447af48a21d758604a21",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1846464,
+          "floor": 1171084123,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1052910427,
+          "plans": "ffc2de8d894e9faa820392c8b0aa6c0f9eaff560545e447af48a21d758604a21",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 90,
+          "floor": 84314,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 78554,
+          "plans": "866a3ca328d8602611f45285e062dc9a46d2a1fa7b3886f8260fa129b0262d42",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 90,
+          "floor": 84314,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 78554,
+          "plans": "866a3ca328d8602611f45285e062dc9a46d2a1fa7b3886f8260fa129b0262d42",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2160,
+          "floor": 2023536,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1885296,
+          "plans": "6255cb3220103bce5175aafad42b331f368bcf56f068922d9512c9fc819789d4",
+          "shape": "cross",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2160,
+          "floor": 2023536,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1885296,
+          "plans": "6255cb3220103bce5175aafad42b331f368bcf56f068922d9512c9fc819789d4",
+          "shape": "cross",
+          "wildcard": 0
+        }
+      ],
+      "placement": "be5c2d83b0e93a419d2ab76b171ad32e33c6c8fc992c66d4d39bbab4eec62f9f",
+      "savings": -3766
+    },
+    "cold": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 1011930,
+          "floor": 698748771,
+          "lookup": 86,
+          "lookups": 6886,
+          "native_bytes": 633393055,
+          "plans": "cf521498e6174fb04cc3ae9555b9a7ee78b1e8ab92b43e0cfb42ce9b8cf52117",
+          "shape": "mirror",
+          "wildcard": 985108
+        },
+        {
+          "call": 64,
+          "calls": 1395970,
+          "floor": 927536470,
+          "lookup": 86,
+          "lookups": 71,
+          "native_bytes": 838188284,
+          "plans": "8392d1a6f92f36b9d944c1c1b300aac1a9f7c84cf4dfddd21973b29115f95d13",
+          "shape": "next",
+          "wildcard": 764584
+        }
+      ],
+      "placement": "9163f3d41a42d5af51ab41ee92ed90cc2c8cd613a33c667b8d73be54a07fbe13",
+      "savings": 546246
+    },
+    "controls": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 7828,
+          "floor": 5054809,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "ca78524a5b15c92432e19a510757697a912d483efc2b149adb0de05b1e0922ed",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 7828,
+          "floor": 5054809,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "ca78524a5b15c92432e19a510757697a912d483efc2b149adb0de05b1e0922ed",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 18,
+          "floor": 4554969,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "03de4f6c9959d3cfd6818384692259527c890b51661055fca4f8188fd6693adb",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 18,
+          "floor": 4554969,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 4553817,
+          "plans": "03de4f6c9959d3cfd6818384692259527c890b51661055fca4f8188fd6693adb",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 841371,
+          "floor": 503181225,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 449333481,
+          "plans": "cf3802ed3a411377079df406f581cbe26dc06c72c2710b1109042c4a59bec538",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 841371,
+          "floor": 503181225,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 449333481,
+          "plans": "cf3802ed3a411377079df406f581cbe26dc06c72c2710b1109042c4a59bec538",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1846464,
+          "floor": 1171084123,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1052910427,
+          "plans": "ffc2de8d894e9faa820392c8b0aa6c0f9eaff560545e447af48a21d758604a21",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1846464,
+          "floor": 1171084123,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1052910427,
+          "plans": "ffc2de8d894e9faa820392c8b0aa6c0f9eaff560545e447af48a21d758604a21",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 90,
+          "floor": 84314,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 78554,
+          "plans": "866a3ca328d8602611f45285e062dc9a46d2a1fa7b3886f8260fa129b0262d42",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 90,
+          "floor": 84314,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 78554,
+          "plans": "866a3ca328d8602611f45285e062dc9a46d2a1fa7b3886f8260fa129b0262d42",
+          "shape": "packet",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2160,
+          "floor": 2023536,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 1885296,
+          "plans": "6255cb3220103bce5175aafad42b331f368bcf56f068922d9512c9fc819789d4",
+          "shape": "cross",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 2160,
+          "floor": 2023536,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 1885296,
+          "plans": "6255cb3220103bce5175aafad42b331f368bcf56f068922d9512c9fc819789d4",
+          "shape": "cross",
+          "wildcard": 0
+        }
+      ],
+      "placement": "b0c15b3764a068ead54a4406b50b007f25347df6c4245e464cfbbeb887cd003e",
+      "savings": 0
+    },
+    "paired": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 1011927,
+          "floor": 698748771,
+          "lookup": 86,
+          "lookups": 6889,
+          "native_bytes": 633392989,
+          "plans": "ad8cf9e0562ce4a90a9b353c741276c5625086d0ef2ca448904e62e4a6a0cb5e",
+          "shape": "mirror",
+          "wildcard": 985108
+        },
+        {
+          "call": 64,
+          "calls": 1011828,
+          "floor": 698096905,
+          "lookup": 0,
+          "lookups": 225647,
+          "native_bytes": 633339913,
+          "plans": "01c389258696ca4e3bb9f44450dd8367ec804f05055fd3d63504258ab656bdba",
+          "shape": "mirror",
+          "wildcard": 766725
+        },
+        {
+          "call": 64,
+          "calls": 1011828,
+          "floor": 698277047,
+          "lookup": 22,
+          "lookups": 8109,
+          "native_bytes": 633341657,
+          "plans": "105bc7081e240bdedd5d70904a96e51574825db92d2aeaf41cd3574f5d484a3d",
+          "shape": "mirror",
+          "wildcard": 984263
+        },
+        {
+          "call": 0,
+          "calls": 1014851,
+          "floor": 633419694,
+          "lookup": 22,
+          "lookups": 7680,
+          "native_bytes": 633250734,
+          "plans": "5b7d349b1aa44a367dc04f110a2383060e92ce0f0a71e6f6fbc2595ed443b024",
+          "shape": "mirror",
+          "wildcard": 981952
+        },
+        {
+          "call": 256,
+          "calls": 1004342,
+          "floor": 893320527,
+          "lookup": 278,
+          "lookups": 5888,
+          "native_bytes": 634572111,
+          "plans": "800b1498d82d5ff3e55a9f56011c49ebb63022182f6f4c7a399e2e5e7718c74e",
+          "shape": "mirror",
+          "wildcard": 993580
+        },
+        {
+          "call": 64,
+          "calls": 1395969,
+          "floor": 927536470,
+          "lookup": 86,
+          "lookups": 72,
+          "native_bytes": 838188262,
+          "plans": "e9e74c19fa88e0fe7104624ec8f88bc35b8154dd975faae8cd056aa6945ae093",
+          "shape": "next",
+          "wildcard": 764499
+        },
+        {
+          "call": 64,
+          "calls": 1395928,
+          "floor": 927511683,
+          "lookup": 0,
+          "lookups": 218602,
+          "native_bytes": 838172291,
+          "plans": "48de1af33d8c27d5493e3f1c1464f8b74100a892a7b062e22fb69397ac6eefcf",
+          "shape": "next",
+          "wildcard": 546036
+        },
+        {
+          "call": 64,
+          "calls": 1395931,
+          "floor": 927528760,
+          "lookup": 22,
+          "lookups": 220,
+          "native_bytes": 838184336,
+          "plans": "47ef089e988ba28b18389250577d79c74c147e2a1c89a59e15858ce971ec2adc",
+          "shape": "next",
+          "wildcard": 764415
+        },
+        {
+          "call": 0,
+          "calls": 1417951,
+          "floor": 838082367,
+          "lookup": 22,
+          "lookups": 119,
+          "native_bytes": 838079749,
+          "plans": "3695eeac256afaeb0fc71eab0dbdedb128252eb2e57210741632c7ccc240dbd8",
+          "shape": "next",
+          "wildcard": 758640
+        },
+        {
+          "call": 256,
+          "calls": 1394348,
+          "floor": 1195379527,
+          "lookup": 278,
+          "lookups": 0,
+          "native_bytes": 838426439,
+          "plans": "9ccc550c75ad647341b289374e4b2a5f94b48560ccabcdf88162f8fb47ef0f18",
+          "shape": "next",
+          "wildcard": 765949
+        }
+      ],
+      "placement": "6fc94abdae6889c0806de68be8b5007d20d98f9a5e4abedbd6ba64cada6ea235",
+      "savings": 516666
+    }
+  },
+  "sp2": {
+    "all": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 1010936,
+          "floor": 3629975800,
+          "lookup": 86,
+          "lookups": 37898,
+          "native_bytes": 3562016668,
+          "plans": "45d58a2bf42ada625098a99fe415eafdb4cf8d77ced4be81e85c9ca3e68875ae",
+          "shape": "mirror",
+          "wildcard": 951807
+        },
+        {
+          "call": 64,
+          "calls": 1011151,
+          "floor": 3625647435,
+          "lookup": 0,
+          "lookups": 106188,
+          "native_bytes": 3560933771,
+          "plans": "7607a7899977b85611d1ae38012e9f5db72fdcc3cfe1125646d34cf7f894d208",
+          "shape": "mirror",
+          "wildcard": 888847
+        },
+        {
+          "call": 64,
+          "calls": 1011151,
+          "floor": 3627068535,
+          "lookup": 22,
+          "lookups": 59937,
+          "native_bytes": 3561036257,
+          "plans": "50a8e3a3329fe91f76e4b5a5c7853441efee98f8232ce6bd18d4585ccc994584",
+          "shape": "mirror",
+          "wildcard": 929781
+        },
+        {
+          "call": 0,
+          "calls": 1018570,
+          "floor": 3562184193,
+          "lookup": 22,
+          "lookups": 60649,
+          "native_bytes": 3560849915,
+          "plans": "358fe3d24cadcaa3e6cdaa22ea6b269d56790efbf7f96f4f99c549d55b9a699b",
+          "shape": "mirror",
+          "wildcard": 922880
+        },
+        {
+          "call": 256,
+          "calls": 1007045,
+          "floor": 3828381465,
+          "lookup": 278,
+          "lookups": 12800,
+          "native_bytes": 3567019545,
+          "plans": "2ccff149d52d5cddf9229d949f955e060046bdf6eb44721499a2cdcca542feec",
+          "shape": "mirror",
+          "wildcard": 980786
+        },
+        {
+          "call": 64,
+          "calls": 1992283,
+          "floor": 4085715703,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3958209591,
+          "plans": "1c985ffa0226330c30527e40218a0fcf04c66c77c8f93010652171388907ae93",
+          "shape": "next",
+          "wildcard": 529782
+        },
+        {
+          "call": 64,
+          "calls": 1992453,
+          "floor": 4085713445,
+          "lookup": 0,
+          "lookups": 27564,
+          "native_bytes": 3958196453,
+          "plans": "ba4335e8cefbe8cd73d1eb80bed1c9bc7e3c9cba47af792405549bd2f00a566f",
+          "shape": "next",
+          "wildcard": 507496
+        },
+        {
+          "call": 64,
+          "calls": 1992283,
+          "floor": 4085715699,
+          "lookup": 22,
+          "lookups": 2,
+          "native_bytes": 3958209543,
+          "plans": "e159f9f5bf3a8825fc91d4f94a185eb978a0e867316da0ed8aafdd9e346961bf",
+          "shape": "next",
+          "wildcard": 529780
+        },
+        {
+          "call": 0,
+          "calls": 1993944,
+          "floor": 3958170288,
+          "lookup": 22,
+          "lookups": 170,
+          "native_bytes": 3958166548,
+          "plans": "2e63d61474b5aab6280f06d06d3166a4ce42d8b137de3cf1eccaeb5651fc7dae",
+          "shape": "next",
+          "wildcard": 528801
+        },
+        {
+          "call": 256,
+          "calls": 1992248,
+          "floor": 4468230759,
+          "lookup": 278,
+          "lookups": 0,
+          "native_bytes": 3958215271,
+          "plans": "c8e568a93896f4c8307bcc9669cf2f0c937e1f09b514f28b27fe55e7ab60dcbb",
+          "shape": "next",
+          "wildcard": 529802
+        },
+        {
+          "call": 64,
+          "calls": 7816,
+          "floor": 3798026,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3297802,
+          "plans": "02750c927ae330e047bfcd09856f571e4e4e8deba33941e5afc4d898c253f69d",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 7816,
+          "floor": 3798026,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 3297802,
+          "plans": "02750c927ae330e047bfcd09856f571e4e4e8deba33941e5afc4d898c253f69d",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 14,
+          "floor": 3298698,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3297802,
+          "plans": "a88d95245ae63bea7d2c6c28a54cadf31789fc88840fff1513d9d8d4599ae422",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 15,
+          "floor": 3298683,
+          "lookup": 0,
+          "lookups": 132,
+          "native_bytes": 3297723,
+          "plans": "0ac3990bda7f2d06cf48d9faf3e61eee099da2afb252ff102cff9853466000c2",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 499604,
+          "floor": 343584110,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 311609454,
+          "plans": "b31df55459239111f89cca20262160ea20a960a85f9c514eb7379639a8138b63",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 499605,
+          "floor": 343584095,
+          "lookup": 0,
+          "lookups": 132,
+          "native_bytes": 311609375,
+          "plans": "1ede82c95bbebdc2455b79471580e6de305d625c71c5630775165e3a60416af8",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1501496,
+          "floor": 828118225,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 732022481,
+          "plans": "e6ff1dd8cd018b4ab289dec054dd5df1143d41677458266790e5cb05cbe26657",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1501497,
+          "floor": 828118217,
+          "lookup": 0,
+          "lookups": 2,
+          "native_bytes": 732022409,
+          "plans": "a81dbd75ea500bf8a29e3f8b5e17a82cf1e06ebbf6559311deb3c9c16d237c27",
+          "shape": "prefix",
+          "wildcard": 0
+        }
+      ],
+      "placement": "be97b268d7e3cdd0c2624c63486a539dcce9588b89d8f3c65659d5771a9899ab",
+      "savings": -12346
+    },
+    "cold": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 1010936,
+          "floor": 3629975800,
+          "lookup": 86,
+          "lookups": 37386,
+          "native_bytes": 3562060700,
+          "plans": "a89e2f0df3b70213ffff2a21230ba03511ba5766339929379af49c3ac5b84885",
+          "shape": "mirror",
+          "wildcard": 952319
+        },
+        {
+          "call": 64,
+          "calls": 1992283,
+          "floor": 4085715703,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3958209591,
+          "plans": "2d4b45d7ce0f20f240010e5f8577fc189e528f5aa9c735ce82857db48ba47e47",
+          "shape": "next",
+          "wildcard": 534536
+        }
+      ],
+      "placement": "05c7610699d08a01bf450ab6150e5cf20bf0d2bc0bea40f37e85291da11692ac",
+      "savings": 119016
+    },
+    "controls": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 7816,
+          "floor": 3798026,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3297802,
+          "plans": "02750c927ae330e047bfcd09856f571e4e4e8deba33941e5afc4d898c253f69d",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 7816,
+          "floor": 3798026,
+          "lookup": 0,
+          "lookups": 0,
+          "native_bytes": 3297802,
+          "plans": "02750c927ae330e047bfcd09856f571e4e4e8deba33941e5afc4d898c253f69d",
+          "shape": "singleton",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 14,
+          "floor": 3298698,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3297802,
+          "plans": "a88d95245ae63bea7d2c6c28a54cadf31789fc88840fff1513d9d8d4599ae422",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 15,
+          "floor": 3298683,
+          "lookup": 0,
+          "lookups": 132,
+          "native_bytes": 3297723,
+          "plans": "0ac3990bda7f2d06cf48d9faf3e61eee099da2afb252ff102cff9853466000c2",
+          "shape": "scan",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 499604,
+          "floor": 343584110,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 311609454,
+          "plans": "b31df55459239111f89cca20262160ea20a960a85f9c514eb7379639a8138b63",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 499605,
+          "floor": 343584095,
+          "lookup": 0,
+          "lookups": 132,
+          "native_bytes": 311609375,
+          "plans": "1ede82c95bbebdc2455b79471580e6de305d625c71c5630775165e3a60416af8",
+          "shape": "family",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1501496,
+          "floor": 828118225,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 732022481,
+          "plans": "e6ff1dd8cd018b4ab289dec054dd5df1143d41677458266790e5cb05cbe26657",
+          "shape": "prefix",
+          "wildcard": 0
+        },
+        {
+          "call": 64,
+          "calls": 1501497,
+          "floor": 828118217,
+          "lookup": 0,
+          "lookups": 2,
+          "native_bytes": 732022409,
+          "plans": "a81dbd75ea500bf8a29e3f8b5e17a82cf1e06ebbf6559311deb3c9c16d237c27",
+          "shape": "prefix",
+          "wildcard": 0
+        }
+      ],
+      "placement": "e63c5d0e0916f5c1f71a96b346de621cc33ca2fe5c37a4b1369fe22b178f27d6",
+      "savings": -3588
+    },
+    "paired": {
+      "cells": [
+        {
+          "call": 64,
+          "calls": 1010936,
+          "floor": 3629975800,
+          "lookup": 86,
+          "lookups": 37898,
+          "native_bytes": 3562016668,
+          "plans": "45d58a2bf42ada625098a99fe415eafdb4cf8d77ced4be81e85c9ca3e68875ae",
+          "shape": "mirror",
+          "wildcard": 951807
+        },
+        {
+          "call": 64,
+          "calls": 1011151,
+          "floor": 3625647435,
+          "lookup": 0,
+          "lookups": 131690,
+          "native_bytes": 3560933771,
+          "plans": "ad383c50f21e01af8c9bb77db54e74592a0d633d1647197ab5e6150567fc70a9",
+          "shape": "mirror",
+          "wildcard": 863861
+        },
+        {
+          "call": 64,
+          "calls": 1011151,
+          "floor": 3627068535,
+          "lookup": 22,
+          "lookups": 59937,
+          "native_bytes": 3561036257,
+          "plans": "50a8e3a3329fe91f76e4b5a5c7853441efee98f8232ce6bd18d4585ccc994584",
+          "shape": "mirror",
+          "wildcard": 929781
+        },
+        {
+          "call": 0,
+          "calls": 1018570,
+          "floor": 3562184193,
+          "lookup": 22,
+          "lookups": 60649,
+          "native_bytes": 3560849915,
+          "plans": "358fe3d24cadcaa3e6cdaa22ea6b269d56790efbf7f96f4f99c549d55b9a699b",
+          "shape": "mirror",
+          "wildcard": 922880
+        },
+        {
+          "call": 256,
+          "calls": 1007045,
+          "floor": 3828381465,
+          "lookup": 278,
+          "lookups": 12800,
+          "native_bytes": 3567019545,
+          "plans": "2ccff149d52d5cddf9229d949f955e060046bdf6eb44721499a2cdcca542feec",
+          "shape": "mirror",
+          "wildcard": 980786
+        },
+        {
+          "call": 64,
+          "calls": 1992283,
+          "floor": 4085715703,
+          "lookup": 86,
+          "lookups": 0,
+          "native_bytes": 3958209591,
+          "plans": "2d4b45d7ce0f20f240010e5f8577fc189e528f5aa9c735ce82857db48ba47e47",
+          "shape": "next",
+          "wildcard": 534536
+        },
+        {
+          "call": 64,
+          "calls": 1992453,
+          "floor": 4085713445,
+          "lookup": 0,
+          "lookups": 63311,
+          "native_bytes": 3958196453,
+          "plans": "8aaa4a8a25510cb09e1609b5fe7f120074ce4c8d51b26443ea5afd71dec39bb3",
+          "shape": "next",
+          "wildcard": 477019
+        },
+        {
+          "call": 64,
+          "calls": 1992283,
+          "floor": 4085715699,
+          "lookup": 22,
+          "lookups": 2,
+          "native_bytes": 3958209543,
+          "plans": "a75cc91b798132caee4c81ef7eba002da04f042087295b06635cc3fa1a2a7d91",
+          "shape": "next",
+          "wildcard": 534534
+        },
+        {
+          "call": 0,
+          "calls": 1993944,
+          "floor": 3958170288,
+          "lookup": 22,
+          "lookups": 170,
+          "native_bytes": 3958166548,
+          "plans": "3cade74fd7a0e6888f6261c083aff60816d793213ba468efe0278d2ad2a2d4f0",
+          "shape": "next",
+          "wildcard": 533555
+        },
+        {
+          "call": 256,
+          "calls": 1992248,
+          "floor": 4468230759,
+          "lookup": 278,
+          "lookups": 0,
+          "native_bytes": 3958215271,
+          "plans": "8fc251dbdb20847f5131f6857b36f85aeadd223ebb9d71534f0c4e51ddaaafa0",
+          "shape": "next",
+          "wildcard": 534556
+        }
+      ],
+      "placement": "308778e4c75ccee8145516a3027fd735d504dbf6061746b275729b62d6a57b83",
+      "savings": 112422
+    }
+  }
+}
