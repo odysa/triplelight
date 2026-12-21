@@ -176,6 +176,12 @@ if __name__ == "__main__":
             "epochunit",
             "minsplit",
             "epochsplit",
+            "min8",
+            "min64",
+            "minall",
+            "epoch8",
+            "epoch64",
+            "epochall",
         ),
     )
     p.add_argument("--joint", action="store_true")

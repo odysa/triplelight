@@ -1,6 +1,7 @@
 //! Merging the least positive arrival per expansion class into discovery.
 //! A seeded root is present in the FIFO before it is a meeting witness.
 use super::{row::Hit, Budget, Failure, Key, Stats};
+mod leaf;
 mod least;
 use least::Least;
 pub use least::Seed;
@@ -42,22 +43,46 @@ impl Reuse {
     }
 }
 
-/// Occupied bytes and usable capacity times item size in discovery, direct
-/// and literal hash tables. No bucket metadata or allocator estimate.
+/// Combined and discovery-only occupied/usable bytes. Transient
+/// includes a replaced leaf during growth or conversion. Hash allocator
+/// metadata, table resize internals and cursor headers are outside this model.
 #[derive(Default, Debug)]
 pub struct Tables {
-    now: [usize; 2],
-    pub peak: [usize; 2],
+    now: [usize; 4],
+    pub peak: [usize; 4],
+    pub transient: [usize; 2],
+    old_bytes: usize,
     pub replacements: u64,
     pub inserts: u64,
     pub probes: u64,
+    pub grows: u64,
+    pub copied_words: u64,
+    pub shifted_words: u64,
+    pub lifts: u64,
+    pub lifted_keys: u64,
 }
 
 impl Tables {
-    pub(super) fn replace(&mut self, old: [usize; 2], new: [usize; 2]) {
-        for i in 0..2 {
+    fn grow(&mut self, slots: usize, copied: usize) {
+        self.grows += 1;
+        self.copied_words += copied as u64;
+        self.old_bytes = slots * size_of::<u64>();
+    }
+
+    fn lift(&mut self, old_bytes: usize, keys: usize) {
+        self.lifts += 1;
+        self.lifted_keys += keys as u64;
+        self.old_bytes = old_bytes;
+    }
+
+    pub(super) fn replace(&mut self, old: [usize; 4], new: [usize; 4]) {
+        for i in 0..4 {
             self.now[i] = self.now[i] - old[i] + new[i];
             self.peak[i] = self.peak[i].max(self.now[i]);
+        }
+        let replaced = std::mem::take(&mut self.old_bytes);
+        for (i, j) in [1, 3].into_iter().enumerate() {
+            self.transient[i] = self.transient[i].max(self.now[j] + replaced);
         }
     }
 }
@@ -66,6 +91,15 @@ impl Tables {
 pub(super) struct Witness {
     id: u64,
     opposite: u64,
+}
+
+impl Witness {
+    fn unit(k: u64) -> Self {
+        Self { id: k, opposite: k }
+    }
+    fn is_unit(&self, k: u64) -> bool {
+        self.id == k && self.opposite == k
+    }
 }
 
 enum Store {
@@ -92,10 +126,10 @@ impl Discovery {
         stats: &mut Stats,
     ) -> Result<Self, Failure> {
         let seed = meeting.and_then(|r| r.seed(unit_classes));
-        let delayed = seed == Some(Seed::Late) && root.is_some();
+        let delayed = seed.is_some_and(Seed::delayed) && root.is_some();
         budget.add(if delayed { 2 } else { 3 }, stats)?;
         let store = if let Some(seed) = seed {
-            Store::Least(Least::new(root, seed))
+            Store::Least(Least::new(root, seed, unit_classes))
         } else {
             Store::Full {
                 seen: HashSet::from([root]),
@@ -116,21 +150,21 @@ impl Discovery {
         }
     }
 
-    pub(super) fn bytes(&self, direct: &HashSet<Key>) -> [usize; 2] {
+    pub(super) fn bytes(&self, direct: &HashSet<Key>) -> [usize; 4] {
         let n = size_of::<Key>();
-        let mut totals = [direct.len() * n, direct.capacity() * n];
-        match &self.store {
-            Store::Full { seen, literals } => {
-                totals[0] += seen.len() * n + literals.len() * size_of::<u64>();
-                totals[1] += seen.capacity() * n + literals.capacity() * size_of::<u64>();
-            }
-            Store::Least(index) => {
-                let [used, capacity] = index.bytes();
-                totals[0] += used;
-                totals[1] += capacity;
-            }
-        }
-        totals
+        let [used, capacity] = match &self.store {
+            Store::Full { seen, literals } => [
+                seen.len() * n + literals.len() * size_of::<u64>(),
+                seen.capacity() * n + literals.capacity() * size_of::<u64>(),
+            ],
+            Store::Least(index) => index.bytes(),
+        };
+        [
+            direct.len() * n + used,
+            direct.capacity() * n + capacity,
+            used,
+            capacity,
+        ]
     }
 
     fn contains(&self, key: Key) -> bool {
@@ -217,7 +251,7 @@ impl Discovery {
                 } else {
                     (b, other, self)
                 };
-                small.arrivals().any(|(k, w)| {
+                small.any(|(k, w)| {
                     (base.returned || base.root != Some(k)) && large.matches(w, stats)
                 })
             }

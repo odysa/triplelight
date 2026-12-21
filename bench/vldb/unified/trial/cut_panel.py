@@ -25,6 +25,9 @@ SEEDS = (
 )
 
 
+VECTORS = ("min8", "min64", "minall", "epoch8", "epoch64", "epochall")
+
+
 def flags(variant, job):
     policy = job["policy"]
     opts = dict(
@@ -36,7 +39,7 @@ def flags(variant, job):
         mask_words=2**19,
         owner_keys=2**20,
     )
-    if variant in DISCOVERY + SEEDS:
+    if variant in DISCOVERY + SEEDS + VECTORS:
         opts["reuse"] = "separate" if variant == "baseline" else variant
         opts["support"] = "support" if policy in ("Forward", "Reverse") else "either"
     elif variant != "base":
@@ -50,10 +53,10 @@ def grid(predictions, kind):
         variants = SUPPORT
     else:
         items = predictions
-        variants = SEEDS if kind == "seed" else DISCOVERY
+        variants = {"seed": SEEDS, "vector": VECTORS, "discovery": DISCOVERY}[kind]
         roles.require(set(items) == {"role", "joint"}, "expected both quotients")
     for name, prices in items.items():
-        policies = ("Meeting",) if kind == "seed" else roles.ORDERS
+        policies = ("Meeting",) if kind in ("seed", "vector") else roles.ORDERS
         pairs = [(row["policy"], row["projection"]) for row in prices]
         roles.require(
             sorted(pairs) == sorted(product(policies, roles.MODES)),
@@ -80,12 +83,12 @@ def verify(row, request, job, variant, name):
         fields["meetings"] == job["meetings"] and fields["reuse"] == job["reuse"],
         "certificates",
     )
-    if variant in DISCOVERY + SEEDS:
+    if variant in DISCOVERY + SEEDS + VECTORS:
         counters = row["tables"]
         roles.require(
             0 <= counters["peak_bytes"] <= counters["peak_capacity_bytes"], "table fill"
         )
-        if variant in SEEDS:
+        if variant in SEEDS + VECTORS:
             prices = job["expected"][variant]
             roles.require(counters["peak_bytes"] == prices["bytes"], "occupied")
             roles.require(
@@ -94,6 +97,40 @@ def verify(row, request, job, variant, name):
                 <= prices["capacity_high"],
                 "capacity envelope",
             )
+            if variant in VECTORS:
+                traffic = row["vector"]
+                roles.require(
+                    set(traffic)
+                    == set(prices["traffic"])
+                    | {
+                        "discovery_bytes",
+                        "discovery_capacity",
+                        "transient_discovery",
+                        "transient",
+                    },
+                    "vector schema",
+                )
+                roles.require(
+                    all(traffic[k] == v for k, v in prices["traffic"].items()),
+                    "vector movements",
+                )
+                roles.require(
+                    all(
+                        traffic[k] == prices[k]
+                        for k in (
+                            "discovery_bytes",
+                            "discovery_capacity",
+                            "transient_discovery",
+                        )
+                    ),
+                    "discovery peak",
+                )
+                roles.require(
+                    prices["transient_low"]
+                    <= traffic["transient"]
+                    <= prices["transient_high"],
+                    "transient envelope",
+                )
         if variant not in ("baseline", "leader") and job["policy"] == "Meeting":
             roles.require(counters["decreased"] == job["decreases"], "minima")
     return "exact"
@@ -193,7 +230,7 @@ def panel(source, release, target, kind, timeout):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("kind", choices=("support", "discovery", "seed"))
+    p.add_argument("kind", choices=("support", "discovery", "seed", "vector"))
     for k in ("source", "release", "target"):
         p.add_argument(k, type=Path)
     p.add_argument("--timeout", type=int, default=180)

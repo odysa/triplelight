@@ -47,7 +47,7 @@ impl Direct {
         self.keys.len()
     }
 
-    pub(super) fn bytes(&self, discovery: &Discovery) -> [usize; 2] {
+    pub(super) fn bytes(&self, discovery: &Discovery) -> [usize; 4] {
         discovery.bytes(&self.keys)
     }
 
