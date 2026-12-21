@@ -107,7 +107,10 @@ impl Table<Verdict> {
 
     fn answer(&self, id: u32) -> Option<bool> { self.get(id).yes }
 
-    fn register(&mut self, pair: Pair, space: &mut Space<'_>) -> Option<u32> {
+    /// Both immutable and borrowed layouts record the original pair before
+    /// interning, including duplicates later answered by a shared proof.
+    fn register(&mut self, pair: Pair, space: &mut Space<'_>, meter: &mut Meter) -> Option<u32> {
+        meter.demand(pair);
         let (id, _) = self.intern(Verdict { pair, yes: None }, space)?;
         Some(id)
     }
@@ -469,8 +472,7 @@ impl<'g> Crj<'g> {
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
             let pair = (row[a], row[b]);
-            self.meter.demand(pair);
-            let id = self.verdicts.register(pair, &mut self.space)?;
+            let id = self.verdicts.register(pair, &mut self.space, &mut self.meter)?;
             if let Some(tape) = &mut index { tape.append(id, &mut self.space)? }
         }
         Some(())
@@ -486,7 +488,7 @@ impl<'g> Crj<'g> {
     fn indexed(&mut self, rows: &mut Vec<Row>, slots: (usize, usize), layout: Layout) -> Option<()> {
         let started = self.meter.begin();
         if let Layout::Slot(kind) = layout {
-            let loan = slot::Loan::group(rows, slots, &mut self.verdicts, &mut self.space, kind)?;
+            let loan = slot::Loan::group(rows, slots, &mut self.verdicts, &mut self.space, &mut self.meter, kind)?;
             self.meter.indexed(started, 0);
             return loan.finish(&mut self.searches, self.mode, &mut self.meter, &mut self.space)
         }
@@ -970,8 +972,9 @@ mod tests {
         let input: Vec<_> = [(1,2),(1,3),(1,4),(5,3),(4,3),(1,2)].into_iter()
             .map(|(s,t)| vec![TermId(s),TermId(t)]).collect();
         let expected = [&input[0], &input[1], &input[5]].map(Clone::clone);
-        for mode in [Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched] {
-            let cfg = options(mode);
+        let modes = [Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched];
+        for (mode, replay) in modes.into_iter().flat_map(|m| LAYOUTS.map(|r| (m, r))) {
+            let cfg = Config { replay, ..options(mode) };
             let mut rows = input.clone();
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
             assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
