@@ -29,6 +29,8 @@ pub(crate) enum Sharing {
     Sweep,
     Proof,
     Admit,
+    Coalesce,
+    Hybrid,
 }
 
 impl Sharing {
@@ -58,6 +60,12 @@ pub(crate) struct Batch {
     pub(crate) floor: u64,
     pub(crate) cap: u64,
     pub(crate) measured: u64,
+    pub(crate) merged: u64,
+    pub(crate) axis_floor: u64,
+    pub(crate) axis_charge: u64,
+    pub(crate) leaf_charge: u64,
+    pub(crate) replacements: u64,
+    pub(crate) swept_axes: u64,
 }
 
 impl Batch {
@@ -249,6 +257,20 @@ fn clip(e: Entry, keys: &[u64], axis: usize) -> Range<usize> {
 }
 
 impl Group<'_> {
+    fn visible(&mut self, e: Entry, mask: u64) -> u64 {
+        let mut active = 0;
+        for i in indices(mask) {
+            let r = &self.requests[i];
+            let rows = clip(e, &r.xs, 0);
+            let cols = clip(e, r.ys, 2);
+            self.stats.join.axis_checks += 4;
+            if !rows.is_empty() && !cols.is_empty() {
+                active |= 1u64 << i;
+            }
+        }
+        active
+    }
+
     /// A pure strip exposes the exact bounds of both axes. Each
     /// clipped source needs a rank probe, even if its ID is absent.
     /// A source at either bound also forces all target rank probes.
@@ -298,7 +320,8 @@ impl Middle for Group<'_> {
             let Some(rectangle) = leaf.rectangle(q, w) else {
                 continue;
             };
-            let floor = if matches!(self.sharing, Sharing::Admit | Sharing::Proof)
+            let bounded = matches!(self.sharing, Sharing::Coalesce | Sharing::Hybrid);
+            let floor = if (bounded || matches!(self.sharing, Sharing::Admit | Sharing::Proof))
                 && e.low[1] == e.high[1]
                 && rectangle.can_sweep()
             {
@@ -307,9 +330,17 @@ impl Middle for Group<'_> {
                 None
             };
             let sweep = (matches!(self.sharing, Sharing::Sweep) && rectangle.can_sweep())
-                || (matches!(self.sharing, Sharing::Admit) && floor.is_some());
+                || ((bounded || matches!(self.sharing, Sharing::Admit)) && floor.is_some());
             let before = w.read_bytes;
-            if sweep || matches!(self.sharing, Sharing::Ranks | Sharing::Planes) {
+            if sweep || bounded || matches!(self.sharing, Sharing::Ranks | Sharing::Planes) {
+                let active = if bounded && !sweep {
+                    self.visible(e, mask)
+                } else {
+                    mask
+                };
+                if active == 0 {
+                    continue;
+                }
                 let lanes = self.registered.entry(q).or_insert_with(|| {
                     let lanes = indices(mask).map(|i| {
                         let request = &self.requests[i];
@@ -318,26 +349,38 @@ impl Middle for Group<'_> {
                     w.buffered += 1;
                     Owners::new(lanes, w)
                 });
-                let cost = lanes.project(
-                    &rectangle,
-                    sweep || matches!(self.sharing, Sharing::Planes),
-                    sweep,
-                    w,
-                    |y, owners, n| {
-                        for i in indices(owners) {
-                            let r = &mut self.requests[i];
-                            let j = r.ys.binary_search(&y).expect("registered endpoint");
-                            r.counts[j] += n;
-                            self.stats.route_writes += 1;
-                        }
-                    },
-                );
+                let record = |y, owners, n| {
+                    for i in indices(owners) {
+                        let r = &mut self.requests[i];
+                        let j = r.ys.binary_search(&y).expect("registered endpoint");
+                        r.counts[j] += n;
+                        self.stats.route_writes += 1;
+                    }
+                };
+                let cost = if bounded && !sweep {
+                    let cap = matches!(self.sharing, Sharing::Hybrid).then_some(e.bytes);
+                    lanes.bounded(&rectangle, active, [e.low[2], e.high[2]], cap, w, record)
+                } else {
+                    lanes.project(
+                        &rectangle,
+                        sweep || matches!(self.sharing, Sharing::Planes),
+                        sweep,
+                        w,
+                        record,
+                    )
+                };
                 self.stats.join.projected += cost.calls;
                 self.stats.row_labels += cost.rows;
                 self.stats.column_labels += cost.columns;
                 self.stats.terminals += cost.terminals;
                 self.stats.planes += cost.planes;
                 self.stats.budget += cost.budget;
+                self.stats.merged += cost.merged;
+                self.stats.axis_floor += cost.axis_floor;
+                self.stats.axis_charge += cost.axis_charge;
+                self.stats.leaf_charge += cost.leaf_charge;
+                self.stats.replacements += cost.replacements;
+                self.stats.swept_axes += cost.swept_axes;
                 if sweep {
                     let used = w.read_bytes - before;
                     assert!(used <= e.bytes);

@@ -1,6 +1,7 @@
 //! Register once per predicate. In each part a local row or column
 //! has a mask of selecting requests. Mask intersection prevents
 //! cross-query pairs without enumerating request-sized rectangles.
+mod bounded;
 use super::{Matrix, Rectangle};
 use crate::{adaptive::Axis, contract::Work};
 use std::collections::BTreeMap;
@@ -103,6 +104,12 @@ pub(crate) struct Projection {
     pub(crate) terminals: u64,
     pub(crate) planes: u64,
     pub(crate) budget: u64,
+    pub(crate) merged: u64,
+    pub(crate) axis_floor: u64,
+    pub(crate) axis_charge: u64,
+    pub(crate) leaf_charge: u64,
+    pub(crate) replacements: u64,
+    pub(crate) swept_axes: u64,
 }
 
 impl Rectangle<'_> {

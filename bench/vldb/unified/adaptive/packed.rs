@@ -111,6 +111,23 @@ pub(super) struct Axis {
 }
 
 impl Axis {
+    pub(super) fn sweep_bytes(&self) -> u64 {
+        13 + 8 * self.gaps.words.len() as u64
+    }
+
+    /// Lower bound on the work of rank(). Its 13-byte header
+    /// supplies the base, number of labels and packed gap width.
+    pub(super) fn probe_floor(&self, id: u64, in_bounds: bool) -> u64 {
+        if self.gaps.width == 0 {
+            return 13 + 9 * u64::from(id.saturating_sub(self.first) < self.len() as u64);
+        }
+        if id <= self.first {
+            return 13 + 17;
+        }
+        let steps = (self.len() + 1).ilog2();
+        13 + 17 * (u64::from(steps) + u64::from(in_bounds))
+    }
+
     pub(super) fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
         w.read_bytes += 8;
         let base = self.first;
@@ -235,6 +252,43 @@ fn sequential_reservoir_charges_each_word_once_at_all_widths() {
             let got: Vec<_> = field.sweep(&mut w).collect();
             assert_eq!(values, got);
             assert_eq!(w.read_bytes, 5 + 8 * (n * bits as u64).div_ceil(64));
+        }
+    }
+}
+
+#[test]
+fn rank_floor_includes_successors_missing_ids_and_endpoint_extremes() {
+    for n in 1usize..=2048 {
+        for dense in [false, true] {
+            let step = if dense { 1 } else { 97 };
+            let labels: Vec<_> = (0..n as u64).map(|i| 3 + step * i).collect();
+            let axis = Axis::new(&labels);
+            let mut w = Work::default();
+            assert!(axis.sweep(&mut w).eq(labels.iter().copied()));
+            assert_eq!(w.read_bytes, axis.sweep_bytes());
+            let last = labels[n - 1];
+            for key in [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                last / 2,
+                last - 1,
+                last,
+                last + 1,
+                u64::MAX,
+            ] {
+                let before = w.read_bytes;
+                let result = axis.rank(key, &mut w);
+                assert_eq!(result, labels.binary_search(&key).ok());
+                let actual = w.read_bytes - before;
+                assert!(axis.probe_floor(key, false) <= actual);
+                if (3..=last).contains(&key) {
+                    assert!(axis.probe_floor(key, true) <= actual);
+                }
+            }
         }
     }
 }
