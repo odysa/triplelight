@@ -186,6 +186,38 @@ class Grid(unittest.TestCase):
         self.assertEqual(shifted[254],0)
         self.assertEqual(shifted[255],64)
 
+    def test_overlap_admission_replays_and_mixed_results(self):
+        count=0
+        for width in (128,256):
+            for old,new in (("elastic","overlap"),("dynamic","sliding")):
+                before,baseline=observations(old,width,33)
+                after,chosen=observations(new,width,33)
+                count+=sum(s["n"] for s in baseline+chosen)
+                for case,row in after.items():
+                    cuts=row["audit"]["cuts"]
+                    prior=before[case]["audit"]["cuts"]
+                    self.assertEqual(cuts["uniform"],prior["uniform"])
+                    self.assertLessEqual(cuts["parts"],cuts["bound"])
+                    self.assertLessEqual(cuts["bound"],prior["bound"])
+                for a,b in zip(baseline,chosen,strict=True):
+                    for field in ("case","hash","order","rows","directory_bytes","file_seeks"):
+                        self.assertEqual(a[field],b[field])
+                    self.assertEqual(b["file_bytes"],b["file_read_bytes"])
+                    self.assertTrue(a["oracle"] and b["oracle"])
+                braid=after["braid"]["audit"]["cuts"]
+                self.assertEqual(braid["ops_rows"],0)
+                self.assertGreater(braid["unordered"],0)
+                self.assertGreater(2*braid["unordered_rows"],after["braid"]["audit"]["rows"])
+                peak=lambda scans,case:max(s["peak_pending_rows"] for s in scans if s["case"]==case)
+                self.assertLess(peak(chosen,"braid"),peak(baseline,"braid"))
+                if width==256:
+                    self.assertGreater(after["braid"]["length"],before["braid"]["length"])
+                if width==128 and new=="overlap":
+                    self.assertGreater(after["skew"]["length"],before["skew"]["length"])
+                if new=="sliding":
+                    self.assertGreater(peak(chosen,"cube"),peak(baseline,"cube"))
+        self.assertEqual(count,480)
+
     def test_mixed_prices_against_all_partitions_and_all_endpoint_thresholds(self):
         rng=random.Random(938)
         for r in (2,3,4):
