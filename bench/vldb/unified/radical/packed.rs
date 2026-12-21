@@ -1,0 +1,150 @@
+//! Immutable packed columns. The header in the relation describes each column,
+//! so even a constant column occupies its base, length and width on disk.
+use crate::contract::Work;
+use std::io::{self, Read, Write};
+
+pub(super) const HEADER: u64 = 17;
+
+pub(super) fn invalid() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid subject grammar")
+}
+
+pub(super) fn integer(input: &mut &[u8]) -> io::Result<u64> {
+    let mut bytes = [0; 8];
+    input.read_exact(&mut bytes)?;
+    Ok(u64::from_le_bytes(bytes))
+}
+
+#[derive(PartialEq)]
+pub(super) struct Column {
+    base: u64,
+    len: usize,
+    width: usize,
+    words: Vec<u64>,
+}
+
+/// Append values after learning the range, without retaining a raw copy.
+pub(super) struct Writer {
+    col: Column,
+}
+
+impl Writer {
+    pub fn new(base: u64, max: u64) -> Self {
+        let width = (64 - (max - base).leading_zeros()) as usize;
+        Self {
+            col: Column {
+                base,
+                len: 0,
+                width,
+                words: Vec::new(),
+            },
+        }
+    }
+    pub fn reserve(&mut self, n: usize) {
+        self.col.words.reserve((n * self.col.width).div_ceil(64));
+    }
+    pub fn push(&mut self, value: u64) {
+        let c = &mut self.col;
+        let bits = value - c.base;
+        debug_assert!(c.width == 64 || bits < (1u64 << c.width));
+        if c.width > 0 {
+            let offset = c.len * c.width % 64;
+            if offset == 0 {
+                c.words.push(bits);
+            } else {
+                *c.words.last_mut().unwrap() |= bits << offset;
+                if offset + c.width > 64 {
+                    c.words.push(bits >> (64 - offset));
+                }
+            }
+        }
+        c.len += 1;
+    }
+    pub fn finish(self) -> Column {
+        self.col
+    }
+}
+impl Column {
+    pub fn new(values: &[u64]) -> Self {
+        let base = values.iter().copied().min().unwrap_or_default();
+        let max = values.iter().copied().max().unwrap_or_default();
+        let mut out = Writer::new(base, max);
+        out.reserve(values.len());
+        for &v in values {
+            out.push(v);
+        }
+        out.finish()
+    }
+    /// Remove the compulsory unit gap from a strictly increasing column.
+    pub fn increasing(values: &[u64]) -> Self {
+        let Some(&base) = values.first() else {
+            return Self::new(&[]);
+        };
+        let max = *values.last().unwrap() - (values.len() - 1) as u64;
+        let mut out = Writer::new(base, max);
+        out.reserve(values.len());
+        for (i, &value) in values.iter().enumerate() {
+            out.push(value - i as u64);
+        }
+        out.finish()
+    }
+    pub fn len(&self) -> usize {
+        self.len
+    }
+    pub fn bytes(&self) -> u64 {
+        8 * self.words.len() as u64
+    }
+    pub fn get(&self, i: usize, work: &mut Work) -> u64 {
+        assert!(i < self.len);
+        // Meter every inspected base and every packed word, counting rereads.
+        work.read_bytes += 8;
+        if self.width == 0 {
+            return self.base;
+        }
+        let bit = i * self.width;
+        let (word, offset) = (bit / 64, bit % 64);
+        work.read_bytes += 8;
+        let mut bits = self.words[word] >> offset;
+        if self.width + offset > 64 {
+            work.read_bytes += 8;
+            bits |= self.words[word + 1] << (64 - offset);
+        }
+        self.base
+            .wrapping_add(bits & (u64::MAX >> (64 - self.width)))
+    }
+    pub fn at(&self, i: usize, w: &mut Work) -> u64 {
+        self.get(i, w).wrapping_add(i as u64)
+    }
+    pub fn write(&self, out: &mut dyn Write) -> io::Result<()> {
+        out.write_all(&(self.len as u64).to_le_bytes())?;
+        out.write_all(&self.base.to_le_bytes())?;
+        out.write_all(&[self.width as u8])?;
+        for word in &self.words {
+            out.write_all(&word.to_le_bytes())?;
+        }
+        Ok(())
+    }
+    pub fn read(input: &mut &[u8]) -> io::Result<Self> {
+        let len = usize::try_from(integer(input)?).map_err(|_| invalid())?;
+        let base = integer(input)?;
+        let mut width = [0];
+        input.read_exact(&mut width)?;
+        let width = width[0] as usize;
+        if width > 64 {
+            return Err(invalid());
+        }
+        let count = len.checked_mul(width).ok_or_else(invalid)?.div_ceil(64);
+        if count > input.len() / 8 {
+            return Err(invalid());
+        }
+        let words = (0..count)
+            .map(|_| integer(input))
+            .collect::<io::Result<_>>()?;
+        Ok(Self {
+            len,
+            base,
+            width,
+            words,
+        })
+    }
+}

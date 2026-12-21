@@ -1,0 +1,698 @@
+{
+  "ontology": {
+    "dump_sha256": "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2",
+    "parts": [
+      {
+        "predicate": 1152921504606885068,
+        "rows": 38089,
+        "columns": 13609,
+        "edges": 57456,
+        "partition_bytes": 35086,
+        "bands": {
+          "bits": 10,
+          "forward_blocks": 77084,
+          "reverse_bands": 20781,
+          "distinct": 32503,
+          "matrix_bytes": 187688,
+          "forecast": 37457984
+        },
+        "balanced": {
+          "bits": 9,
+          "forward_blocks": 40805,
+          "reverse_bands": 25038,
+          "distinct": 34732,
+          "matrix_bytes": 190672,
+          "forecast": 35063952
+        },
+        "widths": [
+          {
+            "bits": 0,
+            "forward_blocks": 3030,
+            "reverse_bands": 69541,
+            "distinct": 57456,
+            "matrix_bytes": 394552,
+            "forecast": 63796000
+          },
+          {
+            "bits": 1,
+            "forward_blocks": 3101,
+            "reverse_bands": 62771,
+            "distinct": 52908,
+            "matrix_bytes": 311416,
+            "forecast": 56209904
+          },
+          {
+            "bits": 2,
+            "forward_blocks": 3219,
+            "reverse_bands": 57049,
+            "distinct": 49410,
+            "matrix_bytes": 261648,
+            "forecast": 52064448
+          },
+          {
+            "bits": 3,
+            "forward_blocks": 3463,
+            "reverse_bands": 52197,
+            "distinct": 46649,
+            "matrix_bytes": 234296,
+            "forecast": 49014744
+          },
+          {
+            "bits": 4,
+            "forward_blocks": 3976,
+            "reverse_bands": 48113,
+            "distinct": 44476,
+            "matrix_bytes": 217368,
+            "forecast": 46681516
+          },
+          {
+            "bits": 5,
+            "forward_blocks": 5327,
+            "reverse_bands": 43914,
+            "distinct": 42617,
+            "matrix_bytes": 208408,
+            "forecast": 44366528
+          },
+          {
+            "bits": 6,
+            "forward_blocks": 7747,
+            "reverse_bands": 39548,
+            "distinct": 40892,
+            "matrix_bytes": 202712,
+            "forecast": 41916284
+          },
+          {
+            "bits": 7,
+            "forward_blocks": 12398,
+            "reverse_bands": 34704,
+            "distinct": 39011,
+            "matrix_bytes": 198184,
+            "forecast": 39137336
+          },
+          {
+            "bits": 8,
+            "forward_blocks": 21962,
+            "reverse_bands": 29828,
+            "distinct": 37046,
+            "matrix_bytes": 194496,
+            "forecast": 35969416
+          },
+          {
+            "bits": 9,
+            "forward_blocks": 40805,
+            "reverse_bands": 25038,
+            "distinct": 34732,
+            "matrix_bytes": 190672,
+            "forecast": 35063952
+          },
+          {
+            "bits": 10,
+            "forward_blocks": 77084,
+            "reverse_bands": 20781,
+            "distinct": 32503,
+            "matrix_bytes": 187688,
+            "forecast": 37457984
+          }
+        ]
+      },
+      {
+        "predicate": 1152921504606885069,
+        "rows": 2472,
+        "columns": 2472,
+        "edges": 2475,
+        "partition_bytes": 9926,
+        "bands": {
+          "bits": 10,
+          "forward_blocks": 3598,
+          "reverse_bands": 224,
+          "distinct": 2472,
+          "matrix_bytes": 7880,
+          "forecast": 967512
+        },
+        "balanced": {
+          "bits": 0,
+          "forward_blocks": 224,
+          "reverse_bands": 226,
+          "distinct": 2475,
+          "matrix_bytes": 9720,
+          "forecast": 451016
+        },
+        "widths": [
+          {
+            "bits": 0,
+            "forward_blocks": 224,
+            "reverse_bands": 226,
+            "distinct": 2475,
+            "matrix_bytes": 9720,
+            "forecast": 451016
+          },
+          {
+            "bits": 1,
+            "forward_blocks": 227,
+            "reverse_bands": 226,
+            "distinct": 2475,
+            "matrix_bytes": 11880,
+            "forecast": 522944
+          },
+          {
+            "bits": 2,
+            "forward_blocks": 231,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 10176,
+            "forecast": 477136
+          },
+          {
+            "bits": 3,
+            "forward_blocks": 235,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 9392,
+            "forecast": 461376
+          },
+          {
+            "bits": 4,
+            "forward_blocks": 243,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 8952,
+            "forecast": 457024
+          },
+          {
+            "bits": 5,
+            "forward_blocks": 259,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 8712,
+            "forecast": 459968
+          },
+          {
+            "bits": 6,
+            "forward_blocks": 406,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 8600,
+            "forecast": 480492
+          },
+          {
+            "bits": 7,
+            "forward_blocks": 630,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 8544,
+            "forecast": 508660
+          },
+          {
+            "bits": 8,
+            "forward_blocks": 1068,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 8512,
+            "forecast": 575808
+          },
+          {
+            "bits": 9,
+            "forward_blocks": 1951,
+            "reverse_bands": 225,
+            "distinct": 2474,
+            "matrix_bytes": 8496,
+            "forecast": 714500
+          },
+          {
+            "bits": 10,
+            "forward_blocks": 3598,
+            "reverse_bands": 224,
+            "distinct": 2472,
+            "matrix_bytes": 7880,
+            "forecast": 967512
+          }
+        ]
+      },
+      {
+        "predicate": 1152921504606885070,
+        "rows": 5839,
+        "columns": 2886,
+        "edges": 6270,
+        "partition_bytes": 16766,
+        "bands": {
+          "bits": 10,
+          "forward_blocks": 8755,
+          "reverse_bands": 813,
+          "distinct": 3877,
+          "matrix_bytes": 19720,
+          "forecast": 2595188
+        },
+        "balanced": {
+          "bits": 7,
+          "forward_blocks": 1638,
+          "reverse_bands": 1451,
+          "distinct": 4454,
+          "matrix_bytes": 20632,
+          "forecast": 1895012
+        },
+        "widths": [
+          {
+            "bits": 0,
+            "forward_blocks": 534,
+            "reverse_bands": 3095,
+            "distinct": 6270,
+            "matrix_bytes": 38064,
+            "forecast": 3016360
+          },
+          {
+            "bits": 1,
+            "forward_blocks": 539,
+            "reverse_bands": 2707,
+            "distinct": 5753,
+            "matrix_bytes": 32128,
+            "forecast": 2611600
+          },
+          {
+            "bits": 2,
+            "forward_blocks": 548,
+            "reverse_bands": 2535,
+            "distinct": 5385,
+            "matrix_bytes": 26936,
+            "forecast": 2424108
+          },
+          {
+            "bits": 3,
+            "forward_blocks": 574,
+            "reverse_bands": 2240,
+            "distinct": 5114,
+            "matrix_bytes": 24120,
+            "forecast": 2229328
+          },
+          {
+            "bits": 4,
+            "forward_blocks": 752,
+            "reverse_bands": 1968,
+            "distinct": 4900,
+            "matrix_bytes": 22160,
+            "forecast": 2017760
+          },
+          {
+            "bits": 5,
+            "forward_blocks": 939,
+            "reverse_bands": 1821,
+            "distinct": 4728,
+            "matrix_bytes": 21304,
+            "forecast": 1974908
+          },
+          {
+            "bits": 6,
+            "forward_blocks": 1088,
+            "reverse_bands": 1677,
+            "distinct": 4580,
+            "matrix_bytes": 20840,
+            "forecast": 1939264
+          },
+          {
+            "bits": 7,
+            "forward_blocks": 1638,
+            "reverse_bands": 1451,
+            "distinct": 4454,
+            "matrix_bytes": 20632,
+            "forecast": 1895012
+          },
+          {
+            "bits": 8,
+            "forward_blocks": 2735,
+            "reverse_bands": 1200,
+            "distinct": 4295,
+            "matrix_bytes": 20440,
+            "forecast": 1901180
+          },
+          {
+            "bits": 9,
+            "forward_blocks": 4898,
+            "reverse_bands": 1084,
+            "distinct": 4110,
+            "matrix_bytes": 20280,
+            "forecast": 2167472
+          },
+          {
+            "bits": 10,
+            "forward_blocks": 8755,
+            "reverse_bands": 813,
+            "distinct": 3877,
+            "matrix_bytes": 19720,
+            "forecast": 2595188
+          }
+        ]
+      },
+      {
+        "predicate": 1152921504606885071,
+        "rows": 2474,
+        "columns": 2472,
+        "edges": 2475,
+        "partition_bytes": 9934,
+        "bands": {
+          "bits": 9,
+          "forward_blocks": 874,
+          "reverse_bands": 107,
+          "distinct": 2473,
+          "matrix_bytes": 8184,
+          "forecast": 475436
+        },
+        "balanced": {
+          "bits": 0,
+          "forward_blocks": 107,
+          "reverse_bands": 107,
+          "distinct": 2475,
+          "matrix_bytes": 9096,
+          "forecast": 367796
+        },
+        "widths": [
+          {
+            "bits": 0,
+            "forward_blocks": 107,
+            "reverse_bands": 107,
+            "distinct": 2475,
+            "matrix_bytes": 9096,
+            "forecast": 367796
+          },
+          {
+            "bits": 1,
+            "forward_blocks": 107,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 11872,
+            "forecast": 457904
+          },
+          {
+            "bits": 2,
+            "forward_blocks": 109,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 10176,
+            "forecast": 408016
+          },
+          {
+            "bits": 3,
+            "forward_blocks": 114,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 9408,
+            "forecast": 388064
+          },
+          {
+            "bits": 4,
+            "forward_blocks": 115,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 8952,
+            "forecast": 377912
+          },
+          {
+            "bits": 5,
+            "forward_blocks": 119,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 8712,
+            "forecast": 374960
+          },
+          {
+            "bits": 6,
+            "forward_blocks": 144,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 8600,
+            "forecast": 378300
+          },
+          {
+            "bits": 7,
+            "forward_blocks": 249,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 8544,
+            "forecast": 389996
+          },
+          {
+            "bits": 8,
+            "forward_blocks": 460,
+            "reverse_bands": 107,
+            "distinct": 2474,
+            "matrix_bytes": 8512,
+            "forecast": 421120
+          },
+          {
+            "bits": 9,
+            "forward_blocks": 874,
+            "reverse_bands": 107,
+            "distinct": 2473,
+            "matrix_bytes": 8184,
+            "forecast": 475436
+          },
+          {
+            "bits": 10,
+            "forward_blocks": 1570,
+            "reverse_bands": 107,
+            "distinct": 2473,
+            "matrix_bytes": 8192,
+            "forecast": 592184
+          }
+        ]
+      },
+      {
+        "predicate": 1152921504606885072,
+        "rows": 2820,
+        "columns": 2813,
+        "edges": 2820,
+        "partition_bytes": 11310,
+        "bands": {
+          "bits": 0,
+          "forward_blocks": 238,
+          "reverse_bands": 238,
+          "distinct": 2820,
+          "matrix_bytes": 9984,
+          "forecast": 462000
+        },
+        "balanced": {
+          "bits": 0,
+          "forward_blocks": 238,
+          "reverse_bands": 238,
+          "distinct": 2820,
+          "matrix_bytes": 9984,
+          "forecast": 462000
+        },
+        "widths": [
+          {
+            "bits": 0,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2820,
+            "matrix_bytes": 9984,
+            "forecast": 462000
+          },
+          {
+            "bits": 1,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 13880,
+            "forecast": 596176
+          },
+          {
+            "bits": 2,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 12128,
+            "forecast": 549632
+          },
+          {
+            "bits": 3,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 11080,
+            "forecast": 525616
+          },
+          {
+            "bits": 4,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 10560,
+            "forecast": 518496
+          },
+          {
+            "bits": 5,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 10296,
+            "forecast": 519568
+          },
+          {
+            "bits": 6,
+            "forward_blocks": 238,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 10176,
+            "forecast": 518584
+          },
+          {
+            "bits": 7,
+            "forward_blocks": 338,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 10120,
+            "forecast": 537512
+          },
+          {
+            "bits": 8,
+            "forward_blocks": 538,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 10096,
+            "forecast": 572264
+          },
+          {
+            "bits": 9,
+            "forward_blocks": 1466,
+            "reverse_bands": 238,
+            "distinct": 2818,
+            "matrix_bytes": 10088,
+            "forecast": 711336
+          },
+          {
+            "bits": 10,
+            "forward_blocks": 3331,
+            "reverse_bands": 238,
+            "distinct": 2817,
+            "matrix_bytes": 10080,
+            "forecast": 1011348
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "bands": 316506,
+      "balanced": 323154
+    }
+  },
+  "citations": {
+    "dump_sha256": "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a",
+    "parts": [
+      {
+        "predicate": 1152921504606874746,
+        "rows": 25059,
+        "columns": 23180,
+        "edges": 352807,
+        "partition_bytes": 75302,
+        "bands": {
+          "bits": 10,
+          "forward_blocks": 1016681,
+          "reverse_bands": 52160,
+          "distinct": 122822,
+          "matrix_bytes": 853344,
+          "forecast": 241559012
+        },
+        "balanced": {
+          "bits": 9,
+          "forward_blocks": 521974,
+          "reverse_bands": 86027,
+          "distinct": 162546,
+          "matrix_bytes": 932560,
+          "forecast": 203298504
+        },
+        "widths": [
+          {
+            "bits": 0,
+            "forward_blocks": 6225,
+            "reverse_bands": 673591,
+            "distinct": 352807,
+            "matrix_bytes": 1554368,
+            "forecast": 693995164
+          },
+          {
+            "bits": 1,
+            "forward_blocks": 7334,
+            "reverse_bands": 653500,
+            "distinct": 349657,
+            "matrix_bytes": 1483424,
+            "forecast": 690990184
+          },
+          {
+            "bits": 2,
+            "forward_blocks": 9649,
+            "reverse_bands": 620606,
+            "distinct": 345077,
+            "matrix_bytes": 1438032,
+            "forecast": 674850236
+          },
+          {
+            "bits": 3,
+            "forward_blocks": 13589,
+            "reverse_bands": 569367,
+            "distinct": 337711,
+            "matrix_bytes": 1399280,
+            "forecast": 638212556
+          },
+          {
+            "bits": 4,
+            "forward_blocks": 21236,
+            "reverse_bands": 495683,
+            "distinct": 324942,
+            "matrix_bytes": 1352232,
+            "forecast": 574891608
+          },
+          {
+            "bits": 5,
+            "forward_blocks": 37853,
+            "reverse_bands": 402558,
+            "distinct": 306617,
+            "matrix_bytes": 1294720,
+            "forecast": 486808376
+          },
+          {
+            "bits": 6,
+            "forward_blocks": 70070,
+            "reverse_bands": 301440,
+            "distinct": 279702,
+            "matrix_bytes": 1215008,
+            "forecast": 385737672
+          },
+          {
+            "bits": 7,
+            "forward_blocks": 134190,
+            "reverse_bands": 211309,
+            "distinct": 245095,
+            "matrix_bytes": 1123008,
+            "forecast": 295509028
+          },
+          {
+            "bits": 8,
+            "forward_blocks": 263965,
+            "reverse_bands": 138324,
+            "distinct": 205148,
+            "matrix_bytes": 1026168,
+            "forecast": 229879244
+          },
+          {
+            "bits": 9,
+            "forward_blocks": 521974,
+            "reverse_bands": 86027,
+            "distinct": 162546,
+            "matrix_bytes": 932560,
+            "forecast": 203298504
+          },
+          {
+            "bits": 10,
+            "forward_blocks": 1016681,
+            "reverse_bands": 52160,
+            "distinct": 122822,
+            "matrix_bytes": 853344,
+            "forecast": 241559012
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "bands": 928674,
+      "balanced": 1007890
+    }
+  }
+}

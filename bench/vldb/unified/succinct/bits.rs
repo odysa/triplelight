@@ -1,0 +1,563 @@
+//! Stable binary partitions. The first matrix uses LSD ordering to induce
+//! true PS ranks. The second uses MSD ordering for numeric range descent.
+use super::image::{malformed, Decoder, Encoder};
+mod build;
+pub(super) use build::Code;
+mod lift;
+mod windows;
+use crate::contract::Work;
+use std::{io, ops::Range};
+
+pub(super) type Span = Range<usize>;
+type OrdinalSink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
+
+#[inline]
+pub(super) fn inspect(a: &[u64], i: usize, w: &mut Work) -> u64 {
+    w.read_bytes += 8;
+    a[i]
+}
+
+const WORDS: usize = 8;
+const STEP: usize = 64 * WORDS;
+const FIELD: usize = 10;
+const SPREAD: u64 = 1 + (1 << FIELD) + (1 << (2 * FIELD));
+const GUARD: u64 = SPREAD << 9;
+const BOUNDARIES: u64 = 128 + (256 << FIELD) + (384 << (2 * FIELD));
+
+/// In an image with at most 2^32−1 bits, a sample has 32 spare bits.
+/// Three 9-bit partial counts and their guards fit in that space.
+fn subprefix(sample: u64, lane: usize) -> usize {
+    if lane == 0 {
+        0
+    } else {
+        ((sample >> ((lane - 1) * FIELD)) & 511) as usize
+    }
+}
+
+/// One sample at the start of every nonempty 512-bit block.
+pub(super) struct Bits {
+    n: usize,
+    ones: usize,
+    words: Vec<u64>,
+    samples: Vec<u64>,
+}
+
+impl Bits {
+    pub(super) fn from_words(n: usize, words: Vec<u64>) -> Self {
+        let mut ones = 0;
+        let samples = words
+            .chunks(WORDS)
+            .map(|chunk| {
+                let acc = ones;
+                if n > u32::MAX as usize {
+                    ones += chunk.iter().map(|v| v.count_ones() as usize).sum::<usize>();
+                    return acc as u64;
+                }
+                let mut sample = (acc as u64) << 32;
+                for lane in 0..4 {
+                    for value in chunk.iter().skip(2 * lane).take(2) {
+                        ones += value.count_ones() as usize;
+                    }
+                    if lane < 3 {
+                        sample |= ((ones - acc) as u64) << (lane * FIELD);
+                    }
+                }
+                sample
+            })
+            .collect();
+        Self {
+            n,
+            ones,
+            words,
+            samples,
+        }
+    }
+
+    pub fn starts(n: usize, positions: impl Iterator<Item = usize>) -> Self {
+        let mut words = vec![0; n.div_ceil(64)];
+        for i in positions {
+            words[i / 64] |= 1 << (i % 64);
+        }
+        Self::from_words(n, words)
+    }
+
+    pub fn len(&self) -> usize {
+        self.n
+    }
+
+    pub(super) fn test(&self, i: usize, w: &mut Work) -> bool {
+        inspect(&self.words, i / 64, w) >> (i % 64) & 1 != 0
+    }
+
+    pub(super) fn next_one(&self, i: usize, w: &mut Work) -> Option<usize> {
+        if i >= self.n {
+            return None;
+        }
+        let mut idx = i / 64;
+        let mut word = inspect(&self.words, idx, w) & (u64::MAX << (i % 64));
+        while word == 0 {
+            idx += 1;
+            if idx >= self.words.len() {
+                return None;
+            }
+            word = inspect(&self.words, idx, w);
+        }
+        Some(idx * 64 + word.trailing_zeros() as usize)
+    }
+
+    pub(super) fn common(&self, other: &Self, w: &mut Work) -> u64 {
+        if std::ptr::eq(self, other) {
+            return self.ones as u64;
+        }
+        w.read_bytes += 16 * self.words.len() as u64;
+        self.words
+            .iter()
+            .zip(&other.words)
+            .map(|(a, b)| (a & b).count_ones() as u64)
+            .sum()
+    }
+
+    pub(super) fn ones(&self) -> usize {
+        self.ones
+    }
+
+    pub(super) fn directory(&self, out: &mut Encoder) -> io::Result<()> {
+        out.directory(&self.words)?;
+        out.directory(&self.samples)
+    }
+
+    pub fn valid_starts(&self, expected: usize) -> bool {
+        self.ones == expected && (self.n == 0 || self.words[0] & 1 == 1)
+    }
+
+    fn ones_before_word(&self, word: usize, w: &mut Work) -> usize {
+        let block = word / WORDS;
+        let sample = inspect(&self.samples, block, w);
+        if self.n <= u32::MAX as usize {
+            let mut count = (sample >> 32) as usize + subprefix(sample, (word % WORDS) / 2);
+            if word % 2 == 1 {
+                count += inspect(&self.words, word - 1, w).count_ones() as usize;
+            }
+            count
+        } else {
+            let mut count = sample as usize;
+            for i in block * WORDS..word {
+                count += inspect(&self.words, i, w).count_ones() as usize;
+            }
+            count
+        }
+    }
+
+    #[inline]
+    pub(super) fn rank(&self, i: usize, w: &mut Work) -> usize {
+        if i == self.n {
+            return self.ones;
+        }
+        if i == 0 {
+            return 0;
+        }
+        let mut count = self.ones_before_word(i / 64, w);
+        if !i.is_multiple_of(64) {
+            count +=
+                (inspect(&self.words, i / 64, w) & ((1 << (i % 64)) - 1)).count_ones() as usize;
+        }
+        count
+    }
+
+    /// Sequential delimiter enumeration for a bounded column scan.
+    pub(super) fn cuts(&self, w: &mut Work) -> Vec<u32> {
+        let mut cuts = Vec::with_capacity(self.ones + 1);
+        for i in 0..self.words.len() {
+            let mut bits = inspect(&self.words, i, w);
+            while bits != 0 {
+                cuts.push((64 * i + bits.trailing_zeros() as usize) as u32);
+                bits &= bits - 1;
+            }
+        }
+        cuts.push(self.n as u32);
+        w.buffered += cuts.len() as u64;
+        cuts
+    }
+
+    pub fn owner(&self, i: usize, w: &mut Work) -> usize {
+        self.rank(i + 1, w) - 1
+    }
+
+    fn forward(&self, i: usize, w: &mut Work) -> (usize, usize) {
+        let word = inspect(&self.words, i / 64, w);
+        let b = (word >> (i % 64) & 1) as usize;
+        let ones =
+            self.ones_before_word(i / 64, w) + (word & ((1 << (i % 64)) - 1)).count_ones() as usize;
+        (
+            b,
+            if b == 0 {
+                i - ones
+            } else {
+                self.n - self.ones + ones
+            },
+        )
+    }
+
+    fn split(&self, r: Span, w: &mut Work) -> [Span; 2] {
+        let l = self.rank(r.start, w);
+        let h = self.rank(r.end, w);
+        let base = self.n - self.ones;
+        [r.start - l..r.end - h, base + l..base + h]
+    }
+
+    pub(super) fn select(&self, one: bool, mut index: usize, w: &mut Work) -> usize {
+        let packed = self.n <= u32::MAX as usize;
+        let prefix = |i: usize, w: &mut Work| {
+            let sample = inspect(&self.samples, i, w);
+            let count = if packed {
+                (sample >> 32) as usize
+            } else {
+                sample as usize
+            };
+            (if one { count } else { i * STEP - count }, sample)
+        };
+        let (mut l, mut r) = (0, self.samples.len());
+        let (mut skipped, mut sample) = (0, 0);
+        // A linear guess is checked by predecessor inequalities. At most
+        // two extra probes before deterministic binary search on skew.
+        if packed && r > 4 {
+            let total = if one { self.ones } else { self.n - self.ones };
+            let guess = ((index as u64 * self.n as u64) / (total as u64 * STEP as u64)) as usize;
+            let (c, v) = prefix(guess, w);
+            if c <= index {
+                l = guess;
+                skipped = c;
+                sample = v;
+                if l + 1 < r {
+                    let (next, v) = prefix(l + 1, w);
+                    if next > index {
+                        r = l + 1;
+                    } else {
+                        l += 1;
+                        skipped = next;
+                        sample = v;
+                    }
+                }
+            } else {
+                r = guess;
+                let (last, v) = prefix(r - 1, w);
+                if last <= index {
+                    l = r - 1;
+                    skipped = last;
+                    sample = v;
+                } else {
+                    r -= 1;
+                }
+            }
+        }
+        while r - l > 1 {
+            let mid = l + (r - l) / 2;
+            let (count, v) = prefix(mid, w);
+            if count > index {
+                r = mid;
+            } else {
+                l = mid;
+                skipped = count;
+                sample = v;
+            }
+        }
+        index -= skipped;
+        let mut first = l * WORDS;
+        if packed {
+            if l == 0 && sample == 0 {
+                sample = inspect(&self.samples, 0, w);
+            }
+            let partials = sample & 0x3fff_ffff;
+            let fields = if one { partials } else { BOUNDARIES - partials };
+            // Each guarded field is nonnegative independently. A set
+            // guard after subtraction means partial <= the residual rank.
+            let lane = ((((index as u64 * SPREAD) | GUARD) - fields) & GUARD).count_ones() as usize;
+            index -= subprefix(fields, lane);
+            first += 2 * lane;
+        }
+        for j in first..self.words.len() {
+            let word = inspect(&self.words, j, w);
+            let mut candidates = if one { word } else { !word };
+            let pop = candidates.count_ones() as usize;
+            if index < pop {
+                for _ in 0..index {
+                    candidates &= candidates - 1;
+                }
+                return j * 64 + candidates.trailing_zeros() as usize;
+            }
+            index -= pop;
+        }
+        unreachable!("select beyond last rank")
+    }
+
+    pub fn cut(&self, group: usize, w: &mut Work) -> usize {
+        if group == self.ones {
+            self.n
+        } else if group == 0 || self.n == self.ones {
+            group
+        } else {
+            self.select(true, group, w)
+        }
+    }
+
+    pub fn expand(&self, r: Span, w: &mut Work) -> Span {
+        self.cut(r.start, w)..self.cut(r.end, w)
+    }
+
+    pub fn group(&self, i: usize, w: &mut Work) -> Span {
+        self.expand(i..i + 1, w)
+    }
+
+    pub fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        out.payload(&self.words)?;
+        out.directory(&self.samples)
+    }
+
+    pub fn decode(reader: &mut Decoder, n: usize) -> io::Result<Self> {
+        let bits = Self::from_words(n, reader.words(n.div_ceil(64))?);
+        if !n.is_multiple_of(64) && bits.words.last().unwrap() >> (n % 64) != 0 {
+            return Err(malformed());
+        }
+        for &expected in &bits.samples {
+            if reader.word()? != expected {
+                return Err(malformed());
+            }
+        }
+        Ok(bits)
+    }
+}
+
+fn width(sigma: usize) -> usize {
+    (usize::BITS - sigma.saturating_sub(1).leading_zeros()) as usize
+}
+
+/// Equal labels in a stable partition form an interval at the last level.
+/// The within-interval offset encodes their order in the source stream.
+pub(super) struct Matrix {
+    layers: Vec<Bits>,
+    lsd: bool,
+}
+
+impl Matrix {
+    pub fn new(mut input: Vec<usize>, sigma: usize, lsd: bool) -> Self {
+        let levels = width(sigma);
+        let mut layers = Vec::with_capacity(levels);
+        let mut next = vec![0; input.len()];
+        for depth in 0..levels {
+            let shift = if lsd { depth } else { levels - 1 - depth };
+            let bits = Bits::starts(
+                input.len(),
+                input
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &code)| ((code >> shift) & 1 == 1).then_some(i)),
+            );
+            if depth + 1 < levels {
+                let mut at = [0, bits.n - bits.ones];
+                for &code in &input {
+                    let j = &mut at[(code >> shift) & 1];
+                    next[*j] = code;
+                    *j += 1;
+                }
+                std::mem::swap(&mut input, &mut next);
+            }
+            layers.push(bits);
+        }
+        Self { layers, lsd }
+    }
+
+    fn shift(&self, d: usize) -> usize {
+        if self.lsd {
+            d
+        } else {
+            self.layers.len() - 1 - d
+        }
+    }
+
+    /// Invert the stable partitions in linear sweeps over consecutive
+    /// bitvectors. The two scratch columns contain suffix codes only.
+    pub(super) fn unpack(&self, n: usize, w: &mut Work) -> Vec<u32> {
+        let mut suffix = vec![0u32; n];
+        if self.layers.is_empty() {
+            w.buffered += n as u64;
+            return suffix;
+        }
+        let mut current = vec![0u32; n];
+        for (d, layer) in self.layers.iter().enumerate().rev() {
+            let mut at = [0, n - layer.ones];
+            let shift = self.shift(d);
+            for (i, chunk) in current.chunks_mut(64).enumerate() {
+                let mut bits = inspect(&layer.words, i, w);
+                for dest in chunk {
+                    let bit = (bits & 1) as usize;
+                    *dest = suffix[at[bit]] | ((bit as u32) << shift);
+                    at[bit] += 1;
+                    bits >>= 1;
+                }
+            }
+            w.buffered += n as u64;
+            std::mem::swap(&mut current, &mut suffix);
+        }
+        suffix
+    }
+
+    pub fn route(&self, mut i: usize, w: &mut Work) -> (usize, usize) {
+        let mut code = 0;
+        for (d, bits) in self.layers.iter().enumerate() {
+            let (bit, next) = bits.forward(i, w);
+            code |= bit << self.shift(d);
+            i = next;
+        }
+        (code, i)
+    }
+
+    pub fn back(&self, mut i: usize, w: &mut Work) -> (usize, usize) {
+        let mut code = 0;
+        for (d, bits) in self.layers.iter().enumerate().rev() {
+            let base = bits.n - bits.ones;
+            let bit = i >= base;
+            code |= (bit as usize) << self.shift(d);
+            i = bits.select(bit, if bit { i - base } else { i }, w);
+        }
+        (code, i)
+    }
+
+    /// Absolute terminal cut immediately after all matching labels
+    /// in [0, i). Includes the prefix of every other terminal label.
+    pub fn boundary(&self, mut i: usize, code: usize, w: &mut Work) -> usize {
+        for (d, layer) in self.layers.iter().enumerate() {
+            let count = layer.rank(i, w);
+            i = if code >> self.shift(d) & 1 == 0 {
+                i - count
+            } else {
+                layer.n - layer.ones + count
+            };
+        }
+        i
+    }
+
+    pub fn map(&self, mut interval: Span, code: usize, w: &mut Work) -> Span {
+        for (d, bits) in self.layers.iter().enumerate() {
+            interval = bits.split(interval, w)[(code >> self.shift(d)) & 1].clone();
+        }
+        interval
+    }
+
+    /// Number less than the requested code in an arbitrary source interval.
+    pub fn less(&self, r: Span, code: usize, w: &mut Work) -> usize {
+        if code == 0 {
+            return 0;
+        }
+        self.lower_rank(r, code, w).0
+    }
+
+    /// Partition around one symbol. The final live prefix certifies a hit.
+    pub fn lower_rank(&self, mut r: Span, code: usize, w: &mut Work) -> (usize, bool) {
+        debug_assert!(!self.lsd);
+        if code >= 1usize << self.layers.len() {
+            return (r.len(), false);
+        }
+        let mut n = 0;
+        for (d, bits) in self.layers.iter().enumerate() {
+            let [zero, one] = bits.split(r, w);
+            if code >> self.shift(d) & 1 == 0 {
+                r = zero;
+            } else {
+                n += zero.len();
+                r = one;
+            }
+            if r.is_empty() {
+                break;
+            }
+        }
+        (n, !r.is_empty())
+    }
+
+    /// Enumerate present symbols in numeric order with their terminal spans.
+    pub fn leaves(
+        &self,
+        r: Span,
+        codes: &Span,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, Span, &mut Work) -> bool,
+    ) -> bool {
+        debug_assert!(!self.lsd);
+        fn descend(
+            layers: &[Bits],
+            r: Span,
+            base: usize,
+            codes: &Span,
+            w: &mut Work,
+            emit: &mut dyn FnMut(usize, Span, &mut Work) -> bool,
+        ) -> bool {
+            if r.is_empty() || base >= codes.end || base + (1 << layers.len()) <= codes.start {
+                return true;
+            }
+            if let Some((head, tail)) = layers.split_first() {
+                let [zero, one] = head.split(r, w);
+                descend(tail, zero, base, codes, w, emit)
+                    && descend(tail, one, base + (1 << tail.len()), codes, w, emit)
+            } else {
+                emit(base, r, w)
+            }
+        }
+        descend(&self.layers, r, 0, codes, w, emit)
+    }
+
+    /// The source intervals must each contain distinct labels. A full child
+    /// certifies all labels of its sibling operand in that numeric range.
+    pub fn intersect(
+        &self,
+        a: Span,
+        b: Span,
+        w: &mut Work,
+        mut emit: Option<&mut OrdinalSink>,
+    ) -> u64 {
+        debug_assert!(!self.lsd);
+        fn descend(
+            layers: &[Bits],
+            a: Span,
+            b: Span,
+            base: usize,
+            w: &mut Work,
+            emit: &mut Option<&mut OrdinalSink>,
+            n: &mut u64,
+        ) -> bool {
+            if a.is_empty() || b.is_empty() {
+                return true;
+            }
+            if emit.is_none() && (a == b || a.len().max(b.len()) == 1usize << layers.len()) {
+                *n += a.len().min(b.len()) as u64;
+                return true;
+            }
+            if let Some((head, tail)) = layers.split_first() {
+                let [az, ao] = head.split(a, w);
+                let [bz, bo] = head.split(b, w);
+                descend(tail, az, bz, base, w, emit, n)
+                    && descend(tail, ao, bo, base + (1 << tail.len()), w, emit, n)
+            } else {
+                *n += 1;
+                emit.as_mut().unwrap()(base, w)
+            }
+        }
+        let mut n = 0;
+        descend(&self.layers, a, b, 0, w, &mut emit, &mut n);
+        n
+    }
+
+    pub fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        for layer in &self.layers {
+            layer.encode(out)?;
+        }
+        Ok(())
+    }
+
+    pub fn decode(reader: &mut Decoder, n: usize, sigma: usize, lsd: bool) -> io::Result<Self> {
+        Ok(Self {
+            layers: (0..width(sigma))
+                .map(|_| Bits::decode(reader, n))
+                .collect::<io::Result<_>>()?,
+            lsd,
+        })
+    }
+}

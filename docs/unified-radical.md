@@ -1,0 +1,1700 @@
+# Shared stars over ordered subjects
+
+This isolated experiment asks whether the logical union of repeating RDF
+stars can serve as both an index and a factorized intermediate. It handles
+an immutable set of triples represented by opaque unsigned 64-bit IDs.
+All six permutations use the same grammar. The [prototype](../bench/vldb/unified/radical/)
+is separate from the production storage format. The image has one canonical
+incidence stream and a separately charged transpose of rule memberships.
+That transpose is redundant information. A strict single-copy claim would
+require eliminating or reducing it.
+
+## Closest work and the question left open
+
+| Primary work | Established technique relevant to this experiment |
+|---|---|
+| [RDF-3X](https://www.vldb.org/pvldb/vol1/1453927.pdf) and [Hexastore](https://people.csail.mit.edu/tdanford/6830papers/weiss-hexastore.pdf) | Six ordered access paths, with compressed keys in RDF-3X and shared value lists between paired indexes in Hexastore. |
+| [HDT](https://aic.ai.wu.ac.at/~polleres/publications/fern-etal-2013-HDT-JWS.pdf) and [HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf) | Separate dictionary and adjacency components, with additional predicate and object navigation for queries. |
+| [BitMat](https://cse.iitk.ac.in/users/atrem/papers/www10_medha.pdf), [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf) and [BMatrix](https://arxiv.org/abs/2002.11622) | Direct matrix filtering, compact triple incidence and hierarchical bitmap encodings. |
+| [Compact binary relations](https://arxiv.org/abs/1201.3602) and [compressed RDF tries](https://pages.di.unipi.it/pibiri/papers/RDF19.pdf) | Rich navigation over one relation, and compressed monotone sequences for trie levels. |
+| [RDFCSA](https://arxiv.org/abs/2009.10045), [The Ring](https://aidanhogan.com/docs/ring-graph-wco.pdf) and [New Compressed Indices for Multijoins](https://arxiv.org/abs/2408.00558) | Circular suffix search, FM-style reordering via wavelet trees and bidirectional extensions for worst-case-optimal joins. |
+| [CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5) and [joins on compressed quadtrees](https://arxiv.org/abs/1908.01812) | Partial trie switching and direct multiway query processing over compact representations. Our index has no worst-case-optimal join theorem. |
+| [Compacting Frequent Star Patterns in RDF Graphs](https://arxiv.org/abs/2003.05238) and [virtual nodes for compressed graphs](https://www.internetmathematicsjournal.com/article/1489-speeding-up-algorithms-on-compressed-web-graphs/attachment/4433.pdf) | Factor common sets of neighbors, including repeated RDF predicate–object stars, through surrogate structures. |
+| [Grammar-Based Graph Compression](https://arxiv.org/abs/1704.05254) and [Incidence-Type-RePair](https://arxiv.org/abs/2306.01028) | Replace frequent subgraphs or incidence pairs by grammar rules and answer some queries without expansion. |
+| [Segment trees](https://www.itseng.org/research/papers/topics/VLSI_Physical_Design_Automation/Physical_Verification/DRC/Geometric_Intersection_Problems/1980-Bentley.pdf) | Canonical interval decomposition and point stabbing along a root-to-leaf path. |
+
+Each ingredient has close precedents. The question here is whether a
+single ordered hierarchy optimized for *all* predicates can reduce both
+token count and work for intersections and bag aggregates enough to pay
+for ordered navigation. The experiments do not establish priority for
+the grammar, recurrence or aggregate identity.
+
+## Representation
+
+Let N be the number of distinct triples, S the number of distinct subjects,
+and D the number of distinct pairs (p,o). Input is in SPO order, possibly
+with adjacent duplicate triples. Collapse duplicates and assign each
+distinct subject its zero-based rank in unsigned ID order. Subjects need
+not have consecutive IDs. A leaf i has the set A_i of all its (p,o)
+labels, including every value of a multivalued predicate.
+
+Choose any full binary tree whose leaves in order are these S ranks.
+Every node v spans a half-open interval I_v of ranks. Define
+
+    common(v) = intersection of A_i over i in I_v
+    owned(v)  = common(v) minus common(parent(v))
+
+with the parent's set empty at the root. Store a production only if
+owned(v) is nonempty. It denotes I_v times owned(v). A production
+identifier is internal and never becomes an RDF term. Active productions
+are sorted by first rank ascending and end rank descending. Every active
+production records its nearest active ancestor.
+
+**Unique ownership.** Fix one subject rank and one label. Following the
+path from the root to this leaf, the common sets only gain labels. Each
+present label has exactly one first occurrence and an absent label has
+none. Thus the productions partition the distinct input triples. For each
+label its owners form an antichain, so their rank intervals are disjoint
+and ordered by production ID. A subject query uses precisely the owners
+on one active ancestor chain. An empty graph has no production or label.
+
+**Construction.** At an internal node merge two sorted lists, return
+their intersection upward and finalize the two sorted residuals as child
+productions. The root finalizes the last intersection. This construction
+never introduces a blank node or orders subjects by popularity.
+Let H be the number of active productions and C the total number of
+production–label incidences. Each shared label replaces two entries by
+one. It saves one entry independently of whether a later merge absorbs
+it again. Therefore
+
+    C = N − sum over internal v of |common(v)|.
+
+The final residuals and the promotions account for exactly N labels.
+The merge phase touches O(N) entries since the total size of all internal
+common sets is N−C. D ≤ C ≤ N, and H ≤ min(C,2S−1) for S positive.
+The balanced version splits each interval at its midpoint. It sorts
+H productions, C incidence records and D label IDs. Total comparison
+work is O(N + H log H + C log C + D log D) after input ordering, with
+O(N) worst-case auxiliary words. The implementation is in memory.
+A streaming stack could finalize residuals after each sibling merge,
+but external sorting and inversion of C incidences remain necessary
+for this encoder. These costs can approach a second full edge sort.
+
+**Lower bounds.** In a fixed subject order a label with r separated runs
+of present subjects needs at least r interval tokens in any such grammar.
+If adjacent stars are disjoint, C = N for every ordered tree, even if
+there are just two distinct stars alternating through the whole data.
+Changing the tree cannot fix this adversary. For a fixed known universe
+of S by D possible incidences, a representation covering all N-element
+relations needs at least log₂ binomial(S D,N) bits in the worst case.
+The bound concerns arbitrary incidence sets on known catalogs. It does
+not constrain an individual highly structured instance. Catalogs and
+RDF term dictionaries are additional costs.
+
+## Physical image and layers
+
+The production baseline uses compressed triple orders and can derive
+some orders at access time. In early prototype a2b46c6d the grammar
+constructor also assembled the packed image. A separate structure check
+found a cycle between the grammar and index. The revised emitter supplies
+an ordered stream of productions without seeing the query layout.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    Raw[Sorted triples] --> Orders[Compressed triple orders]
+    Orders --> Probe[Stored or derived access]
+    First[First experimental index] --> Mix[Factor and encode]
+    Mix --> First
+  end
+  subgraph After
+    Input[Sorted triples] --> Merge[Sorted sibling intersections]
+    Merge --> Rules[Ordered interval productions]
+    Rules --> Encode[Packed image builder]
+    Encode --> Grammar[Subject ranks and owner intervals]
+    Encode --> Labels[Label catalog and canonical owners]
+    Encode --> Aux[Ancestor and OP navigation]
+    Encode --> Replica[Charged owner to label transpose]
+    Grammar --> Query[Ordered relation interface]
+    Labels --> Query
+    Aux --> Query
+    Replica --> Query
+    Query --> Fold[Interval intersection and weighted COUNT]
+  end
+```
+
+Image version TLRAD001 begins with eight magic bytes and N as a
+little-endian u64. Each of eleven columns stores a u64 length, u64 base,
+one-byte bit width and tightly packed low bits of offsets from the base
+in little-endian u64 words. Constant columns have no data words.
+Strictly increasing subject IDs and CSR boundaries first subtract the
+element ordinal. Decoding adds it back. Every array is restored from
+the image. No access path is reconstructed from a hidden copy of the
+input. Opening validates ordering, offsets, nesting, parent links,
+disjoint label runs, matching incidences and expanded mass. These are
+experimental same-version files from trusted builders. There is no
+corruption checksum, hostile-input hardening or transaction support.
+
+| Class | Column contents in wire order |
+|---|---|
+| Payload | S subject IDs, H interval starts, H lengths, D predicates, D objects, D+1 label boundaries, C owner IDs |
+| Navigation | H parent distances, D label ordinals in OP order |
+| Replicas | H+1 production boundaries and C label ordinals in production order |
+
+When every active interval is a singleton, starts, lengths and parent
+distances are implicit and these three columns have length zero.
+For column j with encoded width w_j and length n_j the exact image
+length is
+
+    203 + sum_j 8 ceil(n_j w_j / 64) bytes.
+
+All eleven column headers are charged as framing, including their bases.
+The transpose duplicates the compressed incidence relation by address.
+Counting it separately prevents conflating shared term payload with
+elimination of information redundancy. The external RDF term dictionary
+is not present in ID-only experiments.
+
+## Access and operation costs
+
+Let h be tree height including the leaf and d_s the degree of subject s.
+Binary searches on empty ranges use constant time. Write c_t for a
+label's number of owners.
+
+| Operation | Implementation and cost |
+|---|---|
+| Membership | Find subject rank and label, then the first owner ending after the rank. O(log S + log D + log c_t). |
+| Reverse neighbors and reverse seek | Concatenate disjoint intervals for one (p,o) and expand through the subject map. A lower bound additionally searches subject ranks and interval ends. Reporting k answers costs O(log D + log S + log c_t + k). |
+| Forward neighbors | Locate the subject by rank. Stab its innermost active production by predecessor and parent links. For each ancestor search the PO label interval in its ordered transpose. With k matches the bound is O(log S + log H + h log D + k log(k+1)), including the local sort when needed. |
+| Predicates at a fixed pair | Filter the active chain by object, costing O(log S + log H + h + d_s + k log(k+1)). There is no per-production OP replica. |
+| SPO and SOP | Visit subjects in rank order. With several active productions sort the gathered label positions per subject. SOP also reorders a single production. Worst transient buffer O(max d_s). |
+| POS and OPS | PO catalog order or one OP permutation followed by interval expansion. A full scan costs O(D+C+N). |
+| PSO and OSP | For each outer key, merge one subject stream per matching label. For g such labels and k results the group costs O(log D + g log(g+1) + k log(g+1)) plus interval searches for nonzero subject lower bounds. The heap can require Θ(g) positions even for the first result. |
+| Counts | Empty prefix uses N. Subject-only sums the active chain lengths. Predicate-only or object-only sums owner lengths in matching groups. Two-key subject-last counts sum interval lengths, object-last counts use local rank differences and predicate-last counts filter labels. |
+
+Every range applies to the first unfixed coordinate. An exact three-key
+prefix has no free coordinate. A false callback ends emission immediately.
+Local sorting and heap preparation already done to find the first row
+are charged to that request.
+
+The logical meter charges eight bytes for each loaded column base and
+eight per packed word touched, including rereads and straddles. Scalar
+lengths, widths and the resident total are metadata outside this traffic
+counter. Full output triples count as decoded. Counts and intersections
+can project only keys and positions. A buffered element is a transient
+position, label, degree or heap entry. Sorted elements include every heap
+insertion and every element submitted to a local comparison sort. These
+are logical work units. They do not measure CPU cache misses or physical
+device I/O.
+
+## Direct execution
+
+For two reverse-neighbor probes, merge their two disjoint interval lists.
+Advance whichever ends first, advancing both on ties. Every rank in the
+intersection belongs to exactly one overlapping pair. Count the overlap
+lengths without expanding subjects, or report matching IDs in rank order.
+Work after label lookup is O(c_a+c_b) plus output cost, with constant
+auxiliary memory. Other orientations buffer one sorted ID stream and
+merge it with the other, charging all local sorting and projection.
+
+For star aggregation take k mandatory predicate arms sharing a subject
+variable and with distinct private object variables. Repeated predicates
+are allowed. Let d_j(v) be the number of labels of predicate j along the
+active ancestor path through v, and F(v) the product of these k degrees.
+Set F above a root to zero. The exact bag cardinality is
+
+    sum over active v of |I_v| ( F(v) − F(parent(v)) ).
+
+Each subject belongs to a chain. Its summands telescope to its product
+of final degrees, which counts every combination of private witnesses.
+Summing across subjects gives the formula. The implementation obtains
+local degrees by bisection, keeps a depth-first stack of inherited
+degrees and checks u128 arithmetic. Cost is O(k log D + H k log D)
+with O(k h) live scratch. This can skip all N logical rows. Overflow
+and an empty specification yield no result. No claim is made for
+DISTINCT, shared variables, OPTIONAL, filters, named graphs, entailment
+or datatype semantics. Those depend on the rest of the engine.
+
+The interval intersection can restrict candidate endpoint sets for CRJ.
+A shared one-hop adjacency fact alone does not certify reachability at
+arbitrary depth. This experiment gives no new CRJ competitive ratio.
+
+## Verification and reproduction
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -D warnings -O --test main.rs -o "$OUT/tests"
+"$OUT/tests"
+rustc +1.100.0 --edition=2021 -D warnings -O main.rs -o "$OUT/grammar"
+"$OUT/grammar" build "$INPUT" "$IMAGE"
+"$OUT/grammar" verify "$INPUT" "$IMAGE"
+"$OUT/grammar" count "$IMAGE" 1 2
+```
+
+Input consists of consecutive little-endian u64 triples sorted SPO.
+The local oracle checks all 256 relations on two IDs including zero and
+the largest u64, repeated triples, mixed-width sparse IDs, callback stop,
+range boundaries, all six orders, intersections, join counts, bad framing
+and arithmetic overflow. It compares reconstructed answers to independent
+row sets. The shared verifier at b8429a0d additionally ran 262 cases.
+The repository structure gate indexes the Cargo workspace. For a separate
+structure check, copy contract.rs and the radical folder into a temporary
+Cargo package with binary path radical/main.rs, then run deslop-please
+without an allow file.
+
+## Diagnostic study design
+
+The [process driver](../bench/vldb/unified/radical/study/ledger.py) records
+individual samples, metered work and every failed attempt. Each process
+uses one relation on one graph. The independent three- and six-order
+compressed controls come from b8429a0d. The primary intervention is
+subject order. Compare groups of 250 consecutive subjects with a stripe
+permutation that retains the same degree sequences and shared target
+frequencies. Each subject has sixteen labels, fourteen shared and two
+private. At exactly one million edges, the 62,500 subjects form a
+250 by 250 grid, so swapping the two grid coordinates converts one
+assignment into the other, modulo private target renaming.
+
+Other deterministic controls use globally identical stars, groups of
+five identical stars, two global hubs with periodic and private labels,
+an injective mixed permutation of object IDs and the same last graph
+with alternating high bits. The multiplier is odd modulo a power of two.
+The graph named random therefore has a deterministic scattering of
+unique objects, with no statistical claim of independence. Each graph
+has four predicates. Fresh process starts use an initial order and its
+reverse. This is a shared-host diagnostic, with uncontrolled CPU
+frequency and OS pages. No process claims a cold OS cache.
+
+Benchmarks separate in-memory build on sorted IDs, serialization to a
+byte vector and reopening from that vector. There is no temporary disk
+or external sort in this stage. The time tool measures CPU and peak
+resident memory over the whole process, including generation, query
+execution and the independent verification pass. It cannot isolate
+ingestion CPU or peak memory. Build times exclude initial sorting, term
+assignment, storage writes and dictionary construction.
+
+Each layout serves the same 127 deterministic subject and label probes.
+The fixed reverse intersection compares one sampled triple with the
+first triple for its subject. Membership alternates original predicates
+and their complements. Report p95 and p99 only for at least 100 samples.
+Full scans, three evaluations of a two-arm aggregate per process, and
+build metrics have descriptive medians. The aggregate uses the two
+most frequent predicates with ties broken by ID, repeating the sole
+predicate on a one-predicate graph. The control scans SPO and accumulates
+per-subject counts. The grammar uses the weighted formula. An independent
+scan of the input gives the expected multiplicity. Each of six complete
+ordered scans of every reopened index is then checked row for row
+against a separately sorted input copy. A schedule or sum disagreement
+invalidates the comparison.
+
+The optional real inputs are approved training subsets only. The driver
+checks their dump hashes and preserves the corresponding native summary
+including dictionary size. It withholds timing, CPU and RSS from these
+structural observations. The native baseline is the reported production
+store size including its own framing. A hypothetical grammar total adds
+the exact source dictionary to the grammar image. The grammar has no
+production manifest, HTTP service or integrated SPARQL evaluator.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/experiment.rs -o "$OUT/study"
+python3 -B study/ledger.py "$OUT/study.gz" --exe "$OUT/study" --sources "$SOURCE"
+python3 -B study/ledger.py "$OUT/study.gz" > "$OUT/study.json"
+```
+
+Omit the sources flag for synthetic-only runs. A small run with
+`--rows 1600` exercises the driver and both reference encodings.
+
+## Intervention on grammar shape
+
+The first [balanced-tree study](../bench/vldb/unified/radical/results/README.md)
+found little actual factoring on the two non-synthetic inputs. To isolate
+this effect the second study changes only the grammar, preserving subject
+order, catalog rules, packing, navigation, complete build accounting and
+all query paths. The flat version stores one production per live subject
+with C = N. The balanced version uses midpoint splits. The local version
+fixes the balanced splits above windows of at most 32 subjects and chooses
+an optimal alphabetic tree independently within each window. No window
+may reorder IDs. All grouping, scoring and incidence sorts run inside
+the measured build call.
+
+**Objective.** Minimize the lexicographically ordered triple (C,H,A),
+where A is the sum of the lengths of active intervals. A is exactly the
+number of active production visits across one ancestor-chain enumeration
+per subject, excluding predecessor search. H and A are tie breakers.
+C determines the number of canonical and transposed incidence positions.
+These criteria do not optimize encoded bytes, CPU time or cache misses.
+A tree with fewer positions can widen another packed column.
+
+**Interval statistics.** For a closed interval [i,j], let W(i,j) be
+the number of labels present at every leaf from i through j. Merge
+successive sorted leaf lists once, carrying each label's consecutive
+run start from the previous leaf. At j, collect a histogram of those
+starts. Its cumulative count through i gives W(i,j). This requires
+O(M+b²) time for M input rows and b subjects in one window. Duplicate
+triples are collapsed before counting. Comparing run starts uses only
+the previous and current leaf. If every adjacent intersection has
+the same size as the full-window intersection, they must all equal it
+by inclusion, so the midpoint tree is already optimal.
+
+**Recurrence and exactness.** Each subproblem stores its maximum savings
+and, conditional on those savings, its minimum number of active descendants
+and minimum descendant coverage. The node itself is excluded from those
+last two quantities. A leaf has three zeroes. For a split of I into L,R,
+write a(X) = 1 if W(X) > W(I), else zero. Common sets only grow toward a
+child. Thus a(X) determines exactly whether the child has any owned labels,
+independently of deeper splits. The candidate tuple is
+
+    savings = W(I) + savings(L) + savings(R)
+    heads   = heads(L) + heads(R) + a(L) + a(R)
+    area    = area(L) + area(R) + |L| a(L) + |R| a(R).
+
+Select the smallest tuple (−savings,heads,area) over every split,
+breaking remaining ties by imbalance and then the left split position.
+Common sets depend only on the interval. The child optimum for a fixed
+interval cannot change any ancestor's statistics. Induction gives the
+optimum for each interval and hence for all trees respecting the fixed
+upper hierarchy. It also establishes that the local result cannot lose
+to the midpoint tree under this objective. The optimum among unrestricted
+trees can be better. Dynamic programming costs O(b³) time and O(b²)
+cells per window, giving O(N + S b²) additional work before encoding,
+with b bounded by 32. The path height can increase by up to b−1 levels
+inside one window.
+
+An independent enumeration over all five ordered trees and all 7⁴
+sequences of four nonempty stars on a three-label alphabet agreed with
+the recurrence. Of these, 834 used fewer tokens than midpoint splits and
+another 108 used fewer active productions at the same token count. The
+five leaf masks (1,1,3,7,6) have optima with C = 5 and H = 4 at either
+A = 7 or A = 8. The final tie breaker on area selected seven.
+
+The second protocol repeats the original synthetic controls and real
+structural observations, restricting layouts to flat, balanced and local.
+Use `--layouts flat balanced local` with the experiment command. The
+matched image removes any advantage due solely to the front-coded
+reference format. Keep all cases even where fewer tokens cost more bytes.
+The standalone build commands are `flat`, `build` and `local`, respectively.
+Production and shared-harness defaults remain unchanged.
+
+## A single mapping between two incidence orders
+
+The matched shape study exposes a second source of redundancy. Even if
+two subjects share every label, the first prototype gives each stored
+token a head number and a transposed label number. This intervention
+keeps the grammar fixed, stores a single permutation of incidence slots
+and measures the navigation paid for dropping one posting list.
+
+```mermaid
+flowchart LR
+  subgraph Mirrored
+    T[Label offset] --> H[Head ID array]
+    R[Head offset] --> P[Label ID array]
+  end
+  subgraph Single
+    A[Head offset] --> I[Local slot]
+    I --> M[One slot permutation]
+    M --> B[Posting slot]
+    B --> L[Label predecessor]
+    B --> J[Sampled cycle walk]
+    J --> I
+    I --> Q[Head predecessor]
+  end
+```
+
+**Numbering.** Number all C tokens by (head, label) to give local slots,
+and by (label, head) to give posting slots. Each token appears exactly
+once under both numberings, so the map π from local to posting slots
+is bijective. Consecutive slots within a head visit strictly increasing
+labels. Consecutive postings within a label visit strictly increasing,
+disjoint subject intervals. Head and label boundary columns are strictly
+increasing, both starting at zero and ending at C. For a slot, predecessor
+of the slot among its group offsets gives the group ID. When every
+group has one token the ID equals the slot. Hence the map and the two
+boundary columns recover both incidence lists without a second full
+map. All previous order, range, intersection and aggregate proofs apply
+with these lookups in place of direct loads.
+
+**Existing technique.** The inverse uses [Munro, Raman, Raman and Rao,
+section 3.1](https://arxiv.org/pdf/1108.1983). [Barbay and
+Navarro](https://arxiv.org/pdf/0902.1038) also study exploiting regularity
+in permutations. This experiment uses a fixed-width permutation and
+charges all of its bits. The shortcut technique is established. The
+question here is how much direct interval and star execution survives
+when one physical orientation of a grammar is removed.
+
+Set L = 16. Scan cycles beginning with the least unseen slot. A cycle
+of length at most L gets no marks. In a longer cycle, mark positions
+0,L,2L,… in traversal order and associate each mark with the preceding
+mark, circularly. A bit mask and exclusive prefix population per 64 slots
+translate a mark into its dense array index with one masked population
+count. To invert a slot x, walk until reaching a mark or an edge back
+to x. On reaching a mark, jump back to the previous mark and resume
+walking until the next edge would reach x. Report the tail of that edge.
+At most one jump is allowed. If x itself is marked, the walk traces the
+preceding gap. Otherwise the walk to the next mark and the walk from
+the preceding mark to x partition the same gap. Thus there are at most
+L direct map probes and L mask probes in either case, including short
+cycles. Forward mode stores π. Reverse mode stores π inverse.
+
+**Wire and charges.** TLRAD002 stores forward mode and TLRAD003 stores
+reverse mode. Relative to TLRAD001, the seventh column now contains the
+permutation. Columns 1 through 6 and 8 through 10 retain their meanings.
+The final transpose is replaced by three columns for masks, exclusive
+population prefixes and preceding marks. Framing grows to 237 bytes.
+Payload includes the permutation. The head boundaries, masks and prefixes
+are charged as navigation. The preceding mark pointers are conservatively
+charged as replicas. The reverse ordering of the distinct label catalog
+also remains charged as navigation. D near C can make this catalog
+index as large as another posting column. A single incidence payload
+does not eliminate navigation redundancy.
+
+Let d(x) = ceil(log₂ max(1,x)), D the distinct label count, H the number
+of active rules and M the number of marks. Replacing both maps removes
+C(d(H) + d(D)) logical bits for C > 0, since every group ID occurs.
+The replacement costs C d(C) plus at most
+
+    ceil(C / 64) (64 + d(M + 1)) + M d(C)
+
+bits for shortcuts, before padding and the extra 34 bytes of framing.
+Every marked cycle of length q has ceil(q/L) marks, so M < 2C/L for
+C > 0. Sparse incidence can leave headroom for savings. Close to
+C = HD, d(C) alone can consume nearly the entire previous budget.
+This bound concerns this encoding. It is not an entropy lower bound on
+all possible representations of the incidence relation.
+
+**Work.** Filling the map uses the existing token sort, scattering each
+posting to the next slot of its owner. A visited bit vector identifies
+cycles while assigning marks. A second traversal of each marked gap
+writes its predecessor pointer in mask-rank order. These passes take
+O(C) time, O(C) bits for masks and visited slots and O(C/64 + M)
+machine words for prefixes and pointers. They never build a full inverse.
+The measured open call reconstructs the shortcuts transiently to check
+bijectivity and exact agreement, then validates both directions and
+interval disjointness. A mapped owner lookup adds O(log H) predecessor
+probes, and a mapped label lookup adds O(log D). The orientation without
+a direct map incurs another O(L) probes. Validation can therefore take
+O(C (L + log(H+1) + log(D+1)) + S + H + D) time. Every compressed
+word and base inspected during execution counts toward logical reads.
+Cycle order can have poor locality.
+
+**Third protocol.** Repeat the matched experiment with
+`--layouts balanced balanced-forward balanced-reverse flat flat-forward flat-reverse`.
+The binary accepts the same suffixes for `build`, `flat` and `local`.
+Keep both orientations and failed cases. Test first on all permutations
+through eight slots, cycles crossing word boundaries, malformed pointers
+and all combinations of the three grouping methods and three orientations
+on the exhaustive tiny RDF universe. No shared default changes.
+
+## Removing the common-tree restriction
+
+The ordered tree makes a strong assumption about labels across predicates.
+If their neighborhoods overlap without inclusion, some labels must split.
+The fourth experiment allows crossing runs while keeping exactly one
+owner for each distinct triple. It keeps every orientation of the slot
+map available, including the slower inverse walks.
+
+```mermaid
+flowchart LR
+  subgraph Nested
+    T[Common binary tree] --> P[Production parent links]
+    P --> A[Ancestor degree product]
+  end
+  subgraph General
+    S[Adjacent sorted stars] --> C[Close maximal label runs]
+    C --> E[Group equal spans in start order]
+    E --> D{Any crossing}
+    D -- No --> P
+    D -- Yes --> I[Implicit interval tree]
+    I --> Q[Subject point probes]
+    E --> J[Start and expiry sweep]
+    J --> W[Weighted degree product]
+    E --> R[Disjoint intervals per label]
+    R --> X[Reverse scan and intersection]
+  end
+```
+
+**Prior art.** Encoding consecutive graph neighbors as intervals is
+established in [WebGraph](https://vigna.di.unimi.it/ftp/papers/p595-boldi.pdf).
+The [relational interval tree](https://www.vldb.org/conf/2000/P407.pdf)
+assigns an interval to a canonical fork. [HINT](https://giorgoschristodoulou.github.io/George_Christodoulou_SIGMOD22.pdf)
+explores hierarchical interval decomposition in memory. Fork order was
+considered here because disjoint intervals have ordered forks. It would
+require restoring start order for the weighted sweep. The implementation
+instead uses the sorted array and subtree endpoint maxima of an
+[implicit interval tree](https://pmc.ncbi.nlm.nih.gov/articles/PMC8189672/).
+[In-memory interval joins](https://link.springer.com/article/10.1007/s00778-020-00639-0)
+study sweep-based execution. None of these general techniques is a
+novelty claim. The specific question is how the restriction to shared
+nested ownership changes the space and query work of an RDF grammar.
+
+### Exact minimum for contiguous interval tokens
+
+For each (p,o) label, store one token per maximal consecutive run of
+subject ranks having that label. Group tokens with identical endpoints
+into a single rule. With A_i denoting the distinct labels for rank i and
+A_{−1} empty, the exact token count is
+
+    R = sum_i |A_i minus A_{i−1}|
+      = N − sum_{i>0} |A_i intersect A_{i−1}|.
+
+A token denotes one positive contiguous interval for exactly one label.
+No token can bridge a missing subject, so each nonempty maximal run needs
+at least one token. The construction attains that bound. This argument
+does not apply to formats allowing negation, noncontiguous subject sets,
+ID reordering, or multi-label operations priced as a single token.
+
+**A logarithmic separation.** For S subjects, at every internal cut
+j in 1 through S−1 introduce two private labels. One covers ranks [0,j)
+and the other [j,S). There are S(S−1) triples and R = 2(S−1). For any
+full ordered binary tree let v_j be the internal node whose child
+boundary is cut j. Exactly its two children and one off-path sibling
+per strict ancestor of v_j own these two labels. The two children have
+different labels, so the parent cannot own either, and no strict
+ancestor can own either. Descendants of an owner cannot add another copy.
+Consequently the minimum number of tokens for this tree is
+
+    C = sum_j (2 + depth(v_j))
+      = sum over leaves i of depth(i)
+      ≥ S log₂ S.
+
+The identity follows by induction on the two subtrees, or by summing
+the depth of both children of each internal node. The inequality follows
+from the binary Kraft equality and convexity. At S = 2^m the complete
+tree attains m S. Thus every common ordered tree can require a factor
+growing as log S over unrestricted contiguous interval ownership. This
+comparison also applies to any laminar family of intervals. Complete
+the laminar family with the full domain and all singleton leaves and
+refine nodes with many children into ordered binary trees. The original
+intervals remain available.
+
+Tests verify the construction at each power of two through S = 1,024,
+including 10,240 tree tokens and 2,046 maximal runs at that size. The
+transition count also agrees with the builder on all 2,401 sequences
+of four nonempty subject stars drawn from three labels. These counts
+do not by themselves predict a byte or latency advantage.
+
+### Construction and point access
+
+Merge each sorted deduplicated star with its predecessor. For each
+still-active label, keep the initial rank. When a label disappears,
+emit (start, end, label), and close remaining labels after the last
+rank. Sort by increasing start, decreasing end and increasing label.
+A single pass now groups identical spans. This extracts runs in O(N)
+time and O(Δ) active state, where Δ is the largest distinct subject
+degree. It additionally takes O(R log R) time and O(R) memory to sort
+the run records. The token sort by label and the reverse catalog sort
+remain. All three are charged inside the measured build. The current
+implementation keeps the sorted input and intermediate arrays in RAM.
+
+Nearest-parent links are used exactly when the grouped spans are
+laminar. A stack detects the first crossing when an overlapping new
+interval extends beyond the current parent's end. In the presence of
+any crossing, replace parent links with an implicit binary tree over
+the start-ordered heads. For a recursive half-open array range [i,j),
+its root is floor((i+j)/2) and the two remaining subranges are its
+children. At each head store the maximum end of the subtree minus that
+head's end. This takes O(H) construction work for H grouped spans and
+no additional column. Wire versions TLRAD004 through TLRAD006 correspond
+to TLRAD001 through TLRAD003 with the replacement links. Opening checks
+coverage, span order, crossing mode and exact link values in O(H) time
+and O(H) scratch in addition to the incidence checks. Older versions
+retain their meanings.
+
+For a subject rank x, prune every subtree with maximum end at most x.
+If the root starts after x, only its left subtree can still match.
+Otherwise report the root when its end exceeds x and visit both children.
+Every relevant interval is reported once. In a subtree all of whose
+starts are at most x, an unpruned node has a matching descendant or
+matches itself. Only O(log(H+1)) nodes straddle the start threshold,
+so k matching spans take O((k+1) log(H+1)) probes. The same local
+membership and output sort costs apply as for nested rules. For any
+fixed label the runs remain disjoint and sorted, so all reverse scans,
+exact membership and reverse interval intersections remain unchanged.
+
+### Bag count on crossing runs
+
+For each rule h let m_i(h) be the number of its labels matching predicate
+i. While scanning heads by start, maintain one active degree per arm and
+a heap of (exclusive end, head) for the active spans. Before a start,
+expire all spans ending at or before it. Between distinct consecutive
+event coordinates a and b the active degrees are constant. Add
+
+    (b − a) times product over arms i of sum over active h of m_i(h).
+
+There is one owner per label at each subject rank. Each factor therefore
+equals the true degree, including repeated predicates with independent
+private witnesses. Coincident events contribute no interval. The
+implementation skips their product entirely to avoid false overflow.
+Expiration re-reads the same weights as activation. Each heap insertion
+counts as one sorted and one buffered position. For K arms the active
+degrees and arm ranges add 2K buffered positions. At most Δ heads can
+cover any rank since their nonempty label sets are disjoint. The heap
+therefore uses O(Δ) entries, and total heap work is O(H log(Δ+1)).
+Degree products take O(HK) arithmetic operations plus two local
+range-count lookups per arm per head. No full triples are reconstructed.
+
+### Fourth protocol
+
+The original seven synthetic families and the real structural inputs
+are supplemented by two adversarial synthetic families. In `shift`
+each of sixteen labels changes every seventeen subjects, with a
+different phase per label. In `cuts` the row count must be a perfect
+square. For S = 1,000 use the paired prefix and suffix labels plus one
+global label to reach exactly a million triples. Its extra global label
+adds one token to either grouped representation. Compare all paired
+layouts and both single-map directions for maximal runs, using
+
+```sh
+python3 -B study/ledger.py "$OUT/runs.gz" --exe "$OUT/study" --sources "$SOURCE" \
+  --graphs identical cluster stripe five hub random wide shift cuts \
+  --layouts flat balanced local runs runs-forward runs-reverse
+```
+
+No ordering, shape or orientation is chosen from a query outcome.
+The prior timing limitations still apply. The standalone form accepts
+`runs`, `runs-forward` and `runs-reverse` as build modes.
+
+## Weighted positive reachability over the grammar
+
+The index accepts a fixed predicate p and two independent lists of
+(term ID, unsigned weight). It evaluates
+
+    sum over s,t of L(s) R(t) [there is a nonempty directed p path from s to t].
+
+Duplicate endpoint IDs add weight. Duplicate RDF triples collapse.
+The number of paths never multiplies the answer. An empty or all-zero
+arm returns zero without probing the index. A missing predicate, no
+matching target labels or no possible subjects also permits a zero
+answer before reading the posting lists. Negation, `p*`, correlated
+endpoint pairs, arbitrary path expressions and a binding-producing
+interface are outside this adapter.
+
+```mermaid
+flowchart LR
+    subgraph Conventional
+      A[Source terms] --> B[Repeated adjacency searches]
+      B --> C[Visited term sets]
+    end
+    subgraph Grammar
+      X[Predicate postings] --> Y[Receiver classes]
+      X --> Z[Subject span boundaries]
+      Z --> U[Subject slabs]
+      U --> T[Upward segment tree]
+      T --> H[Active grammar heads]
+      H --> V[Object classes]
+      Y --> V
+      V -->|same actual term| U
+    end
+    H --> D[Strongly connected components]
+    D --> G[Keep paths from sources to targets]
+    G --> M[Propagate up to 64 component bits]
+    M --> W[Checked weighted sum]
+```
+
+### Relation to earlier work
+
+Factoring bipartite subgraphs is established in [Feder and
+Motwani](https://web.eecs.umich.edu/~pettie/matching/Feder-Motwani-clique-partitions-graph-compression.pdf).
+[Speeding Up Algorithms on Compressed Web
+Graphs](https://www.internetmathematicsjournal.com/article/1489-speeding-up-algorithms-on-compressed-web-graphs/attachment/4433.pdf)
+uses virtual vertices to replace many edges.
+[Query Preserving Graph Compression](https://www.pure.ed.ac.uk/ws/files/17753436/Fan_Li_ET_AL_2012_Query_Preserving_Graph_Compression.pdf)
+studies equivalence classes for reachability.
+[Then et al.](https://www.vldb.org/pvldb/vol8/p449-then.pdf) share
+work across searches with bit-parallel traversal. Interval decomposition,
+strong component contraction and mask propagation are established
+techniques. The experiment asks whether the grammar's stored ownership
+can directly generate a small exact positive-path instance without
+materializing RDF adjacencies or a table of all endpoint pairs.
+
+### Construction and proof
+
+Separate the outgoing and incoming roles of every term. Let H be the
+number of heads owning a p label, C the number of p tokens, and D the
+number of distinct (p,o) labels.
+
+1. Collect and sort the endpoints of the H head intervals. Consecutive
+   distinct boundaries define U ≤ 2H−1 subject slabs. All ranks within
+   a slab are covered by exactly the same p heads. Empty gaps are
+   harmless. Subjects outside the boundaries have no outgoing p edge.
+2. Scan p labels in increasing object order. Consecutive objects with
+   exactly the same ordered list of owner IDs form one receiver class.
+   Equality compares the entire list. This gives V ≤ D classes. A class
+   can include terms with entirely different outgoing neighborhoods.
+3. Put slabs at leaves of a complete binary tree, with edges from each
+   node to its parent. For each head, partition its slab range into
+   canonical tree nodes. Add an arc from each such node to the head.
+   Each slab reaches exactly the heads that cover it before any object
+   class is visited. Add one arc from each head to every receiver class
+   listing it as an owner.
+4. For each object that is also an actual subject, add a bridge from
+   its class to its subject slab, if in bounds. Deduplicate equal bridges.
+   Only this last transition changes from the receiving role to the
+   sending role. It requires an identical term ID on both sides.
+
+A single step from a slab through an owner to a receiver class witnesses
+a complete Cartesian product of RDF edges. Conversely every RDF edge
+chooses one owner, hence such a step. Every positive RDF path therefore
+lifts into this graph. To project a walk back, choose an actual shared
+term for every bridge. Completeness of each Cartesian product permits
+these choices independently, including the specified original source
+and target. A sending vertex and a receiving vertex are always distinct
+before condensation. Thus a path from a source slab to a receiver
+requires at least one RDF edge, even if both belong to the same strongly
+connected component. A self-pair counts exactly when a positive cycle
+exists. No empty path is introduced.
+
+Compute components by two iterative depth-first passes, then keep
+the directed acyclic graph of components, including parallel arcs.
+Aggregate the endpoint weights onto their respective components. A
+forward and reverse scan marks exactly the components both reachable
+from a positive source and leading to a positive target. If none exist
+the algorithm spends zero mask work after setup. It still paid for the
+predicate graph and its components.
+
+Choose the side with fewer weighted live components as seeds, preferring
+sources at ties. Assign one bit to each seed in batches of at most 64.
+Forward OR in topological order, or pull from successors in reverse
+order for target seeds. Induction on this order gives precisely the
+reachable seed set for each component. Repeated edges are idempotent.
+For each opposite endpoint component multiply its total weight by the
+sum of seed weights at its set bits and add once. A full mask uses the
+batch total. All products and totals are checked in u128. The two
+input weight sums separately fit u128 because each element is u64 and
+the slice length fits usize on this 64-bit platform.
+
+### Space, work and limitations
+
+Writing B for the next power of two at least U, the graph allocates
+n = 2B + H + V positions including padding and an unused index zero.
+There are m = O(U + H log(U+1) + C + D) arcs. No H by U table is
+constructed. An object class stores its owner list once after consecutive
+coalescing. The implementation still inspects all C postings, sorts
+their retained owner IDs for dense numbering and sorts 2H boundaries.
+It looks up each of D object IDs and each positive source in the sorted
+subject column. Target weights are sorted by term before the merge.
+Add the slot navigation cost of the selected orientation. In the
+worst case C is the entire p relation and H can be large. This method
+has a setup penalty even if a selective frontier would have stopped at
+one edge.
+
+Component discovery and liveness take O(n+m) time. Let a and b count
+nonzero source and target components in the live subgraph. There are
+ceil(min(a,b)/64) propagation rounds, each scanning O(n+m) positions
+plus at most 64 additions per opposite-side component. Only one mask
+per component is retained. `mask_arcs` counts only applied live-edge
+ORs. The SCC, liveness and graph construction costs are additional and
+included in end-to-end timing. Logical `read_bytes` records index loads,
+not temporary array traffic. `buffered` includes target copies, incidence
+and boundary positions, bridge candidates, graph and transpose CSR
+offsets and edges, traversal positions, weights and masks. `sorted`
+charges the target copy, retained owners and boundary inputs. No full
+RDF rows are reconstructed by the direct kernel.
+
+For T target rows the first admission bound in bytes is
+
+    A = 48C + 64D + 16T + 256.
+
+The posting array, retained ID copy, ranges and boundaries fit 48C.
+The receiver offsets, weights and bridges fit 64D plus framing. After
+counting graph arcs, the total admission bound is A + 128n + 24m + 256.
+Three CSR graphs cost at most 24(n + m + 1). Iterative traversals,
+assignment, endpoint masses, liveness, seeds and masks together fit
+90n even counting non-overlapping lifetimes. The bound covers requested
+array storage on a 64-bit machine. The loaded index, borrowed inputs,
+allocator overhead and process stack are outside it. This is a scratch
+estimate and admission policy, not an RSS guarantee.
+
+The standalone `reach IMAGE P LEFT.tsv RIGHT.tsv` mode reads one
+unsigned term ID and one weight per line. The Rust `reach_count`
+adapter returns `Option<Reach>` with a 256 MiB default admission limit.
+`reach_bounded` accepts an explicit limit and returns a typed budget or
+overflow failure. An unsupported call must never become a negative
+witness. Nothing is cached across calls.
+
+The independent adjacency oracle covers every directed graph on three
+vertices under all twelve layout combinations. Additional cases cover
+coalesced receivers with different successors, isolated roots, self
+cycles, duplicate endpoints, three batches, reversed propagation,
+budget refusal and overflow. A complete 1,024 by 1,024 product with
+one shared neighborhood reads 1,024 tokens and uses one slab, one
+head, one receiver class, one bridge and three graph arcs. That
+extreme sanity check is separate from timing evidence.
+
+### Reachability comparison protocol
+
+Use the immutable sorted-row source with a separate DFS oracle over
+the original set of edges. It checks each query from every supplied
+positive source, including duplicated seeds. In the timed search
+control, combine equal endpoints, choose the smaller distinct side and
+run BFS over the reopened index, stopping each search when all requested
+targets have been reached. The root must be reached by an actual edge
+before it counts. The competing direct call builds the predicate
+projection, SCCs and weighted masks from scratch each time. Both methods
+use the same layout, ID space, immutable index, weights and positive-path
+semantics. Each process rebuilds, serializes and reopens the index before
+the queries. Those actions and the independent oracle are outside
+query timing. The process peak includes the oracle.
+
+Six synthetic graphs are fixed before measurement. Complete contains
+1,024² edges. Layers gives 128 transitions of 64-by-64 edges, with no
+returns. Shift gives every term on a 4,096-node ring its next 64
+successors. Islands gives 64 disjoint complete groups of 64 terms.
+Chain is a 65,536-edge directed path. Sparse is a 16,384-node cycle with
+three additional deterministic affine successors per node before
+deduplication. For the two real training sets, use the most frequent
+predicate and break ties by ascending ID. Preserve logical counters
+and answers only for these structural observations.
+
+Each query uses one of three endpoint products.
+
+* One uses one actual edge from the median subject to its first object,
+  with source weight three and target weight four.
+* Both samples 32 evenly spaced ordered positions on each side.
+  Weights cycle through one to five. Add a repeat of the first ID with
+  weight two and one zero-weight sentinel.
+* Right keeps the same source list and a single maximum-ID object of
+  weight four.
+
+Islands adds disjoint 32-element slices from the first and last groups.
+The first synthetic process executes indexed search before the quotient
+for each query. The second reverses layout and method order. Real graphs
+only use one start. Compare flat, balanced, runs and both single-map
+variants of runs. Use descriptive medians only. Each time is based on
+two calls in a shared-host experiment. Keep refusals, failed processes
+and negative findings in the raw ledger. A refusal or answer mismatch
+blocks the complete comparison.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
+python3 -B study/paths.py "$OUT/paths.gz" --exe "$OUT/paths" --sources "$SOURCE"
+python3 -B study/paths.py "$OUT/paths.gz" > "$OUT/paths.json"
+```
+
+### Supplied citation endpoint product
+
+The additional citation control fixes the principal investigator's
+`weighted` and `closure` queries. The checker reads their two independent
+VALUES lists and checks that the demands and fixed predicate agree.
+It verifies the simple IRI fixture by assigning the lexicographic
+zero-based ordinal of every angle-bracketed IRI plus 2⁶⁰ and comparing
+every reconstructed, deduplicated SPO record against the supplied binary
+dump. This dictionary rule is specific to the supplied graph. The
+missing term is outside its dictionary and receives the test value
+u64::MAX. A separate Python traversal computes the weighted bag from
+the N-Triples file. The two Rust methods and the independent Rust oracle
+are checked against that answer. Only the aggregate and work counters
+are exported from the Rust kernel. The closure rows in the report
+come from Python. No real timing is reported.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
+python3 -B study/paired.py "$SOURCE" "$OUT/paths" > "$OUT/citations-demand.json"
+```
+
+## One external label sort with exact boundary stitching
+
+The monolithic builder holds all input rows and sorts maximal runs by
+their start before sorting tokens by label. The stream interface
+`Relation::streamed(input, scratch, cap, stitch)` consumes a fallible
+iterator of sorted SPO triples. It keeps the existing reverse-oriented
+wire and opener. It rejects decreasing input, a zero cap or a nonempty
+caller-provided scratch file. Duplicate triples are discarded before
+block accounting. The caller owns the file, including any partial spill
+after an error.
+
+```mermaid
+flowchart LR
+    subgraph Monolithic
+      A[All SPO] --> B[All run records]
+      B --> C[Sort by span]
+      C --> D[Sort by label]
+      D --> E[Sort catalog by object]
+    end
+    subgraph Streamed
+      R[Next star] --> F[One block of stars]
+      F --> G[Local runs]
+      G --> H[Active boundary labels]
+      H --> G
+      G --> I[Provisional local slots]
+      H --> J[Sparse endpoint updates]
+      I --> K[Sorted runs on disk]
+      J --> L[Final intervals and slot translation]
+      K --> M[One merge by label and provisional slot]
+      L --> M
+      M --> P[Packed incidence and catalog]
+      P --> O[Merge ordered predicate streams]
+    end
+```
+
+Let b be the input block cap in distinct triples. Keep one pending
+star and one block of complete stars, each bounded by b. If adding the
+next star would exceed b, finish the current block first. A star larger
+than b is emitted as an isolated singleton head, streaming the remaining
+labels directly. No block contains part of a star. Such a star prevents
+sharing across both neighboring boundaries. Its triples remain exact.
+The output need not match the globally optimal run image in this case.
+
+**Provisional slots.** Compute maximal runs independently in each
+ordinary block. A label run starting after the first rank is new.
+For a label present at the first rank consult the sorted list of labels
+active at the previous block's last rank. On a match, extend the old
+token's end and keep its original local slot. Otherwise allocate the
+next local slot and append (p,o,slot) to the external sort. For a
+continuation through multiple blocks keep the same original slot.
+Only labels active at the final rank of a block enter the next boundary
+list. Consecutive local records for the same span form a provisional
+head after excluding continuations. The no-stitch control empties the
+boundary list at every cut.
+
+With no oversize star this creates exactly one slot for every global
+maximal run. Indeed a new slot is created exactly when a previously
+absent label becomes present. The saving over independent blocks equals
+the sum of adjacent-star intersection sizes at the ordinary block cuts.
+A cut adjacent to a giant can lose at most the smaller of the two
+endpoint degrees. These statements concern token count, with all head
+and directory bytes separately charged.
+
+**Restoring the exact ordering.** Only provisional heads reaching
+the end of their block can extend. For a fixed start this head was
+already the longest, so all extended subgroups remain before the other
+heads with the same start. For each changed slot keep only the largest
+new end. Within the affected head place extended labels first, ordered
+by decreasing final end then original slot. Put the unchanged labels
+after these, preserving their order. An unchanged slot i shifts right
+by exactly the number of extended slots originally after i in the
+same head. Thus a sorted table with one entry per changed slot suffices.
+Look up the first change at or after i. An equal slot has an explicit
+replacement. A later change in the same head carries the number of
+changes remaining there. Otherwise i keeps its original position.
+
+Within an exact span, original local slot order equals label order.
+Separate maximal runs for the same label have strictly different starts.
+The slot correction therefore cannot change the order within any one
+label's postings. Sort once externally by (p,o,provisional slot) and
+apply the correction during the final merge. No second token reorder
+is needed. The resulting head numbering, label order and incidence
+permutation coincide with the monolithic maximal-run builder when
+there are no giant cuts. Cycle shortcuts are deterministic. Tests
+compare whole serialized images for all 2,401 four-subject fixtures at
+four caps, plus a multi-boundary case where a shared head splits into
+many end groups. Separate tests reopen both controls, externally split
+a degree-4,097 star and reject input and scratch errors.
+
+**Merge and accounting.** Buffer at most b provisional records, sort
+and append one run per full buffer. At end flush the tail. Merge the
+runs using one file descriptor with explicit offsets, a priority queue
+and small readahead windows. Readahead totals at most 8 MiB plus one
+record per run. The spill occupies exactly 24C bytes for C emitted
+tokens, written and read once. This is logical file traffic. The
+operating system can retain pages. Neither write caching nor cold I/O
+is controlled. In the sorted catalog each predicate's object IDs
+already increase. Merge the P sorted predicate groups to construct
+the OP catalog order in O(D log(P+1)) time with O(P) heap positions,
+instead of a second external catalog sort.
+
+For N distinct rows, J boundary continuation events, K distinct
+extended slots and f = ceil(C/b), local sorting and boundary search
+cost O(N log(b+1)). The update and correction stages cost at most
+O(J log(J+1) + C log(K+1)). External heap merging costs
+O(C log(f+1)). Column packing and cycle construction add linear work.
+The uncompressed input and local sort stages use O(b) records, with
+O(f) spill descriptors. The implementation additionally keeps the
+output resident, O(S + H + D + P + J) metadata positions, and linear
+bits plus sampled cycle pointers for validating the permutation.
+These last terms can still grow with the input. This bounds row
+staging and external sort traffic without promising constant total
+RAM or a billion-triple result.
+
+The prior standalone structure check exposed a wide directory when
+the streaming code was added. Each core mechanism now owns its own
+module tree. Independent executable studies and their Python drivers
+live in `radical/study/`. The index surface in `radical/mod.rs`
+and the common contract are unchanged.
+
+### Stream construction protocol
+
+First measure one million rows per synthetic graph. Each ordered
+subject contributes sixteen edges with the same four predicate groups
+as the first study. Identical, cluster, stripe and shift retain their
+earlier definitions. Unique and wide use the earlier affine object
+mapping with modulus 2²⁴ for compatibility with ten million rows.
+The multiplier is odd, making the mapping injective on this range.
+Wide also sets the high bit for alternate offsets. Compare whole
+input, independent blocks and boundary stitching, each with the
+reverse slot map. The block size is 65,536 distinct rows. Use two
+process starts in mirrored method order. The two real training sets
+run once per layout with structural results only.
+
+The measured interval includes generating sorted IDs or reading them,
+deduplication, grouping, sorter spill and merge, building every packed
+column and shortcut, writing the full output image and synchronizing
+its data. It excludes parsing RDF syntax, term assignment, initial SPO
+ordering and query service setup. Temporary file synchronization is not
+forced. The driver retains the scratch file until after writing the
+image, measures both logical length and allocated blocks, and removes
+the private directory after readback. A resident peak covers only the
+construction process. Each separate verification process opens its own
+image. For every order on generated data verify strict monotonicity,
+membership of each emitted triple using the generator formula, and
+the exact distinct count N. Since the generator produces N distinct
+triples, these three properties prove equality. On the real inputs
+compare every emitted triple against a separately sorted source.
+Readback latency is excluded.
+
+Require a successful initial ledger and the same executable before the
+ten million row phase. This phase measures one stitched build per
+cluster, shift, unique and wide graph. It omits the monolithic method
+whose memory scales with materialized source rows and sorting arrays.
+Keep the temporary file plus image below 850 MiB per build. The larger
+runs are single observations, so they describe feasibility only.
+The synthetic ID generator supports up to 2²⁴ rows. The Rust iterator
+itself has no such generator bound.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/ingest.rs -o "$OUT/ingest"
+python3 -B study/ingest.py "$OUT/ingest-1m.gz" --exe "$OUT/ingest" --sources "$SOURCE"
+python3 -B study/ingest.py "$OUT/ingest-1m.gz" > "$OUT/ingest-1m.json"
+python3 -B study/ingest.py "$OUT/ingest-10m.gz" --exe "$OUT/ingest" \
+  --large --prerequisite "$OUT/ingest-1m.gz"
+python3 -B study/ingest.py "$OUT/ingest-10m.gz" > "$OUT/ingest-10m.json"
+```
+
+## Factoring both axes
+
+The prior grammar groups consecutive subjects attached to one label.
+It can still spend one token for each label that shares the same
+neighborhood. Consider the binary matrix of the relation, with subjects
+as rows and ordered predicate-object labels as columns. Both axes use
+dictionary order restricted to the active catalog. No physical identifier
+is reassigned. Every rectangle is a pair of contiguous rank intervals.
+Its contribution is the Cartesian product of these intervals. Require
+an exact partition of the ones. This lets a weighted count multiply
+the interval lengths and a reverse probe enumerate each subject once.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Subject spans] --- B[One incidence per span and label] --- C[PO labels]
+  end
+  subgraph Proposed
+    D[Subject spans] --- E[One incidence per rectangle] --- F[Label spans]
+    F --- G[PO catalog]
+    G --- H[OP order]
+  end
+```
+
+### Receiver classes and their failure mode
+
+A first approach groups consecutive columns with **equal complete
+lists of maximal subject runs**. With the same list in every column of
+a group, each incoming run can be stored only once. This permits a
+binary search on the receiver boundaries. It also makes direct positive
+reachability simpler because every target for a fixed predicate inside
+one group has the same predecessors.
+
+One flipping subject breaks this exact class rule. Put m isolated
+persistent subjects in every column of a D-column block, plus an
+isolated outlier in alternating columns. Keep the intervening rows in
+the catalog by assigning them a shared filler label after the block.
+Every adjacent pair of signatures differs. Whole classes cost at
+least mD incidences on the block. Merging **individual** equal runs
+across columns instead costs m + ceil(D/2) on the block. The filler
+adds O(m) to each design. A signature test can miss an unbounded
+factor even if only one subject changes at each boundary.
+
+### Fixed-order geometric bound
+
+Merging maximal runs of equal extent on adjacent lines is the established
+generalized delta method for binary images. See
+[Spiliotis and Mertzios](https://utopia.duth.gr/spiliot/papers/j5.pdf)
+and [Suk et al., section 2](https://library.utia.cas.cz/separaty/2012/ZOI/suk-rectangular%20decomposition%20of%20binary%20images.pdf).
+Minimum rectangular partition is also a classical problem, including
+[matching-based methods for digitized regions](https://www.sciencedirect.com/science/article/pii/0734189X84901397).
+The following argument gives a self-contained reason to consider both
+directions for ordered RDF. No priority claim is made for either the
+geometric algorithm or its approximation properties.
+
+Let V merge identical maximal **vertical** intervals independently
+across consecutive columns. Let H do the transposed operation. Write
+Mᵥ and Mₕ for their rectangle counts and O for the minimum count among
+all disjoint all-one rectangle partitions with these fixed orders.
+Then
+
+```text
+max(Mᵥ, Mₕ) ≤ 3 O
+Mᵥ + Mₕ ≤ 4 O
+min(Mᵥ, Mₕ) ≤ 2 O.
+```
+
+These constants are tight as suprema. They concern rectangle counts.
+They do not bound bytes, runtime, arbitrary reorderings, signed covers
+or factorization into noncontiguous sets.
+
+**Run accounting.** Pad the grid by zeros. Let N be the number of ones,
+v and h the numbers of vertically and horizontally adjacent occupied
+pairs and Q the number of occupied 2×2 squares. Put χ = N − v − h + Q.
+At lattice vertices count C convex corners, one for exactly one occupied
+quadrant and two for diagonal contacts of two occupied quadrants. Count R
+reflex corners, one for exactly three occupied quadrants. Counting each
+cell at four vertices and each adjacent pair at two gives 4χ = C − R.
+This identity includes holes, point contacts and disconnected regions.
+
+There are N − v vertical runs. For each pair of consecutive columns
+consider the maximal segments of common ones. Each is the intersection
+of one overlapping pair of runs. There are h − Q such segments in
+total. At either endpoint, the two runs differ on the adjacent cell
+just beyond the segment exactly when the endpoint is reflex. Every
+reflex vertex occurs exactly once as such an endpoint. Let Aᵥ count
+segments with both endpoints reflex. A pair of runs is identical if
+neither endpoint is reflex, so precisely R − Aᵥ segments correspond to
+nonidentical pairs. Subtracting the identical pairs from the total runs
+gives Mᵥ = χ + R − Aᵥ. By transposition Mₕ = χ + R − Aₕ.
+
+**Charging corners.** Every tiling needs at least C + R rectangle
+corners. A reflex vertex requires at least one corner because a single
+rectangle cannot cover all three incident ones. Thus 4O ≥ C + R,
+O ≥ χ + R/2, O ≥ R/4 and χ + R ≤ 3O. This proves the first inequality.
+
+Now draw internal seams, taken as maximal straight contiguous segments
+of unit edges separating occupied cells in different rectangles. A seam
+continues straight through a crossing or the top bar of a T junction.
+Every reflex vertex is an endpoint of at least one seam. A seam ending
+at reflex vertices on both ends is a maximal common segment counted in
+A = Aᵥ + Aₕ. Both sides are occupied throughout and one side is absent
+just beyond each endpoint. At least R − 2A endpoints are consequently
+at nonreflex vertices. Each such endpoint requires two additional
+rectangle corners. With two adjacent occupied quadrants it splits a
+straight outer boundary. With four it is the stem of a T junction,
+since turning a seam with no straight continuation would put three
+quadrants in one rectangle. Diagonal contacts have no internal seams.
+Hence 4O ≥ C + R + 2(R − 2A), or O ≥ χ + R − A.
+Adding this to χ + R ≤ 3O gives Mᵥ + Mₕ ≤ 4O.
+
+**Tight examples.** Use three rows and 2m + 1 successive columns with
+bit patterns 101, 111, 101, 111, …, 101. Then Mᵥ = 3m + 2 and Mₕ = m + 2.
+The latter gives two horizontal bars and m isolated bridges. For the
+second bound put this block and its transpose diagonally, in disjoint
+row and column intervals. Both orientations use 4m + 4 rectangles.
+The separate bar partitions use 2m + 4. The ratios approach three
+and two respectively. These examples need no gaps in the active
+subject and label catalogs.
+
+**Independent check.** [The solver](../bench/vldb/unified/radical/study/bounds.py)
+chooses the first remaining one in column-major order. Any all-one
+rectangle covering it must start at that cell. Enumerate all such
+rectangles and recurse after removing one, retaining the minimum.
+Every step strictly reduces the remaining population. Memoization
+over 16-bit masks checks both run identities, both lower bounds on O
+and both orientation guarantees on the complete 4×4 domain.
+[The receipt](../bench/vldb/unified/radical/results/rect/partitions.json)
+also records the first witnesses for the largest observed ratios and
+the comb construction through 256 bridges.
+
+### Rectangle image and query execution
+
+The standalone Rust layout names are `classes`, `vertical`, `horizontal`
+and `best`. Each takes the existing routing suffix. All four begin with
+the same maximal vertical-run construction and pay for the sort of those
+C runs by (label, head). The subject and PO catalogs retain their original
+orders. Classes merges equal lists. Vertical keeps the latest rectangle
+per subject span and extends it exactly when its label end equals the
+new label rank.
+
+Horizontal computes the transposed tiling **without expanding the runs**.
+Create a set and a clear event per vertical run at its start and end
+subject ranks. Sort by rank, removals before insertions. Maintain the
+maximal active label intervals in an ordered map, storing each interval's
+birth rank. A removal splits the containing interval and an insertion
+merges its neighbors. Close the affected rectangles at each change,
+dropping zero-height intervals formed within the same event boundary.
+No label is both inserted and removed at one boundary because its input
+runs are maximal. An interval active on both sides of the boundary and
+unchanged in extent therefore has no interior or adjacent change event.
+Exactly those intervals continue across the boundary. This proves
+equivalence to merging maximal runs on a dense transpose. The Rust test
+compares the complete rectangle sets on every 4×4 grid. The event sweep
+costs O(C log(C+1)) time including its sort and O(C) space.
+Best constructs both orientations, choosing vertical on a tie in counts.
+All construction work is charged, including the discarded direction.
+
+Intern the two axes independently. Order distinct spans by start,
+breaking ties by decreasing end. Let H and G be their counts on the
+subject and label axes, M the incidence count, and S and D the domain
+sizes. Sort the M pairs by (g,h) and use a per-head running cursor to
+assign the opposite (h,g) ordering. Time after run extraction is
+O(C log(C+1) + M log(M+1) + D log(D+1)). The second term subsumes
+both span sorts, their interning lookups and the incidence sort.
+The current build retains the sorted input, both catalogs and
+O(C + M) temporary records. The earlier bounded streaming construction
+still produces only the one-axis image.
+
+For singleton label spans retain TLRAD001–006 byte layouts. Otherwise
+use TLRAX001–006 for nested or disjoint label spans and TLRAY001–006
+for crossing label spans. The final digit still records routing and
+subject-span mode. The PO and OP catalogs retain D entries. The reverse
+incidence boundary column now has G + 1 entries. Append three packed
+columns for the G receiver starts, lengths and links, in that order.
+Their headers add 51 framing bytes. Starts and lengths count as payload.
+Links count as navigation. The direct slot column has M entries.
+The existing cycle shortcuts or mirrored transpose now index M slots.
+Thus the previous byte formula applies with C replaced by M, the
+posting boundary count changed to G + 1 and these three extra columns.
+When the rectangle contains many labels, the PO and OP catalogs still
+pay for every distinct terminal.
+
+Each local cursor now covers a PO interval. A predicate query binary
+searches for the first interval ending after its lower bound and the
+first starting at or after its upper bound. Adjacent local intervals
+are disjoint, hence both starts and ends are ordered. Counts sum the
+lengths of clipped intervals. The private-witness degree product uses
+the same lengths. For a fixed label, visit all containing receiver spans.
+Membership can binary search each span's owner list independently.
+Counting needs their lengths but no sort. Ordered subject emission and
+reverse intersection can use an individual list directly when coverage
+is known to be unique. Otherwise order its a owner IDs by head rank in
+O(a log(a+1)) time with O(a) additional positions. Account for all
+positions even if the caller stops on its first match. PSO and OSP use
+a heap cursor per (label, covering receiver) within each first key. The
+heap can be as large as the represented group. No subject-label pair is
+ever emitted twice.
+
+**Validation.** Check that the two catalogs are ordered, both span
+systems cover their domains with canonical links, every opposite slot
+agrees, and all owner lists are nonoverlapping. Sum all rectangle areas
+with checked arithmetic and compare to the stored distinct edge count.
+If all receiver spans are disjoint, the separate owner checks suffice.
+Otherwise two different g lists might cover a common edge. Sweep heads
+in start order, retiring expired rectangles by a min-heap. Active label
+intervals are indexed by start. The greatest start strictly below the
+new end is the only predecessor whose end needs inspection, since the
+active set was previously disjoint. Reject any overlap. The extra stage
+costs O(M log(Δ+1)) time plus M local lookups and O(Δ) positions for
+maximum simultaneous occupancy Δ. The startup observer marks the start
+of relation validation after column reads and cycle shortcut checks.
+The complete open measurement includes all these steps. The standalone
+image reader continues to assume a trusted, same-version artifact.
+
+### Positive paths without expanding receiver classes
+
+```mermaid
+flowchart LR
+  subgraph Before
+    P[Subject slabs] --> Q[Upward segment tree] --> R[Heads]
+    R --> T[Classes from full owner signatures]
+    T -->|Identity bridges| P
+  end
+  subgraph Rectangle
+    U[Subject slabs] --> A[Upward segment tree] --> B[Heads]
+    B -->|One arc per rectangle| C[Receiver spans]
+    C --> D[Downward segment tree] --> V[Label slabs]
+    V -->|Witnessed ID equality| U
+  end
+```
+
+For p+, clip every intersecting PO span to the contiguous catalog range
+of p. Retrieve overlaps by stabbing the left boundary once and visiting
+the spans whose starts lie strictly inside the range. Count the Mₚ
+projected rectangles before reserving their workspace. Read each
+incidence once and map its head into a dense query-local range. Cut
+both axes at the projected interval endpoints. Each sending slab has a
+constant set of outgoing objects. Each receiving slab has a constant set
+of incoming subjects. Some sending slabs in interior gaps may have no
+outgoing edges. Their presence cannot add paths.
+
+In the upward segment tree a leaf can reach a head exactly when the
+corresponding subject slab lies in that head's interval. In the mirrored
+downward tree a receiver span can reach precisely its covered label
+slabs. Therefore paths through a single incidence arc represent exactly
+the original one-edge relation. Add a receiver-to-sender bridge if and
+only if a common RDF ID occurs in both slabs. Every actual positive walk
+maps to this graph. Conversely, pick an actual common ID independently
+at each bridge of a graph walk. Every consecutive pair satisfies the
+original edge relation because the corresponding incidence covers the
+whole slab product. The source and target roles are distinct, so even a
+positive self path must traverse an incidence. Add repeated endpoint
+weights in the respective components. The earlier SCC and bit-mask
+solver counts each reachable weighted pair exactly once.
+
+A linear merge of the two ordered catalogs suffices for all bridges.
+When IDs are equal, emit one bridge. Compare the maximum IDs of the
+current slabs and jump to the end of the slab with smaller maximum,
+advancing both on a tie. No later opposite slab can have a witness
+for the skipped slab. The larger slab stays at its current match so
+that a later witness is still visible. Both slab indices are monotone
+and at least one advances per bridge. With U sending and V receiving
+slabs there are at most U + V − 1 bridges. The traversal may still
+inspect S + Dₚ IDs when matches are sparse. The projected graph has
+O(Mₚ) vertices and O(Mₚ log(Mₚ+1)) arcs. Its input workspace is
+bounded by 144Mₚ + 512 bytes for logical array capacities on a 64-bit
+target, before the existing SCC budget. That covers a pair of ranks,
+two spans, four boundary ranks and four bridges per incidence. The
+separate solver admission includes its arc array, so total workspace
+may be superlinear. A failed admission returns a budget refusal.
+
+The storage module handles all physical slot and rank lookups. The
+path module consumes interval lists and callbacks on sorted catalogs.
+A standalone structure check caught the initial two-way dependency
+between the graph and the reader. Separating these responsibilities
+removed that cycle and kept the graph independent of the wire format.
+The two-sided solver is selected only for explicit receiver spans.
+A purely singleton receiving axis uses the earlier signature projection.
+
+### Rectangle study protocol
+
+Use one shared-host worker, reverse incidence routing for all layouts
+and the earlier mirrored process ordering. Avoid selecting any policy
+from local timings. The primary study compares runs, classes, vertical,
+horizontal and best on ten one-million-row inputs and two structural
+training sources. Include complete index size, reordering, auxiliary
+workspace counters, construction, image serialization, open and the
+nested relation-validation duration. Every synthetic build is reopened
+and compared against all six independent sorts. Repeat the two real
+inputs once per layout with timings removed. The full-process memory
+measurement includes the sorted source, image and reference checks.
+
+Retain the earlier identical, cluster, shift, hub, random and wide
+controls. On flip, 999 persistent isolated subjects share 999 objects,
+and one extra subject selects alternating objects. Each of the 999
+intervening rows has one filler edge and the first 500 have another.
+On comb use 99,999 bridges in each of the two transposed blocks and
+finish with six singleton rows. On skew one subject has half the
+edges. Each remaining subject has one. On singleton both sides have
+unit degree and opposite orders. A separate 1,600-edge smoke run
+verified all six scans on these four shapes and every measured layout.
+In that run flip retained 1,600 slots under whole signatures and 98
+under individual runs. Singleton used 1,600 throughout.
+
+The separate positive path study uses the same five layouts and
+the earlier method order and endpoint controls, with one million edges
+in the complete square. Retain layers, shift, islands, chain and sparse.
+Add flip with 262,144 edges and skew with 65,536. Require exact counts
+against independent traversal and zero decoded triples on the direct
+route. Keep the earlier 256 MiB workspace limit. The two real inputs
+remain structural diagnostics.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/experiment.rs -o "$OUT/rect"
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/rect-paths"
+python3 -B study/ledger.py "$OUT/axis.gz" --exe "$OUT/rect" --sources "$SOURCE" \
+  --compiler 'rustc 1.100.0 --edition=2021 -O -D warnings' \
+  --graphs flip comb singleton skew identical cluster shift hub random wide \
+  --layouts runs-reverse classes-reverse vertical-reverse horizontal-reverse best-reverse
+python3 -B study/ledger.py "$OUT/axis.gz" > "$OUT/axis.json"
+python3 -B study/paths.py "$OUT/paths.gz" --exe "$OUT/rect-paths" --sources "$SOURCE" --rectangles
+python3 -B study/paths.py "$OUT/paths.gz" > "$OUT/paths.json"
+```
+
+## Exact fixed-order layouts for one direction of probes
+
+A rectangle-count optimum can be useful for a compressed operator while
+still losing bytes or increasing navigation. The next question is whether
+one can optimize an actual access statistic directly, while retaining
+exact order and the same bidirectional image.
+
+Consider a subject lookup restricted to a contiguous PO key range. The
+number of distinct rectangles contributing to that result is exactly the
+number of maximal occupied runs in the clipped row plus one for each
+vertical seam strictly inside the range on that row. A vertical seam
+separates two present cells belonging to different rectangles. This
+identity follows by counting the breaks between successive present
+cells. The number of maximal runs depends only on the input. A repeated
+probe adds its weight again. The transposed statement describes a fixed
+PO pair and a contiguous interval of subjects.
+
+Let α and the query weights w be nonnegative integers. For any one
+direction optimize the following objective over **all** disjoint
+fixed-order rectangular tilings.
+
+```text
+loss(T) = α · number of rectangles in T
+          + Σ over queries q of w(q) · matching rectangles of q in T
+```
+
+The matching rectangle count includes only rectangles intersecting the
+key and range. The score counts neither irrelevant search positions nor
+payload bytes, sorting, open time, caching or early exit. It describes
+a cursor or operator that consumes every matching incidence once.
+Separate statistics report those other costs. The user-facing experiment
+does not fit α to elapsed time.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    R[Maximal runs] --> V[Vertical merges]
+    R --> H[Horizontal merges]
+    V --> S[Choose lower count]
+    H --> S
+  end
+  subgraph After
+    E[Sparse run events] --> C[Candidate cuts between reflex corners]
+    W[One direction of weighted range probes] --> P[Price candidate cuts]
+    C --> P
+    P --> N[Range graph and minimum cut]
+    N --> B[Selected barriers]
+    B --> T[Merge maximal runs inside each barrier]
+    T --> I[Ordinary rectangle image]
+  end
+```
+
+### Why the search is exact
+
+A **chord** is a maximal common segment between successive rows or
+columns with reflex vertices at both ends. Use the earlier Aᵥ and Aₕ
+for the numbers of vertical and horizontal chords. Two chords conflict
+if they intersect, including a shared endpoint. Parallel chords cannot
+conflict. Take any subset K of the vertical chords and forbid horizontal
+runs from crossing those barriers. At each row, form maximal permitted
+horizontal intervals. Merge identical intervals down the subject axis.
+
+Write N(K) for all horizontal chords conflicting with a member of K.
+The resulting tiling has exactly the following number of incidences.
+
+```text
+M(K) = χ + R − |K| − Aₕ + |N(K)|.
+```
+
+To see this, reuse the run identity for horizontal merging. A vertical
+barrier spanning ℓ rows creates ℓ extra runs and ℓ − 1 extra common
+segments between successive rows. Thus the term counting runs minus
+common segments increases by one. At each endpoint of the barrier,
+exactly one of the neighboring columns changes occupancy. Splitting the
+longer horizontal run aligns that endpoint, removing one inequality.
+Every interior split introduces only equal endpoints on its two rows.
+There are R − 2|K| unequal endpoints left. A segment with two unequal
+endpoints survives precisely when the corresponding horizontal chord
+does not meet a barrier, including at an endpoint. This gives the
+formula by subtracting identical overlaps. The vertical seams of the
+tiling are exactly K, measured in their unit edges. Every other possible
+horizontal adjacency inside an occupied run is joined.
+
+**Dominance lemma.** For any competing tiling there is a K whose new
+tiling has at most as many rectangles and whose vertical unit seams are
+a subset of the competitor's. To prove it, retain maximal straight
+internal seams through crossings. In the competing tiling let D be
+the number of seams with two reflex endpoints, B the number of reflex
+vertices at which two seams end, X the number of four-way crossings,
+F the number of seams with no reflex endpoint and P the number with
+one. Counting reflex endpoints gives R + B = 2D + P. The number of
+seam endpoints away from reflex vertices is P + 2F. Count all rectangle
+corners locally. Each doubly split reflex vertex adds two over its
+usual one. A nonreflex seam endpoint adds two, and a crossing adds four.
+Using C for the earlier count of convex corners gives
+
+```text
+4M = C + R + 2B + 2(P + 2F) + 4X
+ M = χ + R − D + B + F + X.
+```
+
+All D two-reflex seams are chords. Conflicts among them occur only
+at B or X vertices. Deleting at most one chord per conflict leaves
+at least D − B − X compatible chords. Let K be the surviving vertical
+ones. Every surviving horizontal chord lies outside N(K). Thus M(K)
+is at most χ + R − (D − B − X), which is at most M. Its vertical
+seams are a subset of the original ones by construction. This argument
+does not require connected components to have simple boundaries.
+A diagonal contact contributes two convex corners and no internal seam.
+
+The lemma proves the reduction for **every** nonnegative penalty on
+vertical unit seams. In particular each query contributes its weight
+to the internal unit seams in its interval. Let β(v) be the sum of
+these penalties along vertical chord v. Relative to the ordinary
+horizontal tiling, the improvement from using barriers K is
+
+```text
+Σ over v in K of (α − β(v)) − α |N(K)|.
+```
+
+A nonpositive term can always be omitted. Give each vertical chord
+weight max(0, α − β(v)) and each horizontal chord weight α. Maximizing
+the improvement is maximum-weight independent set on the bipartite
+conflict graph. Its complement is a minimum-weight vertex cover.
+Connect a source to the vertical chords using their weights and the
+horizontal chords to a sink using theirs. Direct conflict paths from
+vertical to horizontal with capacity greater than the total finite
+weight. No minimum cut can sever such a path. The reachable vertical
+chords after maximum flow give an optimal K. A chord with zero remaining
+benefit receives zero source capacity and is omitted. Choosing α = 1
+with no query penalty recovers the minimum incidence count.
+
+The classical geometric ingredients include
+[minimum rectangular partition by matching](https://www.sciencedirect.com/science/article/pii/0734189X84901397),
+[implicit matching on orthogonal segments](https://epubs.siam.org/doi/10.1137/0215033)
+and [geometric flow networks](https://drops.dagstuhl.de/storage/00lipics/lipics-vol293-socg2024/LIPIcs.SoCG.2024.31/LIPIcs.SoCG.2024.31.pdf).
+Minimizing the total length of cuts in both directions is studied under
+[minimum ink partition](https://arxiv.org/abs/2111.01970). The result
+above concerns one-sided, query-weighted incidence visits on a digital
+grid. The proof and implementation specialize these techniques to the
+RDF catalogs. Novelty of the geometric special case has not been
+established.
+
+**A joint objective can fail.** Use four rows 1111, 1100, 1000, 1000.
+There are no chords in either direction. Both strip partitions have
+three rectangles. With unit cost per rectangle, each full-row visit
+and each full-column visit, either strip choice costs 14. The 2×2
+corner together with two dominoes costs 13 and is optimal by exact
+enumeration. The one-sided search does not solve arbitrary simultaneous
+workloads.
+
+### Sparse construction and a checked counterexample for bytes
+
+The Rust `minimum` layout extracts vertical chords by merging adjacent
+columns' sorted subject-run lists. Between row removals and insertions,
+the horizontal sweep's active set consists of exactly the common runs
+of the two rows. A pair of successive changed columns encloses a
+horizontal chord precisely when the whole nonempty gap is one common
+run. The event stream has length 2C for C starting vertical runs.
+Each chord family is O(C) because vertical merging visits each run
+at most twice and horizontal detection examines only pairs of events
+on the same row.
+
+Compile each query's half-open physical key window to a pair of catalog
+ranks [a,b). An internal cut at coordinate x is charged exactly when
+a < x < b. Entering at a+1 and leaving at b supplies two events per
+nonempty interior. The sweep keeps an additive Fenwick tree on the
+sorted distinct queried keys. Each chord receives the sum over its
+half-open span of incident keys. A missing key, empty result or
+singleton window cannot influence a cut. Repeated queries contribute
+separately. The compiler uses O(Q) transient positions for Q probes
+and O(Q log(S+D+Q+1) + C log(Q+1)) time after catalog formation.
+Weights and α are u32. Capacities are u128 with finite separator
+bound α(Aᵥ + Aₕ) + 1. The public cost checker uses checked u128 addition.
+
+**Implicit conflicts.** Sweep in x, maintaining the horizontal
+chords active at x as leaves sorted by their y positions. At ties
+process starts, vertical queries and ends in that order, accounting
+for shared endpoints. A query uses O(log(C+1)) canonical tree nodes
+to select all active y positions in a closed interval. Freeze each
+requested subtree as a directed union with arcs to its two nonempty
+children. An empty or unary subtree needs no new vertex. A leaf
+update marks only its ancestor chain dirty. A future query can reuse
+an unchanged frozen node. Its old arcs remain available after updates.
+A conflict path exists exactly when the two chords intersect because
+the frozen union represents the active leaves at that query's x.
+A probe's canonical nodes are disjoint, so summing their population
+also counts the explicit conflicts without enumerating them.
+
+Over O(C) events this builds O(C log(C+1)) network vertices and arcs
+even if there are quadratically many conflicts. Each refresh of a
+dirty state charges an earlier leaf update. The maximum-flow solve
+is additional. The implementation uses iterative blocking flow with
+the general O(V²E) bound for V network vertices and E arcs. It makes
+no near-linear worst-case construction claim. A test on 4,096 chords
+in each direction forming a complete conflict grid represents
+16,777,216 conflicts with 12,289 vertices and 20,478 forward arcs,
+including the source and sink arcs.
+
+**Sparse transpose.** In the subject direction enforce the selected
+barriers in the original horizontal sweep. A chord endpoint lies next
+to a changed cell, so closing or opening a barrier between removals and
+insertions cannot split a surviving common run. In the reverse direction
+exchange the two chord sets for optimization. Use the uncut horizontal
+tiling to create two events per tile, each adding or removing its entire
+subject interval at a label boundary. Such an event cannot straddle an
+active barrier. A barrier's interior has both adjacent cells present on
+both sides, and at an endpoint exactly one of them changes. The range
+version of the sweep therefore performs one split or merge per event
+even for the transpose. Transpose the resulting rectangles back into
+the ordinary image. This costs O(C log(C+1)) extra work since the
+horizontal tiling has at most 3C rectangles by the fixed-order bound.
+No expanded dense transpose or change to the stored catalogs is needed.
+
+**Image size counterexample.** Let D = 2ᵏ labels, k ≥ 6, one constant
+predicate and distinct consecutive objects. Use subjects 0 through
+D−2. Subject zero owns labels 0 and 1, and every later subject i owns
+label i+1. Consider reverse incidence routing. The run image has D
+slots. The unique minimum tiling has D−1, merging the initial label
+pair. Both slot permutations and OP orders are identity. The unchanged
+singletons omit subject spans. All cycle shortcut columns use zero
+payload bits. The old subject boundary residuals use one bit each.
+In the new image those residuals become constant, but receiver lengths
+now need one bit each and starts need k bits each. For k less than 64
+the word rounding of D−1 values at these widths reaches the same
+payload bytes as D values. Including every header gives
+
+```text
+runs      237 + (3Dk + D)/8
+minimum   288 + (4Dk + D)/8
+increase   51 + Dk/8 bytes.
+```
+
+The test serializes and reopens the minimum image for k from 6 through
+16 and checks both lengths. At D = 65,536 the extra 131,123 bytes come
+from allowing a single exceptional width to activate a full directory.
+This is a property of the present wire format. A different encoding
+of disjoint spans can avoid it.
+
+### Independent optimality checks
+
+[Mixed-grid enumeration](../bench/vldb/unified/radical/study/mixed.py)
+iterates every vertical chord subset, charges closed intersections,
+reconstructs permitted runs independently and checks the exact partition
+formula against an exponential tiling oracle. The
+[Pareto verifier](../bench/vldb/unified/radical/study/pareto.py)
+retains every undominated pair of incidence count and the bit mask of
+vertical unit seams. Dominance requires no greater count and a subset
+of occupied seam positions. The oracle removes a first rectangle and
+recurses on the remaining cells. Adding back a given rectangle adds
+the same boundary seams to every candidate of that remainder. Thus
+pruning dominated states within each subproblem is sound. Compare the
+complete frontier to all mixed vertical-barrier choices. By transposition
+this also covers the other axis. These are independent checks on a finite
+domain. The proof carries the result to arbitrary grids.
+
+Rust separately checks the exact event algorithm against a bit-mask
+tiler on all 4×4 grids. The weighted oracle compares every rectangle's
+actual intersection with each probe, independently of the seam formula,
+in both orientations with α = 0 and α = 4. Inputs cover absent terms,
+repeats, clipped ranges and u64::MAX. A second check uses 600 segment
+families and direct enumeration of all subsets of eight vertical chords.
+The first structure check identified a dependency cycle between chord
+selection and query pricing. Selection now takes only capacities and
+geometry. The layout driver compiles prices before constructing the
+network.
+
+### Fixed-price structural protocol
+
+Use reverse routing throughout. For each graph compare five images,
+the two fixed orientations, the minimum count and the two independently
+priced directions. Give each rectangle price three. Probe every active
+subject over all PO labels and every active label over all subjects.
+Give a key of zero-based rank i weight five if floor(i/4) mod 3 = 0,
+otherwise one. The same formula is used on both axes. Each direction
+pays the weighted sum of matching rectangles plus three per incidence.
+The measured index byte counters perform the rank probes once per key,
+multiplying the resulting visit counts by weight. This is a structural
+experiment on the specified demands. It measures neither elapsed-time
+prediction nor generalization to unseen queries.
+
+Use the earlier comb, flip, shift and hub sources. Add two adversarial
+controls. Steps repeats the 4×4 mask 15,996, alternating its orientation,
+using disjoint diagonal blocks. Every block has ten cells. Grid uses a
+998×998 solid interior with alternate occupied positions on each border,
+empty outer corners and a separate predicate for 2,000 singleton rows.
+Its two chord directions conflict densely. Each synthetic graph has one
+million distinct edges. Include the two structural training inputs with
+their unchanged dictionary IDs. A 1,600-row smoke trial first verifies
+the generator and objectives on all synthetic shapes.
+
+Each process serializes and reopens one image. Count visits through the
+reader, verify all six full scans by independent sorting, record the
+network size and check the flow certificates. In the subject direction
+the savings plus achieved loss must equal the loss of the horizontal
+base. In the label direction compare to the vertical base. Minimum count
+must agree with both run identities and the unit-capacity flow. No
+measured layout may beat the claimed optimum on its objective.
+Neither delivery of row bindings nor physical directory accesses are
+part of the mathematical objective. Peak process RSS includes input,
+probe arrays, index and checking. Use one worker with a 2 GiB ceiling.
+The receipt deliberately omits timers.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
+python3 -B study/tilings.py "$OUT/small.jsonl" --exe "$OUT/tilings" --n 1600
+python3 -B study/tilings.py "$OUT/structural.jsonl" --exe "$OUT/tilings" --sources "$SOURCE"
+python3 -B study/tilings.py "$OUT/structural.jsonl"
+```

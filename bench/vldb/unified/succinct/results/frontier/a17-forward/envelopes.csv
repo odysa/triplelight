@@ -1,0 +1,4 @@
+policy,subjects,enabled,exact_classes,singletons,guaranteed_edges,possible_pairs,guaranteed_pairs,true_pairs,tests
+off,12687,0,0,0,0,8024944192,0,37428865,8419996205
+shared,12687,12674,0,0,246,4056697518,2222,37428865,4361563751
+all,12687,12687,13,13,854,4038264036,8176,37428865,4339180527

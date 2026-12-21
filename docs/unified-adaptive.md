@@ -1,0 +1,2043 @@
+# Bidirectional storage through local edge ownership
+
+**Status.** This is a standalone ID-relation experiment for the joint
+TripleLight paper. It uses the [common contract](../bench/vldb/unified/contract.rs).
+The production engine, files and defaults do not depend on it.
+
+The question is whether choosing a storage direction separately for
+each edge pays for the work needed to find that edge in the opposite
+direction. Both directions share a physical directory and the same edge
+slots. A tile can buy a copy of just the missing part of a frequently
+requested neighborhood. The default experiment buys no copies.
+
+## Structure before and after
+
+```mermaid
+flowchart LR
+  A[Canonical term IDs] --> B[Independent sorted orders]
+  B --> C[SPO]
+  B --> D[PSO]
+  B --> E[OSP]
+  B --> F[POS or projected POS]
+  C --> G[Prefix and range readers]
+  D --> G
+  E --> G
+  F --> G
+  A --> H[Group by predicate and rank each axis]
+  H --> I{Occupied tiles dense enough}
+  I -->|No| J[Packed edge slots]
+  I -->|Yes| K[Pair tiles or disjoint owner masks]
+  K --> L[Opposite probe groups or priced residual copies]
+  J --> M[One slot directory with inverse addresses]
+  L --> M
+  M --> N[Two directions per predicate]
+  N --> O[Merge only when a free coordinate precedes P]
+  N --> P[Word intersection and multiplicity counts]
+```
+
+The first graph describes TripleLight's four common orders. The new
+prototype accepts sorted `[S,P,O]` triples of opaque u64 IDs, including
+zero and the maximum ID. It collapses adjacent duplicates. Ordering is
+numeric, so the caller must use the same term IDs for every layout. A
+predicate has at most 2³²−1 unique edges. This first implementation is
+an in-memory builder for 64-bit hosts. It does not contain an RDF term
+dictionary, a SPARQL parser, updates, named-graph support or an HTTP
+server. It tests ordered ID access and the common conjunctive operations.
+Index-only bytes must be augmented by the shared dictionary to obtain a
+whole-store number.
+
+## The physical relation
+
+For each predicate p, let S and O be the distinct sorted subject and
+object ID lists. Local coordinates i and j are ranks within S and O.
+For either axis X, store its first value and the packed column
+`X[i] − X[0] − i`. The residual is monotone and nonnegative. Consecutive
+IDs need no payload words. Every packed column uses one fixed bit
+width w, charges all final-word padding and has a four-byte length and
+one-byte width. Its length in bytes is
+
+```text
+B(n,w) = 5 + 8 ceil(n w / 64).
+```
+
+The relation is a sorted array of predicate partitions. Each partition
+uses one slot per edge in sparse mode or one slot per occupied 64×64
+tile in tiled mode. In both modes, slots are ordered by local row then
+column. For T slots and A active rows, let d(i) be the degree in slots.
+Store a packed column of inclusive cumulative degrees minus i+1.
+The column is monotone because every row is active. Repeat for the
+other axis. The first sequence encodes which slots belong to a row.
+The second partitions the inverse directory. Store the target column
+of each canonical slot, and the packed sequence of canonical slot
+ordinals in column-major order. Construct this sequence by stable
+counting scatter. Equal columns retain increasing rows.
+
+A reverse lookup reads an ordinal and finds its row by binary search
+in the first cumulative-degree column. Unit row degree for the entire
+relation eliminates that search. The inverse ordinals count as navigation.
+They carry up to T ceil(log₂ T) bits before rounding, which can approach
+another edge sequence for sparse relations. Reporting just the number
+of physical edge slots would obscure this cost.
+
+The initial automatic policy counts occupied tiles in one ordered pass.
+It selects sparse slots below twelve edges per occupied tile on average.
+A tiled partition stores local pairs in two-byte cells for up to 24 edges
+per tile. The fixed owner header alone costs 48 bytes. Larger tiles use
+the optimizer below. The thresholds are engineering controls. An exact
+within-tile result gives no optimality guarantee for this outer choice.
+
+### Masked tile invariant
+
+Let E be the set of occupied coordinates in a tile. Each edge has
+exactly one owner. For each row i and column j, let R[i] and C[j] be
+64-bit words of their owned incident edges. A coordinate is present
+precisely when one of bit j of R[i] and bit i of C[j] is set. They
+can never both be set. Zero owner words are omitted.
+
+The residual of a row is the set of its column-owned edges. For a
+nonempty residual, store either one byte marking the nonempty groups
+of eight column positions or one full word containing the residual.
+A column has the symmetric choices. For probes, read the active owner
+words in each marked group and extract the bit at the requested row.
+The directory and bits are exact. Empty positions within a marked
+group only cause extra reads. The output is the union of the owner's
+word and its disjoint residual. Group bits skip no match, and a copied
+residual contributes no second occurrence to the answer. The two
+readers thus reconstruct transposes of the same relation.
+
+Each tile has a one-byte kind. The masked body contains six 64-bit
+presence masks for owner rows and columns, probing rows and columns,
+and copied rows and columns. Rank in a presence mask locates the
+corresponding packed array entry. Owner words precede copy words,
+then probe bytes follow. For U nonempty owner masks, V nonempty
+residuals and H copied residuals, the tile size is exactly
+
+```text
+49 + 8 U + V + 7 H bytes.
+```
+
+The disjoint accounts are one framing byte, 48 + V − H navigation
+bytes, 8 U canonical payload bytes and 8 H replica bytes. Sparse pair
+tiles charge one framing byte and two payload bytes per edge.
+The tile directory stores one packed offset column of T+1 values plus
+an eight-byte body length. The sparse partition needs neither.
+
+The `TLTILE01` image has eight magic bytes, a four-byte predicate
+count, an eight-byte edge count, the partitions and an eight-byte
+FNV-1a checksum. Each partition stores eight bytes for p, four for
+its count, two axes with eight-byte bases, a one-byte matrix kind and
+the four packed slot columns above. All integers use little endian.
+`size()` and `write()` use the same field enumeration. Opening checks
+the version, checksum, framing, local dimensions, bounds and cumulative
+degrees. It reads packed arrays directly without sorting or inferring
+missing orders. The checksum detects accidental damage. The reader
+assumes trusted same-version images and does not prove semantic
+consistency under adversarial rewriting of the checksum.
+
+## Choosing owners, opposite probes and residual copies
+
+The [optimizer](../bench/vldb/unified/adaptive/tiles/plan.rs) solves a finite
+pricing problem. Let b be the charge per stored byte, a the construction
+charge per written record, r the charge per byte accessed, d the cost
+of decoding a word and m the sum of the cache-line and page penalties.
+All prices and the estimated number n of visits to a given endpoint
+are nonnegative u16 integers, with b positive. The default prices are
+(32, 8, 1, 4, 16, 0) for storage, construction, read, decode, line and
+page. They are synthetic accounting units. A training callback can
+supply a different n per predicate, direction and fixed endpoint.
+The untrained default uses n = 1 for each active endpoint.
+
+```text
+A = 8 b + a + n (8 r + d + m)        owning or copying one mask
+B =   b + a + n (  r     + m)        one residual group byte
+G = n (8 (8 r + d) + 2 m)            probing one group
+```
+
+A queried group contains at most eight consecutive words. An unaligned
+group spans at most two 64-byte lines and two pages of at least 64
+bytes each. The model prices the entire group conservatively. Each
+individual mask has one nominal miss charge. The objective adds A
+for an owner and either B + kG for k probed groups or A for a copy.
+Fixed header and directory work cancels for a given masked tile.
+The model excludes solver time, allocator cost, reuse across calls and
+cross-tile cache interactions. A and B are accounting conventions.
+This is neither a physical miss counter nor a bound on elapsed time.
+
+### Exact reduction
+
+For an edge (i,j), define R and C as its row and column owner events.
+Let X mean that row i's residual includes group floor(j/8), and Y that
+column j's residual includes group floor(i/8). A residual group remains
+a logical event when the residual is copied. The route condition is
+
+```text
+(R ∧ Y) ∨ (C ∧ X)
+  = (R ∨ C) ∧ (R ∨ X) ∧ (Y ∨ C) ∧ (Y ∨ X).
+```
+
+Each clause has one positive event, R or Y, and one negative event,
+C or X. A positive event occurs on the source side of the cut and a
+negative event on the sink side. For a positive P and negative N, the
+clause P ∨ N is a hard arc from N's node to P's node. Only the
+assignment with N on the source side and P on the sink side cuts it.
+Two clauses are local to endpoint groups and need appear just once
+per occupied group. The other two are contributed by every edge.
+There is no decision vertex per edge.
+
+For each endpoint add an owner, an any-residual indicator, a copy
+indicator and a node per occupied residual group. The latter three
+have the same sign. Every active group and copy implies any-residual.
+Charge A on owners, B on any-residual, A−B on copies and G for
+each active group without a copy. For positive events the final cost
+is the directed arc group → copy. Reverse the arc for negative events.
+Disable copying by a hard unary charge. All finite fees are nonnegative.
+The graph has at most 2 + 128(3+8) = 1,410 vertices. Its arc count
+is linear in edges plus endpoints and occupied groups. Hard capacity
+2⁶¹ exceeds all finite fees combined, even at the largest allowed
+prices. For example, every finite fee is below 2⁴⁰ and there are
+fewer than 2¹¹ of them.
+
+**Optimality within this model.** Any concrete ownership and copy
+assignment induces exactly its activated events and a feasible cut of
+its cost. Conversely every finite cut permits at least one route for
+every edge by the displayed identity. Choose the row route whenever
+both work, assign the remaining edges to columns, and drop unused
+events. Every actual probe group is active in the cut. Discarding
+unused groups and empty residuals cannot increase any charge. The
+resulting plan costs at most the cut. Applying both inequalities to
+a minimum cut gives equality and proves optimality for these allowed
+records, prices, training demands and tile boundaries. The proof uses
+ordinary directed cuts. It offers no general optimum for a hard space
+budget or arbitrary sharing across tiles.
+
+## Logical access and costs
+
+Within a fixed predicate, deleting P from any order leaves S,O or O,S.
+Ascending endpoint ranks, ordered slot traversal and low-bit enumeration
+already have that order. For several predicates the reader concatenates
+partitions when P is the first free field or has a fixed value. Otherwise
+it merges the sorted streams in a heap ordered by the requested triple
+key. Every row belongs to exactly one partition. The heap therefore
+emits every match once in strict order. Endpoints constrained by equality
+use half-open bounds. Equality with u64::MAX has no upper bound. The
+first unfixed coordinate accepts an additional half-open range.
+
+Let K be the number of predicates, T the slots in a partition, X and Y
+the axis cardinalities and z the matching slots actually inspected.
+
+- Predicate selection is O(log K) for a fixed P. Without a fixed P
+  the prototype can inspect every predicate. Enumerating predicates
+  for (S,O) runs one membership test per candidate predicate.
+- Converting ID ranges to ranks costs O(log X + log Y), with constant
+  time for consecutive labels. Slot boundaries need two packed accesses.
+  Binary search within d slots costs O(log(d+1)) target reads. A forward
+  target needs one packed access. A reverse target may require an
+  additional O(log T) row search. A complete exact lookup needs at most
+  one tile after seeking.
+- For a tile, a direction reads at most one own word and either one
+  copied word or one byte and 64 opposite words. The sparse pair form
+  scans at most 24 cells. A sparse edge slot yields one neighbor.
+  Thus a bounded neighborhood costs O(z + output) after searching
+  forwards, or O(z log(T+1) + output) in the reverse worst case.
+  An empty row inside an occupied band can cause unnecessary tile reads.
+  A full scan visits a tiled slot at most 64 times in either direction.
+- A heap scan across k active predicates has O(k) transient cursors and
+  O(log(k+1)) work per heap record. An early stop avoids the rest of
+  the merge but may already have examined one record per candidate.
+- A length-two prefix count can count bits without materializing IDs.
+  Two final-coordinate streams over the same axis or consecutive axes
+  with the same base can intersect by word AND and population count.
+  Other axes merge global IDs in order. Equal ranks from different
+  axes are never equated without the alignment proof. The predicate
+  tail iterates membership tests. The common triangle join enumerates
+  each witness x before intersecting y. Projection can repeat y and
+  COUNT(*) sums every witness. This does not establish full SPARQL
+  compliance or worst-case optimality of arbitrary multiway joins.
+
+The `Work` meter charges the nominal encoded fields used in a lookup.
+A packed extraction charges the width byte and each eight-byte word
+read. Axis reconstruction also charges the base. Predicate comparisons,
+counts, tile tags and body reads are charged explicitly. A masked
+lookup includes all 49 header bytes and each inspected value. These
+counts include repeated reads but exclude CPU-local handles, sizes of
+Rust objects, loaded scalar loop state and hardware prefetch. They are
+logical traffic, distinct from physical I/O. A complete triple assembled
+for an output or a heap head increments `decoded`. Every heap insertion
+increments both `sorted` and `buffered`. Every active merge cursor
+adds a buffered position. Reassembling a heap key in SPO order does
+not charge a second decode of the same record. Direct intersections
+and counts use no ordered triple buffer.
+
+### Construction boundary
+
+For N unique rows the current builder groups sorted input by predicate
+using a balanced map. This costs O(N log(K+1)) after the input scan.
+The subjects of each partition are already ordered. For E rows of one
+partition it sorts E object labels and uses binary search for local
+ordinals. This costs O(E log(E+1)). Tiled records are reordered within
+one subject band at a time. The directory uses counting scatter in
+O(T + X + Y). For a tile with V cut vertices and M arcs the generic
+Dinic bound is O(V²M) time and O(V+M) memory. V is bounded above
+independently of the number of edges. This bound does not make the
+constant small. The first builder retains all partitions' input and
+can allocate O(N) additional memory. It creates no scratch files.
+The caller's sorted input and a serialized image can coexist with the
+index. This prototype has no demonstrated external-memory guarantee.
+A streaming replacement must price partitioning, rank assignment,
+spill and forward/reverse directory construction.
+
+## Closest prior work and the claim to test
+
+- [RDF-3X](https://www.vldb.org/pvldb/vol1/1453927.pdf#page=4) maintains
+  all six compressed orders and additional aggregates.
+  [Hexastore](https://www.vldb.org/pvldb/vol1/1453965.pdf#page=5)
+  already shares sorted adjacency lists between indexes.
+  [HDT and HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf#page=5)
+  combine compact subject adjacency with extra query structures.
+- [BitMat](https://www.cse.iitk.ac.in/users/atrem/papers/atre-ssws2009.pdf)
+  and [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf)
+  already use RDF bit matrices and auxiliary access structures.
+  [Compressed vertical partitioning](https://arxiv.org/abs/1310.4954)
+  represents predicate relations with compact matrices.
+  [Barbay, Claude and Navarro](https://arxiv.org/abs/1201.3602)
+  study much richer compact binary-relation operations.
+- A particularly close precedent is [Grabowski and Bieniecki](https://www.sciencedirect.com/science/article/pii/S0166218X13002576).
+  Their web graph design stores nonempty boxes with pointers for both
+  directions and allows transposition and filtering of decoded boxes.
+  Blocking and cross-direction directories alone are established.
+- [RDFCSA](https://arxiv.org/abs/2009.10045) uses circular strings and
+  compressed suffix arrays. [The Ring](https://aidanhogan.com/docs/ring-graph-wco.pdf)
+  navigates among orders with succinct representations.
+  [CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5)
+  includes switching between tries to omit shared children.
+  [Optimal Joins Using Compact Data Structures](https://drops.dagstuhl.de/storage/00lipics/lipics-vol155-icdt2020/LIPIcs.ICDT.2020.21/LIPIcs.ICDT.2020.21.pdf)
+  uses hierarchical compressed relations. [New Compressed Indices
+  for Multijoins](https://arxiv.org/pdf/2408.00558#page=11) extends
+  RDFCSA with both directions for join navigation.
+- Graph-representable binary energies and directed cut gadgets have
+  extensive prior work, including [Kolmogorov and Zabih](https://www.robots.ox.ac.uk/~cvrg/trinity2005/kolmogorov_zabih_pami04.pdf).
+  Projecting away an edge variable by elementary Boolean algebra and
+  solving a bipartite cover are established techniques.
+
+The narrow candidate contribution is a physical representation with
+disjoint word owners, exact opposite-group probes and optional residual
+copies whose joint conservative bill has the compact reduction above.
+A useful result requires evidence that these choices improve the
+frontier after paying for metadata, solving and real reads. This
+literature comparison does not establish a priority claim.
+
+## Reproduction and checks
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/main.rs" -o /tmp/tl-adaptive
+/tmp/tl-adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O --test "$d/main.rs" -o /tmp/tl-adaptive-tests
+/tmp/tl-adaptive-tests --test-threads=1
+python3 -B "$d/audit.py"
+ci/deslop.sh
+```
+
+The common row oracle covers 262 cases. An independent set oracle
+enumerates all 256 binary-coordinate graphs with duplicate input,
+three layouts, all six orders, prefixes, seeks and mixed-direction
+tail pairs. Larger multi-tile cases include empty stripes, extreme IDs
+and differently aligned axes. Every case checks a serialized reopen.
+The price oracle considers all 512 graphs across three spaced rows
+and three spaced columns under three demand profiles, both with and
+without copies. For each assignment of edges to endpoints it prices
+the cheaper allowed residual operation directly. All 3,072 optimum
+costs match. The dense extreme test exercises the maximum prices.
+
+The production structure gate does not index this standalone binary.
+The separate temporary-package audit initially found a cycle between
+the relation partition and query tail, plus two callers depending on
+the inverse directory field. Tail construction now belongs to the
+reader. The directory owns both forward and reverse targets. Both
+structure checks pass without changing the allowlist.
+
+## First training observations
+
+The [real-input ledger](../bench/vldb/unified/adaptive/evidence/training-v1.jsonl)
+and [generated ledger](../bench/vldb/unified/adaptive/evidence/generated-v1.jsonl)
+use commit `4a6584f749b756b3785c1dd46895bd38684a0dc0`. Two independent
+processes per cell ran in mirrored order on a shared ARM64 development
+host, one worker per process. These are training diagnostics with no
+controlled cold cache. All 32 real-input and 56 generated starts
+finished. Digests and counts for all 17 operations matched across arms.
+The rolling digest can collide. Exact small-graph checks remain the
+independent correctness test.
+
+The real inputs use the same sorted ID dumps and dictionary charges
+as the native snapshots. The ledgers include the input and dictionary
+hashes. Prototype totals below include the whole serialized image
+and shared dictionary. The native total includes its own manifest.
+The prototype has its own framing and checksum. Neither comparison
+includes unrelated query-service files.
+
+| Input | Rows | Native bytes | Dictionary bytes | Automatic index | Automatic total B/triple | Tiled index | Tiled total B/triple |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 71,496 | 1,101,370 | 219,531 | 454,363 | 9.426 | 425,289 | 9.019 |
+| Citations | 352,807 | 3,612,279 | 155,204 | 1,689,367 | 5.228 | 1,314,544 | 4.166 |
+
+**Failure of the initial policy.** Neither real graph activated a tile
+in automatic mode. Ontology's five predicates have about 2.7 to 3.6
+edges per occupied tile, citations 4.8. Even with forced tiling, most
+edges used local pair lists. Compared with automatic, the smaller tiled
+citation image incurred 1,097,641 versus 188,706 logical bytes across
+96 forward lookups per start. Median reverse latency across starts and
+queries was 21.35 µs for forced tiles, 5.33 µs for automatic and 1.96 µs
+for the independent six-order control. The latter is a simple restarted
+front coder. It is not a measurement of native TripleLight query time.
+Its image occupied 13,898,509 bytes. The canonical sparse image still
+needed 892,976 navigation bytes, more than its 796,328 payload bytes.
+
+The training and copy arms both force tiles and derive demands from
+4,096 seeded requests. The evaluation trace has a different seed and
+shares eight hot endpoint choices by design. On citations, enabling
+residual copies added 4,520 replica bytes before savings on group
+markers and reduced logical reverse traffic from 3,254,106 to 3,253,995
+bytes. This weak effect does not support enabling copies generally.
+
+| Generated graph | Rows | Sparse bytes | Tiled bytes | Automatic bytes | Trained with copies bytes |
+|---|---:|---:|---:|---:|---:|
+| Complete matrix | 1,000,000 | 3,755,095 | 155,124 | 155,124 | 262,658 |
+| Local hubs | 992,000 | 5,228,087 | 484,364 | 484,364 | 484,826 |
+| Random offset groups | 1,000,000 | 5,702,344 | 8,509,965 | 5,702,344 | 8,509,965 |
+| Repeated neighborhoods | 1,000,000 | 4,223,695 | 259,557 | 259,557 | 292,489 |
+
+Generated numbers exclude dictionaries. The complete matrix and
+repeated neighborhoods are intentionally favorable. On random groups,
+forced tiles increased space and median reverse latency rose from
+1.17 to 26.52 µs. Building automatic hub tiles took a median 256 ms
+against 49.5 ms for the sparse layout. Solver cost is consequential.
+Raw per-request timings, all six scan costs, nominal reads, ordered
+materialization charges and process CPU, peak RSS and block counters
+are in each ledger. The process figures include the input, writing,
+opening and requests. Only wall time is split by build, write and
+open. The index builds in memory without temporary files. The driver
+log is outside that algorithm. No HTTP, held-out or billion-row
+performance claim follows from these samples.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o /tmp/tl-panel
+nice -n 15 python3 -B "$d/panel.py" "$new_real" --binary /tmp/tl-panel --input "$registered_dumps"
+nice -n 15 python3 -B "$d/panel.py" "$new_generated" --binary /tmp/tl-panel \
+  --cases dense hubs random repeated --arms cyclic six sparse auto tiled trained copy
+python3 -B "$d/panel.py" "$d/evidence/training-v1.jsonl" --replay
+python3 -B -m unittest discover -s "$d" -p test_panel.py
+```
+
+Use fresh output paths. Each registered training directory contains
+`native.json` and headerless little-endian `rows.bin` with three u64
+words per triple. The directory names are `l4-pilot-ontology` and
+`l4-pilot-citations`. The driver checks each dump hash and ledger
+replay needs no original data.
+
+## Second design for sparse relations
+
+The first sparse directory pointed at a canonical edge ordinal. For
+a predicate with R rows and E edges its inverse addresses took up to
+ceil(log₂ E) bits each and each address needed a prefix search to
+recover the source row. The second design uses one cheaper membership
+test to disambiguate a projected row pair.
+
+```mermaid
+flowchart LR
+  A[Before, inverse edge ordinal] --> B[Search row ends for source]
+  C[After, inverse row pair] --> D{Multiplicity in this column}
+  D -->|Two| E[Both rows]
+  D -->|One| F{Hot completion available}
+  F -->|No| G[Probe cheaper canonical row]
+  F -->|Yes| H[Read one bit]
+  G --> I[Select one row]
+  H --> I
+  B --> J[Ascending global source IDs]
+  E --> J
+  I --> J
+```
+
+### Representation and probe objective
+
+Keep the canonical sparse forward CSR and the degree columns. Partition
+the sorted rows into blocks of eight and pad the final block with empty
+rows. In each block choose four oriented pairs. A 24-bit permutation
+maps the eight local paired positions back to their original ranks.
+In column j store the pair ordinal of each incident row, repeated for
+both members when both match. A counting scatter over the chosen
+paired order writes these lists already sorted. The pair ordinal takes
+at most ceil(log₂(4 ceil(R / 8))) bits, with zero-width packed columns
+allowed. The decoder collects hits into a 64-bit word covering eight
+consecutive blocks, so arbitrary pairing inside a block preserves
+ordered output and alignment with the other word intersection paths.
+
+Each repeated pair has exactly two members because the input was
+deduplicated. A singleton selects exactly one member. The first member
+is probed in the canonical CSR, and a negative answer proves the second
+member is present. A padded row always fails this probe. The decoder
+can skip even the probe for a column with a stored completion bit per
+reference. This explicit low-bit copy is the only additional replica
+stream. Most of the row identity remains exposed in the navigation
+stream even when no low bits are copied.
+
+For a row i with adjacency set Aᵢ let wᵢ be zero for padding, otherwise
+two packed prefix accesses plus floor(log₂ |Aᵢ|)+1 binary-search
+steps. This upper bound prices every packed access as one unit. Let
+nⱼ be the forecast number of reverse requests to column j. For rows
+a and b the cost of the cheaper orientation is exactly
+
+```text
+c(a,b) = min(wₐ,wᵦ) Σⱼ nⱼ [j ∈ Aₐ Δ Aᵦ].
+```
+
+The indicator is one exactly when a request needs a membership test.
+Both orientations have the same set of such requests. For a set X of
+unpaired local rows, fix the first a and minimize c(a,b) plus the
+optimum on X without a and b over the possible partners b. Induction
+on |X| proves the resulting matching minimizes the stated probe bill.
+There are at most 256 subsets and 105 complete pairings. Computing the
+pair costs by merging sorted row lists costs O(8 E) over all blocks.
+The subset recurrence takes O(8² 2⁸) per block as a loose bound. The
+algorithm does no global permutation sort. Pairing correctness and
+price optimality were separately checked on 4,096 weighted blocks by
+enumerating all 105 possibilities for every block.
+
+The optional completion heuristic runs after choosing pairs. For a
+column of degree d it prices d low bits and one eight-byte directory
+record against the estimated avoided probes minus d accesses. The
+sorted directory maps hot columns to bit offsets. It has a binary
+search cost even on misses. Local pricing excludes this shared cost,
+padding and tie effects. The matching theorem covers the probe bill
+before completion. It gives no optimum for the combination.
+
+Graph reordering for compression has extensive prior work, including
+[Dhulipala et al.](https://www.kdd.org/kdd2016/papers/files/rpp0883-dhulipalaAemb.pdf).
+[Web graph list merging](https://arxiv.org/abs/1006.0809) groups
+neighbor lists and uses membership information. The distinction under
+test is reconstructing the member from multiplicity and one opposite
+membership probe, then minimizing precisely that probe bill. Symmetric
+difference and minimum-cost matching by themselves are established.
+
+### Second training panel
+
+The [second ledger](../bench/vldb/unified/adaptive/evidence/pairs-v2.jsonl)
+uses `561430479da4a0640770f24bce0743e94498eda2`. All 72 starts
+finished with matching digests. No canonical payload or forward read
+count changed between the sparse and paired arms for any graph.
+Reverse bytes below cover the same 96 requests per start. Medians
+pool the two starts. Training and timed request seeds differ. Both
+use the same high-frequency choices and both are development data.
+
+| Input | Arm | Image bytes | Explicit replica bytes | Reverse bytes | Reverse p50 µs | Reverse p99 µs | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Six control | 4,725,300 | 3,721,097 | 91,848 | 1.12 | 3.96 | 16.89 |
+| Ontology | Sparse | 454,363 | 0 | 539,009 | 0.71 | 46.75 | 3.33 |
+| Ontology | Adjacent | 464,880 | 0 | 247,505 | 0.42 | 15.29 | 4.31 |
+| Ontology | Matched | 464,880 | 0 | 229,179 | 0.46 | 13.54 | 8.23 |
+| Ontology | Trained pairs | 464,880 | 0 | 228,197 | 0.42 | 13.25 | 9.57 |
+| Ontology | Complete hot columns | 473,143 | 2,352 | 204,125 | 0.46 | 8.62 | 10.16 |
+| Citations | Six control | 13,898,509 | 12,343,061 | 94,108 | 1.40 | 17.04 | 63.31 |
+| Citations | Sparse | 1,689,367 | 0 | 2,971,187 | 5.19 | 255.29 | 14.27 |
+| Citations | Adjacent | 1,478,272 | 0 | 1,577,735 | 3.33 | 116.75 | 14.82 |
+| Citations | Matched | 1,478,272 | 0 | 1,439,734 | 2.98 | 99.67 | 24.53 |
+| Citations | Trained pairs | 1,478,272 | 0 | 1,355,804 | 3.46 | 87.58 | 25.97 |
+| Citations | Complete hot columns | 1,513,349 | 17,248 | 967,791 | 2.19 | 41.92 | 27.47 |
+
+Pairing reduced logical reads in these two real inputs. It added
+10,517 bytes on ontology, cost more to construct than sparse slots,
+and still trailed the six-order control for citation reverse latency.
+On the generated random graph, completion increased logical reverse
+traffic from 109,298 to 113,053 bytes. The lookup directory matters.
+The arm with the fewest modeled probes need not have the lowest wall
+time. These results do not select a new default.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_pairs" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations dense hubs random repeated \
+  --arms six sparse adjacent matched trained_pairs complete
+python3 -B "$d/panel.py" "$d/evidence/pairs-v2.jsonl" --replay
+```
+
+## Third design using two partial projections
+
+Can we remove a bit from **both** directions while avoiding the cost
+of a full inverse slot address? Matrix kind 3 divides each sorted axis
+into consecutive pairs, padding the final one with an empty endpoint.
+For an edge with local ranks (i,j), append j div 2 to row i and
+i div 2 to column j. Keep the two degree columns. One counting scatter
+still suffices. Repeated pair labels stay in place. The two lists now
+supply the row and column sums of each binary 2×2 cell.
+
+```mermaid
+flowchart LR
+  A[Before, full row and paired column] --> B[Direct or probe]
+  D[After, two partial projections] --> E{Label multiplicity}
+  E -->|Two| F[Emit both]
+  E -->|One| G{Shared correction}
+  G -->|Present| H[XOR with origin low bit]
+  G -->|Absent| I[One probe in other projection]
+  F --> J[Ordered local mask]
+  H --> J
+  I --> J
+```
+
+### Conditional uncertainty and one-probe decoding
+
+Number cells by the four-bit mask whose bit 2a+b denotes local
+position (a,b). Enumerating the sixteen possibilities gives fifteen
+different signatures of row and column sums. Only 6 and 9 have the
+same signature, two copies of (1,1). This is the classic binary
+matrix interchange of [Ryser](https://www.cambridge.org/core/journals/canadian-journal-of-mathematics/article/combinatorial-properties-of-matrices-of-zeros-and-ones/4BE766CCFDF1704C196AA182C0C5EC88).
+Given both projections and k such ambiguous cells, the choices are
+independent. Each flip preserves both sorted projections, and every
+other cell is forced. There are exactly 2ᵏ possible relations, so a
+fixed-size supplementary code requires at least k bits. In a shared
+canonical enumeration, one bit per ambiguous cell suffices. This
+argument excludes the price of locating that bit during random access.
+
+A singleton ordinarily tests for the origin's pair label in the
+lower opposite endpoint list. A hit predicts the lower member and a
+miss the upper. Exactly five shapes fail this rule for at least one
+singleton direction. In 6 and 14 return the origin's low bit XOR 1.
+In 9, 11 and 13 return the origin's low bit. The same correction works
+in either direction. The
+[exhaustive test](../bench/vldb/unified/adaptive/matrix/margins.rs)
+checks every singleton in both directions in every cell. Recording
+three additional shapes trades extra space for a single existence
+probe on unrecorded singletons. If a pair label occurs twice, both
+members match and no probe or correction is needed.
+
+A two-list merge of each paired row creates the exceptional keys
+in order in O(E) time. For R rows, C columns and K corrections, the
+extra bytes for a nonempty table are
+
+```text
+B(K, width of largest flattened cell key)
++ B(K, width of largest flip)
++ 8 (ceil(R/128) + ceil(C/128)).
+```
+
+A cell key is (i div 2) ceil(C/2) + (j div 2). The final two bitsets
+say which endpoint pairs have any exceptional cell. If either test
+fails, skip the O(log(K+1)) key search. A zero-length table takes
+only five bytes. The ordinary existence probe costs O(log(d+1)) for
+opposite degree d. The ledger charges both partial projections and
+their degree columns as payload because neither alone suffices in
+general. Keys and bitsets are navigation, flips are payload. The two
+streams overlap substantially in information. Zero explicit replicas
+does **not** establish a single information-theoretic copy. Every
+comparison below uses the full image price.
+
+### Third training panel
+
+The [third ledger](../bench/vldb/unified/adaptive/evidence/margins-v3.jsonl)
+uses `19e17cf6e0adb320cdb5d6a9f05582aab1243780`. All 48 process starts
+finished with matching operation counts and digests. Medians pool two
+starts, and the logical byte charges cover 96 requests each per start.
+
+| Input | Arm | Image bytes | Forward bytes | Reverse bytes | Forward p50 µs | Reverse p50 µs | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Matched | 464,880 | 65,057 | 229,179 | 0.21 | 0.54 | 8.32 |
+| Ontology | Margins | 448,549 | 76,143 | 263,912 | 0.29 | 0.83 | 4.48 |
+| Citations | Matched | 1,478,272 | 188,706 | 1,439,734 | 0.50 | 3.71 | 25.23 |
+| Citations | Margins | 1,429,041 | 481,178 | 1,744,333 | 2.56 | 3.96 | 18.04 |
+
+The two projections cost 9.344 and 4.490 bytes per triple including
+the corresponding shared dictionaries. The improvement over pairing
+was small. Forward traffic on citations rose 2.55 times, and both
+directions slowed down. Low conditional uncertainty alone provided
+little practical benefit here. The random case moved from 5,421,132
+to 5,233,520 image bytes but its forward median rose from 0.17 to
+0.83 µs. Complete, hub and repeated graphs had no corrections and
+improved both directions over paired reverse. Their images still
+occupied 2,255,100, 4,608,092 and 3,348,700 bytes respectively, much
+larger than the first tiled images.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_margins" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six sparse matched margins
+python3 -B "$d/panel.py" "$d/evidence/margins-v3.jsonl" --replay
+```
+
+## Fourth design using selected runs of exact labels
+
+The third reader spent extra accesses on both exception lookup and
+opposite probes. The fourth drops the exception map entirely. It keeps
+both partial projections, then completes the low labels in chosen
+consecutive runs of endpoint pairs. Each selected pair supplies every
+missing low bit for its two endpoint lists. All selected bits count
+as replicas, including the ones needed to disambiguate matchings.
+
+```mermaid
+flowchart LR
+  A[Before, two projections] --> B[Search shared correction keys]
+  B --> C[Otherwise probe projected endpoint]
+  D[After, same projections] --> E{Endpoint selected}
+  E -->|Yes| F[Read full targets directly]
+  E -->|No| G{Singleton target pair}
+  G -->|No| H[Emit both]
+  G -->|Yes| I{Lower opposite endpoint selected}
+  I -->|Yes| J[Probe exact original ID rank]
+  I -->|No| K[Probe original pair rank]
+```
+
+### Exact coverage condition
+
+An unselected singleton asks the lower candidate's list whether it
+contains the origin. A selected opposite endpoint answers this
+question on the exact rank. Otherwise it tests only the origin's pair.
+Both hits and misses are decisive with an exact rank. When both
+endpoints are unselected, the third design's sixteen-case proof
+characterizes the five failure shapes. Consequently the new reader
+is correct in both directions **if and only if** at least one of the
+two endpoint pairs is selected in each occupied cell of shape 6, 9,
+11, 13 or 14. The necessity concerns this particular one-probe rule.
+A reader that probes both candidates has a different feasible set.
+
+### Physical price and solver
+
+Matrix kind 4 appends two arrays of runs. For each axis a four-byte
+count precedes sorted records of three little-endian 32-bit integers.
+A record gives the first selected pair, the exclusive end and a signed
+byte displacement. A maximal selected interval whose edge ordinals
+span [a,b) stores ceil(b/8) − floor(a/8) contiguous low bytes. For
+ordinal k, read bit k mod 8 of byte floor(k/8) plus the displacement.
+The displacement is the number of preceding low bytes minus floor(a/8).
+Each interval adds at most two partially occupied bytes. With at most
+ceil(E/4) runs per direction and E below 2³² the displacement fits
+i32. Opening checks interval order and bounds, recomputes displacement
+and reads exactly the required low bytes. It performs no replanning.
+After the two fixed length fields, an interval costs exactly
+
+```text
+12 + ceil(b/8) − floor(a/8) bytes.
+```
+
+Let xᵢ indicate whether pair i is selected. Add a hard coverage clause
+xᵣ ∨ x꜀ for each of the five exceptional shapes. Row decisions are
+positive cut events, column decisions negative. Each hard clause is
+one directed arc from the column vertex to the row vertex. Let [aᵢ,bᵢ)
+be the edge span of pair i. With virtual unselected endpoints just
+outside each axis, charge the following for stored-byte price B,
+construction price A per emitted record and price Hᵢ for the forecast
+work of leaving pair i unselected.
+
+```text
+B (floor(bᵢ/8) − floor(aᵢ/8)) xᵢ
++ (12B + A) xᵢ (1 − xᵢ₋₁)
++ B [bᵢ mod 8 ≠ 0] xᵢ (1 − xᵢ₊₁)
++ Hᵢ (1 − xᵢ).
+```
+
+The first term telescopes across each selected run. The second charges
+the record once, and the third rounds up only its final byte. The last
+term uses the sum, over singleton labels in that pair, of the training
+visits to their fixed endpoints times 7r + d + m. It approximates the
+saving from avoiding one opposite word and its decode and miss, less
+reading one low byte. It omits variable search depth, amortization
+across labels and the run-directory search. This is a forecast model.
+The physical byte terms are exact.
+
+Unary terms use terminal arcs. Adjacent choices have the same sign
+so each transition takes one ordinary directed arc. Every feasible
+selection therefore induces a cut of its price and every finite cut
+induces a selection with exactly that price. Selecting all pairs is
+always feasible and costs less than 2⁶¹ for the permitted dimensions
+and u16 prices. Clipping any Hᵢ at 2⁶¹ preserves the optimum. With
+A and all Hᵢ zero and positive B, the result minimizes the complete
+image size for this fixed reader, ordering, pairing and record format.
+It need not outperform the third layout or other pairing choices.
+
+The [solver](../bench/vldb/unified/adaptive/matrix/cover.rs) builds
+the graph with O(R+C) vertices and O(R+C+K) arcs in O(E+R+C) time,
+then applies a general blocking-flow algorithm with the conservative
+O(V² M) bound for V vertices and M arcs. Augmenting paths use a heap
+stack. Scanning a selected endpoint requires O(log(L+1)) to find the
+run in a directory of L runs followed by direct adjacency access.
+An unselected singleton needs an opposite run search and an
+O(log(d+1)) membership probe as well. Selected and unselected readers
+still emit ordered masks to the same intersection and count paths.
+
+Binary graph cut energies are established, as are partially materialized
+adjacency views such as [A+ indexes](https://arxiv.org/pdf/2004.00130#page=6).
+The specific result to examine is the necessary and sufficient
+one-probe coverage condition together with exact joint pricing of
+the physical completion runs. The
+[oracle](../bench/vldb/unified/adaptive/matrix/cover_tests.rs)
+evaluates unselected probes against the actual endpoint lists and
+prices serialized records. It checks all 64 selections on each of
+4,096 small matrices and compares the best feasible price to the cut.
+A separate test sends an augmenting path through 65,536 vertices.
+
+### Fourth training panel
+
+The [fourth ledger](../bench/vldb/unified/adaptive/evidence/cover-v4.jsonl)
+uses `ca7148fc5ec8c698ceeb7c7be0d79faee9630255`. All 72 starts finished
+with matching answer digests. Cover minimizes bytes alone, trained
+uses the forecast above, and dual selects every pair without running a
+solver. Dual therefore stores both complete adjacency directions and
+charges all low bytes. Its remaining high labels are still classified
+as shared payload. Use the full image size for comparisons.
+
+| Input | Arm | Image bytes | Run bytes | Low bytes | Forward p50 µs | Reverse p50 µs | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Cover | 443,181 | 1,848 | 4,810 | 0.33 | 0.38 | 216.12 |
+| Ontology | Trained | 445,416 | 432 | 8,461 | 0.29 | 0.29 | 217.41 |
+| Ontology | Dual | 454,521 | 120 | 17,878 | 0.21 | 0.29 | 5.22 |
+| Citations | Cover | 1,430,170 | 2,940 | 2,463 | 2.50 | 4.25 | 48.20 |
+| Citations | Trained | 1,483,224 | 14,724 | 43,733 | 1.00 | 1.56 | 56.14 |
+| Citations | Dual | 1,512,993 | 24 | 88,202 | 0.54 | 0.77 | 17.97 |
+
+Training halved the number of low bytes compared with dual on both
+inputs but saved only about 2% of total image bytes. Citations still
+required 735,384 logical bytes for 96 reverse requests against 607,244
+for dual. Construction on ontology took over forty times as long as
+dual. On random data the minimum-byte cover saved 249,849 bytes but
+took 236 ms to build against 70 ms and its forward median was 0.83 µs
+against 0.17 µs. A better solver alone cannot fix the small fraction
+of total storage affected by low-bit completion.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_cover" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six matched margins cover trained_cover dual
+python3 -B "$d/panel.py" "$d/evidence/cover-v4.jsonl" --replay
+```
+
+### Eliminating independent decisions before building the cut
+
+The long chains were especially costly on ontology. Only pairs touching
+a failed singleton probe need a graph vertex. Between these retained
+pairs, fix the two endpoint decisions x and y and minimize every
+interior decision by a forward pass. Put a virtual zero decision
+outside each end of each axis. In a segment, include the right unary
+price and exclude the left, so every real unary is charged once.
+
+For each possible left boundary state keep the accumulated costs
+(U,V) of reaching the previous position unselected or selected.
+The starting cost is zero for the chosen state and infinity for the
+other. At the next pair let D be the integer byte term times B,
+P be B when its start has a partial preceding byte and zero otherwise,
+T be 12B + A, and H the forecast cost of skipping it. Update by
+
+```text
+U' = H + min(U, V + P)
+V' = D + min(U + T, V).
+```
+
+This recurrence enumerates the only two possible predecessors.
+It stores four predecessor bits in one byte per pair, one for each
+combination of left boundary state and ending state. The final
+segment ends at a virtual zero pair. Prices H above T + D + B
+can be clamped to T + D + B + 1 because selecting that pair costs
+at most T + D + B extra and never violates a coverage constraint.
+This also bounds accumulated costs under the u32 edge limit.
+
+For a segment with retained endpoints, the four costs are a, b, c, d
+in order 00, 01, 10, 11. Each transition table is submodular because
+charging a change has nonnegative cost. Their sum is submodular.
+Minimizing interior variables preserves this property. In particular,
+take optimal interior assignments for boundaries 01 and 10. Their
+coordinatewise minimum and maximum give feasible witnesses for 00
+and 11, whose combined cost is at most b+c. Thus a+d ≤ b+c.
+An equivalent graph charge for the segment is
+
+```text
+a + (c−a) x + (d−c) y + (b+c−a−d) y (1−x).
+```
+
+Negative unary differences become positive fees on the opposite
+assignment plus a constant. The last coefficient is nonnegative.
+One directed link and two unary charges therefore replace the entire
+segment. A virtual boundary leaves at most one unary charge. After
+solving the reduced cut, unwind each segment in reverse using its
+two boundary states and the predecessor bits. This proves equal
+optimum price. Tied choices can produce different images and reads.
+
+For K exceptional cells the graph now has at most 2K+2 vertices and
+O(K+1) arcs. The linear passes over E edges and R+C endpoints remain.
+The builder still holds overlapping streams, degree arrays and pair
+state. This change does not give an external-memory bound.
+
+The [reduced solver ledger](../bench/vldb/unified/adaptive/evidence/transfer-v4.jsonl)
+uses `406c2571c855f3ea6cae50b993b7e9587afc35a2`. All 48 starts finished,
+and the small reader and price oracle still passed. The minimum-byte
+image price matched the prior solver for every case. On ontology the
+chosen solution moved 96 bytes from low labels to run records. The
+trained citation solution used seven fewer bytes at its forecast
+objective. The ledger does not directly measure the objective value.
+
+| Input | Cover before ms | Cover after ms | Trained before ms | Trained after ms | Dual after ms |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 216.12 | 13.31 | 217.41 | 12.25 | 4.51 |
+| Citations | 48.20 | 25.18 | 56.14 | 26.46 | 25.96 |
+| Random | 235.52 | 82.42 | 377.98 | 91.53 | 68.85 |
+| Repeated | 50.78 | 49.56 | 54.55 | 48.46 | 44.77 |
+| Complete | 33.68 | 32.75 | 53.11 | 43.22 | 46.51 |
+| Hubs | 59.73 | 55.79 | 74.55 | 61.84 | 58.05 |
+
+These medians come from two separate training panels on a shared
+host. Even the unchanged dual citation control moved from 17.97 to
+25.96 ms. Timing ratios here motivate further experiments. The
+structural claim is the reduction in graph size and preservation of
+the minimum objective.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_transfer" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six cover trained_cover dual
+python3 -B "$d/panel.py" "$d/evidence/transfer-v4.jsonl" --replay
+```
+
+## Fifth design using shared target lists and segmented occurrences
+
+The fourth design saved about 2% of total storage by optimizing the
+last bit of otherwise overlapping coordinates. The fifth replaces
+those projections. Each source band has one sorted dictionary of its
+distinct targets. For each target, store a segment of increasing
+local source numbers, one number per edge. This is a complete
+canonical payload. An inverse route names the occupied bands per
+target. A query can test two local subjects against the same occurrence
+stream without decoding a target ID.
+
+```mermaid
+flowchart LR
+  A[Before, row and column pair labels] --> B[Coverage cut and completed runs]
+  C[After, sorted ranked pairs] --> D[Boundary histogram]
+  D --> E[Choose a source band width]
+  E --> F[Use consumed target slots as temporary column links]
+  F --> G[Distinct targets and segmented local row bits]
+  F --> H[Occupied source bands per target]
+  G --> I[One-row equality or two-row intersection]
+  H --> J[Locate target in each band]
+  J --> G
+  G --> K[Reverse local row extraction]
+```
+
+### Construction invariant
+
+For a predicate of E distinct ranked pairs, put every 2ᵇ consecutive
+rows in a band, with b chosen from zero through ten. For G bands,
+C distinct targets and L distinct (band, target) pairs, store L target
+ranks in band order, increasing within each band. Emit each target's
+nonempty segment of local row ranks in order. Its final edge has a
+terminal bit. Each consecutive 64 edges occupy one terminal word and
+b bit planes of 64 bits. A chunk may cross several band boundaries.
+Two cumulative columns locate band edge spans and target spans, and
+one column holds cumulative terminal counts at chunk ends.
+
+For each target, store its increasing list of occupied band ranks and
+a cumulative column of list ends. All cumulative columns except chunk
+terminal counts use the positive-degree subtraction described earlier.
+The target rank and segment containing an edge determine its object,
+and the band and b bit planes determine its subject. Every edge has
+one such location. The inverse route contains real information, up to
+L ceil(log₂ G) bits before padding. At b = 0 it exposes full source
+IDs by rank, effectively duplicating the adjacency. We charge the
+entire route even in that case and retain no hidden endpoint lists.
+
+Once local ranking is complete, scan the consumed pairs backwards.
+Prepend each pair's slot to its target's chain, replacing the slot's
+target field with the old head. The head table identifies the target.
+Because the input is sorted by source, traversing a chain gives strictly
+increasing source ranks. Consecutive band changes identify exactly
+the distinct (band, target) entries, so this same reverse pass also
+counts the edges and distinct entries in each band. Prefix sums reserve
+their output intervals. Traverse chains in increasing target order.
+Append one local number per edge and mark a terminal on the last
+entry in each band. At each terminal append the target to its band
+and the band to the target's inverse route. The two orders follow
+from traversal order alone. No second triple sort, edge-sized array
+of next pointers or temporary file is needed here. Time after choosing
+b is O(E (b+1) + R + C) for R rows. Temporary head and cursor arrays
+cost O(C+G) words. Unpacked output lists, the consumed input and
+predicate grouping still require linear memory. This timing does not
+establish a streaming billion-triple build.
+
+### Pricing all widths from the sorted input
+
+For consecutive sources i and k of the same target, their band ranks
+differ exactly when the highest set bit of i XOR k is at least b.
+Add one histogram entry at that bit, saturating at the largest tested
+b. Put each first occurrence at the largest b. The suffix sum at b is
+then precisely L for that width. Weighting each update by the target's
+training visits also counts every forecast reverse-band visit. This
+takes O(E+C+number of widths) time with one previous rank per target.
+The independent [census](../bench/vldb/unified/adaptive/band_census.py)
+uses explicit set unions without this histogram.
+
+Let F(n,m) = B(n, bit_length(m)), where zero has width zero.
+For T = ceil(E/64) the entire matrix image in bytes is
+
+```text
+2 + F(G,E−G) + F(G,L−G) + F(C,L−C)
+  + F(L,C−1) + F(L,G−1) + F(T,L) + 8 T (b+1).
+```
+
+The two bytes encode matrix kind 5 and b. The maxima of all six
+columns are exact. Every axis endpoint is active, and cumulative
+columns end at their totals. In addition to the two inverse columns,
+the target-span column and chunk cumulative counts are charged as
+navigation. Terminal bits and all bit-plane padding count as payload.
+The minimum-byte policy minimizes this full expression over the
+tested widths. Ties prefer fewer source bits.
+
+The balanced policy adds a synthetic build fee per dictionary entry,
+a forward scan estimate and a reverse search estimate. For a band
+with edge interval [a,z) and total row demand n, the forward estimate
+charges n (ceil(z/64) − floor(a/64)) chunks. Per chunk it charges
+b+1 word reads and decodes plus a combined line and page penalty.
+Let w denote integer bit length. Per forecast reverse-band visit it
+charges 4 + w(ceil(L/G)) + 2w(T) words with decoding and a miss per
+word. Row-demand and degree prefix sums allow all candidate forward
+counts in O(R) total work across dyadic groups. The model ignores
+early exit from equality tests, actual binary-search paths, reverse
+local extraction and cache reuse. It has no wall-time optimality claim.
+
+### Direct intersection inside an occurrence stream
+
+A forward request forms an equality bit mask from each touched chunk
+of local source planes. A match at position i points to the target
+with ordinal equal to the number of terminal bits strictly before i.
+The chunk prefix and a masked popcount give this ordinal. A bounded
+request first binary searches the sorted targets in its own band and
+selects terminal positions to trim its edge span. Reverse enumeration
+finds the occupied bands of one target. In each band it binary searches
+the target list, then selects the two bounding terminals by searching
+chunk counts. Reading local row positions inside that range reconstructs
+the ordered sources. Reverse enumeration therefore costs
+O(h (log(L+1) + log(T+1)) + z (b+1)) for h touched bands and z
+occurrences inspected after the initial axis searches. For a forward
+span touching q chunks with z matches the cost is O(q (b+1) + z)
+after locating the bounds. Repeated forward scans may inspect a whole
+band once per active subject, up to 2ᵇ visits. The meter counts each.
+
+Consider two rows of one band, lower first, with equality masks A
+and D. Let T be the terminal mask, interpreted as one little-endian
+bit string over the band. In each target segment A contains zero
+or one bit. If no bit is present, subtracting A leaves that segment
+unchanged. If the bit is at a and the segment ends at t, subtracting
+2ᵃ from 2ᵗ changes exactly positions a through t. The borrow cannot
+escape the segment. Therefore
+
+```text
+common = ((T − A) XOR T) AND D.
+```
+
+The D mark comes at or after the A mark whenever both exist because
+the segment is sorted by source. The expression has exactly one bit
+for each common target. A single borrow across 64-bit chunks implements
+subtraction even if one segment covers many chunks. Population counts
+give the intersection cardinality without target IDs, row buffers or
+ordering work. For enumeration, rank only the surviving D marks.
+Two tails from different bands or predicates use the existing ordered
+word or ID merge. Every occurrence and propagation is on the query
+path. The procedure needs no stored pairwise intersections.
+
+[Banded list merging](https://arxiv.org/pdf/1006.0809#page=6),
+[vertical bit scans](https://www.cs.albany.edu/~jhh/courses/readings/li.sigmod13.scan.pdf#page=5),
+[bit-sliced arithmetic](https://www.cs.umb.edu/~poneil/SIGBSTMH.pdf)
+and [carry propagation across bit streams](https://www2.cs.sfu.ca/~ashriram/papers/2012_HPCA_Parabix.pdf#page=5)
+all have precedents. The narrower questions are whether an ordered
+segmented incidence representation permits this direct join across
+two endpoint tests, and whether the histogram can choose a useful
+physical width after paying all navigation costs. The subtraction
+identity alone is no priority claim.
+
+### Fifth training panel
+
+The [fifth ledger](../bench/vldb/unified/adaptive/evidence/bands-v5.jsonl)
+uses `72ba9a87fa259f81b9da421b04426812bfda1c76`. All 84 process starts
+finished. The two added operations compare counts for adjacent ranks
+in the same predicate. Pair each sampled subject rank i with i XOR 1
+when possible, otherwise its predecessor or itself. This is intentionally
+favorable for the compressed operator. The materialized path collects
+the first list, charges its buffer and merges with the second. All
+digests agree. The earlier independent random tail pairs remain in
+the ledger. The [census](../bench/vldb/unified/adaptive/evidence/band-census-v5.json)
+reproduced all four real-input image prices, including the choices
+of the weighted model.
+
+| Input | Arm | Image bytes | Navigation bytes | Build ms | Forward µs | Reverse µs | Random count µs | Adjacent count µs | Materialized µs |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | Dual | 454,521 | 120 | 3.76 | 0.21 | 0.33 | 0.29 | 0.29 | 0.54 |
+| Ontology | Minimum | 316,506 | 64,264 | 7.74 | 0.62 | 0.83 | 0.75 | 0.62 | 1.21 |
+| Ontology | Balanced | 323,154 | 80,536 | 9.88 | 0.42 | 0.83 | 0.54 | 0.46 | 0.90 |
+| Ontology | b = 4 | 351,042 | 120,104 | 6.26 | 0.25 | 0.79 | 0.29 | 0.25 | 0.56 |
+| Citations | Dual | 1,512,993 | 24 | 21.68 | 0.54 | 0.81 | 0.92 | 0.83 | 1.42 |
+| Citations | Minimum | 928,674 | 137,808 | 37.83 | 4.79 | 4.62 | 7.75 | 4.65 | 9.85 |
+| Citations | Balanced | 1,007,890 | 186,592 | 39.82 | 2.88 | 8.04 | 4.42 | 2.33 | 5.79 |
+| Citations | b = 4 | 1,427,562 | 518,680 | 23.44 | 0.71 | 11.71 | 1.00 | 0.38 | 1.71 |
+
+Query figures are pooled medians. Ontology's minimum image plus
+dictionary occupied 536,037 bytes or 7.497 bytes per triple. Citations
+used 1,083,878 bytes or 3.072 bytes per triple. These are 51.33% and
+69.99% below the corresponding measured native training snapshots.
+The citation minimum used b = 10 with 122,822 target entries over
+352,807 edges. Its PSO and POS scans took median 99.3 and 38.4 ms,
+against 7.8 and 5.4 ms for dual. Narrowing to b = 4 helped the forward
+path but its reverse path inspected 5,259,117 logical bytes for 96
+requests. The direct adjacent count for this narrow layout used
+84,629 bytes against 350,191 for the materialized merge. The benefit
+does not extend automatically to other row pairs.
+
+The random minimum used 4,964,524 bytes compared with 5,452,472 for
+dual. Its reverse median rose from 0.54 to 3.21 µs. Repeated, complete
+and hub inputs used 910,938, 784,650 and 1,358,298 minimum bytes,
+all larger than the first tiled images. On the complete graph the
+direct adjacent count took 1.88 µs against 26.29 for the materialized
+merge, while random-pair counts took 13.52 µs against 7.96 on dual.
+These are uncontrolled shared-host training diagnostics. They provide
+no evidence of native throughput, HTTP latency or cold storage I/O.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_bands" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six matched dual bands balanced band4 band7
+python3 -B "$d/band_census.py" "$new_bands" "$new_census" --input "$registered_dumps"
+python3 -B -m unittest discover -s "$d" -p test_panel.py
+```
+
+## Sixth design using partial addresses for reverse traversal
+
+A reverse hit in the fifth design paid one binary search on targets
+and two selects on terminal counts. Because the inverse route already
+certifies membership, the sixth design can determine the first
+occurrence by one search on a small sample. The canonical stream
+and all forward operations remain unchanged at a fixed band width.
+
+```mermaid
+flowchart LR
+  A[Before, inverse band ID] --> B[Search band target list]
+  B --> C[Select two segment boundaries]
+  D[After, band ID and low position bits] --> E[Search sampled target fences]
+  E --> F[Reconstruct first occurrence]
+  F --> G[Find next set terminal bit]
+  C --> H[Extract local row ranks]
+  G --> H
+```
+
+Number occurrence slots from zero. Fix h = 2ᵏ and store the target
+rank of each slot h−1, 2h−1, and so on strictly before the final slot.
+For each target j in band g let a be its segment's first occurrence.
+Its inverse record is now (g, a mod h). If this band's global edge
+interval is [s,t), search sample indices from floor(s/h) through
+floor((t−1)/h) **exclusive**, taking the first sample at least j or
+the exclusive end on miss. The answer is floor(a/h). Every sampled
+edge under consideration lies inside this band. All earlier samples
+precede the first j and thus are smaller. If the block containing a
+is tested, its final target is at least j. The last block needs no
+comparison because the inverse entry guarantees j occurs within
+the band. The rule still holds when a block crosses two bands, the
+band lies entirely in one block, or j spans several blocks.
+Combine that block number with the low bits and scan forward to
+the first terminal at or after a. A target occurs at most 2ᵇ times
+within a band. For a band of e edges this costs O(log(2+e/h))
+sample accesses plus at most 1 + ceil(2ᵇ/64) terminal words.
+
+Matrix kind 6 replaces the previous inverse tag column by
+
+```text
+1 + B(L, bit_length(G−1) + k) + B(floor((E−1)/2ᵏ), bit_length(C−1)).
+```
+
+The additional byte encodes k. For each b, evaluate every k from
+zero through bit_length(E−1), preferring a larger k on an exact tie.
+The fifth histogram yields every required L. Apply the same byte
+minimum over b, or force b to isolate the address effect. The
+[implementation and tests](../bench/vldb/unified/adaptive/bands/inverse.rs)
+check all sampling widths across 256 differently sized sets of five
+unaligned bands. The construction fills each sample once when writing
+a target segment. Sampling, binary search and split addresses are
+established. Their use here depends on a certified positive in an
+ordered occurrence stream with no inter-band padding.
+
+The [sixth ledger](../bench/vldb/unified/adaptive/evidence/anchors-v6.jsonl)
+uses `88ba1ee4a91e9fe938288059aec0a830c75f2f6a`. All 96 starts passed.
+The fixed-width controls retained identical payload sizes and logical
+forward traffic. Citation minimum-width addressing used b = 10 and
+k = 5. It added 97,438 bytes. Reverse bytes cover 96 requests per
+start. Latencies and whole scans are pooled medians.
+
+| Input | Layout | Image bytes | Reverse bytes | Reverse µs | POS ms |
+|---|---|---:|---:|---:|---:|
+| Ontology | Minimum bands | 316,506 | 538,731 | 0.79 | 12.0 |
+| Ontology | Minimum with addresses | 345,976 | 379,792 | 0.50 | 3.8 |
+| Citations | Minimum bands | 928,674 | 2,124,892 | 4.50 | 35.9 |
+| Citations | Minimum with addresses | 1,026,112 | 1,757,750 | 2.02 | 14.9 |
+| Citations | b = 4 | 1,427,562 | 5,259,117 | 11.54 | 91.8 |
+| Citations | b = 4 with addresses | 1,631,384 | 1,804,413 | 2.90 | 20.0 |
+| Citations | Dual | 1,512,993 | 607,244 | 0.79 | 7.7 |
+| Random | Minimum bands | 4,964,524 | 315,342 | 2.52 | 234.9 |
+| Random | Minimum with addresses | 5,573,740 | 165,790 | 0.98 | 63.2 |
+
+On random data the addressed image exceeded the 5,452,472-byte dual
+control. Narrow b = 4 on citations also lost to dual in both size and
+reverse latency. Wide bands retain the expensive forward scans. Neither
+new design changes the experimental default.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_addresses" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six dual bands anchors band4 anchor4 band7 anchor7
+```
+
+## Seventh design using selective row masks
+
+Wide source bands make forward access expensive. Matrix kind 7 keeps
+the sixth design's inverse route and appends optional support masks for
+individual source rows. While traversing each temporary target chain,
+consume its next pointer and replace that dead field with the new
+occurrence position divided by 64. The consumed input is still in
+source order. The chunk numbers within any source row are monotone
+because occurrences were placed in target order. One pass over that
+array now supplies exact row support without any additional edge-sized
+array or sort.
+
+```mermaid
+flowchart LR
+  A[Before, visit every chunk in the band] --> B[Plane equality]
+  C[After, consume one target chain link] --> D[Replace it by occurrence chunk number]
+  D --> E[Price support summaries in source order]
+  E --> F[Skip ranges with no candidate]
+  F --> G[Check intervening terminals if a borrow is live]
+  G --> B
+```
+
+For a band intersecting M occurrence chunks, a row can have no mask or
+one bit per 2ᵈ consecutive chunks, anchored at the band's first chunk.
+A bit is set precisely when some chunk in its range contains the row.
+A mask occupies W(d) = ceil(M/(64·2ᵈ)) words. Consider every d from
+zero through the first with W(d)=1. Further coarsening cannot improve
+coverage or size. Adjacent selected rows at the same d share one
+16-byte descriptor containing two u32 row bounds and one u64 combining
+the shift and first word offset. Runs stop at band boundaries. Charge
+four bytes for the record count even if every mask is absent. Opening
+reconstructs expected offsets from the encoded band ends and validates
+all run boundaries.
+
+For a row with demand n let q(d) be the exact number of chunks remaining
+after applying the mask. Set Q = 8r + decode and J = (b+1)Q + miss.
+The modeled cost of skipping the mask is n M J. With a mask the local
+price is n q(d) J + W(d) (8B + nQ), for storage price B. Opening a
+run adds 16B plus the record construction charge. The model prices
+one sequential mask read and full plane tests. Actual lookups may
+reread mask words, search a directory and stop plane tests early.
+The profiler charges those operations directly. The model covers
+single-row scans and excludes pair-query demand.
+
+The dynamic program retains the cheapest prefix cost per final state.
+For the absent state use the cheapest predecessor. For a mask compare
+the predecessor in that same state with the cheapest predecessor plus
+the opening charge. These are all valid ways to continue a run or start
+one. Induction gives the minimum modeled price. Precomputing the cheapest
+predecessor once per row makes each transition constant-time. With D
+candidate levels this takes O(D (E+R)) time including pricing and
+O(2ᵇ D) temporary state for one band, beyond the final masks. The
+[price oracle](../bench/vldb/unified/adaptive/bands/pruning.rs)
+exhausts 256 state assignments on 512 small cases.
+
+A direct two-row join can skip a chunk only if **both** row summaries
+exclude it. Use the union of their surviving ranges, or scan all if
+either lacks a mask. A previous subtraction borrow crosses a skipped
+gap if and only if no terminal occurs in that gap. Both rows are
+absent there, so no new borrow can originate, and the first terminal
+would cancel an incoming one. Equality of the cumulative terminal
+counts before and after the gap tests that condition. The cross-chunk
+fixture has 1,024 sources and contains both a long shared segment and
+a gap containing a terminal between unequal targets.
+
+The [seventh panel](../bench/vldb/unified/adaptive/evidence/pruned-v7.jsonl)
+uses `38c97b072096863a5d81bc50c80432795041dc4c`. All 96 starts passed.
+The catalog arm assumes one visit per row. Pruned uses the training
+trace. Both retain exactly the corresponding addressed arm's payload
+size and measured reverse traffic. The 96 forward requests per start
+expose a substantial difference between the two demand assumptions.
+
+| Input | Arm | Image bytes | Forward bytes | Forward µs | Reverse µs | PSO ms | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Addresses | 345,976 | 194,226 | 0.67 | 0.50 | 21.8 | 7.19 |
+| Ontology | Catalog | 737,820 | 87,770 | 0.29 | 0.52 | 4.9 | 8.74 |
+| Ontology | Pruned | 410,212 | 165,642 | 0.62 | 0.54 | 21.3 | 11.02 |
+| Citations | Addresses | 1,026,112 | 1,626,767 | 5.46 | 2.10 | 104.6 | 30.40 |
+| Citations | Catalog | 1,808,244 | 482,143 | 1.52 | 2.06 | 16.3 | 35.66 |
+| Citations | Pruned | 1,156,252 | 1,097,295 | 4.15 | 2.04 | 113.6 | 37.86 |
+| Citations | Dual | 1,512,993 | 192,857 | 0.54 | 0.83 | 5.8 | 16.77 |
+
+The catalog arm slowed the hub PSO scan from 25.6 to 29.1 ms while
+adding 992,004 bytes. On the complete graph it chose no masks but
+still paid four bytes of framing. Query-specific summaries have no
+general space or latency advantage. These choices remain opt-in.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_masks" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six dual anchors catalog pruned anchor7 catalog7 pruned7
+```
+
+## Bounded input and source-ordered predicate fragments
+
+The [streamed builder](../bench/vldb/unified/adaptive/streamed.rs)
+accepts a fallible iterator of **strictly** ascending SPO rows, an
+optional scratch file, a positive row cap, a policy and its demand
+function. It rejects duplicates, descending records and input errors
+even across window boundaries. The ordinary slice builder retains
+its set semantics by collapsing equal adjacent rows before invoking
+this strict path. The file probe rejects incomplete 24-byte records.
+Neither path writes to the supplied scratch file.
+
+```mermaid
+flowchart LR
+  A[Before, full sorted source] --> B[Group every predicate at once]
+  B --> C[One part per predicate]
+  D[After, strict sorted row stream] --> E[At most cap rows per window]
+  E --> F[Build compressed predicate fragments]
+  F --> G[Sort fragment descriptors only]
+  G --> H[Concatenate fixed source or fixed object tails]
+  G --> I[Heap merge overlapping object orders]
+```
+
+Each window holds at most min(cap, 2³²−1) uncompressed rows. It groups
+them by predicate and finishes each predicate with the requested
+local representation. Retain the compressed output across windows.
+Sort the completed fragment structures in place by predicate, first
+subject, an indicator of multiple subjects and minimum object. For a
+fixed predicate, subject ranges are nondecreasing. If several fragments
+start at the same subject, all but possibly the last contain only that
+subject. Their minimum objects are strictly increasing. A fragment with
+additional subjects sorts after them even if its later subjects have
+smaller objects. The key therefore recovers the exact predicate-local
+stream order without storing a window ordinal or sorting edges again.
+
+A fragmented image uses `TLTILE02` with the same byte accounts as
+`TLTILE01`, allowing consecutive parts for one predicate. Opening
+verifies that a repeated predicate has ordered disjoint source spans
+or one shared boundary subject with strictly ordered object ranges.
+The latter check may inspect that subject's occurrence stream.
+A single-window build writes the original version and must match
+the loaded control byte for byte.
+
+For fixed (s,p), binary searches on fragment subject bounds restrict
+the participating parts. Their objects concatenate in order. For fixed
+(o,p), all candidate fragments may need testing. Their matches still
+concatenate by ascending subject. Even when two fragments share a
+boundary subject, the same object cannot occur there twice. This gives
+ordered tails for both directions. Membership checks and intersections
+that cross fragments use these actual global IDs. A single-part tail
+retains its direct compressed operators. A full PSO scan can concatenate
+all fragments. A full POS scan merges the object-ordered streams for
+each repeated predicate. Other orders merge when a free field precedes
+the predicate and a single predicate cannot be established. The reader
+charges each heap insertion, buffered cursor and decoded head.
+
+For N rows, window size W and F output fragments, temporary construction
+space is O(W) beyond resident output for the tested addressed bands,
+plus O(log F) stack for sorting the fragment descriptors in place.
+A predicate occurring in f windows can have f separate local
+dictionaries, and F can approach N on pathological input. Serialized
+framing, duplicated local axes, in-memory vector capacity and all final
+compressed fragments remain costs. The full output must fit memory.
+This bounds the builder's input working set and eliminates its own
+scratch spill. It does not bound total RSS by W or eliminate upstream
+dictionary construction and initial source ordering.
+
+The API and eighteen Rust tests are at
+`b81422f31f9312ca9b5f1f378b59ef77becc1f77`. Tests include all 256
+binary-coordinate relations in one-row windows, a source with over
+4,100 objects, all six orders, seeks, ranges, mixed intersections,
+malformed order, duplicate input and source errors.
+
+### File and query training panels
+
+The [file ledger](../bench/vldb/unified/adaptive/evidence/source-v8.jsonl)
+and [query ledger](../bench/vldb/unified/adaptive/evidence/windows-v8.jsonl)
+use `aaa59a09cb64136df89b65260bc5f29da1cff4b3`. All 24 file and 60
+query processes completed. Each file process read a raw sorted u64
+triple stream, timed building and writing separately, then compared
+every SPO result of the in-memory index to a second pass over that
+file. The loaded control first collected all triples. The streamed
+arms used a 64 KiB reader. Each process used a fresh scratch file,
+which stayed empty. Output files were measured and hashed separately.
+The one-window streamed image equaled the loaded image for each case.
+The query panel separately serialized and reopened each measured
+layout before timed operations, with the input vector already resident.
+
+| Input | Cap in rows | Parts | Image bytes | Build with reads ms | Peak process MiB |
+|---|---:|---:|---:|---:|---:|
+| Ontology | Loaded | 5 | 345,976 | 8.59 | 8.52 |
+| Ontology | 65,536 | 10 | 345,076 | 7.55 | 5.76 |
+| Ontology | 4,096 | 90 | 333,444 | 7.23 | 4.41 |
+| Citations | Loaded | 1 | 1,026,112 | 35.02 | 26.47 |
+| Citations | 65,536 | 6 | 1,101,292 | 29.64 | 6.80 |
+| Citations | 4,096 | 87 | 1,253,976 | 27.24 | 4.85 |
+| One subject, 1M edges | Loaded | 1 | 3,320,432 | 58.20 | 92.34 |
+| One subject, 1M edges | 65,536 | 16 | 2,782,260 | 41.72 | 10.38 |
+| One subject, 1M edges | 4,096 | 245 | 2,235,304 | 37.36 | 5.26 |
+
+The million-edge fixture fixes both subject and predicate at u64::MAX
+and uses consecutive objects starting at zero. Its local axes require
+no gap payload. Smaller windows reduced its target widths. Citation
+windows had the opposite storage effect. Medians pool two process
+starts per case on a shared development host. The process peak includes
+serialization and verification. The file ledger includes whole-process
+CPU time and block I/O, without attributing those counts solely to
+construction.
+
+| Input | Cap | Forward µs | Reverse µs | PSO ms | POS ms |
+|---|---|---:|---:|---:|---:|
+| Citations | All | 5.48 | 2.08 | 102.6 | 17.1 |
+| Citations | 65,536 | 5.44 | 3.38 | 99.0 | 23.7 |
+| Citations | 4,096 | 2.00 | 17.02 | 32.7 | 37.8 |
+| Random | All | 1.67 | 1.00 | 300.0 | 60.4 |
+| Random | 65,536 | 1.75 | 6.04 | 296.4 | 127.6 |
+| Random | 4,096 | 0.67 | 20.17 | 73.6 | 131.9 |
+
+The expensive reverse probes and POS merge are direct counterexamples
+to a general claim that smaller working windows improve query speed.
+On citations every fragmented full POS scan submitted 352,807 records
+to a heap. Both PSO and single-predicate SPO needed zero heap records.
+
+```sh
+nice -n 15 python3 -B "$d/stream_panel.py" "$new_source" --binary /tmp/tl-panel --input "$registered_dumps"
+nice -n 15 python3 -B "$d/panel.py" "$new_windows" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six dual anchors window64 window4
+python3 -B "$d/stream_panel.py" "$d/evidence/source-v8.jsonl" --replay
+```
+
+## Revision 9. Routing reverse probes across predicate fragments
+
+The [fragment directory](../bench/vldb/unified/adaptive/routing/mod.rs)
+is an optional independent layer above the local bidirectional matrix.
+Each fragment already exposes its distinct object axis. A heap of
+these axes for a predicate produces each target in increasing order,
+together with the strictly increasing list of all fragments containing
+it. This inspects no adjacency payload.
+
+```mermaid
+flowchart LR
+  A[Before, fixed object and predicate] --> B[Probe every local object axis]
+  C[After, local object axes] --> D[Merge distinct targets and fragment ranks]
+  D --> E[Price groups of up to 256 targets]
+  E --> F{Admit predicate}
+  F -->|No| B
+  F -->|Yes| G[Object fences and fragment intervals]
+  G --> H[Probe selected local object axes]
+  B --> I[Concatenate verified matches in subject order]
+  H --> I
+```
+
+The relevant precedent goes beyond block min/max statistics.
+[Correlation Maps](https://www.vldb.org/pvldb/vol2/vldb09-199.pdf)
+groups values and maps a secondary attribute to a clustered key.
+[Hippo](https://www.vldb.org/pvldb/vol10/p385-yu.pdf) uses partial
+histograms over page groups. [Cortex §3.2](https://arxiv.org/pdf/2012.06683#page=4)
+associates target buckets and host pages and separates exceptions.
+Secondary routing, conservative filtering and bucketing are established.
+The hypothesis here concerns how to price *two independent kinds of
+approximation* on the same sorted fragment relation. Adjacent targets
+may share a guide. Each guide may bridge unused fragment IDs. Every
+edge remains in exactly one local relation. No novelty claim for
+bucketing or the dynamic programming technique is implied.
+
+### Target groups and interval choice
+
+For a predicate with F fragments and U distinct object values, take
+consecutive blocks of at most 256 distinct objects. Each block can
+remain intact or split at its midpoint recursively. A node has target
+support S, the union of the fragment lists of its objects. Its n
+forecast visits sum the reverse demands of those objects. Use the same
+prices b, a, r, d and m as the ownership model. A fragment rank needs
+w = 1 byte for F ≤ 256, 2 for F ≤ 65,536 and 4 otherwise. Price one
+probe as four eight-byte reads and decodes plus a nominal miss. Let g
+range over the counts of absent fragments between consecutive members
+of S.
+
+```text
+L = 16 b + a
+I(n) = 2 w b + a + n (2 w r + d)
+P = 4 (8 r + d) + m
+Cover(S,n) = L + I(n) + n P |S| + Σ_g min(I(n), n P g)
+Plan(node) = min(Cover(S,n), Plan(left) + Plan(right))
+```
+
+One nonempty interval is mandatory. Every member of S must be visited
+on each probe of this guide. Extending an outer endpoint beyond S
+cannot improve the price. For each internal gap, either bridge it
+and pay g extra probes per visit or create another interval. These
+choices affect distinct gaps and have additive nonnegative prices.
+Their separate minima give the least-cost conservative cover. The two
+subtrees partition the keys and visits, so induction gives the optimum
+over the specified midpoint hierarchy. Ties bridge the gap or keep
+the parent. This does not optimize arbitrary target partitions.
+
+For N forecast visits, emit a predicate directory only if
+
+```text
+L + Σ_blocks Plan(root) + N (8r + d) (1 + floor(log₂ U)) < N P F.
+```
+
+The search term is a fixed upper estimate of the number of comparisons
+on object fences. The model omits the outer directory search, reading
+the two offsets, allocation, actual local search depth, cache reuse and
+the two planning passes. Training demands cover positive endpoints
+only. The optimum is for this proxy and carries no latency guarantee.
+
+For D total entries in all F local object axes, the merge takes
+O(D log F). Computing unions and covers costs O(D log 256) because
+total support size per level is at most D. The temporary frontier is
+O(256 F) in addition to resident compressed output. The builder prices
+a predicate first, then repeats the merge to emit an admitted directory.
+This assumes a stable training callback. At most one predicate is
+planned at a time. Very large F can defeat a small input window.
+
+### Wire format and exactness
+
+`Policy.route_fragments` defaults to false. With repeated predicates
+and this option enabled, `TLTILE03` appends a u32 directory count before
+the checksum, even when zero. Each admitted predicate stores its u64
+ID, a u64 leaf count, all pairs of inclusive maximum object ID and
+cumulative interval-byte end as u64 values, then the interval data.
+Each interval uses two w-byte inclusive endpoints in little endian.
+For A admitted predicates, E leaves and Hₚ intervals per predicate
+the cost is 4 framing bytes and 16 A + 16 E + Σₚ 2 wₚ Hₚ navigation
+bytes. All fixed-source adjacency payloads are unchanged.
+
+Find the first fence at least the requested object. Every positive
+target is assigned to exactly one leaf, whose intervals include every
+fragment containing that target. Probe each candidate's exact object
+axis. A negative target between fences may select any conservative
+superset and still yields nothing. Above the largest fence there are
+no candidates. Disjoint increasing intervals preserve the source-order
+concatenation argument of revision 8. A predicate without a guide takes
+the complete candidate sequence. Full order scans still pay the
+fragment merge cost. The structural reader checks bounds and ordering,
+under the same trusted-image assumption as the other formats.
+
+Tests compare the planner against all supersets of five-fragment
+support and every allowed midpoint split on 2,048 weighted four-target
+instances. Separate end-to-end checks exercise more than 256 fragments,
+a repeated maximum object, absent objects, seeks and intersections.
+
+### Measured effects
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/routes-v9.jsonl)
+records 96 completed starts at
+`f80f4397d400f22fcf67091e079c1023f3d65742`. All answer digests match.
+The following rows use 4,096 input rows per window. The trained
+policy builds a forecast from 4,096 requests with a separate random
+seed. Uniform assumes one lookup per distinct object. Read bytes sum
+96 reverse requests in one start. Timings pool the two mirrored starts
+on a shared development machine.
+
+| Input | Policy | Image bytes | Build ms | Reverse read bytes | Reverse p50 µs |
+|---|---|---:|---:|---:|---:|
+| Ontology | Off | 333,444 | 10.24 | 957,412 | 2.75 |
+| Ontology | Uniform | 473,520 | 34.24 | 574,536 | 2.17 |
+| Ontology | Trained | 357,472 | 36.03 | 706,700 | 2.71 |
+| Citations | Off | 1,253,976 | 35.69 | 5,217,373 | 28.38 |
+| Citations | Uniform | 1,710,724 | 148.35 | 3,148,783 | 13.56 |
+| Citations | Trained | 1,346,110 | 105.01 | 4,014,691 | 21.88 |
+| Random | Off | 4,999,940 | 114.16 | 8,670,187 | 27.96 |
+| Random | Uniform | 9,877,010 | 631.33 | 336,625 | 7.67 |
+| Random | Trained | 5,350,144 | 481.73 | 6,328,875 | 28.06 |
+| Hubs | Off | 1,470,680 | 50.67 | 2,848,731 | 9.92 |
+| Hubs | Uniform | 1,493,182 | 100.76 | 231,351 | 1.29 |
+| Hubs | Trained | 1,479,736 | 104.60 | 232,749 | 1.25 |
+| Repeated | Off | 852,320 | 37.18 | 1,313,442 | 5.48 |
+| Repeated | Uniform | 857,294 | 41.63 | 720,638 | 3.08 |
+| Dense | Off | 1,042,632 | 48.74 | 7,041,057 | 39.79 |
+| Dense | Uniform | 1,042,636 | 65.13 | 7,042,209 | 37.00 |
+
+Hub locality and repeated neighborhoods favor shared intervals.
+Random support nearly doubled storage under the uniform forecast.
+Training reduced the cost of storing routes, while missing most cold
+random probes. Even on citations the whole single-part control used
+1,026,112 bytes and 3.21 µs for median reverse lookup. At a 65,536-row
+cap both real inputs rejected all routes yet paid for one planning
+pass and the four-byte directory. Selective routing alone does not
+settle the build and query tradeoff.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_routes" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six anchors window64 route64 trained_route64 window4 route4 trained_route4
+```
+
+## Revision 10. A forward-only file of compressed windows
+
+Revision 8 retained every compressed fragment while collecting the
+output. The [file experiment](../bench/vldb/unified/adaptive/paged/mod.rs)
+instead makes each window an independently readable bidirectional
+index. An append-only tree can skip whole windows without retaining
+the compressed graph even during construction.
+
+```mermaid
+flowchart LR
+  A[Before, independent windows] --> B[All compressed fragments resident]
+  B --> C[Sort descriptors by predicate]
+  C --> D[Write complete relation]
+  E[After, strict SPO input] --> F[One compressed relation per window]
+  F --> G[Append leaf and release its memory]
+  G --> H[Combine groups of 64 subtree summaries]
+  H --> I[Append index blocks and final footer]
+  I --> J[Filter subtrees and open one matching leaf at a time]
+```
+
+[Small Materialized Aggregates](https://www.vldb.org/conf/1998/p476.pdf)
+established block-level aggregate pruning.
+[Parquet page indexes](https://parquet.apache.org/docs/file-format/pageindex/)
+support skipping pages based on column bounds. Ordered bulk loading,
+bounding boxes and postorder trees are established tools. The design
+question here is whether physical windows can carry independent
+bidirectional relations while retaining strict RDF order, bounded
+ingest memory and negligible extra navigation.
+
+### Layout, construction and cost
+
+Write each W-row leaf immediately as a complete `TLTILE01` image.
+The last leaf may be shorter. Disallow zero, W ≥ 2³² and inter-window
+route planning. A descriptor contains a u64 subtree byte count, three
+u64 coordinate minima and three u64 maxima. Each internal block is
+the descriptors of its children in source order followed by an
+eight-byte checksum of the descriptors. Write it immediately after
+the last child. All integers are little endian. The final 28 bytes
+hold the eight-byte magic `TLPAGE01`, u64 row count, u32 W and a
+checksum of those 20 bytes. The empty file consists of this footer
+alone. Every checksum uses the same FNV-1a rule as the local image.
+
+A level has at most 64 pending descriptors. Filling it appends one
+internal block, unions the coordinate bounds, adds the subtree and
+block byte lengths and carries one descriptor to the next level.
+After input ends, flush the lowest incomplete group upwards until
+only the top level remains. An incomplete group below that level may
+have one child. Write the top block if it has multiple children.
+The builder requires a writable stream starting at byte zero. Neither
+seek nor a scratch destination is required. Input duplicates and
+non-increasing order are errors, including at a leaf transition.
+After an input or output error the caller must discard the partial
+stream.
+
+For N positive rows, put x₀ = ceil(N/W) and xᵢ₊₁ = ceil(xᵢ/64) until
+xₕ = 1. Each level contributes exactly one descriptor per child and
+one checksum per parent. A full group contributes one carry and a
+nonempty remainder contributes exactly one more. By induction the
+serialized length is
+
+```text
+Σ_leaves TLTILE01 bytes + 28 + Σᵢ₌₀..ₕ₋₁ (56 xᵢ + 8 xᵢ₊₁).
+```
+
+Charge descriptors to navigation and outer checksums and footer to
+framing. The full leaf accounts, including each local 28-byte header
+and checksum, are charged separately. Addressed bands use O(W)
+temporary construction memory plus O(64 h) descriptors. This excludes
+any caller-owned source, output buffering and demand table. The file
+is written once. There is no global descriptor sort. Local axis
+sorting and local index construction still occur within each leaf.
+
+### Reading the file
+
+The footer determines the height. For a node of height h > 0 each
+child except possibly the last spans W·64^(h−1) rows. The number of
+children is therefore known before reading the block. Its location
+is the subtree end minus its block length. Prefix sums of the child
+byte counts locate all children without storing absolute offsets.
+Ordered traversal reads a block, skips each box disjoint from the
+fixed coordinates or requested next-coordinate range and opens each
+remaining leaf. No true match can be excluded because every
+descendant value contributed to every bounding box above it.
+
+When the unfixed coordinates in the requested order form an
+increasing subsequence of S, P, O, matching rows already have the
+required inter-window order. Each earlier leaf lies strictly before
+every later leaf in SPO. Projecting out the fixed coordinates
+preserves this comparison, even when a subject spans multiple leaves.
+This includes all six two-field prefixes, forward and reverse
+adjacency, predicate enumeration, exact lookup, all SPO scans and
+certain single-field prefixes. This version explicitly returns
+`Unsupported` for an order requiring a global merge. It makes no
+claim of direct on-disk execution of arbitrary joins.
+
+The reader can use O(W + 64 h) memory for the measured bands. A full
+SPO scan requests every byte of the file once through the reader,
+though it seeks to blocks out of sequential order. Point reads can
+still load complete leaves. With uncorrelated objects or predicates,
+a reverse lookup may open every leaf. The logical directory and leaf
+byte counters are separate from local matrix accesses and from
+operating-system block I/O. The process does not manipulate the page
+cache. The trusted-image caveat for local checksums still applies.
+
+### File checks and matched measurements
+
+The executable and tests are at
+`0fe08131f2bf59ce0a6ce7041077b4de31facd08`. The standalone structural
+check first flagged the breadth of the experiment directory. The
+in-memory reader now keeps shared prefix and predicate selection,
+ordered scanning and tail intersection together under
+[`query`](../bench/vldb/unified/adaptive/query/mod.rs). Its read-only
+boundary remains the common index contract. The file reader calls
+that same boundary for each leaf.
+
+```mermaid
+flowchart LR
+  A[Before, relation] --> B[Prefix and predicate bounds]
+  A --> C[Scan]
+  A --> D[Tail]
+  E[After, file and resident readers] --> F[Common index interface]
+  F --> G[Query module with shared rank bounds]
+  G --> H[Ordered scans]
+  G --> I[Cardinality and intersection]
+```
+
+Tests force carries at 63, 64, 65, 4,095, 4,096 and 4,097 leaves,
+including singleton groups at several heights. They flip every byte
+and test every truncation of a three-leaf image. The initial file
+reader passed a redundant range to a fully fixed local key when called
+outside the common contract. One oracle case exposed an empty answer
+for a fully specified hit with an empty extra range. The file query
+constructor now discards the unused range for fully specified triples.
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/pages-v10.jsonl)
+contains 56 completed starts. Each file was reopened, scanned in SPO
+and compared row for row to the original source. A separate untimed
+[Python reader](../bench/vldb/unified/adaptive/page_check.py) recomputed
+every persisted bounding box from raw triples, checked every internal
+block length and checksum and verified exact row coverage. The loaded
+and resident-window controls verified their in-memory indexes. Their
+verification times therefore exclude rereading the image. For all
+matched windows the stored payload and number of local predicate
+partitions agree. The extra bytes equal the outer directory plus
+28 times the number of additional leaf headers and checksums.
+
+| Source | Output | Input cap | Image bytes | Build and write ms | Peak process MiB |
+|---|---|---:|---:|---:|---:|
+| Ontology | Loaded | All | 345,976 | 16.01 | 7.97 |
+| Ontology | Resident | 4,096 | 333,444 | 17.64 | 4.60 |
+| Ontology | File | 4,096 | 334,964 | 12.42 | 4.34 |
+| Citations | Loaded | All | 1,026,112 | 74.23 | 25.13 |
+| Citations | Resident | 4,096 | 1,253,976 | 74.39 | 5.09 |
+| Citations | File | 4,096 | 1,261,420 | 75.35 | 3.84 |
+| Single subject | Loaded | All | 3,320,432 | 97.82 | 92.76 |
+| Single subject | Resident | 4,096 | 2,235,304 | 66.41 | 5.38 |
+| Single subject | File | 4,096 | 2,256,148 | 112.01 | 3.25 |
+| Wide IDs | Loaded | All | 13,312,036 | 247.89 | 83.83 |
+| Wide IDs | Resident | 4,096 | 11,240,164 | 170.79 | 14.41 |
+| Wide IDs | File | 4,096 | 11,261,008 | 150.01 | 3.25 |
+| Wide IDs | Resident | 256 | 10,906,420 | 174.18 | 19.62 |
+| Wide IDs | File | 256 | 11,238,584 | 447.82 | 2.91 |
+
+The additional one-million-row input has two predicates per subject,
+each with four consecutive objects. The start of each group of four
+uses an odd multiplicative permutation of 62-bit IDs. The fixture
+tests a large output with wide coordinate gaps. It is synthetic.
+
+Two mirrored starts contribute to each median. Combined times include
+source reads, independent size accounting, construction and a flush
+to the operating system. No durability sync is included. For the file
+arm `build_ns` includes writing and `write_ns` is zero to avoid double
+counting. The `build_write_ns` field covers the entire period for all
+three arms. Reported RSS includes file verification. The scratch file
+was empty in every process. Single-subject throughput regressed at
+4,096 and wide-ID throughput regressed at 256. The host was shared,
+so throughput differences need isolated repeats.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -O --test "$d/panel.rs" -o /tmp/tl-panel-tests
+/tmp/tl-panel-tests --test-threads=1
+nice -n 15 python3 -B "$d/stream_panel.py" "$new_pages" --paged \
+  --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/stream_panel.py" "$d/evidence/pages-v10.jsonl" --replay
+```
+
+## Revision 11. One compressed pass for a group of witnesses
+
+The [aggregate operator](../bench/vldb/unified/adaptive/query/aggregate.rs)
+uses the exact shared triangle query for subject s and predicates p,
+q and r. Write Nₚ(s) for the set of outgoing p targets. The answer is
+
+```text
+sum over x in Nₚ(s) of |N_q(x) ∩ Nᵣ(s)|.
+```
+
+The graph is a set. Multiple intermediate values x reaching the same
+endpoint y contribute separately to COUNT(*). There is no DISTINCT
+on y. The largest possible count fits in u128 because two lists have
+at most the relation's u64 edge count each.
+
+[FAQ and InsideOut](https://arxiv.org/pdf/1504.04044) give the general
+aggregate-query setting. [BitMat](https://www.cse.iitk.ac.in/users/atrem/papers/atre-ssws2009.pdf#page=6)
+uses bitmap projection and pruning. [BitWeaving/V](https://quickstep.cs.wisc.edu/pubs/bitweaving-extended.pdf)
+works on vertical bit planes. [Bryant](https://people.eecs.berkeley.edu/~russell/classes/cs289/f04/readings/Bryant%3A1986.pdf)
+reduces Boolean function graphs by eliminating identical subgraphs
+and redundant tests. The arithmetic propagation precedent is discussed
+in revision 5. The candidate contribution here is a multiplicity rule
+on ordered occurrences. A backward test within the current word
+can settle all pending witnesses of an open segment, without knowing
+their individual positions or the target ID.
+
+```mermaid
+flowchart LR
+  A[Before, materialize roots x] --> B[One pair intersection per x]
+  B --> C[Sum answers]
+  D[After, stream roots x] --> E{In same segment stream as s}
+  E -->|No| B
+  E -->|Yes| F[Build Boolean selector of active local rows]
+  F --> G[Read each compressed occurrence word once]
+  G --> H[Forward suffix and backward prefix masks]
+  H --> I[Count selected occurrences and settle deferred population]
+  I --> C
+```
+
+The [first specialization](../bench/vldb/unified/adaptive/bands/stream.rs)
+requires q = r and exactly one predicate fragment for q using bands.
+Take the source band containing s. Its sorted global source bounds
+classify each streamed x. A gap in the local axis denotes an absent
+subject. A present local subject sets one bit of the selected set X.
+Each other x takes the ordinary exact pairwise intersection. If the
+specialization is unavailable, every x takes this path. If the anchor
+s is absent under q = r, the answer is zero.
+
+A single local witness can use the pairwise operator of revision 5.
+For more than one, compile the
+[selected row set](../bench/vldb/unified/adaptive/bands/selector.rs) as a
+Boolean function of the b low row bits. Start with its truth table,
+pair consecutive entries and replace each unequal pair by a node for
+the current bit. Equal pairs collapse. Intern each ordered pair per
+level. By induction each resulting node computes the restriction
+represented by its corresponding subtable. The word computation
+`a XOR ((a XOR b) AND plane)` selects between the two branches for
+every occurrence independently. The resulting mask X gives all
+selected witness occurrences in one 64-position chunk.
+
+### Count proof
+
+Within one target segment there is at most one occurrence of the
+anchor s. Let A mark its occurrence wherever present and T mark final
+occurrences of target segments. A subtraction propagates A through
+the end of its own segment as proved earlier. With the borrow from
+the preceding chunk this gives the suffix mask U. A segment start
+mask F is T shifted left one position with the initial live position
+set exactly when it begins a segment. Reversing the bit order and
+propagating A through reversed F with a fresh zero borrow marks the
+prefix from the segment start through the anchor, clipped to this
+chunk. Reverse it back to obtain V.
+
+Count `popcount(X AND (U OR V))`. The union counts an anchor that is
+itself a witness exactly once. A forward borrow handles the suffix
+of any previously seen anchor. A backward borrow arises precisely
+when an anchor in the first open segment needs the preceding chunk's
+prefix. In that case add the pending population of that segment.
+After processing the chunk, retain only the selected population
+after its last terminator or accumulate it if there is no terminator.
+Any retained prefix whose anchor was already counted can never be
+consumed again because an anchor occurs at most once per segment.
+A segment with no anchor expires without contributing.
+
+Inductively, each witness with an earlier anchor contributes through
+U. Each witness with a later anchor in the same chunk contributes
+through V. Each witness with a later anchor in a subsequent chunk
+contributes once through the backward borrow there. Those cases and
+the anchor itself exhaust the local result. No target label, reverse
+navigation address or query-time sorted list is needed for the
+shared part of the count.
+
+Let K = 2ᵇ ≤ 1,024, M be the number of occurrence chunks touched by
+the anchor's band and G ≤ K−1 be the number of decision nodes. The
+ordered-map compiler takes O(K log K) time and O(K) temporary space.
+Once local subjects are selected, the fold costs O(M (b + G + 1))
+operations and exactly 8 M (b + 1) logical stream bytes. It caches
+the b planes before evaluating both anchor and selector. The carry
+state has a suffix borrow, a flag for whether the word starts a new
+segment and a pending count. These bounds exclude locating x,
+loading the root stream and pairwise work outside the band, all of
+which are included in the timings and access counters. Each retained
+witness position charges one buffered position. Gate instructions
+and word registers are query computation, separate from buffered
+positions. The storage format and index bytes do not change.
+
+### Verification and observations
+
+The [aggregate ledger](../bench/vldb/unified/adaptive/evidence/factors-v11.jsonl)
+was generated at `16b5b7e382c6bc5d3ca7f6add484c94629b0a2ba`.
+All 96 starts completed with equivalent answers. Rust tests compare
+all 256 graphs over two IDs and every choice of s, p, q and r against
+direct enumeration and the common operator. Other tests cover all
+band widths, fragmented subjects, mixed predicates, 4,096 longer
+word-boundary cases and all valid combinations of end bits, anchor
+bits and witness subsets on eight positions. The selector checks all
+256 Boolean functions of three bits.
+
+Each process uses the same 32 deterministic requests with p = q = r
+from actual graph edges. Timings are pooled medians in microseconds
+over two mirrored starts. The pair control collects x IDs as in the
+common contract. The stream control feeds each x directly from a
+triple visitor to the same intersection. The fold uses the direct
+tail cursor and selective joint counting. Both controls read exactly
+the same logical index bytes. For the fold, local positions count all
+retained x, including singletons. Shared calls count only requests
+with at least two local witnesses. Each count column is per start.
+
+| Input | Local positions / roots | Shared calls | Pair µs | Stream µs | Fold µs | Dual µs |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 18 / 58 | 4 | 4.10 | 3.27 | 4.08 | 1.38 |
+| Citations | 106 / 900 | 15 | 257.06 | 215.42 | 195.96 | 36.81 |
+| Random | 1 / 128 | 0 | 14.88 | 15.06 | 14.81 | 1.58 |
+| Repeated | 32 / 1,024 | 1 | 32.38 | 32.50 | 33.46 | 14.69 |
+| Hubs | 1,088 / 1,088 | 32 | 7.79 | 6.88 | 1.92 | 15.48 |
+| Dense | 512 / 32,000 | 32 | 30,692 | 27,174 | 24,134 | 12,443 |
+| Dense, b = 10 | 32,000 / 32,000 | 32 | 458,830 | 368,359 | 622 | 12,443 |
+
+The first six rows use the storage-selected anchored band width.
+The dual control physically retains two directional labels. The last
+row forces b = 10 on the band layout only, expanding its dense image
+from 849,544 to 1,397,704 bytes. Dense logical aggregate reads then
+fell from 36,674,374,841 bytes for pairwise intersections to
+77,318,934 for the fold. With the storage-selected width the dense
+reduction was below one percent. On hubs the fold read 80,981 bytes
+compared with 694,573 for either control on the same 1,486,776-byte
+layout. The shared host makes timings diagnostic. In particular, the
+two identically priced citation band settings had different measured
+medians despite identical image sizes and logical traffic.
+
+This evidence separates neighborhood repetition from subject locality.
+The repeated-neighborhood fixture seldom put an intermediate ID
+in the same source band as s. A shared count alone did little there.
+The largest gains arose when the physical organization and the
+query's witness distribution agreed.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_factors" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms sum_six sum_dual sum_pair sum_stream sum_fold sum_10_pair sum_10_stream sum_10_fold
+```
+
+## Revision 12. Cross-band endpoint selection
+
+The fixed-subject aggregate is also a rectangle of the binary q
+relation. Let X consist of Nₚ(s) projected onto active source ranks of
+q and Y consist of Nᵣ(s) projected onto active object ranks of q.
+The answer counts the q edges in X × Y. Matrix methods for triangles
+and sparse accumulation are well established, including
+[Davis on GraphBLAS triangle counting](https://people.engr.tamu.edu/davis/publications_files/Davis_HPEC18.pdf#page=3)
+and [Buluç and Gilbert on sparse matrix multiplication](https://people.eecs.berkeley.edu/~aydin/spgemm_sisc12.pdf#page=2).
+The experiment targets an occurrence-order invariant specific to this
+layout. A query selects disjoint, monotonically ordered intervals of
+one compressed edge stream by reading the *opposite* directory. One
+pending mask per active band suffices for the entire rectangle.
+
+```mermaid
+flowchart LR
+  A[Before, out-of-band witness] --> B[Another pairwise intersection]
+  C[After, local witnesses] --> D[Joint anchor fold]
+  E[Other active source ranks] --> F[Row projection per active band]
+  G[Sorted endpoint ranks] --> H[Inverse directory of occupied bands]
+  H --> I[Match active bands and recover segment intervals]
+  I --> J[One pending word mask per active band]
+  F --> K[Count masked row occurrences]
+  J --> K
+  K --> L[Add to anchor count]
+  D --> L
+```
+
+The [planner](../bench/vldb/unified/adaptive/query/aggregate.rs) handles
+q = r with the revision 11 fold on the anchor band. It excludes those
+rows from X before selecting other bands. For q ≠ r every selected row
+belongs to X. Repeated q fragments and non-band matrices use the
+earlier exact path. For a single band matrix with no remaining X,
+there is no extra endpoint pass. Otherwise collect the remaining
+source ranks and sorted target ranks. For q = r the target ranks come
+directly from the matrix. Other predicates map through their shared
+global IDs. Every surviving sequence is strictly increasing.
+
+The [rectangle operator](../bench/vldb/unified/adaptive/bands/rectangle.rs)
+partitions X by band. A complete band needs no row projection, one
+selected source needs one equality test and other cases use the
+decision diagram from revision 11. Iterate Y in order. A target's
+inverse entries list its occupied bands in increasing order. Skip a
+nonselected band without recovering its occurrence span. If the
+next active band lies ahead and at least 16 entries remain, search
+for it by lower bound. The threshold is a heuristic. The same
+segment lookup serves the reverse reader and this operator.
+
+For each hit, the target occupies one contiguous segment. Segments
+for successive targets in a band are disjoint and in increasing
+position order. Consequently the last 64-position word touched by a
+range is the only word that can also receive any future range. OR the
+selected bits into that word, evaluate the band's row projection
+when a later word arrives and flush all pending words before returning.
+Only selected bits of matching source ranks contribute. A complete
+source band contributes the segment length immediately. When Y
+covers the whole object axis, the entire band range is selected
+without accessing any inverse entries. All tests use population
+counts over disjoint positions. No repeated endpoint is collapsed
+across distinct witnesses.
+
+The first standalone audit found a dependency cycle from the pending
+mask helper back to the storage matrix. Row projection construction
+now needs only local width, selected ranks and row count. The shared
+anchor fold reads its occurrence bounds and stream independently of
+the inverse traversal. The revised structural check passes.
+
+### Cost and limitations
+
+Let A denote active non-anchor bands, T the number of inspected
+inverse tags including lower-bound steps, H the number of selected
+band-target pairs and C the sum over active bands of the number of
+distinct selected words. Each nonempty band holds one pending word.
+A physical word spanning a band boundary can be read once per
+affected band. Recovering H intervals uses the anchor or ordinal
+addresses described earlier, including repeated terminal reads.
+The bound of one read per selected word per band applies to **row
+planes**. The search cost is O(T log(A + 1)) plus resolving H
+intervals. Evaluating projections costs O(Σ_g C_g (b + G_g + 1))
+after compilation. Completely selected bands bypass this evaluation.
+
+Temporary storage is O(|X| + |Y| + A + Σ_g G_g + 2ᵇ). The counter
+charges each retained intermediate ID or rank, active band, selected
+position inserted into a membership set and pending word position.
+Nominal index traffic excludes accesses to temporary data. A direct
+aggregate returning zero decoded triples can still use substantial
+working memory and issue many index probes.
+
+### Matched controls
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/rectangles-v12.jsonl)
+at `26d13f322843c8c7051a3f86857d16da64c4c7b0` contains 108 successful
+starts. The reverse control collects X as global IDs, reuses it for Y
+when p = r and intersects it with each ordinary reverse neighborhood.
+All four methods in the first four timing columns operate on the
+same anchored image. The six-copy control uses the common independent
+front-coded permutations. Values are pooled medians in µs over two
+starts with 32 requests each.
+
+| Input | Stream | Local fold | Reverse | Rectangle | Six copies | Dual |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 3.15 | 3.50 | 2.58 | 2.44 | 6.52 | 1.17 |
+| Citations | 203.06 | 193.71 | 152.60 | 79.62 | 76.42 | 30.65 |
+| Random | 13.92 | 24.50 | 6.88 | 4.69 | 12.88 | 1.73 |
+| Repeated | 30.79 | 28.90 | 4.94 | 2.69 | 61.77 | 23.60 |
+| Hubs | 6.27 | 1.38 | 10.12 | 1.58 | 50.96 | 15.52 |
+| Dense | 20,951 | 20,415 | 42,338 | 35.29 | 25,306 | 11,270 |
+
+The dense case benefits from both full-axis shortcuts. It should not
+be extrapolated to irregular graphs. The hub case runs the local fold
+alone, with identical logical traffic in both arms. In citations the
+rectangle read 2,617,877 logical bytes compared with 15,497,574 for
+reverse and 22,165,773 for streaming. It charged 7,190 temporary
+positions, compared with 900 and zero respectively. Its p95 was
+235.54 µs, behind the dual control's 161.38 µs. The anchored citation
+image took 1,026,112 bytes, the dual image 1,512,993 and six copies
+13,898,509. The dictionary is common and excluded from each figure.
+Image size and aggregate speed still trade off.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_rectangles" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms sum_six sum_dual sum_stream sum_fold sum_reverse sum_cross \
+    sum_10_fold sum_10_reverse sum_10_cross
+```
