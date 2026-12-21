@@ -139,3 +139,12 @@ class Controls(unittest.TestCase):
             (root / "answer").write_bytes(raw + b" ")
             with self.assertRaises(ValueError):
                 evaluate(packet, root, COLUMNS, bag, 1)
+
+    def test_first_window_is_closed_without_a_store(self):
+        report = read(ROOT / "report.json")
+        self.assertEqual(report["schedule"], digest((ROOT / "schedule.json").read_bytes()))
+        self.assertEqual(report["worker"]["revision"], WORKER)
+        self.assertEqual(report["outcomes"], {"window": 3})
+        self.assertEqual(report["permutation"], {"unavailable": 3})
+        self.assertIsNone(report["source"])
+        self.assertEqual(report["matched"], {})

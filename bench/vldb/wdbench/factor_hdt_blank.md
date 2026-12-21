@@ -134,3 +134,20 @@ and normalized SELECT bags in the frozen order. Compare it
 with the registered reference digest. Separate archive and
 binary hashes track the specific capture and can vary on
 replay.
+
+## First window
+
+The [first report](../../results/optional-hdt-blank/report.json)
+preserves three window skips. The preceding 752-attempt capture
+closed at 22:41:57 UTC on December 21. Its two reductions finished
+at 22:42:06. At that point the scheduled cutoff of 22:49:30 left
+444 seconds, below the 450 seconds reserved for three attempts.
+The supervisor recorded all three outcomes before opening either
+the graph or a worker. The report's source is null and its typed
+digest commits to three missing observations. There is no native
+bag comparison in this window. The original three historical
+length-only controls remain length-only.
+
+A later run using these commands may capture actual results if it
+has sufficient time. Keep its archive and report separate from
+this first outcome.
