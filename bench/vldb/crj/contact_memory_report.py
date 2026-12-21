@@ -88,7 +88,7 @@ def classes(data):
             )
 
 
-def profile(data):
+def profile(data, arms=experiment.ARMS):
     cap = data["meta"]["memory_mb"]
     groups = defaultdict(list)
     finished = Counter()
@@ -102,7 +102,7 @@ def profile(data):
         clocks = [
             r[mode + "_ns"]
             for r in rows
-            if finished[mode, sweep, r["name"], r["call"]] == len(experiment.ARMS)
+            if finished[mode, sweep, r["name"], r["call"]] == len(arms)
         ]
         ok = sum(r["status"] == "ok" for r in rows)
         wall = sum(r["wall_ns"] for r in rows)

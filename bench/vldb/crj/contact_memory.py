@@ -65,7 +65,7 @@ def worker(directory):
     (directory / "usage.json").write_text(json.dumps(receipt, sort_keys=True) + "\n")
 
 
-def capture(release, base, root, cap, part=None):
+def capture(release, base, root, cap, part=None, *, panel=PANEL):
     demo.fresh_env()
     require(sys.platform in ("darwin", "linux"), "unsupported resident-size units")
     db = base / "db"
@@ -90,7 +90,7 @@ def capture(release, base, root, cap, part=None):
         platform=sys.platform,
         machine=platform.machine(),
     )
-    require((meta["source"], meta["tree"]) == PANEL.pin, "wrong revision")
+    require((meta["source"], meta["tree"]) == panel.pin, "wrong revision")
     manifest = root / "meta.json"
     content = json.dumps(meta, sort_keys=True) + "\n"
     if part == 2:
@@ -98,7 +98,7 @@ def capture(release, base, root, cap, part=None):
     else:
         root.mkdir(mode=0o700)
         manifest.write_text(content)
-    controls = list(study.schedule(PANEL))
+    controls = list(study.schedule(panel))
     for index, control in enumerate(controls):
         if part and (1 if index < len(controls) // 2 else 2) != part:
             continue
@@ -118,9 +118,9 @@ def capture(release, base, root, cap, part=None):
     require(hashes() == native["db"], "changed native store")
 
 
-def packed(root):
+def packed(root, *, panel=PANEL):
     rows, usage = [], []
-    for index, _ in enumerate(study.schedule(PANEL)):
+    for index, _ in enumerate(study.schedule(panel)):
         directory = root / str(index)
         rows.extend(
             json.loads(line) for line in (directory / "rows.jsonl").read_bytes().splitlines()
@@ -135,7 +135,8 @@ def accounting(d, cap):
     require(
         "paid_sha256" in d and len(bytes.fromhex(d["paid_sha256"])) == 32, "missing event digest"
     )
-    if plan in ("trim", "reclaim", "saturate"):
+    grouped = "contact-" + plan in demo.SUFFIX
+    if grouped or plan in ("trim", "reclaim", "saturate"):
         removed = d["reclaim_marked"] - d["reclaim_pending"]
         require(0 <= removed <= d["reclaim_marked"] <= d["edges"], "impossible release")
         require(d["reclaim_scans"] <= d["contact_closed_columns"], "more sweeps than closures")
@@ -143,7 +144,7 @@ def accounting(d, cap):
         require(3 * d["reclaim_slots"] <= 32 * removed, "overcharged hash rebuild")
     else:
         require("reclaim_scans" not in d, "wrong collector")
-    if plan == "saturate":
+    if grouped or plan == "saturate":
         require(
             d["saturation_columns"] <= d["contact_closed_columns"], "impossible saturation count"
         )
@@ -213,9 +214,16 @@ def verify(data, cap, paid=None):
         compiler=meta["compiler"],
     )
     result = degrees.verify_against(data, PANEL, controls)
+    verify_workers(data, cap, PANEL)
+    contract(data, native, {} if paid is None else paid)
+    return result
+
+
+def verify_workers(data, cap, panel):
+    meta = data["meta"]
     require(meta["platform"] in ("linux", "darwin"), "unknown RSS convention")
     unit = 1 if meta["platform"] == "darwin" else 1024
-    for receipt, control in zip(data["usage"], study.schedule(PANEL), strict=True):
+    for receipt, control in zip(data["usage"], study.schedule(panel), strict=True):
         require(
             tuple(receipt["control"]) == control and receipt["memory_mb"] == cap,
             "wrong resident worker",
@@ -226,8 +234,6 @@ def verify(data, cap, paid=None):
         )
         for key in ("user_us", "system_us", "minor_faults", "major_faults"):
             require(type(receipt[key]) is int and receipt[key] >= 0, "bad process measurement")
-    contract(data, native, {} if paid is None else paid)
-    return result
 
 
 def main():
