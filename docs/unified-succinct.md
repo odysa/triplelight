@@ -718,3 +718,21 @@ The [greedy](../bench/vldb/unified/succinct/results/a20-off/), [minimum](../benc
 Let `v` be the map cardinality minus empty labels. Since each SP row is distinct, any row of exact weight `v` contains all occupied codes. A packet at suffix width `j` has at most `2^j` labels. A complete row needs **at least** `ceil(v/2^j)` packets. It may occupy more when empty codes are scattered. The threshold cheaply rules out small rows and exact weight equality proves coverage, so COUNT can return the other row’s weight. Enumeration still traverses actual matches. Tests use holes in each four-code group, two predicates on every extracted object, incomplete rows, both flat and split storage, and both compact and stable alphabets.
 
 The [disabled](../bench/vldb/unified/succinct/results/a21-0/) and [enabled](../bench/vldb/unified/succinct/results/a21-1/) controls use the same executable, zero-percent joint policy and seven A20 graphs. The repeated 1M case returned all 131,072 matches across 128 SP common counts. Nominal bytes fell from 4,298,984 back to 46,048 and p50/p99 fell from 27.96/31.63 to 0.50/0.67 µs. The other 167 graph/operation records had identical work and answer counters. This addresses the known completeness regression. It did not reduce the cost of generic sparse citation intersections.
+
+## A22 joint construction controls
+
+`225603d4` tests two independent construction accelerators via `TL_SUCCINCT_ASSEMBLY=plan|emit|both`. The plan arm bypasses choice analysis when there are no candidates and no request for a diagnostic trace. Otherwise it translates contiguous known IDs by subtraction, or uses a direct 32-bit table when the interval contains at most four times as many values as the alphabet and no more than 2²⁰ positions. An additional 16-bit table maps their ordinals to ranks when the alphabet fits that cap. Emit applies the same direct table rule to irregular P and O alphabets during final positioning, retaining the original progression and sparse paths. Peak extra allocations are at most 6 MiB for the planner tables or 8 MiB for both final tables, which are released before transposition. Unknown external RDF IDs never use these tables. The durable maps are unchanged.
+
+The [294-process panel](../bench/vldb/unified/succinct/results/build-a22.csv) uses six Latin rotations after one primer per graph/arm. Run `python3 "$U/build_panel.py" --assembly`. Every image digest matches a separately built A18 or A20 reference. All stable arms use the zero-percent policy with A21 enabled and no diagnostic trace.
+
+| Median build ms | A18 core | Greedy | Stable | Plan | Emit | Both |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 6.42 | 10.71 | 16.86 | 11.60 | 11.82 | 9.96 |
+| Citations | 37.89 | 59.11 | 48.93 | 42.49 | 55.01 | 42.31 |
+| Uniform 1M | 71.21 | 86.61 | 110.10 | 76.18 | 117.84 | 86.67 |
+| Repeated 1M | 50.80 | 76.97 | 89.61 | 87.29 | 93.01 | 82.30 |
+| Skew 1M | 104.80 | 139.30 | 169.93 | 144.58 | 129.14 | 100.03 |
+| Tagged 1M | 154.33 | 153.41 | 310.65 | 154.48 | 254.30 | 166.53 |
+| Sparse 1M | 255.08 | 254.47 | 361.91 | 217.48 | 407.30 | 229.47 |
+
+Citations with both enabled reached 8.34 million resident sorted edges/s and 26.8 MiB process RSS. It was 28% faster in elapsed build time and 6.2% smaller than greedy, while still slower than core. Skew showed a gain against both comparators. Repeated took longer than greedy at identical bytes. Plan alone dominated the three cases with no admitted extraction. Wall times include local contention, system CPU counters have coarse resolution and these numbers exclude RDF parsing, dictionary construction, sorting into SPO and writing the output.

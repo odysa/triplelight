@@ -41,6 +41,7 @@ A20 = "5cbb8bcd18a96d5a01a8aef81246e2b7d7e93e2e"
 JOINT = {f"a20-{extra}": A20 for extra in ("off", "0", "1", "5")}
 A21 = "c3b9c5b2d71a44e0e46bafad23ea796db2a97085"
 LIVE = {f"a21-{on}": A21 for on in ("0", "1")}
+ASSEMBLY_DRIVER = "225603d4479db89bb8301117eabf9fb7af957d8d"
 PRICE_DRIVER = "67489e2e0e6105bb9d662ea5e718a291c2caff70"
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
@@ -288,7 +289,8 @@ def assemble(directory, version, fixture):
     # Recompile the archived module, leaving the checkout untouched. Only
     # the standalone driver changed to support reading native dumps.
     (directory / "succinct").mkdir()
-    src = (REVISIONS | SCALE | {"joint-proof": PRICE_DRIVER})[version]
+    drivers = {"joint-proof": PRICE_DRIVER, "assembly": ASSEMBLY_DRIVER}
+    src = (REVISIONS | SCALE | drivers)[version]
     base = "bench/vldb/unified"
     paths = git("ls-tree", "-r", "--name-only", src, "--", f":/{base}")
     root = Path(git("rev-parse", "--show-toplevel").decode().strip())
