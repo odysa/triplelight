@@ -2,7 +2,8 @@
 //! posting. Every live ID has exactly one possible owner frame. Mask bits are
 //! meaningful only after that frame's release bit has been acquired.
 use super::{
-    Charge, DiskIndex, Key, MIN_ROWS, Mode, Reservation, Residents, Shape, tracing, words,
+    BATCH_WORDS, Charge, DiskIndex, Key, MIN_ROWS, Mode, Reservation, Residents, Shape, scratch,
+    tracing, words,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
@@ -305,6 +306,16 @@ impl<'a> Target<'a> {
                     {
                         last.end += 1
                     } else {
+                        if missing.is_empty() && scratch::by_role() {
+                            // A run of k ranks has at most ceil(k/2)
+                            // nonadjacent gaps. Each candidate word covers
+                            // at most two consecutive ranks before merging.
+                            let slots = windows.iter().map(|r| r.len().div_ceil(2)).sum::<usize>();
+                            if slots > BATCH_WORDS {
+                                return Err(invalid("excess coverage windows"));
+                            }
+                            missing.reserve_exact(slots);
+                        }
                         missing.push(rank..rank + 1);
                     }
                 }

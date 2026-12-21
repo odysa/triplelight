@@ -16,6 +16,7 @@ fn mixed_pool_filter_gates() {
         let result = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", name, "--nocapture"])
             .env(CHILD, mode)
+            .env_remove("TL_PACKED_SCRATCH")
             .env("TL_PACKED_BORROW", mode)
             .env("TL_PACKED_FILTER", "fence")
             .env("TL_PACKED_MULTI", "window")

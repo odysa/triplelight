@@ -6,8 +6,8 @@
 mod directory;
 
 use super::{
-    DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting, Tail, TermId,
-    progressive::Target, tracing,
+    BATCH_WORDS as WORDS, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool,
+    Posting, Tail, TermId, progressive::Target, scratch, tracing,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
@@ -19,7 +19,6 @@ use std::{
     sync::{Arc, OnceLock},
 };
 
-const WORDS: usize = 1024;
 const MAX_FRAME: usize = BLOCK_ROWS as usize;
 
 #[derive(Clone, Copy)]
@@ -150,24 +149,17 @@ pub(super) fn one(
     if expected == 0 {
         return Ok(Some(0));
     }
-    // Use the same charge as a filtering scan. A single frame
-    // reader needs strictly less scratch than a source/target pair.
-    let Some(_guard) = DiskIndex::filter_workspace(pool, lenders)? else {
+    let Some((_guard, span)) = index.filter_workspace(range, pool, lenders, std::iter::empty())?
+    else {
         return Ok(None);
     };
     let mut seen = 0u64;
-    let direct = index.fold_tail(
-        key,
-        range,
-        pool.mode != Retention::Decoded,
-        check,
-        |frame| {
-            frame.words(|word, bits| {
-                seen += consume(word, bits, &mut emit);
-                Ok(())
-            })
-        },
-    )?;
+    let direct = index.fold_tail(key, span, pool.mode != Retention::Decoded, check, |frame| {
+        frame.words(|word, bits| {
+            seen += consume(word, bits, &mut emit);
+            Ok(())
+        })
+    })?;
     if seen != expected {
         return Err(invalid("incomplete unary projection"));
     }
@@ -440,6 +432,7 @@ impl<'a> Interval<'a> {
     /// checked source frames. A split word has disjoint bits in each.
     fn drive(
         &self,
+        span: TailRange<'_>,
         check: &dyn Fn(),
         mut flush: impl FnMut(&mut Batch) -> io::Result<()>,
     ) -> io::Result<usize> {
@@ -447,7 +440,7 @@ impl<'a> Interval<'a> {
         let mut remaining = self.prefix.fences.len();
         let frames = self.index.fold_tail(
             self.prefix.key,
-            self.prefix.rows.clone(),
+            span,
             self.prefix.pool.mode != Retention::Decoded,
             check,
             |frame| {
@@ -605,7 +598,13 @@ pub(super) fn many(
     if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
         return Ok(None);
     }
-    let Some(_guard) = DiskIndex::filter_workspace(source.prefix.pool, lenders)? else {
+    let Some((_guard, span)) = source.index.filter_workspace(
+        source.prefix.rows.clone(),
+        source.prefix.pool,
+        lenders,
+        rest.iter().map(|s| (s.index, s.prefix.fences.len())),
+    )?
+    else {
         return Ok(None);
     };
     for side in &mut *rest {
@@ -624,7 +623,7 @@ pub(super) fn many(
     let mut rounds = 0;
     let mut changes = 0;
     let mut count = 0;
-    let source_direct = source.drive(check, |batch| {
+    let source_direct = source.drive(span, check, |batch| {
         let mut left = batch.cardinality();
         if left == 0 {
             return Ok(());
@@ -801,7 +800,13 @@ pub(super) fn pair(
     } else {
         route
     };
-    let Some(_scratch) = DiskIndex::filter_workspace(pt, lenders)? else {
+    let Some((_scratch, span)) = source.filter_workspace(
+        scan.prefix.rows.clone(),
+        pt,
+        lenders,
+        std::iter::once((target, blocks)),
+    )?
+    else {
         return Ok(None);
     };
     if matches!(route, Mode::Carry) {
@@ -811,9 +816,12 @@ pub(super) fn pair(
     let mut live = Vec::new();
     let mut count = 0;
     if matches!(route, Mode::Progressive) {
+        if scratch::by_role() {
+            live.reserve_exact(WORDS);
+        }
         probe.projection = Projection::Deferred;
     }
-    let source_direct = scan.drive(check, |batch| {
+    let source_direct = scan.drive(span, check, |batch| {
         if matches!(route, Mode::Progressive) {
             probe.restrict(batch, &mut windows, &mut live, check)?;
             count += batch.finish(emit);
