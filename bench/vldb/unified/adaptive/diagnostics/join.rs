@@ -1,6 +1,6 @@
 //! Same endpoint output for repeated forward scans and a deferred join.
 use super::{finish, Archive, Digest, Meter, Query, Traffic, Triple};
-use crate::paged::{endpoint_counts, Join};
+use crate::paged::{endpoint_counts, Join, Witnesses};
 use std::{
     fs::{self, File},
     io,
@@ -91,7 +91,22 @@ pub(crate) fn probe(image: &str, method: &str, batch: usize, trace: &str) -> io:
         let clock = Instant::now();
         let mut archive = Archive::open(&mut meter, &mut t)?;
         let result = match method {
-            "join_forest" => endpoint_counts(&mut archive, s, [p, q, r], &mut t, &mut emit)?,
+            "join_forest" => endpoint_counts(
+                &mut archive,
+                s,
+                [p, q, r],
+                Witnesses::All,
+                &mut t,
+                &mut emit,
+            )?,
+            "join_peel" => endpoint_counts(
+                &mut archive,
+                s,
+                [p, q, r],
+                Witnesses::SeparateAnchor,
+                &mut t,
+                &mut emit,
+            )?,
             "join_repeat" => repeat(&mut archive, s, [p, q, r], batch, &mut t, &mut emit)?,
             _ => unreachable!(),
         };
@@ -123,9 +138,10 @@ pub(crate) fn probe(image: &str, method: &str, batch: usize, trace: &str) -> io:
             reused,
             projected,
             axis_checks,
+            self_hits,
         } = result;
         println!(
-            r#"{{"sample":{sample},"rows":{rows},"witnesses":{witnesses},"hash":{hash},"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"anchor_leaves":{anchor_leaves},"saved_leaves":{saved_leaves},"saved_bytes":{saved_bytes},"deferred":{deferred},"reused":{reused},"projected":{projected},"axis_checks":{axis_checks},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{},"peak_queue_bytes":{}}}"#,
+            r#"{{"sample":{sample},"rows":{rows},"witnesses":{witnesses},"hash":{hash},"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"anchor_leaves":{anchor_leaves},"saved_leaves":{saved_leaves},"saved_bytes":{saved_bytes},"deferred":{deferred},"reused":{reused},"projected":{projected},"axis_checks":{axis_checks},"self_hits":{self_hits},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{},"peak_queue_bytes":{}}}"#,
             w.decoded, w.sorted, w.buffered, w.read_bytes, a.peak_queue_bytes
         );
     }

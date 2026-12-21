@@ -40,29 +40,48 @@ fn check(rows: &[Triple], image: &[u8], s: u64, [p, q, r]: Triple, limit: usize)
             *expected.entry(y).or_default() += 1;
         }
     }
-    let mut source = Once {
-        file: Cursor::new(image),
-        seen: vec![false; image.len()],
+    let reference = expected.into_iter().take(limit).collect::<Vec<_>>();
+    let run = |mode| {
+        let mut source = Once {
+            file: Cursor::new(image),
+            seen: vec![false; image.len()],
+        };
+        let mut t = Traffic::default();
+        let mut reader = Archive::open(&mut source, &mut t).unwrap();
+        let mut got = Vec::new();
+        let stats =
+            crate::paged::endpoint_counts(&mut reader, s, [p, q, r], mode, &mut t, &mut |y, n| {
+                got.push((y, n));
+                got.len() < limit
+            })
+            .unwrap();
+        assert_eq!(got, reference);
+        assert_eq!(
+            t.directory + t.images,
+            source.seen.iter().filter(|&&b| b).count() as u64
+        );
+        assert_eq!(
+            t.local.decoded,
+            (xs.len() + if p == r { 0 } else { ys.len() }) as u64
+        );
+        assert!(stats.reused <= stats.saved_leaves && stats.saved_leaves <= stats.anchor_leaves);
+        assert!(stats.saved_bytes <= t.images && stats.anchor_leaves <= t.leaves);
+        (stats, source.seen)
     };
-    let mut t = Traffic::default();
-    let mut reader = Archive::open(&mut source, &mut t).unwrap();
-    let mut got = Vec::new();
-    let stats = crate::paged::endpoint_counts(&mut reader, s, [p, q, r], &mut t, &mut |y, n| {
-        got.push((y, n));
-        got.len() < limit
-    })
-    .unwrap();
-    assert_eq!(got, expected.into_iter().take(limit).collect::<Vec<_>>());
-    assert_eq!(
-        t.directory + t.images,
-        source.seen.iter().filter(|&&b| b).count() as u64
-    );
-    assert_eq!(
-        t.local.decoded,
-        (xs.len() + if p == r { 0 } else { ys.len() }) as u64
-    );
-    assert!(stats.reused <= stats.saved_leaves && stats.saved_leaves <= stats.anchor_leaves);
-    assert!(stats.saved_bytes <= t.images && stats.anchor_leaves <= t.leaves);
+    let (stats, seen) = run(crate::paged::Witnesses::All);
+    let (separate, again) = run(crate::paged::Witnesses::SeparateAnchor);
+    assert_eq!(seen, again);
+    assert!(separate.saved_bytes <= stats.saved_bytes);
+    let self_hits = if !xs.contains(&s) {
+        0
+    } else if q == r {
+        ys.len()
+    } else if q == p {
+        xs.intersection(&ys).count()
+    } else {
+        0
+    };
+    assert_eq!(separate.self_hits, self_hits as u64);
     stats
 }
 

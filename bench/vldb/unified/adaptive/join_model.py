@@ -31,16 +31,26 @@ def triples(path):
 def covers(tree,subject,p,q,r,xs,ys):
     """Per-node costs for complete probes, union by X and union by both axes."""
     pages = dict(repeated=28,union=28,forest=28,repeat_calls=1,forest_calls=1,
-                 repeat_leaves=0,forest_leaves=0,reused=0,saved=0,retained=0,anchors=0)
+                 repeat_leaves=0,forest_leaves=0,reused=0,saved=0,retained=0,anchors=0,
+                 peel_reused=0,peel_saved=0,peel_retained=0,deferred=0)
+    separate = q in (p,r)
+    omit = separate and subject in xs
+    pages["self_hits"] = (len(ys) if q==r else len(set(xs).intersection(ys))) if omit else 0
     for height,level in enumerate(tree):
         root = height==len(tree)-1
-        for d in level:
+        for index,d in enumerate(level):
             a,b,c = d.low
             e,f,g = d.high
             first = root or (a<=subject<=e and b<=p<=f)
             second = (p!=r) and (root or (a<=subject<=e and b<=r<=f))
             anchor = first or second
             predicate = root or b<=q<=f
+            if not root and predicate and not anchor:
+                parent = tree[height+1][index//64]
+                left,right = parent.low, parent.high
+                parent_anchor = (left[0]<=subject<=right[0] and
+                                 (left[1]<=p<=right[1] or left[1]<=r<=right[1]))
+                pages["deferred"] += int(parent_anchor or height+2==len(tree))
             hits = 0
             if predicate and ys:
                 hits = len(xs) if root else bisect_right(xs,e)-bisect_left(xs,a)
@@ -59,7 +69,21 @@ def covers(tree,subject,p,q,r,xs,ys):
                 pages["reused"] += int(anchor and middle)
                 pages["saved"] += int(anchor and predicate)
                 pages["retained"] += int(anchor and predicate)*d.length
+                keep = anchor and predicate and (root or not separate or a!=e)
+                skipped = int(omit and (root or a<=subject<=e))
+                pages["peel_saved"] += int(keep)
+                pages["peel_retained"] += int(keep)*d.length
+                pages["peel_reused"] += int(keep and middle and hits>skipped)
     return pages
+
+
+def deferred_limit(strips,u,b):
+    """One root plus mixed ancestors inside and across source windows."""
+    width,parents = 64,int(strips>1)
+    while width<strips:
+        parents += b*u//width + 1 + 2*b
+        width *= 64
+    return 64*parents
 
 
 def oracle(path,queries,leaves):

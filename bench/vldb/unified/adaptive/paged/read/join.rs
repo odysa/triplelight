@@ -17,6 +17,13 @@ pub(crate) struct Join {
     pub(crate) reused: u64,
     pub(crate) projected: u64,
     pub(crate) axis_checks: u64,
+    pub(crate) self_hits: u64,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Witnesses {
+    All,
+    SeparateAnchor,
 }
 
 #[derive(Clone, Copy)]
@@ -33,6 +40,7 @@ impl Entry {
 
 struct Forest {
     subject: u64,
+    separate: bool,
     predicates: Triple,
     roots: [Vec<u64>; 2],
     deferred: Vec<Region>,
@@ -90,7 +98,7 @@ impl Forest {
             );
             t.local.buffered += (out.len() - before) as u64;
         }
-        if entry.contains(1, q) {
+        if entry.contains(1, q) && !(self.separate && entry.low[0] == entry.high[0]) {
             self.saved.push((entry, leaf));
             self.stats.saved_leaves += 1;
             self.stats.saved_bytes += span.bytes;
@@ -111,7 +119,8 @@ impl Forest {
             saved,
             deferred,
             stats,
-            ..
+            subject,
+            separate,
         } = self;
         for keys in &mut roots {
             keys.sort_unstable();
@@ -128,8 +137,12 @@ impl Forest {
             xs,
             ys,
             counts: vec![0; ys.len()],
+            omit: None,
             stats,
         };
+        if separate {
+            join.separate(subject, q == r);
+        }
         t.local.buffered += ys.len() as u64;
         for (entry, leaf) in saved {
             if join.accept(entry) {
@@ -156,17 +169,47 @@ struct Projection<'a> {
     xs: &'a [u64],
     ys: &'a [u64],
     counts: Vec<u64>,
+    omit: Option<usize>,
     stats: Join,
 }
 
 impl Projection<'_> {
+    /// When q is an anchor predicate, the entire q row of s has
+    /// already been seen. Account for x=s exactly once if it belongs
+    /// to X. All remaining local rectangles omit that source rank.
+    fn separate(&mut self, s: u64, matches_target: bool) {
+        self.stats.axis_checks += 1;
+        let Ok(i) = self.xs.binary_search(&s) else {
+            return;
+        };
+        self.omit = Some(i);
+        if matches_target {
+            self.counts.fill(1);
+            self.stats.self_hits = self.ys.len() as u64;
+        } else {
+            let mut at = 0;
+            for (&y, n) in self.ys.iter().zip(&mut self.counts) {
+                while at < self.xs.len() && self.xs[at] < y {
+                    at += 1;
+                }
+                if self.xs.get(at) == Some(&y) {
+                    *n = 1;
+                    self.stats.self_hits += 1;
+                }
+            }
+        }
+    }
+
     fn accept(&mut self, e: Entry) -> bool {
         if !e.contains(1, self.q) {
             return false;
         }
         for (i, keys) in [(0, self.xs), (2, self.ys)] {
             self.stats.axis_checks += 1;
-            let j = keys.partition_point(|v| *v < e.low[i]);
+            let mut j = keys.partition_point(|v| *v < e.low[i]);
+            if i == 0 && self.omit == Some(j) {
+                j += 1;
+            }
             if j == keys.len() || keys[j] > e.high[i] {
                 return false;
             }
@@ -183,12 +226,22 @@ impl Projection<'_> {
             let cols = span(self.ys, 2);
             self.stats.axis_checks += 4;
             self.stats.projected += 1;
-            rectangle.add(
-                &self.xs[rows],
-                &self.ys[cols.clone()],
-                &mut self.counts[cols],
-                w,
-            );
+            let mut add = |range: Range<usize>| {
+                if !range.is_empty() {
+                    rectangle.add(
+                        &self.xs[range],
+                        &self.ys[cols.clone()],
+                        &mut self.counts[cols.clone()],
+                        w,
+                    );
+                }
+            };
+            if let Some(i) = self.omit.filter(|i| rows.contains(i)) {
+                add(rows.start..i);
+                add(i + 1..rows.end);
+            } else {
+                add(rows);
+            }
         }
     }
 
@@ -219,6 +272,7 @@ pub(crate) fn endpoint_counts<R: Read + Seek>(
     archive: &mut Archive<R>,
     subject: u64,
     predicates: Triple,
+    witnesses: Witnesses,
     t: &mut Traffic,
     emit: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Join> {
@@ -228,6 +282,8 @@ pub(crate) fn endpoint_counts<R: Read + Seek>(
     let mut forest = Forest {
         subject,
         predicates,
+        separate: matches!(witnesses, Witnesses::SeparateAnchor)
+            && (predicates[1] == predicates[0] || predicates[1] == predicates[2]),
         roots: Default::default(),
         deferred: Vec::new(),
         saved: Vec::new(),

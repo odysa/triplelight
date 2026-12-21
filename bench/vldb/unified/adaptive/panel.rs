@@ -521,7 +521,7 @@ fn main() {
         scan_meter::prefix::probe(&data, batch, &trace).unwrap();
         return;
     }
-    if matches!(arm.as_str(), "join_forest" | "join_repeat") {
+    if matches!(arm.as_str(), "join_forest" | "join_repeat" | "join_peel") {
         let batch = args.next().unwrap().parse().unwrap();
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
