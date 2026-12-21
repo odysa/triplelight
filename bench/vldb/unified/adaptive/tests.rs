@@ -1,0 +1,244 @@
+use crate::{
+    adaptive::{Policy, Relation, Strategy},
+    contract::{Index, Order, Triple, Work, ORDERS},
+};
+use std::collections::BTreeSet;
+const HI: u64 = u64::MAX;
+
+fn checked(rows: &[Triple], mode: Strategy, copies: bool) -> Relation {
+    let r = Relation::with_policy(
+        rows,
+        Policy {
+            strategy: mode,
+            replicas: copies,
+            ..Policy::default()
+        },
+        |p, rev, v| if (p ^ v) & 1 == u64::from(rev) { 23 } else { 1 },
+    );
+    let mut bytes = Vec::new();
+    r.write(&mut bytes).unwrap();
+    let size = r.size();
+    assert_eq!(
+        size.payload + size.navigation + size.replicas + size.framing,
+        bytes.len() as u64
+    );
+    if !copies {
+        assert_eq!(size.replicas, 0);
+    }
+    let loaded = Relation::open(&bytes).unwrap();
+    assert_eq!(loaded.size(), size);
+    let mut second = Vec::new();
+    loaded.write(&mut second).unwrap();
+    assert_eq!(second, bytes);
+    loaded
+}
+
+fn oracle(rows: &[Triple], order: Order, prefix: &[u64], lo: u64, hi: Option<u64>) -> Vec<Triple> {
+    let mut out: Vec<_> = rows
+        .iter()
+        .copied()
+        .filter(|r| {
+            let k = order.map(|c| r[c]);
+            k.starts_with(prefix)
+                && (prefix.len() == 3 || {
+                    let value = k[prefix.len()];
+                    value >= lo && hi.is_none_or(|h| value < h)
+                })
+        })
+        .collect();
+    out.sort_unstable_by_key(|r| order.map(|i| r[i]));
+    out.dedup();
+    out
+}
+
+fn compare(
+    relation: &Relation,
+    rows: &[Triple],
+    order: Order,
+    prefix: &[u64],
+    lo: u64,
+    hi: Option<u64>,
+) {
+    let expected = oracle(rows, order, prefix, lo, hi);
+    let mut actual = Vec::new();
+    let mut work = Work::default();
+    relation.visit(order, prefix, lo, hi, &mut work, &mut |r| {
+        actual.push(r);
+        true
+    });
+    assert_eq!(
+        actual, expected,
+        "order={order:?}, prefix={prefix:?}, lo={lo}, hi={hi:?}"
+    );
+    assert!(work.decoded >= actual.len() as u64);
+    if hi.is_none() {
+        let n = work.read_bytes;
+        assert_eq!(
+            relation.seek(order, prefix, lo, &mut work),
+            expected.first().copied()
+        );
+        assert!(work.read_bytes >= n);
+        if lo == 0 {
+            assert_eq!(
+                relation.count(order, prefix, &mut work),
+                actual.len() as u64
+            );
+        }
+    }
+    let mut calls = 0;
+    relation.visit(order, prefix, lo, hi, &mut work, &mut |r| {
+        calls += 1;
+        assert_eq!(Some(&r), expected.first());
+        false
+    });
+    assert_eq!(calls, usize::from(!expected.is_empty()));
+}
+
+fn tails(r: &Relation, rows: &[Triple], prefixes: &[(Order, [u64; 2])]) {
+    let sets: Vec<BTreeSet<_>> = prefixes
+        .iter()
+        .map(|&(order, p)| {
+            oracle(rows, order, &p, 0, None)
+                .iter()
+                .map(|triple| triple[order[2]])
+                .collect()
+        })
+        .collect();
+    for (i, &a) in prefixes.iter().enumerate() {
+        for (j, &b) in prefixes.iter().enumerate() {
+            let expected: Vec<_> = sets[i].intersection(&sets[j]).copied().collect();
+            let mut work = Work::default();
+            assert_eq!(r.intersect_count(a, b, &mut work), expected.len() as u64);
+            let mut actual = Vec::new();
+            r.intersect(a, b, &mut work, &mut |v| {
+                actual.push(v);
+                true
+            });
+            assert_eq!(actual, expected);
+            let mut first = None;
+            r.intersect(a, b, &mut work, &mut |v| {
+                assert!(first.replace(v).is_none());
+                false
+            });
+            assert_eq!(first, expected.first().copied());
+            assert_eq!((work.decoded, work.buffered, work.sorted), (0, 0, 0));
+        }
+    }
+}
+
+#[test]
+fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
+    let domain = [0, HI];
+    let keys: Vec<_> = (0..8)
+        .map(|i| [domain[i >> 2], domain[(i >> 1) & 1], domain[i & 1]])
+        .collect();
+    let prefixes: Vec<_> = ORDERS
+        .into_iter()
+        .flat_map(|order| [[0, 0], [0, HI], [HI, 0], [HI, HI]].map(|v| (order, v)))
+        .collect();
+    for mask in 0..256 {
+        let rows: Vec<_> = keys
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| mask >> i & 1 == 1)
+            .flat_map(|(_, &r)| [r, r])
+            .collect();
+        for (mode, replicas) in [
+            (Strategy::Auto, false),
+            (Strategy::Masked, false),
+            (Strategy::Masked, true),
+        ] {
+            let r = checked(&rows, mode, replicas);
+            for order in ORDERS {
+                for len in 0..=3 {
+                    for bits in 0..1 << len {
+                        let key: Vec<_> = (0..len).map(|i| domain[bits >> i & 1]).collect();
+                        compare(&r, &rows, order, &key, 0, None);
+                        if len < 3 {
+                            for (lo, hi) in [
+                                (0, Some(0)),
+                                (HI, None),
+                                (0, Some(HI)),
+                                (1, None),
+                                (HI, Some(0)),
+                            ] {
+                                compare(&r, &rows, order, &key, lo, hi);
+                            }
+                        }
+                    }
+                }
+                compare(&r, &rows, order, &[1], 0, None);
+                compare(&r, &rows, order, &[HI, 1], 0, None);
+            }
+            tails(&r, &rows, &prefixes);
+        }
+    }
+}
+
+fn graph() -> Vec<Triple> {
+    let mut rows = Vec::new();
+    for s in 0..145 {
+        for o in 0..137 {
+            if s % 13 == 0 || o % 17 == 0 || (s * 503 + o * 107) % 29 == 0 {
+                rows.push([s, 0, o]);
+                rows.push([s, 1, o]);
+                rows.push([HI - s, HI, HI - o * 101]);
+            } else if o == s {
+                rows.push([s, 97, HI - o]);
+            }
+        }
+    }
+    rows.sort_unstable();
+    rows
+}
+
+#[test]
+fn multi_tile_boundaries_and_disjoint_global_coordinates() {
+    let rows = graph();
+    let mut prefixes = Vec::new();
+    for order in ORDERS {
+        for row in rows.iter().step_by(1021) {
+            prefixes.push((order, [row[order[0]], row[order[1]]]));
+        }
+    }
+    for mode in [
+        Strategy::Auto,
+        Strategy::Masked,
+        Strategy::Sparse,
+        Strategy::Tiled,
+    ] {
+        for copies in [false, true] {
+            let r = checked(&rows, mode, copies);
+            if copies && mode != Strategy::Sparse {
+                assert!(r.size().replicas > 0);
+            }
+            for order in ORDERS {
+                compare(&r, &rows, order, &[], 0, None);
+                for row in rows.iter().step_by(1587) {
+                    let key = order.map(|c| row[c]);
+                    for n in 1..=3 {
+                        compare(&r, &rows, order, &key[..n], 0, None);
+                        if n < 3 {
+                            compare(&r, &rows, order, &key[..n], 63, Some(129));
+                        }
+                    }
+                }
+            }
+            tails(&r, &rows, &prefixes);
+        }
+    }
+}
+
+#[test]
+fn boundaries_checksum_and_writer_errors() {
+    let r = Relation::build(&[[0, 0, 0], [1, 0, 3], [1, HI, HI]]);
+    let mut bytes = Vec::new();
+    r.write(&mut bytes).unwrap();
+    for i in 0..bytes.len() {
+        assert!(Relation::open(&bytes[..i]).is_err());
+        bytes[i] ^= 1;
+        assert!(Relation::open(&bytes).is_err());
+        bytes[i] ^= 1;
+    }
+    assert!(r.write(&mut &mut [0u8; 17][..]).is_err());
+}
