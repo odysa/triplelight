@@ -1,4 +1,5 @@
 //! End-to-end bag, result spelling and fallback checks for terminal products.
+mod guarded;
 use super::reader::{Access, Reader};
 use super::*;
 use crate::{Interrupt, MemoryBudget, QueryErrorKind, plan_trace, results};
@@ -38,6 +39,16 @@ fn number(n: u128) -> Term {
 }
 
 fn check(snap: &MemSnap, text: &str, expected: Option<u128>, enabled: bool) {
+    check_stage(
+        snap,
+        text,
+        expected,
+        enabled,
+        "strategy=count-product-wide ",
+    );
+}
+
+fn check_stage(snap: &MemSnap, text: &str, expected: Option<u128>, enabled: bool, stage: &str) {
     let budget = MemoryBudget::new(1 << 20).with_accounting();
     for raw_ids in [false, true] {
         let opts = Options {
@@ -51,12 +62,15 @@ fn check(snap: &MemSnap, text: &str, expected: Option<u128>, enabled: bool) {
             let e = got.unwrap_err();
             assert_eq!(e.kind, QueryErrorKind::Storage);
             assert!(e.message.contains("aggregate count overflow"), "{e}");
+            if enabled {
+                assert!(
+                    log.iter()
+                        .any(|line| line.contains(stage) && line.contains("outcome=overflow"))
+                );
+            }
             continue;
         };
-        let stages = log
-            .iter()
-            .filter(|a| a.contains("strategy=count-product-wide "))
-            .collect::<Vec<_>>();
+        let stages = log.iter().filter(|a| a.contains(stage)).collect::<Vec<_>>();
         assert_eq!(stages.len(), usize::from(enabled), "{text}\n{log:#?}");
         if let Some(stage) = stages.first() {
             assert!(
@@ -183,8 +197,11 @@ fn output_budget(snap: &MemSnap) {
 }
 
 fn partial_failure(snap: &MemSnap) {
+    check_recovery(snap, &scalar(&factors(10)));
+}
+
+fn check_recovery(snap: &MemSnap, q: &str) {
     let budget = MemoryBudget::new(1 << 20);
-    let q = scalar(&factors(10));
     for cancel in [false, true] {
         let interrupt = Interrupt::new();
         let reader = Reader::new(snap, Access::FailingCount, cancel.then_some(&interrupt));
@@ -193,7 +210,7 @@ fn partial_failure(snap: &MemSnap) {
             memory_budget: Some(&budget),
             ..Options::default()
         };
-        let e = query_with(&reader, &q, &opts).unwrap_err();
+        let e = query_with(&reader, q, &opts).unwrap_err();
         assert_eq!(reader.calls(), 4);
         assert_eq!(
             e.kind,
@@ -208,7 +225,7 @@ fn partial_failure(snap: &MemSnap) {
             memory_budget: Some(&budget),
             ..Options::default()
         };
-        let got = query_with(snap, &q, &clean).unwrap();
+        let got = query_with(snap, q, &clean).unwrap();
         assert_eq!(sorted_rows(got), vec![vec![Some(number(1 << 80))]]);
         assert_eq!(budget.used(), 0);
     }

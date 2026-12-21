@@ -1,6 +1,7 @@
 //! Count a Cartesian product when the only consumer is the final
 //! projection. Numeric expression evaluation has a narrower domain than
 //! xsd:integer, so neither an inner group nor a cast may enter this route.
+use super::mass::Guarded;
 use crate::{
     Ctx, IdSolutions, bgp,
     pattern::Slot,
@@ -13,7 +14,7 @@ use crate::{
 };
 use triplelight_rdf::Variable;
 
-fn terminal(pattern: &GraphPattern) -> Option<(&Variable, &[TriplePattern])> {
+fn terminal(pattern: &GraphPattern) -> Option<(&Variable, &GraphPattern)> {
     let GraphPattern::Project { inner, variables } = pattern else {
         return None;
     };
@@ -46,10 +47,7 @@ fn terminal(pattern: &GraphPattern) -> Option<(&Variable, &[TriplePattern])> {
     if !variables.is_empty() || source != output {
         return None;
     }
-    let GraphPattern::Bgp { patterns } = inner.as_ref() else {
-        return None;
-    };
-    (patterns.len() >= 2).then_some((projected, patterns))
+    Some((projected, inner))
 }
 
 /// A representable zero can follow an unrepresentable prefix. Keep
@@ -72,46 +70,73 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if !self.count_pushdown {
             return None;
         }
-        let (projected, patterns) = terminal(pattern)?;
-        if std::env::var("TL_FACTOR_PRODUCT").as_deref() != Ok("wide")
-            || !self.independent_triples(patterns)
-        {
+        let (projected, inner) = terminal(pattern)?;
+        let GraphPattern::Bgp { patterns } = inner else {
+            return None;
+        };
+        if patterns.len() < 2 {
             return None;
         }
+        let plan = match std::env::var("TL_FACTOR_PRODUCT").as_deref() {
+            Ok("wide" | "guarded") if self.independent_triples(patterns) => None,
+            Ok("guarded") => Some(Guarded::new(inner, |v| self.var(v), &|| self.check())?),
+            _ => return None,
+        };
         self.check();
+        let bytes = size_of::<crate::model::TermId>() as u64;
+        let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
+        let _held = match &plan {
+            Some(guarded) => guarded.reserve(self.budget, bytes, &mut trace)?,
+            None => self.reserve(bytes),
+        };
         let project = plan_trace::operator(pattern, 1);
-        // Charge the projected ID through handoff, just as an ID frontier
-        // owns its output allocation. There are no member rows.
-        let _held = self.reserve(size_of::<crate::model::TermId>() as u64);
         let id = phase::count(|| {
-            let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(patterns, 1));
-            let mut probes = 0usize;
-            let total = product(patterns.iter().map(|p| {
-                self.check();
-                let slots = self.slots(p);
-                if slots.contains(&Slot::Const(None)) {
-                    return 0;
+            let (total, strategy) = if let Some(guarded) = plan {
+                (
+                    on_data!(self, |g| product(guarded.counts(
+                        g,
+                        |p| self.slots(p),
+                        &|| self.check(),
+                        &mut trace
+                    ))),
+                    "count-product-guarded",
+                )
+            } else {
+                let mut probes = 0usize;
+                let total = product(patterns.iter().map(|p| {
+                    self.check();
+                    let slots = self.slots(p);
+                    if slots.contains(&Slot::Const(None)) {
+                        return 0;
+                    }
+                    let fixed = slots.map(|slot| match slot {
+                        Slot::Const(c) => c,
+                        Slot::Var(_) => None,
+                    });
+                    let (perm, prefix, n) = bgp::choose_perm(&fixed);
+                    probes += 1;
+                    self.count(perm, &prefix[..n])
+                }));
+                if let Some(tr) = &mut trace {
+                    tr.note("counts", probes);
                 }
-                let fixed = slots.map(|slot| match slot {
-                    Slot::Const(c) => c,
-                    Slot::Var(_) => None,
-                });
-                let (perm, prefix, n) = bgp::choose_perm(&fixed);
-                probes += 1;
-                self.count(perm, &prefix[..n])
-            }));
+                (total, "count-product-wide")
+            };
             self.check();
             let value = total.unwrap_or_else(|| {
+                if let Some(mut tr) = trace.take() {
+                    tr.note("outcome", "overflow");
+                    tr.finish(strategy, 0);
+                }
                 storage_failure(std::io::Error::new(
                     std::io::ErrorKind::InvalidData,
                     "aggregate count overflow",
                 ))
             });
             if let Some(mut tr) = trace {
-                tr.note("counts", probes);
                 tr.note("bits", u128::BITS - value.leading_zeros());
                 tr.note("materialized_rows", 0);
-                tr.finish("count-product-wide", 1);
+                tr.finish(strategy, 1);
             }
             self.count_literal(value)
         });

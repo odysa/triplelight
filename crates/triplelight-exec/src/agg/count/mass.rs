@@ -1,6 +1,7 @@
 //! A weighted count over independent mandatory stars with private
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
+mod guarded;
 mod intersect;
 mod live;
 mod route;
@@ -15,6 +16,7 @@ use crate::pattern::Slot;
 use crate::sparql::{GraphPattern, TriplePattern};
 use crate::storage::Snapshot;
 use crate::{Ctx, MemoryBudget, plan_trace};
+pub(super) use guarded::Guarded;
 use shape::Proof;
 use stream::Spoke;
 use value::Mass;
@@ -267,6 +269,40 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
     }
 }
 
+fn descriptors(proof: &Proof<'_>) -> Option<u64> {
+    Some(proof.width().checked_mul(size_of::<Spoke>())? as u64)
+}
+
+/// The caller holds the descriptor charge across every component. A
+/// zero component annihilates all products, even after earlier overflow.
+fn visit_components<S: Snapshot + ?Sized>(
+    proof: &Proof<'_>,
+    selected: Mode,
+    graph: &S,
+    compile: impl Fn(&TriplePattern) -> [Slot; 3],
+    check: &dyn Fn(),
+    mut emit: impl FnMut(Mass),
+) -> Work {
+    let mut buffer = Vec::with_capacity(proof.width());
+    let mut work = Work::default();
+    proof.visit(|key, parts| {
+        check();
+        buffer.clear();
+        buffer.extend(parts.map(|(p, group)| Spoke::new(compile(p), key, group)));
+        let required = buffer.partition_point(|s| s.group == 0);
+        let (mandatory, optional) = buffer.split_at(required);
+        let star = Star {
+            graph,
+            mandatory,
+            optional,
+        };
+        let component = route::count(&star, selected, &mut work, check);
+        emit(component);
+        component != Mass::ZERO
+    });
+    work
+}
+
 fn execute<S: Snapshot + ?Sized>(
     proof: &Proof<'_>,
     mode: Mode,
@@ -276,7 +312,7 @@ fn execute<S: Snapshot + ?Sized>(
     check: &dyn Fn(),
     trace: &mut Option<plan_trace::Trace>,
 ) -> Option<u64> {
-    let bytes = proof.width().checked_mul(size_of::<Spoke>())? as u64;
+    let bytes = descriptors(proof)?;
     if let Some(t) = trace {
         t.note("descriptor_bytes", bytes)
     }
@@ -308,22 +344,9 @@ fn execute<S: Snapshot + ?Sized>(
         t.note("heads_bytes", if refused { 0 } else { heads });
         t.note("heads_refused", usize::from(refused));
     }
-    let mut buffer = Vec::with_capacity(proof.width());
-    let mut work = Work::default();
     let mut count = Mass::ONE;
-    proof.visit(|key, parts| {
-        check();
-        buffer.clear();
-        buffer.extend(parts.map(|(p, group)| Spoke::new(compile(p), key, group)));
-        let required = buffer.partition_point(|s| s.group == 0);
-        let (mandatory, optional) = buffer.split_at(required);
-        let star = Star {
-            graph,
-            mandatory,
-            optional,
-        };
-        count = count.times(route::count(&star, selected, &mut work, check));
-        count != Mass::ZERO
+    let work = visit_components(proof, selected, graph, compile, check, |n| {
+        count = count.times(n)
     });
     if let Some(t) = trace {
         work.record(t, mode)
