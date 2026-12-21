@@ -16,6 +16,7 @@ pub struct Reach {
 }
 
 pub(super) struct Predicate {
+    tokens: usize,
     // Each head covers an interval of slabs. The corresponding graph
     // edges originate at a logarithmic cover of segment tree vertices.
     spans: Vec<Range<usize>>,
@@ -37,6 +38,7 @@ fn slab(bounds: &[usize], rank: usize) -> Option<usize> {
 /// Stream of ordered labels. Neither the query graph nor its SCC solver
 /// needs to know the physical index or even the RDF identifiers.
 pub(super) struct Receivers {
+    tokens: usize,
     offsets: Vec<usize>,
     owners: Vec<usize>,
     weights: Vec<u128>,
@@ -45,6 +47,7 @@ pub(super) struct Receivers {
 impl Receivers {
     pub fn new(d: usize, c: usize, lanes: usize) -> Self {
         Self {
+            tokens: 0,
             offsets: Vec::with_capacity(d + 1),
             owners: Vec::with_capacity(c),
             weights: Vec::with_capacity(d),
@@ -59,6 +62,7 @@ impl Receivers {
     ) {
         let start = self.owners.len();
         self.owners.extend(heads);
+        self.tokens += self.owners.len() - start;
         if self
             .offsets
             .last()
@@ -84,6 +88,7 @@ impl Predicate {
         w: &mut Work,
     ) -> Self {
         let Receivers {
+            tokens,
             mut offsets,
             mut owners,
             mut bridges,
@@ -121,6 +126,7 @@ impl Predicate {
         bridges.dedup();
         let base = (boundaries.len() - 1).next_power_of_two();
         Self {
+            tokens,
             spans,
             boundaries,
             base,
@@ -171,7 +177,6 @@ impl Predicate {
         sources: &[(u64, u64)],
         mut views: impl FnMut(u64, &mut Work) -> [Option<usize>; 3],
         dual: bool,
-        tokens: usize,
         capture: usize,
         limit: usize,
         w: &mut Work,
@@ -222,7 +227,7 @@ impl Predicate {
         let (count, flow) = graph.solve(w)?;
         Ok(Reach {
             count,
-            tokens,
+            tokens: self.tokens,
             heads: self.spans.len(),
             slabs: self.boundaries.len() - 1,
             classes: self.weights.len(),

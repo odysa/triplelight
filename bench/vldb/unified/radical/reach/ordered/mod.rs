@@ -143,7 +143,7 @@ fn evaluate(
         let heads = db.incidence_dimensions()[0];
         let mut search = Frontier::new(heads, right.len(), budget)?;
         let mut projection = (mode == Advance::Shared)
-            .then(|| shared::Projection::new(heads, terms.clone(), budget))
+            .then(|| shared::Projection::new(db, terms.clone(), budget))
             .transpose()?;
         for i in 0..left.len() {
             let (a, weight) = left.block(i);
@@ -153,7 +153,7 @@ fn evaluate(
                 &index,
                 |h, emit, stats, budget, w| {
                     if let Some(cache) = projection.as_mut() {
-                        cache.follow(db, h, i, emit, stats, budget, w)
+                        cache.follow(h, i, emit, stats, budget, w)
                     } else {
                         db.head_links(
                             h,

@@ -138,7 +138,7 @@ fn adjacent(cells: usize) -> usize {
 }
 
 fn connected(mask: usize) -> bool {
-    let mut seen = mask & mask.wrapping_neg();
+    let mut seen = mask.isolate_lowest_one();
     loop {
         let wave = seen | adjacent(seen) & mask;
         if wave == seen {

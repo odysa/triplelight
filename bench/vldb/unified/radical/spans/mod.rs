@@ -163,7 +163,7 @@ impl Spans {
                 .directory
                 .as_ref()
                 .map_or(1, |d| d.ids(i, &mut w).len());
-            if len % count != 0 {
+            if !len.is_multiple_of(count) {
                 return Err(invalid());
             }
             let width = len / count;

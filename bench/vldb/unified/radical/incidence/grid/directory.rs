@@ -174,7 +174,10 @@ impl Directory {
                 return Err(invalid());
             }
             let word = words.get(i, &mut w);
-            if i + 1 == words.len() && shape.bits() % 64 != 0 && word >> (shape.bits() % 64) != 0 {
+            if i + 1 == words.len()
+                && !shape.bits().is_multiple_of(64)
+                && word >> (shape.bits() % 64) != 0
+            {
                 return Err(invalid());
             }
             ones += u64::from(word.count_ones());

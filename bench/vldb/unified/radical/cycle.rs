@@ -93,7 +93,7 @@ impl Shortcuts {
         size: usize,
         mut emit: impl FnMut(Self, &mut Work) -> io::Result<()>,
     ) -> io::Result<()> {
-        assert!(size >= 64 && size % 64 == 0);
+        assert!(size >= 64 && size.is_multiple_of(64));
         let n = permutation.len();
         if n > 1 && permutation.bytes() == 0 {
             return Err(invalid());

@@ -133,7 +133,6 @@ impl Relation {
                     .map_or([None; 3], |r| self.layout.views(self.subjects.len(), r))
             },
             dual,
-            tokens,
             capture,
             limit,
             w,

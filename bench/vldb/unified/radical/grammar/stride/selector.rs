@@ -140,9 +140,9 @@ mod tests {
                 .collect::<Vec<_>>();
             let mut votes = vec![0; n];
             offers(&rows, true, |d, v, _| votes[d] = votes[d].max(v));
-            for d in 2..n {
+            for (d, &vote) in votes.iter().enumerate().skip(2) {
                 assert_eq!(
-                    ordinary(&rows) - votes[d],
+                    ordinary(&rows) - vote,
                     best(&rows, d),
                     "posting {mask} step {d}"
                 );

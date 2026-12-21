@@ -63,7 +63,7 @@ impl Period {
             for j in 0..3 {
                 self.tree[i][j] = self.tree[i][j] - before[j] + after[j];
             }
-            i += i & i.wrapping_neg();
+            i += i.isolate_lowest_one();
         }
     }
 

@@ -194,7 +194,7 @@ impl Series {
     }
 
     pub fn contains(self, rank: &usize) -> bool {
-        self.start <= *rank && *rank < self.end && (*rank - self.start) % self.step == 0
+        self.start <= *rank && *rank < self.end && (*rank - self.start).is_multiple_of(self.step)
     }
 
     pub fn clipped(self, r: Range<usize>) -> Self {

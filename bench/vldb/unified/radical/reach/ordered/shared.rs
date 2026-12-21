@@ -42,7 +42,8 @@ impl Bridge {
     };
 }
 
-pub(super) struct Projection {
+pub(super) struct Projection<'a> {
+    db: &'a Relation,
     terms: Range<usize>,
     rows: Pages<[usize; 2]>,
     windows: Vec<Range<usize>>,
@@ -51,10 +52,15 @@ pub(super) struct Projection {
     usage: Reuse,
 }
 
-impl Projection {
-    pub fn new(n: usize, terms: Range<usize>, budget: &mut Budget) -> Result<Self, Failure> {
+impl<'a> Projection<'a> {
+    pub fn new(
+        db: &'a Relation,
+        terms: Range<usize>,
+        budget: &mut Budget,
+    ) -> Result<Self, Failure> {
         Ok(Self {
-            rows: Pages::new(n, [NONE, NONE], budget)?,
+            db,
+            rows: Pages::new(db.incidence_dimensions()[0], [NONE, NONE], budget)?,
             windows: Vec::new(),
             directory: Pages::new(terms.len(), Bridge::EMPTY, budget)?,
             heads: Vec::new(),
@@ -68,7 +74,6 @@ impl Projection {
 
     fn capture(
         &mut self,
-        db: &Relation,
         h: usize,
         budget: &mut Budget,
         w: &mut Work,
@@ -77,7 +82,7 @@ impl Projection {
         if record[0] == NONE {
             let first = self.windows.len();
             let mut status = Ok(());
-            db.local_spans(
+            self.db.local_spans(
                 h,
                 &self.terms,
                 |span| {
@@ -127,7 +132,6 @@ impl Projection {
 
     fn take(
         &mut self,
-        db: &Relation,
         t: usize,
         epoch: usize,
         budget: &mut Budget,
@@ -138,7 +142,7 @@ impl Projection {
         if bridge.epoch == NONE {
             let first = self.heads.len();
             let mut status = Ok(());
-            bridge.term = db.successors(
+            bridge.term = self.db.successors(
                 t,
                 |h| {
                     status = budget.push(&mut self.heads, h);
@@ -158,7 +162,6 @@ impl Projection {
 
     pub fn follow(
         &mut self,
-        db: &Relation,
         h: usize,
         epoch: usize,
         emit: &mut dyn FnMut(usize, u64, &mut Budget) -> bool,
@@ -166,7 +169,7 @@ impl Projection {
         budget: &mut Budget,
         w: &mut Work,
     ) -> Result<(), Failure> {
-        for slot in self.capture(db, h, budget, w)? {
+        for slot in self.capture(h, budget, w)? {
             let range = self.windows[slot].clone();
             let mut at = range.start;
             while at < range.end {
@@ -176,7 +179,7 @@ impl Projection {
                     break;
                 }
                 stats.probes += 1;
-                let bridge = self.take(db, t, epoch, budget, w)?;
+                let bridge = self.take(t, epoch, budget, w)?;
                 let [a, b] = bridge.owners;
                 for &next in &self.heads[a..b] {
                     stats.transitions += 1;
