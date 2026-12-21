@@ -2,6 +2,9 @@
 //! overflow it. Evidence in a folded table depends on these classes,
 //! so the epoch change requires a fresh table. Subsequent assignments
 //! only lower overflow leaves to previously unused bits.
+mod deficit;
+use deficit::Shortlist;
+
 use super::{END, Plan, Space};
 use std::fmt::Write;
 
@@ -15,6 +18,9 @@ pub(super) struct Work {
     slack: u32,
     builds: u32,
     discarded: u64,
+    size: u32,
+    retired: u32,
+    passive: u32,
 }
 
 impl Work {
@@ -24,6 +30,16 @@ impl Work {
         }
         write!(out, r#","slot_denied":{},"slot_bytes":{},"slot_used":{},"slot_slack":{},"slot_builds":{},"slot_discarded":{}"#,
                self.denied, self.bytes, self.used, self.slack, self.builds, self.discarded).unwrap();
+        write!(
+            out,
+            r#","slot_size":{},"slot_retired":{},"slot_passive":{}"#,
+            self.size, self.retired, self.passive
+        )
+        .unwrap();
+    }
+
+    pub(super) fn discount(&self, rank: u32, plan: Plan) -> bool {
+        plan == Plan::Discount && rank == WIDTH + 1 && self.bytes == 0 && !self.denied
     }
 
     pub(super) fn bytes(&self) -> u64 {
@@ -46,6 +62,7 @@ pub(super) struct Slots {
     owners: Vec<Owner>,
     remaining: u32,
     pending: u32,
+    shortlist: Option<Shortlist>,
 }
 
 impl Slots {
@@ -68,9 +85,15 @@ impl Slots {
         }
         self.remaining -= 1;
         if rank != 0 {
-            let entry = &mut self.owners[rank as usize - 1];
+            let index = rank as usize - 1;
+            let entry = &mut self.owners[index];
             self.pending += u32::from(entry.count == 0);
             entry.count += 1;
+            if entry.bit == 0
+                && let Some(top) = &mut self.shortlist
+            {
+                top.increase(&self.owners, index)
+            }
         }
     }
 
@@ -80,14 +103,69 @@ impl Slots {
         owner.bit = 1 << work.used;
         work.used += 1;
         self.pending -= 1;
+        if let Some(top) = &mut self.shortlist {
+            top.remove(index)
+        }
     }
 
     fn full(&mut self, index: usize, work: &mut Work) {
-        let threshold = self.owners.len() as u32 / (WIDTH + 1);
+        let threshold = work.size / (WIDTH + 1);
         let owner = self.owners[index];
         if owner.bit == 0 && owner.count > threshold {
             self.grant(index, work)
         }
+    }
+
+    /// Before overflow neither a queue nor the owner vector exists.
+    /// Commit the replacement and drop folded rules only after funding
+    /// the whole epoch. Denial leaves the old rank interpretation intact.
+    fn open(n: usize, plan: Plan, work: &mut Work, space: &mut Space<'_>) -> Option<Self> {
+        let exact = matches!(plan, Plan::Deficit | Plan::Discount);
+        let bytes = (n * size_of::<Owner>()) as u64 + if exact { Shortlist::BYTES } else { 0 };
+        let state = space.fund(bytes, |space| {
+            let mut owners = Vec::new();
+            owners.try_reserve_exact(n).ok()?;
+            while owners.len() < n {
+                space.check();
+                owners.resize((owners.len() + 4096).min(n), Owner::default());
+            }
+            Some(Self {
+                owners,
+                remaining: n as u32,
+                pending: 0,
+                shortlist: if exact { Some(Shortlist::new()?) } else { None },
+            })
+        })?;
+        work.bytes = bytes;
+        work.size = n as u32;
+        Some(state)
+    }
+
+    fn choice(&self, plan: Plan, work: &Work, space: &Space<'_>) -> Option<usize> {
+        let free = WIDTH - work.used;
+        if self.pending == 0 || free == 0 {
+            return None;
+        }
+        if let Some(top) = &self.shortlist {
+            return top.safe(&self.owners, work.size, free, self.remaining);
+        }
+        // The simpler fill control reserves one slot per unassigned
+        // leaf, spending only the remaining slack on the largest owner.
+        if plan != Plan::Fill || self.remaining >= free {
+            return None;
+        }
+        let mut best = None;
+        let mut count = 0;
+        for (i, owner) in self.owners.iter().enumerate() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            if owner.bit == 0 && owner.count > count {
+                count = owner.count;
+                best = Some(i)
+            }
+        }
+        best
     }
 
     /// For atomic nomination lists, do not grant spare bits until
@@ -96,9 +174,10 @@ impl Slots {
         &mut self,
         rank: u32,
         plan: Plan,
-        leaves: &[u32],
+        leaves: &mut [u32],
         work: &mut Work,
         space: &mut Space<'_>,
+        passive: impl Fn(usize) -> bool,
     ) -> bool {
         let reset = self.owners.is_empty();
         let before = work.used;
@@ -106,26 +185,27 @@ impl Slots {
             if rank != WIDTH + 1 || work.denied {
                 return false;
             }
-            if space.grow(&mut self.owners, leaves.len()).is_none() {
+            let Some(state) = Self::open(leaves.len(), plan, work, space) else {
                 work.denied = true;
                 return false;
-            }
-            work.bytes = (self.owners.capacity() * size_of::<Owner>()) as u64;
-            self.remaining = leaves.len() as u32;
-            while self.owners.len() < leaves.len() {
-                space.check();
-                self.owners.resize(
-                    (self.owners.len() + 4096).min(leaves.len()),
-                    Owner::default(),
-                );
-            }
-            for (i, &owner) in leaves.iter().enumerate() {
+            };
+            *self = state;
+            for (i, owner) in leaves.iter_mut().enumerate() {
                 if i.is_multiple_of(4096) {
                     space.check()
                 }
-                if owner != END {
-                    self.consume(owner);
+                if *owner == 0 {
+                    work.retired += 1;
+                } else if plan == Plan::Discount && passive(i) {
+                    *owner = 0;
+                    work.passive += 1;
                 }
+                if *owner != END {
+                    self.consume(*owner);
+                }
+            }
+            if plan == Plan::Discount {
+                work.size -= work.passive + work.retired;
             }
             for i in 0..rank as usize {
                 self.full(i, work);
@@ -133,25 +213,9 @@ impl Slots {
         } else {
             self.full(rank as usize - 1, work);
         }
-        // An unselected owner must consume at least one unassigned
-        // leaf before it can reach threshold. Reserve a bit for each
-        // such leaf, and spend the remainder on the largest supports.
-        if plan == Plan::Fill {
-            while self.pending != 0 && self.remaining < WIDTH - work.used {
-                let mut best = 0;
-                let mut count = 0;
-                for (i, owner) in self.owners.iter().enumerate() {
-                    if i.is_multiple_of(4096) {
-                        space.check()
-                    }
-                    if owner.bit == 0 && owner.count > count {
-                        count = owner.count;
-                        best = i;
-                    }
-                }
-                self.grant(best, work);
-                work.slack += 1;
-            }
+        while let Some(best) = self.choice(plan, work, space) {
+            self.grant(best, work);
+            work.slack += 1;
         }
         let rebuild = reset || before != work.used;
         work.builds += u32::from(rebuild);
@@ -177,7 +241,7 @@ mod tests {
             for k in 1..n as u32 {
                 tree.lower(k, 32);
             }
-            let reset = tree.admit(32, Plan::Reset, &mut work, &mut space);
+            let reset = tree.admit(32, Plan::Reset, &mut work, &mut space, |_| false);
             assert_eq!(reset, cap == 8 * n);
             assert_eq!(work.denied, !reset);
             assert_eq!(tree.bit(1), u32::from(!reset));
@@ -191,9 +255,53 @@ mod tests {
     }
 
     #[test]
+    fn exact_slots_require_full_funding_before_any_passive_erasure() {
+        let n = 128;
+        let need = 8 * n + 128;
+        for plan in [Plan::Deficit, Plan::Discount] {
+            for cap in [need - 1, need] {
+                let budget = MemoryBudget::new(cap);
+                let mut space = Space::new(Some(&budget), 0, None).unwrap();
+                let mut tree = Maxima::new(n as usize, false, true, &space).unwrap();
+                let mut work = Work::default();
+                for i in 0..32 {
+                    tree.lower(i, i + 1);
+                }
+                if plan == Plan::Discount {
+                    tree.lower(124, 0);
+                    tree.lower(125, 0);
+                }
+                let reset = tree.admit(32, plan, &mut work, &mut space, |k| k >= 126);
+                assert_eq!(reset, cap == need);
+                assert_eq!(work.denied, !reset);
+                assert_eq!(budget.used(), if reset { need } else { 0 });
+                if !reset {
+                    assert_eq!(tree.at(126), END);
+                    assert_eq!(work.size + work.used + work.passive + work.retired, 0);
+                    assert_eq!(tree.bit(31), 1 << 30);
+                } else if plan == Plan::Discount {
+                    assert_eq!(tree.at(126), 0);
+                    assert_eq!((work.size, work.retired, work.passive), (124, 2, 2));
+                    // The second admission would leave 30 other
+                    // deficits of three against 92 unassigned leaves.
+                    assert_eq!(work.used, 1);
+                } else {
+                    // Remaining mass 96 equals 24 future deficits.
+                    // Taking an eighth bit would no longer be safe.
+                    assert_eq!(work.used, 7);
+                    assert_eq!(tree.bit(7), 64);
+                    assert_eq!(tree.bit(8), 0);
+                }
+                drop(space);
+                assert_eq!(budget.used(), 0);
+            }
+        }
+    }
+
+    #[test]
     fn repeated_admissions_preserve_historical_counts_and_exact_suffixes() {
         let mut space = Space::new(None, 0, None).unwrap();
-        for plan in [Plan::Reset, Plan::Fill] {
+        for plan in [Plan::Reset, Plan::Fill, Plan::Deficit, Plan::Discount] {
             for n in [32u32, 33, 63, 64, 65, 127, 128, 257] {
                 let mut tree = Maxima::new(n as usize, false, true, &space).unwrap();
                 let mut work = Work::default();
@@ -216,7 +324,7 @@ mod tests {
                         lifetime[1] = 0;
                     }
                     lifetime[rank as usize] += 1;
-                    tree.admit(rank, plan, &mut work, &mut space);
+                    tree.admit(rank, plan, &mut work, &mut space, |_| false);
                     if step < 31 {
                         continue;
                     }
@@ -251,7 +359,9 @@ mod tests {
                     }
                 }
                 assert!(work.used <= WIDTH && work.builds <= WIDTH + 1);
-                assert_eq!(work.slack > 0, plan == Plan::Fill);
+                if matches!(plan, Plan::Reset | Plan::Fill) {
+                    assert_eq!(work.slack > 0, plan == Plan::Fill);
+                }
             }
         }
     }

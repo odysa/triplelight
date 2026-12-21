@@ -33,11 +33,16 @@ pub(in crate::path::crj) enum Plan {
     Switch,
     Reset,
     Fill,
+    Deficit,
+    Discount,
 }
 
 impl Plan {
     fn adaptive_slots(self) -> bool {
-        matches!(self, Self::Reset | Self::Fill)
+        matches!(
+            self,
+            Self::Reset | Self::Fill | Self::Deficit | Self::Discount
+        )
     }
 
     fn masked(self) -> bool {
@@ -81,6 +86,8 @@ impl Plan {
             Self::Switch => "switch",
             Self::Reset => "reset",
             Self::Fill => "fill",
+            Self::Deficit => "deficit",
+            Self::Discount => "discount",
         }
     }
 }

@@ -95,6 +95,25 @@ impl Searches<'_> {
     fn after(&self, role: Role, mark: u32) -> Option<(u32, TermId)> {
         self.side(role.reverse).after_checkpoint(role.id, mark)
     }
+    /// The live row supplies a candidate. Test it against the first
+    /// positive arrival of every opened role in that orientation.
+    /// Unopened or empty rows have independent terminal verdicts.
+    fn common_first(&self, row: Role, space: &Space<'_>) -> Option<TermId> {
+        let (_, first) = self.after(row, END)?;
+        let side = self.side(row.reverse);
+        for i in 0..side.count() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            if side
+                .after_checkpoint(i as u32, END)
+                .is_some_and(|(_, v)| v != first)
+            {
+                return None;
+            }
+        }
+        Some(first)
+    }
     fn reverse_witness(&self, row: Role, column: Role, space: &Space<'_>) -> Option<TermId> {
         self.side(column.reverse)
             .arrivals(Some(column.id), None, space)

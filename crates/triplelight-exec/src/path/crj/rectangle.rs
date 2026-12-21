@@ -40,6 +40,8 @@ pub(in crate::path) enum Strategy {
     ContactSwitch,
     ContactReset,
     ContactFill,
+    ContactDeficit,
+    ContactDiscount,
     Retire,
     Hub,
     Matching,
@@ -69,6 +71,8 @@ impl Strategy {
             Self::ContactSwitch => Some(ContactPlan::Switch),
             Self::ContactReset => Some(ContactPlan::Reset),
             Self::ContactFill => Some(ContactPlan::Fill),
+            Self::ContactDeficit => Some(ContactPlan::Deficit),
+            Self::ContactDiscount => Some(ContactPlan::Discount),
             _ => None,
         }
     }

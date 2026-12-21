@@ -213,7 +213,7 @@ impl Ranked {
             self.maxima.lower(k, rank);
             stats.assignments += 1;
             if let Some(row) = row {
-                self.remap(rank, row.cursor, walks, stats, space);
+                self.remap(rank, row.cursor, slots, walks, stats, space);
             }
         }
         if let Some(row) = row
@@ -227,6 +227,7 @@ impl Ranked {
         &mut self,
         rank: u32,
         row: Role,
+        slots: &[Slot],
         walks: &Searches<'_>,
         stats: &mut Work,
         space: &mut Space<'_>,
@@ -235,7 +236,20 @@ impl Ranked {
             return;
         }
         let initial = stats.slots.bytes() == 0;
-        if !self.maxima.admit(rank, self.plan, &mut stats.slots, space) {
+        // Once every live row has the same first label, a column that
+        // already reaches it can never be an exception. Its weight still
+        // belongs to the provisional row sum, only its rank is hidden.
+        let common = if stats.slots.discount(rank, self.plan) {
+            walks.common_first(row, space)
+        } else {
+            None
+        };
+        let passive =
+            |k: usize| common.is_some_and(|v| walks.arrived(slots[k].cursor, v).is_some());
+        if !self
+            .maxima
+            .admit(rank, self.plan, &mut stats.slots, space, passive)
+        {
             return;
         }
         if initial && let Some(memo) = &mut self.memo {
@@ -356,7 +370,7 @@ impl Ranked {
         self.directory
             .assign(vertex, rank, &mut self.maxima, work, space)?;
         debug_assert_eq!(self.maxima.at(k), rank);
-        self.remap(rank, row.cursor, walks, work, space);
+        self.remap(rank, row.cursor, slots, walks, work, space);
         self.include(rank, space);
         stats.promotions += 1;
         work.unowned += u64::from(!visit.paid);

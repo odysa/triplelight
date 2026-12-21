@@ -292,6 +292,8 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactSwitch,
                 Strategy::ContactReset,
                 Strategy::ContactFill,
+                Strategy::ContactDeficit,
+                Strategy::ContactDiscount,
             ] {
                 let denied = attempt(plan, upper);
                 assert!(denied.contains(r#""contact_index_declined":true"#));

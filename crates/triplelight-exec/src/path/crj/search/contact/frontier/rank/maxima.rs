@@ -76,9 +76,10 @@ impl Maxima {
         plan: Plan,
         work: &mut slots::Work,
         space: &mut Space<'_>,
+        passive: impl Fn(usize) -> bool,
     ) -> bool {
-        let leaves = &self.values[self.capacity..self.capacity + self.n];
-        if !self.slots.update(rank, plan, leaves, work, space) {
+        let leaves = &mut self.values[self.capacity..self.capacity + self.n];
+        if !self.slots.update(rank, plan, leaves, work, space, passive) {
             return false;
         }
         for i in (1..self.capacity).rev() {

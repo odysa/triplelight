@@ -61,6 +61,16 @@ impl<'a> Space<'a> {
         self.resize(before)
     }
 
+    /// Charge a complete optional structure before allocating its first
+    /// buffer. A failed build drops every buffer and refunds the charge.
+    pub(super) fn fund<T>(&mut self, bytes: u64, build: impl FnOnce(&Self) -> Option<T>) -> Option<T> {
+        let prior = self.bytes;
+        self.input(bytes)?;
+        let result = build(self);
+        if result.is_none() { self.keep(prior) }
+        result
+    }
+
     /// Both stages coexist during construction. Once the earlier stage
     /// drops, transfer at most its reserved payload to the replacement.
     /// The outer None aborts the batch. A denied charge before construction

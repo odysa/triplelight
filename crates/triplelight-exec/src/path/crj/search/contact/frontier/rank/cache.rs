@@ -312,7 +312,7 @@ mod tests {
         );
         assert!(work.live > 0);
         tree.lower(63, 32);
-        assert!(tree.admit(32, Plan::Reset, &mut slots, &mut space));
+        assert!(tree.admit(32, Plan::Reset, &mut slots, &mut space, |_| false));
         assert_eq!(tree.bit(1), 0);
         assert_eq!(tree.bit(2), 1);
         assert!(memo.invalidate(&mut work, &mut space) > 0);
