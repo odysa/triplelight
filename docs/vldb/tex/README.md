@@ -1,0 +1,63 @@
+# Building the review copy
+
+[paper.md](../paper.md) is the manuscript. The LaTeX build keeps its
+paragraphs, formulas, examples and quantitative tables together.
+[prepare.py](prepare.py) maps primary-source links to entries in
+[references.bib](references.bib), converts the Markdown with Pandoc and
+substitutes vector drawings for the two Mermaid figures. Edit captions
+in the manuscript. If a diagram changes, revise its TikZ rendering as
+well. The bibliography uses the source URL in the comment immediately
+before each entry as its key.
+
+The layout uses the [official PVLDB Volume 20 files](https://github.com/vldbproceedings/VLDB-Template/tree/39c95f5c6fcbe652a83be24e4eff8f2134cd3fbc)
+without modifications. Keep a separate checkout of this revision.
+The preparation step checks the three file digests and
+[all seven tables](../evidence.py) before typesetting. It writes only to
+`tmp/pdfs/triplelight-vldb`. Ordinary repository links in the PDF target
+the manuscript's source snapshot. Use the Markdown for links to work
+in this branch.
+
+From the repository root, using Python 3.11 or later and Pandoc 3.12.1,
+run the following with `PVLDB_TEMPLATE` pointing to that checkout.
+
+```sh
+python3 -B -m docs.vldb.example.check
+python3 -B -m docs.vldb.chasing
+python3 -B docs/vldb/tex/prepare.py "$PVLDB_TEMPLATE"
+(
+  cd tmp/pdfs/triplelight-vldb
+  pdflatex -halt-on-error triplelight.tex
+  bibtex triplelight
+  pdflatex -halt-on-error triplelight.tex
+  pdflatex -halt-on-error triplelight.tex
+)
+```
+
+For a local layout preview with a populated Tectonic 0.17 cache, replace
+the parenthesized commands with the following. The two engines can
+choose different page breaks.
+
+```sh
+(
+  cd tmp/pdfs/triplelight-vldb
+  tectonic --only-cached --keep-logs --keep-intermediates --untrusted triplelight.tex
+  pdfinfo triplelight.pdf
+  pdffonts triplelight.pdf
+  pdftoppm -png -r 110 triplelight.pdf page
+)
+```
+
+Check the rendered pages for legible legends and tables, the first page
+blocks and the start of references. Check `triplelight.log` for overfull
+lines, missing glyphs and unresolved citations. Check `triplelight.blg`
+for missing fields. Generated PDFs and template files stay outside
+version control.
+
+This produces an **internal typesetting proof**. Author and publication
+fields are deliberately unassigned. The license and reference text
+come from the template and are illustrative in this proof. There has
+been no submission or grant of publication rights. Author metadata,
+artifact availability, the final toolchain and page limits require
+review against the [current format](https://www.vldb.org/pvldb/volumes/20/formatting)
+and [submission rules](https://www.vldb.org/pvldb/volumes/20/submission)
+before submission.

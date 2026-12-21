@@ -1,0 +1,48 @@
+\documentclass[sigconf,nonacm]{acmart}
+\usepackage{pvldb}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{booktabs}
+
+% Layout proof only. The official template supplies its standard license
+% text. No publication, grant of rights or assigned DOI is represented.
+\renewcommand\vldbdoi{unassigned}
+\renewcommand\vldbpages{unassigned}
+\renewcommand\vldbissue{draft}
+\renewcommand\vldbavailabilityurl{https://github.com/odysa/triplelight}
+
+\providecommand{\tightlist}{}
+\definecolor{ink}{HTML}{183544}
+\definecolor{data}{HTML}{165678}
+\definecolor{reuse}{HTML}{016952}
+\definecolor{muted}{HTML}{59646B}
+\tikzset{
+  scheme/.style={font=\sffamily\small, text=ink,
+      >={Stealth[length=1.35mm,width=1.05mm]}},
+  cell/.style={draw=ink, fill=ink!4, rounded corners=1.25pt,
+      align=center, inner sep=2.8pt, minimum height=6.5mm},
+  factor/.style={cell, draw=data, fill=data!7},
+  paid/.style={cell, draw=reuse, fill=reuse!8},
+  handoff/.style={draw=ink, line width=.55pt, ->},
+  future/.style={handoff, densely dashed, draw=reuse},
+}
+
+\begin{document}
+\title[DRAFT_TITLE]{DRAFT_TWO_LINES}
+\author{TripleLight research draft}
+\affiliation{%
+  \institution{Internal review only. Proceedings metadata and license text are illustrative.}
+  \city{}\country{}}
+\begin{abstract}
+DRAFT_ABSTRACT
+\end{abstract}
+\maketitle
+\vldbtopmatter
+
+\begingroup
+\setlength{\emergencystretch}{1.5em}
+\input{body}
+\endgroup
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}

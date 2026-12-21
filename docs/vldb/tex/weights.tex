@@ -1,0 +1,31 @@
+\begin{tikzpicture}[scheme,x=1mm,y=1mm]
+  \node[font=\sffamily\scriptsize\bfseries, text=data] at (1,25) {Sources};
+  \node[font=\sffamily\scriptsize\bfseries, text=reuse] at (23,25) {Witnesses};
+  \node[font=\sffamily\scriptsize\bfseries, text=data] at (45,25) {Targets};
+  \node[factor] (s1) at (1,17) {$s_1$ · 2};
+  \node[factor] (s2) at (1,6) {$s_2$ · 1};
+  \node[cell,draw=muted,dashed,text=muted] (s3) at (1,-5) {$s_3$};
+  \node[paid] (k) at (23,17) {$k$};
+  \node[paid] (h) at (23,6) {$h$};
+  \node[factor] (t2) at (45,17) {$t_2$ · 1};
+  \node[factor] (t1) at (45,6) {$t_1$ · 3};
+  \foreach \from/\dest in {s1/h,s1/k,s2/h,h/t1,k/t1,k/t2}{
+    \draw[handoff] (\from) -- (\dest);
+  }
+  \draw[handoff,draw=muted] (s3.east) -| (t1.south);
+  \node[font=\sffamily\scriptsize, text=muted] at (21,-2.5) {in graph, filtered out};
+  \draw[muted!40] (55,-8) -- (55,26);
+  \node[font=\sffamily\scriptsize\bfseries, text=data] at (70,25) {Contributions};
+  \node at (69,17) {$t_1$};
+  \node at (77,17) {$t_2$};
+  \node at (61,10) {$s_1$};
+  \node at (61,3) {$s_2$};
+  \foreach \x/\y/\v in {69/10/6,77/10/2,69/3/3,77/3/0}{
+    \node[minimum size=6.5mm,fill=data!8] at (\x,\y) {\bfseries \v};
+  }
+  \node[font=\sffamily\small\bfseries, text=reuse] at (70,-5) {Count 11};
+\end{tikzpicture}
+\Description{Two sources with multiplicities two and one reach two
+targets with multiplicities three and one through hubs h and k.
+Two paths from source one to target one contribute six rows once.
+A filtered third source remains reachable from a reverse traversal.}
