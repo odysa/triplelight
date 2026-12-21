@@ -63,6 +63,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         "mapstrict",
         "repaired",
         "occurrences",
+        "occurlate",
+        "occurstrict",
+        "occurpriced",
         "fixlate",
         "fixstrict",
     ]
@@ -96,16 +99,16 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
             "products" => Strategy::Products,
             "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
             "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
-            "occurrences" => Strategy::Occurrences,
+            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => Strategy::Occurrences,
             _ => Strategy::Anchors,
         },
         ..Policy::default()
     };
     let n = bytes / 24;
     let plan = match mode {
-        "occurrences" | "auto" | "solo" | "pooled" | "late" | "strict" | "priced" | "positions"
-        | "products" | "aligned" | "maplate" | "mapstrict" | "repaired" | "fixlate"
-        | "fixstrict" => Some(Plan::Known(n)),
+        "occurrences" | "occurlate" | "occurstrict" | "occurpriced" | "auto" | "solo"
+        | "pooled" | "late" | "strict" | "priced" | "positions" | "products" | "aligned"
+        | "maplate" | "mapstrict" | "repaired" | "fixlate" | "fixstrict" => Some(Plan::Known(n)),
         "online" | "streamed" => Some(Plan::Online),
         "monge" => Some(Plan::Bounded(Some(n))),
         "rolling" => Some(Plan::Bounded(None)),
@@ -121,9 +124,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         _ => None,
     };
     let deferred = match mode {
-        "late" | "maplate" | "fixlate" => Some(None),
-        "strict" | "mapstrict" | "fixstrict" => Some(Some(0)),
-        "priced" => Some(Some(64)),
+        "late" | "maplate" | "fixlate" | "occurlate" => Some(None),
+        "strict" | "mapstrict" | "fixstrict" | "occurstrict" => Some(Some(0)),
+        "priced" | "occurpriced" => Some(Some(64)),
         _ => None,
     };
     let mut count = 0u64;

@@ -8,6 +8,11 @@ use contract::{Index, Work, ORDERS};
 
 fn main() {
     let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
+    let pure = [[0, 0, 0], [0, 0, 7], [1, 0, u64::MAX]];
+    let proposal = adaptive::Projection::prepare(&pure).unwrap();
+    assert_eq!(proposal.offer(1).0, [0, 7, u64::MAX]);
+    let local = proposal.finish(Some(1));
+    assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();

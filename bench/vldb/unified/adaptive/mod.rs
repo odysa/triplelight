@@ -6,6 +6,7 @@ pub(crate) mod cut;
 mod image;
 mod matrix;
 mod packed;
+pub(crate) use streamed::Projection;
 mod query;
 pub(crate) use query::{Access, Owners, Registry, Residency, Stored};
 mod routing;
@@ -88,19 +89,8 @@ impl Part {
             u32::try_from(count).is_ok(),
             "one predicate exceeds u32 slots"
         );
-        let mut columns: Vec<_> = edges.iter().map(|e| e[1]).collect();
-        columns.sort_unstable();
-        columns.dedup();
-        let mut rows = Vec::new();
-        let mut pairs = Vec::with_capacity(count);
-        for [s, o] in edges {
-            if rows.last() != Some(&s) {
-                rows.push(s);
-            }
-            let j = columns.binary_search(&o).unwrap();
-            pairs.push([(rows.len() - 1) as u32, j as u32]);
-        }
-        let labels = [rows, columns];
+        let (labels, pairs) = streamed::coordinates(edges.iter().copied());
+        drop(edges);
         if policy.strategy == Strategy::Occurrences {
             if let Some((axes, grid)) = Matrix::owned(&labels, &pairs) {
                 return Self {

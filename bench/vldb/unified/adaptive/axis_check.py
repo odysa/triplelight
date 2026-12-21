@@ -127,7 +127,7 @@ def original(body,entry,lent,axis):
     return body,stats,count
 
 
-def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None,inspect=None):
+def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None,inspect=None,restore=original):
     rebuilt=hashlib.sha256()
     leaves,loans=[],[]
     stats=Counter(groups=0,pooled=0,owners=0,axis_bytes=0,axis_ids=0,s=0,o=0,
@@ -142,7 +142,7 @@ def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None,inspect=None):
 
         def leaf(at,d,group=None,axis=None,ids=None):
             raw=block(at,d.length)
-            payload,fields,rows=original(raw,d,ids,axis)
+            payload,fields,rows=restore(raw,d,ids,axis)
             if group is not None and fee is not None:
                 require(group[1]+fee<=fields[axis][-1],"uncovered page cost")
             if inspect is not None:

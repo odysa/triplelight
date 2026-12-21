@@ -268,3 +268,66 @@ fn first_result_skips_later_axis_pages_before_abort() {
     assert!(all.schedule.projection.pages > one.schedule.projection.pages);
     assert!(one.directory < all.directory);
 }
+
+#[test]
+fn projected_occurrences_preserve_all_orders_costs_and_early_stops() {
+    let mut rows: Vec<_> = (0..1511)
+        .map(|i| [i * 65537, 0, (i * 17 % 19) * 13457])
+        .collect();
+    rows.extend((1511..1601).map(|i| [i * 65537, i % 2, i]));
+    rows.push([u64::MAX, u64::MAX, 0]);
+    for k in [128, 159, 256, 300] {
+        let plan = Plan::Known(rows.len() as u64);
+        let mut local = Vec::new();
+        let policy = Policy {
+            strategy: Strategy::Occurrences,
+            ..Policy::default()
+        };
+        grid(
+            rows.iter().copied().map(Ok),
+            &mut local,
+            k,
+            plan,
+            policy,
+            |_, _, _| 1,
+        )
+        .unwrap();
+        let mut last = 0;
+        for fee in [None, Some(0), Some(64)] {
+            let mut image = Vec::new();
+            deferred(
+                rows.iter().copied().map(Ok),
+                &mut image,
+                k,
+                plan,
+                fee,
+                Strategy::Occurrences,
+            )
+            .unwrap();
+            assert!(last <= image.len() && image.len() <= local.len());
+            if fee.is_none() && k == 128 {
+                assert!(image.len() < local.len());
+            }
+            last = image.len();
+            for order in ORDERS {
+                for anchor in [rows[401], [5, 0, 7], *rows.last().unwrap()] {
+                    let key = order.map(|i| anchor[i]);
+                    for n in 0..=3 {
+                        let q = Query::new(order, &key[..n], 0, None).unwrap();
+                        for (batch, stop) in [(3, 1), (11, 511), (k, usize::MAX)] {
+                            let (expected, base) = read(&local, q, batch, stop).unwrap();
+                            let (got, t) = read(&image, q, batch, stop).unwrap();
+                            assert_eq!(got, expected);
+                            assert_eq!(t.schedule.peak_rows, base.schedule.peak_rows);
+                            assert_eq!(t.schedule.reopened, base.schedule.reopened);
+                            if let Some(fee) = fee {
+                                assert!(cost(&t, 0) <= cost(&base, 0));
+                                assert!(cost(&t, fee as u64) <= cost(&base, fee as u64));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

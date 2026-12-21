@@ -15,29 +15,88 @@ fn marked(ends: &[usize]) -> bool {
     ends.windows(2).any(|w| w[1] - w[0] != ends[1])
 }
 
-/// The unprojected endpoint labels and rank code in each direction
-/// are alternatives to a single column in the opposite run order.
-fn target(
-    labels: &[Vec<u64>; 2],
-    ends: &[Vec<usize>; 2],
-    n: usize,
-    ordinary: usize,
-) -> Option<usize> {
-    let mut winner = None;
-    let mut gain = 0;
-    for (i, values) in labels.iter().enumerate() {
-        let span = values.last().unwrap() - values[0];
-        if span == 0 {
-            continue;
-        }
-        let prior = packed(values.len(), span - (values.len() as u64 - 1)) + ordinary;
-        let direct = packed(n, span) + usize::from(marked(&ends[1 - i])) * n.div_ceil(8);
-        if prior.saturating_sub(direct) > gain {
-            winner = Some(i);
-            gain = prior - direct;
-        }
+/// Hold the ordinary matrix decision while either alphabet may move
+/// into a shared page. Relabeling by rank preserves both partitions.
+pub(in crate::adaptive) struct Assignment {
+    cuts: [Vec<usize>; 2],
+    shape: Shape,
+    extra: usize,
+}
+
+impl Assignment {
+    pub(in crate::adaptive) fn fit(dims: [usize; 2], pairs: &[[u32; 2]]) -> Self {
+        let cuts = [0, 1].map(|j| ends(pairs, j, dims[j]));
+        let (shape, extra) = Shape::fit(pairs, dims, &cuts, Strategy::Repaired);
+        Self { cuts, shape, extra }
     }
-    winner
+
+    /// Total variable bytes and occurrence side, if any. The header
+    /// charge is invariant across local and projected choices.
+    fn price(&self, labels: &[Vec<u64>; 2], projected: Option<usize>) -> (usize, Option<usize>) {
+        let n = *self.cuts[0].last().unwrap();
+        let dims = labels.each_ref().map(Vec::len);
+        let span = [0, 1].map(|j| {
+            if projected == Some(j) {
+                dims[j] as u64 - 1
+            } else {
+                labels[j].last().unwrap() - labels[j][0]
+            }
+        });
+        let gaps = [0, 1].map(|j| packed(dims[j], span[j] - (dims[j] as u64 - 1)));
+        let mut best = (gaps[0] + gaps[1] + self.shape.bytes(dims, n), None);
+        for (j, x) in span.into_iter().enumerate() {
+            if x == 0 {
+                continue;
+            }
+            let runs = n.div_ceil(8) * usize::from(marked(&self.cuts[1 - j]));
+            let direct = packed(n, x) + gaps[1 - j] + runs;
+            if direct < best.0 {
+                best = (direct, Some(j));
+            }
+        }
+        best
+    }
+
+    pub(in crate::adaptive) fn credits(&self, labels: &[Vec<u64>; 2]) -> [usize; 2] {
+        let local = self.price(labels, None).0;
+        [0, 1].map(|j| local - self.price(labels, Some(j)).0)
+    }
+
+    pub(in crate::adaptive) fn encode(
+        self,
+        labels: &[Vec<u64>; 2],
+        pairs: &[[u32; 2]],
+    ) -> (Endpoints, Positions) {
+        let n = pairs.len();
+        let dims = labels.each_ref().map(Vec::len);
+        let target = self.price(labels, None).1;
+        let Self {
+            cuts: ends,
+            shape,
+            extra,
+        } = self;
+        let Some(minor) = target else {
+            return (
+                Endpoints::new(labels, None),
+                Positions::assemble(pairs, dims, ends, shape, extra),
+            );
+        };
+        let major = 1 - minor;
+        let mut offsets = ends[major].clone();
+        let mut ranks = vec![0u8; n];
+        for e in pairs {
+            let i = &mut offsets[e[major] as usize];
+            ranks[*i] = e[minor] as u8;
+            *i += 1;
+        }
+        let mut marks = Vec::new();
+        if marked(&ends[major]) {
+            marks.resize(n.div_ceil(8), 0);
+            write_ends(&mut marks, &ends[major]);
+        }
+        let axes = Endpoints::new(labels, Some((minor, &ranks)));
+        (axes, Positions::generated(dims, major, &marks, &ranks))
+    }
 }
 
 impl Positions {
@@ -67,37 +126,6 @@ impl Positions {
             data: data.into_boxed_slice(),
             stored: marks.len(),
         }
-    }
-
-    pub(in crate::adaptive::matrix) fn owned(
-        labels: &[Vec<u64>; 2],
-        pairs: &[[u32; 2]],
-    ) -> (Endpoints, Self) {
-        let n = pairs.len();
-        let dims = labels.each_ref().map(Vec::len);
-        let ends = [0, 1].map(|i| ends(pairs, i, dims[i]));
-        let (shape, extra) = Shape::fit(pairs, dims, &ends, Strategy::Repaired);
-        let Some(minor) = target(labels, &ends, n, shape.bytes(dims, n)) else {
-            return (
-                Endpoints::new(labels, None),
-                Self::assemble(pairs, dims, ends, shape, extra),
-            );
-        };
-        let major = 1 - minor;
-        let mut offsets = ends[major].clone();
-        let mut ranks = vec![0u8; n];
-        for e in pairs {
-            let i = &mut offsets[e[major] as usize];
-            ranks[*i] = e[minor] as u8;
-            *i += 1;
-        }
-        let mut marks = Vec::new();
-        if marked(&ends[major]) {
-            marks.resize(n.div_ceil(8), 0);
-            write_ends(&mut marks, &ends[major]);
-        }
-        let axes = Endpoints::new(labels, Some((minor, &ranks)));
-        (axes, Self::generated(dims, major, &marks, &ranks))
     }
 
     pub(in crate::adaptive::matrix) fn recover(

@@ -14,6 +14,7 @@ use super::{
 };
 use crate::contract::Work;
 use directory::Directory;
+pub(super) use position::{Assignment, LIMIT};
 
 use std::{io, ops::Range};
 
@@ -243,7 +244,8 @@ impl Matrix {
         if pairs.len() > position::LIMIT {
             return None;
         }
-        let (axes, grid) = position::Positions::owned(labels, pairs);
+        let (axes, grid) =
+            Assignment::fit(labels.each_ref().map(Vec::len), pairs).encode(labels, pairs);
         Some((axes, Self::Positions(grid)))
     }
 
