@@ -62,6 +62,45 @@ class Scale(unittest.TestCase):
                     overhead = {1:4*u,2:2*u+2*g+c,3:10*f}[a+b]
                     self.assertLessEqual(p["nodes"][0],overhead + (exact+2)//3)
 
+    def test_matched_fragment_archive_against_original_10m(self):
+        path=ROOT/"scale-v32-10m.jsonl"
+        ref=ROOT/"scale-v17-10m.jsonl"
+        head,*rows,tail=map(json.loads,path.read_text().splitlines())
+        runs=list(scale_panel.replay(path,ref))
+        self.assertEqual(head["revision"],"d6066d22cd589bedf05e1a8e4e87a7cbde4ee982")
+        self.assertEqual(head["manifest"]["rows"],10_000_000)
+        self.assertEqual([d["layout"] for d in runs],list(scale_panel.SCHEDULES[scale_panel.FRAGMENTS]))
+        self.assertEqual(sum(d["task"]=="scan" for d in rows),36)
+        self.assertEqual(sum(len(d["events"]) for d in rows if d["task"]=="peek"),720)
+        self.assertEqual(tail["peak_named_bytes"],max(x["bytes"] for x in runs)+32*len(head["trace"]))
+        for d in rows:
+            if d["task"]=="scan":
+                e,=d["events"]
+                self.assertEqual(e["file_reads"],39686)
+                self.assertEqual(e["file_bytes"],e["file_read_bytes"])
+                self.assertEqual(e["reopened"],0)
+            if d["task"]=="peek":
+                for e in d["events"]:
+                    if e["kind"] in ("hit","miss","unit"):
+                        self.assertLessEqual(e["leaves"],41)
+        by_arm={d["layout"]:d for d in runs}
+        for base,first,last in [("auto","monge","elastic"),("online","rolling","dynamic")]:
+            control=by_arm[base]
+            for arm in (first,last):
+                other=by_arm[arm]
+                self.assertEqual(control["framing"]-other["framing"],52*(control["parts"]-other["parts"]))
+        observed={row["layout"]:[] for row in rows if row.get("task")=="build"}
+        for r in rows:
+            if r["task"]=="scan":
+                observed[r["layout"]].append(r["events"][0]["peak_queue_bytes"])
+        for old,new in (("auto","elastic"),("online","dynamic")):
+            self.assertGreater(max(observed[new]),max(observed[old]))
+            self.assertLess(by_arm[new]["bytes"],by_arm[old]["bytes"])
+        self.assertEqual(by_arm["auto"]["max_queue"],by_arm["elastic"]["max_queue"])
+        self.assertGreater(by_arm["dynamic"]["max_queue"],by_arm["online"]["max_queue"])
+        self.assertGreater(by_arm["elastic"]["prefix_bytes"]["pair"],
+                           by_arm["auto"]["prefix_bytes"]["pair"])
+
     def test_complete_scale_run(self):
         path = ROOT / "scale-v17-10m.jsonl"
         head,*records,tail = map(json.loads,path.read_text().splitlines())
