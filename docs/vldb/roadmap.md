@@ -120,3 +120,111 @@ Publish an evidence table with denominators, a Pareto analysis and
 a regression breakdown. A favorable subset or an isolated microbenchmark
 does not justify changing a default. Retain all negative evidence and
 retest a redesigned policy on independent data.
+
+## Level 4 registration for bidirectional storage
+
+The storage experiment changes the physical relation itself.
+The question is whether one edge payload can support six useful
+orders and both traversal directions while lowering the cost of
+building and querying the store. Keep the existing layout, factor,
+kernel, runtime and CRJ studies active. The three architecture efforts
+have dedicated independent worktrees. Freeze each first specification,
+prior-art comparison, cost model, executable revision and raw results
+before sharing implementation ideas. Later hybrid designs receive
+fresh names and a separate evaluation split.
+
+### Comparators
+
+These letters name physical stores. A0–A7 above name plan controls
+and can be crossed with a store where execution adapters exist.
+
+| Store | Hypothesis or reference | Critical test |
+|---|---|---|
+| A | Current production TripleLight pinned at build time | Observe native orders, existing shortcuts and any synthesized access |
+| B | Independent compressed permutations | Record four physical orders for parity with current storage and price six separately where implemented |
+| C | Current shared permutations | Same requested orders, with every donor and descriptor charged |
+| D | Succinct bidirectional navigation | Can a single relation avoid paying for copies through auxiliary navigation? |
+| E | Adaptive bidirectional representation | Can selective physical duplication pay for itself across both high and low degree lists? |
+| F | Factored or alternative representation | Does neighborhood reuse survive irregular predicates and nearly random edges? |
+| G | Later combinations | Remove each contributing mechanism in turn, test out of sample and preserve every predecessor |
+
+These are hypotheses. Track exact, synthesized, declined, unsupported,
+wrong and resource-limited operations separately. Require complete
+accounting of any synthesis. A native four-order footprint cannot
+serve as the measured cost of six native permutations. A comparable
+end-to-end result needs equivalent logical capabilities.
+
+### Sequence of experiments
+
+1. **Specification and correctness.** State the representation
+   invariant and a reconstruction algorithm. Give space in bits,
+   asymptotic operation costs and a construction model including
+   simultaneous scratch and resident data. Use an independent sorted
+   set to compare every logical order, prefix, lower bound, range,
+   stop position, neighbor list, intersection and count on tiny
+   graphs. Include empty, singleton, dense, diagonal, repeated and
+   missing keys, opaque IDs at both limits, duplicates and reopen.
+   Validate one decoded graph hash in canonical order and each
+   ordered answer stream. Compare counted results with full output.
+2. **Scale and adversaries.** Advance through 1M, 10M and 100M triples
+   and the 1,253,567,798-triple WDBench graph. Use larger inputs only
+   within available resources and budget. Cross skewed predicates,
+   hubs, few predicates, low and high density, random relations and
+   repeated neighborhoods with independent ID orders. Preserve the
+   same graph, dictionary where applicable, machine and limits.
+   Account for all remapping and permutations of IDs. Include full
+   public generators and real graphs. SP²Bench, SNAP graph inputs and
+   ontology workloads are preparation tracks. Distinguish native RDF
+   from a graph mapped into a single relation and record its mapping.
+3. **Construction and access.** Measure sorted-ID construction,
+   complete ingestion, reopen and first use separately. Include
+   resident rebuilds, dictionary, navigation and redundant data.
+   Evaluate random successful and absent lookups, prefix lengths,
+   scan rates, stop after one, seek, forward and reverse throughput
+   by degree, wildcard predicates, both output modes for intersections
+   and multiway joins. Report read amplification alongside page
+   residency, I/O and CPU. Repeat each access mix after eviction and
+   on warm pages. Use equal cache allowances, label mixed starts and
+   rotate order. Check the [accounting contract](architecture.md).
+4. **Plan interactions.** For each working adapter, cross decoded
+   versus direct kernels, materialized versus weighted producers and
+   ordinary paths versus retained and bounded CRJ. Replay identical
+   demands and traversal order where possible. Report event purchases,
+   deliveries, decoded bytes, peak state and all output work. Separate
+   static and dynamic oracles and reprice changed orders. Estimate an
+   interaction on shared verified queries via the ratio of the direct
+   kernel speedup on a candidate to the same speedup on B. A ratio
+   below one means weaker relative benefit there. Apply the same
+   paired comparison to factors and path execution. Show absolute
+   latencies and lost coverage beside these ratios.
+5. **System evaluation.** A mature reader needs the complete 2,658-ID
+   WDBench sweep at the same resource limits and separate embedded
+   Rust and HTTP timings. Apply the execution contract above. Check
+   RDF terms, distinctness, bag multiplicity, optional misses, cycles
+   and aggregate behavior wherever supported. A typed evaluator and
+   the ID-only prototype have different correctness domains.
+6. **Review and iteration.** Preserve the first failing input,
+   negative comparisons, failed builds, rejected layouts and any
+   regression after a change. Before revising a design identify its
+   largest charge and an expected falsifiable effect. Review omitted
+   fees, overfitting, cache state and differences in work. Compare all
+   complete variants on total and index-only bytes, construction time,
+   peak memory, temporary disk, throughput, successful p50/p95/p99,
+   completion and answer equivalence. Publish the multidimensional
+   Pareto frontier and uncertainty per dataset, with incomplete arms
+   in a separate table. Use held-out seeds or graphs for redesigns.
+
+### Targets and rejection evidence
+
+For suitable billion-triple inputs also explore 8–12 total B/triple,
+40–60% smaller total stores, at least twice the ingestion rate with
+matched inputs, fewer external sorts, lower peak construction memory
+and temporary disk, near-native forward and reverse access, and
+faster compressed joins. Report both directions as ratios to the
+matched independent orders, with no invented cutoff for near-native.
+No correctness regression is acceptable. The [historical budgets](experiments.md)
+are conditional arithmetic. A fresh comparison needs a measured
+current control. The [directory bounds](navigation.md) give cases
+where vanishing metadata cannot coexist with a given access guarantee.
+They allow a negative result without mistaking an implementation
+bottleneck for a universal storage limit.
