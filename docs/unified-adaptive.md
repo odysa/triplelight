@@ -2239,3 +2239,171 @@ nice -n 15 python3 -B "$d/panel.py" "$new_endpoint" --binary /tmp/tl-panel \
   --cases ontology citations random repeated hubs dense \
   --arms weight_six weight_dual weight_reverse weight_delay weight_cross weight_lazy
 ```
+
+## Revision 15. All six orders from the append-only tree
+
+The [disk merge](../bench/vldb/unified/adaptive/paged/read/merge.rs)
+uses the unchanged `TLPAGE01` file. The ordered suffixes supported
+in revision 10 continue to concatenate windows directly. Other
+orders now have an exact external traversal. Each call specifies
+a positive suspension budget B in triples per leaf. The default B
+is 64. Windows contain at most W input triples. Only the current
+window is decoded into its local bidirectional index.
+
+```mermaid
+flowchart LR
+  A[Before, ordered suffix] --> B[Direct tree walk]
+  C[Before, globally interleaved suffix] --> D[Unsupported]
+  E[After, ordered suffix] --> B
+  F[After, interleaved suffix] --> G[Heap of subtree lower bounds and actual heads]
+  G --> H[Open least subtree or resume its leaf]
+  H --> I{Key no larger than next bound}
+  I -->|Yes| J[Emit directly]
+  I -->|No| K[Stage up to B rows]
+  K --> G
+```
+
+Best-first traversal of a spatial directory is established by
+[Hjaltason and Samet](https://www.cs.umd.edu/users/hjs/pubs/incnear2.pdf#page=11).
+[Graefe](https://courses.cs.duke.edu/fall19/compsci516/Papers/graefe.pdf#page=14)
+discusses merge fan-in and input buffering. The experiment concerns
+how those methods interact with a *restartable compressed relation*
+whose on-disk order stays fixed. Opening a leaf restores both local
+directions. A bookmark consists of an order key rather than a second
+physical traversal structure.
+
+### Order, resumption and stopping
+
+Every unopened subtree has a lexicographic lower bound from its
+coordinate minima, tightened by the caller's fixed coordinates and
+range. Independently taking minima can yield a tuple absent from the
+graph. This remains a valid lower bound. A suspended leaf has an
+exact next key from its pending rows. Pop the least bound and use the
+least remaining bound as a threshold. An internal node expands into
+its matching children. A leaf emits its pending rows up to the
+threshold, then continues reading if they were exhausted. Newly
+decoded keys no larger than the threshold go directly to the sink.
+Stage up to B later keys, release the local index and reinsert the
+leaf with its first staged key.
+
+With the heap item removed, every other remaining row is at least
+the threshold. The current row is first in its own stream. It is
+therefore safe to emit when no larger than the threshold. The source
+set contains no duplicate triple. If a lower bound equals the current
+row, no actual row elsewhere can equal it. Each emitted row retires
+one position and each internal expansion retires one tree node.
+An underestimated bound can cause an early open and buffering. It
+cannot change the output order. A false sink return ends the scan.
+
+When the last visited key is K and d coordinates were fixed, visit
+the disjoint suffix pieces for i = 2, 1, …, d. Piece i fixes
+K[0..i], then requires coordinate i to exceed K[i]. For i = d it
+retains the original exclusive upper bound. For i > d the old range
+coordinate is fixed to a known legal value. Skip an overflowing
+successor or an empty interval. These pieces partition all later
+keys by their first differing coordinate and appear in increasing
+lexicographic order. The bookmark follows the last staged row.
+Resumption happens only after the pending rows are consumed.
+
+### Bounds and independent metering
+
+Let L leaves have counts nᵢ, serialized lengths cᵢ and D total tree
+bytes including the footer. An unfinished read stages a full B rows.
+When every source position of a leaf has been seen, it needs no
+final empty resume. A complete sorted scan reads an application-level
+byte count V satisfying
+
+```text
+D + Σ cᵢ ≤ V ≤ D + Σ cᵢ ceil(nᵢ / B).
+```
+
+There are at most L live heap heads and Σ min(B,nᵢ) pending triples.
+Including the extra live window, the memory model is O(W + L B).
+This bounds pending positions separately from heap capacity,
+allocator behavior and the in-memory local decoder. The heap work
+is O(H log(L+1)) for H insertions. Each local request can also merge
+the leaf's own predicate streams. Their head insertions, buffers and
+decoded rows are charged separately through the common counters.
+There is no temporary run file.
+
+For an unrestricted full scan, a leaf whose first-coordinate interval
+is disjoint from every other leaf requires only one read. Any other
+subtree whose first-coordinate minimum precedes it must already have
+been expanded. A remaining bound cannot lie in the leaf's interval,
+because the bound's first coordinate is a minimum of some actual
+other leaf. All its rows can be drained. The Python predictor applies
+this stronger bound independently using raw source windows. It also
+sets a single-read bound on the direct SPO walk.
+
+The [measurement wrapper](../bench/vldb/unified/adaptive/diagnostics/scan.rs)
+counts actual file read calls, seek calls and returned bytes. The
+tree separately accumulates descriptor bytes, whole-window bytes,
+reopened bytes and prefix-range visits. The Python driver verifies
+their agreement and checks every scan against both bounds. It records
+the process peak, pending-row peak, queue allocation peak and child
+block I/O. Queue allocation counts the heap's actual capacity and
+the pending deques' capacities. This excludes allocator headers and
+the temporary node being processed. When available, the Linux
+`/proc/self/io` difference records storage read bytes for the
+process. This counter is unavailable for the macOS observations.
+Application reads can be served entirely from the page cache.
+
+### Observations
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/disk-v15.jsonl)
+at `7803ed4202ec90cc7d813dfa4dad4aa1718c7d69` includes three
+builds, three independent raw sorting processes and 108 scan starts.
+All scans checked strict lexicographic order during execution and
+matched the count and ordered digest from the raw sort. Two process
+starts contribute to each median. W = 4,096 throughout.
+
+| Source | Order | B | Actual bytes | Interval upper | File reads | Peak queued rows | RSS MiB | Scan ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | SPO | 256 | 334,964 | 334,964 | 20 | 0 | 2.68 | 39.5 |
+| Ontology | PSO | 256 | 1,068,916 | 5,276,564 | 59 | 4,597 | 2.88 | 35.2 |
+| Ontology | OPS | 256 | 5,276,564 | 5,276,564 | 282 | 4,552 | 3.15 | 38.3 |
+| Citations | SPO | 256 | 1,261,420 | 1,261,420 | 91 | 0 | 2.49 | 62.8 |
+| Citations | OPS | 256 | 20,076,500 | 20,076,500 | 1,383 | 17,041 | 3.23 | 147.8 |
+| Citations | OPS | 1,024 | 5,023,492 | 5,023,492 | 349 | 69,666 | 4.81 | 94.9 |
+| Citations | OPS | 4,096 | 1,261,420 | 1,261,420 | 91 | 293,517 | 10.70 | 80.8 |
+| Wide IDs | SOP | 256 | 11,261,008 | 11,261,008 | 251 | 0 | 2.62 | 163.8 |
+| Wide IDs | OPS | 256 | 179,882,696 | 179,882,696 | 3,913 | 62,232 | 4.18 | 792.7 |
+| Wide IDs | OPS | 1,024 | 44,982,784 | 44,982,784 | 983 | 249,940 | 8.86 | 334.3 |
+| Wide IDs | OPS | 4,096 | 11,261,008 | 11,261,008 | 251 | 998,532 | 25.70 | 236.8 |
+
+Full POS, OSP and OPS attained the upper byte bound on all three
+inputs. The method supports all six orders, yet a small queue can
+multiply traffic almost sixteenfold. The wide-ID SOP windows had
+disjoint subject bounds and needed one read even at B = 256.
+Increasing B to W can retain nearly all decoded triples in the worst
+case. This motivates reducing the size of independently opened
+units within source windows.
+
+### Scale projection and commands
+
+The [driver](../bench/vldb/unified/adaptive/disk_panel.py) computes
+dimensions without constructing a graph. These are projected limits
+for W = 65,536. Pending bytes use 24 bytes per triple and exclude the
+other memory costs described above. All sizes are bytes.
+
+| Rows | B | Windows | Directory | Max pending bytes | Max reads per window |
+|---:|---:|---:|---:|---:|---:|
+| 10,000,000 | 4,096 | 153 | 8,796 | 15,040,512 | 16 |
+| 10,000,000 | 16,384 | 153 | 8,796 | 60,162,048 | 4 |
+| 100,000,000 | 4,096 | 1,526 | 87,028 | 150,011,904 | 16 |
+| 100,000,000 | 16,384 | 1,526 | 87,028 | 600,047,616 | 4 |
+
+For a registered external input use `--cases raw --raw FILE --rows N
+--sha256 HASH`, with a new ledger and a workspace on the desired
+volume. The driver streams the raw-file checksum and independently
+checks the directory against each source window. It runs the
+memory-resident raw sort oracle only up to `--oracle-limit` rows,
+default one million. Above this limit it checks SPO equality,
+ordering, counts and agreement of repeated ordered digests. A skipped
+independent oracle is recorded explicitly. These larger workloads
+have not been measured here.
+
+```sh
+nice -n 15 python3 -B "$d/disk_panel.py" "$new_disk" --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/disk_panel.py" --plan 10000000 100000000 --cap 65536 --batches 4096 16384
+```
