@@ -7,7 +7,7 @@ pub(super) use order::Start;
 
 use crate::bgp::{
     Bgp, Consumer, HashSet, Selection, Slot, Snapshot, TermId, Trace, UNBOUND, UnaryKey,
-    member_key, storage_failure, unary_key,
+    member_key, planned_intersection, storage_failure, unary_key,
 };
 use std::{sync::OnceLock, time::Instant};
 
@@ -65,9 +65,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         };
         let lists = [left, right];
         let access = if !matches!(mode, Mode::Plain)
-            && self
-                .snap
-                .intersect_tails(&lists, &|| self.check(), Some(&mut emit))
+            && planned_intersection(self.snap, &lists, &[], &|| self.check(), Some(&mut emit))
                 .unwrap_or_else(|e| storage_failure(e))
                 .is_some()
         {
