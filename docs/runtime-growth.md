@@ -193,3 +193,6 @@ for name in guarded-before guarded; do
     python3 -B -m bench.vldb.spill.guarded_report --extract "$tmp/$name.log" | cmp - "$root/$name.tsv"
 done
 ```
+
+The next [controlled experiment](runtime-staged.md) isolates sequential
+header moves and a pair of incompatible suffixes at the same growth point.
