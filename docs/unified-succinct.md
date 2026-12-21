@@ -992,3 +992,23 @@ The [A34 process ledger](../bench/vldb/unified/succinct/results/transport-a34.js
 | Byte table + gaps | 203 | 795 | 812 | 1.829 | 87,670,784 |
 
 Independent selects use `TL_SUCCINCT_STEP=seek`. The cursor is the default within opted-in tiles. The owner rows, owner gaps and word pulls use the respective variables above. All tiled arms stream the same number of output triples. On OPS the cursor reduced nominal image reads from 9,761,216,296 to 992,961,312 bytes. Reusable owner gaps cut them to 170,741,432. The table version read 187,439,616 bytes because the high planes are revisited per tile. It took less CPU than the cursor variant and 74% more than global A31, at 54% of its peak RSS. The owner map costs another query-time stable transpose of four million groups. No result establishes that a particular tile size scales to billion-edge scans, nor that the byte table helps on another CPU.
+
+### A35 and A36 domain width and bound-predicate selection
+
+`c1232a6c` switches to u64 transient tags when the combined S and P ordinal widths exceed 32 bits. Admission halves the maximum number of tags. The owner map check also charges the wider planes. The test uses 65,537 distinct S and P labels, S values reaching u64::MAX, and both OPS and OSP under a 2,048-slot cap. No wider durable record appears. Images with over 2³²−1 edges still bypass this experimental scan path. With `TL_SUCCINCT_TILE=auto`, ordinary eligible sweeps run first, then a denied request can use up to 1,048,576 tags. An explicit numeric capacity requests tiles first.
+
+`102fb509` observes that A34 works equally for X if *all* its digits are requested. X uses least-significant digit first, which changes traversal order but leaves exact equality to a P code invariant. For one P use `TL_SUCCINCT_SELECT=walk` to invert increasing PS ranks, or `pull` or `table` to consume membership words without relation-length temporary masks. The `cached` arm retains materialized masks with the same sequential owner cursor. The original mask version still owns the default within this opt-in path. A complete P support remains an identity mapping under every choice.
+
+The [bound-P panel](../bench/vldb/unified/succinct/results/transport-a36.jsonl) reuses the 10M graph and validates six independent ordered digests per arm. Audit with `python3 "$U/transport_panel.py" --study a36`. All optimized arms explicitly use `TL_SUCCINCT_SWEEP=all` for this test, overriding the provisional 32,768-result minimum. Six timed rotations are bracketed by two controls. The 10k column pools the observations from all five 10k prefixes. The 260k column uses one prefix. Both are medians under local contention.
+
+| Subject support | 260k ms | 10k ms | Slot 280 nominal bytes | Slot 280 buffered positions |
+|---|---:|---:|---:|---:|
+| Prior | 1,420 | 66.02 | 35,189,712 | 0 |
+| Materialized mask | 29.99 | 5.92 | 3,536,064 | 9,105,632 |
+| Mask + owner cursor | 30.29 | 6.71 | 3,536,064 | 9,105,633 |
+| Increasing PS ranks | 35.66 | 6.86 | 2,786,704 | 145,626 |
+| Word pull | 37.21 | 8.69 | 3,317,320 | 145,626 |
+| Byte table pull | 31.83 | 8.06 | 3,317,320 | 145,626 |
+| Tiled cursor | 36.49 | 6.16 | 2,788,184 | 145,627 |
+
+Lower temporary traffic did not guarantee lower latency. The materialized mask won this sample and uses roughly `m/4` bytes of scratch before disposal. At one billion SP groups this exceeds the configured memory cap even for a small output. Increasing PS ranks and word pulls remain eligible as a function of the requested rows and fixed cursor state. This is a space argument, not a billion-edge timing result.

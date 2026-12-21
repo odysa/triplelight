@@ -44,10 +44,21 @@ TILES = {
     "pull": ("large", "fan", "pair", "compact", "524288", "pull", "gaps"),
     "table": ("large", "fan", "pair", "compact", "524288", "table", "gaps"),
 }
+PREFIX = {
+    "old": ("off", "off"),
+    **{
+        kind: ("all", "fan", "pair", "compact", "off", "cursor", "off", kind)
+        for kind in ("mask", "cached", "walk", "pull", "table")
+    },
+    "tile": ("all", "fan", "pair", "compact", "524288", "cursor"),
+}
+FIXED = (315, 280, 290, 295, 300, 345)
+FIXED_DIGEST = "e1e3d80704caf30adad2ca74039e6140e1ef221bb54cb7b6089ff681ef27cd36"
 PANELS = {
     "a28": (ARMS, (305, 315, 447, 189)),
     "a31": (FOLLOWUP, (305, 447, 189, 275, 0)),
     "a34": (TILES, (305, 447, 275)),
+    "a36": (PREFIX, FIXED),
 }
 PROOF = (305, 285, 320, 315, 447, 275, 361, 189, 0, 103)
 CHECK = ("rows", "fold", "decoded", "read_bytes", "sorted", "buffered")
@@ -69,7 +80,7 @@ def jobs(panel):
         broad = panel == "a31" or arm in ("carry", "map", "both")
         slots = timed + (361,) if panel == "a34" else (PROOF if broad else timed)
         yield "proof", 0, arm, slots
-    control = {"a28": "old", "a34": "reseek"}.get(panel)
+    control = {"a28": "old", "a34": "reseek", "a36": "old"}.get(panel)
     if control:
         yield "timed", 0, control, timed
     ordered = [a for a in arms if a != control]
@@ -94,7 +105,7 @@ def spec(slot, query):
 
 def execute(binary, image, mode, settings, arguments):
     env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-    for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS", "TILE", "STEP", "OWNERS"), settings):
+    for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS", "TILE", "STEP", "OWNERS", "SELECT"), settings):
         env[f"TL_SUCCINCT_{key}"] = value
     with tempfile.TemporaryFile("w+t") as stdout, tempfile.TemporaryFile("w+t") as stderr:
         start = time.monotonic_ns()
@@ -114,10 +125,11 @@ def execute(binary, image, mode, settings, arguments):
 
 def generate(binary, image, packet, output, panel):
     require(digest(image) == IMAGE, "wrong immutable image")
+    slots, subset = (FIXED, FIXED_DIGEST) if panel == "a36" else (PROOF, CASES)
     if packet is None:
-        with RESULT.open() as source:
+        with RESULT.with_name(f"transport-{panel}.jsonl").open() as source:
             saved = json.loads(source.readline())["cases"]
-        require(sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest() == CASES,
+        require(sha256(json.dumps(saved, sort_keys=True).encode()).hexdigest() == subset,
                 "stored query subset changed")
         queries = {int(i): item[0] for i, item in saved.items()}
         expected = {int(i): item[1] for i, item in saved.items()}
@@ -130,7 +142,7 @@ def generate(binary, image, packet, output, panel):
         "format": f"transport-{panel}", "image": IMAGE, "dump": DUMP, "cache": "uncontrolled",
         "arch": platform.machine(), "system": platform.system(), "sha256": digest(binary),
         "queries": QUERIES, "answers": EXPECTED, "image_bytes": image.stat().st_size,
-        "cases": {i: [queries[i], expected[i]] for i in PROOF},
+        "cases": {i: [queries[i], expected[i]] for i in slots},
     }
     with output.open("x") as stream:
         print(json.dumps(header, sort_keys=True), file=stream, flush=True)
@@ -147,9 +159,11 @@ def audit(path, panel='a28'):
     require(header["format"] == f"transport-{panel}" and header["image_bytes"] == 32695584, header)
     require(header["image"] == IMAGE and header["dump"] == DUMP, "image or dump")
     require(header["queries"] == QUERIES and header["answers"] == EXPECTED, "input hashes")
-    require(sha256(json.dumps(header["cases"], sort_keys=True).encode()).hexdigest() == CASES,
+    subset = FIXED_DIGEST if panel == "a36" else CASES
+    require(sha256(json.dumps(header["cases"], sort_keys=True).encode()).hexdigest() == subset,
             "independent packet subset changed")
-    require(header["cases"]["0"][1]["sha256"] == DUMP, "SPO hash")
+    if panel != "a36":
+        require(header["cases"]["0"][1]["sha256"] == DUMP, "SPO hash")
     arms, timed = PANELS[panel]
     by_arm = {arm: [] for arm in arms}
     controls = {}
