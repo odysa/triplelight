@@ -159,3 +159,102 @@ P=bench/results/optional-compressed
 python3 -B "$B/factor_compressed_scope.py" "$CHECKOUT" bench/results/vldb-wave75 > "$OUT/scope.json"
 cmp "$P/scope.json" "$OUT/scope.json"
 ```
+
+## Synthetic results
+
+The [capture](../../results/optional-compressed/trials.jsonl.gz)
+contains 7,168 exact typed scalars across 3,584 fresh processes.
+The [report](../../results/optional-compressed/report.json)
+replays every attempt. The reducer reconciles the generated
+mapping counts, all OPTIONAL counters after removing mandatory
+work, both point-read identities and all visible projection
+events. Every traced decision agreed across the eight starts.
+
+At each scale, forced packed accepted ten cases, declined two
+before output and left two ineligible. The two short or uneven
+cases both exceed the full reader's 16 to 1 length guard. One
+or both lists also fall below the default 512-row build floor on
+the cases with a 32-row list. Auto chose cursor for both losses
+at 1,024 roots. At 16,384 roots it requested packed and the reader
+declined both. No input required a partial build before refusal.
+Forced cursor preserved the complete scalar probe sequence.
+
+The table sums counts over the twelve eligible cases, including
+both refusals. The probe columns exclude all projection work.
+Here W and A use the scalar source and W' and A' request packed.
+The final columns are whole-query initial index bytes. Each
+source gave the same byte counts for both OPTIONAL schedules.
+
+| Roots | W | W' | A | A' | Scalar bytes | Packed bytes |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 37,944 | 18,574 | 32,353 | 12,983 | 94,964 | 124,660 |
+| 16,384 | 608,184 | 296,974 | 517,633 | 206,423 | 1,119,789 | 1,192,229 |
+
+Initial index bytes increased on every accepted case. The two
+refusals tied the scalar source. The empty intersection doubled
+index bytes at each scale. The larger empty case used 40,994
+against 20,497 bytes. Every repeat read zero new index bytes.
+The OS attributed no disk reads or page-ins during the sampled
+requests. This shared-cache observation cannot price a cold scan.
+
+Each forced packed schedule built 21 postings initially and
+reused 21 on repeat. At 1,024 roots the initial projection
+accounted for 96 frames, 43,632 payload bytes, 16,384 direct-mask
+rows and 8,064 decoded rows. At 16,384 roots it accounted for
+1,296 frames, 395,184 payload bytes, 323,584 direct-mask rows
+and 8,192 decoded rows. Neither graph used donor reads or packed
+lane extraction. The posted byte totals were 6,552 and 47,208.
+
+Each timing entry gives a lower median and maximum paired
+CPU ratio over the twelve eligible cases. Packed uses the
+corresponding scalar source as denominator. Auto uses the
+lower CPU time of forced cursor and forced packed per case.
+Plain workers provide all times.
+
+| Roots | Request | Ordered packed | Point packed | Ordered auto | Point auto |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1,024 | Initial | 0.886 / 1.089 | 0.871 / 1.130 | 1.025 / 1.090 | 0.986 / 1.141 |
+| 1,024 | Repeat | 0.718 / 1.029 | 0.711 / 1.012 | 0.991 / 1.345 | 1.024 / 1.394 |
+| 16,384 | Initial | 0.650 / 1.036 | 0.547 / 1.050 | 1.010 / 1.076 | 0.990 / 1.060 |
+| 16,384 | Repeat | 0.617 / 1.608 | 0.482 / 1.203 | 0.994 / 1.033 | 1.003 / 1.354 |
+
+Every accepted packed case had lower median CPU than its
+scalar counterpart across both schedules and phases. Refusals
+sometimes cost more. On the larger graph the worst repeat
+ratios were 1.608 on the 32-row control for ordered and 1.203
+on the uneven control for point reads. The forced cursor
+control itself reached 1.825 on repeat. Its lower median ratios
+across all cells ranged from 0.993 to 1.042.
+
+For the large graph, initial packed-to-scalar elapsed ratios
+had lower medians of 0.649 and 0.532 for ordered and point
+reads. Repeat values were 0.613 and 0.480. The median transport
+CPU was 6,417 ns and 7,250 ns on the two graphs. Median
+traced-to-plain CPU ratios were 1.961 and 2.326 at the smaller
+size, then 1.140 and 1.124 at the larger size. The highest
+elapsed tracing ratio reached 14.108. Keep these shared-host
+diagnostics separate from throughput and independent workload
+claims.
+
+## Reproduction
+
+Build the probe worker at
+`ea1d7b4c148fb5efa72aaa32727e91e43ee525c2` using the
+[original recipe](factor_race.md). Replay the frozen capture
+from this evidence revision in an empty output directory.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-compressed
+python3 -B "$B/factor_compressed_report.py" "$P/trials.jsonl.gz" "$OUT/report.json"
+cmp "$P/report.json" "$OUT/report.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_compressed.py
+```
+
+For a new diagnostic on Darwin use a separate empty directory.
+
+```sh
+nice -n 10 python3 -B "$B/factor_compressed.py" "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+python3 -B "$B/factor_compressed_report.py" "$NEW/trials.jsonl.gz" "$NEW/report.json"
+```
