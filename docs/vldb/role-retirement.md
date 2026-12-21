@@ -204,7 +204,7 @@ and first-use order stay fixed. The independently reconstructed
 [SPO lists](role_exposure.rs) supply the cursor state. For the
 [one-way computation](role_isolated.py) each root stops at the
 maximum of its direct deadlines. For the [paired computation](role_retirement.py),
-the signed-off [staircases](role-events.md) prescribe each
+the verified [staircases](role-events.md) prescribe each
 interruption. Determine the forward records remaining at a row
 end by inspecting the unexamined suffix for pending owners.
 This uses neither the physical heap nor any observed peak.
@@ -247,6 +247,53 @@ Both must tie Retire. For example, separate-role 10M Marks
 predicts $144{,}405 \to 93{,}800$ with Meeting and
 $566{,}748 \to 471{,}489$ with Paired.
 
+## Physical outcomes
+
+The [GR audit](../../bench/results/role-prefix-panels/retirement.json)
+covers all **1,716** attempts on one binary, SHA-256
+`e247dc5751ceaf10b098019811f0cde995e31e2bb08b8b3a8d442e612542893b`.
+All used positional scans. The one-way, Retire, Defer and Both
+campaigns started respectively at 16:59:40, 17:19:38, 17:23:23
+and 17:26:14 UTC on 21 December 2026. They ended at 17:28:47.
+All 104 panel directories used the same image and demand hashes
+as their G6 controls. The audit checks the mass against a reverse
+BFS registry, the [logical counts](role-refinement.md#physical-cross-check)
+against the independent staircase replay and each record peak
+against the frozen forecasts. Every request completed and all
+three checks agreed. No timing comparison is made.
+
+The 312 one-way peaks include all twelve previously refused
+configurations. All came in below the unchanged 4,194,304
+limit. A single positional run per configuration supplies
+the comparison to G6. Only 300 had measured complete peaks
+there, plus 192 repetitions using seek navigation.
+
+Each paired option covers 468 configurations, crossing thirteen
+packets, two images, three policies and six projections. G6
+originally omitted Early for the eight additional YAGO packets.
+For these 96 configurations the initial GR audit therefore had
+predicted Held peaks only. The
+[additional G6 control](../../bench/results/role-prefix-panels/held-early.json)
+ran after GR and ended at 17:29:48 UTC. All 96 returned their
+expected answer, counters and previously predicted Held peak.
+The [separate verifier](role_hold.py) requires the original G6
+binary, image and demand pins and checks all three corresponding
+GR observations. This completes the 468 distinct matched
+configurations. Including 192 G6 seek repetitions gives 660
+physical Held checks.
+
+| Held control | Configurations | Retire lowers peak | Defer lowers peak | Forward starts saved by Defer | Both improves on Retire |
+|---|---:|---:|---:|---:|---:|
+| Original G6 controls | 372 | 372 | 40 | 252 of 5,952 | 0 |
+| Later G6 Early controls | 96 | 96 | 20 | 112 of 1,536 | 0 |
+
+In the receipt, `campaigns` lists GR peaks in policy order
+Forward and Reverse for one-way and Meeting, Paired and Early
+otherwise. Within each policy the order is Marks, Stream, Cells,
+Coalesced, Group, Raw. Each `controls` entry lists only completed
+peaks in the G6 plan order, omitting its indicated budget slots.
+The aggregates do not contain the original launch files.
+
 ## Replay
 
 Without input graphs, check the sealed forecasts, schedule and
@@ -272,10 +319,14 @@ python3 -B -m docs.vldb.role_retirement "$SOURCE" "$OUT/exposure" | cmp - "$OUT/
 
 The [physical checker](role_retire_native.py) expects the
 original GR launch tree with `one`, `retire`, `defer` and `both`
-and the separate G6 control tree. Only the small synthetic
-checks can run from the GR binary alone.
+and the separate G6 control tree. Set `HOLD` to the later G6
+control directory with sixteen Early panels. Only the small
+synthetic checks can run from the GR binary alone.
 
 ```sh
 python3 -B -m docs.vldb.role_retire_fixture "$GR/launch"
-python3 -B -m docs.vldb.role_retire_native "$GR" "$G6"
+python3 -B -m docs.vldb.role_retire_native "$GR" "$G6" \
+  | cmp - bench/results/role-prefix-panels/retirement.json
+python3 -B -m docs.vldb.role_hold "$HOLD" \
+  | cmp - bench/results/role-prefix-panels/held-early.json
 ```
