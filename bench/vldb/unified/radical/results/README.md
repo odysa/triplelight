@@ -398,3 +398,90 @@ and bytes also depend on interval endpoints and access directories.
 cd bench/vldb/unified/radical
 python3 -B study/bounds.py | cmp - results/rect/partitions.json
 ```
+
+## Two-sided interval images
+
+The [storage records](rect/axis.gz), [storage summary](rect/axis.json),
+[positive path records](rect/paths.gz) and [path summary](rect/paths.json)
+use 346f5de4bd7db7ac41de71080ed42257ef384c24. All 110 storage processes
+passed the complete six-order checks and cross-layout answer comparisons.
+All 560 method observations from 90 positive-path processes agreed with
+independent traversal. Every direct traversal reconstructed zero triples.
+The maximum measured synthetic process RSS across the storage study was
+414.8 MiB. Timings use two starts per synthetic cell on a shared host.
+Similar inputs and even identical serialized layouts can show substantial
+timing variation. No policy was selected using these measurements.
+
+**Reverse slot map, one million triples.** The first number in each
+cell uses vertical runs and singleton label spans. The second pays to
+construct both rectangle orientations and selects the smaller incidence
+count. Durations are medians in milliseconds. The validation timer is
+inside open, beginning after reading columns and checking permutation
+shortcuts.
+
+| Graph | Incidences | Bytes | Build | Open | Relation validation |
+|---|---:|---:|---:|---:|---:|
+| flip | 1,000,000 / 2,498 | 2,823,045 / 12,208 | 137.55 / 260.31 | 720.82 / 1.75 | 680.08 / 1.70 |
+| comb | 400,006 / 400,006 | 3,346,581 / 3,346,581 | 75.20 / 246.01 | 219.17 / 259.86 | 209.24 / 249.17 |
+| singleton | 1,000,000 / 1,000,000 | 7,500,237 / 7,500,237 | 122.56 / 445.96 | 92.98 / 89.41 | 84.06 / 80.66 |
+| skew | 1,000,000 / 500,001 | 8,687,749 / 8,625,304 | 105.34 / 361.56 | 274.03 / 95.17 | 259.38 / 86.06 |
+| identical | 16 / 1 | 277 / 312 | 21.09 / 21.00 | 0.40 / 0.39 | 0.39 / 0.39 |
+| cluster | 128,500 / 63,500 | 1,336,501 / 1,267,432 | 49.95 / 74.39 | 72.70 / 32.79 | 66.26 / 31.34 |
+| shift | 58,838 / 58,838 | 648,885 / 648,885 | 40.36 / 62.57 | 17.70 / 16.92 | 16.46 / 15.80 |
+| hub | 875,002 / 812,501 | 8,619,437 / 10,318,760 | 232.72 / 717.09 | 1,421.43 / 1,072.70 | 1,374.64 / 1,032.26 |
+| random | 1,000,000 / 1,000,000 | 8,219,021 / 8,219,021 | 266.17 / 999.49 | 1,430.45 / 1,494.94 | 1,342.35 / 1,454.63 |
+| wide | 1,000,000 / 1,000,000 | 13,719,005 / 13,719,005 | 318.71 / 945.87 | 1,331.11 / 1,005.32 | 1,264.81 / 952.18 |
+
+The flipping owner breaks complete-signature grouping on every column.
+That layout retained 1,000,000 slots while either independent orientation
+used 2,498. In the skew control the slot count almost halved but the
+image saved less than one percent. On hub the explicit receiver directory
+outweighed a reduction of 62,501 slots. On shift horizontal merging
+alone yielded 102,943 slots and 1,297,968 bytes, almost twice the image
+of the other direction. On random the extra construction produced
+no sharing. Open can cost more than construction and the validation
+loop accounts for most of the time on these inputs.
+
+**Structural training sets.** With the same external dictionary, GO-basic
+grew from 10.76760 to 12.08072 B/t and citations from 4.06620 to 4.31199.
+On citations, three star counts inspected 45,307,776 logical index bytes
+before and 3,160,599,648 after adding explicit receiver spans. With unit
+spans a whole predicate can use the number of matching slots. Variable
+widths require every covered slot to be recovered through the inverse
+permutation and its width read, even when most slots have width one.
+This is a serious reversal for an aggregate which returns one number.
+
+### Positive-path projection
+
+Both columns in each pair use the direct solver with both endpoint
+lists sampled. They use the same layouts as above. The smaller skew
+and flip cases have 65,536 and 262,144 triples respectively. The bound
+is the conservative query-local scratch admission in bytes.
+
+| Graph | Incidences | Graph arcs | Scratch bound | Logical index bytes |
+|---|---:|---:|---:|---:|
+| square | 1,000 / 1 | 3 / 4 | 113,640 / 1,776 | 141,200 / 12,632 |
+| layers | 8,192 / 128 | 637 / 1,019 | 999,384 / 141,960 | 2,317,328 / 40,224 |
+| shift | 4,159 / 4,159 | 41,085 / 41,085 | 3,554,088 / 3,554,088 | 847,040 / 847,040 |
+| islands | 4,096 / 64 | 318 / 508 | 500,208 / 71,328 | 1,042,016 / 26,280 |
+| chain | 65,536 / 65,536 | 327,677 / 327,677 | 48,759,768 / 48,759,768 | 12,063,984 / 12,063,984 |
+| sparse | 65,524 / 65,524 | 131,070 / 131,070 | 15,730,096 / 15,730,096 | 19,057,776 / 19,057,776 |
+| flip | 261,377 / 767 | 264,446 / 5,123 | 19,319,648 / 725,816 | 49,208,984 / 212,064 |
+| skew | 65,536 / 32,769 | 229,377 / 393,216 | 38,012,216 / 56,099,984 | 27,784,216 / 6,164,296 |
+| GO-basic | 48,312 / 48,157 | 231,823 / 278,161 | 31,976,008 / 41,033,960 | 19,313,496 / 18,565,560 |
+| citations | 346,597 / 342,535 | 460,531 / 546,489 | 43,967,064 / 85,723,976 | 108,158,448 / 104,540,688 |
+
+On flip the direct method went from 28.225 to 0.280 ms, including
+building the query graph every time. Indexed BFS took 9.637 and 1.306
+ms respectively. On skew the new graph took 18.435 ms against the
+corresponding BFS at 17.750 ms, and one direct edge cost 20.577 ms
+against 0.009 ms. The second segment tree can double memory on sparse
+receiver groups. Citation scratch almost doubled for a 3.3% decrease
+in logical reads. Work on temporary graph arrays is excluded from index
+reads. No speed conclusion about the real graphs follows.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/ledger.py results/rect/axis.gz | cmp - results/rect/axis.json
+python3 -B study/paths.py results/rect/paths.gz | cmp - results/rect/paths.json
+```
