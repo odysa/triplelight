@@ -7,6 +7,7 @@ mod columns;
 mod image;
 mod reverse;
 mod scan;
+mod terminals;
 #[cfg(test)]
 mod tests;
 
@@ -15,6 +16,7 @@ use alphabet::Alphabet;
 use bits::{Bits, Matrix};
 use scan::Tail;
 use std::io;
+use terminals::Terminals;
 
 pub struct Relation {
     domain: [Alphabet; 3],
@@ -22,24 +24,26 @@ pub struct Relation {
     predicates: Matrix,
     edges: Bits,
     objects: Matrix,
+    terminals: Option<Terminals>,
 }
 
-fn distinct(input: &[Triple]) -> impl Iterator<Item = Triple> + '_ {
-    input
-        .iter()
-        .enumerate()
-        .filter_map(|(i, &row)| (i == 0 || row != input[i - 1]).then_some(row))
+fn distinct<'a>(input: &'a [Triple], removed: &'a [u64]) -> impl Iterator<Item = Triple> + 'a {
+    input.iter().enumerate().filter_map(move |(i, &row)| {
+        let retained = removed.is_empty() || removed[i / 64] >> (i % 64) & 1 == 0;
+        (retained && (i == 0 || row != input[i - 1])).then_some(row)
+    })
 }
 
 impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
-    fn construct(input: &[Triple]) -> Self {
+    fn construct(input: &[Triple], budget: usize) -> Self {
+        let (terminals, removed) = Terminals::factor(input, budget);
         let mut subjects = Vec::new();
         let mut starts = Vec::new();
         let mut labels = Vec::new();
         let mut objects = Vec::new();
-        for [s, p, o] in distinct(input) {
+        for [s, p, o] in distinct(input, &removed) {
             if subjects.last() != Some(&s) {
                 subjects.push(s);
                 starts.push(labels.len());
@@ -58,7 +62,7 @@ impl Relation {
         let subjects = Bits::starts(m, starts.into_iter());
         let by_id = |col: usize, id: u64| domain[col].lower(id, &mut Work::default());
         let mut freq = vec![0; domain[1].len()];
-        for [_, p, _] in distinct(input) {
+        for [_, p, _] in distinct(input, &removed) {
             freq[by_id(1, p)] += 1usize;
         }
         let mut offset = 0;
@@ -75,7 +79,7 @@ impl Relation {
         let mut positions = Vec::with_capacity(m);
         let mut stream = vec![0; n];
         let mut previous = None;
-        for [s, p, o] in distinct(input) {
+        for [s, p, o] in distinct(input, &removed) {
             let cursor = &mut freq[by_id(1, p)];
             if previous != Some((s, p)) {
                 positions.push(*cursor);
@@ -92,6 +96,7 @@ impl Relation {
             predicates,
             edges,
             objects,
+            terminals,
         }
     }
 
@@ -177,7 +182,11 @@ impl Index for Relation {
     const METERED: bool = true;
 
     fn build(sorted: &[Triple]) -> Self {
-        Self::construct(sorted)
+        let budget = std::env::var("TL_SUCCINCT_LEAVES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        Self::construct(sorted, budget)
     }
 
     fn size(&self) -> Size {
@@ -201,35 +210,26 @@ impl Index for Relation {
         work: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) {
-        if prefix.is_empty() && lo == 0 && hi.is_none() && self.use_columns() {
-            self.columns(order, work, emit);
+        if let Some(leaves) = &self.terminals {
+            leaves.visit(self, order, prefix, (lo, hi), work, emit);
         } else {
-            self.scalar(order, prefix, lo, hi, work, emit);
+            self.base_visit(order, prefix, lo, hi, work, emit);
         }
     }
 
-    fn seek(&self, order: Order, prefix: &[u64], lo: u64, work: &mut Work) -> Option<Triple> {
-        let mut first = None;
-        self.scalar(order, prefix, lo, None, work, &mut |row| {
-            first = Some(row);
-            false
-        });
-        first
+    fn seek(&self, order: Order, prefix: &[u64], lo: u64, w: &mut Work) -> Option<Triple> {
+        if let Some(leaves) = &self.terminals {
+            return leaves.seek(self, order, prefix, lo, w);
+        }
+        self.base_seek(order, prefix, lo, w)
     }
 
     fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
-        let Some(row) = self.fixed(order, prefix, w) else {
-            return 0;
-        };
-        match prefix.len() {
-            0 => self.edges.len() as u64,
-            1 => self.degree(order[0], row[order[0]], w) as u64,
-            2 => self
-                .tail(order[2], row, w)
-                .map_or(0, |q| self.cardinality(q, w) as u64),
-            3 => self.contains(row, w) as u64,
-            _ => unreachable!(),
-        }
+        self.base_count(order, prefix, w)
+            + self
+                .terminals
+                .as_ref()
+                .map_or(0, |t| t.count(order, prefix, w))
     }
 
     fn intersect(
@@ -239,7 +239,11 @@ impl Index for Relation {
         w: &mut Work,
         emit: &mut dyn FnMut(u64) -> bool,
     ) {
-        self.meet(left, right, w, Some(emit));
+        if let Some(leaves) = &self.terminals {
+            leaves.meet(self, left, right, w, Some(emit));
+        } else {
+            self.meet(left, right, w, Some(emit));
+        }
     }
 
     fn intersect_count(
@@ -248,6 +252,9 @@ impl Index for Relation {
         right: (Order, [u64; 2]),
         w: &mut Work,
     ) -> u64 {
+        if let Some(leaves) = &self.terminals {
+            return leaves.meet(self, left, right, w, None);
+        }
         self.meet(left, right, w, None)
     }
 }
@@ -305,6 +312,48 @@ impl Relation {
                     });
                 }
             }
+            _ => unreachable!(),
+        }
+    }
+}
+
+impl Relation {
+    fn base_visit(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        lo: u64,
+        hi: Option<u64>,
+        work: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) {
+        if prefix.is_empty() && lo == 0 && hi.is_none() && self.use_columns() {
+            self.columns(order, work, emit);
+        } else {
+            self.scalar(order, prefix, lo, hi, work, emit);
+        }
+    }
+
+    fn base_seek(&self, order: Order, prefix: &[u64], lo: u64, work: &mut Work) -> Option<Triple> {
+        let mut first = None;
+        self.scalar(order, prefix, lo, None, work, &mut |row| {
+            first = Some(row);
+            false
+        });
+        first
+    }
+
+    fn base_count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
+        let Some(row) = self.fixed(order, prefix, w) else {
+            return 0;
+        };
+        match prefix.len() {
+            0 => self.edges.len() as u64,
+            1 => self.degree(order[0], row[order[0]], w) as u64,
+            2 => self
+                .tail(order[2], row, w)
+                .map_or(0, |q| self.cardinality(q, w) as u64),
+            3 => self.contains(row, w) as u64,
             _ => unreachable!(),
         }
     }

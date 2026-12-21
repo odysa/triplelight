@@ -2,10 +2,11 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bits::{Bits, Matrix};
-use super::Relation;
+use super::{Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const LEAVES: &[u8; 8] = b"TLSUCC04";
 const MAGIC: &[u8; 8] = b"TLSUCC03";
 const SEED: u64 = 0xfead_beef_2734_1001;
 
@@ -96,7 +97,11 @@ impl Relation {
             size: Size::default(),
         };
         writer.header(&[
-            u64::from_le_bytes(*MAGIC),
+            u64::from_le_bytes(if self.terminals.is_some() {
+                *LEAVES
+            } else {
+                *MAGIC
+            }),
             self.edges.len() as u64,
             self.subjects.len() as u64,
         ])?;
@@ -107,6 +112,9 @@ impl Relation {
         self.predicates.encode(&mut writer)?;
         self.edges.encode(&mut writer)?;
         self.objects.encode(&mut writer)?;
+        if let Some(leaf) = &self.terminals {
+            leaf.encode(&mut writer)?;
+        }
         writer.header(&[writer.check])?;
         Ok(writer.size)
     }
@@ -125,7 +133,8 @@ impl Relation {
             return Err(malformed());
         }
         let mut reader = Decoder(payload);
-        if reader.word()? != u64::from_le_bytes(*MAGIC) {
+        let magic = reader.word()?.to_le_bytes();
+        if magic != *MAGIC && magic != *LEAVES {
             return Err(malformed());
         }
         let n = reader.number()?;
@@ -142,6 +151,14 @@ impl Relation {
         let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
         let edges = Bits::decode(&mut reader, n)?;
         let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
+        let terminals = if magic == *LEAVES {
+            Some(Terminals::decode(
+                &mut reader,
+                bytes.len().saturating_mul(8),
+            )?)
+        } else {
+            None
+        };
         if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
         {
             return Err(malformed());
@@ -152,6 +169,7 @@ impl Relation {
             predicates,
             edges,
             objects,
+            terminals,
         })
     }
 }

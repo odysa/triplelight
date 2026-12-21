@@ -41,7 +41,7 @@ pub(super) struct Bits {
 }
 
 impl Bits {
-    fn from_words(n: usize, words: Vec<u64>) -> Self {
+    pub(super) fn from_words(n: usize, words: Vec<u64>) -> Self {
         let mut ones = 0;
         let samples = words
             .chunks(WORDS)
@@ -81,6 +81,38 @@ impl Bits {
 
     pub fn len(&self) -> usize {
         self.n
+    }
+
+    pub(super) fn test(&self, i: usize, w: &mut Work) -> bool {
+        inspect(&self.words, i / 64, w) >> (i % 64) & 1 != 0
+    }
+
+    pub(super) fn next_one(&self, i: usize, w: &mut Work) -> Option<usize> {
+        if i >= self.n {
+            return None;
+        }
+        let mut idx = i / 64;
+        let mut word = inspect(&self.words, idx, w) & (u64::MAX << (i % 64));
+        while word == 0 {
+            idx += 1;
+            if idx >= self.words.len() {
+                return None;
+            }
+            word = inspect(&self.words, idx, w);
+        }
+        Some(idx * 64 + word.trailing_zeros() as usize)
+    }
+
+    pub(super) fn common(&self, other: &Self, w: &mut Work) -> u64 {
+        if std::ptr::eq(self, other) {
+            return self.ones as u64;
+        }
+        w.read_bytes += 16 * self.words.len() as u64;
+        self.words
+            .iter()
+            .zip(&other.words)
+            .map(|(a, b)| (a & b).count_ones() as u64)
+            .sum()
     }
 
     pub(super) fn ones(&self) -> usize {

@@ -500,7 +500,19 @@ fn arbitrary_window_cuts_and_oversized_leading_keys() {
     }
     rows.sort();
     rows.dedup();
-    let index = Relation::open(&image(&rows)).unwrap();
+    // This test calls a matrix-internal operator directly. Exercise
+    // public dispatch with extracted leaves against the same rows too.
+    let full = Relation::open(&image(&rows)).unwrap();
+    for order in ORDERS {
+        let expected = sorted(&rows, order);
+        let mut got = Vec::new();
+        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+            got.push(t);
+            true
+        });
+        assert_eq!(got, expected);
+    }
+    let index = Relation::construct(&rows, 0);
     for order in ORDERS {
         let expected = sorted(&rows, order);
         for cap in [1, 3, 13, 31, 64, 128, 193, 512, 1024] {
@@ -535,7 +547,19 @@ fn wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins() {
         }
     }
     rows.sort();
-    let index = Relation::open(&image(&rows)).unwrap();
+    // This test calls a matrix-internal operator directly. Exercise
+    // public dispatch with extracted leaves against the same rows too.
+    let full = Relation::open(&image(&rows)).unwrap();
+    for order in ORDERS {
+        let expected = sorted(&rows, order);
+        let mut got = Vec::new();
+        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+            got.push(t);
+            true
+        });
+        assert_eq!(got, expected);
+    }
+    let index = Relation::construct(&rows, 0);
     let mut w = Work::default();
     for i in 0..211 {
         let a = (i % 7, i % 41);
@@ -552,4 +576,116 @@ fn wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins() {
     }
     assert!(w.buffered > 0 && w.read_bytes > 0);
     assert_eq!((w.decoded, w.sorted), (0, 0));
+}
+
+#[test]
+fn terminal_factorization_removes_every_occurrence_and_merges_all_orders() {
+    let mut rows = Vec::new();
+    for i in 0..159u64 {
+        let s = if i == 158 { u64::MAX } else { i };
+        rows.push([s, 0, 100]);
+        if i % 3 == 0 {
+            rows.push([s, 1, 100]);
+        }
+        rows.push([s, 2, u64::MAX]);
+        rows.push([s, 7, 2 * i + 1]);
+        if i % 7 == 1 {
+            rows.push([s, 1, 0]);
+        }
+        if i % 13 == 2 {
+            rows.push([s, 7, 2 * i + 1]);
+        }
+    }
+    rows.sort();
+    let queries = [
+        [0, 0, 100],
+        [0, 1, 100],
+        [0, 2, u64::MAX],
+        [17, 7, 35],
+        [u64::MAX, 2, u64::MAX],
+        [3, 7, 99],
+        [1, 1, 0],
+    ];
+    for budget in [1, 2, 4, 64] {
+        let index = Relation::construct(&rows, budget);
+        assert_eq!(index.terminals.is_some(), budget >= 2);
+        if budget >= 2 {
+            assert!(index.domain[2].lookup(100, &mut Work::default()).is_none());
+            assert!(index.domain[2].lookup(35, &mut Work::default()).is_some());
+        }
+        let mut bytes = Vec::new();
+        index.write(&mut bytes).unwrap();
+        let size = index.size();
+        assert_eq!(
+            size.payload + size.navigation + size.framing,
+            bytes.len() as u64
+        );
+        assert_eq!(size.replicas, 0);
+        let restored = Relation::open(&bytes).unwrap();
+        let mut copy = Vec::new();
+        restored.write(&mut copy).unwrap();
+        assert_eq!(bytes, copy);
+        let mut bindings = BTreeSet::new();
+        for order in ORDERS {
+            let oracle = sorted(&rows, order);
+            for q in queries {
+                check_lookups(&restored, &oracle, order, q);
+                bindings.insert((order, [q[order[0]], q[order[1]]]));
+            }
+            let mut seen = Vec::new();
+            restored.visit(order, &[], 0, None, &mut Work::default(), &mut |row| {
+                seen.push(row);
+                seen.len() < 67
+            });
+            assert_eq!(seen, oracle[..67]);
+        }
+        let lists: Vec<_> = bindings
+            .into_iter()
+            .map(|(order, prefix)| {
+                let values = rows
+                    .iter()
+                    .filter_map(|&t| key(order, t).starts_with(&prefix).then_some(t[order[2]]))
+                    .collect::<BTreeSet<_>>();
+                ((order, prefix), values)
+            })
+            .collect();
+        for &(a, ref left) in &lists {
+            for &(b, ref right) in &lists {
+                let want: Vec<_> = left.intersection(right).copied().collect();
+                let mut w = Work::default();
+                assert_eq!(restored.intersect_count(a, b, &mut w), want.len() as u64);
+                if a.0[2] == b.0[2] && a.0[2] != 1 {
+                    assert_eq!((w.sorted, w.buffered, w.decoded), (0, 0, 0));
+                }
+                for limit in [1, usize::MAX] {
+                    let mut got = Vec::new();
+                    restored.intersect(a, b, &mut w, &mut |x| {
+                        got.push(x);
+                        got.len() < limit
+                    });
+                    assert_eq!(got, want[..want.len().min(limit)]);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn promoted_alphabet_can_leave_an_empty_matrix() {
+    let rows: Vec<_> = (0..257)
+        .flat_map(|i| [[i, u64::MAX, 0], [i, u64::MAX, 0]])
+        .collect();
+    let index = Relation::construct(&rows, 1);
+    assert!(index.terminals.is_some());
+    assert_eq!(index.edges.len(), 0);
+    let mut bytes = Vec::new();
+    index.write(&mut bytes).unwrap();
+    let restored = Relation::open(&bytes).unwrap();
+    for order in ORDERS {
+        let oracle = sorted(&rows, order);
+        check_lookups(&restored, &oracle, order, [255, u64::MAX, 0]);
+    }
+    for i in 0..bytes.len() {
+        assert!(Relation::open(&bytes[..i]).is_err());
+    }
 }
