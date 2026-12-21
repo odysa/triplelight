@@ -110,7 +110,7 @@ impl Tail {
 
 #[derive(PartialEq, Eq)]
 enum Reservation {
-    Posting,
+    Posting(usize),
     Coverage,
     Scratch,
 }
@@ -118,6 +118,16 @@ enum Reservation {
 struct Charge {
     available: Arc<AtomicUsize>,
     bytes: usize,
+}
+
+impl Charge {
+    /// Once the reader and builders have returned, only the posting's
+    /// retained payload remains. Earlier exits drop the whole charge.
+    fn keep(&mut self, retained: usize) {
+        let transient = self.bytes - retained;
+        self.bytes = retained;
+        self.available.fetch_add(transient, Ordering::Relaxed);
+    }
 }
 
 impl Drop for Charge {
@@ -301,9 +311,19 @@ impl Pool {
         if purpose != Reservation::Scratch && bytes > self.limit / 2 {
             return Ok(None);
         }
+        let bytes = if let Reservation::Posting(scratch) = purpose {
+            // Admit both parts under one lock. The peer limit applies to
+            // the retained part. Never evict for an impossible request.
+            if scratch > self.limit - bytes {
+                return Ok(None);
+            }
+            bytes + scratch
+        } else {
+            bytes
+        };
         let mut entries = self.resident()?;
         while self.available.load(Ordering::Relaxed) < bytes {
-            if purpose != Reservation::Posting || !entries.evict() {
+            if !matches!(purpose, Reservation::Posting(_)) || !entries.evict() {
                 return Ok(None);
             }
         }
@@ -383,7 +403,17 @@ impl DiskIndex<3> {
         let Some(pool) = &self.packed else {
             return Ok(None);
         };
-        let Some((charge, generation)) = pool.reserve(cost, Reservation::Posting)? else {
+        let (range, scratch) = self.posting_span(range, pool.limit)?;
+        let admission = pool.reserve(cost, Reservation::Posting(scratch))?;
+        if tracing() {
+            let state = if admission.is_some() {
+                "admitted"
+            } else {
+                "declined"
+            };
+            eprintln!("packed_workspace state={state} retained={cost} scratch={scratch}");
+        }
+        let Some((mut charge, generation)) = admission else {
             return Ok(None);
         };
         let mut frames = 0;
@@ -404,6 +434,7 @@ impl DiskIndex<3> {
                 .map(Tail::Sparse),
         };
         let Some(tail) = built else { return Ok(None) };
+        charge.keep(cost);
         trace("build", &tail, cost, frames);
         let posting = Arc::new(Posting {
             prefix: key,

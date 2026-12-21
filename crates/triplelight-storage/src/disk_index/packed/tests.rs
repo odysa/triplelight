@@ -791,6 +791,8 @@ fn shared_pos_handles_mixed_and_constant_two_source_frames() {
         transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
         let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
+        let (_, scratch) = idx.posting_span(3 * 256..5 * 256, 1 << 20).unwrap();
+        assert_eq!(scratch, (34 << 10) + 2 * shared::REFERENCE);
         let mut ids = [TermId(0); 256];
         let project = |block: usize, ids: &mut [TermId; 256]| {
             let mut raw = [0; shared::REFERENCE];
@@ -1271,8 +1273,11 @@ fn one_idle_peer_charge_is_exclusive_and_returns_to_its_owner() {
     let borrower = peers[2].as_ref().unwrap();
     let a = borrower.packed.as_ref().unwrap();
     let b = peers[1].as_ref().unwrap().packed.as_ref().unwrap();
-    let _held = a.reserve(1 << 20, Reservation::Posting).unwrap().unwrap();
-    let _more = a.reserve(1, Reservation::Posting).unwrap().unwrap();
+    let _held = a
+        .reserve(1 << 20, Reservation::Posting(0))
+        .unwrap()
+        .unwrap();
+    let _more = a.reserve(1, Reservation::Posting(0)).unwrap().unwrap();
     let pair = [1, 2].map(|i| (borrower, key(i)));
     let triple = [1, 2, 3].map(|i| (borrower, key(i)));
     let check = || {};
@@ -1539,5 +1544,110 @@ fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
         assert!(pool.lookup(key(2)).unwrap().is_none());
         pool.clear().unwrap();
         assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    }
+}
+
+#[test]
+fn posting_workspace_and_payload_are_one_atomic_reservation() {
+    let data: Vec<_> = rows(1, 1..=1024).chain(rows(2, 1..=1024)).collect();
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 18);
+        idx.packed.as_mut().unwrap().shape = shape;
+        let Some(Plan::Scan { cost, range, .. }) = idx.plan(key(1), &|| {}).unwrap() else {
+            panic!()
+        };
+        let (span, scratch) = idx.posting_span(range, 1 << 18).unwrap();
+        let crate::disk_index::reader::TailRange::All(_, cap) = span else {
+            panic!()
+        };
+        let payload = idx.blocks[..4]
+            .iter()
+            .map(|b| b.length as usize)
+            .sum::<usize>();
+        assert_eq!(cap, payload);
+        assert_eq!(scratch, payload + (12 << 10));
+        for available in [scratch + cost - 1, scratch + cost, scratch + 2 * cost] {
+            idx.packed = Some(Box::new(Pool::new(Mode::Full, shape, available)));
+            let pool = idx.packed.as_ref().unwrap();
+            let build = || idx.plan(key(1), &|| {}).unwrap().unwrap();
+            let charge = || pool.limit - pool.available.load(Ordering::Relaxed);
+            if available < scratch + cost {
+                assert!(idx.project(build(), &|| panic!()).unwrap().is_none());
+                assert_eq!(charge(), 0);
+                continue;
+            }
+            let cancelled = catch_unwind(AssertUnwindSafe(|| {
+                let _ = idx.project(build(), &|| {
+                    assert_eq!(charge(), scratch + cost);
+                    panic!("cancelled before first frame")
+                });
+            }));
+            assert!(cancelled.is_err());
+            assert_eq!(charge(), 0);
+            assert!(pool.lookup(key(1)).unwrap().is_none());
+            let held = idx
+                .project(build(), &|| {
+                    assert_eq!(charge(), scratch + cost);
+                    assert!(
+                        pool.reserve(cost, Reservation::Posting(scratch))
+                            .unwrap()
+                            .is_none()
+                    );
+                })
+                .unwrap()
+                .unwrap();
+            assert_eq!(charge(), cost);
+            let mut output = Vec::new();
+            let result =
+                intersect_postings(pair(&idx), &|| {}, Some(&mut |x| output.push(x.0))).unwrap();
+            if available == scratch + cost {
+                assert!(result.is_none());
+                assert!(output.is_empty());
+            } else {
+                assert_eq!(result, Some(1024));
+                assert!(output.into_iter().eq(1..=1024));
+            }
+            idx.clear_cache().unwrap();
+            assert_eq!(charge(), cost);
+            drop(held);
+            assert_eq!(charge(), 0);
+        }
+    }
+}
+
+#[test]
+fn posting_read_window_changes_io_grouping_only() {
+    use crate::disk_index::reader::TailRange;
+    let data: Vec<_> = rows(1, 1..=256 * 67).collect();
+    for format in [
+        None,
+        Some(V5),
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+    ] {
+        let (idx, _) = index(&data, format, Mode::Stream, 1 << 20);
+        let all = 0..data.len() as u64;
+        for (limit, cap) in [(32 << 10, 6171), (256 << 10, 32768), (4 << 20, 256 << 10)] {
+            let (span, scratch) = idx.posting_span(all.clone(), limit).unwrap();
+            assert!(matches!(&span, TailRange::All(_, actual) if *actual == cap));
+            assert_eq!(scratch, cap + (12 << 10));
+            let mut next = 1;
+            idx.fold_tail(key(1), span, true, &|| {}, |frame| {
+                frame.words(|word, mut bits| {
+                    while bits != 0 {
+                        assert_eq!(word * 64 + u64::from(bits.trailing_zeros()), next);
+                        next += 1;
+                        bits &= bits - 1;
+                    }
+                    Ok(())
+                })
+            })
+            .unwrap();
+            assert_eq!(next, 1 + data.len() as u64);
+        }
+        let too_small = TailRange::All(all, idx.blocks[0].length as usize - 1);
+        let err = idx
+            .fold_tail(key(1), too_small, true, &|| {}, |_| panic!())
+            .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidData);
     }
 }

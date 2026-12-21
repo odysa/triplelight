@@ -319,7 +319,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_access ", "packed_unary ", "packed_gap_mask ",
+                        checks[name] = events(("packed_workspace ", "packed_access ", "packed_unary ", "packed_gap_mask ",
                                                "packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_progressive ", "packed_directory ", "packed_fetch "))
                         save()
 
