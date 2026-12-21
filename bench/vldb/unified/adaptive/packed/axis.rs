@@ -80,7 +80,52 @@ pub(super) struct Occurrences {
     gaps: Packed,
 }
 
+pub(super) struct Slot {
+    pub(super) index: usize,
+    pub(super) value: u64,
+    pub(super) owner: usize,
+    pub(super) fresh: bool,
+    pub(super) end: bool,
+}
+
 impl Occurrences {
+    pub(super) fn minimum(&self) -> u64 {
+        self.first
+    }
+
+    /// The direct count and ordered-reader operators share one
+    /// validation pass. Any constructed cursor remains private
+    /// until every value and every boundary has passed.
+    pub(super) fn validated(
+        &self,
+        ends: impl ExactSizeIterator<Item = bool>,
+        w: &mut Work,
+        mut accept: impl FnMut(Slot) -> io::Result<()>,
+    ) -> io::Result<(u64, usize)> {
+        guard(ends.len() == self.gaps.len)?;
+        let mut owner = 0;
+        let mut first = true;
+        let mut previous = 0;
+        let (mut lo, mut hi) = (u64::MAX, 0);
+        for (index, (value, end)) in self.sweep(w).zip(ends).enumerate() {
+            guard(first || previous < value)?;
+            let fresh = index == 0 || value < previous;
+            accept(Slot {
+                index,
+                value,
+                owner,
+                fresh,
+                end,
+            })?;
+            owner += usize::from(end);
+            first = end;
+            previous = value;
+            lo = lo.min(value);
+            hi = hi.max(value);
+        }
+        guard(first)?;
+        Ok((self.base(lo, hi)?, owner))
+    }
     pub(super) fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
         w.read_bytes += 8;
         self.gaps.sweep(w)
@@ -338,6 +383,9 @@ impl std::ops::Index<usize> for Endpoints {
 pub(in crate::adaptive) type SlotRanks = (usize, Vec<u8>);
 
 impl Endpoints {
+    pub(super) fn ranked(axes: [Axis; 2]) -> Self {
+        Self(axes)
+    }
     pub(in crate::adaptive) fn new(
         labels: &[Vec<u64>; 2],
         carrier: Option<(usize, &[u8])>,

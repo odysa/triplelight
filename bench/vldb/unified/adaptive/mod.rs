@@ -8,10 +8,10 @@ mod matrix;
 mod packed;
 pub(crate) use streamed::Projection;
 mod query;
-pub(crate) use query::{Access, Owners, Registry, Residency, Stored};
+pub(crate) use query::{Access, OrderedRequest, Owners, Registry, Residency, Stored};
 mod routing;
 mod streamed;
-pub(crate) use packed::{Natural, Synthesis};
+pub(crate) use packed::{Natural, Synthesis, Traversal};
 mod tiles;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
