@@ -65,6 +65,9 @@ jobs:
           python3 -B -m unittest bench.vldb.spill.test_repacking
           python3 -B -m bench.vldb.spill.repacking | cmp - bench/results/runtime-accounting/stream/repacking-plan.tsv
           python3 -B -m bench.vldb.spill.repacking_report | cmp - bench/results/runtime-accounting/stream/repacking-summary.json
+          python3 -B -m unittest bench.vldb.spill.test_tentative
+          python3 -B -m bench.vldb.spill.tentative | cmp - bench/results/runtime-accounting/stream/tentative-plan.tsv
+          python3 -B -m bench.vldb.spill.tentative_report | cmp - bench/results/runtime-accounting/stream/tentative-summary.json
       - name: Verify RDF orders, ranges and mixed-order joins on the storage controls
         run: |
           cd bench/vldb/unified
