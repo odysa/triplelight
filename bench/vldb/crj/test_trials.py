@@ -16,6 +16,16 @@ class CheckTrials(unittest.TestCase):
         for name in DEFAULT_POLICIES:
             controls(name)
 
+    def test_ordinal_replay_selects_only_a_staged_scheduler(self):
+        for layout in ("plain", "suffix"):
+            for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4"):
+                arm = layout+name
+                self.assertEqual(controls(arm)["crj"], arm)
+                self.assertNotIn(arm, DEFAULT_POLICIES)
+        for invalid in ("observe-order", "plain-solo4", "plain", "suffix-auto", "suffix-meeting"):
+            with self.assertRaises(ValueError):
+                controls(invalid)
+
     def test_mirrors_balance_time_and_rotate(self):
         order = list(schedule(["main", "paired", "meeting"], 3))
         for i in range(3):

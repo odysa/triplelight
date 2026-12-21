@@ -168,6 +168,7 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.cycle_effect_dispatch report > "$RUNNER_TEMP/crj-effects.json"
           python3 -B -m bench.vldb.crj.postings.cycle_effect_dispatch small > "$RUNNER_TEMP/crj-small-counterexample.json"
           python3 -B -m bench.vldb.crj.postings.sink_dispatch --solo report > "$RUNNER_TEMP/crj-solo-ledger.json"
+          python3 -B -m bench.vldb.crj.postings.ordinal_dispatch report | cmp - bench/results/crj-posting-oracle/ordinals/report.json
           python3 -B -m bench.vldb.crj.postings.sink_price_checks | cmp - bench/results/crj-posting-oracle/sink/price-checks.json
           python3 -B -m bench.vldb.crj.postings.sink_price_dispatch report > "$RUNNER_TEMP/crj-sink-price.json"
           python3 -B -m bench.vldb.crj.postings.sink_bid_dispatch report > "$RUNNER_TEMP/crj-sink-bids.json"
