@@ -28,6 +28,7 @@ enum Mode {
     Intersect,
     Union,
     Joined,
+    Follow,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -39,8 +40,25 @@ impl Mode {
             Ok("intersect") => Some(Self::Intersect),
             Ok("union") => Some(Self::Union),
             Ok("joined") => Some(Self::Joined),
+            Ok("follow") => Some(Self::Follow),
             _ => None,
         }
+    }
+
+    fn joins(self) -> bool {
+        matches!(self, Self::Joined | Self::Follow)
+    }
+
+    fn merges(self) -> bool {
+        matches!(self, Self::Union) || self.joins()
+    }
+
+    fn intersects(self) -> bool {
+        matches!(self, Self::Intersect) || self.merges()
+    }
+
+    fn races(self) -> bool {
+        matches!(self, Self::Race) || self.intersects()
     }
 }
 
@@ -63,6 +81,9 @@ struct Work {
     joined: usize,
     live: u128,
     base_probes: u128,
+    credits: u128,
+    point_reads: u128,
+    point_hits: u128,
 }
 
 impl Work {
@@ -77,27 +98,29 @@ impl Work {
         t.note("counts", self.counts);
         t.note("repeated", self.repeated);
         t.note("corrections", self.corrections);
-        if matches!(
-            mode,
-            Mode::Race | Mode::Intersect | Mode::Union | Mode::Joined
-        ) {
+        if mode.races() {
             t.note("races", self.races);
             t.note("abandoned", self.abandoned);
         }
-        if matches!(mode, Mode::Intersect | Mode::Union | Mode::Joined) {
+        if mode.intersects() {
             t.note("intersections", self.intersections);
             t.note("meetings", self.meetings);
             t.note("last_candidates", self.last_candidates);
         }
-        if matches!(mode, Mode::Union | Mode::Joined) {
+        if mode.merges() {
             t.note("unions", self.unions);
             t.note("sources", self.sources);
             t.note("aliases", self.aliases);
         }
-        if matches!(mode, Mode::Joined) {
+        if mode.joins() {
             t.note("joined", self.joined);
             t.note("live", self.live);
             t.note("base_probes", self.base_probes);
+        }
+        if matches!(mode, Mode::Follow) {
+            t.note("credits", self.credits);
+            t.note("point_reads", self.point_reads);
+            t.note("point_hits", self.point_hits);
         }
     }
 }
@@ -209,8 +232,8 @@ fn execute<S: Snapshot + ?Sized>(
     }
     let _held = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
     let mut selected = mode;
-    let heads = if matches!(mode, Mode::Union | Mode::Joined) {
-        intersect::workspace(proof.union_width(matches!(mode, Mode::Joined)))
+    let heads = if mode.merges() {
+        intersect::workspace(proof.union_width(mode.joins()))
     } else {
         0
     };
@@ -228,7 +251,7 @@ fn execute<S: Snapshot + ?Sized>(
     } else {
         None
     };
-    if matches!(mode, Mode::Union | Mode::Joined)
+    if mode.merges()
         && let Some(t) = trace
     {
         let refused = matches!(selected, Mode::Intersect);
