@@ -1,0 +1,25 @@
+{
+  "archive_sha256": "c7307cb4b3a490d474a8f238cf240577dd92a252c87c5da279b3584fc2b15d16",
+  "driver": {
+    "revision": "684f030f2485eb82cd162f9484b0d0097503c1db",
+    "driver_tar_sha256": "6fc70cb61df6b23612fbc935a9c428f373f43f376c59bf2b881d905fa8e575f5"
+  },
+  "programs": {
+    "main": {
+      "revision": "ba0afc6d0c06bd557ffbf938bdae2577c78739ef",
+      "worker_tar_sha256": "f122c8e10847c9dbfce162bc5057f46cd646a0bd6e18c8ccd3dcb28130b7a130",
+      "tag": "crjnow"
+    },
+    "cap": {
+      "revision": "815b34863c268b82ed5a101a6ef42b7e2236678d",
+      "worker_tar_sha256": "d6751bc0da52cfc36ad9ce673491d1354b6bd4b5a41d31016484c564a0fc8e0c",
+      "tag": "mix17"
+    },
+    "profile": {
+      "revision": "815b34863c268b82ed5a101a6ef42b7e2236678d",
+      "worker_tar_sha256": "d6751bc0da52cfc36ad9ce673491d1354b6bd4b5a41d31016484c564a0fc8e0c",
+      "tag": "mix17"
+    }
+  },
+  "checksums_sha256": "5ddd116efc0d9115cb0d2488db4a1115f7bb7c099a27f6180764a9ef559bf91d"
+}

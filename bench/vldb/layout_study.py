@@ -22,6 +22,7 @@ TIMERS = ("ids_cold", "ids_warm", "http_cold", "http_warm")
 CAPTURES = {
     "shared-layout-v2": ("2d92be657740998c306d45bde188a536a72d84de42481f81f026746ef9c1d4f1", True),
     "shared-layout-v3": ("ad9c2bfe44aa4e89820724c5907093e1abafc3f6dbb21ab3642ae6ac39a248ef", True),
+    "shared-layout-v4": ("414bc0c1753260f238faf800766bd25b5b595fc1072d3573ef1b8ec45b807ac3", True),
 }
 
 
@@ -31,6 +32,10 @@ CONTRASTS = {
     "shared-layout-v3": (
         ("adaptive", "direct"), ("direct", "direct_coalesced"),
         ("direct_coalesced", "cap500"), ("direct_coalesced", "cap1000"), ("cap1000", "cap500"),
+    ),
+    "shared-layout-v4": (
+        ("cap1000", "cap500"), ("profile1000", "profile500"),
+        ("cap500", "profile500"), ("cap1000", "profile1000"),
     ),
 }
 
@@ -205,6 +210,36 @@ def contrasts(pairs, meta, summary, totals, cases):
     return result
 
 
+def separate_caps(before, after):
+    """Compare disjoint launch ranges with the larger same-store spread, in nanoseconds."""
+    require(len(before) == len(after) == 4, "need four launches for each call limit")
+    spread = max(max(group) - min(group) for group in (before, after))
+    faster = min(before) - max(after)
+    slower = min(after) - max(before)
+    result = "faster" if faster > spread else "slower" if slower > spread else "unresolved"
+    return dict(before_ns=before, after_ns=after, spread_ns=spread,
+                separation_ns=max(0, faster, slower), result=result)
+
+
+def cap_replicates(cases, totals, meta):
+    """Only the first build pass differs. Require identical files (checked in report), readers and settings."""
+    arms = ("cap1000", "profile1000", "cap500", "profile500")
+    for arm in arms:
+        require(meta["releases"][arm] == meta["releases"]["cap1000"]
+                and meta["settings"][arm]["query"] == meta["settings"]["cap1000"]["query"],
+                "different query workers")
+    rows = {}
+    for timer in TIMERS:
+        def compare_runs(get):
+            baseline, measured, tight, other = [get(a) for a in arms]
+            return separate_caps(baseline + measured, tight + other)
+        cases_by_key = {query: compare_runs(lambda a: cases[a][timer][query])
+                        for query in cases["cap1000"][timer]}
+        totals_ns = {arm: [round(v * 1e6) for v in totals[arm][timer + "_ms"]] for arm in arms}
+        rows[timer] = dict(total=compare_runs(totals_ns.get), queries=cases_by_key)
+    return rows
+
+
 def replay(root, oracle):
     digest, pre_gate = CAPTURES[root.name]
     capture = inventory(root, digest)
@@ -214,6 +249,10 @@ def replay(root, oracle):
     totals = Counter()
     if "partial" in capture:
         result["partial"] = check_partial(root, capture)
+    if root.name == "shared-layout-v4":
+        prior = DATA / "shared-layout-v3"
+        inventory(prior, CAPTURES[prior.name][0])
+        require((prior / "boot").read_text().strip() == boot, "different comparison boot")
     for suite in SUITES:
         path = root / suite
         meta = load(path / "setup.json")
@@ -231,6 +270,15 @@ def replay(root, oracle):
         summary["relative_to_main"] = controls(summary["builds"], quantities)
         if root.name in CONTRASTS:
             summary["contrasts"] = contrasts(CONTRASTS[root.name], meta, summary, quantities, cases)
+        if root.name == "shared-layout-v4":
+            compared = ("main", "cap500", "cap1000")
+            old = {r["arm"]: r["files"] for r in map(json.loads, samples(prior / suite).splitlines())
+                   if r["kind"] == "build" and r["arm"] in compared}
+            require(len(old) == len(compared) and
+                    all(r["files"] == old[r["arm"]] for r in records
+                        if r["kind"] == "build" and r["arm"] in compared), "cross-panel store drift")
+            summary["same_files_as_v3"] = list(compared)
+            summary["cap_replicates"] = cap_replicates(cases, quantities, meta)
         builds = summary["builds"]
         summary["joint_median_wins"] = [arm for arm, cost in builds.items()
             if cost["store_bytes"] < builds["main"]["store_bytes"]
