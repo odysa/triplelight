@@ -49,12 +49,17 @@ fn a_query_cancelled_while_grouping_partitions_leaves_nothing_behind() {
         Some(args[0].clone())
     }).unwrap();
     let scratch = Scratch::new("cancel");
-    let budget = MemoryBudget::new(64 << 20).with_scratch_dir(&scratch.0).with_spill_rows(100);
+    let budget = MemoryBudget::new(64 << 20).with_scratch_dir(&scratch.0).with_spill_rows(100).with_accounting();
     let q = "SELECT ?o (SUM(<urn:example:stop>(?o)) AS ?t) WHERE { ?s <http://ex/p> ?o } GROUP BY ?o";
     let got = db.query_with_limits(q, Entailment::Simple, QueryLimits { interrupt: Some(&interrupt), memory: Some(&budget) });
     assert!(matches!(got, Err(DatabaseError::Interrupted { timed_out: false })), "{got:?}");
     assert_eq!(scratch.entries(), 0, "the run directory is removed by the unwind");
     assert_eq!(budget.used(), 0);
+    let report = budget.report().unwrap();
+    assert_eq!(report.live_spill_bytes, 0);
+    assert_eq!(report.aborted_spill_bytes, report.spill_bytes);
+    assert!(report.aborted_spill_bytes > 0);
+    assert_eq!(report.cleanup_failures, 0);
 }
 
 /// A scratch path that is a file, not a directory: the spill fails as a storage error and creates nothing.
@@ -136,12 +141,32 @@ fn a_grouped_answer_too_large_for_the_budget_is_refused_after_spilling() {
     std::fs::write(&nt, text).unwrap();
     db.load(&nt).unwrap();
     let scratch = Scratch::new("big");
-    let budget = MemoryBudget::new(3 << 20).with_scratch_dir(&scratch.0);
+    let budget = MemoryBudget::new(3 << 20).with_scratch_dir(&scratch.0).with_accounting();
     let q = "SELECT ?s (GROUP_CONCAT(?o) AS ?all) WHERE { ?s <http://ex/p> ?o } GROUP BY ?s";
     let got = db.query_with_limits(q, Entailment::Simple, QueryLimits { interrupt: None, memory: Some(&budget) });
     assert!(matches!(got, Err(DatabaseError::ResourceLimit(_))), "{got:?}");
     assert_eq!(scratch.entries(), 0);
     assert_eq!(budget.used(), 0);
+    let report = budget.report().unwrap();
+    assert!(report.refusals > 0 && report.refused_bytes > 0);
+    assert!(report.spill_bytes > 0);
+    assert!(report.peak_reserved_bytes <= budget.limit());
+    assert_eq!(report.live_spill_bytes, 0);
+    assert_eq!(report.cleanup_failures, 0);
+
+    // A resource-limited request must not poison later work on the same
+    // database or the same budget. Reports are cumulative until replaced.
+    let q = "SELECT ?s WHERE { VALUES ?s { <urn:one> <urn:two> } }";
+    for _ in 0..2 {
+        db.query_with_limits(q, Entailment::Simple, QueryLimits { interrupt: None, memory: Some(&budget) }).unwrap();
+        assert_eq!(budget.used(), 0);
+    }
+    let after = budget.report().unwrap();
+    assert!(after.materialized_rows >= report.materialized_rows + 4);
+    assert_eq!(after.spill_bytes, report.spill_bytes);
+    assert_eq!(after.refusals, report.refusals);
+    assert_eq!(after.reserved_bytes, 0);
+    assert_eq!(scratch.entries(), 0);
 }
 
 /// A single-key COUNT with few groups runs in memory even when twice its input would not fit what is free: only the

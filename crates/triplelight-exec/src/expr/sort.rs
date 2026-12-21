@@ -101,7 +101,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     fn sort_spilled(&self, keys: &[KeyColumn<'_>], desc: &[bool], rows: Vec<Row>) -> Vec<Row> {
         let budget = self.budget.expect("spill needs a budget");
-        let dir = budget.scratch_dir().expect("spill needs a scratch directory");
         let n = rows.len();
         let per_row = desc.len() as u64 * KEY_BYTES + self.row_bytes();
         // A run's keys and rows take a quarter of what is free; at most MAX_RUNS runs, so a huge input gets longer runs.
@@ -121,7 +120,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 let start = (c * run_rows) as u64;
                 idx.into_iter().map(move |i| (c, start + i as u64, chunk[i].as_slice()))
             });
-            spill::Spill::write(dir, self.vars.len(), (files, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
+            spill::Spill::write(budget, self.vars.len(), (files, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
         };
         drop(rows);
         self.merge_runs(&runs, keys, desc, n)

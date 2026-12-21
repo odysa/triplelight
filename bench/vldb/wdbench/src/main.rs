@@ -1,6 +1,9 @@
 //! One persistent, read-only ID executor for run.py. Requests are single-line
 //! SELECTs. The fixed reply header is followed by exactly the announced bytes.
 //! Never echo input fragments or errors containing input into a receipt.
+#[cfg(feature = "runtime-probe")]
+mod memory;
+
 use std::error::Error;
 use std::hint::black_box;
 use std::io::{self, BufRead, Write};
@@ -57,14 +60,14 @@ fn execute(
     snapshot: &DiskSnapshot,
     text: &str,
     limits: &Limits,
+    budget: &MemoryBudget,
     output: &mut impl Write,
 ) -> io::Result<()> {
-    let budget = MemoryBudget::spilling(limits.memory_bytes);
     let interrupt = Interrupt::with_timeout(limits.timeout);
     let options = Options {
         raw_ids: true,
         interrupt: Some(&interrupt),
-        memory_budget: Some(&budget),
+        memory_budget: Some(budget),
         ..Default::default()
     };
     let started = Instant::now();
@@ -133,11 +136,25 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     disk_index::set_cache_budget_mb(cache.parse()?)?;
     let snapshot = DiskSnapshot::open(base)?;
+    #[cfg(feature = "runtime-probe")]
+    let mut probe = memory::Probe::open()?;
     let mut output = io::stdout().lock();
     writeln!(output, "ready {}", snapshot.count(Perm::Spo, &[])?)?;
     output.flush()?;
     for line in io::stdin().lock().lines() {
-        execute(&snapshot, &line?, &limits, &mut output)?;
+        let line = line?;
+        let budget = MemoryBudget::spilling(limits.memory_bytes);
+        #[cfg(feature = "runtime-probe")]
+        let budget = match &probe {
+            Some(p) => p.enable(budget),
+            None => budget,
+        };
+        let result = execute(&snapshot, &line, &limits, &budget, &mut output);
+        #[cfg(feature = "runtime-probe")]
+        if let Some(p) = &mut probe {
+            p.record(&budget)?;
+        }
+        result?;
         output.flush()?;
     }
     Ok(())

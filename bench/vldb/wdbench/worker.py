@@ -95,7 +95,29 @@ def embedded(proc, query, cap, mode="ids"):
 
 def worker_env(args):
     """No experiment options or trace destinations leak from the parent."""
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("TRIPLELIGHT_", "TL_CRJ"))}
+    reserved = ("TRIPLELIGHT_", "TL_CRJ", "TL_REPR_", "TL_MEMORY_", "TL_FACTOR_")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(reserved)}
+    for field, variable, allowed in (
+        ("repr_intersect", "TL_REPR_INTERSECT", ("cursor", "packed", "auto", "adaptive")),
+        ("factor_count", "TL_FACTOR_COUNT", ("off", "rows", "factor", "auto")),
+        ("factor_lifetime", "TL_FACTOR_LIFETIME", ("tracked",)),
+        ("sweep", "TL_CRJ_SWEEP", ("row", "column", "auto")),
+    ):
+        value = getattr(args, field, None)
+        if value is not None:
+            if value not in allowed:
+                raise ValueError(f"unsupported {field} control")
+            env[variable] = value
+    if getattr(args, "trace_plan", False):
+        env["TRIPLELIGHT_TRACE_PLAN"] = "1"
+    for field, variable in (("memory_log", "TL_MEMORY_LOG"), ("repr_log", "TL_REPR_LOG")):
+        if getattr(args, field, None):
+            env[variable] = str(getattr(args, field))
+    force = getattr(args, "memory_spill_rows", None)
+    if force is not None:
+        if "TL_MEMORY_LOG" not in env or type(force) is not int or force < 0:
+            raise ValueError("a forced spill needs a diagnostic log and a nonnegative row count")
+        env["TL_MEMORY_SPILL_ROWS"] = str(force)
     if getattr(args, "disjoint", None):
         env["TL_CRJ_DISJOINT"] = args.disjoint
     if not getattr(args, "crj", None):

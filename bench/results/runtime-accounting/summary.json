@@ -1,0 +1,59 @@
+{
+  "3-accounted": {
+    "aborted_spill_bytes": 1600000,
+    "admitted_bytes": 12674328,
+    "flat_rows": 0,
+    "materialized_rows": 52336,
+    "memory_limit": 1,
+    "ok": 4,
+    "peak_reserved_bytes": 3114792,
+    "peak_spill_bytes": 1600000,
+    "refusals": 1,
+    "spill_bytes": 1600000,
+    "unwound_bytes": 3084288
+  },
+  "3-disabled": {
+    "memory_limit": 1,
+    "ok": 4
+  },
+  "3-forced": {
+    "aborted_spill_bytes": 1600000,
+    "admitted_bytes": 12784632,
+    "flat_rows": 0,
+    "materialized_rows": 52336,
+    "memory_limit": 1,
+    "ok": 4,
+    "peak_reserved_bytes": 3124648,
+    "peak_spill_bytes": 1600000,
+    "refusals": 1,
+    "spill_bytes": 1698304,
+    "unwound_bytes": 3084288
+  },
+  "64-accounted": {
+    "aborted_spill_bytes": 0,
+    "admitted_bytes": 9022976,
+    "flat_rows": 0,
+    "materialized_rows": 172336,
+    "ok": 5,
+    "peak_reserved_bytes": 6488064,
+    "peak_spill_bytes": 0,
+    "refusals": 0,
+    "spill_bytes": 0,
+    "unwound_bytes": 0
+  },
+  "64-disabled": {
+    "ok": 5
+  },
+  "64-forced": {
+    "aborted_spill_bytes": 0,
+    "admitted_bytes": 15757248,
+    "flat_rows": 0,
+    "materialized_rows": 172336,
+    "ok": 5,
+    "peak_reserved_bytes": 4323528,
+    "peak_spill_bytes": 1600000,
+    "refusals": 0,
+    "spill_bytes": 1698304,
+    "unwound_bytes": 0
+  }
+}
