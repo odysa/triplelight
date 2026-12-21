@@ -158,7 +158,7 @@ def launch(args, plan, budget, index, capture, stream, skip):
             if "warmed" not in record and iteration == 1:
                 record["warmed"] = snapshot(monitor)
                 window = time.perf_counter_ns()
-            result = capture.ask(target, clear, spec, payloads[spec["id"]])
+            result = capture.ask(target, arm, spec, payloads[spec["id"]])
             emit(result)
             if result["status"] in {"timeout", "oversized", "transport_error", "cache_error"}:
                 record["cause"] = result["status"]

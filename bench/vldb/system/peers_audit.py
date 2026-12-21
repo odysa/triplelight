@@ -21,7 +21,7 @@ BAGS = {"ok", "mismatch", "count_representation"}
 
 def verify_plan(plan):
     with TemporaryDirectory() as scratch:
-        expected = fixed(inputs(Path(scratch)))
+        expected = fixed(inputs(Path(scratch)), legacy=plan["format"] == "system-peers-v1")
     extra = {"releases", "driver", "policy", "policy_sha256", "kernel", "arch", "boot_sha256", "cpus", "started_ns"}
     require(plan.keys() == expected.keys() | extra and all(encoded(plan[k]) == encoded(v) for k, v in expected.items()),
             "schedule or input drift")
@@ -124,15 +124,15 @@ def decompress(payload):
     return body
 
 
-def response(row, spec, qlever, raw, memo):
+def response(row, spec, profile, raw, memo):
     """Reparse bytes and recompute the typed commitment two ways, outside all timers."""
     wire = row["wire_sha256"]
     require(sha(wire) and wire in raw and row["code"] == 200 and uint(row["bytes"], 1), "missing response")
-    key = wire, qlever
+    key = wire, profile
     if key not in memo:
         data = decompress(raw[wire])
         require(digest(data) == wire and len(data) <= BODY_LIMIT, "response digest or size")
-        payload = bag(data, qlever=qlever)
+        payload = bag(data, qlever=profile == "qlever", virtuoso=profile == "virtuoso")
         require(canonical(data, False) == [payload.count(b"\n"), digest(payload)], "independent canonicalizer")
         memo[key] = len(data), payload
     size, payload = memo[key]
@@ -140,7 +140,7 @@ def response(row, spec, qlever, raw, memo):
     return classify(spec, payload)
 
 
-def sample(row, i, iteration, spec, arm, raw, memo):
+def sample(row, i, iteration, spec, arm, raw, memo, *, legacy=False):
     fixed_keys = {"iteration", "id", "index", "status"}
     require(encoded([row["index"], row["iteration"], row["id"]]) == encoded([i, iteration, spec["id"]]),
             "wrong query slot")
@@ -162,7 +162,8 @@ def sample(row, i, iteration, spec, arm, raw, memo):
         require(uint(row["code"], 100) and row["code"] < 600, "HTTP code")
         keys.add("code")
     if status in BAGS:
-        result = response(row, spec, arm == "qlever", raw, memo)
+        profile = "standard" if legacy and arm == "virtuoso" else arm
+        result = response(row, spec, profile, raw, memo)
         require(all(row[k] == v for k, v in result.items()) and uint(row["typed"][0]), "response classification")
         keys.update({"bytes", "wire_sha256", *result})
     elif status in {"invalid_answer", "wrong_mime", "http_error"}:
@@ -215,7 +216,7 @@ def verify(data, *, from_raw=False):
         for iteration, spec in slots(plan, i):
             row = rows[position]
             position += 1
-            sample(row, i, iteration, spec, arm, raw, memo)
+            sample(row, i, iteration, spec, arm, raw, memo, legacy=plan["format"] == "system-peers-v1")
             if iteration > 0:
                 elapsed += row.get("ns", 0)
             require(not stopped or row["status"] == "unattempted", "continued after abort")
