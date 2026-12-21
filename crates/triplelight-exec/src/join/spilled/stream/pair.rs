@@ -79,9 +79,11 @@ impl Pair<'_> {
             if a.0 < b.0 { a } else { b }
         });
         let mut pinned = None;
-        if let Some((mark, weight, price)) =
+        if let Some((mark, keep, weight, price)) =
             output.begin_pair(self.width, current, remaining, check)
         {
+            let free = self.budget.available();
+            let mut covered = 0;
             pinned = Replay::pin(
                 self.budget,
                 self.build,
@@ -89,6 +91,7 @@ impl Pair<'_> {
                 self.part,
                 weight,
                 price,
+                keep - mark,
             )
             .unwrap_or_else(|e| storage_failure(e));
             if let Some(files) = &mut pinned {
@@ -100,14 +103,23 @@ impl Pair<'_> {
                     check();
                     return;
                 }
-                let rows = output.rollback(mark, check);
+                covered = keep - mark;
+                let rows = output.rollback(keep, check);
                 files.restart(rows).unwrap_or_else(|e| storage_failure(e));
                 // No transient payload or scratch from the first pass
                 // survives here. Cancellation precedes any new charge.
                 check();
                 files.validate().unwrap_or_else(|e| storage_failure(e));
+                // The checkpoint was priced with the original free
+                // bytes. Return to a full restart if that quota moved.
+                if self.budget.spill_growth().checkpoint().is_some()
+                    && self.budget.available() != free
+                {
+                    files.invalidate(output.rollback(mark, check));
+                    covered = 0;
+                }
             }
-            output.replace(self.width, current, check);
+            output.replace(self.width, current, covered, check);
             if let Some(files) = &pinned {
                 check();
                 files.validate().unwrap_or_else(|e| storage_failure(e));
@@ -119,7 +131,7 @@ impl Pair<'_> {
         let complete = self.execute::<false>(pinned.as_ref(), output, check);
         debug_assert!(complete);
         if let Some(files) = &pinned {
-            files.validate().unwrap_or_else(|e| storage_failure(e));
+            files.finish().unwrap_or_else(|e| storage_failure(e));
             check();
         }
     }
@@ -186,7 +198,13 @@ impl Pair<'_> {
                         ((seq, a), (other, b))
                     };
                     if let Some(row) = candidate.merge(left.1, right.1)
-                        && !output.append::<TRIAL>(left.0, right.0, row, self.protect.then_some(0))
+                        && !output.append::<TRIAL>(
+                            left.0,
+                            right.0,
+                            row,
+                            self.protect.then_some(0),
+                            replay,
+                        )
                     {
                         return false;
                     }

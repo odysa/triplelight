@@ -1,4 +1,5 @@
 //! The last two cases agree even on all individual file lengths.
+mod checkpoint;
 mod contraction;
 mod repacking;
 mod tentative;

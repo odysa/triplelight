@@ -78,6 +78,16 @@ pub struct MemoryReport {
     pub spill_replay_consumed_bytes: u64,
     /// Bytes read into userspace, including prefetch in restarted final pairs.
     pub spill_replay_fetched_bytes: u64,
+    /// Tentative rows kept through a probe restart.
+    pub spill_checkpoint_rows: u64,
+    /// Whole probe records skipped by restarted readers.
+    pub spill_skipped_probe_records: u64,
+    /// Encoded bytes of those skipped records.
+    pub spill_skipped_probe_bytes: u64,
+    /// Already delivered partners in the first restarted probe record.
+    pub spill_checkpoint_matches: u64,
+    /// Saved probe positions discarded after budget changes.
+    pub spill_checkpoint_invalidations: u64,
     /// Scratch directories whose cleanup failed.
     pub cleanup_failures: u64,
     /// At least one cumulative counter overflowed and was clamped.
@@ -124,6 +134,11 @@ pub(super) struct Ledger {
     replay_records: AtomicU64,
     replay_consumed_bytes: AtomicU64,
     replay_fetched_bytes: AtomicU64,
+    checkpoint_rows: AtomicU64,
+    skipped_probe_records: AtomicU64,
+    skipped_probe_bytes: AtomicU64,
+    checkpoint_matches: AtomicU64,
+    checkpoint_invalidations: AtomicU64,
     cleanup_failures: AtomicU64,
     saturated: AtomicBool,
 }
@@ -199,6 +214,11 @@ impl MemoryBudget {
             spill_replay_records: log.replay_records.load(Relaxed),
             spill_replay_consumed_bytes: log.replay_consumed_bytes.load(Relaxed),
             spill_replay_fetched_bytes: log.replay_fetched_bytes.load(Relaxed),
+            spill_checkpoint_rows: log.checkpoint_rows.load(Relaxed),
+            spill_skipped_probe_records: log.skipped_probe_records.load(Relaxed),
+            spill_skipped_probe_bytes: log.skipped_probe_bytes.load(Relaxed),
+            spill_checkpoint_matches: log.checkpoint_matches.load(Relaxed),
+            spill_checkpoint_invalidations: log.checkpoint_invalidations.load(Relaxed),
             cleanup_failures: log.cleanup_failures.load(Relaxed),
             saturated: log.saturated.load(Relaxed),
         })
@@ -286,6 +306,22 @@ impl MemoryBudget {
             log.add(rows, records);
             log.add(used, consumed);
             log.add(read, fetched);
+        }
+    }
+
+    pub(super) fn use_checkpoint(&self, kept: usize, records: u64, bytes: u64, matches: u64) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.checkpoint_rows, kept as u64);
+            log.add(&log.skipped_probe_records, records);
+            log.add(&log.skipped_probe_bytes, bytes);
+            log.add(&log.checkpoint_matches, matches);
+        }
+    }
+
+    pub(super) fn discard_checkpoint(&self, rows: usize) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.discarded_rows, rows as u64);
+            log.add(&log.checkpoint_invalidations, 1);
         }
     }
 

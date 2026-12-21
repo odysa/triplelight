@@ -76,11 +76,8 @@ impl<'a> Plan<'a> {
     ) -> io::Result<bool> {
         let mut cursor = Cursor::open(run, self.part, buffer, replay)?;
         let rows = run.rows(self.part);
-        for i in 0..rows {
-            if i.is_multiple_of(4096) {
-                check()
-            }
-            if !accept(cursor.frame(i + 1 == rows)?)? {
+        while let Some(last) = cursor.next(rows, &check)? {
+            if !accept(cursor.frame(last)?)? {
                 return Ok(false);
             }
         }

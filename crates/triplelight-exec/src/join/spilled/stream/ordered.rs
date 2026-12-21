@@ -44,7 +44,7 @@ impl<'a> Ordered<'a> {
         current: (u64, u64, Option<u64>),
         remaining: impl Iterator<Item = (u64, Option<u64>)>,
         check: &impl Fn(),
-    ) -> Option<(usize, u8, u128)> {
+    ) -> Option<(usize, usize, u8, u128)> {
         if !matches!(self.order, Order::Tagged(_)) {
             return None;
         }
@@ -53,7 +53,7 @@ impl<'a> Ordered<'a> {
             && matches!(self.future, staged::Future::Last)
             && self.slots > 0
         {
-            if let Some((weight, price)) = staged::contract::trial(
+            if let Some((weight, price, keep)) = staged::contract::trial(
                 self.budget,
                 self.held.bytes(),
                 self.rows.len(),
@@ -61,9 +61,9 @@ impl<'a> Ordered<'a> {
                 width,
                 current,
             ) {
-                return Some((self.rows.len(), weight, price));
+                return Some((self.rows.len(), keep, weight, price));
             }
-            self.replace(width, current, check);
+            self.replace(width, current, 0, check);
         }
         None
     }
@@ -74,6 +74,7 @@ impl<'a> Ordered<'a> {
         &mut self,
         width: usize,
         current: (u64, u64, Option<u64>),
+        covered: usize,
         check: &impl Fn(),
     ) {
         let Order::Tagged(tags) = &mut self.order else {
@@ -86,6 +87,7 @@ impl<'a> Ordered<'a> {
             self.slots,
             width,
             current,
+            covered,
             check,
         );
     }
@@ -96,7 +98,7 @@ impl<'a> Ordered<'a> {
         let Order::Tagged(tags) = &mut self.order else {
             unreachable!("only tagged outputs start a trial")
         };
-        debug_assert_eq!(self.rows.len(), self.slots);
+        debug_assert!(mark <= self.rows.len() && self.rows.len() <= self.slots);
         let discarded = self.rows.len() - mark;
         while self.rows.len() - mark > 4096 {
             self.rows.truncate(self.rows.len() - 4096);
@@ -173,7 +175,15 @@ impl<'a> Ordered<'a> {
         right: u64,
         row: Row,
         margin: Option<u64>,
+        replay: Option<&crate::limits::spill::Replay<'_>>,
     ) -> bool {
+        if let Some(replay) = replay
+            && !replay
+                .deliver(left, right)
+                .unwrap_or_else(|e| crate::storage_failure(e))
+        {
+            return true;
+        }
         if TRIAL && self.rows.len() == self.slots {
             return false;
         }

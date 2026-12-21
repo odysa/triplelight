@@ -79,6 +79,7 @@ fn attempt(
                 step: usize::from(mode.ends_with("_second")),
                 tags: mode.starts_with("fail_tags"),
                 trial: false,
+                checkpoint: false,
             }),
             true,
         ),
@@ -89,7 +90,23 @@ fn attempt(
             true,
         ),
         "dispatch" => (packed().with_repacking_spill_growth(true, true), true),
-        "tentative" => (packed().with_tentative_spill_growth(0), true),
+        "tentative" | "restart" => (packed().with_tentative_spill_growth(0), true),
+        "seek" | "hold" => (
+            packed().with_checkpoint_spill_growth(0, mode == "hold"),
+            true,
+        ),
+        "hold_fail_rows_first"
+        | "hold_fail_tags_first"
+        | "hold_fail_rows_second"
+        | "hold_fail_tags_second" => (
+            packed().test_spill_growth(SpillGrowth::RepackFault {
+                step: usize::from(mode.ends_with("_second")),
+                tags: mode.starts_with("hold_fail_tags"),
+                trial: true,
+                checkpoint: true,
+            }),
+            true,
+        ),
         "price1" => (packed().with_tentative_spill_growth(1), true),
         "price4" => (packed().with_tentative_spill_growth(4), true),
         "trial_fail_rows_first"
@@ -100,6 +117,7 @@ fn attempt(
                 step: usize::from(mode.ends_with("_second")),
                 tags: mode.starts_with("trial_fail_tags"),
                 trial: true,
+                checkpoint: false,
             }),
             true,
         ),
@@ -191,6 +209,18 @@ fn attempt(
             r.spill_replay_records,
             r.spill_replay_consumed_bytes,
             r.spill_replay_fetched_bytes,
+        )
+    } else {
+        line
+    };
+    let line = if mode == "restart" || budget.spill_growth().checkpoint().is_some() {
+        assert_eq!(r.spill_checkpoint_invalidations, 0);
+        format!(
+            "{line} {} {} {} {}",
+            r.spill_checkpoint_rows,
+            r.spill_skipped_probe_records,
+            r.spill_skipped_probe_bytes,
+            r.spill_checkpoint_matches
         )
     } else {
         line

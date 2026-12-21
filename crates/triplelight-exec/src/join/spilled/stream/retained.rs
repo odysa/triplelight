@@ -64,7 +64,7 @@ pub(super) fn join<const TRIAL: bool>(
                 } else {
                     (a.seq(), b.seq())
                 };
-                if !output.append::<TRIAL>(left, right, row, margin) {
+                if !output.append::<TRIAL>(left, right, row, margin, replay) {
                     return false;
                 }
             }

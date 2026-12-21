@@ -2,12 +2,14 @@
 //! has closed every writer and owns the directory until both passes end.
 //! Keep the actual descriptors across rollback. A changed directory entry
 //! must never redirect a repeat to different input.
+mod checkpoint;
 use super::{Encoding, Spill};
 use crate::MemoryBudget;
 use crate::limits::record::Frame;
 use crate::model::TermId;
+use checkpoint::Checkpoint;
 use std::fs::File;
-use std::io::{self, BufReader, Read, Seek};
+use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::time::SystemTime;
 
 struct Pin<'a> {
@@ -58,17 +60,19 @@ impl<'a> Pin<'a> {
         (self.length as u128 + peer.length as u128) * weight as u128
     }
 
-    /// Activate only the descriptor belonging to this stream. Rewind
-    /// at the moment a new reader starts, after all older buffers drop.
-    fn prepare(&self, run: &Spill, part: usize, repeat: bool) -> io::Result<Option<&File>> {
-        if !std::ptr::eq(self.run, run) || self.part != part {
-            return Ok(None);
-        }
+    fn matches(&self, run: &Spill, part: usize) -> bool {
+        std::ptr::eq(self.run, run) && self.part == part
+    }
+
+    /// Seek after the prior pass has dropped every buffered reader.
+    fn prepare(&self, offset: Option<u64>) -> io::Result<&File> {
         self.validate()?;
-        if repeat {
-            (&self.file).rewind()?;
+        if let Some(pos) = offset
+            && (pos >= self.length || (&self.file).seek(SeekFrom::Start(pos))? != pos)
+        {
+            return Err(changed());
         }
-        Ok(Some(&self.file))
+        Ok(&self.file)
     }
 
     fn validate(&self) -> io::Result<()> {
@@ -84,6 +88,7 @@ pub(crate) struct Replay<'a> {
     input: [Pin<'a>; 2],
     budget: &'a MemoryBudget,
     repeated: bool,
+    checkpoint: Checkpoint,
 }
 
 impl<'a> Replay<'a> {
@@ -96,6 +101,7 @@ impl<'a> Replay<'a> {
         part: usize,
         weight: u8,
         price: u128,
+        keep: usize,
     ) -> io::Result<Option<Self>> {
         let Some(build) = Pin::open(build, part)? else {
             return Ok(None);
@@ -111,6 +117,7 @@ impl<'a> Replay<'a> {
             input: [build, probe],
             budget,
             repeated: false,
+            checkpoint: Checkpoint::new(budget.spill_growth().checkpoint().map(|_| keep)),
         }))
     }
 
@@ -131,13 +138,44 @@ impl<'a> Replay<'a> {
         Ok(())
     }
 
-    fn source(&self, run: &Spill, part: usize) -> io::Result<&File> {
-        for pin in &self.input {
-            if let Some(file) = pin.prepare(run, part, self.repeated)? {
-                return Ok(file);
+    pub(crate) fn deliver(&self, left: u64, right: u64) -> io::Result<bool> {
+        self.checkpoint.deliver((left, right))
+    }
+
+    pub(crate) fn invalidate(&mut self, extra: usize) {
+        self.checkpoint.reset();
+        self.budget.discard_checkpoint(extra);
+    }
+
+    pub(crate) fn finish(&self) -> io::Result<()> {
+        self.validate()?;
+        self.checkpoint.complete()
+    }
+
+    fn source(&self, run: &Spill, part: usize) -> io::Result<(&File, bool, u64)> {
+        for (index, pin) in self.input.iter().enumerate() {
+            if pin.matches(run, part) {
+                let probe = index == 1;
+                let (record, offset) = if probe && self.repeated {
+                    self.checkpoint.position()?
+                } else {
+                    (0, 0)
+                };
+                if record >= run.rows(part) {
+                    return Err(changed());
+                }
+                let file = pin.prepare(self.repeated.then_some(offset))?;
+                if probe && self.repeated {
+                    self.checkpoint.opened(self.budget);
+                }
+                return Ok((file, probe, record));
             }
         }
         Err(changed())
+    }
+
+    fn next_probe(&self, ordinal: u64, offset: u64) -> io::Result<()> {
+        self.checkpoint.record(ordinal, offset)
     }
 
     fn close(&self, records: u64, fetched: u64, unread: usize) {
@@ -152,6 +190,7 @@ enum Source<'a> {
         file: &'a File,
         replay: &'a Replay<'a>,
         fetched: u64,
+        probe: bool,
     },
 }
 
@@ -174,6 +213,7 @@ pub(super) struct Cursor<'a> {
     file: BufReader<Source<'a>>,
     raw: Vec<u8>,
     records: u64,
+    first: u64,
     encoding: Encoding,
 }
 
@@ -184,20 +224,50 @@ impl<'a> Cursor<'a> {
         buffer: usize,
         replay: Option<&'a Replay<'_>>,
     ) -> io::Result<Self> {
-        let source = match replay {
-            Some(replay) => Source::Pinned {
-                file: replay.source(run, part)?,
-                replay,
-                fetched: 0,
-            },
-            None => Source::Single(File::open(run.path(part))?),
+        let (source, first) = match replay {
+            Some(replay) => {
+                let (file, probe, mark) = replay.source(run, part)?;
+                (
+                    Source::Pinned {
+                        file,
+                        replay,
+                        fetched: 0,
+                        probe,
+                    },
+                    mark,
+                )
+            }
+            None => (Source::Single(File::open(run.path(part))?), 0),
         };
         Ok(Self {
             file: BufReader::with_capacity(buffer, source),
             raw: vec![0; 8 * (run.width + 1)],
             records: 0,
+            first,
             encoding: run.encoding,
         })
+    }
+
+    /// The current offset excludes unread buffered bytes. The end
+    /// check uses the original file position even after a seek.
+    pub(super) fn next(&self, rows: u64, check: &impl Fn()) -> io::Result<Option<bool>> {
+        let current = self.first.checked_add(self.records).ok_or_else(changed)?;
+        if current >= rows {
+            return Ok(None);
+        }
+        if self.records.is_multiple_of(4096) {
+            check()
+        }
+        if let Source::Pinned {
+            replay,
+            fetched,
+            probe: true,
+            ..
+        } = self.file.get_ref()
+        {
+            replay.next_probe(self.records, fetched - self.file.buffer().len() as u64)?;
+        }
+        Ok(Some(current + 1 == rows))
     }
 
     fn row(&mut self, out: &mut Vec<TermId>, last: bool) -> io::Result<u64> {
@@ -240,10 +310,7 @@ pub(crate) fn scan_rows(
     let mut cursor = Cursor::open(run, f, buffer, replay)?;
     let mut scratch = reuse.then(|| Vec::with_capacity(run.width));
     let rows = run.rows(f);
-    for i in 0..rows {
-        if i.is_multiple_of(4096) {
-            check()
-        }
+    while let Some(last) = cursor.next(rows, &check)? {
         let mut once;
         let row = match &mut scratch {
             Some(row) => row,
@@ -252,7 +319,7 @@ pub(crate) fn scan_rows(
                 &mut once
             }
         };
-        let seq = cursor.row(row, i + 1 == rows)?;
+        let seq = cursor.row(row, last)?;
         if !accept(seq, row) {
             return Ok(false);
         }

@@ -144,6 +144,7 @@ fn refused_or_failed_replacements_retain_both_original_arrays_and_payloads() {
                 slots,
                 3,
                 (index, index, None),
+                0,
                 &|| {},
             );
             let r = budget.report().unwrap();
@@ -201,6 +202,7 @@ fn interruption_after_four_thousand_moves_releases_output_and_metadata() {
             16384,
             3,
             (185, 185, None),
+            0,
             &|| {
                 if budget.report().unwrap().spill_replacement_requested_bytes > 0 {
                     polls.set(polls.get() + 1);
