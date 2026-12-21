@@ -1,0 +1,1047 @@
+use super::*;
+use crate::{
+    block_codec,
+    disk_index::{IndexVersion, write_index_format, write_index_v2},
+};
+use std::{
+    cell::Cell,
+    fs,
+    io::ErrorKind,
+    os::unix::fs::FileExt,
+    panic::{AssertUnwindSafe, catch_unwind},
+};
+
+fn key(i: u64) -> Key {
+    [TermId(1), TermId(i)]
+}
+type Row = [TermId; 3];
+const V5: IndexVersion = IndexVersion::V5(block_codec::Packing::Standard);
+
+fn rows(i: u64, ids: impl Iterator<Item = u64>) -> impl Iterator<Item = Row> {
+    ids.map(move |x| [TermId(1), TermId(i), TermId(x)])
+}
+
+fn index(
+    data: &[Row],
+    version: Option<IndexVersion>,
+    mode: Mode,
+    limit: usize,
+) -> (DiskIndex, fs::File) {
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    let path = std::env::temp_dir().join(format!(
+        "packed-tail-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .read(true)
+        .create_new(true)
+        .open(&path)
+        .unwrap();
+    match version {
+        Some(v) => write_index_format(
+            &mut file,
+            data.len() as u64,
+            data.iter().copied().map(Ok),
+            v,
+        ),
+        None => write_index_v2(&mut file, data.iter().copied()),
+    }
+    .unwrap();
+    let mut result = DiskIndex::<3>::open(&path).unwrap();
+    fs::remove_file(path).unwrap();
+    result.packed = Some(Box::new(Pool::new(mode, Shape::Dense, limit)));
+    (result, file)
+}
+
+fn pair(index: &DiskIndex) -> impl ExactSizeIterator<Item = (&DiskIndex, Key)> {
+    [(index, key(1)), (index, key(2))].into_iter()
+}
+
+#[test]
+fn all_widths_and_extreme_ids_roundtrip_and_reject_corruption() {
+    for width in 8..=32 {
+        let step = 1u64 << (width - 8);
+        for start in [1, 64, 113, u64::MAX - 255 * step] {
+            let data: Vec<_> = rows(1, (0..256).map(|i| start + i * step)).collect();
+            let bytes = block_codec::encode(&data, false, block_codec::Packing::Standard).unwrap();
+            assert!(block_codec::plain_tail(&bytes, data[255][2]));
+            assert_eq!(bytes[26], width);
+            let mut actual = vec![];
+            let last = data[255];
+            block_codec::tail_words(&bytes, None, last, &mut |word, mut bits| {
+                while bits != 0 {
+                    actual.push(TermId((word << 6) + u64::from(bits.trailing_zeros())));
+                    bits &= bits - 1;
+                }
+                Ok(())
+            })
+            .unwrap();
+            assert_eq!(actual, data.iter().map(|r| r[2]).collect::<Vec<_>>());
+            let fails = |buf: &[u8], prev, end| {
+                let e = block_codec::tail_words(buf, prev, end, &mut |_, _| Ok(())).unwrap_err();
+                assert_eq!(e.kind(), ErrorKind::InvalidData);
+            };
+            fails(&bytes, Some(data[0]), last);
+            fails(&bytes, Some([TermId(2), TermId(1), TermId(1)]), last);
+            fails(&bytes, None, data[254]);
+            fails(&bytes[..bytes.len() - 1], None, last);
+            fails(&bytes[..26], None, last);
+            let mut bad = bytes.clone();
+            bad[27..35].fill(0);
+            fails(&bad, None, last);
+            let mut bad = bytes.clone();
+            bad[16..24].fill(0xff);
+            fails(&bad, None, last);
+            let mut bad = bytes.clone();
+            bad[8..16].fill(0);
+            fails(&bad, None, last);
+            let mut bad = bytes.clone();
+            bad[26] |= 0x80;
+            fails(&bad, None, last);
+        }
+    }
+}
+
+#[test]
+fn direct_masks_require_unshared_v5_even_when_the_lane_bytes_would_fit() {
+    // Include a V6 frame whose fallback encoding is also a plain FOR
+    // lane. A width check alone cannot establish the file version.
+    let data = rows(1, 1..=256).collect::<Vec<_>>();
+    for v in [
+        None,
+        Some(IndexVersion::V3),
+        Some(IndexVersion::V4),
+        Some(V5),
+        Some(IndexVersion::V5(block_codec::Packing::Fast)),
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+        Some(IndexVersion::V6(block_codec::Policy::Dictionary)),
+    ] {
+        let (idx, file) = index(&data, v, Mode::Full, 1 << 18);
+        if v == Some(IndexVersion::V6(block_codec::Policy::Dictionary)) {
+            let mut bytes = vec![0; idx.blocks[0].length as usize];
+            file.read_exact_at(&mut bytes, idx.blocks[0].offset)
+                .unwrap();
+            assert!(block_codec::plain_tail(&bytes, data[255][2]));
+        }
+        let mut actual = vec![];
+        let frames = idx
+            .fold_tail(key(1), 0..256, true, &|| {}, |frame| {
+                frame.words(|word, mut bits| {
+                    while bits != 0 {
+                        actual.push((word << 6) + u64::from(bits.trailing_zeros()));
+                        bits &= bits - 1;
+                    }
+                    Ok(())
+                })
+            })
+            .unwrap();
+        assert_eq!(frames, usize::from(matches!(v, Some(IndexVersion::V5(_)))));
+        assert_eq!(actual, (1..=256).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+fn legal_wider_lanes_are_repacked_within_the_directory_bound() {
+    let data = rows(1, 1..=2048)
+        .chain(rows(2, 1..=2048))
+        .collect::<Vec<_>>();
+    let (mut idx, file) = index(&data, Some(V5), Mode::Full, 1 << 18);
+    idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+    // V5 only requires a decodable lane. Rewrite all interior frames of
+    // the first posting with exact minima but unnecessarily wide offsets.
+    // Copying these bodies would overrun the sparse reservation.
+    for i in 1..7 {
+        let block = &mut idx.blocks[i];
+        let mut bytes = vec![0; 27];
+        file.read_exact_at(&mut bytes, block.offset).unwrap();
+        assert_eq!(bytes[26], 8);
+        bytes[26] = 32;
+        bytes.extend((0..256u32).flat_map(u32::to_le_bytes));
+        block.offset = file.metadata().unwrap().len();
+        block.length = bytes.len() as u32;
+        block.checksum = block_codec::crc32c(&bytes);
+        file.write_all_at(&bytes, block.offset).unwrap();
+        assert_eq!(
+            idx.read_block(i as u64).unwrap(),
+            data[i * 256..(i + 1) * 256]
+        );
+    }
+    let mut ids = vec![];
+    let count = intersect_postings(pair(&idx), &|| {}, Some(&mut |x| ids.push(x))).unwrap();
+    assert_eq!(count, Some(2048));
+    assert_eq!(ids, (1..=2048).map(TermId).collect::<Vec<_>>());
+}
+
+#[test]
+fn overlap_across_unaligned_blocks_all_versions_and_modes() {
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let data: Vec<_> = rows(1, 15..2280)
+            .chain(rows(2, (117..2510).step_by(2)))
+            .chain(rows(3, (80..2487).step_by(3)))
+            .collect();
+        for mode in [Mode::Decoded, Mode::Stream, Mode::Reuse, Mode::Full] {
+            for v in [
+                None,
+                Some(IndexVersion::V3),
+                Some(IndexVersion::V4),
+                Some(V5),
+                Some(IndexVersion::V5(block_codec::Packing::Fast)),
+                Some(IndexVersion::V6(block_codec::Policy::All)),
+            ] {
+                let (mut idx, _) = index(&data, v, mode, 1 << 19);
+                idx.packed.as_mut().unwrap().shape = shape;
+                for n in 2u32..=8 {
+                    let lists = || (0..n).map(|i| (&idx, key(u64::from(i % 3 + 1))));
+                    let expected = (117..2280)
+                        .step_by(2)
+                        .filter(|x| n == 2 || (x - 80) % 3 == 0)
+                        .map(TermId)
+                        .collect::<Vec<_>>();
+                    let mut seen = vec![];
+                    let count =
+                        intersect_tails(&[], lists(), &|| {}, Some(&mut |x| seen.push(x))).unwrap();
+                    assert_eq!(seen, expected);
+                    assert_eq!(count, Some(expected.len() as u64));
+                    assert_eq!(intersect_tails(&[], lists(), &|| {}, None).unwrap(), count);
+                }
+                let pool = idx.packed.as_ref().unwrap();
+                assert_eq!(
+                    pool.lookup(key(1)).unwrap().is_some(),
+                    matches!(mode, Mode::Reuse | Mode::Full)
+                );
+                idx.clear_cache().unwrap();
+                assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+            }
+        }
+    }
+}
+
+#[test]
+fn disjoint_mixed_indexes_and_skew_are_safe() {
+    let a: Vec<_> = rows(1, 1..1025)
+        .chain(rows(2, 1..60000))
+        .chain(rows(3, (1..45000).step_by(70)))
+        .collect();
+    let b: Vec<_> = rows(1, 2000..3200)
+        .chain(rows(2, (1..1025).step_by(2)))
+        .collect();
+    let (idx, _) = index(&a, Some(V5), Mode::Full, 1 << 19);
+    let (other, _) = index(&b, Some(V5), Mode::Full, 1 << 19);
+    for k in [2, 3, 4] {
+        let plans = [(&idx, key(1)), (&idx, key(k))];
+        assert_eq!(
+            intersect_tails(&[], plans.into_iter(), &|| {}, Some(&mut |_| panic!())).unwrap(),
+            None
+        );
+        assert!(
+            idx.packed
+                .as_ref()
+                .unwrap()
+                .lookup(key(1))
+                .unwrap()
+                .is_none()
+        );
+    }
+    for (k, n) in [(1, 0), (2, 512)] {
+        let plans = [(&idx, key(1)), (&other, key(k))];
+        assert_eq!(
+            intersect_tails(&[], plans.into_iter(), &|| {}, None).unwrap(),
+            Some(n)
+        );
+    }
+    assert_eq!(
+        intersect_tails(&[], [(&idx, key(1)); 9].into_iter(), &|| {}, None).unwrap(),
+        None
+    );
+    assert_eq!(
+        intersect_tails(&[], [(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
+        None
+    );
+    let (tiny, _) = index(&b, Some(V5), Mode::Full, 128);
+    assert_eq!(
+        intersect_tails(&[], pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn resident_successor_filter_and_collection_agree_with_cursor_across_long_gap() {
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let origin = u64::MAX - 24575;
+        let xs: Vec<u64> = (origin..origin + 1500)
+            .chain((u64::MAX - 1024..=u64::MAX).step_by(4))
+            .collect();
+        let data: Vec<_> = rows(1, xs.iter().copied())
+            .chain(rows(2, xs.iter().copied()))
+            .collect();
+        let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 18);
+        idx.packed.as_mut().unwrap().shape = shape;
+        let expected = xs.iter().copied().map(TermId).collect::<Vec<_>>();
+        assert_eq!(
+            intersect_tails(&[], pair(&idx), &|| {}, None).unwrap(),
+            Some(xs.len() as u64)
+        );
+        let mut probe = idx.query_probe();
+        let mut baseline = idx.cursor();
+        let targets = std::iter::once(TermId(0))
+            .chain((origin - 1..=u64::MAX).step_by(7).map(TermId))
+            .collect::<Vec<_>>();
+        for k in [1, 2, 3, 1] {
+            let prefix = key(k);
+            for &t in targets.iter().chain(targets.iter().rev()) {
+                assert_eq!(
+                    probe.seek(&prefix, t).unwrap(),
+                    baseline.seek(&prefix, t).unwrap()
+                );
+            }
+            assert_eq!(
+                probe.count(&prefix).unwrap(),
+                baseline.count(&prefix).unwrap()
+            );
+        }
+        let mut out = vec![TermId(0)];
+        assert!(!probe.collect_tail(&key(1), xs.len() - 1, &mut out).unwrap());
+        assert!(out.is_empty());
+        assert!(probe.collect_tail(&key(1), xs.len(), &mut out).unwrap());
+        assert_eq!(out, expected);
+        out.clear();
+        assert!(
+            probe
+                .intersect_tail(&key(1), &targets, &mut |x| out.push(x))
+                .unwrap()
+        );
+        assert_eq!(
+            out,
+            targets
+                .into_iter()
+                .filter(|x| expected.binary_search(x).is_ok())
+                .collect::<Vec<_>>()
+        );
+        out.clear();
+        probe
+            .visit(&key(1), &mut |x| {
+                if out.is_empty() {
+                    idx.clear_cache().unwrap();
+                }
+                out.push(x)
+            })
+            .unwrap();
+        assert_eq!(out, expected);
+        let pool = idx.packed.as_ref().unwrap();
+        assert!(pool.available.load(Ordering::Relaxed) < pool.limit);
+        drop(probe);
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    }
+}
+
+#[test]
+fn malformed_frames_and_cancellation_never_publish_partial_masks() {
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let data: Vec<_> = rows(1, 1..4097).chain(rows(2, 1..4097)).collect();
+        let (mut idx, file) = index(&data, Some(V5), Mode::Full, 1 << 18);
+        idx.packed.as_mut().unwrap().shape = shape;
+        let pool = idx.packed.as_ref().unwrap();
+        let calls = Cell::new(0);
+        assert!(
+            catch_unwind(AssertUnwindSafe(|| {
+                let _ = intersect_tails(
+                    &[],
+                    pair(&idx),
+                    &|| {
+                        calls.set(calls.get() + 1);
+                        assert!(calls.get() < 4);
+                    },
+                    None,
+                );
+            }))
+            .is_err()
+        );
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+
+        assert_eq!(
+            intersect_tails(&[], pair(&idx), &|| {}, None).unwrap(),
+            Some(4096)
+        );
+        let b = idx.blocks[3];
+        let mut dirty = vec![0; b.length as usize];
+        file.read_exact_at(&mut dirty, b.offset).unwrap();
+        dirty[90] ^= 0x01;
+        file.write_all_at(&dirty, b.offset).unwrap();
+        idx.clear_cache().unwrap();
+        let run = |index: &DiskIndex| {
+            intersect_tails(&[], pair(index), &|| {}, Some(&mut |_| panic!())).unwrap_err()
+        };
+        let err = run(&idx);
+        assert!(err.to_string().contains("checksum"));
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+        idx.blocks[3].checksum = block_codec::crc32c(&dirty);
+        assert_eq!(run(&idx).kind(), ErrorKind::InvalidData);
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+    }
+}
+
+#[test]
+fn eviction_and_clear_respect_pinned_charges_and_racing_readers() {
+    let data: Vec<_> = (1..=48).flat_map(|k| rows(k, 1..1025)).collect();
+    let (idx, _) = index(&data, Some(V5), Mode::Full, 1 << 15);
+    let pool = idx.packed.as_ref().unwrap();
+    let seed = idx
+        .project(idx.plan(key(1), &|| {}).unwrap().unwrap(), &|| {})
+        .unwrap()
+        .unwrap();
+    std::thread::scope(|s| {
+        for start in [2, 13] {
+            let index = &idx;
+            s.spawn(move || {
+                for k in start..48 {
+                    let plans = [(index, key(k)), (index, key(k + 1))];
+                    assert_eq!(
+                        intersect_tails(&[], plans.into_iter(), &|| {}, None).unwrap(),
+                        Some(1024)
+                    );
+                }
+            });
+        }
+    });
+    assert!(Arc::ptr_eq(&pool.lookup(key(1)).unwrap().unwrap(), &seed));
+    idx.clear_cache().unwrap();
+    assert_eq!(
+        pool.available.load(Ordering::Relaxed),
+        pool.limit - seed._charge.bytes
+    );
+    drop(seed);
+    let plan = idx.plan(key(2), &|| {}).unwrap().unwrap();
+    let pending = idx
+        .project(plan, &|| idx.clear_cache().unwrap())
+        .unwrap()
+        .unwrap();
+    assert!(pool.lookup(key(2)).unwrap().is_none());
+    drop(pending);
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn mixed_sparse_and_dense_leapfrog_matches_independent_integer_intersection() {
+    let stride = [4, 47, 59];
+    let bound = 110_000;
+    let data: Vec<_> = stride
+        .iter()
+        .enumerate()
+        .flat_map(|(i, &step)| rows(i as u64 + 1, (1..bound).step_by(step)))
+        .collect();
+    let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 20);
+    idx.packed.as_mut().unwrap().shape = Shape::Adaptive;
+    for order in [[1, 2, 3], [3, 1, 2], [2, 3, 1]] {
+        for n in 2..=3 {
+            let mut out = vec![];
+            let plans = || order[..n].iter().map(|&i| (&idx, key(i)));
+            let expected: Vec<_> = (1..bound)
+                .filter(|&x| {
+                    order[..n]
+                        .iter()
+                        .all(|&i| (x - 1) % stride[i as usize - 1] as u64 == 0)
+                })
+                .map(TermId)
+                .collect();
+            let count = intersect_tails(&[], plans(), &|| {}, Some(&mut |x| out.push(x))).unwrap();
+            assert_eq!(out, expected);
+            assert_eq!(count, Some(expected.len() as u64));
+            assert_eq!(intersect_tails(&[], plans(), &|| {}, None).unwrap(), count);
+        }
+    }
+    let pool = idx.packed.as_ref().unwrap();
+    assert!(matches!(
+        pool.lookup(key(1)).unwrap().unwrap().tail,
+        Tail::Dense(_)
+    ));
+    assert!(matches!(
+        pool.lookup(key(3)).unwrap().unwrap().tail,
+        Tail::Sparse(_)
+    ));
+}
+
+#[test]
+fn sparse_edges_singletons_wide_holes_and_overwide_fallback() {
+    let hi = u64::MAX;
+    let lo = hi - u64::from(u32::MAX);
+    for n in [512usize, 513, 514, 768, 769, 770] {
+        let mut xs = (0..n).map(|i| lo + (i as u64 * 11)).collect::<Vec<_>>();
+        xs[n - 1] = hi;
+        let data: Vec<_> = rows(1, 1..256)
+            .chain(rows(2, xs.iter().copied()))
+            .chain(rows(3, xs.iter().copied()))
+            .collect();
+        let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 17);
+        idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+        let mut output = vec![];
+        let plans = [(&idx, key(2)), (&idx, key(3))];
+        assert_eq!(
+            intersect_tails(
+                &[],
+                plans.into_iter(),
+                &|| {},
+                Some(&mut |x| output.push(x.0))
+            )
+            .unwrap(),
+            Some(n as u64)
+        );
+        assert_eq!(output, xs);
+        let mut probe = idx.query_probe();
+        for x in [0, lo, lo + 12, lo + 553, lo + 11111, hi - 1, hi] {
+            assert_eq!(
+                probe.seek(&key(2), TermId(x)).unwrap(),
+                xs.iter().find(|&&id| id >= x).copied().map(TermId)
+            );
+        }
+    }
+    let data: Vec<_> = rows(1, 1..1025)
+        .chain(rows(2, (1..1025).chain([hi])))
+        .collect();
+    let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 17);
+    idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+    assert_eq!(
+        intersect_tails(&[], pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap(),
+        None
+    );
+}
+
+#[test]
+fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
+    let data: Vec<_> = rows(1, (1..10000).step_by(7))
+        .chain(rows(2, (1..10000).step_by(11)))
+        .collect();
+    let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 18);
+    idx.packed.as_mut().unwrap().shape = Shape::Sparse;
+    idx.last_keys[2][2].0 += 1;
+    let err = intersect_tails(&[], pair(&idx), &|| {}, Some(&mut |_| panic!())).unwrap_err();
+    assert_eq!(err.kind(), ErrorKind::InvalidData);
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn shared_pos_uses_checked_fallback_across_two_source_frames() {
+    use crate::disk_index::{shared, transpose_pos};
+    let dir = std::env::temp_dir().join(format!("packed-osp-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let n = 65536u64;
+    // A single leading OSP row follows both prefixes in POS. Every
+    // internal POS block therefore needs 255 + 1 source rows.
+    let mut osp = vec![[TermId(1), TermId(1), TermId(5)]];
+    for (o, step) in [(2, 3), (3, 6)] {
+        osp.extend((1..=n).map(|i| [TermId(o), TermId(i * step), TermId(1)]));
+    }
+    let mut pso = osp.iter().map(|&[o, s, p]| [p, s, o]).collect::<Vec<_>>();
+    pso.sort_unstable();
+    {
+        let version = V5;
+        for (name, data) in [("osp", &osp), ("pso", &pso)] {
+            write_index_format(
+                fs::File::create(dir.join(name)).unwrap(),
+                data.len() as u64,
+                data.iter().copied().map(Ok),
+                version,
+            )
+            .unwrap();
+        }
+        transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
+        let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
+        assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
+        let direct = idx
+            .fold_tail(key(2), 0..n, true, &|| {}, |frame| {
+                frame.words(|_, _| Ok(()))
+            })
+            .unwrap();
+        assert_eq!(direct, 0);
+        fn arms(idx: &DiskIndex) -> [(&DiskIndex, Key); 2] {
+            [(idx, key(2)), (idx, key(3))]
+        }
+        for shape in [Shape::Dense, Shape::Sparse] {
+            let pool = Pool::new(Mode::Full, shape, 1 << 20);
+            idx.packed = Some(Box::new(pool));
+            let mut out = vec![];
+            let result = intersect_tails(
+                &[],
+                arms(&idx).into_iter(),
+                &|| {},
+                Some(&mut |x| out.push(x.0)),
+            )
+            .unwrap();
+            assert_eq!(result, Some(n / 2));
+            assert!(out.into_iter().eq((1..=n / 2).map(|i| i * 6)));
+        }
+        let source = DiskIndex::<3>::open(dir.join("osp")).unwrap();
+        let file = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(dir.join("osp"))
+            .unwrap();
+        let at = source.blocks[21].offset + 18;
+        let mut b = [0];
+        file.read_exact_at(&mut b, at).unwrap();
+        file.write_all_at(&[b[0] ^ 1], at).unwrap();
+        idx.clear_cache().unwrap();
+        let result = intersect_tails(&[], arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
+            .unwrap_err();
+        assert_eq!(result.kind(), ErrorKind::InvalidData);
+        assert!(result.to_string().contains("checksum"));
+        fs::remove_file(dir.join("pos")).unwrap();
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn fence_filter_keeps_split_words_in_order_and_releases_its_transient_budget() {
+    for origin in [1, u64::MAX - 180_000] {
+        // The 1024th ID ends a full batch. For origin one, both it
+        // and its successor are matches in the same 64-ID word.
+        let candidates = (0..1024)
+            .map(|i| origin + i * 97)
+            .chain([origin + 1023 * 97 + 3])
+            .chain((1024..1800).map(|i| origin + i * 97))
+            .chain([origin + 180_000]);
+        let expected = candidates
+            .clone()
+            .filter(|x| (x - origin) % 3 == 0)
+            .map(TermId)
+            .collect::<Vec<_>>();
+        let data = rows(1, candidates)
+            .chain(rows(2, (0..=180_000).step_by(3).map(|i| origin + i)))
+            .chain(rows(3, 1..10))
+            .collect::<Vec<_>>();
+        for version in [
+            None,
+            Some(IndexVersion::V3),
+            Some(IndexVersion::V4),
+            Some(V5),
+            Some(IndexVersion::V5(block_codec::Packing::Fast)),
+            Some(IndexVersion::V6(block_codec::Policy::All)),
+        ] {
+            let (idx, _) = index(&data, version, Mode::Full, 2 << 20);
+            for mode in [filter::Mode::Fence, filter::Mode::Sweep] {
+                for [first, second] in [[1, 2], [2, 1]] {
+                    let mut seen = Vec::new();
+                    let pair = [(&idx, key(first)), (&idx, key(second))];
+                    let count =
+                        filter::pair(&[], mode, pair, &|| {}, &mut Some(&mut |x| seen.push(x)))
+                            .unwrap();
+                    assert_eq!(seen, expected);
+                    assert_eq!(count, Some(expected.len() as u64));
+                    assert_eq!(
+                        filter::pair(&[], mode, pair, &|| {}, &mut None).unwrap(),
+                        count
+                    );
+                }
+            }
+            let pool = idx.packed.as_ref().unwrap();
+            assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+            assert!(pool.lookup(key(1)).unwrap().is_none());
+            assert!(pool.lookup(key(2)).unwrap().is_none());
+        }
+    }
+}
+
+#[test]
+fn only_fence_excluded_blocks_are_skipped_and_referenced_corruption_fails() {
+    let left = (1..=32).chain(32_001..=32_032);
+    let data = rows(1, left.clone())
+        .chain(rows(2, 1..=32_768))
+        .collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    let pair = [(&idx, key(1)), (&idx, key(2))];
+    let damage = |i: usize| {
+        let at = idx.blocks[i].offset;
+        let mut byte = [0u8; 1];
+        file.read_exact_at(&mut byte, at).unwrap();
+        file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    };
+    // A checksum in a gap cannot affect the selective filter. The
+    // contiguous sweep visits the same gap and must reject it.
+    damage(51);
+    let mut seen = Vec::new();
+    assert_eq!(
+        filter::pair(
+            &[],
+            filter::Mode::Fence,
+            pair,
+            &|| {},
+            &mut Some(&mut |x| seen.push(x))
+        )
+        .unwrap(),
+        Some(64)
+    );
+    assert_eq!(seen, left.map(TermId).collect::<Vec<_>>());
+    assert_eq!(
+        filter::pair(&[], filter::Mode::Sweep, pair, &|| {}, &mut None)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    damage(125);
+    assert_eq!(
+        filter::pair(&[], filter::Mode::Fence, pair, &|| {}, &mut None)
+            .unwrap_err()
+            .kind(),
+        ErrorKind::InvalidData
+    );
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn unequal_filter_declines_without_emission_or_eviction_and_releases_on_stop() {
+    let data = rows(1, 1..65).chain(rows(2, 1..4000)).collect::<Vec<_>>();
+    let (tiny, _) = index(&data, Some(V5), Mode::Full, 128);
+    let lists = [(&tiny, key(1)), (&tiny, key(2))];
+    assert_eq!(
+        filter::pair(
+            &[],
+            filter::Mode::Fence,
+            lists,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
+    let (idx, _) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    let pair = [(&idx, key(1)), (&idx, key(2))];
+    let count = Cell::new(0);
+    let cancelled = catch_unwind(AssertUnwindSafe(|| {
+        let _ = filter::pair(
+            &[],
+            filter::Mode::Fence,
+            pair,
+            &|| {
+                count.set(count.get() + 1);
+                assert!(count.get() < 2)
+            },
+            &mut None,
+        );
+    }));
+    assert!(cancelled.is_err());
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn one_verified_target_serves_different_sparse_inputs_even_across_a_clear() {
+    for start in [1, u64::MAX - 65_534] {
+        let scattered = (0..65).map(|i| start + i * 1001);
+        let clustered = start..start + 65;
+        let data = rows(1, scattered.clone())
+            .chain(rows(2, clustered.clone()))
+            .chain(rows(3, (0..=65_534).step_by(2).map(|i| start + i)))
+            .collect::<Vec<_>>();
+        let (idx, _) = index(&data, Some(V5), Mode::Full, 2 << 20);
+        let pool = idx.packed.as_ref().unwrap();
+        let pair = [(&idx, key(3)), (&idx, key(1))];
+        let expected = scattered.step_by(2).map(TermId).collect::<Vec<_>>();
+        let mut seen = Vec::new();
+        let n = filter::pair(
+            &[],
+            filter::Mode::Adaptive,
+            pair,
+            &|| {},
+            &mut Some(&mut |x| seen.push(x)),
+        )
+        .unwrap();
+        assert_eq!(seen, expected);
+        assert_eq!(n, Some(expected.len() as u64));
+        assert!(pool.lookup(key(1)).unwrap().is_none());
+        assert!(pool.lookup(key(3)).unwrap().is_some());
+        let held = pool.available.load(Ordering::Relaxed);
+        assert!(held < pool.limit);
+        let other = [(&idx, key(2)), (&idx, key(3))];
+        let mut seen = Vec::new();
+        let n = filter::pair(
+            &[],
+            filter::Mode::Adaptive,
+            other,
+            &|| {},
+            &mut Some(&mut |x| {
+                if seen.is_empty() {
+                    pool.clear().unwrap();
+                    assert_eq!(pool.available.load(Ordering::Relaxed), held);
+                }
+                seen.push(x);
+            }),
+        )
+        .unwrap();
+        assert_eq!(seen, clustered.step_by(2).map(TermId).collect::<Vec<_>>());
+        assert_eq!(n, Some(seen.len() as u64));
+        assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+
+        // A local cluster does not justify converting the entire target.
+        assert_eq!(
+            filter::pair(&[], filter::Mode::Adaptive, other, &|| {}, &mut None).unwrap(),
+            n
+        );
+        assert!(pool.lookup(key(3)).unwrap().is_none());
+    }
+}
+
+#[test]
+fn transient_gate_prefers_cursor_for_scattered_point_lookups_and_rejects_partial_targets() {
+    let data = rows(1, (0..65).map(|i| i * 1001 + 1))
+        .chain(rows(2, (1..65_536).step_by(2)))
+        .collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(V5), Mode::Stream, 2 << 20);
+    let pair = [(&idx, key(1)), (&idx, key(2))];
+    assert_eq!(
+        filter::pair(
+            &[],
+            filter::Mode::Adaptive,
+            pair,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
+    assert_eq!(
+        filter::pair(&[], filter::Mode::Target, pair, &|| {}, &mut None).unwrap(),
+        Some(33)
+    );
+    let at = idx.blocks[60].offset + 1;
+    let mut byte = [0; 1];
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    assert_eq!(
+        filter::pair(
+            &[],
+            filter::Mode::Target,
+            pair,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap_err()
+        .kind(),
+        ErrorKind::InvalidData
+    );
+    let pool = idx.packed.as_ref().unwrap();
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    assert!(pool.lookup(key(2)).unwrap().is_none());
+}
+
+#[test]
+fn hybrid_retries_rejected_bitmaps_only_with_enough_demand_for_fences() {
+    // One target ID per four words, too sparse for a bitmap. The
+    // candidate sets span similar frames but differ in their density.
+    let data = rows(1, (0..1024).map(|i| i * 6400 + 1))
+        .chain(rows(2, (0..65).map(|i| i * 102400 + 1)))
+        .chain(rows(3, (0..32768).map(|i| i * 256 + 1)))
+        .collect::<Vec<_>>();
+    let (mut idx, _) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    idx.packed.as_mut().unwrap().shape = Shape::Adaptive;
+    let pool = idx.packed.as_ref().unwrap();
+    let pair = [(&idx, key(1)), (&idx, key(3))];
+    assert_eq!(
+        filter::pair(&[], filter::Mode::Adaptive, pair, &|| {}, &mut None).unwrap(),
+        None
+    );
+    let mut seen = Vec::new();
+    let n = filter::pair(
+        &[],
+        filter::Mode::Hybrid,
+        pair,
+        &|| {},
+        &mut Some(&mut |x| seen.push(x)),
+    )
+    .unwrap();
+    assert_eq!(n, Some(1024));
+    assert_eq!(
+        seen,
+        (0..1024).map(|i| TermId(i * 6400 + 1)).collect::<Vec<_>>()
+    );
+    let thin = [(&idx, key(3)), (&idx, key(2))];
+    assert_eq!(
+        filter::pair(
+            &[],
+            filter::Mode::Hybrid,
+            thin,
+            &|| {},
+            &mut Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
+    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+}
+
+#[test]
+fn multiway_shrinking_masks_preserve_order_duplicates_and_extreme_ids() {
+    use super::filter::Multi as Strategy;
+    let count = 131_026u64;
+    for start in [45, u64::MAX - count + 1] {
+        let series = |step| (0..count).step_by(step).map(|i| start + i);
+        let data = rows(1, series(31))
+            .chain(rows(2, series(2)))
+            .chain(rows(3, series(1)))
+            .chain(rows(4, series(3)))
+            .chain(rows(5, (1..count).step_by(2).map(|i| start + i)))
+            .collect::<Vec<_>>();
+        let mut indexes = [
+            index(&data, Some(V5), Mode::Full, 4 << 20).0,
+            index(&data, Some(IndexVersion::V4), Mode::Full, 4 << 20).0,
+        ];
+        indexes[1].packed.as_mut().unwrap().shape = Shape::Sparse;
+        for idx in &indexes {
+            for prefix in [2, 3] {
+                let plan = idx.plan(key(prefix), &|| {}).unwrap().unwrap();
+                idx.project(plan, &|| {}).unwrap().unwrap();
+            }
+            assert!(
+                idx.packed
+                    .as_ref()
+                    .unwrap()
+                    .lookup(key(3))
+                    .unwrap()
+                    .is_some()
+            );
+        }
+        let [a, b] = &indexes;
+        for ids in [
+            [4, 2, 3, 1, 2],
+            [1, 3, 2, 4, 3],
+            [5, 4, 1, 3, 2],
+            [2, 4, 3, 4, 1],
+        ] {
+            let inputs: Vec<_> = ids
+                .into_iter()
+                .enumerate()
+                .map(|(i, x)| (if i % 2 == 0 { a } else { b }, key(x)))
+                .collect();
+            let expected: Vec<_> = series(31 * 2 * 3)
+                .filter(|_| !ids.contains(&5))
+                .map(TermId)
+                .collect();
+            for policy in [Strategy::Window, Strategy::Feedback, Strategy::Adaptive] {
+                let mut got = Vec::new();
+                let n = filter::many(
+                    &[],
+                    policy,
+                    &inputs,
+                    &|| {},
+                    &mut Some(&mut |x| got.push(x)),
+                )
+                .unwrap();
+                assert_eq!(got, expected);
+                assert_eq!(n, Some(expected.len() as u64));
+                assert_eq!(
+                    filter::many(&[], policy, &inputs, &|| {}, &mut None).unwrap(),
+                    n
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn multiway_no_emission_on_decline_and_charges_return_on_cancel_or_corruption() {
+    use super::filter::Multi as Strategy;
+    let data = rows(1, (1..=8192).step_by(32))
+        .chain(rows(2, 1..=8192))
+        .chain(rows(3, 1..=8192))
+        .collect::<Vec<_>>();
+    let run = |idx: &DiskIndex, check: &dyn Fn()| {
+        let inputs = [1, 2, 3].map(|i| (idx, key(i)));
+        filter::many(
+            &[],
+            Strategy::Feedback,
+            &inputs,
+            check,
+            &mut Some(&mut |_| panic!("early result")),
+        )
+    };
+    let (small, _) = index(&data, Some(V5), Mode::Full, (1 << 20) - 1);
+    assert_eq!(run(&small, &|| {}).unwrap(), None);
+    let (idx, file) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    let pool = idx.packed.as_ref().unwrap();
+    let before = pool.available.load(Ordering::Relaxed);
+    let cancelled = catch_unwind(AssertUnwindSafe(|| {
+        let _ = run(&idx, &|| {
+            if pool.available.load(Ordering::Relaxed) < before {
+                panic!("cancel")
+            }
+        });
+    }));
+    assert!(cancelled.is_err());
+    assert_eq!(pool.available.load(Ordering::Relaxed), before);
+    let at = idx.blocks[44].offset + 1;
+    let mut byte = [0; 1];
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    assert_eq!(
+        run(&idx, &|| {}).unwrap_err().kind(),
+        ErrorKind::InvalidData
+    );
+    assert_eq!(pool.available.load(Ordering::Relaxed), before);
+}
+
+#[test]
+fn one_idle_peer_charge_is_exclusive_and_returns_to_its_owner() {
+    let data = rows(1, (1..=8192).step_by(32))
+        .chain(rows(2, 1..=8192))
+        .chain(rows(3, 1..=8192))
+        .collect::<Vec<_>>();
+    let (idx, _) = index(&data, Some(V5), Mode::Full, 2 << 20);
+    let (peer, _) = index(&data, Some(V5), Mode::Full, 1 << 20);
+    let peers = [None, Some(peer), Some(idx)];
+    let borrower = peers[2].as_ref().unwrap();
+    let a = borrower.packed.as_ref().unwrap();
+    let b = peers[1].as_ref().unwrap().packed.as_ref().unwrap();
+    let _held = a.reserve(1 << 20).unwrap().unwrap();
+    let _more = a.reserve(1).unwrap().unwrap();
+    let pair = [1, 2].map(|i| (borrower, key(i)));
+    let triple = [1, 2, 3].map(|i| (borrower, key(i)));
+    let check = || {};
+    assert_eq!(
+        filter::pair(&[], filter::Mode::Fence, pair, &check, &mut None).unwrap(),
+        None
+    );
+    let mut visited = false;
+    let n = filter::pair(
+        &peers,
+        filter::Mode::Fence,
+        pair,
+        &check,
+        &mut Some(&mut |_| {
+            if !visited {
+                visited = true;
+                assert_eq!(b.available.load(Ordering::Relaxed), 0);
+                let nested =
+                    filter::many(&peers, filter::Multi::Feedback, &triple, &check, &mut None)
+                        .unwrap();
+                assert_eq!(nested, None);
+            }
+        }),
+    )
+    .unwrap();
+    assert!(visited);
+    assert_eq!(n, Some(256));
+    assert_eq!(a.available.load(Ordering::Relaxed), (1 << 20) - 1);
+    assert_eq!(b.available.load(Ordering::Relaxed), 1 << 20);
+    let interrupted = catch_unwind(AssertUnwindSafe(|| {
+        let _ = filter::many(
+            &peers,
+            filter::Multi::Adaptive,
+            &triple,
+            &|| {
+                if b.available.load(Ordering::Relaxed) == 0 {
+                    panic!("cancel")
+                }
+            },
+            &mut None,
+        );
+    }));
+    assert!(interrupted.is_err());
+    assert_eq!(b.available.load(Ordering::Relaxed), 1 << 20);
+    assert_eq!(
+        filter::many(&peers, filter::Multi::Window, &triple, &check, &mut None).unwrap(),
+        Some(256)
+    );
+}

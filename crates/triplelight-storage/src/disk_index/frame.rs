@@ -173,15 +173,6 @@ pub(crate) fn frame_probe<'g>(
 }
 
 impl DiskIndex<3> {
-    /// Only retained V5 triples have this packed header and CRC-32C
-    /// layout. V4 also rotates tags. V6 also uses CRC-32C, but reserves
-    /// width codes for adaptive encodings. Both use their own readers.
-    fn supports_lanes(&self) -> bool {
-        matches!(self.codec, Some(block_codec::Format::Rotated(_)))
-            && self.legacy_sha256.is_none()
-            && self.osp.is_none()
-    }
-
     /// The directory alone can certify that both boundary keys
     /// belong to this posting, before any additional I/O.
     fn continuation(&self, block: usize, key: Row) -> Option<usize> {
