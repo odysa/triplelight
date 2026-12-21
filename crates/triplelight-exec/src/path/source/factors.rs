@@ -69,6 +69,7 @@ fn policy() -> Option<Policy> {
         Ok("contact-labels") => Some(Policy::Count(rectangle::Strategy::ContactLabels)),
         Ok("contact-mixed") => Some(Policy::Count(rectangle::Strategy::ContactMixed)),
         Ok("contact-park") => Some(Policy::Count(rectangle::Strategy::ContactPark)),
+        Ok("contact-thread") => Some(Policy::Count(rectangle::Strategy::ContactThread)),
         Ok("contact-recover") => Some(Policy::Count(rectangle::Strategy::ContactRecover)),
         Ok("contact-groups") => Some(Policy::Count(rectangle::Strategy::ContactGroups)),
         Ok("contact-live") => Some(Policy::Count(rectangle::Strategy::ContactLive)),
