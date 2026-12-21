@@ -144,3 +144,110 @@ race ratio exceeds the logical bound divided by the cheaper forced
 probe count. That comparison only tests how well probe units transfer
 to each metric. Compare traced to plain lower medians for every case
 and mode, and report the lower median and maximum of those ratios.
+
+## Shared-host observations
+
+The [record](../../results/optional-race/trials.jsonl.gz) retains
+768 workers and 1,536 scalar requests. Every request returned the
+expected typed integer. All forced logical counts at 1,024 roots
+match the earlier experiment. All 24 scale and case combinations
+satisfy their work bounds. The [reduction](../../results/optional-race/report.json)
+contains the assignment order, source digests, lower medians and
+all case-level contrasts. The per-case product without an OPTIONAL
+runs the same single plan in all modes.
+
+| Roots | Direct probes | Exception probes | Auto probes | Race probes | Race ratio median | Race ratio maximum |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 30,748 | 11,155 | 12,092 | 16,149 | 1.988 | 2.006 |
+| 16,384 | 491,548 | 164,755 | 181,052 | 231,189 | 1.988 | 2.006 |
+
+Each row sums all 12 cases. Ratios use the cheaper forced value
+per case. The owner with a failed earlier conjunction uses 343
+probes against the cheaper forced 171, below the bound of 347.
+On the spike, auto used 2,051 and 32,771 probes at the two scales.
+Exceptions needed five at either scale and the race used nine.
+A single high-degree key makes total posting length a poor proxy
+for how many keys must be visited. The extra work on several other
+shapes makes the race more costly in aggregate than auto.
+
+The next table compares race to the cheaper forced value separately
+for each metric. Each cell gives the lower median and maximum of the
+12 ratios. Plain CPU is process time, plain elapsed is the worker's
+timed interval and traced index bytes count application-level reads.
+
+| Roots | Request | CPU | Elapsed | Index bytes |
+| ---: | --- | ---: | ---: | ---: |
+| 1,024 | Initial | 1.042 / 1.397 | 1.069 / 1.470 | 1.000 / 1.991 |
+| 1,024 | Repeat | 1.270 / 2.093 | 1.290 / 2.098 | all zero |
+| 16,384 | Initial | 1.051 / 2.232 | 1.037 / 2.302 | 1.000 / 3.880 |
+| 16,384 | Repeat | 1.112 / 2.676 | 1.180 / 2.704 | all zero |
+
+In both scales the smaller logical forced total predicted the
+smaller plain CPU value on all eleven untied initial cases and ten
+of eleven repeats. The repeat reversal was the disjoint case.
+Initial index bytes tied on nine of those eleven at 1,024 roots
+and two at 16,384 roots. Every remaining lower index-byte total
+agreed with the probe ordering. These observations describe this
+fixed set of small synthetic cases.
+
+Two losses illustrate the gap between logical and physical costs.
+
+* At 16,384 roots, disjoint supports cost the race 80,045 index
+  bytes against 20,630 for direct. The trace includes bytes from
+  the speculative scan of the other support. The logical bound
+  allows 65,543 probes against the forced 32,770.
+* With two mandatory postings at that scale, repeated race CPU
+  took 6,783,000 ns against 2,534,584 ns for exceptions. Race
+  used 65,733 probes against 32,868. A count and a seek have
+  equal logical charge but can entail different work. Even the
+  unraced product shows variation between nominally identical
+  plans in separate processes.
+
+All repeated traced requests read zero additional index or
+dictionary bytes. Across the entire 1,536 requests the operating
+system attributed zero disk bytes and zero page-ins to the workers
+during the measured exchanges. No inference about cold device I/O
+is possible. Initial application reads can be satisfied by the OS
+cache.
+
+The lower median transport CPU was 17,375 and 11,500 ns at the two
+scales. The traced to plain CPU ratios over 48 case and mode pairs
+had lower medians of 1.189 and 1.236 for initial and repeated small
+requests, and 1.113 and 1.117 for large requests. The maximum
+CPU ratio was 1.939. Timings include shared-machine variability.
+These results give a reason to keep the schedule opt-in.
+
+## Reproduction
+
+From the artifact checkout, reduce and verify the public record on
+any supported Python host. The `--full` option also retains all cache
+and process counter medians.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-race
+python3 -B "$B/factor_race_report.py" "$P/trials.jsonl.gz" "$OUT/report.json"
+cmp "$P/report.json" "$OUT/report.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_race.py
+```
+
+For fresh capture use Darwin and the worker checkout
+`802999d9c548bf3b485cf31f8c5e191a57bedcf1`. Set `WORKER` and `OUT`
+to separate empty folders and `LOADER` to the checksummed four-order
+CLI at `6970eab1b94a4c56be38da709698a2d6f0930c3f`
+as in [the earlier diagnostic](optional_mass.md). Both binary
+folders contain a revision file with the full source ID and SHA-256
+checksums for the revision file and binary. Build and capture with
+one Rust job, one Rayon thread and no other workers in this panel.
+
+```sh
+B=bench/vldb/wdbench
+CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 cargo +1.100.0 build --release --locked \
+  --manifest-path "$B/Cargo.toml" --example factor_probe --target-dir "$WORKER/target"
+cp "$WORKER/target/release/examples/factor_probe" "$WORKER/"
+git rev-parse HEAD > "$WORKER/revision"
+(cd "$WORKER" && shasum -a 256 revision factor_probe > checksums)
+nice -n 10 python3 -B "$B/factor_race.py" "$OUT/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+python3 -B "$B/factor_race_report.py" "$OUT/trials.jsonl.gz" "$OUT/report.json"
+```
