@@ -42,7 +42,7 @@ class Scale(unittest.TestCase):
                 rows.append(tuple(row))
             raw = b"".join(page_check.TRIPLE.pack(*row) for row in sorted(rows))
             sample = [(s,p,o,o+1) for s,p,o in rng.sample(rows,6)]
-            for mode in ("auto","online","monge","rolling"):
+            for mode in ("auto","online","monge","rolling","elastic","dynamic"):
                 cuts = dict(epochs=0,windows=0,largest=0,groups=0,mixed=0,extra=0,fallback=0,ops_rows=0)
                 leaves = []
                 for strip in page_check.adaptive(BytesIO(raw),len(rows),3,mode,cuts):

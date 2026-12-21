@@ -137,6 +137,9 @@ def check(header, record, images, hashes):
                 require(e["parts"]==cuts["parts"]<=cuts["bound"]<=cuts["uniform_bound"] and
                         cuts["uniform"]<=cuts["uniform_bound"] and cuts["chosen"]<=cuts["groups"] and
                         0<=cuts["regressed"]<=cuts["changed"]<=cuts["fallback"],"fragment counts")
+            if mode in band_model.ELASTIC:
+                require(0<=cuts["mixed_long"]<=cuts["long_bands"]<=cuts["chosen"] and
+                        cuts["long_bands"]<=cuts["extended"]<=layout["windows"],"ordered bands")
             estimate = grid_model.adaptive_dimensions(n,cap,cap,mode)
             require(cuts["epochs"] == estimate["epochs"] and cuts["largest"] <= estimate["largest"]
                     and cuts["groups"] <= estimate["groups"], "cut budget")

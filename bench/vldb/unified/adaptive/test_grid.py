@@ -1,6 +1,6 @@
 """Independent checks for the lexicographic sweep and indivisible-leaf bounds."""
 from io import BytesIO
-from itertools import combinations, product
+from itertools import combinations, product, pairwise
 from pathlib import Path
 import json
 import random
@@ -102,6 +102,30 @@ class Grid(unittest.TestCase):
                                 yield sum(bound for _,_,bound in band_model.emit(rows,k,sizes,False)),sizes
                     sizes,price=band_model.boundaries(rows,k,r)
                     self.assertEqual((price,sizes),min(all_choices()))
+
+    def test_object_ordered_extension_against_all_legal_cut_sequences(self):
+        rng=random.Random(581)
+        for r in (2,3,4):
+            for n in range(1,r*r+1):
+                for k in (1,3,5):
+                    for tied in (False,True):
+                        rows=sorted([(i,rng.randrange(2*r),0 if tied else rng.randrange(4))
+                                     for i in range(n*k-rng.randrange(k))],
+                                    key=lambda row:(row[1],row[2],row[0]))
+                        def all_choices():
+                            for cuts in combinations(range(1,n),min(r,n)-1):
+                                sizes=[]
+                                cost=0
+                                for a,b in pairwise((0,*cuts,n)):
+                                    band=rows[k*a:k*b]
+                                    if b-a>r and any(x[2]>y[2] for x,y in pairwise(band)):
+                                        break
+                                    sizes.append(b-a)
+                                    cost+=(b-a)*len({p for _,p,_ in band})
+                                else:
+                                    yield cost,sizes
+                        sizes,price=band_model.boundaries(rows,k,r,True)
+                        self.assertEqual((price,sizes),min(all_choices()))
 
     def test_bounded_fragment_replays_and_queue_regressions(self):
         count=0
