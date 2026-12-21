@@ -734,3 +734,58 @@ cd bench/vldb/unified/radical
 python3 -B study/tilings.py results/spans/small-spans.jsonl --spans --controls results/rect/small.jsonl
 python3 -B study/tilings.py results/spans/spans.jsonl --spans --controls results/rect/structural.jsonl
 ```
+
+## Periodic owners
+
+Measured revision `fdbc31acb2cd648bfe23b8535d6e948ed598f9d9` used the
+[fixed protocol](../../../../../docs/unified-radical.md#periodic-owners-in-original-subject-order).
+The [small](spans/small-periodic.jsonl) and [structural](spans/periodic.jsonl)
+ledgers retain every image. All 54 completed, including 324 full scans
+and 54 weighted positive-closure checks. No solver budget refusals.
+Largest structural process RSS was 319,307,776 bytes including oracles.
+Inputs, peak, image sections and logical work are reported separately.
+No timing or default policy was selected.
+
+One million triples per synthetic graph. The last two rows use the
+two structural training inputs. The last column gives vertices in
+the query-local positive graph for runs, whole stride and splice.
+Every selected synthetic step is 250. GO-basic selected 2 for whole
+and 3 for splice, citations selected 2 for both.
+
+| Graph | Runs bytes | Whole bytes | Splice bytes | Vertices across layouts |
+|---|---:|---:|---:|---|
+| cluster | 1,336,501 | 1,336,501 | 1,336,501 | 1,012 / 1,012 / 1,012 |
+| stripe | 3,932,773 | 1,281,685 | 1,281,685 | 193,822 / 1,029 / 1,029 |
+| scar | 4,081,197 | 4,081,197 | 1,534,813 | 193,821 / 193,821 / 3,065 |
+| pure | 2,992,045 | 21,357 | 21,357 | 193,822 / 1,029 / 1,029 |
+| mix | 1,767,045 | 22,045 | 22,045 | 194,822 / 2,541 / 2,541 |
+| poly | 2,993,733 | 3,015,405 | 3,015,405 | 194,578 / 194,845 / 194,845 |
+| random | 8,219,021 | 8,219,021 | 8,219,021 | 443,572 / 443,572 / 443,572 |
+| shift | 648,885 | 648,885 | 648,885 | 62,184 / 62,184 / 62,184 |
+| GO-basic | 550,309 | 560,053 | 587,061 | 181,416 / 181,427 / 182,939 |
+| citations | 1,279,381 | 1,289,789 | 1,382,109 | 115,571 / 115,639 / 194,719 |
+
+The coordinate swap in stripe changes the ordinary run count from
+128,500 to 1,000,000. A single shared step restores 128,500, while
+retaining 62,750 distinct heads because of the private objects.
+The stripe intersection workload drops from 133,017,112 logical
+bytes to 1,972,024, with repeated-arm witness reads falling from
+379,067,664 to 62,258,760. The SPO seek workload increases from
+14,542,656 to 15,259,544 bytes. On scar, two perturbed waves defeat
+the whole-posting rule. Splicing reduces 999,986 tokens to 135,500,
+but increases SPO seek work from 15,156,856 to 22,788,232 bytes.
+
+For poly the shared step saves 62,250 occurrences while increasing
+image size. On GO-basic the splice saves 1,126 tokens but adds 36,752
+bytes. Citations saves 1,561 while adding 102,728 bytes. Closure graph
+arc counts increase from 231,823 to 259,226 and 460,531 to 579,405
+respectively. The two-arm event sweep reduces some read counts even
+on the real data. That change includes an execution algorithm change
+and cannot isolate a benefit of the physical layout. In particular
+no rule here implies encoded-size, setup or runtime dominance.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/spans/small-periodic.jsonl --periodic
+python3 -B study/tilings.py results/spans/periodic.jsonl --periodic
+```
