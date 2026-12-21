@@ -31,7 +31,8 @@ impl Plan {
     pub(super) fn compile(p: &P, reverse: bool, mode: Mode) -> Option<Self> {
         match oriented(p, reverse).0 {
             P::Alt(..) if mode != Mode::Tail => {}
-            P::Star(_) | P::Plus(_) | P::Opt(_) if matches!(mode, Mode::Tail | Mode::Both) => {}
+            P::Star(_) | P::Plus(_) | P::Opt(_)
+                if matches!(mode, Mode::Tail | Mode::Both | Mode::Compact) => {}
             _ => return None,
         }
         let mut plan = Self {

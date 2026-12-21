@@ -253,3 +253,111 @@ fn cancellation_during_a_prefix_never_commits_its_partial_count() {
         assert_eq!(f.hits, 0);
     });
 }
+
+#[test]
+fn nonunit_keys_survive_permutations_without_repeating_their_counts() {
+    use exceptions::Capture;
+    fixture(&[], 1 << 16, |scope| {
+        let mut c = Capture::new(scope, true);
+        for (id, w) in [
+            (3, 5),
+            (3, 5),
+            (5, 0),
+            (7, 1),
+            (1, 2),
+            (3, 5),
+            (u64::MAX, 4),
+            (1, 2),
+        ] {
+            c.observe(TermId(id), w);
+        }
+        let index = c.finish(|| {}).unwrap();
+        assert_eq!(index.keys(), 3);
+        // Every retained binding with a key replays the same weight
+        // regardless of the order in which selection observed the key.
+        let rows = [101, 1, 102, 3, 103, 1, 104, u64::MAX, 105, 7].map(TermId);
+        assert_eq!(index.total(&rows, 2, 1, || {}), Some(14));
+        assert_eq!(index.total(&[], 2, 1, || {}), Some(0));
+    });
+}
+
+#[test]
+fn refusal_after_a_nonempty_prefix_invalidates_every_previous_weight() {
+    use exceptions::Capture;
+    fixture(&[], 4096, |scope| {
+        let budget = scope.budget.unwrap();
+        let mut c = Capture::new(scope, true);
+        for i in 1..=4 {
+            c.observe(TermId(i), 2);
+        }
+        assert_eq!(budget.used(), 64);
+        // Growing four 16-byte entries holds the old and the next allocation.
+        let other = budget.try_charge(budget.available() - 127).unwrap();
+        c.observe(TermId(5), 3);
+        assert_eq!(budget.report().unwrap().refusals, 1);
+        drop(other);
+        assert_eq!(budget.used(), 0);
+        c.observe(TermId(6), 9);
+        assert!(c.finish(|| {}).is_none());
+
+        for n in [16, 17] {
+            let mut c = Capture::new(scope, true);
+            for i in 1..=n {
+                c.observe(TermId(i), 2);
+            }
+            assert_eq!(c.finish(|| {}).is_some(), n == 16);
+        }
+        let mut c = Capture::new(scope, true);
+        c.observe(TermId(1), 2);
+        c.observe(TermId(2), usize::MAX as u128 + 1);
+        assert!(c.finish(|| {}).is_none());
+        let mut c = Capture::new(scope, true);
+        c.observe(TermId(1), usize::MAX as u128);
+        let index = c.finish(|| {}).unwrap();
+        assert_eq!(index.total(&[TermId(1)], 1, 0, || {}), Some(usize::MAX));
+        assert_eq!(index.total(&[TermId(1), TermId(2)], 1, 0, || {}), None);
+        let mut rows = scope.list::<Row>(40);
+        assert!(rows.stage_capacity(usize::MAX).is_none());
+    });
+}
+
+#[test]
+fn interrupts_in_exception_sort_and_postselection_count_release_staged_memory() {
+    use crate::{Interrupt, limits::Interrupted};
+    use exceptions::Capture;
+    use std::{
+        cell::Cell,
+        panic::{AssertUnwindSafe, catch_unwind},
+    };
+    fixture(&[], 1 << 20, |scope| {
+        for sorting in [true, false] {
+            let stop = Interrupt::new();
+            let seen = Cell::new(0);
+            let poll = || {
+                let n = seen.get();
+                seen.set(n + 1);
+                if n == 1 {
+                    stop.cancel();
+                }
+                stop.check();
+            };
+            let failed = catch_unwind(AssertUnwindSafe(|| {
+                let mut c = Capture::new(scope, true);
+                for i in (1..=4096).rev() {
+                    c.observe(TermId(i), 2);
+                }
+                let index = c
+                    .finish(|| {
+                        if sorting {
+                            poll()
+                        }
+                    })
+                    .unwrap();
+                let cells = vec![TermId(1); 4097];
+                index.total(&cells, 1, 0, poll)
+            }));
+            assert!(failed.unwrap_err().is::<Interrupted>());
+            assert_eq!(scope.budget.unwrap().used(), 0);
+        }
+    });
+}

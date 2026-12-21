@@ -1,6 +1,7 @@
 //! A path with a BGP-bound endpoint and a constant contributes a
 //! multiplicity, never new columns. Filter by its support while producing
 //! the BGP. Restore its multiplicity only on complete bindings.
+mod exceptions;
 mod plan;
 mod sparse;
 mod support;
@@ -21,6 +22,7 @@ enum Mode {
     Tail,
     Bag,
     Both,
+    Compact,
 }
 
 fn mode() -> Option<Mode> {
@@ -30,6 +32,7 @@ fn mode() -> Option<Mode> {
         Ok("tail") => Some(Mode::Tail),
         Ok("bag") => Some(Mode::Bag),
         Ok("both") => Some(Mode::Both),
+        Ok("compact") => Some(Mode::Compact),
         _ => None,
     })
 }
@@ -102,21 +105,41 @@ impl<'a> Factors<'a> {
         weight
     }
 
-    fn report(&self, trace: &mut Option<Diagnostics>, kept: usize) {
-        if let Some(tr) = trace {
-            tr.note("branches", self.plan.terms().len());
-            tr.note("support", self.support.size());
-            tr.note("support_probes", self.support.probes());
-            tr.note("slots", self.memo.len());
-            tr.note("calls", self.calls);
-            tr.note("hits", self.hits);
-            tr.note("terminal_tests", self.traversed);
-            tr.note("survivors", kept);
-        }
+    fn counters(&self) -> [(&'static str, u64); 7] {
+        [
+            ("branches", self.plan.terms().len() as u64),
+            ("support", self.support.size() as u64),
+            ("support_probes", self.support.probes() as u64),
+            ("slots", self.memo.len() as u64),
+            ("calls", self.calls),
+            ("hits", self.hits),
+            ("terminal_tests", self.traversed),
+        ]
     }
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    fn expand_unary(
+        &self,
+        flat: &[TermId],
+        key: usize,
+        capacity: usize,
+        mut weight: impl FnMut(TermId) -> u128,
+    ) -> Option<Vec<Row>> {
+        let mut out = self.list(self.row_bytes());
+        out.stage_capacity(capacity)?;
+        for row in flat.chunks_exact(self.vars.len()) {
+            for _ in 0..weight(row[key]) {
+                if out.len().is_multiple_of(4096) {
+                    self.check()
+                }
+                out.stage(|| row.to_vec())?;
+            }
+        }
+        self.check();
+        Some(out.values)
+    }
+
     // The caller proved an unbound singleton input and triple-term-free
     // patterns, and already tried the sparse star and support producers.
     pub(in crate::path) fn factor_unary(
@@ -200,7 +223,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     drop(template);
                 }
                 let mut factors = Factors::new(&scope, plan, target)?;
-                let flat = self.select_bgp_keys(patterns, key, |id| factors.weight(id, check) != 0);
+                let mut extra = exceptions::Capture::new(&scope, mode == Mode::Compact && !boolean);
+                let flat = self.select_bgp_keys(patterns, key, |id| {
+                    let weight = factors.weight(id, check);
+                    extra.observe(id, weight);
+                    weight != 0
+                });
                 let _flat = self
                     .budget
                     .map(|b| b.try_charge(flat.capacity() as u64 * 8))
@@ -208,24 +236,39 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     .ok()?;
                 let w = self.vars.len();
                 let kept = flat.len() / w;
-                let mut out = self.list(self.row_bytes());
-                out.stage_capacity(kept)?;
-                for row in flat.chunks_exact(w) {
-                    let weight = if boolean {
-                        1
-                    } else {
-                        factors.weight(row[key], check)
-                    };
-                    for _ in 0..weight {
-                        if out.len().is_multiple_of(4096) {
-                            self.check()
-                        }
-                        out.stage(|| row.to_vec())?;
+                let (rows, counters) = if let Some(index) = extra.finish(check) {
+                    let counters = factors.counters();
+                    drop(factors);
+                    let total = index.total(&flat, w, key, check)?;
+                    let rows =
+                        self.expand_unary(&flat, key, total, |id| index.weight(id) as u128)?;
+                    if let Some(tr) = &mut trace {
+                        tr.note("exception_keys", index.keys());
                     }
+                    (rows, counters)
+                } else {
+                    let rows = self.expand_unary(&flat, key, kept, |id| {
+                        if boolean {
+                            1
+                        } else {
+                            factors.weight(id, check)
+                        }
+                    })?;
+                    if mode == Mode::Compact
+                        && !boolean
+                        && let Some(tr) = &mut trace
+                    {
+                        tr.note("exception_refused", true);
+                    }
+                    (rows, factors.counters())
+                };
+                if let Some(tr) = &mut trace {
+                    for (name, value) in counters {
+                        tr.note(name, value);
+                    }
+                    tr.note("survivors", kept);
                 }
-                self.check();
-                factors.report(&mut trace, kept);
-                Some(out.values)
+                Some(rows)
             })
         };
         // Only this attempt holds proof and memo space during production.
