@@ -24,11 +24,17 @@ fn hold(pool: &Pool, bytes: usize, purpose: Reservation) -> Charge {
 fn whole_charges_win_and_short_peers_can_decline() {
     let (a, b, c) = (pool(BYTES), pool(LARGE), pool(SMALL));
     for (owner, peers) in [(&a, [&b, &c, &a]), (&b, [&b, &c, &a])] {
-        let guard = acquire(owner, peers.into_iter(), true).unwrap().unwrap();
+        let guard = acquire(owner, peers.into_iter(), true, BYTES)
+            .unwrap()
+            .unwrap();
         assert_eq!((free(&a), free(&b), free(&c)), (0, LARGE, SMALL));
         drop(guard);
     }
-    assert!(acquire(&b, [&c, &b].into_iter(), false).unwrap().is_none());
+    assert!(
+        acquire(&b, [&c, &b].into_iter(), false, BYTES)
+            .unwrap()
+            .is_none()
+    );
     assert_eq!((free(&a), free(&b), free(&c)), (BYTES, LARGE, SMALL));
 }
 
@@ -40,14 +46,14 @@ fn fragmented_balances_restore_exactly_across_refusal_and_clear() {
     let _other = hold(&c, 130_000, Reservation::Scratch);
     let before = [free(&a), free(&b), free(&c)];
     let total: usize = before.iter().sum();
-    let guard = acquire(&a, [&a, &b, &c].into_iter(), true)
+    let guard = acquire(&a, [&a, &b, &c].into_iter(), true, BYTES)
         .unwrap()
         .unwrap();
     assert_eq!([free(&a), free(&b), free(&c)], [0, 0, total - BYTES]);
     a.clear().unwrap();
     c.clear().unwrap();
     assert!(
-        acquire(&c, [&a, &b, &c].into_iter(), true)
+        acquire(&c, [&a, &b, &c].into_iter(), true, BYTES)
             .unwrap()
             .is_none()
     );
@@ -57,7 +63,7 @@ fn fragmented_balances_restore_exactly_across_refusal_and_clear() {
     let one_short = hold(&c, total - BYTES + 1, Reservation::Scratch);
     let low = free(&c);
     assert!(
-        acquire(&a, [&a, &b, &c].into_iter(), true)
+        acquire(&a, [&a, &b, &c].into_iter(), true, BYTES)
             .unwrap()
             .is_none()
     );
@@ -70,7 +76,7 @@ fn fragmented_balances_restore_exactly_across_refusal_and_clear() {
 fn cancellation_and_late_mutex_error_refund_partial_debits() {
     let (a, b) = (pool(LARGE), pool(SMALL));
     let cancelled = catch_unwind(AssertUnwindSafe(|| {
-        let _guard = acquire(&a, [&b].into_iter(), true).unwrap().unwrap();
+        let _guard = acquire(&a, [&b].into_iter(), true, BYTES).unwrap().unwrap();
         assert_eq!(free(&a), 0);
         panic!("cancel")
     }));
@@ -81,7 +87,7 @@ fn cancellation_and_late_mutex_error_refund_partial_debits() {
         panic!("poison")
     }));
     assert!(poisoned.is_err());
-    assert!(split([&a, &b].into_iter()).is_err());
+    assert!(split([&a, &b].into_iter(), BYTES).is_err());
     assert_eq!((free(&a), free(&b)), (LARGE, SMALL));
 }
 
@@ -93,7 +99,7 @@ fn concurrent_opposite_owners_never_spend_the_same_credit() {
         let contenders = [(&a, &b), (&b, &a)].map(|(owner, peer)| {
             let both = &both;
             scope.spawn(move || {
-                let held = acquire(owner, [peer].into_iter(), true).unwrap();
+                let held = acquire(owner, [peer].into_iter(), true, BYTES).unwrap();
                 both.wait();
                 both.wait();
                 held.is_some()

@@ -399,11 +399,22 @@ impl DiskIndex<3> {
         if blocks.len() <= 64 {
             cap = cap.min(blocks.iter().map(|b| b.length as usize).sum());
         }
-        // 6 KiB logical triples, 2 KiB projected lane, 2 KiB sparse repack,
-        // 2 KiB codec scratch. A shared index can additionally read two raw
-        // donors and hold decoded triples and an ordered donor lane.
-        let scratch = run + cap + (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 };
+        let scratch = run + cap + self.frame_workspace();
         Ok((TailRange::All(rows, cap), scratch))
+    }
+
+    // 6 KiB logical triples, 2 KiB projected lane, 2 KiB sparse repack,
+    // 2 KiB codec scratch. A shared index can additionally read two raw
+    // donors and hold decoded triples and an ordered donor lane.
+    fn frame_workspace(&self) -> usize {
+        (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 }
+    }
+
+    /// A target can stage a read plan only for an unshared V5 index.
+    /// In the other layouts the donor run shares the primary capacity.
+    pub(super) fn filtered_workspace(&self, prefix_blocks: usize) -> usize {
+        let staged = if self.supports_lanes() { fetch::staged_bytes(prefix_blocks) } else { 0 };
+        READ_BYTES + self.frame_workspace() + staged
     }
 
     /// Project a two-column prefix one checked frame at a time.
