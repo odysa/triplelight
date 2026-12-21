@@ -1,6 +1,6 @@
 //! Subject-first order visits all productions containing the rank. Label-first
 //! order reads the grammar intervals. Interleaved orders merge streams.
-use super::{partition, run, Relation, Tail};
+use super::{partition, run, Relation, Series, Tail};
 use crate::contract::{Order, Triple, Work};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -32,11 +32,11 @@ struct Posting {
 }
 
 impl Relation {
-    fn posting_span(&self, list: &Posting, i: usize, w: &mut Work) -> Range<usize> {
+    fn posting_span(&self, list: &Posting, i: usize, w: &mut Work) -> Series {
         if list.heads.is_empty() {
             self.owner(i, w)
         } else {
-            self.ranges.span(list.heads[i], w)
+            self.series(list.heads[i], w)
         }
     }
 
@@ -141,7 +141,7 @@ impl Relation {
                         return 0;
                     }
                     let mut visits = 0;
-                    self.ranges.covering(rank, w, |h, _, w| {
+                    self.subject_heads(rank, w, |h, _, w| {
                         visits += self.local(h, &(start..end), w).len();
                         true
                     });
@@ -171,7 +171,15 @@ impl Relation {
                             partition(slots.clone(), |i| self.owner(i, w).end <= rows.start);
                         let end =
                             partition(start..slots.end, |i| self.owner(i, w).start < rows.end);
-                        visits += end - start;
+                        // All owners of this terminal belong to one
+                        // residue. A window between samples can cross
+                        // at most one hull without touching a rank.
+                        if self.stride().is_none()
+                            || start == end
+                            || self.owner(start, w).clipped(rows.clone()).len() != 0
+                        {
+                            visits += end - start;
+                        }
                         true
                     });
                     visits as u128 * u128::from(q.weight)
@@ -237,7 +245,7 @@ impl Relation {
             return true;
         }
         let mut buffer = Vec::new();
-        let complete = self.ranges.covering(rank, w, |id, single, w| {
+        let complete = self.subject_heads(rank, w, |id, single, w| {
             let direct = single && (axis == 1 || fixed.is_some());
             for at in self.local(id, &label, w) {
                 let group = self.local_range(at, w);
@@ -294,7 +302,7 @@ impl Relation {
                 if span.start >= subjects.end {
                     break;
                 }
-                for r in span.start.max(subjects.start)..span.end.min(subjects.end) {
+                for r in span.clipped(subjects.clone()).positions() {
                     let s = self.subjects.at(r, w);
                     if !emit(s, w) {
                         return;
@@ -327,7 +335,7 @@ impl Relation {
         !self.receivers.covering(t, w, |g, _, w| {
             let at = run(&self.by_label, g, w);
             let i = partition(at.clone(), |i| self.owner(i, w).end <= rank);
-            i == at.end || self.owner(i, w).start > rank
+            i == at.end || !self.owner(i, w).contains(&rank)
         })
     }
 
@@ -339,7 +347,7 @@ impl Relation {
                     return 0;
                 };
                 let mut n = 0;
-                self.ranges.covering(r, w, |id, _, w| {
+                self.subject_heads(r, w, |id, _, w| {
                     n += self.local_count(id, &(0..self.p.len()), w);
                     true
                 });
@@ -363,7 +371,7 @@ impl Relation {
                 };
                 let t = self.label_range(1, Some(p), Window::ALL, w);
                 let mut n = 0;
-                self.ranges.covering(r, w, |id, _, w| {
+                self.subject_heads(r, w, |id, _, w| {
                     n += self.local_count(id, &t, w);
                     true
                 });
@@ -409,17 +417,18 @@ impl Relation {
                     partition(tokens.clone(), |j| self.owner(j, w).end <= subjects.start)
                 };
                 if at < tokens.end {
-                    let span = self.owner(at, w);
-                    if span.start < subjects.end {
+                    let span = self.owner(at, w).clipped(subjects.clone());
+                    if span.start < span.end {
                         let other = if axis == 1 {
                             self.o.get(t, w)
                         } else {
                             self.p.get(t, w)
                         };
                         queue.push(Reverse((
-                            span.start.max(subjects.start),
+                            span.start,
                             other,
                             span.end,
+                            span.step,
                             at + 1,
                             tokens.end,
                         )));
@@ -430,7 +439,7 @@ impl Relation {
                 true
             });
         }
-        while let Some(Reverse((rank, other, end, next, limit))) = queue.pop() {
+        while let Some(Reverse((rank, other, end, step, next, limit))) = queue.pop() {
             let s = self.subjects.at(rank, w);
             let row = if axis == 1 {
                 [s, group, other]
@@ -440,16 +449,16 @@ impl Relation {
             if !push(row, w, emit) {
                 return false;
             }
-            let (r, e, pos) = if rank + 1 < end {
-                (rank + 1, end, next)
+            let (r, e, stride, pos) = if end - rank > step {
+                (rank + step, end, step, next)
             } else if next < limit {
                 let span = self.owner(next, w);
-                (span.start, span.end, next + 1)
+                (span.start, span.end, span.step, next + 1)
             } else {
                 continue;
             };
             if r < subjects.end {
-                queue.push(Reverse((r, other, e, pos, limit)));
+                queue.push(Reverse((r, other, e, stride, pos, limit)));
                 w.buffered += 1;
                 w.sorted += 1;
             }
@@ -509,7 +518,7 @@ impl Relation {
                 let [p, o] = self.pair(t, w);
                 let list = self.posting(t, w);
                 for at in list.positions.clone() {
-                    for r in self.posting_span(&list, at, w) {
+                    for r in self.posting_span(&list, at, w).positions() {
                         let s = self.subjects.at(r, w);
                         if !push([s, p, o], w, emit) {
                             return;
@@ -561,9 +570,9 @@ impl Relation {
             while !a.is_empty() && !b.is_empty() {
                 let l = self.posting_span(&la, a.start, w);
                 let r = self.posting_span(&lb, b.start, w);
-                let overlap = l.start.max(r.start)..l.end.min(r.end);
+                let overlap = l.overlap(r);
                 if let Some(sink) = emit.as_deref_mut() {
-                    for id in overlap {
+                    for id in overlap.positions() {
                         count += 1;
                         if !sink(self.subjects.at(id, w)) {
                             return count;
@@ -621,6 +630,38 @@ impl Relation {
             .map(|&p| self.label_range(1, Some(p), Window::ALL, w))
             .collect();
         w.buffered += keys.len() as u64;
+        if let Some(step) = self.stride() {
+            if let [left, right] = keys.as_slice() {
+                return Some(super::grammar::stride::count(
+                    step,
+                    self.heads(),
+                    |id, w| {
+                        let a = self.local_count(id, left, w);
+                        let b = if left == right {
+                            a
+                        } else {
+                            self.local_count(id, right, w)
+                        };
+                        (self.series(id, w), [a, b])
+                    },
+                    w,
+                ));
+            }
+            let mut degrees = vec![0; keys.len()];
+            w.buffered += keys.len() as u64;
+            let mut sum = 0u128;
+            for s in 0..self.subjects.len() {
+                degrees.fill(0);
+                self.subject_heads(s, w, |h, _, w| {
+                    for (n, key) in degrees.iter_mut().zip(&keys) {
+                        *n += self.local_count(h, key, w);
+                    }
+                    true
+                });
+                sum = sum.checked_add(nonnegative_product(&degrees)?)?;
+            }
+            return Some(sum);
+        }
         if self.ranges.crossing() {
             return self.sweep(&keys, w);
         }

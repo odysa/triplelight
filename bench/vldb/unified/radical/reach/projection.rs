@@ -43,18 +43,18 @@ pub(super) struct Receivers {
     bridges: Vec<(usize, usize)>,
 }
 impl Receivers {
-    pub fn new(d: usize, c: usize) -> Self {
+    pub fn new(d: usize, c: usize, lanes: usize) -> Self {
         Self {
             offsets: Vec::with_capacity(d + 1),
             owners: Vec::with_capacity(c),
             weights: Vec::with_capacity(d),
-            bridges: Vec::with_capacity(d),
+            bridges: Vec::with_capacity(d * lanes),
         }
     }
     pub fn push(
         &mut self,
         weight: u128,
-        subject: Option<usize>,
+        views: impl Iterator<Item = usize>,
         heads: impl Iterator<Item = usize>,
     ) {
         let start = self.owners.len();
@@ -71,7 +71,7 @@ impl Receivers {
         }
         let v = self.weights.len() - 1;
         self.weights[v] += weight;
-        if let Some(rank) = subject {
+        for rank in views {
             self.bridges.push((v, rank));
         }
     }
@@ -169,17 +169,49 @@ impl Predicate {
     pub fn count(
         self,
         sources: &[(u64, u64)],
-        mut rank: impl FnMut(u64, &mut Work) -> Option<usize>,
+        mut views: impl FnMut(u64, &mut Work) -> [Option<usize>; 3],
+        dual: bool,
         tokens: usize,
         capture: usize,
         limit: usize,
         w: &mut Work,
     ) -> Result<Reach, Failure> {
         let n = self.objects() + self.weights.len();
-        let mut graph = Solver::build(n, capture, limit, |emit| self.enumerate(emit), w)?;
-        for &(s, weight) in sources {
+        // One source hub fans into all address spaces. Charging the
+        // source at each slab instead would count a target reached
+        // through two paths twice.
+        let mut hubs = Vec::new();
+        if dual {
+            hubs.reserve_exact(sources.len());
+            w.buffered += sources.len() as u64;
+            for &(s, _) in sources {
+                hubs.push(views(s, w).map(|r| {
+                    r.and_then(|i| slab(&self.boundaries, i))
+                        .unwrap_or(usize::MAX)
+                }));
+            }
+        }
+        let mut graph = Solver::build(
+            n + hubs.len(),
+            capture,
+            limit,
+            |emit| {
+                self.enumerate(emit);
+                for (i, pair) in hubs.iter().enumerate() {
+                    for &target in pair {
+                        if target != usize::MAX {
+                            emit(n + i, self.base + target);
+                        }
+                    }
+                }
+            },
+            w,
+        )?;
+        for (i, &(s, weight)) in sources.iter().enumerate() {
             if weight > 0 {
-                if let Some(id) = rank(s, w).and_then(|i| slab(&self.boundaries, i)) {
+                if dual {
+                    graph.add_source(n + i, weight);
+                } else if let Some(id) = views(s, w)[0].and_then(|r| slab(&self.boundaries, r)) {
                     graph.add_source(self.base + id, weight);
                 }
             }

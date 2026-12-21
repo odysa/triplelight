@@ -2,6 +2,8 @@
 //! builds and opens one index, then verifies six complete sorted scans.
 #[path = "../../contract.rs"]
 pub mod contract;
+#[path = "fixtures/periodic.rs"]
+mod periodic;
 #[path = "../mod.rs"]
 pub mod radical;
 #[path = "../selection.rs"]
@@ -52,7 +54,8 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
     let f = Workload::Subjects(&outgoing);
     let r = Workload::Labels(&incoming);
     let route = Routing::Reverse;
-    let directory = layout.strip_prefix("span-");
+    let progression = layout.strip_prefix("period-");
+    let directory = layout.strip_prefix("span-").or(progression);
     let (db, tiles, expect) = if let Some(name) = directory {
         let build = selection::parse(name).ok_or_else(|| io::Error::other("unknown fold"))?;
         let db = build(&rows);
@@ -148,6 +151,9 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
         assert_eq!(witnesses, oracle);
         assert_eq!(work.decoded, 0);
         println!("witnesses={witnesses} star_read={}", work.read_bytes);
+    }
+    if progression.is_some() {
+        periodic::measure(&db, &rows);
     }
     drop(image);
     let mut forward = Work::default();

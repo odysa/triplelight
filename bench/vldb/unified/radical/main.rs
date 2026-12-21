@@ -111,7 +111,7 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "(build|flat|local|runs|classes|vertical|horizontal|best|minimum)[-forward|-reverse][-search|-rank] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | reach IMAGE P LEFT.tsv RIGHT.tsv",
+                "(build|flat|local|runs|stride|stride:D|splice|splice:D|classes|vertical|horizontal|best|minimum)[-forward|-reverse][-search|-rank] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | reach IMAGE P LEFT.tsv RIGHT.tsv",
             ))
         }
     }

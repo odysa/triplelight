@@ -11,6 +11,8 @@ import subprocess
 
 from ledger import digest, REAL
 
+PROGRESSIONS = tuple(f"period-{rule}-reverse" for rule in ("runs", "stride", "splice"))
+PERIODIC = ("cluster", "stripe", "scar", "pure", "mix", "poly", "random", "shift")
 LAYOUTS = ("vertical", "horizontal", "minimum", "subject", "label")
 JOINT = ("joint", "reuse")
 DIRECTORIES = tuple(
@@ -47,7 +49,8 @@ def attempt(exe, layout, source):
 
 def campaign(args):
     sources = {}
-    inputs = {graph: (graph, str(args.n)) for graph in GRAPHS}
+    graphs = PERIODIC if args.periodic else GRAPHS
+    inputs = {graph: (graph, str(args.n)) for graph in graphs}
     if args.sources:
         for graph in REAL:
             folder = args.sources / f"l4-pilot-{graph}"
@@ -79,6 +82,8 @@ def campaign(args):
         manifest.update(
             schema="tile-joint-1", controls=digest(args.controls), layouts=JOINT
         )
+    if args.periodic:
+        manifest.update(schema="tile-periodic-1", layouts=PROGRESSIONS)
     if args.spans:
         manifest.update(schema="tile-spans-1", layouts=DIRECTORIES)
     if args.pair:
@@ -336,6 +341,72 @@ def verify_spans(path, controls):
     )
 
 
+def verify_periodic(path):
+    with path.open() as stream:
+        manifest, *events, footer = map(json.loads, stream)
+    names = PERIODIC + (REAL if manifest["source"] else ())
+    if (
+        manifest["schema"] != "tile-periodic-1"
+        or manifest["graphs"] != list(names)
+        or manifest["layouts"] != list(PROGRESSIONS)
+        or footer != {"failed": 0, "unchanged": True}
+        or [(e["graph"], e["layout"]) for e in events]
+        != list(product(names, PROGRESSIONS))
+    ):
+        raise ValueError("incomplete progression study")
+    for graph in names:
+        images = [e for e in events if e["graph"] == graph]
+        base, whole, cut = images
+        n = manifest["source"][graph]["rows"] if graph in REAL else manifest["n"]
+        if base["period"] != 1 or not cut["tiles"] <= whole["tiles"] <= base["tiles"]:
+            raise ValueError("additional cuts lost optimality")
+        for e in images:
+            if (
+                e["verified"] != 6
+                or e["price"] != 3
+                or e["samples"] != min(1024, n)
+                or e["n"] != n
+                or e["process_peak_bytes"] > 2 << 30
+                or e["bytes"]
+                != sum(e[k] for k in ("payload", "nav", "replicas", "framing"))
+                or any(
+                    e[k] != base[k]
+                    for k in (
+                        "subjects",
+                        "labels",
+                        "outgoing",
+                        "witnesses",
+                        "mixed",
+                        "matches",
+                        "predicate_edges",
+                        "positive",
+                    )
+                )
+                or any(e[f"found{i}"] != base[f"found{i}"] for i in range(6))
+            ):
+                raise ValueError("input, answer, image or budget mismatch")
+            if (
+                not 1 <= e["period"] < e["subjects"]
+                or (e["period"] == 1) != (e["tiles"] == base["tiles"])
+                or e["period"] == 1
+                and e["bytes"] != base["bytes"]
+                or e["incoming"] > base["incoming"]
+            ):
+                raise ValueError("invalid stride or token gain")
+            if (
+                e["limit"] != 256 << 20
+                or e["reached"] not in (0, 1)
+                or (e["bound"] <= e["limit"]) != bool(e["reached"])
+                or e["reached"]
+                and not 0 < e["tokens"] <= e["predicate_edges"]
+            ):
+                raise ValueError("invalid reachability outcome")
+    admitted = sum(e["reached"] for e in events)
+    print(
+        f"{len(events)} progression images, {len(events) * 6} scans, {admitted} positive-path results, {len(events) - admitted} budget refusals"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
@@ -343,16 +414,25 @@ def main():
     parser.add_argument("--sources", type=Path)
     parser.add_argument("--controls", type=Path)
     parser.add_argument("--pair", type=Path)
+    parser.add_argument("--periodic", action="store_true")
     parser.add_argument("--spans", action="store_true")
     parser.add_argument("--n", type=int, default=1_000_000)
     args = parser.parse_args()
+    if args.periodic and (
+        args.spans or args.controls or args.pair or args.n not in (1600, 1_000_000)
+    ):
+        parser.error(
+            "--periodic requires --n 1600 or 1000000, without other study modes"
+        )
     if args.spans and (not args.controls or args.pair):
         parser.error("--spans requires --controls alone")
     if args.pair and not args.controls:
         parser.error("--pair requires --controls")
     if args.exe:
         campaign(args)
-    if args.spans:
+    if args.periodic:
+        verify_periodic(args.out)
+    elif args.spans:
         verify_spans(args.out, args.controls)
     elif args.pair:
         verify_pair(args.pair, args.controls, args.out)

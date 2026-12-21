@@ -153,6 +153,7 @@ impl Relation {
         });
         let (p, o): (Vec<_>, Vec<_>) = labels.into_iter().map(|[p, o]| (p, o)).unzip();
         Self {
+            layout: Default::default(),
             total,
             subjects: Column::increasing(subjects),
             ranges,

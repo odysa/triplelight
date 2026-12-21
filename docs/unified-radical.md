@@ -2255,3 +2255,213 @@ python3 -B study/tilings.py "$OUT/small-spans.jsonl" --exe "$OUT/tilings" --span
 python3 -B study/tilings.py "$OUT/spans.jsonl" --exe "$OUT/tilings" --spans --controls results/rect/structural.jsonl --sources "$SOURCE"
 python3 -B study/tilings.py "$OUT/spans.jsonl" --spans --controls results/rect/structural.jsonl
 ```
+
+## Periodic owners in original subject order
+
+Swapping the two coordinates of the 250 × 250 subject grid destroyed
+almost all shared runs in the stripe control. Reordering subjects globally
+would restore one alignment while disrupting other predicates and
+requiring external-order navigation. This extension changes which sets
+can own one label. Subject IDs and all six output orders remain fixed.
+
+**Before**
+
+```text
+subject dictionary → physical ranks → contiguous run heads → (P,O)
+```
+
+**After**
+
+```text
+                    ┌── ordinary heads ──┐
+physical ranks ─────┼── residue heads ───┼── one incidence per run → (P,O)
+                    └── suffix heads ────┘
+                        optional splice
+
+one positive source → one hub → active views → owners → receiving classes
+                                      ↑                      │
+                                      └── equal term IDs ────┘
+```
+
+[Makris and Plegas](https://www.scitepress.org/PublishedPapers/2013/43654/43654.pdf)
+already exploit arithmetic progressions in inverted postings.
+[Ullah and Pothen](https://arxiv.org/abs/2604.28096) describe graph
+traversal directly over clique covers. This experiment concerns the
+restricted choice of one global step across directed RDF postings,
+joint optimization of a contiguous cut per label and exact execution
+on the resulting shared rank intervals. No priority claim is attached
+to progression coding, incidence graphs or compressed traversal.
+
+### Allowed owners and their order
+
+Let S be the number of distinct subjects. Fix one integer d with
+2 ≤ d < S. The first S virtual addresses are ordinary subject ranks.
+The next S addresses order ranks by residue modulo d, then by original
+rank. Writing r = s mod d, the address of rank s in this view is
+
+```text
+S + r floor(S/d) + min(r, S mod d) + floor(s/d).
+```
+
+The first S mod d buckets are one larger than the others, giving
+constant-time inversion by splitting at the end of these buckets.
+A run in this view lies wholly within a single bucket. For a label
+(P,O), the whole-posting variant chooses ordinary runs or this
+periodic view for every owner, all of one residue. The splice variant
+may take an ordinary prefix, a periodic middle of one residue and
+an ordinary suffix. The suffix uses addresses [2S,3S), mapping rank
+s to 2S+s. These are coordinate formulas. The single subject column
+is stored once. Empty pieces are allowed.
+
+Each piece breaks into maximal runs. Intern identical virtual spans
+across labels, irrespective of predicate. A run's *physical hull*
+goes from its first to its last physical subject rank inclusive.
+Since a label's pieces are consecutive subsequences in rank order,
+their hulls are disjoint and strictly ordered, including at both
+seams. This gives ordered enumeration with no interleaving between
+pieces of one posting. Conversely a valid head in a residue bucket
+decodes one arithmetic progression. Disjoint hulls per label
+exclude duplicate triples. Cover every physical subject at least
+once, permitting holes in each virtual view.
+
+### Exact selection of the step and cuts
+
+The objective counts incidences, one per posting run. It ignores
+encoded widths, navigation, query work and sharing of distinct heads.
+For one sorted posting write gᵢ for its successive positive rank gaps.
+Ordinary runs save one occurrence per unit gap. Whole-posting savings
+require all gaps divisible by d and at least one gap equal to d.
+Consequently the **only** possible beneficial d is the minimum gap
+and the saving is its frequency. Reject unit minima and singletons.
+
+For a splice, the interior gaps must be divisible by d. Its net
+saving is the number of interior d gaps less the number of unit gaps
+at the two outer seams. Fix a maximal block of d-divisible gaps.
+Trim nonmatching multiples at either end. This cannot lose a matched
+gap or expose a unit gap at a trimmed boundary. Extending the retained
+piece to the first and last exact d gap of the block gains at least one
+match on each changed side and can forfeit at most one unit seam on
+that side. Hence the span from first to last match gives a weakly
+optimal offer for this block. Only positive offers need consideration.
+
+One scan finds those offers over **all** d. Keep open blocks that have
+seen an exact gap, in order of first match. When gap g arrives, close
+an open d if d does not divide g. Surviving earlier steps divide every
+later step because each later step was itself a gap. Thus the open
+steps form a strict divisibility chain. Invalid steps are a suffix
+and are popped and priced once. If g > 1, either extend the equal
+top step or push g. Flush at posting end. Save only the largest
+offer per posting and step, then add these values across postings.
+Distinct labels have independent cuts at fixed d. Maximizing the sum,
+breaking ties by smaller step, therefore **minimizes incidences over
+the stated family**. A second pass recovers one maximizing cut per
+label. A forced step accepts only its own positive offers.
+
+After sorting N deduplicated label-rank pairs, selection takes
+O(N+S) time. Each gap causes at most one push and one eventual pop.
+There are O(log S) live blocks, and O(S) score arrays with touched
+indices reset only for observed offers. Construction also retains
+the pairs, sorts emitted incidences and builds the usual dictionaries
+and routing. Its current O(N log N) in-memory implementation does
+not accept the streamed builder. One shared step limits expressivity.
+For m labels choose m distinct steps dⱼ ≥ 2 and owners
+0, dⱼ, …, (m−1)dⱼ. Add a universal label to fix the subject domain.
+The best shared step needs m(m−1)+2 occurrences. Allowing independent
+steps would need m+1, at the cost of additional step and lookup metadata.
+
+### Access, count and closure
+
+A subject point lookup probes two views, or three with a suffix.
+A head unique in one view need not be the only answer. Sorted merge
+uses the actual physical rank increment of each stream. Clipping a
+posting to a window rounds up to its first valid rank. A nonempty
+hull overlap can still contain no hits. Intersect two ordinary runs
+normally, clip a periodic run against an ordinary one, or reject
+incompatible residues when both are periodic. Each pair of current
+runs needs O(1) arithmetic in addition to head access. Advancing the
+earlier hull end loses no matches. A count visits at most the sum
+of both posting lengths in runs, with no expanded subject stream.
+
+For two independent witness arms, sweep the physical start and
+one-past-last hull events of each contributing head, retiring before
+opening at the same rank. Over an event slab of length n let A be the
+ordinary active pair of predicate degrees and Bᵣ the periodic active
+pair in residue r. At rank s the contribution is
+(A₁+B₁ᵣ)(A₂+B₂ᵣ), with r = s mod d. Let Φ sum over those n ranks.
+The exact slab total is
+
+```text
+n A₁ A₂ + A₁ Φ(B₂) + A₂ Φ(B₁) + Φ(B₁ B₂).
+```
+
+A Fenwick tree over occupied residues maintains the three moments
+(B₁,B₂,B₁B₂). Each sum uses floor(n/d) full cycles and a possible
+cyclic tail, at most two residue ranges. Sorting and evaluating H
+heads takes O(H log(H+1)) time and O(H) scratch in addition to local
+degree lookups. Every term is nonnegative and the answer is bounded
+by N² for the u64 triple count, fitting u128. Higher arities use
+checked products while visiting physical subjects. No two-arm
+complexity bound is claimed for them.
+
+In the positive-path projection, each receiving class now links to
+every valid subject view of each equal object ID. Every weighted
+source occurrence gets **one** hub with outgoing edges to its views.
+Separate weighted starts per view could count the same reached
+target repeatedly. Hubs have no incoming edges. A path from a hub
+to a receiving class must take a real labeled step. Conversely every
+original edge is reachable through one of the available views.
+Contraction into strongly connected components and Boolean mask
+propagation therefore preserve positive reachability and endpoint
+multiplicity. With L views, Tₚ predicate terminals and M source
+occurrences, the capture admission bound grows by 16(L−1)Tₚ + 24M
+bytes for bridges and hubs. The solver also charges its resulting
+vertices, edges and masks. Setup may grow even if incidences shrink.
+
+### Wire, checks and fixed protocol
+
+`stride` and `splice` select a shared step, or use `stride:17`
+and `splice:17` to require that step. Routing and folding suffixes
+remain available. No gain preserves the ordinary runs image. Otherwise
+header byte four becomes ASCII P or Q and the extra little-endian u64
+step after the triple count costs eight navigation bytes. Both variants
+use implicit singleton receivers. The reader validates the allowed
+domain and lane count, each head's bucket, the coverage of all physical
+subjects and the ordered physical hulls of each posting. A sweep over
+increasing span starts marks each covered virtual address at most once.
+This adds O(LS+H) operations plus catalog lookup and O(S) temporary
+space at open. The ordinary reader retains its previous coverage check.
+
+Compare both exact selectors with ordinary runs, always reverse routing
+without optional folding. The synthetic inputs have 16 outgoing labels
+per subject. Keep cluster, stripe, random and shift from the earlier
+driver. In four additional controls let m = N/16 and d = √m. Give
+subject s and slot j predicate 1+floor(j/4) and object 16b+j.
+Pure uses b = s mod d. Mix uses floor(s/d) for even j and s mod d
+for odd j. Poly uses s mod (d+j). Scar uses the pure assignment in
+the first fourteen slots except for the first and last d subjects
+where the residue advances by one modulo d. Its final two slots
+have private objects with b = s+m. Use N = 1,600 and N = 1,000,000,
+adding both structural training inputs to the larger comparison.
+
+Keep one worker, 2 GiB process cap and all failures. Check six sorted
+orders, the same seek procedure as for folded directories, weighted
+visits of all subjects and labels and repeated-arm counts. Also take
+the first and last SPO predicates for a mixed two-arm count, comparing
+to direct degree products. Sample 1,024 equally spaced SPO positions
+by integer floor. Intersect each label with the following label of the
+same subject, or itself at a subject boundary. Verify each answer
+against independently sorted physical POS rows. For the first predicate
+choose 16 equally spaced edges, repeat the first, weight the two ends
+cyclically from one to three and one to five respectively, and take
+the Cartesian product filtered by positive reachability. Compare to
+a fresh physical walk per source. Preserve refusals under the 256 MiB
+solver budget. Report image charges, metered logical work and process
+peak including the oracles. No elapsed-time selection or claim.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
+python3 -B study/tilings.py "$OUT/small-periodic.jsonl" --exe "$OUT/tilings" --periodic --n 1600
+python3 -B study/tilings.py "$OUT/periodic.jsonl" --exe "$OUT/tilings" --periodic --sources "$SOURCE"
+python3 -B study/tilings.py "$OUT/periodic.jsonl" --periodic
+```
