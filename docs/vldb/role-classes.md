@@ -2,7 +2,9 @@
 
 Design G is a candidate physical representation. Its intended advantage
 is to evaluate operations on small classes while retaining the original
-term IDs, order and multiplicities. The class construction, bitmap and
+term IDs, order and multiplicities. The [ordered prefix analysis](role-prefixes.md)
+tests when a class search can replace an interrupted term search.
+The class construction, bitmap and
 wavelet navigation all have direct precedents. This note gives tests
 that could distinguish an implementation and three families on which
 counting only the class triples would be misleading. There are no G
