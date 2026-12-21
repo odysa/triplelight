@@ -1,0 +1,265 @@
+{
+  "demand_sha256": "91f3ec91e424dbd20fe9f60dfe1cbe485d132122873b8decd4a1baf07b8e63e7",
+  "id": "c2rpqs/143",
+  "totals": {
+    "accepted": 709993,
+    "calls": 2815825,
+    "centers": 6468378,
+    "delta_bytes": 6574057,
+    "edges": 8531447,
+    "live_tape": 1772847,
+    "nodes": 445515,
+    "packed": 17206840,
+    "paint": 2650731,
+    "pairs": 413014,
+    "peak": 39845888,
+    "record_capacity": 524288,
+    "retained": 33554432,
+    "rows": 15207731,
+    "run_packed": 17301794,
+    "runs": 5869769,
+    "skipped": 12391906,
+    "slot_capacity": 1048576,
+    "tape": 16703127,
+    "tape_capacity": 16777216,
+    "unit_gaps": 1712651,
+    "wide": 386972
+  },
+  "trace_sha256": "035692d71942d0878bbdb8ab6b522566f05451e712207e64a168d0b984105685",
+  "widths": {
+    "1": {
+      "accepted": 14259,
+      "active": 14259,
+      "calls": 7461,
+      "centers": 5152334,
+      "nodes": 12335,
+      "terminals": 9554
+    },
+    "10": {
+      "accepted": 4980,
+      "active": 833,
+      "calls": 74254,
+      "centers": 851,
+      "nodes": 1923,
+      "terminals": 847
+    },
+    "11": {
+      "accepted": 3263,
+      "active": 438,
+      "calls": 47892,
+      "centers": 447,
+      "nodes": 1080,
+      "terminals": 446
+    },
+    "12": {
+      "accepted": 2096,
+      "active": 253,
+      "calls": 33381,
+      "centers": 255,
+      "nodes": 635,
+      "terminals": 254
+    },
+    "13": {
+      "accepted": 1426,
+      "active": 148,
+      "calls": 23476,
+      "centers": 148,
+      "nodes": 381,
+      "terminals": 148
+    },
+    "14": {
+      "accepted": 711,
+      "active": 69,
+      "calls": 12965,
+      "centers": 69,
+      "nodes": 233,
+      "terminals": 69
+    },
+    "15": {
+      "accepted": 627,
+      "active": 50,
+      "calls": 11111,
+      "centers": 51,
+      "nodes": 164,
+      "terminals": 51
+    },
+    "16": {
+      "accepted": 561,
+      "active": 39,
+      "calls": 9666,
+      "centers": 39,
+      "nodes": 113,
+      "terminals": 39
+    },
+    "17": {
+      "accepted": 242,
+      "active": 24,
+      "calls": 6752,
+      "centers": 24,
+      "nodes": 74,
+      "terminals": 24
+    },
+    "18": {
+      "accepted": 247,
+      "active": 18,
+      "calls": 5718,
+      "centers": 18,
+      "nodes": 50,
+      "terminals": 18
+    },
+    "19": {
+      "accepted": 278,
+      "active": 14,
+      "calls": 4976,
+      "centers": 14,
+      "nodes": 32,
+      "terminals": 14
+    },
+    "2": {
+      "accepted": 212151,
+      "active": 211624,
+      "calls": 174152,
+      "centers": 855498,
+      "nodes": 97510,
+      "terminals": 67486
+    },
+    "20": {
+      "accepted": 34,
+      "active": 2,
+      "calls": 782,
+      "centers": 2,
+      "nodes": 18,
+      "terminals": 2
+    },
+    "21": {
+      "accepted": 96,
+      "active": 5,
+      "calls": 2161,
+      "centers": 5,
+      "nodes": 16,
+      "terminals": 5
+    },
+    "22": {
+      "accepted": 60,
+      "active": 3,
+      "calls": 1443,
+      "centers": 3,
+      "nodes": 11,
+      "terminals": 3
+    },
+    "23": {
+      "accepted": 58,
+      "active": 3,
+      "calls": 1578,
+      "centers": 3,
+      "nodes": 8,
+      "terminals": 3
+    },
+    "24": {
+      "accepted": 24,
+      "active": 1,
+      "calls": 567,
+      "centers": 1,
+      "nodes": 5,
+      "terminals": 1
+    },
+    "25": {
+      "nodes": 4
+    },
+    "26": {
+      "nodes": 4
+    },
+    "27": {
+      "accepted": 34,
+      "active": 2,
+      "calls": 1450,
+      "centers": 2,
+      "nodes": 4,
+      "terminals": 2
+    },
+    "28": {
+      "nodes": 2
+    },
+    "29": {
+      "nodes": 2
+    },
+    "3": {
+      "accepted": 187137,
+      "active": 128729,
+      "calls": 487655,
+      "centers": 295880,
+      "nodes": 137143,
+      "terminals": 90154
+    },
+    "30": {
+      "nodes": 2
+    },
+    "31": {
+      "accepted": 28,
+      "active": 1,
+      "calls": 957,
+      "centers": 1,
+      "nodes": 2,
+      "terminals": 1
+    },
+    "32": {
+      "nodes": 1
+    },
+    "33": {
+      "accepted": 47,
+      "active": 1,
+      "calls": 1088,
+      "centers": 1,
+      "nodes": 1,
+      "terminals": 1
+    },
+    "4": {
+      "accepted": 125287,
+      "active": 63513,
+      "calls": 579647,
+      "centers": 98855,
+      "nodes": 95337,
+      "terminals": 59194
+    },
+    "5": {
+      "accepted": 72903,
+      "active": 28798,
+      "calls": 487226,
+      "centers": 37637,
+      "nodes": 51186,
+      "terminals": 29959
+    },
+    "6": {
+      "accepted": 39929,
+      "active": 12697,
+      "calls": 345986,
+      "centers": 15069,
+      "nodes": 25070,
+      "terminals": 13632
+    },
+    "7": {
+      "accepted": 22687,
+      "active": 5898,
+      "calls": 236433,
+      "centers": 6616,
+      "nodes": 12421,
+      "terminals": 6360
+    },
+    "8": {
+      "accepted": 12984,
+      "active": 2832,
+      "calls": 153933,
+      "centers": 3035,
+      "nodes": 6325,
+      "terminals": 2986
+    },
+    "9": {
+      "accepted": 7844,
+      "active": 1444,
+      "calls": 103115,
+      "centers": 1520,
+      "nodes": 3423,
+      "terminals": 1514
+    }
+  }
+}

@@ -1,0 +1,623 @@
+{
+  "id": "c2rpqs/143",
+  "manifest": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "revision": "6201600b7b5a58b951d4b55dec7f3f69ed868a5d",
+  "runs": [
+    {
+      "arm": "meeting:1",
+      "edges": 402522,
+      "events": 647158,
+      "input_sha256": "3d467f74dc30f22e466372b40649b90b265134e61465ebb77d0d24edd3cab8a0",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 32243712,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-online",
+      "edges": 402522,
+      "events": 647158,
+      "fan_centers": 6468378,
+      "input_sha256": "16b184cb7eef9ce69ca0fd2980bb72de591743e7ee8fa81c6ee5ae6fb8390710",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 49020928,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 0,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-prefix",
+      "edges": 402522,
+      "events": 647158,
+      "fan_centers": 6468378,
+      "input_sha256": "46297c7d8c46022bbaa29a495ff58b28d54b5e2540f20161f899f0422e22fb11",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 65798144,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-exact",
+      "edges": 402522,
+      "events": 647158,
+      "input_sha256": "9a0b9dd51da7db00aedfaf97904716d5d743bc40408ce2070f4084f8689f757a",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 32243712,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "sink4:fan-prefix",
+      "edges": 315182,
+      "events": 527046,
+      "fan_centers": 6468378,
+      "input_sha256": "c2855d7f64f2a06eeee4cb1582435db015aadf6adcfd2787e4213392bcbe50cc",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 67221096,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 263411,
+      "rows": 15207731,
+      "seeks": 527046,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "sink4:off",
+      "edges": 315182,
+      "events": 527046,
+      "input_sha256": "2484dc51fb07e4124efd5d64701177e37cea0d0b6b98b8877ee3c24886e962fe",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 765538720,
+      "rounds": 263411,
+      "rows": 15207731,
+      "seeks": 527046,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "bid4-4:fan-prefix",
+      "edges": 272630,
+      "events": 477948,
+      "fan_centers": 6468378,
+      "input_sha256": "fd0879954fdba5d7eb520f123176df071a321666a5968272fa6790aeb9299539",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 74561320,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 349854,
+      "rows": 15207731,
+      "seeks": 102262,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "solo4:fan-prefix",
+      "edges": 315267,
+      "events": 527154,
+      "fan_centers": 6468378,
+      "input_sha256": "3997d7cc0644b5f6673c2b07964e790401b4de4da3d8a4f4f900ed7ade0ff190",
+      "memory_mib": 1024,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 67220776,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 263465,
+      "rows": 15207731,
+      "seeks": 527154,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:1",
+      "edges": 402522,
+      "events": 647158,
+      "input_sha256": "c0773603300558bc0e87858441eba3cfccf26aaa56a6536b83165e3aef2ff472",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 32243712,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-online",
+      "edges": 402522,
+      "events": 647158,
+      "fan_centers": 6468378,
+      "input_sha256": "cfd0452a8f796c9b87af368a14677341be4ace8d1c964e70b79fc52e6b7db1fe",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 49020928,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 0,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-prefix",
+      "edges": 402522,
+      "events": 647158,
+      "fan_centers": 6468378,
+      "input_sha256": "8e3e5dfbeeae0705688414a30f2b375e4dfa1c20f4ba3cfba982bec85a487078",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 65798144,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-exact",
+      "edges": 402522,
+      "events": 647158,
+      "input_sha256": "a926f396236049bbc536c4c0c4e90cd9426dcb869658a190a7c74ec64ed8f0db",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 32243712,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "sink4:fan-prefix",
+      "edges": 315182,
+      "events": 527046,
+      "fan_centers": 6468378,
+      "input_sha256": "899bdf84f6d7647fe77d12bcb6150f4ecec4c0e96d33e08db94581fae1c17e28",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 67221096,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 263411,
+      "rows": 15207731,
+      "seeks": 527046,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "sink4:off",
+      "input_sha256": "18f3dbdc993da2cf36ac68a8dd42b152825736a9febeea4aa8063df30ba57e56",
+      "memory_mib": 128,
+      "status": "memory_limit"
+    },
+    {
+      "arm": "bid4-4:fan-prefix",
+      "edges": 272630,
+      "events": 477948,
+      "fan_centers": 6468378,
+      "input_sha256": "a0e033570abf6dca01b76205ffa40e397cef5cdf61bb1d965fc3c893f15a51ab",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 74561320,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 349854,
+      "rows": 15207731,
+      "seeks": 102262,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "solo4:fan-prefix",
+      "edges": 315267,
+      "events": 527154,
+      "fan_centers": 6468378,
+      "input_sha256": "dc8536e9f68b410a7ee1dfab342d4089e379adf6f06c1130ff62f62ceca74df5",
+      "memory_mib": 128,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 67220776,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 263465,
+      "rows": 15207731,
+      "seeks": 527154,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:1",
+      "edges": 402522,
+      "events": 647158,
+      "input_sha256": "e1083433c39afc35bba9f74820b8948b7f68d6c0f9223135df391a58aedef6bf",
+      "memory_mib": 96,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 32243712,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-online",
+      "edges": 402522,
+      "events": 647158,
+      "fan_centers": 6468378,
+      "input_sha256": "14cd24ee436766271bdfca4a0233d58fc3f05176d13dc712bf73911fa479d66f",
+      "memory_mib": 96,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 49020928,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 0,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-prefix",
+      "edges": 402522,
+      "events": 647158,
+      "fan_centers": 6468378,
+      "input_sha256": "e334e86d44a6c705aaf74c8d0c0aa3c0b296e1079450734ba2e3c7a28ffe7c8b",
+      "memory_mib": 96,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 65798144,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:fan-exact",
+      "edges": 402522,
+      "events": 647158,
+      "input_sha256": "df16df37f3fcfa15bf3a3416500c4b7458f07fad5335b1ef8516f650e12d0a75",
+      "memory_mib": 96,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 32243712,
+      "rounds": 323579,
+      "rows": 15207731,
+      "seeks": 647158,
+      "sources": 16096,
+      "status": "ok",
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "sink4:fan-prefix",
+      "edges": 315182,
+      "events": 527046,
+      "fan_centers": 6468378,
+      "input_sha256": "55f2740c41668627703358ea82598ea815d80d5487443db8bd7510c89faecde3",
+      "memory_mib": 96,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 67221096,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 263411,
+      "rows": 15207731,
+      "seeks": 527046,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "sink4:off",
+      "input_sha256": "a2f9d72f67668029a1efd5b1ff4310e3771465d697199089753904e5be093c90",
+      "memory_mib": 96,
+      "status": "memory_limit"
+    },
+    {
+      "arm": "bid4-4:fan-prefix",
+      "input_sha256": "ceacd5a4b0c839ec2f3d58fa7b33df8718fa65a3c1909e9d84689da6b3fca05b",
+      "memory_mib": 96,
+      "status": "memory_limit"
+    },
+    {
+      "arm": "solo4:fan-prefix",
+      "edges": 315267,
+      "events": 527154,
+      "fan_centers": 6468378,
+      "input_sha256": "930056bdb65a4f3555e8fd79aa07825396a8b679d37dce66676542c037438af9",
+      "memory_mib": 96,
+      "ordered_sha256": "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e",
+      "pairs": 413014,
+      "peak_bytes": 67220776,
+      "prefix_nodes": 445515,
+      "prefix_skipped": 12391906,
+      "rounds": 263465,
+      "rows": 15207731,
+      "seeks": 527154,
+      "sources": 16096,
+      "status": "ok",
+      "tape_bytes": 16703127,
+      "targets": 16096,
+      "typed": [
+        709993,
+        "1c00a2aff66883811d5ffe6b484bfccb66e0db8884211b426db87b8d9ca61fe0"
+      ]
+    },
+    {
+      "arm": "meeting:1",
+      "input_sha256": "33814914632c78df4d8b94623a085da591c9eaa5493a3b22faf9f037df7c7b40",
+      "memory_mib": 64,
+      "partial": {
+        "edges": 376630,
+        "events": 606450,
+        "pairs": 358262,
+        "peak_bytes": 31064064,
+        "reason": "capacity",
+        "rounds": 303225,
+        "rows": 11702166,
+        "seeks": 606450,
+        "sources": 14492,
+        "targets": 14492
+      },
+      "status": "memory_limit"
+    },
+    {
+      "arm": "meeting:fan-online",
+      "input_sha256": "2cc4bb1a0124d5ade8f7bae74ca35a35123d0a16f51b1d66f7308d66c72b68dc",
+      "memory_mib": 64,
+      "partial": {
+        "edges": 325658,
+        "events": 519942,
+        "pairs": 270614,
+        "peak_bytes": 39452672,
+        "reason": "producer",
+        "rounds": 259971,
+        "rows": 0,
+        "seeks": 519942,
+        "sources": 11662,
+        "targets": 11662
+      },
+      "status": "memory_limit"
+    },
+    {
+      "arm": "meeting:fan-prefix",
+      "input_sha256": "09a703b49d7b32a14a6de9835efa009926e418eac7d86fa7e8e945d770614f71",
+      "memory_mib": 64,
+      "status": "memory_limit"
+    },
+    {
+      "arm": "meeting:fan-exact",
+      "input_sha256": "c57f026e2fffb49db3812ec1ac8382e0075f55f029af0b6929fc4db377601a86",
+      "memory_mib": 64,
+      "partial": {
+        "edges": 376630,
+        "events": 606450,
+        "pairs": 358262,
+        "peak_bytes": 31064064,
+        "reason": "capacity",
+        "rounds": 303225,
+        "rows": 11702166,
+        "seeks": 606450,
+        "sources": 14492,
+        "targets": 14492
+      },
+      "status": "memory_limit"
+    },
+    {
+      "arm": "sink4:fan-prefix",
+      "input_sha256": "75a5c2ac1d0e6ed19e05b5769ba4f901b7a8e1c83a9f3b185caf384991c00209",
+      "memory_mib": 64,
+      "partial": {
+        "edges": 261249,
+        "events": 436162,
+        "pairs": 413014,
+        "peak_bytes": 63420008,
+        "reason": "producer",
+        "rounds": 217969,
+        "rows": 0,
+        "seeks": 436162,
+        "sources": 12500,
+        "targets": 12512
+      },
+      "status": "memory_limit"
+    },
+    {
+      "arm": "sink4:off",
+      "input_sha256": "58f7aed39e0da580b58bd3437b8f8461924f4a7f9a736f60ba9b6e514f9a4b82",
+      "memory_mib": 64,
+      "status": "memory_limit"
+    },
+    {
+      "arm": "bid4-4:fan-prefix",
+      "input_sha256": "9a025d699b7301cfa0b3bf355b23bd3733e27d7ceb5586613441e7c80c764499",
+      "memory_mib": 64,
+      "partial": {
+        "edges": 159245,
+        "events": 276839,
+        "items": 61954,
+        "pairs": 413014,
+        "peak_bytes": 66492200,
+        "reason": "producer",
+        "rounds": 206992,
+        "rows": 0,
+        "seeks": 61953,
+        "sources": 8264,
+        "targets": 8315
+      },
+      "status": "memory_limit"
+    },
+    {
+      "arm": "solo4:fan-prefix",
+      "input_sha256": "65b49be5fbe059d905e8c4f1bfdd885a6c39c8dce68c7a305efe78add7eaf597",
+      "memory_mib": 64,
+      "partial": {
+        "edges": 261220,
+        "events": 436074,
+        "pairs": 413014,
+        "peak_bytes": 63419688,
+        "reason": "producer",
+        "rounds": 217925,
+        "rows": 0,
+        "seeks": 436074,
+        "sources": 12498,
+        "targets": 12511
+      },
+      "status": "memory_limit"
+    }
+  ],
+  "worker_sha256": "d91122c50505850efc1b8b11403172781fd87625d748b077235f2c5505384db8"
+}
