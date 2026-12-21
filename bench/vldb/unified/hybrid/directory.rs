@@ -49,6 +49,10 @@ pub(super) fn classes(sorted: &[Triple], incoming: bool, outgoing: bool) -> Vec<
 }
 
 impl Directory {
+    pub(super) fn owners<'a>(&'a self, w: &'a mut Work) -> impl Iterator<Item = u64> + 'a {
+        (0..self.heads.len()).map(|rank| self.heads.get(rank, w))
+    }
+
     pub(super) fn aliases(&self) -> &Alphabet {
         &self.exceptions
     }

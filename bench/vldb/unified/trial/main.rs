@@ -7,6 +7,8 @@ mod operations;
 #[path = "../permutations.rs"]
 mod permutations;
 mod query;
+#[cfg(feature = "fiber")]
+mod reach;
 mod recipes;
 mod sparql;
 
@@ -158,6 +160,14 @@ fn main() -> io::Result<()> {
         ));
     }
     production::set_cache_budget_mb(128)?;
+    #[cfg(feature = "fiber")]
+    if args[1] == "reach" {
+        return match args[0].as_str() {
+            "G-role" => reach::run::<false>(&args),
+            "G-joint" => reach::run::<true>(&args),
+            _ => Err(invalid("reach needs a fiber arm")),
+        };
+    }
     macro_rules! native {
         ($ty:ty) => {
             run::<$ty>(
