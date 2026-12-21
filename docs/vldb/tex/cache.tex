@@ -1,0 +1,28 @@
+% Both application read series share a scale. The right-hand column
+% gives a separate high-water mark in the executor's accounting.
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\scriptsize,text=ink,
+     tick/.style={inner sep=0pt}, labelleft/.style={tick,anchor=west},
+     labelright/.style={tick,anchor=east}]
+  \node[labelleft] at (0,44.7) {Policy};
+  \node[labelleft,text=data] at (16,44.7) {First reads};
+  \node[labelleft,text=reuse] at (42,44.7) {Repeat reads};
+  \node[labelright] at (82,44.7) {Reserved};
+  \newcommand{\layoutname}[3]{%
+    \fill[ink!7] (-.4,#1-1.75) rectangle (82.3,#1+1.75);
+    \node[labelleft,font=\sffamily\scriptsize\bfseries] at (0,#1)
+       {#2 \textperiodcentered{} #3 index bytes};}
+  \newcommand{\cachebars}[7]{%
+    \node[labelleft] at (0,#1) {#2};
+    \fill[data] (16,#1-.95) rectangle ({16+#3*.00335},#1+.95);
+    \ifnum#4>0\relax\fill[reuse] (42,#1-.95) rectangle ({42+#4*.00335},#1+.95);\fi
+    \node[labelright] at (39,#1) {#6};
+    \node[labelright] at (65,#1) {#7};
+    \node[labelright] at (82,#1) {#5};}
+  \input{cache-data}
+\end{tikzpicture}
+\Description{Eight observed plans for one weighted query. Sharing
+reduces four index files to 3184 bytes. Weighted cursors on this
+layout request 805 index bytes, against 1511 with packed lists.
+Stream rebuilds on repeat while the others request zero additional
+index bytes. Peak operator reservations are smaller for the default
+query.}

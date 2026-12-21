@@ -31,18 +31,48 @@ Within a partition the private bindings are independent, so the number
 of pairs of bindings is the product of the two masses. Sharing a variable
 other than the path endpoints can invalidate this argument. `COUNT(DISTINCT …)`,
 unbound keys, correlated expressions, zero-length paths and nested
-optionals need their own semantic checks. The comparison also runs
-`SELECT ?s ?t` without `DISTINCT`. It pays for every emitted duplicate.
+optionals need their own semantic checks. The synthetic
+[mirrored study](attribution.md#the-integrated-held-out-comparison)
+includes a weighted SELECT as a separate control. A SELECT without
+`DISTINCT` pays for every emitted duplicate.
 An aggregate alone cannot reveal a loss of multiplicity compensated by a
 spurious result elsewhere.
+
+### The same query through a compressed relation
+
+The [first fixture](example/check.py) contains 25 triples.
+Its factors contribute twelve candidate bindings and eleven
+positive results. Now make a copy of each of `s1`, `h` and `t2`.
+For every original edge, include every combination of copies at
+both ends. Preserve the IDs of the private witnesses. The
+[expanded fixture](example/aliases.py) has 39 triples. Two
+membership maps and 24 representative triples recover the
+entire relation. Map a selected source through the subject
+partition and a selected target through the object partition,
+adding witness multiplicities within each class.
+
+| Same 39-triple graph | Endpoint demands | Minimum events | Paired events | Count |
+|---|---:|---:|---:|---:|
+| Full term lists | 9 | 17 | 30 | 23 |
+| Grouped, charge empty continuations | 4 | 8 | 14 | 23 |
+| Grouped, skip known empty continuations | 4 | 7 | 12 | 23 |
+
+The independent comparison enumerates all 25 candidate bindings.
+Of four class demands, three contribute to the count. Multiple
+interior witnesses still prove only one Boolean path result.
+The physical trial accepts supplied factor entries and tests
+the first and last rows. The middle row prices a separate
+logical intervention. Each paired comparison uses the same
+literal meeting rule on its own event sequence.
 
 ## Implemented boundaries and intended composition
 
 The left side shows a possible row plan. The optimizer can already
 choose specialized routes, so actual control plans must be observed.
-The right side is the integration target. Dashed arrows identify
-connections requiring new integrated evidence. Solid arrows denote
-interfaces with existing isolated tests.
+The right side shows native execution at `e2057861`. The
+[recorded counts](example/README.md) use this path on ordinary
+and shared permutations. Dashed arrows show where evidence
+for broader plan selection or row replay is still needed.
 
 ```mermaid
 flowchart LR
@@ -52,27 +82,32 @@ flowchart LR
         P --> W[Closure membership]
         W --> C[Count or SELECT]
     end
-    subgraph After[Composition under test]
+    subgraph After[Native weighted count]
         I[Logical orders] --> L[Private frames and OSP-backed POS]
         L --> S[Ordered access]
-        S -.-> T[Compressed restrictions]
-        T -.-> F[Sorted keys with binding counts]
-        F -.-> A[Implicit demand]
+        S --> T[Accepted projection or fallback]
+        T --> F[Sorted keys with binding counts]
+        F --> A[Implicit demand]
         A --> R[Competitive reachability join]
         S --> R
         R --> D[Weighted count]
         F -.-> H[Row replay for SELECT]
-        M[Representation and budget estimates] -.-> T
+        M[Representation and budget estimates] --> T
         M -.-> A
-        U[Reservation and cancellation] -.-> F
-        U -.-> R
+        U[Reservation and cancellation] --> F
+        U --> R
     end
 ```
 
 The first two-axis [product implementation](../crj-products.md) handles
-one unary constraint per side. [Matching and two-label scheduling](../crj-scheduling.md)
-can already skip unresolved sets under the product contract. Neither
-measurement establishes the full seven-pattern path above. The
+one unary constraint per side. A later [factor producer](../../crates/triplelight-exec/src/agg/count/weighted.rs)
+and [path dispatch](../../crates/triplelight-exec/src/path/source/factors.rs)
+handle the seven-pattern count above. The recorded cases include
+one constraint per side, multiple local constraints, private
+witnesses and a coupled negative control. Changing the two
+private variables to one shared variable disallows the scalar
+product and returns the query to explicit demands. The supplied
+weights on grouped storage remain a separate measurement. The
 [mask experiment](../crj-posting-fan.md) consumes two legs with a shared
 center. Its candidate relation is a union of products indexed by that
 center. It cannot be replaced by one global product without adding
@@ -135,7 +170,7 @@ and [the protocol](roadmap.md) for the missing integrated controls.
 ## Level 4 experiment on one physical relation
 
 Can one physical edge support both traversal directions and all
-six logical orders? Three prototypes implement the same ID interface.
+six logical orders? Three original prototypes share one ID interface.
 The letters below follow the [experiment registration](roadmap.md),
 which uses D for the prototype called A in its own document.
 
@@ -150,7 +185,7 @@ which uses D for the prototype called A in its own document.
   information. Changes of role in the [path algorithm](../unified-radical.md#weighted-positive-reachability-over-the-grammar)
   preserve shared term IDs.
 
-The proposed [G](role-classes.md) merges equal subject rows and equal
+The [G experiment](role-classes.md) merges equal subject rows and equal
 object columns. Cost each ID map separately. At a change of role, two
 classes with the same minimum need not have the same members. The
 number of witnesses at their intersection determines a join weight.
@@ -187,13 +222,16 @@ flowchart TB
     K -.-> F[Weighted factors]
     C2 -.-> F
     I -.-> F
-    V -.-> T[Forward and reverse CRJ cursors]
+    V --> T[Forward and reverse role cursors]
+    A2[Supplied endpoint weights] --> T
     F -.-> T
-    T -.-> W[Weighted count or bag replay]
+    T --> W[Weighted path count]
+    T -.-> P2[Restore terms and replay bindings]
 ```
 
-Solid arrows inside the experiment describe the ordered access
-interface. Dashed arrows need separate evidence of operator dispatch.
+Solid arrows include the [compressed traversal trial](https://github.com/odysa/triplelight/blob/ebc037623b696a6fa5226edbc792228d115c9e8c/bench/vldb/unified/trial/roles.md)
+with supplied factors. Dashed arrows need separate evidence of
+end-to-end dispatch.
 An [executor bridge](../../bench/vldb/unified/bridge/README.md) opens
 one candidate plus the exact dictionary and manifest, with no native
 index fallback. Its opening SPO scan verifies the exported row count,
@@ -205,6 +243,47 @@ three successor intervals per 4,096-row batch. An index that sorts a
 whole range before the first row may repeat that sort for every batch.
 Charge all work to find a neighbor or the end of its list. Report
 private batch buffers and sort allocations outside the query budget.
+
+### Cost of traversing a shared class
+
+For predicate `p` and original ID `x`, a forward cursor scans the
+`p`-successors of its subject class in original ID order. A new
+neighbor contributes two independent facts. Its object class
+certifies a direct target hit. Its subject class can supply another
+outgoing list. Reverse traversal exchanges the roles. A root is
+already scheduled for expansion but its initial presence cannot
+prove a positive cycle. For a star, handle the actual term
+diagonal separately, including any duplicate endpoint weights.
+
+With one common term order, [retaining first arrivals](role-masks.md)
+in either role preserves whether the two searches have a common
+positive witness at corresponding cuts. A larger permitted overlap
+certificate can decide sooner. Endpoint exclusions and bounded
+meeting labels require additional marks. Neither condition follows
+from equal final reachable sets alone.
+
+The [logical prices](role-events.md) count neighbor events and list
+ends. [Physical exposure](role-exposure.md) separately charges cursor
+buffers and aliases fetched to expose those events. Skipping a
+known-empty continuation still pays the initial root end if the
+root has no neighbors. [Retirement](role-retirement.md) releases
+a row immediately after its final demand. In a reverse-only plan
+process a column at a time instead. The scalar is insensitive to
+this reorder. A row-producing operator must honor its requested
+output order and preserve bindings.
+
+The [support reader](role-support.md) removes a direct-hit key
+after its last use. A completed reverse search can credit
+all remaining positives in one column and close. A partial
+search can close too once every unserved source has been
+reached. To preserve literal meetings, [minimum witnesses](role-reuse.md)
+record one positive ID and its opposite key for each live
+class. The [late variant](role-seed.md) keeps the pending seed in
+the cursor header. Returning through another class member is
+a positive arrival. The [supplemental tests](role-seed-alias.md)
+exercise that condition on incoming and outgoing aliases.
+The [vector forecast](role-vector.md) checks capacity and
+movement separately, including the old and new tables at lift.
 
 ### Logical operations and cost attribution
 

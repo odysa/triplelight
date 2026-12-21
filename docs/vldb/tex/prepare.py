@@ -18,7 +18,7 @@ TEMPLATE = {
     "ACM-Reference-Format.bst": "0590db3b8d255a3af91982ab710f3ace5fcaa52434020c9af8a4f141b00b68f3",
 }
 BASE = "https://github.com/odysa/triplelight"
-REVISION = "897c25dfba5266b7be4eb21995f918af31a91ef1"
+REVISION = "8bbf0645a2fcdcf1101176fc418d6bcaabc22969"
 
 
 def convert(markdown):
@@ -81,9 +81,15 @@ def illustrations(match):
         material = table(content, number)
         return (r"\begin{table}[tb]" + "\n" + r"\caption{" + caption + "}\n" +
                 r"\centering" + "\n" + material + "\n" + r"\end{table}")
-    if not content.startswith("```mermaid"):
+    if number == "3":
+        if not content.startswith("| Layout | POS MB |"):
+            raise ValueError("expected the five checked POS points")
+    elif number == "4":
+        if not content.startswith("| Layout | Policy |"):
+            raise ValueError("expected the checked cache comparison")
+    elif not content.startswith("```mermaid"):
         raise ValueError(f"expected a diagram for figure {number}")
-    drawing = {"1": "weights", "2": "plan"}[number]
+    drawing = {"1": "weights", "2": "plan", "3": "pareto", "4": "cache"}[number]
     return (r"\begin{figure}[tb]" + "\n" + r"\centering\input{" + drawing + "}\n" +
             r"\caption{" + caption + "}\n" + r"\end{figure}")
 
@@ -115,8 +121,12 @@ def prepare(template):
         if hashlib.sha256(path.read_bytes()).hexdigest() != checksum:
             raise ValueError(f"unexpected template version for {name}")
         shutil.copyfile(path, OUT / name)
-    for name in ("weights.tex", "plan.tex", "references.bib"):
+    for name in ("weights.tex", "plan.tex", "pareto.tex", "cache.tex", "references.bib"):
         shutil.copyfile(HERE / name, OUT / name)
+    for figure, source in (("pareto", "pareto"), ("cache", "example.cache_plot")):
+        with (OUT / f"{figure}-data.tex").open("w", encoding="utf-8") as data:
+            subprocess.run([sys.executable, "-B", "-m", "docs.vldb." + source], check=True,
+                           stdout=data, cwd=ROOT)
     (OUT / "body.tex").write_text(latex + "\n", encoding="utf-8")
     (OUT / "triplelight.tex").write_text(main, encoding="utf-8")
     print(f"Prepared {OUT / 'triplelight.tex'}")

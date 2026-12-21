@@ -1,0 +1,139 @@
+{
+  "blocks_mib": 32,
+  "comparison": "Within input only. Minimize four-order image, first and repeat index read bytes. Report reservation peaks and dictionary separately.",
+  "engine": "e20578610b791464a1dbba7b419ff9c5f35d0c80",
+  "fresh_process_per_method": true,
+  "layouts": [
+    "ordinary",
+    "shared"
+  ],
+  "methods": {
+    "auto": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "full",
+      "TL_REPR_INTERSECT": "auto"
+    },
+    "cursor": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_REPR_INTERSECT": "cursor"
+    },
+    "decoded": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "decoded",
+      "TL_REPR_INTERSECT": "packed"
+    },
+    "floor32": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_MIN_ROWS": "32",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "full",
+      "TL_REPR_INTERSECT": "packed"
+    },
+    "ordinary": {},
+    "packed": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "full",
+      "TL_REPR_INTERSECT": "packed"
+    },
+    "reuse": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "reuse",
+      "TL_REPR_INTERSECT": "packed"
+    },
+    "stream": {
+      "TL_CRJ": "meeting",
+      "TL_CRJ_FACTOR": "contact-recover",
+      "TL_CRJ_FRAME": "carry",
+      "TL_CRJ_FRONTIER": "ordered",
+      "TL_CRJ_SWEEP": "row",
+      "TL_FACTOR_COUNT": "factor",
+      "TL_PACKED_BORROW": "1",
+      "TL_PACKED_GAPS": "words",
+      "TL_PACKED_LAYOUT": "adaptive",
+      "TL_PACKED_SOURCE": "all",
+      "TL_PACKED_TAIL": "stream",
+      "TL_REPR_INTERSECT": "packed"
+    }
+  },
+  "orders": 4,
+  "outcomes": [
+    "typed-count",
+    "intersection-route",
+    "CRJ events",
+    "application index reads",
+    "application dictionary reads",
+    "peak query reservations",
+    "packed tail reuse"
+  ],
+  "passes": [
+    "fresh-snapshot",
+    "same-query-repeat"
+  ],
+  "pins": {
+    "cache_worker.rs": "3f726ad73c8d46be010341821ab5f1c1867712871da7beaefa4b27d457e0f6d8",
+    "registration.json": "158dae0af3aa3d6c8e48c47cfe1bd55edaa09b5db0e6aefe18b3395cccdb7816",
+    "threshold.json": "b2a967fc75ff4e63d86d9cd241a0cd0efe0c8b94c0d020e0ee8ffe57d6ad32ca"
+  },
+  "primary": "original-512",
+  "query": "weighted",
+  "query_mib": 128,
+  "report_all_snapshots": 24,
+  "secondary": "aliases-512",
+  "settings": {
+    "RAYON_NUM_THREADS": "1",
+    "TL_PACKED_TRACE": "1",
+    "TRIPLELIGHT_TRACE_BLOCK_CACHE": "1"
+  },
+  "spills": false,
+  "timeout_s": 60,
+  "timing": false
+}

@@ -7,8 +7,16 @@ in that system. Their comparator prices traversal events, one part of
 end-to-end cost.
 
 * [The manuscript](paper.md) ties all three components to one
-  [worked query](example/weighted.rq). The [novelty matrix](novelty.md)
+  [worked query](example/weighted.rq). Its [typesetting guide](tex/README.md)
+  includes the evidence checks. The [novelty matrix](novelty.md)
   compares the proposed contributions with their closest antecedents.
+* [Figure 3 and dispatch](attribution.md) separate file sizes, reads,
+  first calls, repeats and whole-job time. Pooling the repeats even
+  reverses one comparison that agreed in both starts separately.
+  [Figure 4](example/README.md) follows one native SPARQL count
+  through both disk layouts. [The mirrored comparison](attribution.md#the-integrated-held-out-comparison)
+  covers two held-out synthetic inputs with verified HTTP and
+  embedded responses.
 * [The replay analysis](chasing.md) gives a reduction to positive
   body chasing and a separate deterministic rounding argument.
 * [The architecture](architecture.md) follows a weighted path count
@@ -16,9 +24,21 @@ end-to-end cost.
   The [six-order experiment](unified.md) now has three independent
   prototypes for [weighted transposition](../unified-succinct.md),
   [local ownership](../unified-adaptive.md) and
-  [shared stars](../unified-radical.md). The proposed
-  [endpoint quotient](role-classes.md) gives a separate test of
-  the space spent on recovering original IDs.
+  [shared stars](../unified-radical.md). A fourth approach groups
+  [equal neighborhoods](role-classes.md) separately in each direction.
+  Its [file audit](role-components.md) follows the same index digest
+  through construction and query launch.
+* [Ordered prefix transport](role-prefixes.md) and [meeting witnesses](role-masks.md)
+  explain which arrivals can be dropped. The [event oracle](role-events.md)
+  and [joint partition control](role-refinement.md) price those choices.
+  [Alias exposure](role-exposure.md) counts temporary live records.
+  [Cursor retirement](role-retirement.md) predicts the peak when each
+  finished row or column releases its search.
+  [Unserved endpoints](role-support.md), [minimum witnesses](role-reuse.md)
+  and [delayed seed insertion](role-seed.md) predict further reductions.
+  See [the receipt checks](role-worker.md) and [alias returns](role-seed-alias.md).
+  The [one-vector model](role-vector.md) also prices temporary
+  memory and the work to move sorted entries.
 * [Directory bounds](navigation.md) separate queries answered from a
   fixed summary from queries that decide whether to continue after
   probing the graph. The [finite check](navigation.py) tests both.
@@ -43,6 +63,16 @@ end-to-end cost.
   includes the failed answer gate as well as the timings.
 
 ## What the current evidence supports
+
+The smaller component sum on expanded YAGO is 11.66 bytes per triple.
+The compact projection needs 12.30. Both totals include the index,
+dictionary and manifest. In a separate experiment, the compressed
+reader answered [weighted demands](experiments.md#supplied-endpoint-products)
+and releasing completed searches admitted twelve previously refused
+reverse configurations. These products begin with supplied weights.
+Native SPARQL already computes weights, runs the product and returns
+the aggregate on two ordered layouts. Measuring those same steps
+with the class reader remains open.
 
 The published WDBench control executes 1,211 complete requests out of
 2,658 under the standard limits. Only ten queries reached the first

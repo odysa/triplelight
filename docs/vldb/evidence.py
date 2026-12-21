@@ -5,11 +5,15 @@ transcription, populations and arithmetic. Each study's own replay checks
 the summaries against its raw observations.
 """
 
+from collections import Counter
+import gzip
+from hashlib import sha256
 import json
 from pathlib import Path
 from statistics import geometric_mean, median
 
-from . import rescore, rescore_full
+from . import pareto, rescore, rescore_full
+from .example import cache_plot
 
 
 HERE = Path(__file__).resolve().parent
@@ -24,31 +28,66 @@ def require(condition, evidence):
         raise ValueError(f"unexpected evidence in {evidence}")
 
 
-def space():
-    reports = read("shared-layout-v2/summary.json")
-    require((reports["totals"]["builds"], reports["totals"]["answers"]) == (102, 2856),
-            "layout totals")
-    labels = {"watdiv": "WatDiv", "bsbm": "BSBM", "lubm": "LUBM"}
-    for fixture, display in labels.items():
-        report = reports[fixture]
-        require(not report["excluded"], fixture)
-        for mode, layout in [("adaptive", "Local"), ("combined", "Shared"),
-                             ("filtered", "Filtered")]:
-            build = report["builds"][mode]
-            require(build["builds"] == 2, (fixture, mode))
-            times = []
-            for cache, calls in [("cold", 2), ("warm", 10)]:
-                panel = report["http_" + cache][mode]
-                require(panel["outcomes"] == {"ok": calls * len(report["common"])},
-                        (fixture, mode, cache))
-                times.append(f"{sum(panel['query_ms'].values()):,.1f}")
-            yield [display + "-like", layout, f"{build['bytes_per_triple']:.3f}",
-                   f"{build['triples_per_s'] / 1e6:.3f}",
-                   f"{build['peak_temporary_bytes'] / build['store_bytes']:.2f}", *times]
+def dispatch(joint):
+    """The joint study recorded untimed diagnostic events separately per layout."""
+    compressed = (HERE.parents[1] / "bench/results/vldb-packed-campaigns/joint.json.gz").read_bytes()
+    require(sha256(compressed).hexdigest() == joint["sha256"], "joint trace digest")
+    panels = json.loads(gzip.decompress(compressed))["panels"]
+    layouts = {key for key in panels if key.endswith("-core")}
+    require(len(layouts) == 6, "physical diagnostics")
+    for layout in layouts:
+        traces = panels[layout]["diagnostics"]["adaptive-full"]
+        names = panels[layout]["query_sha256"]
+        require(len(names) == 19 and traces.keys() == {"pools", *names}, "diagnostic population")
+        require([q for q in names if not traces[q]] == ["15-tiny"], "inactive packed tail")
+        tally = Counter(event.split(" shape=")[0] for q in names for event in traces[q])
+        require(tally == {"packed_tail action=build": 11, "packed_tail action=hit": 103},
+                "tail action totals")
+
+def projections():
+    """Compare every certified meeting minimum, joining duplicate rows only on exact agreement."""
+    from .role_native import matrices
+    from .role_prices import archive
+
+    panels = {}
+    for yago in (True, False):
+        for joint in (False, True):
+            # Also verifies feasible prefixes and the lower-bound packing.
+            path = archive(yago, joint).with_name("joint-prices.json" if joint else "prices.json")
+            tables = json.loads(path.read_bytes())["graphs"]
+            for key, _, _, _ in matrices(yago, joint):
+                modes = tables[key]["modes"]
+
+                def numbers(arm):
+                    row = modes[arm]["literal"]
+                    return [row["optimum"], row["paired"]]
+
+                panel = panels.setdefault(key, {})
+                require(panel.setdefault("raw", numbers("Raw")) == numbers("Raw"), key)
+                panel["joint" if joint else "role"] = numbers("Marks")
+    require(len(panels) == 13, "complete role panels")
+    for field, strict in enumerate((9, 8)):
+        better = sum(p["role"][field] < p["joint"][field] for p in panels.values())
+        worse = sum(p["role"][field] > p["joint"][field] for p in panels.values())
+        require((better, worse) == (strict, 0), "refinement comparison")
+    for label, keys in [
+        ("Skew", ["10m-adaptive"]), ("Citations", ["pilot-citations"]),
+        ("GO", ["pilot-ontology"]), ("Type", ["pilot-compact", "pilot-expanded"]),
+        ("Label C", ["compact-label"]), ("Label E", ["expanded-label"]),
+        ("Subclass", ["compact-subClassOf", "expanded-subClassOf"]),
+        ("Location", ["compact-location", "expanded-location"]),
+        ("Neighbors", ["compact-neighbors", "expanded-neighbors"]),
+    ]:
+        first = panels.pop(keys[0])
+        for k in keys[1:]:
+            require(panels.pop(k) == first, "graphs differ on " + label)
+        yield [label, *map(str, first["raw"] + first["joint"] + first["role"])]
+    require(not panels, "unreported roles")
 
 
 def packed():
     joint = read("vldb-packed-campaigns/report.json")["joint"]
+    dispatch(joint)
     panels = [
         ("Control", "v5", "main"),
         ("V5, joins off", "v5", "off"),
@@ -114,6 +153,14 @@ def census():
             require(clock["n"] == all_cases["complete"] == all_cases["statuses"]["ok"], label)
             require((clock["n"], all_cases["rows"], all_cases["empty"]) == (1211, 8880047, 110),
                     label)
+            if label == "control":
+                cohort = arm["subsets"]["active"]
+                typed, wall = cohort["typed_clock"], cohort["attempt_wall"]
+                shares = (typed["sum_ns"] / clock["sum_ns"],
+                          wall["sum_ns"] / (arm["elapsed_s"] * 1e9))
+                target = ["13.90%", "3.80%"] if api == "ids" else ["13.12%", "1.92%"]
+                require((typed["n"], wall["n"]) == (9, 10) and
+                        [f"{f:.2%}" for f in shares] == target, "active time denominators")
             for gate, matches in [("gate_jena", 13), ("link_hdt", 9)]:
                 counts = arm["references"][gate]["counts"]
                 require(counts["match"] == matches and counts["mismatch"] == 0, gate)
@@ -226,10 +273,18 @@ def peers():
 
 
 def check():
-    """Require the same named rows, in the same order, in all seven tables."""
+    """Require the same named rows, in the same order, in all quantitative tables."""
     independent_bags()
     text = (HERE / "paper.md").read_text(encoding="utf-8")
-    for number, source in enumerate((space, packed, labels, outcomes, clocks, traversals, peers), 1):
+    for number, source in ((3, pareto), (4, cache_plot)):
+        _, caption, tail = text.partition(f"**Figure {number}.")
+        require(caption and caption not in tail, f"figure {number} caption")
+        points = tail.split("\n\n", 2)[1].splitlines()[2:]
+        require(points == ["| " + " | ".join(row) + " |" for row in source.description()],
+                f"Figure {number} or archived samples changed")
+        print(f"Figure {number} matches {len(points)} rows from {source.__name__}")
+    tables = (pareto.table, packed, labels, outcomes, clocks, traversals, projections, peers)
+    for number, source in enumerate(tables, 1):
         _, caption, tail = text.partition(f"**Table {number}.")
         require(caption and caption not in tail, f"table {number} caption")
         table = tail.split("\n\n", 2)[1].splitlines()

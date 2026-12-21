@@ -19,6 +19,52 @@ These are conditional budgets for the [registered comparison](roadmap.md), deriv
 
 Doubling the historical coded-input rate would require 1,155,479.2 triples/s. A throughput comparison still needs a matched current control. The sorted-ID prototype boundary excludes input sorting and dictionary construction. These targets contain no prototype measurements.
 
+## Which bytes disappear on YAGO?
+
+The [file audit](role-components.md) adds one experimental relation image to the actual dictionary and manifest. Native includes all six original files. The delta is the packed component sum minus a twelve-byte budget per triple. Negative means it fits. These are file lengths in bytes on two projections. Temporary construction and worker memory are separate.
+
+| Graph | Triples | Native | Manifest | Dictionary | Role index | Sum | B per triple | Delta |
+|---|---|---|---|---|---|---|---|---|
+| compact | 299,694 | 9,270,738 | 170 | 2,732,649 | 954,032 | 3,686,851 | 12.3021 | +90,523 |
+| expanded | 1,001,790 | 26,520,489 | 170 | 9,082,558 | 2,599,320 | 11,682,048 | 11.6612 | -339,432 |
+
+The packed [executor check](role-components.md#g4--did-those-components-run-together) keeps its two query panels separate. Its inputs can overlap. The following build peaks come from a later grouping experiment on sorted coded rows, without RDF parsing or dictionary assignment. Ranges in decimal MB cover two reference builds and six rank builds per graph on a shared host.
+
+| Graph | Triples | Image bytes | Reference RSS | Rank RSS |
+|---|---|---|---|---|
+| citations | 352,807 | 805,160 | 43.38–43.43 | 19.38–19.42 |
+| compact | 299,694 | 954,032 | 37.18–39.17 | 20.38–27.08 |
+| expanded | 1,001,790 | 2,599,320 | 118.73–120.16 | 73.22–82.31 |
+| ontology | 71,496 | 188,616 | 11.68–11.75 | 7.93–8.22 |
+| skew | 10,000,000 | 28,682,776 | 1,087.88–1,089.60 | 487.00–488.34 |
+
+## Supplied endpoint products
+
+These [weighted products](role-refinement.md) use two partitions of each graph and 17 occurrences on each side. Every completion passed the logical trace and weighted answer checks. All refusals were reverse-only scans of the skew input at a 4,194,304-record cap. The final row adds controls collected after the retirement runs. Neither membership tests nor process starts here measure a SPARQL dispatch rate.
+
+| Campaign | Attempts | Completed | Refusals |
+|---|---|---|---|
+| First reader | 250 | 240 | 10 |
+| Positional | 1,068 | 1,056 | 12 |
+| One-way | 312 | 312 | 0 |
+| Retire | 468 | 468 | 0 |
+| Defer | 468 | 468 | 0 |
+| Both | 468 | 468 | 0 |
+| Later Early controls | 96 | 96 | 0 |
+
+[Alias exposure](role-exposure.md) accounts for temporary records while decoding. The [retirement replay](role-retirement.md) also checks every predicted peak. Keep these logical records distinct from RSS, stored bytes and elapsed time.
+
+## Native weighted queries
+
+The [first two registrations](example/README.md) compare two disk layouts. Each enabled query has independently checked arrival and decision traces. The eight shared-witness controls use explicit endpoint pairs. The remaining enabled texts use the product. The final column counts actual three-list admissions at the default posting floor among attempts at that floor.
+
+| CLI study | Answers | Path enabled | Product | Events | Decisions | Accepted |
+|---|---|---|---|---|---|---|
+| Tiny | 48 | 32 | 24 | 584 | 140 | 0 of 8 |
+| Threshold | 60 | 60 | 60 | 1,200 | 240 | 8 of 20 |
+
+[Figure 4](attribution.md#figure-4-and-the-native-query) checks a separate pair of owned calls on each fresh process. The [mirrored comparison](attribution.md#the-integrated-held-out-comparison) uses a different worker pair and held-out synthetic inputs. Its assignment includes serial, burst and diagnostic calls with separate priming.
+
 ## Storage and execution on synthetic fixtures
 
 The completed rerun contains 102 builds and 2,856 independently checked answers. The [stopped attempt](../shared-layout-study.md) retains another 12 builds. Each dataset name below identifies a generated fixture.
@@ -163,6 +209,12 @@ Four scheduled passes per arm repeat fifteen assignments per interface. The HTTP
 | Campaign input | SHA-256 |
 |---|---|
 | [vldb-wave48/import.json](../../bench/results/vldb-wave48/import.json) | `c4df99edf8f82570daa1455b07926aa24bd4f4cd253d22097acbe29676551da4` |
+| [unified-hybrid/component-check.json](../../bench/results/unified-hybrid/component-check.json) | `1d6c949aa370de1a5ccaf449a17935a7e1b48a63e813280a3298a2397354c074` |
+| [role-prefix-panels/native-v1.json](../../bench/results/role-prefix-panels/native-v1.json) | `acc282d9e0a159271f6b950578f630ae03d22bedcc96a794dee1b288d7e70b56` |
+| [role-prefix-panels/native-v2.json](../../bench/results/role-prefix-panels/native-v2.json) | `a26d316430cc091bacdb05caa557d67799ba6b97fed1a1e862d99e709510e63f` |
+| [role-prefix-panels/retirement.json](../../bench/results/role-prefix-panels/retirement.json) | `76014fec0550d1b8b0eba6e46e696b5492afc50cefe49ce08af36633f4fd232f` |
+| [role-prefix-panels/held-early.json](../../bench/results/role-prefix-panels/held-early.json) | `a44864313fa498189d4c6551df92f4795ad107ae7991d8bf3e89ae1d34c5b6d7` |
+| [vldb-integrated-example/summary.json](../../bench/results/vldb-integrated-example/summary.json) | `2cb7f7a5c2bd849f6ee896cbb06c917cacacbd237d7ecc3c8de0149ffca64aff` |
 | [shared-layout-v2/summary.json](../../bench/results/shared-layout-v2/summary.json) | `18316cdc27a1d257ccdb18d63bd7fbc55b9505fad9f7c8980f37555dad6ee0e7` |
 | [system-sp2-v1/summary.json](../../bench/results/system-sp2-v1/summary.json) | `d49cc0cffd972cabfcd59249ef5c76319db7842f071f3c37b955b3085c2625ca` |
 | [system-sp2-v1/factorial.json](../../bench/results/system-sp2-v1/factorial.json) | `f57f3a51b435984f90f5bc18cdc05e1f02092f2ff5da660b27fbe15a5a744be7` |
