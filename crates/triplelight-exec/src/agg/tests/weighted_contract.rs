@@ -41,6 +41,17 @@ fn fixture() -> MemSnap {
         let label = Literal::new_language_tagged_literal("word", lang).unwrap();
         triples.push((iri(s), iri("urn:name"), label.into()));
     }
+    // A common endpoint with no positive-length return, two routes to
+    // one target, and a cycle away from the common endpoint.
+    for [s, o] in [
+        ["urn:a", "urn:c"],
+        ["urn:a", "urn:d"],
+        ["urn:b", "urn:a"],
+        ["urn:c", "urn:d"],
+        ["urn:d", "urn:c"],
+    ] {
+        triples.push((iri(s), iri("urn:edge"), iri(o)));
+    }
     MemSnap::new(triples)
 }
 
@@ -252,6 +263,41 @@ fn overflow_and_zero() {
         if i != 8 && i != 19 {
             continue;
         }
+        // Two roots of mass 2^63 fit separately even though their sum
+        // cannot be narrowed to u64. At degree 128^20 a single root
+        // exceeds the contract. Reject either axis order and free both.
+        let mut axes = triples.clone();
+        if i == 8 {
+            axes.extend(
+                triples
+                    .iter()
+                    .skip(1)
+                    .map(|(_, p, o)| (iri("urn:s2"), p.clone(), o.clone())),
+            );
+        }
+        let pair = MemSnap::new(axes);
+        let text = format!("{body} ?t <urn:stop> <urn:key> .");
+        endpoint_query(
+            &pair,
+            &text,
+            &MemoryBudget::new(1 << 20),
+            |ctx, patterns, endpoints| {
+                for (roots, first) in [(endpoints, 0), ([endpoints[1], endpoints[0]], 1)] {
+                    let result = ctx.try_endpoint_factors(patterns, roots);
+                    if i == 8 {
+                        let factors = result.unwrap();
+                        assert_eq!(factors[first].mass(), 1u128 << 64);
+                        assert_eq!(
+                            factors[first].entries().map(|(_, w)| w).collect::<Vec<_>>(),
+                            [1u64 << 63; 2]
+                        );
+                        assert_eq!(factors[1 - first].mass(), 1);
+                    } else {
+                        assert!(result.is_none());
+                    }
+                }
+            },
+        );
         let snap = MemSnap::new(triples.clone());
         let query = |text: &str| query_with(&snap, text, &Options::default());
         let global = query(&format!("SELECT (COUNT(*) AS ?n) WHERE {{ {body} }}"));
@@ -403,6 +449,61 @@ fn endpoint_query(
     assert_eq!(budget.used(), 0);
 }
 
+// Emit the native input and result of this fixed ASCII fixture for a
+// separate checker. Numeric arrays use JSON-compatible integer syntax.
+fn report_fixture(
+    ctx: &Ctx<'_, MemSnap>,
+    patterns: &[crate::sparql::TriplePattern],
+    axes: &[crate::agg::WeightedFactor<'_>; 2],
+) {
+    use crate::pattern::Slot;
+    let snap = ctx.snap;
+    let dictionary = snap
+        .terms
+        .iter()
+        .enumerate()
+        .map(|(i, term)| format!(r#""{}":{:?}"#, i + 1, term.to_string()))
+        .collect::<Vec<_>>()
+        .join(",");
+    let triples = snap
+        .range(Perm::Spo, &[])
+        .iter()
+        .map(|t| t.map(|key| key.0))
+        .collect::<Vec<_>>();
+    let edge = snap.ids[&iri("urn:edge")].0;
+    let term = |slot| match slot {
+        Slot::Const(Some(id)) => id.0.to_string(),
+        Slot::Const(None) => panic!("fixture has an unknown constant"),
+        Slot::Var(i) => {
+            let (name, _) = ctx.vars.iter().find(|(_, idx)| **idx == i).unwrap();
+            format!(r#""?{name}""#)
+        }
+    };
+    let axis = |i: usize, root: &str| {
+        let root_slot = Slot::Var(ctx.vars[root]);
+        let patterns = patterns
+            .iter()
+            .map(|p| ctx.slots(p))
+            .filter(|slots| slots.contains(&root_slot))
+            .map(|slots| format!("[{}]", slots.map(term).join(",")))
+            .collect::<Vec<_>>()
+            .join(",");
+        let entries = axes[i]
+            .entries()
+            .map(|(key, w)| [key.0, w])
+            .collect::<Vec<_>>();
+        let mass = axes[i].mass();
+        format!(
+            r#"{{"root":"{root}","patterns":[{patterns}],"entries":{entries:?},"mass":{mass}}}"#
+        )
+    };
+    let source = axis(0, "s");
+    let target = axis(1, "t");
+    println!(
+        r#"weighted_fixture {{"dictionary":{{{dictionary}}},"triples":{triples:?},"source":{source},"target":{target},"edge":{edge}}}"#
+    );
+}
+
 #[test]
 fn endpoint_weights_reservations_and_refusal() {
     let snap = fixture();
@@ -419,6 +520,7 @@ fn endpoint_weights_reservations_and_refusal() {
             assert_eq!(actual.entries().collect::<Vec<_>>(), *want);
             assert_eq!(actual.mass(), 3);
         }
+        report_fixture(ctx, patterns, &axes);
         assert_eq!(budget.used(), 2 * 8 * 16);
         drop(axes);
         assert_eq!(budget.used(), 0);

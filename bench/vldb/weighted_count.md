@@ -186,3 +186,32 @@ the cost rule retains the current operator on both queries. Missing
 profiles and a deliberately wide group estimate also retain the current
 operator. This check makes no latency, storage-format or corpus-coverage
 claim.
+
+## Native endpoint fixture
+
+The endpoint reservation test exports its in-memory snapshot and iterator
+output in one JSON record. Run in the repository root.
+
+```sh
+set -o pipefail
+cargo +1.100.0 test --locked -p triplelight-exec --lib \
+  weighted_contract::endpoint_weights_reservations_and_refusal -- --nocapture \
+  | sed -n 's/^weighted_fixture //p' > endpoint-witness.json
+python3 -m json.tool endpoint-witness.json
+```
+
+The dictionary maps decimal IDs to RDF terms in SPARQL syntax.
+`triples` lists numeric subject, predicate and object IDs. The source
+and target records contain each root name, its incident triple patterns,
+the emitted ID and weight pairs, and their sum. Variables in patterns
+start with `?`. All fixed terms in the patterns have dictionary IDs.
+The `edge` field gives the path predicate. The fixture has overlapping
+endpoints, a cycle away from that overlap, and two routes to the same
+target. It provides the input to an independent Boolean reachability and
+bag check. It does not measure a physical path operator.
+
+A separate arithmetic test checks two weights of 2^63. They sum to 2^64
+and both survive, including under axis reversal. Replacing nine degree-128
+arms by twenty makes a single weight unrepresentable. The test requires
+the endpoint producer to decline either orientation and release all its
+reservations.
