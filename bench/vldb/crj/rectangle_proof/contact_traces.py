@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from ..oracle.cut import minimum
-from . import activation_dispatch
+from . import activation_dispatch, rank_dispatch
 from .probe_traces import _Replay
 from .rectangle_checks import _staircase
 from .traces import _expect
@@ -139,7 +139,9 @@ def _retire(job, rows, columns, candidates, closure):
 
 def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, policy):
     live = policy != "sample"
-    active = policy in ("frontier", "pivot")
+    ranked = policy in ("double", "prefix", "universal", "dense", "runs", "bits")
+    rank_fields = {}
+    active = ranked or policy in ("frontier", "pivot")
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
     m, n = map(len, distinct)
     transpose = m < n
@@ -181,6 +183,9 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
             visited, decisions, changes = _retire(job, rows, columns, visited, closure)
         elif certified:
             visited, decisions, changes = [], [], activation_dispatch.fields()
+        elif ranked:
+            visited, decisions, rank_fields = rank_dispatch.replay(job, rows, columns, closure, policy)
+            changes = dict(jump_limited=False)
         else:
             visited, decisions, changes = activation_dispatch.replay(job, rows, columns, closure, policy)
         prefix.update(changes)
@@ -199,6 +204,7 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
                   edges=sum(e[6] is not None for e in job.events),
                   contact="certified" if certified else "meeting")
     fields.update({"contact_" + k: v for k, v in prefix.items()})
+    fields.update(rank_fields)
     for field, value in fields.items():
         _expect(value, log[field], "dispatch " + field)
     for field, value in dict(count=scalar, sources=m, targets=n,
@@ -223,7 +229,8 @@ def audit(directory, *, policy):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("private", type=Path)
-    parser.add_argument("--policy", choices=("sample", "live", "groups", "retire", "frontier", "pivot"),
-                        default="sample")
+    policies = ("sample", "live", "groups", "retire", "frontier", "pivot", "double",
+                "prefix", "universal", "dense", "runs", "bits")
+    parser.add_argument("--policy", choices=policies, default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))
