@@ -36,9 +36,9 @@ CASES = (
 )
 
 
-def nt():
+def nt(*, domains=DOMAINS):
     return "".join(f"<urn:k{i:06}> <urn:{key}> <urn:tag> .\n"
-                   for key, values in DOMAINS.items() for i in values).encode()
+                   for key, values in domains.items() for i in values).encode()
 
 
 def transfer():
@@ -54,28 +54,28 @@ def transfer():
         yield from sorted(rows, key=key)[:6]
 
 
-def oracle(names):
+def oracle(names, *, domains=DOMAINS):
     # The external dictionary assigns sorted IDs to all IRIs. No predicate
     # sorts between two numbered subjects. Every subject occurs under all.
-    terms = sorted((*DOMAINS, "tag"))
+    terms = sorted((*domains, "tag"))
     require(not any(k.startswith("k") for k in terms), "overlapping lexical keys")
     base = (1 << 60) + sum(k < "k" for k in terms)
-    ids = [i for i in DOMAINS[names[0]] if all(i in DOMAINS[t] for t in names[1:])]
+    ids = [i for i in domains[names[0]] if all(i in domains[t] for t in names[1:])]
     result = sha256(b"".join((base + i).to_bytes(8, "little") for i in ids)).hexdigest()
     return dict(names=list(names), count=len(ids), digest=result)
 
 
 class Layout:
     """All physical ranks and encoded lengths reconstructed from the generator."""
-    def __init__(self, snapshot=None):
-        terms = sorted((*DOMAINS, "tag"))
+    def __init__(self, snapshot=None, *, domains=DOMAINS):
+        terms = sorted((*domains, "tag"))
         base = (1 << 60) + sum(k < "k" for k in terms)
         code = {k: (1 << 60) + i + 131072 * (k > "k") for i, k in enumerate(terms)}
-        count = sum(map(len, DOMAINS.values()))
+        count = sum(map(len, domains.values()))
         self.lists = {}
         rows = []
-        for name in sorted(DOMAINS):
-            ids = tuple(i + base for i in DOMAINS[name])
+        for name in sorted(domains):
+            ids = tuple(i + base for i in domains[name])
             start = len(rows)
             rows.extend((code[name], code["tag"], value) for value in ids)
             self.lists[name] = Prefix("pos", start, len(rows), ids, count)
