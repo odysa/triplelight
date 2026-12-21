@@ -15,6 +15,7 @@ import resources
 import scale_audit as audit
 import scale_policy as policy
 import scale_run as runner
+import scale_scans as scans
 
 
 def simulated(files, state):
@@ -76,7 +77,15 @@ class Evidence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as scratch:
             self.panel(Path(scratch))
 
-    def panel(self, root):
+    @unittest.skipUnless(
+        os.getenv("RELATION_TRIAL") and os.getenv("REFERENCE_SCANS"),
+        "requires trial and oracle",
+    )
+    def test_replay_wide(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            self.panel(Path(scratch), Path(os.environ["REFERENCE_SCANS"]).resolve())
+
+    def panel(self, root, sorter=None):
         binary = Path(os.environ["RELATION_TRIAL"]).resolve()
         rows = [(1, 3, 5), (1, 3, 6), (5, 3, 6), (8, 8, 8), (10, 9, 2**63 + 1)]
         (root / "rows.bin").write_bytes(b"".join(SPO.pack(*r) for r in rows))
@@ -95,9 +104,15 @@ class Evidence(unittest.TestCase):
             matrix.save(root / "design.json", policy.design())
             matrix.save(
                 root / "host.json",
-                dict(boot="fixture", binary=resources.identity(binary)),
+                dict(
+                    boot="fixture",
+                    binary=resources.identity(binary),
+                    reference=resources.identity(sorter) if sorter else None,
+                ),
             )
             self.assertEqual(policy.oracle(root / "rows.bin", root / "packet"), 697)
+            if sorter:
+                scans.prepare(root, root / "rows.bin", sorter)
             status = runner.execute(root, binary, root)
 
             def replay():
@@ -109,6 +124,35 @@ class Evidence(unittest.TestCase):
                 for k, row in result["attempts"].items()
                 if row["status"] != "ok"
             }
+            if sorter:
+                broad = scans.replay(root, result)
+                self.assertEqual(broad, policy.read(root / "scan-results.json"))
+                self.assertEqual(
+                    broad["starts"],
+                    {"ok": 22},
+                    {
+                        k: q.get("error", q["status"])
+                        for k, q in broad["attempts"].items()
+                        if q["status"] != "ok"
+                    },
+                )
+                self.assertEqual(broad["verified_time_queries"], 22 * 58 * 2)
+                first = policy.read(root / "scans/0/queries.json")
+                self.assertEqual(
+                    first[::-1], policy.read(root / "scans/1/queries.json")
+                )
+                path = root / "runs/00-D-fixed/scans/receipt.json"
+                receipt = policy.read(path)
+                receipt["reused"]["bytes"] += 1
+                path.write_text(json.dumps(receipt))
+                self.assertEqual(scans.replay(root, result)["starts"]["invalid"], 1)
+                self.assertEqual(replay()["starts"], {"ok": 22})
+                truth = root / "scans/stdout"
+                data = policy.read(truth)
+                data["complete"][1]["fold"] += 1
+                truth.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):
+                    scans.replay(root, result)
             self.assertEqual(status, 0, failed)
             self.assertEqual(result, policy.read(root / "matrix.json"))
             self.assertEqual(result["verified_time_queries"], 22 * 697 * 2)

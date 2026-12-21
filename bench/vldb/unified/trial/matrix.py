@@ -156,7 +156,7 @@ def validate(result, gold, proof):
     return header
 
 
-def trial(args, arm, folder, queries, gold, dump):
+def trial(args, arm, folder, queries, gold, dump, *, reuse=None):
     image = folder / "image"
     native = arm == "native"
     binary = [args.binary, engine(arm)]
@@ -205,7 +205,14 @@ def trial(args, arm, folder, queries, gold, dump):
         return info
 
     try:
-        if native:
+        if reuse is not None:
+            require(not native, "attached store cannot reuse an image")
+            image, verified = reuse
+            require(identity(image) == verified["image"], "reused image drift")
+            record["reused"] = verified["image"]
+            built = {"size": verified["sections"]}
+            files = [image]
+        elif native:
             image = store
             files = sorted(f for f in image.iterdir() if f.is_file())
         else:
