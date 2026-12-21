@@ -1,0 +1,45 @@
+//! Standalone executable and test entry point. No production dependencies.
+#[path = "mod.rs"]
+mod adaptive;
+#[path = "../contract.rs"]
+mod contract;
+use adaptive::Relation;
+use contract::{Index, Work, ORDERS};
+
+fn main() {
+    let rows = [[0, 0, u64::MAX], [0, 0, u64::MAX], [1, 0, 3], [1, 1, 4]];
+    let relation = Relation::build(&rows);
+    let mut bytes = Vec::new();
+    relation.write(&mut bytes).unwrap();
+    let loaded = Relation::open(&bytes).unwrap();
+    let mut work = Work::default();
+    println!(
+        "{} metered={} bytes={:?}",
+        Relation::NAME,
+        Relation::METERED,
+        loaded.size()
+    );
+    for order in ORDERS {
+        let n = loaded.count(order, &[], &mut work);
+        let first = loaded.seek(order, &[], 0, &mut work);
+        println!("{order:?} {n} {first:?}");
+    }
+    let left = (ORDERS[0], [1, 0]);
+    let right = (ORDERS[2], [0, 1]);
+    loaded.intersect(left, right, &mut work, &mut |_| true);
+    assert_eq!(loaded.intersect_count(left, right, &mut work), 1);
+    println!("{work:?}");
+}
+#[cfg(test)]
+mod tests;
+
+#[cfg(test)]
+#[path = "../operations.rs"]
+mod operations;
+#[cfg(test)]
+#[path = "../verify.rs"]
+mod verify;
+#[test]
+fn common_relational_oracle() {
+    assert_eq!(verify::verify::<Relation>(), 262);
+}
