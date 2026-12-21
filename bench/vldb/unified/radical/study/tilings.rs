@@ -6,7 +6,7 @@ pub mod contract;
 pub mod radical;
 mod triples;
 use contract::{Index, Triple, Work, ORDERS};
-use radical::{Cover, Probe, Relation, Routing, Workload};
+use radical::{Cover, JointGoal, Probe, Relation, Routing, Workload};
 use std::io;
 
 const PRICE: u32 = 3;
@@ -50,13 +50,45 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
     let f = Workload::Subjects(&outgoing);
     let r = Workload::Labels(&incoming);
     let route = Routing::Reverse;
-    let (db, g) = match layout {
-        "vertical" => Relation::audited_rectangles(&rows, Cover::Vertical, route),
-        "horizontal" => Relation::audited_rectangles(&rows, Cover::Horizontal, route),
-        "minimum" => Relation::audited_rectangles(&rows, Cover::Minimum, route),
-        "subject" => Relation::weighted_rectangles(&rows, route, PRICE, f),
-        "label" => Relation::weighted_rectangles(&rows, route, PRICE, r),
-        _ => return Err(io::Error::other("unknown layout")),
+    let (db, tiles, expect) = if matches!(layout, "joint" | "reuse") {
+        let limit = 1_000_000;
+        let cache = if layout == "reuse" { 65_536 } else { 0 };
+        let goal = JointGoal {
+            coefficient: PRICE,
+            subjects: &outgoing,
+            labels: &incoming,
+            transfer_limit: limit,
+            reuse_limit: cache,
+        };
+        let (db, j) = Relation::joint_rectangles(&rows, route, goal)
+            .ok_or_else(|| io::Error::other("cost bound"))?;
+        println!("limit={limit} cache={cache} components={} irregular={} solid_edges={} expanded={} reused={} cached_cells={} reverse={} deferred={} width={} transitions={} work={} tiles={} fixed={} certificate={} lower={} objective={}",
+                 j.components,j.irregular,j.solid_edges,j.expanded,j.reused,j.cached_cells,j.reverse,j.deferred,j.max_width,j.transitions,j.work,j.tiles,j.fixed,j.certificate,j.lower,j.objective);
+        (db, j.tiles, Some(j.objective))
+    } else {
+        let (db, g) = match layout {
+            "vertical" => Relation::audited_rectangles(&rows, Cover::Vertical, route),
+            "horizontal" => Relation::audited_rectangles(&rows, Cover::Horizontal, route),
+            "minimum" => Relation::audited_rectangles(&rows, Cover::Minimum, route),
+            "subject" => Relation::weighted_rectangles(&rows, route, PRICE, f),
+            "label" => Relation::weighted_rectangles(&rows, route, PRICE, r),
+            _ => return Err(io::Error::other("unknown layout")),
+        };
+        println!(
+            "runs={} tiles={} v={} h={} conflicts={} nodes={} arcs={} flow={} phases={} savings={}",
+            g.runs,
+            g.incidences,
+            g.vertical_chords,
+            g.horizontal_chords,
+            g.conflicts,
+            g.nodes,
+            g.links,
+            g.flow,
+            g.phases,
+            g.savings
+        );
+
+        (db, g.incidences, None)
     };
     let mut image = Vec::new();
     db.write(&mut image)?;
@@ -80,25 +112,15 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
         size.framing
     );
     drop(image);
-    println!(
-        "runs={} tiles={} v={} h={} conflicts={} nodes={} arcs={} flow={} phases={} savings={}",
-        g.runs,
-        g.incidences,
-        g.vertical_chords,
-        g.horizontal_chords,
-        g.conflicts,
-        g.nodes,
-        g.links,
-        g.flow,
-        g.phases,
-        g.savings
-    );
     let mut forward = Work::default();
     let mut reverse = Work::default();
     let touches = db.weighted_touches(f, &mut forward).unwrap();
     let incoming_count = db.weighted_touches(r, &mut reverse).unwrap();
     assert_eq!(forward.decoded + reverse.decoded, 0);
-    let overhead = u128::from(PRICE) * g.incidences as u128;
+    let overhead = u128::from(PRICE) * tiles as u128;
+    if let Some(cost) = expect {
+        assert_eq!(cost, overhead + touches + incoming_count);
+    }
     println!("price={PRICE} outgoing={touches} incoming={incoming_count} f_cost={} r_cost={} f_read={} r_read={}",
         overhead+touches,overhead+incoming_count,forward.read_bytes,reverse.read_bytes);
     for order in ORDERS {

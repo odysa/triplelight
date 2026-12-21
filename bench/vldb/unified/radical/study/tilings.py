@@ -12,6 +12,7 @@ import subprocess
 from ledger import digest, REAL
 
 LAYOUTS = ("vertical", "horizontal", "minimum", "subject", "label")
+JOINT = ("joint", "reuse")
 GRAPHS = ("steps", "grid", "comb", "flip", "shift", "hub")
 
 
@@ -69,6 +70,10 @@ def campaign(args):
         machine=platform.machine(),
         conditions="one worker, in-memory, shared CPU and caches, no timings",
     )
+    if args.controls:
+        manifest.update(
+            schema="tile-joint-1", controls=digest(args.controls), layouts=JOINT
+        )
     with args.out.open("x") as stream:
 
         def save(record):
@@ -76,7 +81,7 @@ def campaign(args):
 
         save(manifest)
         failed = 0
-        for graph, layout in product(inputs, LAYOUTS):
+        for graph, layout in product(inputs, manifest["layouts"]):
             result = attempt(args.exe, layout, inputs[graph])
             failed += int("error" in result)
             save(dict(graph=graph, layout=layout, **result))
@@ -131,16 +136,85 @@ def verify(path):
     )
 
 
+def verify_pair(path, controls):
+    verify(controls)
+    with controls.open() as stream:
+        baseline, *fixed, _ = map(json.loads, stream)
+    with path.open() as stream:
+        manifest, *events, footer = map(json.loads, stream)
+    if (
+        manifest["schema"] != "tile-joint-1"
+        or manifest["controls"] != digest(controls)
+        or any(manifest[k] != baseline[k] for k in ("n", "source", "graphs"))
+        or manifest["layouts"] != list(JOINT)
+        or footer != {"failed": 0, "unchanged": True}
+        or [(e["graph"], e["layout"]) for e in events]
+        != list(product(manifest["graphs"], JOINT))
+    ):
+        raise ValueError("incomplete joint study")
+    for graph in manifest["graphs"]:
+        reference = [e for e in fixed if e["graph"] == graph]
+        pair = [e for e in events if e["graph"] == graph]
+        best = min(e["f_cost"] + e["incoming"] for e in reference + pair)
+        v, h, m, f, r = reference
+        for e in pair:
+            if (
+                e["verified"] != 6
+                or e["price"] != 3
+                or e["bytes"]
+                != sum(e[k] for k in ("payload", "nav", "replicas", "framing"))
+                or e["process_peak_bytes"] > 2 << 30
+                or any(e[k] != v[k] for k in ("n", "subjects", "labels"))
+            ):
+                raise ValueError("joint input, image or budget mismatch")
+            budget = 65_536 if e["layout"] == "reuse" else 0
+            if (
+                e["cache"] != budget
+                or e["cached_cells"] > budget
+                or (not e["cached_cells"] and e["reused"])
+                or e["limit"] != 1_000_000
+                or not 0 <= e["transitions"] <= e["work"] <= e["limit"]
+                or e["irregular"]
+                != sum(e[k] for k in ("expanded", "reused", "deferred"))
+                or not e["irregular"] <= e["components"] <= e["tiles"]
+                or e["reverse"] > e["expanded"]
+                or e["solid_edges"] > e["n"]
+            ):
+                raise ValueError("invalid transfer work or cache charge")
+            if (
+                e["tiles"] < m["tiles"]
+                or e["f_cost"] < f["f_cost"]
+                or e["r_cost"] < r["r_cost"]
+                or e["fixed"] != h["outgoing"] + v["incoming"]
+                or e["objective"] != e["tiles"] * 3 + e["outgoing"] + e["incoming"]
+                or e["objective"] != e["f_cost"] + e["incoming"]
+                or e["objective"] != e["r_cost"] + e["outgoing"]
+                or not e["fixed"] <= e["certificate"] <= e["lower"] <= best
+                or (not e["deferred"] and e["lower"] != e["objective"])
+            ):
+                raise ValueError("invalid recovered objective or bound")
+        for key in ("components", "irregular", "solid_edges", "width", "certificate"):
+            if pair[0][key] != pair[1][key]:
+                raise ValueError("structural certificate changed with reuse")
+    print(
+        f"{len(events)} joint images, {len(events) * 6} scans, both objectives checked"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--sources", type=Path)
+    parser.add_argument("--controls", type=Path)
     parser.add_argument("--n", type=int, default=1_000_000)
     args = parser.parse_args()
     if args.exe:
         campaign(args)
-    verify(args.out)
+    if args.controls:
+        verify_pair(args.out, args.controls)
+    else:
+        verify(args.out)
 
 
 if __name__ == "__main__":
