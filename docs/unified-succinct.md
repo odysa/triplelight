@@ -478,3 +478,17 @@ Set `F(0,0)=0` and all infeasible entries to infinity. Conditioning on the last 
 | Adaptive | 2,708 | 13,458 | 18,792 | 3,992,200 | 3.12 |
 
 These local diagnostic timings compare separate processes. Adaptive allocation gains little on repeated 1M because A14 already certifies the dominant rectangle. The directory adds 1,000 bytes there and open rose from 0.54 to 2.10 ms. GO declined the single-predicate directory. The tests include directory framing, incorrect degrees and candidate coverage checks.
+
+### Matched forward controls
+
+At `83265be2` the [forward panel](../bench/vldb/unified/succinct/results/frontier/a15-forward/) runs A15's four images in one process with the native adapter, forward-only sorted arrays and a forward-only dense bitmap control. Rebuild and audit with `reverse_panel.py --study frontier-a15-forward` and the same optional replay flags. The image manifest pins SHA-256 digests across replays. Controls and the ordered-set oracle take a projected (O,S,P) view so their keys are (S,P) and returned tail values are O. The tested indexes use canonical IDs and SPO access. All 2,467,840 calls including primers matched the oracle across the two full runs. As in the reverse panel, 32-query smoke runs are separate. The GO fallback produced four identical image hashes. A15 citations used 801,744 B for each directory arm, 3,423,920 B for the forward-only array and 73,357,800 B for dense forward masks.
+
+| Citations, median of total µs per 512 warm probes | Native | No directory | Degree | Uniform | Adaptive | Gallop | Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Edge-sampled SP common COUNT | 3,453 | 7,857 | 5,245 | 4,200 | 2,870 | 232 | 403 |
+| Overlap-selected SP common COUNT | 3,332 | 5,824 | 5,778 | 5,083 | 3,865 | 261 | 420 |
+| Top-64 SP common COUNT | 3,613 | 14,919 | 14,671 | 13,448 | 13,035 | 876 | 185 |
+| Edge-sampled SP degree | 1,285 | 4,596 | 211 | 202 | 200 | — | 338 |
+| Known-hit seek | 353 | 638 | 652 | 659 | 655 | — | 155 |
+
+The adaptive edge-sampled p50 was 3.96 µs vs native 6.48 µs, while p99 was 21.15 vs 14.77 µs. Overlap-selected p50 also improved, 5.33 vs 6.25 µs, yet total time regressed. Frequent subjects and clustered positive answers remain difficult. The one-direction galloping control won ordinary intersection at more than four times the bytes of the full relation. This diagnostic does not imply a production or server advantage.

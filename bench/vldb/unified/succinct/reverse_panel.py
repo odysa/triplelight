@@ -1,4 +1,4 @@
-"""Audit reverse access experiments, optionally rebuild and replay one panel."""
+"""Audit directional experiments, optionally rebuild and replay one panel."""
 
 import argparse
 import csv
@@ -16,7 +16,9 @@ from evidence import DUMPS, HERE, RESULTS, require
 NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
 LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
 SIGNED = "cf80d0ff52162db3c066bb58c07ac4a44ed69d44"
+FORWARD = {"frontier-a15-forward": "83265be2579bc4085bd919e725b7fafac50a88b6"}
 FRONTIERS = {
+    **FORWARD,
     "frontier-a13-priced": "a2302a042734566d907fd78d1ff5526584ae0958",
     "frontier-a12-signed": SIGNED,
     "frontier-a12-priced": SIGNED,
@@ -36,7 +38,7 @@ DICTIONARIES = {
 }
 
 
-def plan(cycles):
+def plan(cycles, forward):
     count = {"edge", "overlap", "skew", "heavy"}
     seek = {"hit", "bound", "heavy"}
     arms = {"Native", "Succinct", "Array"}
@@ -44,21 +46,23 @@ def plan(cycles):
         ranks = {"r1_16", "r17_64", "r65_256", "r257_1024", "rest"}
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
-        arms.update({"Dense", "Leaves16", "Leaves64", "Leaves256"})
+        arms.add("Dense")
+        arms.update({"Degree", "Uniform", "Adaptive"} if forward else {"Leaves16", "Leaves64", "Leaves256"})
     else:
         count.add("self")
         seek.update({"missing", "after"})
     return {
         **{f"count_{g}": arms | {"Gallop"} for g in count},
         **{f"seek_{g}": arms for g in seek},
+        **({"degree_edge": arms, "degree_heavy": arms} if forward else {}),
     }
 
 
-def inspect(path, probes, cycles=None):
+def inspect(path, probes, cycles=None, forward=False):
     by_arm = defaultdict(list)
     with path.open() as stream:
         rows = list(csv.DictReader(line for line in stream if not line.startswith("#")))
-    expected = plan(cycles)
+    expected = plan(cycles, forward)
     required = {g: cycles * len(arms) if cycles else 12 for g, arms in expected.items()}
     require(len(rows) == sum((required[g] + 1) * len(a) for g, a in expected.items()), path)
     seen, slots = set(), set()
@@ -79,7 +83,7 @@ def inspect(path, probes, cycles=None):
         require(int(r["native_direct"]) + int(r["native_fallback"]) == (
             probes if strategy == "Native" and count else 0
         ), (path, ticket, "dispatch"))
-        measured = strategy == "Succinct" or strategy.startswith("Leaves")
+        measured = strategy in {"Succinct", "Degree", "Uniform", "Adaptive"} or strategy.startswith("Leaves")
         require(measured == bool(r["read_bytes"]), path)
         times = tuple(int(r[k]) for k in ("p50_ns", "p95_ns", "p99_ns", "max_ns", "ns"))
         require(times == tuple(sorted(times)), (path, ticket, "timings"))
@@ -99,7 +103,27 @@ def check_budgets(path, graph, probes, cycles, study):
     meta = [dict((k, int(v)) for k, v in (t.split("=") for t in line.split()[1:])) for line in lines]
     n = DUMPS[graph][0]
     require(meta[-1]["triples"] == n and meta[-1]["queries"] == probes, path)
-    require(meta[-1]["rounds"] == cycles and meta[3]["dense_pos_allocated"] > 0, path)
+    require(meta[-1]["rounds"] == cycles, path)
+    if study in FORWARD:
+        require(meta[3]["dense_spo_allocated"] > 0 and meta[-1]["spo_only_allocated"] > 0, path)
+        with (path.parent.parent / f"{graph}.images.csv").open() as stream:
+            manifest = list(csv.DictReader(stream))
+        require([r["policy"] for r in manifest] == ["off", "degree", "uniform", "adaptive"], path)
+        require(int(manifest[0]["bytes"]) == meta[-1]["succinct_bytes"], path)
+        published = RESULTS / "frontier" / study.removeprefix("frontier-") / f"{graph}.images.csv"
+        with published.open() as archived:
+            require(list(csv.DictReader(archived)) == manifest, (path, "image digest mismatch"))
+        if graph == "ontology":
+            require(len({r["sha256"] for r in manifest}) == 1, (path, "mixed predicates must decline"))
+        else:
+            require(manifest[0]["magic"] == "TLSUCC05", path)
+            require(all(r["magic"] == "TLSUCC06" for r in manifest[1:]), path)
+        require(len({r["bytes"] for r in manifest[1:]}) == 1, path)
+        for i, row in enumerate(meta[:3]):
+            require(row["mode"] == i and row["image"] == int(manifest[i+1]["bytes"]), path)
+            require(0 <= row["masks"] <= 256 and 0 <= row["support"] <= row["edges"] <= n, path)
+        return meta[:4]
+    require(meta[3]["dense_pos_allocated"] > 0, path)
     for limit, r in zip((16, 64, 256), meta):
         require(r["budget"] == limit and 0 <= r["masks"] <= limit, path)
         require(r["image"] > 0 and 0 <= r["support"] <= r["edges"] <= n, path)
@@ -125,10 +149,10 @@ def summarize(directory, out, study):
         reference = None
         for policy in (("full",) if frontier else ("default", "packed")):
             path = directory / policy / f"{name}.csv"
-            by_arm, answers = inspect(path, 512, 2 if frontier else None)
+            by_arm, answers = inspect(path, 512, 2 if frontier else None, study in FORWARD)
             if frontier:
                 smoke = directory / "smoke" / f"{name}.csv"
-                inspect(smoke, 32, 1)
+                inspect(smoke, 32, 1, study in FORWARD)
                 require(check_budgets(smoke, name, 32, 1, study) == check_budgets(path, name, 512, 2, study), name)
             if reference is None:
                 reference = answers
@@ -161,7 +185,7 @@ def build(path, study):
     archive(native, NATIVE, [
         "Cargo.toml", "Cargo.lock", "crates", "vendor", "src", f"{base}/production", f"{base}/contract.rs",
     ])
-    archive(source, STUDIES[study], [f"{base}/succinct"])
+    archive(source, STUDIES[study], [f"{base}/succinct", f"{base}/contract.rs"])
     cargo = [
         "cargo", "+1.100.0", "build", "--release", "--lib", "--locked", "--jobs", "1",
         "--manifest-path", native / base / "production/Cargo.toml", "--target-dir", path / "build",
@@ -178,7 +202,44 @@ def build(path, study):
     subprocess.run([*compile_args, "--test", "-o", path / "tests"], check=True)
     subprocess.run([path / "tests", "--test-threads=1"], check=True, stdout=sys.stderr)
     subprocess.run([*compile_args, "-o", exe], check=True)
+    if study in FORWARD:
+        subprocess.run([*compile_args[:6], source / base / "succinct/main.rs", "-o", path / "standalone"], check=True)
     return exe
+
+
+def forward_images(scratch, output, source, name, builder, env):
+    images = []
+    with (output / f"{name}.images.csv").open("x") as stream:
+        table = csv.writer(stream, lineterminator="\n")
+        table.writerow(("policy", "bytes", "magic", "sha256"))
+        for policy in ("off", "degree", "uniform", "adaptive"):
+            path = scratch / f"{name}.{policy}.img"
+            subprocess.run([
+                "/usr/bin/nice", "-n", "16", builder, f"@{source}", str(DUMPS[name][0]), "512", "build", path,
+            ], stdout=sys.stderr, check=True, env={**env, "TL_SUCCINCT_DIRECTORY": policy})
+            data = path.read_bytes()
+            table.writerow((policy, len(data), data[:8].decode(), sha256(data).hexdigest()))
+            images.append(path)
+    return images
+
+
+def forward_controls(temp, output, data, exe, builder):
+    for name, (_, expected) in DUMPS.items():
+        case = data / f"l4-pilot-{name}"
+        require(sha256((case / "rows.bin").read_bytes()).hexdigest() == expected, name)
+        require(sha256((case / "db/dictionary.unified").read_bytes()).hexdigest() == DICTIONARIES[name], name)
+        env = dict(RAYON_NUM_THREADS="1", TMPDIR=str(temp), TL_SUCCINCT_BUILD="fused",
+                   TL_SUCCINCT_SLICES="priced", TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SEEK="pair",
+                   TL_SUCCINCT_INTERSECT="word", TL_SUCCINCT_CERTIFICATES="rows")
+        images = forward_images(temp, output, case / "rows.bin", name, builder, env)
+        for label, q, cycles in (("smoke", "32", "1"), ("full", "512", "2")):
+            dest = output / label
+            dest.mkdir(exist_ok=True)
+            timing = "-l" if platform.system() == "Darwin" else "-v"
+            with (dest / f"{name}.csv").open("xb") as out, (dest / f"{name}.time").open("xb") as err:
+                subprocess.run(["/usr/bin/time", timing, "/usr/bin/nice", "-n", "16", exe,
+                                case / "rows.bin", case / "db", q, cycles, "forward", *images],
+                               env=env, stdout=out, stderr=err, check=True)
 
 
 def replay(output, data, study):
@@ -190,6 +251,9 @@ def replay(output, data, study):
         require(sha256(dictionary.read_bytes()).hexdigest() == DICTIONARIES[name], dictionary)
     with tempfile.TemporaryDirectory() as temp:
         exe = build(Path(temp), study)
+        if study in FORWARD:
+            forward_controls(Path(temp), output, data, exe, Path(temp) / "standalone")
+            return
         for name in DUMPS:
             case = data / f"l4-pilot-{name}"
             policies = ("default", "packed") if name == "ontology" else ("packed", "default")
