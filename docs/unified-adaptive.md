@@ -2041,3 +2041,118 @@ nice -n 15 python3 -B "$d/panel.py" "$new_rectangles" --binary /tmp/tl-panel \
   --arms sum_six sum_dual sum_stream sum_fold sum_reverse sum_cross \
     sum_10_fold sum_10_reverse sum_10_cross
 ```
+
+## Revision 13. Exact endpoint multiplicities
+
+A fourth edge (y,t,z) extending the triangle makes each witness pair
+(x,y) contribute |Nₜ(y)| solutions. More generally define
+
+```text
+W = Σ_{x in Nₚ(s), y in Nᵣ(s)} [(x,q,y) is present] w(y).
+```
+
+Each weight is an arbitrary nonnegative u64. W fits in u128 because
+each participating q edge is counted at most once and the relation
+has fewer than 2⁶⁴ edges. The `weighted_aggregate` callback receives
+the endpoint and the caller's work counters. One example is
+
+```rust
+index.weighted_aggregate(s, [p, q, r], work, |y, w| {
+    index.count(ORDERS[0], &[y, t], w)
+})
+```
+
+This supports the stated join bag semantics. A general SPARQL numeric
+expression can require signed types, errors, unbound values or
+different overflow behavior, outside this experiment.
+
+```mermaid
+flowchart LR
+  A[Before, one pending mask] --> B[Population count after source selection]
+  C[After, first interval weight] --> D[Base contribution]
+  E[Other interval weights] --> F[XOR differences from base]
+  F --> G[Pending masks by changed bit]
+  H[One source row projection] --> G
+  H --> D
+  G --> I[Add or subtract bit contributions]
+  D --> I
+```
+
+The [query](../bench/vldb/unified/adaptive/query/aggregate.rs) collects
+global roots and evaluates each endpoint weight at most once. It
+drops zero weights. Each q fragment maps the relevant source and
+target ranks, including boundary subjects in every fragment where
+they occur. The disjoint q edge sets imply additivity across
+fragments. Band matrices use the inverse rectangle path. Other
+matrices enumerate each selected row in increasing local rank and
+look up its targets in the weighted list.
+
+For a pending word let B be the first interval's weight and R the
+final matched occurrence mask. For each later disjoint mask U of
+weight V, set the positions of U in plane k when bit k of V XOR B is
+one. Write Dₖ for the combined plane. The
+[weighted accumulator](../bench/vldb/unified/adaptive/bands/weights.rs)
+computes
+
+```text
+B popcount(R) + Σₖ (1 − 2 bitₖ(B)) 2ᵏ popcount(R AND Dₖ).
+```
+
+At a matched position each changed bit of B toggles exactly once,
+as the selected target segments are disjoint. The formula therefore
+adds exactly the original weight of every matched edge. Subtraction
+cannot underflow because each negative term removes only originally
+set bits from matched positions. The count is performed with u128
+arithmetic. Complete row selections can multiply the interval length
+by its weight directly. Complete column selections can bypass the
+inverse directory only if all weights are equal.
+
+The extra state is a base value, changed-bit set and at most 64 word
+masks for each active band. Plane storage grows through the highest
+changed bit. Equal weights need no planes. Marking an interval takes
+time proportional to one plus the population of the XOR. Finishing
+a word uses one source projection and one population per changed
+bit. This is the established bit-sliced summation identity applied
+to a word of disjoint occurrence intervals. The question tested here
+is whether one source projection per word compensates for maintaining
+these query-local masks.
+
+### Degree and irregular-weight controls
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/weights-v13.jsonl)
+at `79a06c29e25f736bd8a39a1ce686d89943c0cbd4` retained 48 completed
+starts. Each ran the same 32 requests twice, once with the deterministic
+full-width `mix(y)` and once with |Nₚ(y)|, using p = q = r = t.
+All controls compute each weight once per endpoint. The reverse
+control reuses the global root list when p = r. It visits reverse
+neighbors and tests global root membership. Six copies and dual
+use this same control algorithm. Times are pooled medians in µs
+from two starts.
+
+| Input | Mix reverse | Mix masks | Degree reverse | Degree masks | Degree dual | Degree six |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 1.75 | 3.27 | 2.62 | 4.19 | 1.17 | 4.38 |
+| Citations | 103.56 | 45.71 | 177.37 | 132.33 | 80.21 | 101.71 |
+| Random | 4.94 | 4.52 | 8.56 | 8.25 | 2.21 | 9.10 |
+| Repeated | 3.27 | 2.58 | 8.10 | 7.75 | 6.71 | 35.62 |
+| Hubs | 7.40 | 4.27 | 11.06 | 6.04 | 9.10 | 43.15 |
+| Dense | 28,740 | 2,881 | 30,638 | 1,923 | 30,418 | 32,986 |
+
+In citations the irregular-weight path charged 32,278 buffered
+positions compared with 900 for reverse. The degree-weighted path
+charged 11,472 and read 13,926,240 logical bytes. The same queries
+under reverse read 26,486,217 bytes. In ontology the reduction in
+logical traffic accompanied a latency regression. The degree
+callback itself can dominate because a requested endpoint need not
+have any matching witness.
+
+The Rust suite added 8,192 random and extreme word cases and a
+four-edge graph check across fragments and matrix families, including
+zero and maximum weights with sums larger than u64.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_weights" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms weight_six weight_dual weight_reverse weight_cross
+```
