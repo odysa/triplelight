@@ -38,11 +38,12 @@ def pinned(path, expected):
 
 def identity(tag):
     suite, label, interface, policy = tag.split("-")
-    require(suite in ("gate", "full") and re.fullmatch(r"crj(?:main|observe|now|[1-9][0-9]*)", label),
+    require(suite in ("gate", "full") and re.fullmatch(r"crj(?:main|observe|now|[1-9][0-9]*)|fresh1", label),
             "campaign name")
     require(policy in ("base", "observe", "integrated", *POLICIES), "unknown policy")
     require((label == "crjobserve") == (policy == "observe") and (label != "crjmain" or policy == "base")
-            and (label != "crj1" or policy in POLICIES),
+            and (label != "crj1" or policy in POLICIES)
+            and (label != "fresh1" or policy in ("base", "integrated")),
             "mislabeled worker")
     allowed = ("ids",) if policy == "observe" else ("both",) if suite == "gate" else ("http", "ids")
     require(interface in allowed, "gate or sweep mode")
@@ -195,7 +196,7 @@ def validate(run, tag):
     check_windows(run["utc_seconds"], elapsed)
 
 
-def pack(root, tag):
+def pack(root, tag, *, installation=build):
     suite, label, interface, policy = identity(tag)
     signature, contents = archive(root, tag, policy == "observe")
     meta = parse(contents["receipt.json"])
@@ -219,7 +220,7 @@ def pack(root, tag):
     clocks = {m: {r["case"]: [r["wall_ns"], r[m + "_ns"] if r["status"] == "ok" else None]
                   for r in rows if r["mode"] == m} for m in data["modes"]}
     out = dict(format="crj-corpus-v1", tag=tag, archive_sha256=signature,
-               boot_sha256=digest(boot.encode()), kernel=meta["kernel"], build=build(root, label),
+               boot_sha256=digest(boot.encode()), kernel=meta["kernel"], build=installation(root, label),
                utc_seconds=window(root, tag, signature, meta["timestamp"]), flags=settings,
                evidence=data, counts=counts.extract(data, folder), clocks=clocks)
     if policy == "observe":

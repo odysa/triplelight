@@ -127,11 +127,10 @@ The storage experiment changes the physical relation itself.
 The question is whether one edge payload can support six useful
 orders and both traversal directions while lowering the cost of
 building and querying the store. Keep the existing layout, factor,
-kernel, runtime and CRJ studies active. The three architecture efforts
-have dedicated independent worktrees. Freeze each first specification,
-prior-art comparison, cost model, executable revision and raw results
-before sharing implementation ideas. Later hybrid designs receive
-fresh names and a separate evaluation split.
+kernel, runtime and CRJ studies active. The first three candidate
+designs were developed independently.
+Preserve their initial specifications and separate results when
+testing a combination on a fresh split.
 
 ### Comparators
 
@@ -143,16 +142,24 @@ and can be crossed with a store where execution adapters exist.
 | A | Current production TripleLight pinned at build time | Observe native orders, existing shortcuts and any synthesized access |
 | B | Independent compressed permutations | Record four physical orders for parity with current storage and price six separately where implemented |
 | C | Current shared permutations | Same requested orders, with every donor and descriptor charged |
-| D | Succinct bidirectional navigation | Can a single relation avoid paying for copies through auxiliary navigation? |
-| E | Adaptive bidirectional representation | Can selective physical duplication pay for itself across both high and low degree lists? |
-| F | Factored or alternative representation | Does neighborhood reuse survive irregular predicates and nearly random edges? |
-| G | Later combinations | Remove each contributing mechanism in turn, test out of sample and preserve every predecessor |
+| D | [Weighted transposition](../unified-succinct.md) | Does access to one object stream compensate for rank, select and group boundaries? |
+| E | [Local edge ownership](../unified-adaptive.md) | Does selective replication pay for itself on both high and low degree lists? |
+| F | [Shared stars](../unified-radical.md) | Does neighborhood reuse survive a private predicate per subject and nearly random edges? |
+| G | [Endpoint classes](role-classes.md) | Can class operations pay for the ID maps, cross-role overlaps and ordered expansion? |
 
-These are hypotheses. Track exact, synthesized, declined, unsupported,
-wrong and resource-limited operations separately. Require complete
-accounting of any synthesis. A native four-order footprint cannot
-serve as the measured cost of six native permutations. A comparable
-end-to-end result needs equivalent logical capabilities.
+Track exact, synthesized, declined, unsupported, wrong and
+resource-limited operations separately. Charge synthesis. A native
+four-order footprint cannot serve as the measured cost of six
+materialized orders. Compare end-to-end results at equivalent
+capabilities.
+
+For G, compare no merging, either axis alone, a joint partition
+and both role maps separately. Cross grouped and interleaved IDs
+with identical class sizes. Include the six-ID example with fixed
+minima, 18 versus 36 reachable pairs and six versus four loops.
+Check independent witnesses and ordered output under unequal
+weights. Compare the same underlying navigation with and without
+the maps to isolate any gain from sharing.
 
 ### Sequence of experiments
 

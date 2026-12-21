@@ -8,7 +8,8 @@ handling needs 135 payload bits. Hiding one occurrence on some
 inputs reduces this to **134 payload bits**, the finite minimum.
 A two-bit directory field brings the
 block to 136 bits, or 17 bytes. The fourth directory code is unused.
-The theorem gives no minimum for a scheme allowed to use that code.
+For this particular block a [separate bound](directory-four.md)
+shows that even a fourth state cannot save another bit.
 
 This is a finite counterpart to the [joint-space argument](directory-joint.md).
 It prices all graph-specific bits in this simple model, before any

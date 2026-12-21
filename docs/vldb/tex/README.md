@@ -12,7 +12,9 @@ before each entry as its key.
 The layout uses the [official PVLDB Volume 20 files](https://github.com/vldbproceedings/VLDB-Template/tree/39c95f5c6fcbe652a83be24e4eff8f2134cd3fbc)
 without modifications. Keep a separate checkout of this revision.
 The preparation step checks the three file digests and
-[all seven tables](../evidence.py) before typesetting. It writes only to
+[all seven tables](../evidence.py) before typesetting, including
+the four [independent answer replays](../rescore.md) behind Tables
+4 and 5. It writes only to
 `tmp/pdfs/triplelight-vldb`. Ordinary repository links in the PDF target
 the manuscript's source snapshot. Use the Markdown for links to work
 in this branch.

@@ -13,9 +13,12 @@ end-to-end cost.
   body chasing and a separate deterministic rounding argument.
 * [The architecture](architecture.md) follows a weighted path count
   through the planned interfaces and records what already executes.
-  The Level 4 experiment asks whether one edge payload can serve both
-  directions and six ordered views. Its three independent architecture
-  proposals are hypotheses awaiting comparable measurements.
+  The [six-order experiment](unified.md) now has three independent
+  prototypes for [weighted transposition](../unified-succinct.md),
+  [local ownership](../unified-adaptive.md) and
+  [shared stars](../unified-radical.md). The proposed
+  [endpoint quotient](role-classes.md) gives a separate test of
+  the space spent on recovering original IDs.
 * [Directory bounds](navigation.md) separate queries answered from a
   fixed summary from queries that decide whether to continue after
   probing the graph. The [finite check](navigation.py) tests both.
@@ -23,7 +26,8 @@ end-to-end cost.
   The [joint bound](directory-joint.md) prices the rest of the
   store at this rate and gives the first-order one-bit tradeoff.
   A [finite modal code](directory-modal.md) attains the exact
-  payload minimum on a family of ternary blocks. A
+  payload minimum on a family of ternary blocks. For the 82-column
+  example the [fourth code](directory-four.md) cannot save a bit. A
   [packed storage study](directory-shifts.md) counts metadata
   and public tables in finite implementations.
 * [The experiment ledger](experiments.md) regenerates the measured
@@ -80,12 +84,19 @@ per-query counts and digests across all four logs. These are new
 checks of archived outcomes. They leave timings and the 1,447
 incomplete requests in each log unchanged.
 
-The independent evaluation under `bench/vldb/crj/reference/tail`
-produced `bench/results/wdbench-hdt-tail/answers.json` with SHA-256
+The [independent evaluator](../../bench/vldb/crj/reference/tail/)
+produced the [answer file](../../bench/results/wdbench-hdt-tail/answers.json)
+with SHA-256
 `7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d`.
-Its separate release is pending. Run the command below with that
-file, omitting `--answers` and the path once installed in the tree.
+Run the checks from the repository root.
 
 ```sh
-python3 -B -m docs.vldb.rescore --answers /path/to/answers.json
+python3 -B bench/vldb/crj/reference/tail/history.py
+python3 -B -m docs.vldb.rescore
+python3 -B -m docs.vldb.rescore_full
 ```
+
+The [per-run replay](rescore.md) also checks full timed logs from
+both deployments. It keeps additional completions, incomplete
+statuses, independently checked row counts and the separate
+single-blank reference for `c2rpqs/526` visible for each worker.

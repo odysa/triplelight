@@ -4,6 +4,7 @@ from itertools import combinations, product
 from math import comb, prod
 
 from . import (
+    directory_four_check,
     directory_joint,
     directory_ledger,
     directory_modal_check,
@@ -127,5 +128,6 @@ if __name__ == "__main__":
     directory_rate.audit()
     directory_joint.audit()
     directory_modal_check.audit()
+    directory_four_check.audit()
     directory_shifts_check.audit()
     directory_ledger.audit()
