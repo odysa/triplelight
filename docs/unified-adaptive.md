@@ -2958,3 +2958,145 @@ case its JSON receipt goes to stderr. A 100-million-row source would
 take 2,400,000,000 bytes before indexing. It has not been generated
 here. The listed 700 MiB envelope and raw-sort verification harness
 were sized for ten million.
+
+## Revision 18. A disk join with no repeated reads
+
+### Query and prior work
+
+For fixed s,p,q,r compute the sorted positive multiplicities
+
+```text
+X = { x | (s,p,x) }    Y = { y | (s,r,y) }
+c(y) = |{ x in X | (x,q,y) }|   for y in Y.
+```
+
+Summing c(y) gives the shared triangle aggregate. The operator
+emits a count per endpoint for use by later weighted queries.
+False callbacks stop emission after evaluation. The current disk
+path supports this fixed shape on a set of triples. It does not
+implement a general SPARQL evaluator.
+
+Early [spatial join work by Brinkhoff et al.](https://iapg.jade-hs.de/files/iapg/mitglieder/brinkhoff/paper/SIGMOD93.pdf)
+already coordinates hierarchical traversal through bounding boxes
+and page buffers. [Abadi et al.](https://web.stanford.edu/class/cs245/spr2019/readings/c-store-compression.pdf)
+integrate compression and execution, including aggregation.
+[Zhu et al.](https://www.vldb.org/pvldb/vol10/p889-zhu.pdf) use
+filters to propagate constraints between joins. The new question
+here is whether an operator can read the *exact union* of both
+anchor covers and an endpoint-filtered middle cover on one tree
+when those endpoints are unknown at the start.
+
+### Operator and proof
+
+```text
+Before     two sorted anchor neighborhoods
+              -> one complete forward q probe per x -> count hits in Y
+
+After      traverse both anchor covers together
+              -> save opened q candidates -> collect and sort X and Y
+              -> defer unopened q subtrees   |
+                                             v
+           apply exact endpoint sets to both collections
+              -> local compressed rectangle -> accumulate into c(y)
+```
+
+The [operator](../bench/vldb/unified/adaptive/paged/read/join.rs)
+uses the reader's selection and leaf interfaces. The reader has no
+dependency on the join. A subtree is an anchor candidate A when its
+S interval contains s and its P interval contains p or r. Traverse
+such children, collecting the two endpoint sets from local scans.
+If p = r, collect the common neighborhood only once. Save a visited
+leaf when its P interval also contains q. When a child outside A
+can contain q, defer its descriptor and leave the subtree unopened.
+All other children can be discarded.
+
+After extraction, sort the endpoint vectors. Each is distinct
+because the source is a set. Apply the middle condition M to saved
+leaves and deferred roots. It requires q in the P interval and at
+least one member of X and of Y in the respective S and O intervals.
+Sorted-vector lower bounds decide the latter tests exactly. Enter
+only qualifying deferred subtrees, testing M again at each child.
+Project the clipped X and Y onto the local axes through the
+[same rectangle view](../bench/vldb/unified/adaptive/query/aggregate.rs)
+as revision 14. Every middle triple has one owner. A matching
+triple therefore increments the correct y counter exactly once,
+even with equal predicates, self-loops or multiple x reaching y.
+
+A and M are ancestor-closed because child intervals shrink. For a
+nonempty file, let V include the footer and unconditional root.
+Every nonroot block read by the operator belongs to A ∪ M. Every
+block in A is visited in the first phase. For a block in M outside
+A, its first ancestor outside A, possibly itself, was deferred.
+The remaining path passes M. A leaf in both was saved. Thus the
+read blocks are exactly V ∪ A ∪ M. Saved leaves and deferred
+subtrees are disjoint, and no deferred subtree contains another.
+No byte is read twice. Empty files require the footer alone.
+
+Compare with a specified baseline using one open, reading both
+full anchor neighborhoods once (one when p=r) and, for nonempty
+X and Y, probing all rows (x,q,*) separately for each x. Let U
+be its union of distinct blocks. Each M-block contains q and
+spans at least one such x, so it belongs to U. Thus
+
+```text
+bytes(V ∪ A ∪ M) ≤ bytes(U) ≤ bytes of complete repeated probes.
+```
+
+This claim depends on complete forward probes. It makes no
+dominance claim for seek-based intersections or early termination.
+The [independent model](../bench/vldb/unified/adaptive/join_model.py)
+computes all three quantities from raw neighborhoods and rebuilt
+descriptors. It separately counts endpoint multiplicities by
+streaming the raw relation. The [byte guard](../bench/vldb/unified/adaptive/paged/tests/join.rs)
+checks every read position and fails on a second read, across all
+256 relations over two identifiers and larger split-root fixtures.
+
+The first phase uses the two endpoint vectors, saved local
+relations and a frontier of deferred descriptors. A deferred root
+has a traversed parent. There are at most 64 such children per
+visited internal node. M tests take logarithmic searches in X and
+Y. Projected indices, anchor sorting and any local decoding are
+charged separately. The reported saved bytes sum the original
+serialized lengths. Opened structures and allocator overhead are
+reflected separately in process RSS.
+
+### Diagnostics
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/forest-v18.jsonl)
+at `30c6ae46c07d9780983df2e5925bdfdb1cfdb218` compares 54
+requests with two plans in each direction of a mirrored schedule,
+216 executions total. All counts, endpoint digests, read bytes,
+seek counts and projected anchor decode counts agreed with the
+independent model. Images use known-length packing and K = 256.
+Columns report totals for one trace. The time columns use means
+of two starts per plan on the local machine.
+
+| Input | Nonempty | Witnesses | Repeated bytes | Union U | Actual bytes | Full triples decoded, repeated / actual | ms, repeated / actual |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 0/10 | 0 | 775,152 | 470,084 | 355,916 | 30 / 14 | 3.78 / 1.84 |
+| Citations | 10/10 | 3,453 | 23,704,576 | 5,597,144 | 2,926,264 | 13,259 / 481 | 135.08 / 20.06 |
+| Seeded 1M | 5/12 | 68 | 4,674,808 | 1,615,864 | 842,680 | 558 / 102 | 21.86 / 4.52 |
+| Complete | 8/10 | 131,072 | 6,632,472 | 314,424 | 314,424 | 133,120 / 2,048 | 37.28 / 2.69 |
+| Hub | 10/12 | 27,044 | 10,322,344 | 130,472 | 124,576 | 31,444 / 3,216 | 45.09 / 1.55 |
+
+On the complete graph the extra Y test saved zero bytes. On
+citations it removed 2,670,880 bytes beyond eliminating duplicate
+page reads. On ontology every answer was empty. The seeded graph
+is the small version of the ten-million-row generator. The complete
+fixture uses 128 subjects, four predicates and 128 objects. The hub
+has 512 subjects with two predicates. Subject zero reaches all
+objects through each predicate, all other neighborhoods have size
+12. Real-data subjects come from ten predetermined source
+positions per input. This small sample supports correctness and
+work attribution. Production query latency remains unmeasured.
+
+Retained candidate bytes peaked at 45,576 on citations, where the
+process high-water mark rose from 2,850,816 to 3,227,648 bytes.
+In general the number of retained leaves can grow with the anchor
+degree. This motivates exploiting predicate equality when a
+middle witness is the anchor itself.
+
+```sh
+python3 -B "$d/join_panel.py" "$new_join" --input "$registered_dumps" --binary /tmp/tl-panel
+python3 -B "$d/join_panel.py" --replay "$d/evidence/forest-v18.jsonl"
+```
