@@ -38,10 +38,12 @@ jobs:
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
           python3 -B bench/vldb/wdbench/runtime_probe.py report bench/results/runtime-accounting/receipt.json > "$RUNNER_TEMP/runtime-report.json"
           cmp bench/results/runtime-accounting/summary.json "$RUNNER_TEMP/runtime-report.json"
-          python3 -B -m unittest bench.vldb.spill.test_verify bench.vldb.spill.test_packed
+          python3 -B -m unittest bench.vldb.spill.test_verify bench.vldb.spill.test_packed bench.vldb.spill.test_reuse
           python3 -B bench/vldb/spill/verify.py | cmp - bench/results/runtime-accounting/stream/summary.json
           python3 -B bench/vldb/spill/packed.py | cmp - bench/results/runtime-accounting/stream/packed-plan.tsv
           python3 -B -m bench.vldb.spill.packed_report | cmp - bench/results/runtime-accounting/stream/packed-summary.json
+          python3 -B bench/vldb/spill/reuse.py | cmp - bench/results/runtime-accounting/stream/reuse-plan.tsv
+          python3 -B -m bench.vldb.spill.reuse_report | cmp - bench/results/runtime-accounting/stream/reuse-summary.json
       - name: Verify RDF orders, ranges and mixed-order joins on the storage controls
         run: |
           cd bench/vldb/unified

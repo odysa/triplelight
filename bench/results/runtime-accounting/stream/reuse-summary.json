@@ -1,0 +1,916 @@
+{
+  "attempts": 192,
+  "comparisons": 144,
+  "mismatches": [
+    {
+      "key": [
+        "forward",
+        "left",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16385,
+        262164,
+        -1
+      ],
+      "predicted": [
+        16386,
+        262176,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "left",
+        "raw",
+        "1",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12287,
+        196596,
+        -1
+      ],
+      "predicted": [
+        12288,
+        196608,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "right",
+        "raw",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4097,
+        65556,
+        -1
+      ],
+      "predicted": [
+        4098,
+        65568,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "first",
+        "typed",
+        "1",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4099,
+        65580,
+        1
+      ],
+      "predicted": [
+        4098,
+        65568,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "first",
+        "typed",
+        "1",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12288,
+        196604,
+        1
+      ],
+      "predicted": [
+        12287,
+        196592,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "first",
+        "typed",
+        "1",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16386,
+        262172,
+        1
+      ],
+      "predicted": [
+        16385,
+        262160,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "raw",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4091,
+        58904,
+        0
+      ],
+      "predicted": [
+        4097,
+        65552,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "raw",
+        "0",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12233,
+        189176,
+        0
+      ],
+      "predicted": [
+        12239,
+        195824,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16329,
+        254716,
+        -1
+      ],
+      "predicted": [
+        16336,
+        261376,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "raw",
+        "1",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16335,
+        261364,
+        -1
+      ],
+      "predicted": [
+        16336,
+        261376,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "typed",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4103,
+        72200,
+        0
+      ],
+      "predicted": [
+        4097,
+        65552,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "typed",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16342,
+        268024,
+        0
+      ],
+      "predicted": [
+        16336,
+        261376,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "typed",
+        "1",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4098,
+        65564,
+        1
+      ],
+      "predicted": [
+        4097,
+        65552,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "typed",
+        "1",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12240,
+        195836,
+        1
+      ],
+      "predicted": [
+        12239,
+        195824,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "mixed",
+        "typed",
+        "1",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16337,
+        261388,
+        1
+      ],
+      "predicted": [
+        16336,
+        261376,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "miss",
+        "raw",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4099,
+        98364,
+        1
+      ],
+      "predicted": [
+        4098,
+        98352,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "miss",
+        "raw",
+        "0",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12291,
+        294972,
+        1
+      ],
+      "predicted": [
+        12290,
+        294960,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "miss",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16389,
+        393324,
+        1
+      ],
+      "predicted": [
+        16388,
+        393312,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "miss",
+        "raw",
+        "1",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4097,
+        98340,
+        -1
+      ],
+      "predicted": [
+        4098,
+        98352,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "dense",
+        "raw",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        100,
+        8152,
+        0
+      ],
+      "predicted": [
+        94,
+        1504,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "dense",
+        "raw",
+        "0",
+        "0",
+        "1"
+      ],
+      "measured": [
+        6,
+        6648,
+        0
+      ],
+      "predicted": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "key": [
+        "forward",
+        "dense",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        100,
+        8152,
+        0
+      ],
+      "predicted": [
+        94,
+        1504,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "dense",
+        "typed",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        100,
+        8152,
+        0
+      ],
+      "predicted": [
+        94,
+        1504,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "dense",
+        "typed",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        100,
+        8152,
+        0
+      ],
+      "predicted": [
+        94,
+        1504,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "dense",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        93,
+        1492,
+        -1
+      ],
+      "predicted": [
+        94,
+        1504,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "dense",
+        "raw",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        92,
+        1392,
+        0
+      ],
+      "predicted": [
+        94,
+        1504,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "miss",
+        "raw",
+        "1",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16387,
+        393300,
+        -1
+      ],
+      "predicted": [
+        16388,
+        393312,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "mixed",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16344,
+        268136,
+        0
+      ],
+      "predicted": [
+        16336,
+        261376,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "mixed",
+        "raw",
+        "0",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12247,
+        202584,
+        0
+      ],
+      "predicted": [
+        12239,
+        195824,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "mixed",
+        "raw",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4099,
+        65664,
+        0
+      ],
+      "predicted": [
+        4097,
+        65552,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "first",
+        "raw",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16384,
+        262148,
+        -1
+      ],
+      "predicted": [
+        16385,
+        262160,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "left",
+        "typed",
+        "0",
+        "1",
+        "1"
+      ],
+      "measured": [
+        16387,
+        262188,
+        1
+      ],
+      "predicted": [
+        16386,
+        262176,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "left",
+        "typed",
+        "0",
+        "0",
+        "1"
+      ],
+      "measured": [
+        12289,
+        196620,
+        1
+      ],
+      "predicted": [
+        12288,
+        196608,
+        0
+      ]
+    },
+    {
+      "key": [
+        "reverse",
+        "left",
+        "typed",
+        "0",
+        "1",
+        "0"
+      ],
+      "measured": [
+        4099,
+        65580,
+        1
+      ],
+      "predicted": [
+        4098,
+        65568,
+        0
+      ]
+    }
+  ],
+  "predictions": {
+    "dense": {
+      "both": {
+        "bytes": 1504,
+        "bytes_range": [
+          1492,
+          8152
+        ],
+        "calls": 94,
+        "calls_range": [
+          93,
+          100
+        ]
+      },
+      "candidate": {
+        "bytes": 0,
+        "bytes_range": [
+          0,
+          6648
+        ],
+        "calls": 0,
+        "calls_range": [
+          0,
+          6
+        ]
+      },
+      "reader": {
+        "bytes": 1504,
+        "bytes_range": [
+          1392,
+          8152
+        ],
+        "calls": 94,
+        "calls_range": [
+          92,
+          100
+        ]
+      }
+    },
+    "first": {
+      "both": {
+        "bytes": 262160,
+        "bytes_range": [
+          262148,
+          262172
+        ],
+        "calls": 16385,
+        "calls_range": [
+          16384,
+          16386
+        ]
+      },
+      "candidate": {
+        "bytes": 196592,
+        "bytes_range": [
+          196592,
+          196604
+        ],
+        "calls": 12287,
+        "calls_range": [
+          12287,
+          12288
+        ]
+      },
+      "reader": {
+        "bytes": 65568,
+        "bytes_range": [
+          65568,
+          65580
+        ],
+        "calls": 4098,
+        "calls_range": [
+          4098,
+          4099
+        ]
+      }
+    },
+    "left": {
+      "both": {
+        "bytes": 262176,
+        "bytes_range": [
+          262164,
+          262188
+        ],
+        "calls": 16386,
+        "calls_range": [
+          16385,
+          16387
+        ]
+      },
+      "candidate": {
+        "bytes": 196608,
+        "bytes_range": [
+          196596,
+          196620
+        ],
+        "calls": 12288,
+        "calls_range": [
+          12287,
+          12289
+        ]
+      },
+      "reader": {
+        "bytes": 65568,
+        "bytes_range": [
+          65568,
+          65580
+        ],
+        "calls": 4098,
+        "calls_range": [
+          4098,
+          4099
+        ]
+      }
+    },
+    "miss": {
+      "both": {
+        "bytes": 393312,
+        "bytes_range": [
+          393300,
+          393324
+        ],
+        "calls": 16388,
+        "calls_range": [
+          16387,
+          16389
+        ]
+      },
+      "candidate": {
+        "bytes": 294960,
+        "bytes_range": [
+          294960,
+          294972
+        ],
+        "calls": 12290,
+        "calls_range": [
+          12290,
+          12291
+        ]
+      },
+      "reader": {
+        "bytes": 98352,
+        "bytes_range": [
+          98340,
+          98364
+        ],
+        "calls": 4098,
+        "calls_range": [
+          4097,
+          4099
+        ]
+      }
+    },
+    "mixed": {
+      "both": {
+        "bytes": 261376,
+        "bytes_range": [
+          254716,
+          268136
+        ],
+        "calls": 16336,
+        "calls_range": [
+          16329,
+          16344
+        ]
+      },
+      "candidate": {
+        "bytes": 195824,
+        "bytes_range": [
+          189176,
+          202584
+        ],
+        "calls": 12239,
+        "calls_range": [
+          12233,
+          12247
+        ]
+      },
+      "reader": {
+        "bytes": 65552,
+        "bytes_range": [
+          58904,
+          72200
+        ],
+        "calls": 4097,
+        "calls_range": [
+          4091,
+          4103
+        ]
+      }
+    },
+    "right": {
+      "both": {
+        "bytes": 262176,
+        "bytes_range": [
+          262176,
+          262176
+        ],
+        "calls": 16386,
+        "calls_range": [
+          16386,
+          16386
+        ]
+      },
+      "candidate": {
+        "bytes": 196608,
+        "bytes_range": [
+          196608,
+          196608
+        ],
+        "calls": 12288,
+        "calls_range": [
+          12288,
+          12288
+        ]
+      },
+      "reader": {
+        "bytes": 65568,
+        "bytes_range": [
+          65556,
+          65568
+        ],
+        "calls": 4098,
+        "calls_range": [
+          4097,
+          4098
+        ]
+      }
+    }
+  }
+}
