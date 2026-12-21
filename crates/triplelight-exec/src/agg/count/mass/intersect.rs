@@ -1,13 +1,26 @@
 //! The mandatory posting total already includes one copy of every
-//! witness. An excess copy requires membership in both root streams.
-use super::{Mass, Star, TermId, Work};
-use crate::storage::Snapshot;
+//! witness. An excess copy requires a mandatory and an optional root.
+mod heads;
 
-/// Exactly one mandatory posting and one possibly repeating OPTIONAL
-/// posting. A missing or unary spoke cannot multiply a solution by itself.
+use super::{Mass, Star, TermId, Work, stream::Roots};
+use crate::storage::Snapshot;
+use heads::Heads;
+
+pub(super) fn workspace(width: usize) -> u64 {
+    Heads::bytes(width)
+}
+
+enum Support<'a> {
+    Single(usize, Roots<'a>),
+    Union(Heads),
+}
+
+/// A mandatory posting supplies the complete base weight. Missing
+/// and unary optional spokes cannot multiply solutions by themselves.
 pub(super) fn try_count<S: Snapshot + ?Sized>(
     star: &Star<'_, S>,
     rows: u64,
+    combine: bool,
     work: &mut Work,
     check: &dyn Fn(),
 ) -> Option<Mass> {
@@ -20,41 +33,60 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
         .enumerate()
         .filter(|(_, s)| s.can_repeat());
     let (owner, source) = sources.next()?;
-    if sources.next().is_some() {
+    let mut right = if sources.next().is_none() {
+        Support::Single(owner, source.roots(star.graph))
+    } else if combine {
+        Support::Union(Heads::new(star, work))
+    } else {
         return None;
-    }
+    };
     work.intersections += 1;
     work.exceptions += 1;
     let mut left = base.roots(star.graph);
-    let mut right = source.roots(star.graph);
     let mut total = Mass::from(rows);
     let mut target = TermId(1);
     let mut held = false;
     let mut optional = false;
     loop {
-        // Alternate even after equality. Each cursor is strictly ahead
-        // of its own preceding result. The other stream covers the gap.
-        let cursor = if optional { &mut right } else { &mut left };
-        let Some(key) = cursor.seek(target, work, check) else {
+        // Alternate even after equality. Each side is strictly ahead
+        // of its own preceding result. The other side covers the gap.
+        let hit = if optional {
+            match &mut right {
+                Support::Single(_, cursor) => cursor.seek(target, work, check),
+                Support::Union(heads) => heads.seek(star, target, work, check),
+            }
+        } else {
+            left.seek(target, work, check)
+        };
+        let Some(key) = hit else {
             break;
         };
         if held && key == target {
             work.meetings += 1;
-            let degree = right.degree(key, work);
             let known = (!base.can_repeat()).then_some((0, 1));
-            total = total.plus(star.correction(key, owner, degree, known, work));
+            let delta = match &mut right {
+                Support::Single(index, cursor) => {
+                    let n = cursor.degree(key, work);
+                    star.correction(key, *index, n, known, work)
+                }
+                Support::Union(heads) => heads.correction(star, key, known, work),
+            };
+            total = total.plus(delta);
             let Some(next) = key.0.checked_add(1) else {
                 break;
             };
             target = TermId(next);
             held = false;
-        } else if optional && key.0 == u64::MAX {
+        } else if optional
+            && key.0 == u64::MAX
+            && let Support::Single(index, cursor) = &mut right
+        {
             // No suffix remains. The forced optional stream also ends
             // without a terminal seek, so charge this last candidate by
             // its own degree before probing the base for missing copies.
             work.last_candidates += 1;
-            let degree = right.degree(key, work);
-            total = total.plus(star.correction(key, owner, degree, None, work));
+            let degree = cursor.degree(key, work);
+            total = total.plus(star.correction(key, *index, degree, None, work));
             break;
         } else {
             target = key;

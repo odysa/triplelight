@@ -12,14 +12,18 @@ from audit_pack import sha, uint
 from factor_fixtures import SIZE, fixtures, graph
 from factor_intersection import check_meetings, components
 from factor_panel import LOADER, WORK, expected_document
-from factor_race import CACHE, INTERSECTION, REPETITIONS, REQUESTS, ROUTES, SIZES, schedule
+from factor_race import (CACHE, INTERSECTION, REPETITIONS, REQUESTS, ROUTES, SIZES, UNION,
+                         cases as panel_cases, controls, schedule)
 from factor_scope import digest, parse, require
+from factor_union import profiles
+from factor_union_panel import validate
 from run import unique_object
 
 BASE = Path(__file__).resolve().parents[2] / "results/optional-mass/fixtures.json"
 OLD = "6d36cf506b06f4fcf5c83b81c2774435b587ef1d995c207f6197c409ee03209c"
 COUNTERS = ("cpu_ns", "disk_bytes", "pageins")
 EXTRA = {"intersections", "meetings", "last_candidates"}
+UNION_FIELDS = {"unions", "aliases", "sources", "heads_bytes", "heads_refused"}
 RACE = "c733f514965439e0a64be8e0bece5cde0647b0930c8e91946010295aa2808e91"
 
 
@@ -40,7 +44,7 @@ def probes(plan):
     return plan["seeks"] + plan["counts"]
 
 
-def cost_check(item, plans, routes=ROUTES):
+def cost_check(item, plans, routes=ROUTES, text=None):
     # Only one component per generated query can have optional arms.
     race = plans["race"]
     forced = min(probes(plans[k]) for k in ("direct", "exceptions"))
@@ -52,19 +56,31 @@ def cost_check(item, plans, routes=ROUTES):
     require(probes(race) - race["abandoned"] == probes(plans[winner]))
     result = dict(bound=bound, abandoned=race["abandoned"], winner=winner,
                   probes={k: probes(plans[k]) for k in routes})
-    if routes == INTERSECTION:
-        active = components(f"SELECT * WHERE {{ {item.body} }}".encode())
-        candidate = plans["intersect"]
-        require(active in (0, 1) and candidate["intersections"] == active)
-        require(candidate["last_candidates"] == 0)
-        if active:
-            require(candidate["exceptions"] == 1 and candidate["races"] == candidate["abandoned"] == 0)
+    if routes != ROUTES:
+        query = f"SELECT * WHERE {{ {item.body} }}".encode()
+        single = components(query)
+        multi = [(n, q) for n, q in profiles(query) if n > 1]
+        candidate = plans[routes[-1]]
+        require(single in (0, 1) and candidate["last_candidates"] == 0)
+        if routes == UNION:
+            require(candidate["heads_refused"] == 0)
+            if not multi:
+                require(all(candidate[k] == 0 for k in UNION_FIELDS))
+        if routes == UNION and multi:
+            physical, = multi
+            require(not single)
+            extra = validate(item, text, physical, candidate, probes(plans["direct"]),
+                             probes(plans["exceptions"]), probes(candidate))
+            result.update(extra)
+        elif single:
+            require(candidate["intersections"] == candidate["exceptions"] == 1)
+            require(candidate["races"] == candidate["abandoned"] == 0)
             require(2 * probes(candidate) <= 3 * forced)
             result["bound"] = (3 * forced) // 2
         else:
-            require({k: v for k, v in candidate.items() if k not in EXTRA} == race)
-            require(candidate["meetings"] == 0)
-        result.update(active=bool(active), meetings=candidate["meetings"],
+            require({k: v for k, v in candidate.items() if k not in EXTRA | UNION_FIELDS} == race)
+            require(candidate["meetings"] == candidate["intersections"] == 0)
+        result.update(active=bool(single if routes == INTERSECTION else multi), meetings=candidate["meetings"],
                       race_abandoned=result.pop("abandoned"), race_winner=result.pop("winner"))
     return result
 
@@ -141,21 +157,21 @@ def phase_summary(rows, phase, routes):
     return report
 
 
-def paired(rows):
+def paired(rows, candidate="intersect"):
     """Contrast intersection with the paired race at the same scale and phase."""
-    pairs = [(r["race"], r["intersect"]) for r in rows]
+    pairs = [(r["race"], r[candidate]) for r in rows]
     ratios = [w / v for v, w in pairs if v]
     return dict(fewer=sum(w < v for v, w in pairs), equal=sum(w == v for v, w in pairs),
                 more=sum(w > v for v, w in pairs), positive_denominators=len(ratios),
                 median_ratio=median_low(ratios) if ratios else None, max_ratio=max(ratios, default=None))
 
 
-def race_comparison(cases):
-    report = dict(probes=paired(c["probes"] for c in cases.values()))
+def race_comparison(cases, candidate):
+    report = dict(probes=paired((c["probes"] for c in cases.values()), candidate))
     for phase in REQUESTS:
         for metric, profile in [("cpu_ns", "plain"), ("elapsed_ns", "plain"), ("index_bytes", "traced")]:
-            report[f"{phase}_{metric}"] = paired({arm: c[phase][arm][profile][metric]
-                                                 for arm in ("race", "intersect")} for c in cases.values())
+            report[f"{phase}_{metric}"] = paired(({arm: c[phase][arm][profile][metric]
+                                                 for arm in ("race", candidate)} for c in cases.values()), candidate)
     return report
 
 
@@ -193,13 +209,15 @@ def check_panel(lines, size, previous, routes):
             require(bool(plan) == traced)
             if traced:
                 fields = set(WORK)
-                if arm in ("race", "intersect"):
+                if arm in ("race", "intersect", "union"):
                     fields.update(("races", "abandoned"))
-                if arm == "intersect":
+                if arm in ("intersect", "union"):
                     fields.update(EXTRA)
+                if arm == "union":
+                    fields.update(UNION_FIELDS)
                 require(set(plan) == fields and all(uint(x) for x in plan.values()))
                 require(plans.setdefault((item.name, arm), plan) == plan)
-                if size == SIZE and arm in ("direct", "exceptions", "auto"):
+                if size == SIZE and item.name in previous and arm in ("direct", "exceptions", "auto"):
                     require(previous[item.name]["modes"][arm]["plan"] == plan)
             seen[(item.name, phase, arm, traced)].append(metrics(row, traced))
             totals = io["traced" if traced else "plain"]
@@ -219,10 +237,10 @@ def check_panel(lines, size, previous, routes):
         return {k: median_low([values[k] for values in samples]) for k in samples[0]}
 
     cases = {}
-    for item in fixtures(size):
-        record = cost_check(item, {k: plans[item.name, k] for k in routes}, routes)
-        if record.get("active"):
-            check_meetings(f"SELECT * WHERE {{ {item.body} }}".encode(), text, plans[item.name, "intersect"])
+    for item in panel_cases(size, routes):
+        record = cost_check(item, {k: plans[item.name, k] for k in routes}, routes, text)
+        if routes != ROUTES and components(f"SELECT * WHERE {{ {item.body} }}".encode()):
+            check_meetings(f"SELECT * WHERE {{ {item.body} }}".encode(), text, plans[item.name, routes[-1]])
         for phase in REQUESTS:
             record[phase] = {arm: {profile: medians(seen[item.name, phase, arm, flag])
                                    for flag, profile in [(False, "plain"), (True, "traced")]}
@@ -231,15 +249,17 @@ def check_panel(lines, size, previous, routes):
     report.update(cases=cases,
                   costs=contrast([case["probes"] for case in cases.values()], routes[-1]),
                   summary={phase: phase_summary(cases, phase, routes) for phase in REQUESTS})
-    if routes == INTERSECTION:
+    if routes != ROUTES:
         prior = BASE.parent.parent / "optional-race/report.json"
         require(digest(prior.read_bytes()) == RACE)
         old = json.loads(prior.read_bytes())["panels"][str(size)]
         require(old["inputs"] == report["inputs"])
-        for name, case in cases.items():
-            require(all(old["cases"][name]["probes"][arm] == case["probes"][arm] for arm in routes[:-1]))
+        require(set(old["cases"]) == {f.name for f in fixtures(size)})
+        for name, case in old["cases"].items():
+            require(all(cases[name]["probes"][arm] == case["probes"][arm] for arm in routes[:-1]))
         active = {name: c for name, c in cases.items() if c["active"]}
-        report["intersections"] = dict(cases=len(active), prior=RACE, versus_race=race_comparison(active),
+        section = "intersections" if routes == INTERSECTION else "unions"
+        report[section] = dict(cases=len(active), prior=RACE, versus_race=race_comparison(active, routes[-1]),
                                        costs=contrast([c["probes"] for c in active.values()], routes[-1]),
                                        summary={phase: phase_summary(active, phase, routes) for phase in REQUESTS})
     return report
@@ -285,9 +305,9 @@ if __name__ == "__main__":
     parser.add_argument("raw", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--full", action="store_true", help="retain individual cache and process medians")
-    parser.add_argument("--intersection", action="store_true", help="check the bounded support intersection panel")
+    controls(parser)
     args = parser.parse_args()
-    routes = INTERSECTION if args.intersection else ROUTES
+    routes = args.routes
     report = reduce(args.raw, routes)
     if not args.full:
         report = compact(report, routes)

@@ -1,0 +1,65 @@
+{
+  "exhaustive": {
+    "duplicate": {
+      "assignments": 7560,
+      "more_than_direct": 0,
+      "more_than_lower_comparator": 0,
+      "tight_lower": 0
+    },
+    "separated_duplicate": {
+      "assignments": 16848,
+      "more_than_direct": 4264,
+      "more_than_lower_comparator": 4824,
+      "tight_lower": 0
+    },
+    "three": {
+      "assignments": 151632,
+      "more_than_direct": 98924,
+      "more_than_lower_comparator": 112972,
+      "tight_lower": 0
+    },
+    "two": {
+      "assignments": 204120,
+      "more_than_direct": 110404,
+      "more_than_lower_comparator": 143506,
+      "tight_lower": 440
+    }
+  },
+  "scope": {
+    "assigned": 94,
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "mirrors": "8b4a1b701e8e2681dab342b76f4cc4283e1ec14be6aaac03b6f5a0147a3e5233",
+    "prior_jena": {
+      "equal_lengths": 19,
+      "oversized_bytes": 22,
+      "oversized_rows": 50,
+      "rows": 52967,
+      "unsupported_bnode": 3
+    },
+    "reports": {
+      "derived.json": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+      "sweep7-ids-counts.json": "0fc0540154e0636361a5cd5caf0dcc1e6588ce0175181df8d6f809094c4f4245",
+      "sweep7-ids.json": "e94e18de5e54574ff9538835a9b4904e7aa6aef91023b6009576c5caa356967c"
+    },
+    "totals": {
+      "aliases": 3,
+      "has_single_also": 2,
+      "known_select_lengths": 77,
+      "prior_screen": 1,
+      "single_or_multiple": 207
+    },
+    "widths": {
+      "11": 1,
+      "12": 1,
+      "13": 1,
+      "14": 1,
+      "2": 44,
+      "3": 18,
+      "4": 15,
+      "5": 8,
+      "7": 3,
+      "8": 1,
+      "9": 1
+    }
+  }
+}
