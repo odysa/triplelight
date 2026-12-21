@@ -307,7 +307,9 @@ fn arm(log: &Path, sweep: &str) {
     );
     assert_eq!(records(), accepted);
     let mode = env::var("TL_CRJ").unwrap();
-    if mode.starts_with("cover") || env::var("TL_CRJ_FACTOR").as_deref() == Ok("contact") {
+    if mode.starts_with("cover")
+        || env::var("TL_CRJ_FACTOR").is_ok_and(|p| p.starts_with("contact"))
+    {
         product_examples(log, sweep, &mode);
     }
 }
@@ -339,6 +341,8 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact", "column"),
         ("meeting", "contact", "row-refuse"),
         ("meeting", "contact", "column-refuse"),
+        ("meeting", "contact-live", "row"),
+        ("meeting", "contact-live", "column"),
         ("cover", "cells", "row"),
         ("cover", "cells", "column"),
         ("cover-reverse", "cells", "row"),
@@ -363,7 +367,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
                 root.join(format!("{mode}-{policy}-{sweep}.factors")),
             );
         }
-        if mode.starts_with("cover") || policy == "contact" {
+        if mode.starts_with("cover") || policy.starts_with("contact") {
             command.env(
                 "TL_CRJ_LOG",
                 root.join(format!("{mode}-{policy}-{sweep}.dispatch")),
