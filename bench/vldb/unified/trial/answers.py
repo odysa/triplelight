@@ -36,11 +36,15 @@ def write(log, obj):
     print(json.dumps(obj, sort_keys=True, separators=(",", ":")), file=log, flush=True)
 
 
-def environment(scratch, switch, trace, folder):
+def environment(scratch, args, trace, folder):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("TL_", "TRIPLELIGHT_", "RAYON_"))}
     env.update(RAYON_NUM_THREADS="1", TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_SCRATCH_DIR=scratch)
-    if switch != "default":
-        env.update(TL_CRJ=switch)
+    if args.strategy != "default":
+        env.update(TL_CRJ=args.strategy)
+    if args.frames != "off":
+        env.update(TL_CRJ_FRAME=args.frames)
+    if args.window != "off":
+        env.update(TL_RELATION_WINDOW=args.window)
     if trace:
         # Native traces only append to a fresh log supplied by the harness.
         for name in ("paths.jsonl", "memory.jsonl"):
@@ -102,7 +106,7 @@ def run(args, arm, mode, folder, tasks, trace):
             worker = Worker(mode, binary, args, scratch)
             cmd = command(worker, arm, mode, folder, args, trace, scratch)
             worker.starts = 1
-            env = environment(scratch, args.strategy, trace, folder)
+            env = environment(scratch, args, trace, folder)
             start = perf_counter_ns()
             try:
                 stream = subprocess.PIPE if mode != "http" else subprocess.DEVNULL
@@ -137,11 +141,14 @@ def main():
                    choices=["native", *"ABCDEF", "one", "cyclic", "six"])
     p.add_argument("--modes", nargs="+", choices=BIN, default=list(BIN))
     p.add_argument("--strategy", choices=("default", "paired", "meeting"), default="default")
+    p.add_argument("--frames", choices=("off", "carry", "packed"), default="off")
+    p.add_argument("--window", choices=("off", "tiny", "wide", "adaptive"), default="off")
     p.add_argument("--timeout", type=int, default=10)
     p.add_argument("--memory-mb", type=int, default=128)
     p.add_argument("--diagnostics", action="store_true")
     args = p.parse_args()
     require(len(args.arms) == len(set(args.arms)) and len(args.modes) == len(set(args.modes)), "duplicate run")
+    require(args.window == "off" or args.frames != "off", "retained frames require access")
     args.cache_mb, args.grace, args.startup_timeout = 128, 4, 120
     args.max_rows, args.max_bytes = 250000, 16 << 20
     args.store = args.base / "db"
@@ -164,7 +171,8 @@ def main():
     plan = [(a, m, False) for a in args.arms for m in args.modes]
     if args.diagnostics:
         plan.extend((a, "ids", True) for a in args.arms if a != "native")
-    save(args.output / "plan.json", dict(plan=plan, strategy=args.strategy, timeout=args.timeout,
+    save(args.output / "plan.json", dict(plan=plan, strategy=args.strategy, frames=args.frames,
+         window=args.window, timeout=args.timeout,
          memory_mb=args.memory_mb, max_rows=args.max_rows, max_bytes=args.max_bytes,
          cache_mb=args.cache_mb, manifest=digest(args.suite / "manifest.json"),
          native_revision=(args.native / "revision").read_text().strip(), native=digest(args.base / "native.json")))
