@@ -1,10 +1,9 @@
 """Rebuild frame-order traces from weighted chains, including interrupted prefixes."""
-from hashlib import sha256
 import json
 from pathlib import Path
-from struct import pack
 import sys
 
+from .frame_order import FrameOrder
 from .walks import Snapshot
 from .window_space import Space
 
@@ -53,7 +52,7 @@ def frames(n, depth, column):
     graph, (rows, columns) = chains(n, depth, column)
     forward = {s: _Cursor(graph.stream(column, s)) for s in rows}
     reverse = {t: _Cursor(graph.stream(not column, t)) for t in columns}
-    digest = sha256()
+    digest = FrameOrder()
     state = dict(events=0, edges=0, rounds=0, pairs=0, resumed=0, diagonal=0)
     hub = 2 * depth + 1
 
@@ -61,7 +60,7 @@ def frames(n, depth, column):
         v = cursor.advance()
         state["events"] += 1
         state["edges"] += int(v is not None)
-        digest.update(pack("<BBBQQQ", 1, side, cursor.done, state["rounds"], cursor.depth, v or 0))
+        digest.event(side, cursor.done, state["rounds"], cursor.depth, v)
 
     for s, t in zip(rows, columns, strict=True):
         state["rounds"] += 1
@@ -71,7 +70,7 @@ def frames(n, depth, column):
     for i, (s, left) in enumerate(forward.items()):
         state["resumed"] += 1
         for j, (t, right) in enumerate(reverse.items()):
-            digest.update(pack("<BQQ", 0, s, t))
+            digest.demand(s, t)
             while (reason := left.proof(right, s, t)) is None:
                 short = int(left.depth < hub) + int(right.depth < hub)
                 if short != 1 + int(i == j):
@@ -82,7 +81,7 @@ def frames(n, depth, column):
                 yield state, digest
                 step(left, 0)
                 yield state, digest
-            digest.update(bytes((2, 1, len(reason))) + reason)
+            digest.verdict(True, reason)
             state["pairs"] += 1
             if i == j and (left.depth != hub or right.depth != hub):
                 raise ArithmeticError("diagonal did not synchronize")
