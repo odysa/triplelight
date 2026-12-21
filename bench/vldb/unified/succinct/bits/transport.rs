@@ -7,7 +7,7 @@ use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
 use routes::Route;
 
-type Leaf<'a> = dyn FnMut(u32, &mut [u32], &mut Work) -> bool + 'a;
+type Leaf<'a, T = u32> = dyn FnMut(u32, &mut [T], &mut Work) -> bool + 'a;
 
 impl Bits {
     /// Visit the complete runs in a delimiter-aligned span, returning
@@ -83,12 +83,12 @@ impl Bits {
     /// Otherwise evacuate only the smaller side, compacting the majority
     /// toward the already visited side, then append the evacuated values.
     /// Returns true iff the output plane switched.
-    fn stable(
+    fn stable<T: Copy>(
         &self,
         r: Span,
         zeros: usize,
-        tags: &mut [u32],
-        tmp: &mut [u32],
+        tags: &mut [T],
+        tmp: &mut [T],
         w: &mut Work,
     ) -> bool {
         let n = tags.len();
@@ -158,7 +158,7 @@ impl Bits {
     /// only the chosen one. The other remains the first free location.
     /// One guard slot in the short plane keeps the write valid when
     /// the minority ends first. Every speculative copy is charged.
-    fn paired(&self, r: Span, zeros: usize, tags: &mut [u32], tmp: &mut [u32], w: &mut Work) {
+    fn paired<T: Copy>(&self, r: Span, zeros: usize, tags: &mut [T], tmp: &mut [T], w: &mut Work) {
         let n = tags.len();
         let ones = n - zeros;
         w.buffered += (n + zeros.min(ones)) as u64;
@@ -268,14 +268,14 @@ impl Matrix {
         values
     }
 
-    pub(in super::super) fn carry_suffix(
+    pub(in super::super) fn carry_suffix<T: Copy>(
         &self,
         window: (usize, u32),
         r: Span,
-        tags: &mut [u32],
-        tmp: &mut [u32],
+        tags: &mut [T],
+        tmp: &mut [T],
         w: &mut Work,
-        emit: &mut Leaf,
+        emit: &mut Leaf<'_, T>,
     ) -> bool {
         let (remaining, base) = window;
         if remaining > 0 {
@@ -313,14 +313,14 @@ impl Matrix {
     }
 }
 
-fn descend(
+fn descend<T: Copy>(
     layers: &[Bits],
     r: Span,
     label: u32,
-    tags: &mut [u32],
-    tmp: &mut [u32],
+    tags: &mut [T],
+    tmp: &mut [T],
     w: &mut Work,
-    emit: &mut Leaf,
+    emit: &mut Leaf<'_, T>,
 ) -> bool {
     if r.is_empty() {
         return true;
