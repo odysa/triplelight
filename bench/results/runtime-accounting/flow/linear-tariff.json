@@ -1,0 +1,177 @@
+{
+  "counts": {
+    "common_witnesses": 128,
+    "exhaustive_vectors": 21773,
+    "price_witnesses": 1408,
+    "residue_arrivals": 926086
+  },
+  "examples": [
+    {
+      "common_residue": 6,
+      "common_visits": 23,
+      "inspections": 25,
+      "joint": 47,
+      "migrations": 22,
+      "n": 15,
+      "probes": 171
+    },
+    {
+      "common_residue": 15,
+      "common_visits": 26,
+      "inspections": 26,
+      "joint": 52,
+      "migrations": 26,
+      "n": 16,
+      "probes": 192
+    },
+    {
+      "common_residue": 63,
+      "common_visits": 120,
+      "inspections": 120,
+      "joint": 240,
+      "migrations": 120,
+      "n": 64,
+      "probes": 2326
+    },
+    {
+      "common_residue": 255,
+      "common_visits": 502,
+      "inspections": 502,
+      "joint": 1004,
+      "migrations": 502,
+      "n": 256,
+      "probes": 33908
+    },
+    {
+      "common_residue": 127,
+      "common_visits": 885,
+      "inspections": 885,
+      "joint": 1515,
+      "migrations": 630,
+      "n": 384,
+      "probes": 75571
+    },
+    {
+      "common_residue": 2046,
+      "common_visits": 8167,
+      "inspections": 8177,
+      "joint": 16343,
+      "migrations": 8166,
+      "n": 4095,
+      "probes": 8402915
+    },
+    {
+      "common_residue": 4095,
+      "common_visits": 8178,
+      "inspections": 8178,
+      "joint": 16356,
+      "migrations": 8178,
+      "n": 4096,
+      "probes": 8407024
+    },
+    {
+      "common_residue": 0,
+      "common_visits": 8191,
+      "inspections": 8191,
+      "joint": 16359,
+      "migrations": 8179,
+      "n": 4097,
+      "probes": 8411136
+    },
+    {
+      "common_residue": 524287,
+      "common_visits": 1048555,
+      "inspections": 1048555,
+      "joint": 2097110,
+      "migrations": 1048555,
+      "n": 524288,
+      "probes": 137441312745
+    },
+    {
+      "common_residue": 131071,
+      "common_visits": 1572842,
+      "inspections": 1572842,
+      "joint": 2490326,
+      "migrations": 1179627,
+      "n": 655360,
+      "probes": 214751576040
+    },
+    {
+      "common_residue": 262143,
+      "common_visits": 1834986,
+      "inspections": 1834986,
+      "joint": 3145685,
+      "migrations": 1310699,
+      "n": 786432,
+      "probes": 309241446376
+    },
+    {
+      "common_residue": 524286,
+      "common_visits": 2097111,
+      "inspections": 2097129,
+      "joint": 4194239,
+      "migrations": 2097110,
+      "n": 1048575,
+      "probes": 549759483859
+    }
+  ],
+  "prices": [
+    {
+      "a": 0,
+      "b": 0,
+      "envelope": "0"
+    },
+    {
+      "a": 0,
+      "b": 1,
+      "envelope": "2"
+    },
+    {
+      "a": 1,
+      "b": 0,
+      "envelope": "12/5"
+    },
+    {
+      "a": 1,
+      "b": 1,
+      "envelope": "4"
+    },
+    {
+      "a": 1,
+      "b": 4,
+      "envelope": "10"
+    },
+    {
+      "a": 2,
+      "b": 1,
+      "envelope": "19/3"
+    },
+    {
+      "a": 3,
+      "b": 1,
+      "envelope": "26/3"
+    },
+    {
+      "a": 4,
+      "b": 1,
+      "envelope": "11"
+    },
+    {
+      "a": 5,
+      "b": 1,
+      "envelope": "67/5"
+    },
+    {
+      "a": 7,
+      "b": 2,
+      "envelope": "59/3"
+    },
+    {
+      "a": 17,
+      "b": 4,
+      "envelope": "232/5"
+    }
+  ],
+  "schema": 1,
+  "sha256": "aeb91ca23b92ba0d1d5e0add41411df0798bff3513006ed6946118afe6da7893"
+}

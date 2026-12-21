@@ -151,3 +151,23 @@ fn unwinding_in_the_middle_of_a_split_releases_every_segment() {
     assert_eq!(b.used(), 0);
     assert_eq!(b.report().unwrap().unwound_bytes, 256);
 }
+
+#[test]
+fn common_residue_probe_maxima_include_partial_phases() {
+    // For 15 arrivals the worst common residue does not maximize
+    // standalone relinks. At 384 it simultaneously maximizes migrations.
+    for (n, residue, visits, moves, work) in [
+        (15, 14, 23, 22, 171),
+        (20, 19, 41, 23, 289),
+        (384, 383, 885, 630, 75571),
+    ] {
+        let ids = same_bucket(n, residue);
+        let b = policy(16 * n as u64, n, work);
+        ingest(&b, &ids, &|| {}).unwrap();
+        let r = b.component_report().unwrap();
+        assert_eq!((r.relinks, r.migrations, r.work), (visits, moves, work));
+        let b = policy(16 * n as u64, n, work - 1);
+        assert_eq!(ingest(&b, &ids, &|| {}), Err(Stop::WorkLimit));
+        assert_eq!(b.used(), 0);
+    }
+}
