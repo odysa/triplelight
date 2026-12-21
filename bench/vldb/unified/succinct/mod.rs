@@ -4,6 +4,7 @@
 mod alphabet;
 mod bands;
 mod bits;
+mod codes;
 mod columns;
 mod image;
 mod reverse;
@@ -113,7 +114,19 @@ impl Relation {
             },
         ];
         let subjects = Bits::starts(m, starts.into_iter());
-        let by_id = |col: usize, id: u64| domain[col].lower(id, &mut Work::default());
+        let direct = if codes::Direct::enabled("emit") {
+            [
+                None,
+                codes::Direct::index(&domain[1]),
+                codes::Direct::index(&domain[2]),
+            ]
+        } else {
+            [None, None, None]
+        };
+        let by_id = |col: usize, id: u64| match &direct[col] {
+            Some(table) => table.get(id),
+            None => domain[col].lower(id, &mut Work::default()),
+        };
         let mut freq = vec![0; domain[1].len()];
         for [_, p, _] in distinct(input, &removed) {
             freq[by_id(1, p)] += 1usize;
@@ -144,6 +157,7 @@ impl Relation {
             stream[*cursor] = C::ordinal(by_id(2, o));
             *cursor += 1;
         }
+        drop(direct);
         let bands = Bands::build(stream, positions, domain[2].len(), chain);
         Self {
             domain: domain.map(Alphabet::compact),

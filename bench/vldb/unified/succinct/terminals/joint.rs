@@ -9,6 +9,7 @@ mod tests;
 use super::super::{
     bands::Bands,
     bits::{width, Bits},
+    codes::{Direct, MAX_SLOTS},
 };
 use super::{members::Form, Pair, Policy, Terminals};
 use crate::contract::Triple;
@@ -69,6 +70,21 @@ struct Roles {
 impl Roles {
     fn measure(input: &[Triple], ids: &[u64], rank: &HashMap<u64, usize>) -> Self {
         let k = rank.len();
+        let direct = if Direct::enabled("plan") {
+            Direct::prepare(ids)
+        } else {
+            None
+        };
+        let by_code = direct
+            .as_ref()
+            .filter(|_| ids.len() <= MAX_SLOTS)
+            .map(|table| {
+                let mut ranks = vec![u16::try_from(k).unwrap(); ids.len()];
+                for (&id, &r) in rank {
+                    ranks[table.get(id)] = u16::try_from(r).unwrap();
+                }
+                ranks
+            });
         let mut counts = Counts::new(width(ids.len()), k);
         let mut subjects = vec![Set::default(); k + 1];
         let mut selected = vec![Set::default(); k + 1];
@@ -79,8 +95,14 @@ impl Roles {
                 let mut survives = 0;
                 for duplicates in row.chunk_by(|a, b| a[2] == b[2]) {
                     let id = duplicates[0][2];
-                    let r = rank.get(&id).copied().unwrap_or(k);
-                    let code = ids.binary_search(&id).unwrap();
+                    let code = match &direct {
+                        Some(table) => table.get(id),
+                        None => ids.binary_search(&id).unwrap(),
+                    };
+                    let r = match &by_code {
+                        Some(ranks) => ranks[code] as usize,
+                        None => rank.get(&id).copied().unwrap_or(k),
+                    };
                     counts.push(code, r);
                     first = first.min(r);
                     survives = survives.max(r);
@@ -244,6 +266,15 @@ pub(super) fn build(
 ) -> (Option<Terminals>, Vec<u64>, Option<u128>) {
     let (keys, _) = Policy::Priced.choose(input, budget, Some(objects));
     objects.dedup();
+    // With no choices, materialize the sole graph immediately unless
+    // diagnostics require its independently predicted cost.
+    if keys.is_empty()
+        && !mode.trace
+        && Direct::enabled("plan")
+        && !matches!(mode.goal, Goal::AuditRows(_))
+    {
+        return (None, Vec::new(), None);
+    }
     let plans = Plans::new(input, objects, keys, mode.pruned);
     let choice = plans.choose(mode);
     let keys = plans.keys(choice);
