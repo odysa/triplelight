@@ -12,6 +12,20 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_per_endpoint_multiplicity_and_weight_plane_overhead(self):
+        reports = panel.replay(ROOT / "weights-v13.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 48)
+        cases = {(r["data"], r["arm"]): r for r in reports}
+        for data in ("ontology", "citations", *panel.GENERATED):
+            direct = cases[data, "weight_cross"]
+            self.assertEqual(direct["bytes"], cases[data, "weight_reverse"]["bytes"])
+            for op in direct["operations"].values():
+                self.assertEqual(op["decoded"] + op["sorted"], 0)
+        sums = cases["citations", "weight_cross"]["operations"]
+        self.assertEqual(sums["weight"]["buffered"], 32278)
+        self.assertEqual(sums["degree"]["buffered"], 11472)
+        self.assertEqual(sums["degree"]["bytes"], 13926240)
+
     def test_selected_rectangle_costs_and_inverse_controls(self):
         runs = panel.replay(ROOT / "rectangles-v12.jsonl")
         self.assertEqual(sum(r["n"] for r in runs), 108)
