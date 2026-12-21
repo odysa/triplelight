@@ -1,0 +1,34 @@
+{
+  "boot_policy": "pseudonymous common UUID",
+  "control": "198e542090339656f5ed3cd02a8e35851b1cff90",
+  "exceptions": {
+    "other": [],
+    "pairs": [],
+    "synthetic": []
+  },
+  "failures": [
+    "edge-a2-unit",
+    "edge-opt-ids-preflight-1",
+    "edge-opt-ids-preflight-2",
+    "legacy-archive-replay-a1"
+  ],
+  "host": "Darwin shared host",
+  "ingestion": "55fd50c1e349afde8d337f4d089cff0f5493d42e",
+  "os_cache": "uncontrolled",
+  "protocol": "7c89a8c7617f04bd6ec7898b9f42b5effa4c5cda",
+  "run_reader": "6e44a26168ce9a2707c514bc094ddc3df41e744e",
+  "sha256": {
+    "checks/failures.jsonl": "e08a26325de60d17e66f97660630401ea2f6630d24f9ef5d0ff605a55ec76adc",
+    "checks/passed.jsonl.gz": "801cd888517590019605503b9db3b2f139ba5251c053d2f20428e22ceb9a66e8",
+    "runs/complete.json": "3af8428972b4ff9aa111204638bfec317358b15611c094fb8f6add7897cf18cf",
+    "runs/frames.json": "07b199e89b0c6a1df91861cd97844527af868365da84abf522db5fb13917fbb4",
+    "runs/samples.jsonl.gz": "d32b30c7faf16d10688aed65f72ad91a8bfda0f8dbe20bcaf33729e4c66ac485",
+    "runs/setup.json": "fdf6187afe1cfbd39313edb180bcc24fb9b1b9de0b009d856c54895295b305ca",
+    "sp2/build.jsonl": "a22d9bac45bfabe00870c26598302e1815cc0cc45e846c5cf28dd6662f4117e8",
+    "sp2/chains.json": "4fb62266a1cdb01a6856af35b82c7fed126d8fa9ea563500997ee134187cd6e4",
+    "sp2/pairs.jsonl.xz": "b9c274ff5f2327aba2d048299c2368402981661ec9af97eb2ed30a948abbe51f",
+    "sp2/prefixes.jsonl.xz": "42b56ac0b9e257e09485457ce70e2ec456f46b928f7fb1b3daa4ee10b0c52f04"
+  },
+  "timing_claims": false,
+  "version": "packed-boundaries-darwin-v1"
+}

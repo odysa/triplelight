@@ -2,6 +2,7 @@
 //! bounded part of its existing block-cache share. Only complete postings
 //! serve ordinary probes. Selective filters may reuse validated frame masks.
 //! Wrapped probes can pin a resident projection but cannot trigger scans.
+mod certificates;
 mod filter;
 mod progressive;
 mod runs;
@@ -161,6 +162,8 @@ fn flag([x, y]: Key) -> u64 {
 struct Residents {
     slots: [Option<Arc<Posting>>; SLOTS],
     partial: [Option<Arc<progressive::Coverage>>; SLOTS],
+    history: progressive::History,
+    checked: Option<Arc<certificates::Checked>>,
     hand: usize,
     generation: u64,
 }
@@ -177,6 +180,8 @@ impl Residents {
     fn clear(&mut self) {
         self.slots.fill(None);
         self.partial.fill(None);
+        self.history = progressive::History::default();
+        self.checked = None;
         self.generation = self.generation.wrapping_add(1);
     }
 
@@ -217,6 +222,9 @@ impl Residents {
             .find(|p| p.as_ref().is_some_and(|v| Arc::strong_count(v) == 1))
         {
             *slot = None;
+            true
+        } else if self.checked.as_ref().is_some_and(|p| Arc::strong_count(p) == 1) {
+            self.checked = None;
             true
         } else {
             self.retire().is_some()

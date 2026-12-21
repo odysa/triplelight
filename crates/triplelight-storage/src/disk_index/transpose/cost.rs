@@ -4,7 +4,7 @@
 use super::shared;
 use crate::disk_index::reader::READ_BYTES;
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Cost {
     stored: u64,
     primary: u64,
@@ -20,16 +20,28 @@ impl Cost {
     /// primary read with the preceding frame. A different final key
     /// always starts its own read with the entire current frame.
     pub(super) fn add(&mut self, keys: u16, size: u16, donor: u16, contiguous: bool) {
+        self.account(keys, size, donor);
+        self.coalesce(size, keys > 1, contiguous);
+    }
+
+    /// Frame charges commute. Pay for every read first, even if the
+    /// consumer may later be able to extend its preceding request.
+    pub(super) fn account(&mut self, keys: u16, size: u16, donor: u16) {
         let m = u64::from(keys);
-        let bytes = usize::from(size);
-        let joins = contiguous && self.suffix + bytes <= READ_BYTES;
         self.stored += u64::from(size);
         self.primary += m * u64::from(size);
-        self.extents += m - u64::from(joins);
+        self.extents += m;
         self.references += u64::from(donor != 0);
         self.donor += m * u64::from(donor);
         self.requests += if donor != 0 { m } else { 0 };
-        if !joins || m != 1 {
+    }
+
+    /// Refund a primary read at each legal join, now in logical order.
+    pub(super) fn coalesce(&mut self, size: u16, mixed: bool, contiguous: bool) {
+        let bytes = usize::from(size);
+        let joins = contiguous && self.suffix + bytes <= READ_BYTES;
+        self.extents -= u64::from(joins);
+        if !joins || mixed {
             self.suffix = 0;
         }
         self.suffix += bytes;
@@ -58,6 +70,13 @@ pub(super) struct Price {
 }
 
 impl Price {
+    pub(super) fn configured() -> std::io::Result<Self> {
+        Ok(Self::new(
+            number("TL_POS_WEIGHT")?,
+            number("TL_POS_CALL_BYTES")?.unwrap_or(0),
+        ))
+    }
+
     pub(super) fn new(weight: Option<u32>, call: u32) -> Self {
         Self { weight, call }
     }
@@ -85,6 +104,17 @@ impl Price {
 
     pub(super) fn accepts(self, selected: &Cost, independent: &Cost) -> bool {
         self.weight.is_none() || self.total(selected) < self.total(independent)
+    }
+}
+
+pub(super) fn number(name: &str) -> std::io::Result<Option<u32>> {
+    match std::env::var(name) {
+        Ok(s) => s
+            .parse()
+            .map(Some)
+            .map_err(|_| super::invalid("invalid POS output setting")),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(_) => Err(super::invalid("invalid POS output setting")),
     }
 }
 

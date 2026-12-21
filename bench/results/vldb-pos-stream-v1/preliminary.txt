@@ -1,0 +1,25 @@
+
+running 1 test
+pos_probe rows=1253567798 blocks=4896750 predicates=8604 partial=17208 fixed=219971296 slots=78348000 scratch=655360
+test disk_index::transpose::stream::tests::capacity_probe ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 316 filtered out; finished in 0.15s
+
+        0.16 real         0.12 user         0.02 sys
+           195444736  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               12154  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  24  involuntary context switches
+          1047123927  instructions retired
+           294796547  cycles elapsed
+           192381528  peak memory footprint

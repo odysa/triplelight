@@ -1,0 +1,328 @@
+{
+  "panels": {
+    "balanced-1": {
+      "preserve": {
+        "position": 1,
+        "total_ns": 205797460,
+        "peak_ns": 76204250,
+        "peak": "synthetic-v5/light-ordered",
+        "first_three_ns": 166786674
+      },
+      "dyadic": {
+        "position": 2,
+        "total_ns": 291436291,
+        "peak_ns": 169187751,
+        "peak": "synthetic-v5/light-ordered",
+        "first_three_ns": 261947584
+      },
+      "deferred": {
+        "position": 3,
+        "total_ns": 154851925,
+        "peak_ns": 44100790,
+        "peak": "synthetic-v5/light-ordered",
+        "first_three_ns": 105959000
+      }
+    },
+    "balanced-2": {
+      "preserve": {
+        "position": 1,
+        "total_ns": 18539615,
+        "peak_ns": 2813207,
+        "peak": "compact-v6/ordered",
+        "first_three_ns": 7406747
+      },
+      "dyadic": {
+        "position": 3,
+        "total_ns": 18028659,
+        "peak_ns": 5245333,
+        "peak": "citations-v6/ordered",
+        "first_three_ns": 8580751
+      },
+      "deferred": {
+        "position": 2,
+        "total_ns": 15986021,
+        "peak_ns": 3462874,
+        "peak": "citations-v6/local-ordered",
+        "first_three_ns": 7212885
+      }
+    },
+    "balanced-3": {
+      "preserve": {
+        "position": 2,
+        "total_ns": 153173503,
+        "peak_ns": 29647002,
+        "peak": "synthetic-v5/light-ordered",
+        "first_three_ns": 71299168
+      },
+      "dyadic": {
+        "position": 1,
+        "total_ns": 112224920,
+        "peak_ns": 24405542,
+        "peak": "sp2-v6/ordered",
+        "first_three_ns": 56023585
+      },
+      "deferred": {
+        "position": 3,
+        "total_ns": 116392336,
+        "peak_ns": 31556914,
+        "peak": "sp2-v6/ordered",
+        "first_three_ns": 79917211
+      }
+    },
+    "balanced-4": {
+      "preserve": {
+        "position": 3,
+        "total_ns": 25907399,
+        "peak_ns": 7073830,
+        "peak": "compact-v6/local-ordered",
+        "first_three_ns": 14260750
+      },
+      "dyadic": {
+        "position": 1,
+        "total_ns": 28699581,
+        "peak_ns": 13855871,
+        "peak": "synthetic-v5/heavy-ordered",
+        "first_three_ns": 20629249
+      },
+      "deferred": {
+        "position": 2,
+        "total_ns": 25775589,
+        "peak_ns": 6021662,
+        "peak": "sp2-v6/local-ordered",
+        "first_three_ns": 15456204
+      }
+    },
+    "balanced-5": {
+      "preserve": {
+        "position": 2,
+        "total_ns": 113559286,
+        "peak_ns": 30291376,
+        "peak": "compact-v6/local-ordered",
+        "first_three_ns": 51822464
+      },
+      "dyadic": {
+        "position": 3,
+        "total_ns": 119494794,
+        "peak_ns": 56577119,
+        "peak": "sp2-v6/heavy-ordered",
+        "first_three_ns": 95541993
+      },
+      "deferred": {
+        "position": 1,
+        "total_ns": 112327286,
+        "peak_ns": 23270167,
+        "peak": "compact-v6/local-ordered",
+        "first_three_ns": 64953836
+      }
+    },
+    "balanced-6": {
+      "preserve": {
+        "position": 3,
+        "total_ns": 26525972,
+        "peak_ns": 4533287,
+        "peak": "sp2-v6/light-ordered",
+        "first_three_ns": 9607537
+      },
+      "dyadic": {
+        "position": 2,
+        "total_ns": 16953380,
+        "peak_ns": 2253380,
+        "peak": "sp2-v6/local-ordered",
+        "first_three_ns": 5172834
+      },
+      "deferred": {
+        "position": 1,
+        "total_ns": 20210982,
+        "peak_ns": 3150004,
+        "peak": "synthetic-v5/heavy-ordered",
+        "first_three_ns": 6782329
+      }
+    }
+  },
+  "pairs": {
+    "dyadic": {
+      "issue": {
+        "wins": 16,
+        "losses": 5,
+        "median": 0.6072714535901926,
+        "worst": "sp2-v6/local-ordered",
+        "maximum": 1.2665742392957697,
+        "ratios": {
+          "synthetic-v5/local-ordered": 0.41120688978516723,
+          "synthetic-v5/ordered": 0.5447904473359986,
+          "synthetic-v5/light-ordered": 0.26862678854863836,
+          "synthetic-v5/heavy-ordered": 0.3799022489290286,
+          "synthetic-v6/local-ordered": 1.0187717434909278,
+          "synthetic-v6/ordered": 0.23147757632183924,
+          "synthetic-v6/light-ordered": 1.0436868800478847,
+          "sp2-v6/local-ordered": 1.2665742392957697,
+          "sp2-v6/ordered": 1.2501424954165068,
+          "sp2-v6/light-ordered": 0.9045409457193112,
+          "sp2-v6/heavy-ordered": 0.4544215398193083,
+          "citations-v6/local-ordered": 0.7708180739610562,
+          "citations-v6/ordered": 0.6072714535901926,
+          "citations-v6/light-ordered": 0.8162380378346519,
+          "citations-v6/heavy-ordered": 0.46478103372110147,
+          "ontology-v6/local-ordered": 0.8975279099069181,
+          "ontology-v6/ordered": 1.1774133641985973,
+          "ontology-v6/light-ordered": 0.289296650416771,
+          "compact-v6/local-ordered": 0.44033827221280764,
+          "compact-v6/ordered": 0.5244188678174991,
+          "compact-v6/light-ordered": 0.8407962849813966
+        }
+      },
+      "emit": {
+        "wins": 16,
+        "losses": 5,
+        "median": 0.6067742980636,
+        "worst": "sp2-v6/local-ordered",
+        "maximum": 1.2612467176978552,
+        "ratios": {
+          "synthetic-v5/local-ordered": 0.4180509639560712,
+          "synthetic-v5/ordered": 0.5521697463178844,
+          "synthetic-v5/light-ordered": 0.27246746308124375,
+          "synthetic-v5/heavy-ordered": 0.3828145247609044,
+          "synthetic-v6/local-ordered": 1.0191059954460895,
+          "synthetic-v6/ordered": 0.23499204400228182,
+          "synthetic-v6/light-ordered": 1.0424012130465565,
+          "sp2-v6/local-ordered": 1.2612467176978552,
+          "sp2-v6/ordered": 1.242267173030369,
+          "sp2-v6/light-ordered": 0.9008333133725775,
+          "sp2-v6/heavy-ordered": 0.4229298805847659,
+          "citations-v6/local-ordered": 0.7672401535617802,
+          "citations-v6/ordered": 0.6067742980636,
+          "citations-v6/light-ordered": 0.8101716337522442,
+          "citations-v6/heavy-ordered": 0.4666441874627975,
+          "ontology-v6/local-ordered": 0.8935117585419065,
+          "ontology-v6/ordered": 1.1579063155054687,
+          "ontology-v6/light-ordered": 0.2931388675658881,
+          "compact-v6/local-ordered": 0.4431608248160755,
+          "compact-v6/ordered": 0.5286746116307648,
+          "compact-v6/light-ordered": 0.8395110769941005
+        }
+      },
+      "wall": {
+        "wins": 14,
+        "losses": 7,
+        "median": 0.9831118007622206,
+        "worst": "compact-v6/ordered",
+        "maximum": 1.1999563022473072,
+        "ratios": {
+          "synthetic-v5/local-ordered": 1.0173166994014853,
+          "synthetic-v5/ordered": 0.9360503579011752,
+          "synthetic-v5/light-ordered": 0.9507433990297852,
+          "synthetic-v5/heavy-ordered": 0.9319439212249335,
+          "synthetic-v6/local-ordered": 0.9831118007622206,
+          "synthetic-v6/ordered": 1.0359832991638203,
+          "synthetic-v6/light-ordered": 1.034966539185584,
+          "sp2-v6/local-ordered": 0.9864707292495789,
+          "sp2-v6/ordered": 0.9222111605005568,
+          "sp2-v6/light-ordered": 1.048535106119595,
+          "sp2-v6/heavy-ordered": 0.9993979767057133,
+          "citations-v6/local-ordered": 0.8392412155373217,
+          "citations-v6/ordered": 0.6577083128920171,
+          "citations-v6/light-ordered": 0.9573050464094552,
+          "citations-v6/heavy-ordered": 0.9835242853623132,
+          "ontology-v6/local-ordered": 1.1092283130080849,
+          "ontology-v6/ordered": 1.0748569891507702,
+          "ontology-v6/light-ordered": 0.8009560725407258,
+          "compact-v6/local-ordered": 0.9180648319932944,
+          "compact-v6/ordered": 1.1999563022473072,
+          "compact-v6/light-ordered": 0.9609373896863833
+        }
+      }
+    },
+    "deferred": {
+      "issue": {
+        "wins": 14,
+        "losses": 7,
+        "median": 0.8704132074745207,
+        "worst": "compact-v6/ordered",
+        "maximum": 3.383436394251279,
+        "ratios": {
+          "synthetic-v5/local-ordered": 0.4672774863702669,
+          "synthetic-v5/ordered": 1.0235230561202564,
+          "synthetic-v5/light-ordered": 0.5115182149085614,
+          "synthetic-v5/heavy-ordered": 0.7419671277496848,
+          "synthetic-v6/local-ordered": 1.0759032796911685,
+          "synthetic-v6/ordered": 0.17843575596024466,
+          "synthetic-v6/light-ordered": 1.1330127985697211,
+          "sp2-v6/local-ordered": 0.8815706890998181,
+          "sp2-v6/ordered": 1.6674662607626722,
+          "sp2-v6/light-ordered": 1.0755959320161983,
+          "sp2-v6/heavy-ordered": 0.8133481177543661,
+          "citations-v6/local-ordered": 0.9189765358631325,
+          "citations-v6/ordered": 0.5351733800350262,
+          "citations-v6/light-ordered": 0.8704132074745207,
+          "citations-v6/heavy-ordered": 0.639079958768959,
+          "ontology-v6/local-ordered": 0.9118545070959045,
+          "ontology-v6/ordered": 2.0568401686072626,
+          "ontology-v6/light-ordered": 0.29951768270650175,
+          "compact-v6/local-ordered": 0.40762168135423615,
+          "compact-v6/ordered": 3.383436394251279,
+          "compact-v6/light-ordered": 0.7635834346484579
+        }
+      },
+      "emit": {
+        "wins": 14,
+        "losses": 7,
+        "median": 0.8657120287253142,
+        "worst": "compact-v6/ordered",
+        "maximum": 3.315526937507642,
+        "ratios": {
+          "synthetic-v5/local-ordered": 0.4731770205327171,
+          "synthetic-v5/ordered": 1.0510760416775968,
+          "synthetic-v5/light-ordered": 0.5135286772053238,
+          "synthetic-v5/heavy-ordered": 0.7379238660590612,
+          "synthetic-v6/local-ordered": 1.077484040803425,
+          "synthetic-v6/ordered": 0.18193735022651217,
+          "synthetic-v6/light-ordered": 1.1490549109945243,
+          "sp2-v6/local-ordered": 0.8789186237503837,
+          "sp2-v6/ordered": 1.6468423782869879,
+          "sp2-v6/light-ordered": 1.068623426438558,
+          "sp2-v6/heavy-ordered": 0.7482490325031573,
+          "citations-v6/local-ordered": 0.9129827953931466,
+          "citations-v6/ordered": 0.5365427434976527,
+          "citations-v6/light-ordered": 0.8657120287253142,
+          "citations-v6/heavy-ordered": 0.6367670317243499,
+          "ontology-v6/local-ordered": 0.9087030961011,
+          "ontology-v6/ordered": 2.017649378411473,
+          "ontology-v6/light-ordered": 0.3032447514956562,
+          "compact-v6/local-ordered": 0.41031665989643884,
+          "compact-v6/ordered": 3.315526937507642,
+          "compact-v6/light-ordered": 0.763108134223
+        }
+      },
+      "wall": {
+        "wins": 15,
+        "losses": 6,
+        "median": 0.9691895924656241,
+        "worst": "ontology-v6/ordered",
+        "maximum": 1.2553720708172353,
+        "ratios": {
+          "synthetic-v5/local-ordered": 1.0656371408973877,
+          "synthetic-v5/ordered": 0.9454987336229108,
+          "synthetic-v5/light-ordered": 0.9864929745830802,
+          "synthetic-v5/heavy-ordered": 0.9009642894592736,
+          "synthetic-v6/local-ordered": 0.9364167810948224,
+          "synthetic-v6/ordered": 0.9520973971874986,
+          "synthetic-v6/light-ordered": 1.0383174797884027,
+          "sp2-v6/local-ordered": 0.9237308745627675,
+          "sp2-v6/ordered": 0.9945022011150498,
+          "sp2-v6/light-ordered": 1.0082950834836502,
+          "sp2-v6/heavy-ordered": 0.9988770616446369,
+          "citations-v6/local-ordered": 0.8957191200166704,
+          "citations-v6/ordered": 1.1118846096147843,
+          "citations-v6/light-ordered": 0.9241364955156651,
+          "citations-v6/heavy-ordered": 0.9647283862160688,
+          "ontology-v6/local-ordered": 0.9691895924656241,
+          "ontology-v6/ordered": 1.2553720708172353,
+          "ontology-v6/light-ordered": 0.8291268544646507,
+          "compact-v6/local-ordered": 0.980138071465689,
+          "compact-v6/ordered": 1.2073141768065718,
+          "compact-v6/light-ordered": 0.810625746654726
+        }
+      }
+    }
+  }
+}

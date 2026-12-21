@@ -1,7 +1,9 @@
 //! Share validated frame masks across queries without publishing an incomplete
 //! posting. Every live ID has exactly one possible owner frame. Mask bits are
 //! meaningful only after that frame's release bit has been acquired.
-use super::{Charge, DiskIndex, Key, MIN_ROWS, Mode, Reservation, Residents, Shape, words};
+use super::{
+    Charge, DiskIndex, Key, MIN_ROWS, Mode, Reservation, Residents, Shape, tracing, words,
+};
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
     reader::{TailFrame, TailRange},
@@ -10,7 +12,7 @@ use std::{
     io,
     ops::Range,
     sync::{
-        Arc,
+        Arc, OnceLock,
         atomic::{AtomicU64, Ordering},
     },
 };
@@ -19,6 +21,69 @@ enum Space {
     Cached(Arc<Coverage>),
     Available,
     Full,
+    Wait,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Policy {
+    V5,
+    Immediate,
+    Second,
+    Rank,
+}
+
+impl Policy {
+    fn configured() -> Self {
+        static CHOICE: OnceLock<Policy> = OnceLock::new();
+        *CHOICE.get_or_init(|| match std::env::var("TL_PACKED_REUSE").as_deref() {
+            Ok("immediate") => Policy::Immediate,
+            Ok("second") => Policy::Second,
+            Ok("rank") => Policy::Rank,
+            _ => Policy::V5,
+        })
+    }
+
+    fn trace(self, state: &str, bytes: usize) {
+        if tracing() {
+            let mode = match self {
+                Self::V5 => return,
+                Self::Immediate => "immediate",
+                Self::Second => "second",
+                Self::Rank => "rank",
+            };
+            eprintln!("packed_admission mode={mode} state={state} bytes={bytes}");
+        }
+    }
+}
+
+/// Admission hints never convey data validity. In one immutable index
+/// nonempty distinct two-term prefixes have disjoint row intervals, hence
+/// distinct positive end ranks. Zero denotes an unused entry. The most
+/// recent eight demands are included in the existing pool directory charge.
+#[derive(Default)]
+pub(super) struct History([(u64, usize); 8]);
+
+impl History {
+    fn ready(&mut self, mode: Policy, end: u64, windows: &[Range<usize>]) -> bool {
+        if matches!(mode, Policy::V5 | Policy::Immediate) {
+            return true;
+        }
+        let Some(first) = windows.first() else {
+            return false;
+        };
+        let position = self.0.iter().position(|&(row, _)| row == end);
+        let promote = position.is_some_and(|i| {
+            let rank = self.0[i].1;
+            mode == Policy::Second
+                || windows
+                    .get(windows.partition_point(|r| r.end <= rank))
+                    .is_some_and(|r| r.contains(&rank))
+        });
+        let at = position.unwrap_or(self.0.len() - 1);
+        self.0[..=at].rotate_right(1);
+        self.0[0] = (end, first.start);
+        promote
+    }
 }
 
 impl Residents {
@@ -29,6 +94,13 @@ impl Residents {
             Space::Available
         } else {
             Space::Full
+        }
+    }
+
+    fn request(&mut self, key: Key, end: u64, mode: Policy, windows: &[Range<usize>]) -> Space {
+        match self.coverage(key) {
+            Space::Available if !self.history.ready(mode, end, windows) => Space::Wait,
+            result => result,
         }
     }
 
@@ -117,20 +189,34 @@ pub(super) struct Target<'a> {
 impl DiskIndex<3> {
     /// Never allocate while holding the directory lock or displace a
     /// complete posting to start a speculative partial projection.
-    fn admit_coverage(&self, key: Key, rows: &Range<u64>) -> io::Result<Option<Arc<Coverage>>> {
+    fn admit_coverage(
+        &self,
+        key: Key,
+        rows: &Range<u64>,
+        windows: &[Range<usize>],
+        mode: Policy,
+    ) -> io::Result<Option<Arc<Coverage>>> {
         let Some(pool) = &self.packed else {
             return Ok(None);
         };
         let count = rows.end - rows.start;
         if count < MIN_ROWS
-            || !self.supports_lanes()
+            || !(self.supports_lanes() || (mode != Policy::V5 && self.supports_projected_tail()))
             || matches!(pool.shape, Shape::Sparse)
             || !matches!(pool.mode, Mode::Reuse | Mode::Full)
         {
             return Ok(None);
         }
-        match pool.resident()?.coverage(key) {
-            Space::Cached(coverage) => return Ok(Some(coverage)),
+        let space = pool.resident()?.request(key, rows.end, mode, windows);
+        match space {
+            Space::Cached(coverage) => {
+                mode.trace("hit", 0);
+                return Ok(Some(coverage));
+            }
+            Space::Wait => {
+                mode.trace("deferred", 0);
+                return Ok(None);
+            }
             Space::Full => return Ok(None),
             Space::Available => {}
         }
@@ -162,18 +248,38 @@ impl DiskIndex<3> {
             masks,
             _charge: charge,
         });
-        Ok(pool.resident()?.admit(fresh, generation))
+        let selected = pool.resident()?.admit(fresh.clone(), generation);
+        if let Some(chosen) = &selected {
+            if Arc::ptr_eq(chosen, &fresh) {
+                mode.trace("created", bytes);
+            } else {
+                mode.trace("raced", 0);
+            }
+        }
+        Ok(selected)
     }
 }
 
 impl<'a> Target<'a> {
+    #[cfg(test)]
     pub(super) fn open(
         index: &'a DiskIndex<3>,
         key: Key,
         rows: &Range<u64>,
     ) -> io::Result<Option<Self>> {
         Ok(index
-            .admit_coverage(key, rows)?
+            .admit_coverage(key, rows, &[], Policy::Immediate)?
+            .map(|coverage| Self { index, coverage }))
+    }
+
+    pub(super) fn selected(
+        index: &'a DiskIndex<3>,
+        key: Key,
+        rows: &Range<u64>,
+        windows: &[Range<usize>],
+    ) -> io::Result<Option<Self>> {
+        Ok(index
+            .admit_coverage(key, rows, windows, Policy::configured())?
             .map(|coverage| Self { index, coverage }))
     }
 
@@ -230,5 +336,40 @@ impl<'a> Target<'a> {
             *mask != 0
         });
         Ok((reads, direct))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demand_and_repeated_rank_have_different_admission_conditions() {
+        let mut history = History::default();
+        let a = [2..4, 8..10];
+        let b = [0..1, 3..5, 7..10];
+        assert!(!history.ready(Policy::Rank, 8192, &a));
+        assert!(!history.ready(Policy::Rank, 8192, &b)); // Rank 2 absent.
+        assert!(!history.ready(Policy::Rank, 8192, &a)); // Rank 0 absent.
+        assert!(history.ready(Policy::Rank, 8192, &[0..1, 2..4]));
+        assert!(history.ready(Policy::Second, 8192, &a));
+        assert!(!history.ready(Policy::Second, 4096, &[]));
+        assert!(!history.ready(Policy::Second, 4096, &a));
+        assert!(history.ready(Policy::Second, 4096, &b));
+    }
+
+    #[test]
+    fn the_ninth_prefix_replaces_only_the_least_recent_hint() {
+        let mut residents = Residents::default();
+        let high = [usize::MAX - 3..usize::MAX - 2, usize::MAX - 1..usize::MAX];
+        for end in 1..=8 {
+            assert!(!residents.history.ready(Policy::Rank, end, &high));
+        }
+        assert!(residents.history.ready(Policy::Rank, 1, &high));
+        assert!(!residents.history.ready(Policy::Rank, u64::MAX, &high));
+        assert!(!residents.history.ready(Policy::Rank, 2, &high));
+        assert!(residents.history.ready(Policy::Rank, 1, &high));
+        residents.clear();
+        assert!(!residents.history.ready(Policy::Rank, 1, &high));
     }
 }

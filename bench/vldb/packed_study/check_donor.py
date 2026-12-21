@@ -7,6 +7,7 @@ import re
 import sys
 
 import donor_plan as plan
+import rank_checks
 from check_comparison import (artifacts, check_builds, check_calls, check_frames,
                               check_inputs, require)
 from check_gap import counters
@@ -14,26 +15,64 @@ from plan import FRAME_WINDOWS, LIMITS, STORES
 
 REUSE = re.compile(r"packed_donor reused=(\d+) avoided_bytes=(\d+) avoided_rows=(\d+)")
 RUN = re.compile(r"packed_run avoided_calls=(\d+) extra_bytes=(\d+)")
+BOUNDARY_FIELDS = ("frames", "payload_bytes", "matched_rows", "frame_rows", "references")
+BOUNDARY = re.compile(r"packed_boundary " + " ".join(k + r"=(\d+)" for k in BOUNDARY_FIELDS))
 OSP = re.compile(r"block_cache osp hits=(\d+) misses=(\d+) pread_calls=(\d+) "
                  r"pread_bytes=(\d+) evictions=(\d+)")
+CACHE = re.compile(r"block_cache (\S+) hits=(\d+) misses=(\d+) pread_calls=(\d+) "
+                   r"pread_bytes=(\d+) evictions=(\d+)")
+SLOTS = ("spo", "sop", "pso", "pos", "osp", "ops", "dictionary.term", "dictionary.id", "quads")
+
+
+def traffic(lines, osp):
+    costs = Counter()
+    for name, line in zip(SLOTS, lines, strict=True):
+        match = CACHE.fullmatch(line)
+        require(match and match[1] == name, "missing or invalid cache slot")
+        for field, n in zip(("calls", "bytes"), map(int, match.groups()[3:5]), strict=True):
+            if name == "osp":
+                require(n == osp["osp." + field], "inconsistent donor trace")
+            else:
+                costs[name + "." + field] = n
+            costs["all." + field] += n
+    return costs
 
 
 def work(lines, arm, physical):
-    base = arm.removesuffix("-carry").removesuffix("-run")
-    has_donors = plan.POLICIES[base][0] in ("shared", "combined")
+    patches = arm.endswith("-patch")
+    ranked = patches or arm.endswith("-rank")
+    arm = arm.removesuffix("-rank").removesuffix("-patch")
+    variant = arm.removesuffix("-edge")
+    base = variant.removesuffix("-carry").removesuffix("-run")
+    has_donors = plan.KERNELS[base][0] in ("shared", "combined")
     stats = counters(lines, base)
     records = 0
     for line in lines:
+        if line.startswith("packed_certificate"):
+            rank_checks.parse(line, stats, ranked and has_donors)
+        if line.startswith("packed_patch"):
+            rank_checks.parse_patch(line, stats, patches and has_donors)
+        if line.startswith("packed_boundary"):
+            match = BOUNDARY.fullmatch(line)
+            require(match and arm != variant, "unexpected boundary reuse")
+            values = tuple(map(int, match.groups()))
+            frames, payload, matched, rows, references = values
+            require(1 <= frames <= 2 and frames <= matched <= rows - frames and
+                    rows <= 256 * frames and references <= frames and
+                    (has_donors or not references) and
+                    27 * (frames-references) <= payload - 22*references <= 6171 * (frames-references),
+                    "bad clipped endpoint")
+            stats.update({"boundary."+k: v for k, v in zip(BOUNDARY_FIELDS, values, strict=True)})
         if line.startswith("packed_run"):
             match = RUN.fullmatch(line)
-            require(match and has_donors and arm.endswith("-run"), "unexpected donor run")
+            require(match and has_donors and variant.endswith("-run"), "unexpected donor run")
             calls, extra = map(int, match.groups())
             require(calls > 0 and (extra == 0 or 27 <= extra <= 6171*calls), "bad raw overlap")
             stats["run.calls"] += calls
             stats["run.extra_bytes"] += extra
         if line.startswith("packed_donor"):
             match = REUSE.fullmatch(line)
-            require(match and has_donors and base != arm, "unexpected donor reuse")
+            require(match and has_donors and base != variant, "unexpected donor reuse")
             n, size, rows = map(int, match.groups())
             require(n > 0 and rows == 256*n and 27*n <= size <= 6171*n, "bad donor reuse")
             stats["reuse.donors"] += n
@@ -47,6 +86,8 @@ def work(lines, arm, physical):
                                 match.groups(), strict=True):
                 stats["osp." + field] = int(n)
     require(records == int(physical), "missing or duplicate OSP counters")
+    require(stats["certificate.published"] + stats["patch.published"] <= stats["access.references"],
+            "more ranks published than checked references")
     require(stats["reuse.donors"] <= stats["access.shared_frames"] and
             stats["reuse.rows"] <= stats["access.donor_rows"], "reuse exceeds verified inputs")
     require(16*stats["run.calls"] <= 15*stats["access.references"], "excess coalesced reads")
@@ -96,8 +137,45 @@ def paired(base, carried, physical, grouped=False):
     return record
 
 
+def clipped(base, after, physical):
+    """Rebuild the original demand from the surviving reads and memo hits."""
+    def difference(k):
+        return base[k] - after[k]
+
+    def hit(k):
+        return after["boundary." + k]
+
+    reconciled = after.copy()
+    for field in BOUNDARY_FIELDS:
+        reconciled["access."+field] += reconciled.pop("boundary."+field, 0)
+    reconciled["access.decoded_rows"] += hit("frame_rows")
+    # When a clipped logical block uses a shared descriptor, the ordinary
+    # decoder reads one or two OSP frames with no speculative retry.
+    donor = difference("access.donor_bytes")
+    rows = difference("access.donor_rows")
+    osp, calls = difference("osp.bytes"), difference("osp.calls")
+    expenses = ("access.donor_bytes", "access.donor_rows", "access.donor_decoded_rows",
+                "read.requested_bytes", "materialized.triple_bytes", "osp.bytes", "osp.calls")
+    changed = sorted(k for k in base.keys() | reconciled.keys() if k not in expenses
+                     and base[k] != reconciled[k])
+    if not changed:
+        references = hit("references")
+        require(27*references <= donor <= 12342*references and
+                references <= rows <= 512*references and rows == difference("access.donor_decoded_rows"),
+                "unexpected donor cost for clipped frames")
+        require(difference("read.requested_bytes") == donor + hit("payload_bytes")
+                and difference("materialized.triple_bytes") == 24*(rows + hit("frame_rows")),
+                "wrong local or materialized cost")
+        require(not physical or (osp == donor and calls == references),
+                "OSP traffic differs from clipped demand")
+    return dict(changed=changed, donor_delta=donor, donor_row_delta=rows,
+                avoided_bytes=donor+hit("payload_bytes"), avoided_rows=rows+hit("frame_rows"),
+                osp_delta=osp if physical else None, osp_call_delta=calls if physical else None)
+
+
 def check_trace(iterator, answers, protocol=plan):
     detail, totals = {}, defaultdict(Counter)
+    physical = {}
     for arm, query in protocol.traces():
         for kind in ("trace", "physical"):
             for cycle in (0, 1):
@@ -106,28 +184,49 @@ def check_trace(iterator, answers, protocol=plan):
                         (kind, query, arm, query, cycle), "wrong diagnostic order")
                 require(row["status"] == "ok" and row["typed"] == answers[query], "bad diagnostic")
                 stats = work(row["events"], arm, kind == "physical")
-                detail[f"{kind}/{arm}/{cycle}/{query}"] = stats
+                tag = f"{kind}/{arm}/{cycle}/{query}"
+                detail[tag] = stats
                 totals[f"{kind}/{arm}/{cycle}"].update(stats)
+                if kind == "physical" and getattr(protocol, "ALL_SLOTS", False):
+                    physical[tag] = traffic(row["cache"], stats)
+                    totals[f"{kind}/{arm}/{cycle}"].update(physical[tag])
     pairs = {}
     for key, stats in detail.items():
         kind, arm, cycle, query = key.split("/")
-        if not arm.endswith(("-carry", "-run")):
+        variant = arm.removesuffix("-edge")
+        suffix = arm[len(variant):]
+        if suffix:
+            baseline = f"{kind}/{variant}/{cycle}/{query}"
+            record = clipped(detail[baseline], stats, kind == "physical")
+            pairs[key + "/over-encoded"] = record
+            if key in physical:
+                before, after = physical[baseline], physical[key]
+                record.update(bytes_delta=before["all.bytes"]-after["all.bytes"],
+                              calls_delta=before["all.calls"]-after["all.calls"])
+                if record["bytes_delta"] != record["avoided_bytes"]:
+                    record["changed"].append("all.bytes")
+                if not 0 <= record["calls_delta"] - record["osp_call_delta"] <= stats["boundary.frames"]:
+                    record["changed"].append("all.calls")
+        if not variant.endswith(("-carry", "-run")):
             continue
-        control = arm.removesuffix("-carry").removesuffix("-run")
-        base = detail[f"{kind}/{control}/{cycle}/{query}"]
-        grouped = arm.endswith("-run")
+        control = variant.removesuffix("-carry").removesuffix("-run")
+        base = detail[f"{kind}/{control}{suffix}/{cycle}/{query}"]
+        grouped = variant.endswith("-run")
         pairs[key] = paired(base, stats, kind == "physical", grouped)
         if grouped:
-            unfused = detail[f"{kind}/{control}-carry/{cycle}/{query}"]
+            unfused = detail[f"{kind}/{control}-carry{suffix}/{cycle}/{query}"]
             pairs[key + "/over-carry"] = paired(unfused, stats, kind == "physical", True)
     for name in ("shared-lane", "combined-words", "shared-reuse", "combined-reuse"):
         for kind in ("trace", "physical"):
+            if name + "-edge" in protocol.POLICIES:
+                require(totals[f"{kind}/{name}-edge/0"]["boundary.frames"] > 0,
+                        f"no reused prefix bounds on {name}")
             require(totals[f"{kind}/{name}-carry/0"]["reuse.donors"] > 0,
                     f"no adjacent donor reuse on {name}")
             if name + "-run" in protocol.POLICIES:
                 require(totals[f"{kind}/{name}-run/0"]["run.calls"] > 0,
                         f"no grouped donor reads on {name}")
-    return dict(probes=len(detail), totals=totals, per_query=detail, paired=pairs,
+    return dict(probes=len(detail), totals=totals, per_query=detail, paired=pairs, physical=physical,
                 changed_demand=sorted(k for k, v in pairs.items() if v["changed"]))
 
 

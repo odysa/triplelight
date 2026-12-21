@@ -533,13 +533,10 @@ impl<'a> Interval<'a> {
     fn read(
         &mut self,
         batch: &mut Batch,
-        mode: Mode,
-        windows: &mut Vec<Range<usize>>,
+        windows: &mut [Range<usize>],
         check: &dyn Fn(),
         mut accept: impl FnMut(usize, u64, u64),
     ) -> io::Result<()> {
-        self.prefix
-            .windows(&mut self.cursor, &batch.candidates, mode, windows);
         let more = batch.more;
         let mut push = |word, bits| {
             if let Some(mask) = batch.overlap(word, bits) {
@@ -584,33 +581,30 @@ impl<'a> Interval<'a> {
         live: &mut Vec<u64>,
         check: &dyn Fn(),
     ) -> io::Result<()> {
-        // Do not charge or even open targets eliminated by earlier masks.
-        if matches!(self.projection, Projection::Deferred) {
-            self.projection = Target::open(self.index, self.prefix.key, &self.prefix.rows)?
-                .map_or(Projection::Uncached, Projection::Partial);
+        if let Projection::Complete(hit) = &self.projection {
+            batch.resident(&hit.tail, check);
+            return Ok(());
         }
-        match &self.projection {
-            Projection::Complete(hit) => {
-                batch.resident(&hit.tail, check);
-                return Ok(());
-            }
-            Projection::Partial(parts) => {
-                self.prefix
-                    .windows(&mut self.cursor, &batch.candidates, Mode::Fence, windows);
-                let requested: usize = windows.iter().map(Range::len).sum();
-                let (reads, direct) = parts.restrict(&mut batch.candidates, windows, check)?;
-                self.reused += (requested - reads) as u64;
-                self.visits += reads as u64;
-                self.direct += direct;
-                return Ok(());
-            }
-            Projection::Uncached | Projection::Deferred => {}
+        self.prefix
+            .windows(&mut self.cursor, &batch.candidates, Mode::Fence, windows);
+        // The first live batch requests admission exactly once per target.
+        // A refused request still uses the windows already selected here.
+        if matches!(self.projection, Projection::Deferred) {
+            self.projection =
+                Target::selected(self.index, self.prefix.key, &self.prefix.rows, windows)?
+                    .map_or(Projection::Uncached, Projection::Partial);
+        }
+        if let Projection::Partial(parts) = &self.projection {
+            let requested: usize = windows.iter().map(Range::len).sum();
+            let (reads, direct) = parts.restrict(&mut batch.candidates, windows, check)?;
+            self.reused += (requested - reads) as u64;
+            self.visits += reads as u64;
+            self.direct += direct;
+            return Ok(());
         }
         live.clear();
         live.resize(batch.candidates.len(), 0);
-        self.read(batch, Mode::Fence, windows, check, |at, _, bits| {
-            live[at] |= bits
-        })?;
+        self.read(batch, windows, check, |at, _, bits| live[at] |= bits)?;
         batch.restrict(live);
         Ok(())
     }
@@ -628,13 +622,28 @@ pub(super) fn many(
     if !(3..=LISTS).contains(&inputs.len()) {
         return Ok(None);
     }
+    static DEDUP: OnceLock<bool> = OnceLock::new();
+    let dedup = *DEDUP.get_or_init(|| std::env::var("TL_PACKED_DEDUP").as_deref() == Ok("targets"));
     let mut sides = Vec::with_capacity(inputs.len());
     for (rank, &(index, key)) in inputs.iter().enumerate() {
         check();
+        // A sorted tail is a set. The same immutable index and key impose
+        // precisely the same restriction. Other bag witnesses stay upstream.
+        if dedup
+            && inputs[..rank]
+                .iter()
+                .any(|&(prior, k)| std::ptr::eq(prior, index) && k == key)
+        {
+            continue;
+        }
         let Some(side) = Interval::open(index, key, rank)? else {
             return Ok(None);
         };
         sides.push(side);
+    }
+    let removed = inputs.len() - sides.len();
+    if sides.len() < 2 {
+        return Ok(None);
     }
     sides.sort_by_key(|s| s.prefix.len());
     let (source, rest) = sides.split_first_mut().unwrap();
@@ -709,6 +718,9 @@ pub(super) fn many(
         let visits = rest.iter().map(|s| s.visits).sum::<u64>();
         let blocks = rest.iter().map(|s| s.prefix.fences.len()).sum::<usize>();
         let direct = source_direct + rest.iter().map(|s| s.direct).sum::<usize>();
+        if dedup {
+            eprintln!("packed_dedup inputs={} removed={removed}", inputs.len());
+        }
         eprintln!(
             "packed_multi policy={policy} input_rows={n} rounds={rounds} changes={changes} resident={resident} target_blocks={blocks} visits={visits} direct_frames={direct}"
         );
@@ -853,7 +865,10 @@ pub(super) fn pair(
             count += batch.finish(emit);
             return Ok(());
         }
-        probe.read(batch, route, &mut windows, check, |_, word, mask| {
+        probe
+            .prefix
+            .windows(&mut probe.cursor, &batch.candidates, route, &mut windows);
+        probe.read(batch, &mut windows, check, |_, word, mask| {
             count += consume(word, mask, emit);
         })
     })?;

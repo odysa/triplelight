@@ -68,7 +68,29 @@ def ordered(osp, at, key):
     return (p, o) == key and raw[0] == raw[2] == 0 and raw[1] != 193
 
 
-def describe(plain, shared):
+def replays(references, eligible, selected):
+    """Independently consume only available ranks at both window ends.
+
+    Count a rank only if the full ordinary POS data passed the integer
+    sequence test. A gap, a local frame or an unpeeled clipped endpoint
+    blocks the contiguous walk from that side.
+    """
+    keys = {frame[0] for frame in references if frame[0] in eligible}
+    result = dict(published=len(keys))
+    for mode in ("plain", "edge"):
+        ranks = [i for i, clipped in selected if mode == "plain" or not clipped]
+        hits = set()
+        for order in (ranks, reversed(ranks)):
+            for i in order:
+                if i not in keys:
+                    break
+                hits.add(i)
+        result[mode] = dict(reused=len(hits), predicted=plan([row for row in references
+                                                             if row[0] not in hits]))
+    return result
+
+
+def describe(plain, shared, *, boundaries=False, certificates=False):
     """Check all POS rows and independently derive answers from nonshared SPO."""
     files = {name: inventory(root) for name, root in (("A", plain), ("AS", shared))}
     compare(files["A"], files["AS"])
@@ -77,7 +99,7 @@ def describe(plain, shared):
         require(a.count == pos.count == spo.count and not a.projected and pos.projected and
                 a.adaptive == pos.adaptive, "invalid store pair")
         groups, geometry, lengths = defaultdict(list), Counter(), []
-        identities = sha256()
+        identities, eligible, selected = sha256(), set(), defaultdict(list)
         for i in range(pos.blocks):
             records = pos.read(i)
             require(a.read(i) == records, "POS content differs")
@@ -91,6 +113,11 @@ def describe(plain, shared):
             desc = REFERENCE.unpack_from(pos.data, pos.offsets[i])
             at, _, _, first, _, second, _ = desc
             keys = Counter(r[:2] for r in records)
+            if certificates and len(keys) == 1 and i:
+                previous = a.entry(i-1)
+                if (previous[:2] == records[0][:2] and
+                        all(row[2] == previous[2]+j for j, row in enumerate(records, 1))):
+                    eligible.add(i)
             geometry["borrowed"] += 1
             geometry["mixed_keys"] += int(len(keys) != 1)
             geometry["donor_bytes"] += first + second
@@ -107,22 +134,36 @@ def describe(plain, shared):
         # Verify the full prefix, including any inline first or last POS
         # frame. Reject cases that would require an additional logical
         # read boundary in the run planner's independent model.
-        seen, sizes = Counter(), Counter()
+        seen, sizes, edges = Counter(), Counter(), defaultdict(Counter)
         for rank in range(a.blocks):
-            keys = set()
-            for p, o, s in a.read(rank):
+            keys = Counter()
+            frame = a.read(rank)
+            for p, o, s in frame:
                 key = p, o
                 if key in answers:
                     require(ID.unpack_from(answers[key], seen[key])[0] == s, "SPO/POS mismatch")
                     seen[key] += ID.size
-                    keys.add(key)
-            for key in keys:
+                    keys[key] += 1
+            for key, matches in keys.items():
                 sizes[key] += lengths[rank]
+                if certificates:
+                    selected[key].append((rank, matches < len(frame)))
+                if boundaries and matches < len(frame):
+                    edge = edges[key]
+                    edge.update(frames=1, matched_rows=matches, frame_rows=len(frame),
+                                A=a.entry(rank)[4], AS=lengths[rank])
+                    if lengths[rank] == REFERENCE.size:
+                        descriptor = REFERENCE.unpack_from(pos.data, pos.offsets[rank])
+                        edge.update(references=1, donor_bytes=descriptor[3]+descriptor[5])
         require(max(sizes.values()) <= (256 << 10) - LIMIT, "prefix too large for oracle")
         cases = []
         for key, body in answers.items():
             require(seen[key] == len(body) > 0, "incomplete SPO answer")
             cases.append(dict(rows=len(body)//8, sha256=sha256(body).hexdigest(),
                               predicted=plan(groups[key])))
+            if boundaries:
+                cases[-1]["boundary"] = edges[key]
+            if certificates:
+                cases[-1]["certificate"] = replays(groups[key], eligible, selected[key])
         return answers, dict(triples=spo.count, files=files, pos_rows_sha256=identities.hexdigest(),
                              geometry=geometry, cases=cases)

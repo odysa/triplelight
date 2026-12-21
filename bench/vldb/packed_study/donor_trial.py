@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Measure the per-fold OSP subject-lane carry and replay physical read counters."""
 import argparse
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -17,7 +18,7 @@ from run_queries import server
 from worker import deadline, post
 
 
-def replay(args, release, query, arm, texts, answers, emit):
+def replay(args, release, query, arm, texts, answers, emit, *, all_slots=False):
     # First the normal embedded diagnostics, then a fresh, serial HTTP
     # process. Block counters turn off JSON streaming and never run in
     # the timed sessions. Capture the OSP read delta after each request.
@@ -43,8 +44,9 @@ def replay(args, release, query, arm, texts, answers, emit):
             raw = os.pread(log.fileno(), end - start, start).decode().splitlines()
             start = end
             events = [s for s in raw if s.startswith(("packed_", "block_cache osp "))]
+            cache = dict(cache=[s for s in raw if s.startswith("block_cache ")]) if all_slots else {}
             emit(dict(kind="physical", group=query, arm=arm, cycle=cycle, query=query,
-                      events=events, status=row["status"], typed=row.get("typed")))
+                      events=events, status=row["status"], typed=row.get("typed"), **cache))
             require(row["status"] == "ok", "physical diagnostic failed")
 
 
@@ -56,7 +58,8 @@ def main(protocol=donor_plan):
     parser.add_argument("candidate_sha")
     parser.add_argument("--no-evict", action="store_false", dest="evict", help="uncontrolled OS pages")
     parser.set_defaults(**LIMITS)
-    compare(parser.parse_args(), protocol, replay)
+    compare(parser.parse_args(), protocol,
+            partial(replay, all_slots=getattr(protocol, "ALL_SLOTS", False)))
 
 
 if __name__ == "__main__":

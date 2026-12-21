@@ -294,4 +294,5 @@ fn mixed_lanes_keep_raw_bytes_but_cannot_prove_continuation() {
     }
 }
 
+mod boundary;
 mod physical;

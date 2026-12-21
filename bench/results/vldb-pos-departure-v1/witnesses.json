@@ -1,0 +1,1850 @@
+{
+  "cases": {
+    "synthetic-v5/local-ordered": {
+      "comparison": {
+        "capacity": 13,
+        "historical_cut": 26,
+        "observed": 31,
+        "relaxed_bytes": 21,
+        "relaxed_quadratic": 25,
+        "relaxed_terminal": 25,
+        "relaxed_fixed": 26,
+        "relaxed_joint": 27,
+        "cap_bytes": 21,
+        "cap_quadratic": 25,
+        "cap_terminal": 25,
+        "cap_fixed": 27,
+        "cap_joint": 27
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 1414044588729752,
+          "price": 933,
+          "lower": 21
+        },
+        "quadratic": {
+          "value": 1693124339864500,
+          "price": 1501,
+          "lower": 25
+        },
+        "terminal": {
+          "value": 1689787335274364,
+          "price": 1514,
+          "lower": 25
+        },
+        "fixed": {
+          "value": 7218385676913155,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 20326798262,
+          "cut_sha256": "166732746079c8220b5a2c24b2f940bcfb4e923cd245fc1d9172095b4ecc8352",
+          "lower": 26
+        },
+        "joint": {
+          "value": 7376559422612617,
+          "scale": 281474976710656,
+          "price": 1698,
+          "step": 38,
+          "cut_sum": 15260644255,
+          "cut_sha256": "0fb13257eb9ebd08110b966e098ecd43ef36096218cdf080c419c585676b9a4f",
+          "lower": 27
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 1414044588729752,
+          "price": 933,
+          "lower": 21
+        },
+        "quadratic": {
+          "value": 1693124339864500,
+          "price": 1501,
+          "lower": 25
+        },
+        "terminal": {
+          "value": 1689787335274364,
+          "price": 1514,
+          "lower": 25
+        },
+        "fixed": {
+          "value": 7372812946520158,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 36,
+          "cut_sum": 19249326137,
+          "cut_sha256": "7d8ac3d8fbe214d65022ef45420566b615d3a0a0b929263fc806897cdcb60a62",
+          "lower": 27
+        },
+        "joint": {
+          "value": 7385286956295064,
+          "scale": 281474976710656,
+          "price": 152,
+          "step": 38,
+          "cut_sum": 18943750403,
+          "cut_sha256": "913680ac834377efd1f06bd74a1469fe744a98d16e86b906f6655359239d40dc",
+          "lower": 27
+        }
+      }
+    },
+    "synthetic-v5/ordered": {
+      "comparison": {
+        "capacity": 12,
+        "historical_cut": 26,
+        "observed": 31,
+        "relaxed_bytes": 22,
+        "relaxed_quadratic": 24,
+        "relaxed_terminal": 24,
+        "relaxed_fixed": 26,
+        "relaxed_joint": 26,
+        "cap_bytes": 22,
+        "cap_quadratic": 24,
+        "cap_terminal": 24,
+        "cap_fixed": 26,
+        "cap_joint": 26
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 1495184461017244,
+          "price": 1707,
+          "lower": 22
+        },
+        "quadratic": {
+          "value": 1681312114143456,
+          "price": 1510,
+          "lower": 24
+        },
+        "terminal": {
+          "value": 1679314535124568,
+          "price": 1519,
+          "lower": 24
+        },
+        "fixed": {
+          "value": 7074730639144194,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 19692461377,
+          "cut_sha256": "5c4b4acee43bfb63d73f6e74a85f9b0a9560fbb8bc0cd3e6517c93c1fb69774c",
+          "lower": 26
+        },
+        "joint": {
+          "value": 7102890460195845,
+          "scale": 281474976710656,
+          "price": 1078,
+          "step": 40,
+          "cut_sum": 16930275304,
+          "cut_sha256": "41829f9fa94c4a53166b7212d1c27641ab3c27079f6dc629b1a48d20a077703e",
+          "lower": 26
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 1495184461017244,
+          "price": 1707,
+          "lower": 22
+        },
+        "quadratic": {
+          "value": 1681312114143456,
+          "price": 1510,
+          "lower": 24
+        },
+        "terminal": {
+          "value": 1679314535124568,
+          "price": 1519,
+          "lower": 24
+        },
+        "fixed": {
+          "value": 7074730639144194,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 19692461377,
+          "cut_sha256": "5c4b4acee43bfb63d73f6e74a85f9b0a9560fbb8bc0cd3e6517c93c1fb69774c",
+          "lower": 26
+        },
+        "joint": {
+          "value": 7102890460195845,
+          "scale": 281474976710656,
+          "price": 1078,
+          "step": 40,
+          "cut_sum": 16930275304,
+          "cut_sha256": "41829f9fa94c4a53166b7212d1c27641ab3c27079f6dc629b1a48d20a077703e",
+          "lower": 26
+        }
+      }
+    },
+    "synthetic-v5/light-ordered": {
+      "comparison": {
+        "capacity": 12,
+        "historical_cut": 26,
+        "observed": 30,
+        "relaxed_bytes": 21,
+        "relaxed_quadratic": 24,
+        "relaxed_terminal": 24,
+        "relaxed_fixed": 26,
+        "relaxed_joint": 26,
+        "cap_bytes": 21,
+        "cap_quadratic": 24,
+        "cap_terminal": 24,
+        "cap_fixed": 26,
+        "cap_joint": 26
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 1457657960097136,
+          "price": 1624,
+          "lower": 21
+        },
+        "quadratic": {
+          "value": 1664843548027704,
+          "price": 1506,
+          "lower": 24
+        },
+        "terminal": {
+          "value": 1662400758299208,
+          "price": 1516,
+          "lower": 24
+        },
+        "fixed": {
+          "value": 7096603422849725,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 37,
+          "cut_sum": 19897832150,
+          "cut_sha256": "73c24a97fe8a8d1a07e4bf8317253a1cb17dee185375645f322998c2fa2de411",
+          "lower": 26
+        },
+        "joint": {
+          "value": 7124097378674921,
+          "scale": 281474976710656,
+          "price": 1448,
+          "step": 39,
+          "cut_sum": 16207593931,
+          "cut_sha256": "de2d76241353fcc578b3a4c32cf44106ef29ed358f4fe0c6e6f95ca4b0d1af88",
+          "lower": 26
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 1457657960097136,
+          "price": 1624,
+          "lower": 21
+        },
+        "quadratic": {
+          "value": 1664843548027704,
+          "price": 1506,
+          "lower": 24
+        },
+        "terminal": {
+          "value": 1662400758299208,
+          "price": 1516,
+          "lower": 24
+        },
+        "fixed": {
+          "value": 7096603422849725,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 37,
+          "cut_sum": 19897832150,
+          "cut_sha256": "73c24a97fe8a8d1a07e4bf8317253a1cb17dee185375645f322998c2fa2de411",
+          "lower": 26
+        },
+        "joint": {
+          "value": 7124097378674921,
+          "scale": 281474976710656,
+          "price": 1448,
+          "step": 39,
+          "cut_sum": 16207593931,
+          "cut_sha256": "de2d76241353fcc578b3a4c32cf44106ef29ed358f4fe0c6e6f95ca4b0d1af88",
+          "lower": 26
+        }
+      }
+    },
+    "synthetic-v5/heavy-ordered": {
+      "comparison": {
+        "capacity": 13,
+        "historical_cut": 26,
+        "observed": 32,
+        "relaxed_bytes": 20,
+        "relaxed_quadratic": 25,
+        "relaxed_terminal": 25,
+        "relaxed_fixed": 26,
+        "relaxed_joint": 27,
+        "cap_bytes": 20,
+        "cap_quadratic": 25,
+        "cap_terminal": 25,
+        "cap_fixed": 27,
+        "cap_joint": 27
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 1404276562192108,
+          "price": 934,
+          "lower": 20
+        },
+        "quadratic": {
+          "value": 1710443805253966,
+          "price": 1505,
+          "lower": 25
+        },
+        "terminal": {
+          "value": 1707752985452976,
+          "price": 1516,
+          "lower": 25
+        },
+        "fixed": {
+          "value": 7200958331659263,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 19931329842,
+          "cut_sha256": "0b07d31fe6ff2464dfd898ececa3c7764282b6a128728de559ce31e78219f2c8",
+          "lower": 26
+        },
+        "joint": {
+          "value": 7352906864226340,
+          "scale": 281474976710656,
+          "price": 1678,
+          "step": 40,
+          "cut_sum": 14176857413,
+          "cut_sha256": "06436850992169df48d4f4668dbe96ac1d6aa1575e3a5e1830d7d15b530f04c9",
+          "lower": 27
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 1404276562192108,
+          "price": 934,
+          "lower": 20
+        },
+        "quadratic": {
+          "value": 1710443805253966,
+          "price": 1505,
+          "lower": 25
+        },
+        "terminal": {
+          "value": 1707752985452976,
+          "price": 1516,
+          "lower": 25
+        },
+        "fixed": {
+          "value": 7359307065707873,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 18890540714,
+          "cut_sha256": "fa2c6d7b5d523b256de0ad8991b1384f2986b31993ca133a512c878a25c143d1",
+          "lower": 27
+        },
+        "joint": {
+          "value": 7365609215910612,
+          "scale": 281474976710656,
+          "price": 63,
+          "step": 38,
+          "cut_sum": 18903687971,
+          "cut_sha256": "5e2e160d4562eeef2be50252a9beb5358ec68cb9314e5ee0335f1be2f958e39a",
+          "lower": 27
+        }
+      }
+    },
+    "synthetic-v6/local-ordered": {
+      "comparison": {
+        "capacity": 10,
+        "historical_cut": 15,
+        "observed": 16,
+        "relaxed_bytes": 11,
+        "relaxed_quadratic": 11,
+        "relaxed_terminal": 11,
+        "relaxed_fixed": 15,
+        "relaxed_joint": 15,
+        "cap_bytes": 11,
+        "cap_quadratic": 11,
+        "cap_terminal": 11,
+        "cap_fixed": 15,
+        "cap_joint": 15
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 736926518666880,
+          "price": 520,
+          "lower": 11
+        },
+        "quadratic": {
+          "value": 765575439814464,
+          "price": 520,
+          "lower": 11
+        },
+        "terminal": {
+          "value": 765286818602640,
+          "price": 520,
+          "lower": 11
+        },
+        "fixed": {
+          "value": 4062372267490011,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 36,
+          "cut_sum": 7510374234,
+          "cut_sha256": "0ef4f816b12c154c1599f9023c246f5af864ab8f3ac6bd6b9c568f435af0abf2",
+          "lower": 15
+        },
+        "joint": {
+          "value": 4060539264306304,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 38,
+          "cut_sum": 7712843040,
+          "cut_sha256": "635b4c5620a27a48ebeea87dbc1b04ed825b8a6602d408ece5df42713ba976d6",
+          "lower": 15
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 736926518666880,
+          "price": 520,
+          "lower": 11
+        },
+        "quadratic": {
+          "value": 765575439814464,
+          "price": 520,
+          "lower": 11
+        },
+        "terminal": {
+          "value": 765286818602640,
+          "price": 520,
+          "lower": 11
+        },
+        "fixed": {
+          "value": 4062372267490011,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 36,
+          "cut_sum": 7510374234,
+          "cut_sha256": "0ef4f816b12c154c1599f9023c246f5af864ab8f3ac6bd6b9c568f435af0abf2",
+          "lower": 15
+        },
+        "joint": {
+          "value": 4060539264306304,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 38,
+          "cut_sum": 7712843040,
+          "cut_sha256": "635b4c5620a27a48ebeea87dbc1b04ed825b8a6602d408ece5df42713ba976d6",
+          "lower": 15
+        }
+      }
+    },
+    "synthetic-v6/ordered": {
+      "comparison": {
+        "capacity": 10,
+        "historical_cut": 14,
+        "observed": 15,
+        "relaxed_bytes": 11,
+        "relaxed_quadratic": 11,
+        "relaxed_terminal": 11,
+        "relaxed_fixed": 14,
+        "relaxed_joint": 14,
+        "cap_bytes": 11,
+        "cap_quadratic": 11,
+        "cap_terminal": 11,
+        "cap_fixed": 14,
+        "cap_joint": 14
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 712790775880536,
+          "price": 1019,
+          "lower": 11
+        },
+        "quadratic": {
+          "value": 753434733649554,
+          "price": 1019,
+          "lower": 11
+        },
+        "terminal": {
+          "value": 752906037174704,
+          "price": 1020,
+          "lower": 11
+        },
+        "fixed": {
+          "value": 3916439344901350,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 7673912535,
+          "cut_sha256": "1da8575ba892769084a10475b4717b92c4086bb2968f63dc2c2f4181651a9c08",
+          "lower": 14
+        },
+        "joint": {
+          "value": 3918759200466525,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 7749825670,
+          "cut_sha256": "d53822df30532c5170886cd6c4e33e5df9064f5ab9f44a9ec67d396cc56f587c",
+          "lower": 14
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 712790775880536,
+          "price": 1019,
+          "lower": 11
+        },
+        "quadratic": {
+          "value": 753434733649554,
+          "price": 1019,
+          "lower": 11
+        },
+        "terminal": {
+          "value": 752906037174704,
+          "price": 1020,
+          "lower": 11
+        },
+        "fixed": {
+          "value": 3916439344901350,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 7673912535,
+          "cut_sha256": "1da8575ba892769084a10475b4717b92c4086bb2968f63dc2c2f4181651a9c08",
+          "lower": 14
+        },
+        "joint": {
+          "value": 3918759200466525,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 7749825670,
+          "cut_sha256": "d53822df30532c5170886cd6c4e33e5df9064f5ab9f44a9ec67d396cc56f587c",
+          "lower": 14
+        }
+      }
+    },
+    "synthetic-v6/light-ordered": {
+      "comparison": {
+        "capacity": 10,
+        "historical_cut": 15,
+        "observed": 16,
+        "relaxed_bytes": 11,
+        "relaxed_quadratic": 11,
+        "relaxed_terminal": 11,
+        "relaxed_fixed": 15,
+        "relaxed_joint": 15,
+        "cap_bytes": 11,
+        "cap_quadratic": 11,
+        "cap_terminal": 11,
+        "cap_fixed": 15,
+        "cap_joint": 15
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 724156013951360,
+          "price": 976,
+          "lower": 11
+        },
+        "quadratic": {
+          "value": 764363495325790,
+          "price": 975,
+          "lower": 11
+        },
+        "terminal": {
+          "value": 763834683233856,
+          "price": 976,
+          "lower": 11
+        },
+        "fixed": {
+          "value": 4064336453893780,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 35,
+          "cut_sum": 7666336798,
+          "cut_sha256": "a20522ef406089bde36ec29540c378fa8d1541ec8f8261f622dfe1bbebc33b49",
+          "lower": 15
+        },
+        "joint": {
+          "value": 4068464181930065,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 7672503439,
+          "cut_sha256": "5c88ff49eeca75abc0391f48f2091bb8171b47e973f70e9e31be962501056eb8",
+          "lower": 15
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 724156013951360,
+          "price": 976,
+          "lower": 11
+        },
+        "quadratic": {
+          "value": 764363495325790,
+          "price": 975,
+          "lower": 11
+        },
+        "terminal": {
+          "value": 763834683233856,
+          "price": 976,
+          "lower": 11
+        },
+        "fixed": {
+          "value": 4064336453893780,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 35,
+          "cut_sum": 7666336798,
+          "cut_sha256": "a20522ef406089bde36ec29540c378fa8d1541ec8f8261f622dfe1bbebc33b49",
+          "lower": 15
+        },
+        "joint": {
+          "value": 4068464181930065,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 7672503439,
+          "cut_sha256": "5c88ff49eeca75abc0391f48f2091bb8171b47e973f70e9e31be962501056eb8",
+          "lower": 15
+        }
+      }
+    },
+    "sp2-v6/local-ordered": {
+      "comparison": {
+        "capacity": 46,
+        "historical_cut": 49,
+        "observed": 56,
+        "relaxed_bytes": 46,
+        "relaxed_quadratic": 48,
+        "relaxed_terminal": 48,
+        "relaxed_fixed": 49,
+        "relaxed_joint": 49,
+        "cap_bytes": 47,
+        "cap_quadratic": 48,
+        "cap_terminal": 48,
+        "cap_fixed": 49,
+        "cap_joint": 49
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 3156922006668736,
+          "price": 352,
+          "lower": 46
+        },
+        "quadratic": {
+          "value": 3322573549307044,
+          "price": 662,
+          "lower": 48
+        },
+        "terminal": {
+          "value": 3329026341045728,
+          "price": 667,
+          "lower": 48
+        },
+        "fixed": {
+          "value": 13609789214652625,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 34,
+          "cut_sum": 7435310915,
+          "cut_sha256": "56f1e92806210259613014a3d0449747ca2ed528e5c99135fcbc288f573d36d6",
+          "lower": 49
+        },
+        "joint": {
+          "value": 13635274527180850,
+          "scale": 281474976710656,
+          "price": 976,
+          "step": 39,
+          "cut_sum": 5286574652,
+          "cut_sha256": "9a474c2d1ed2ae3fda728a378193365532bb5c19b4661af2dbec8280a7b83816",
+          "lower": 49
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 3276277152352768,
+          "price": 235,
+          "lower": 47
+        },
+        "quadratic": {
+          "value": 3348914160549188,
+          "price": 346,
+          "lower": 48
+        },
+        "terminal": {
+          "value": 3352377887423968,
+          "price": 347,
+          "lower": 48
+        },
+        "fixed": {
+          "value": 13648465487338049,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 38,
+          "cut_sum": 6868274770,
+          "cut_sha256": "2d7a837e646a9ad1a76f04c57abb97de37981dcfeb4b101314906a49ab9169d8",
+          "lower": 49
+        },
+        "joint": {
+          "value": 13673234094487776,
+          "scale": 281474976710656,
+          "price": 770,
+          "step": 40,
+          "cut_sum": 4634104914,
+          "cut_sha256": "46b5986f116fe716b02cde9b0d1ff6bf086cedbd34a2f6774de819aa05a82de6",
+          "lower": 49
+        }
+      }
+    },
+    "sp2-v6/ordered": {
+      "comparison": {
+        "capacity": 45,
+        "historical_cut": 48,
+        "observed": 53,
+        "relaxed_bytes": 45,
+        "relaxed_quadratic": 47,
+        "relaxed_terminal": 47,
+        "relaxed_fixed": 48,
+        "relaxed_joint": 48,
+        "cap_bytes": 46,
+        "cap_quadratic": 47,
+        "cap_terminal": 47,
+        "cap_fixed": 48,
+        "cap_joint": 48
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 3089459198945402,
+          "price": 425,
+          "lower": 45
+        },
+        "quadratic": {
+          "value": 3275290759975652,
+          "price": 663,
+          "lower": 47
+        },
+        "terminal": {
+          "value": 3282177025844300,
+          "price": 667,
+          "lower": 47
+        },
+        "fixed": {
+          "value": 13266180740335816,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 7170753141,
+          "cut_sha256": "c5c7eb26feefbbacdc97dfdcdc8c2ef639ee6f84862631f0d2b343fa8d8d75c8",
+          "lower": 48
+        },
+        "joint": {
+          "value": 13330954657071277,
+          "scale": 281474976710656,
+          "price": 1406,
+          "step": 36,
+          "cut_sum": 4425910238,
+          "cut_sha256": "6dbb2814f8221042226eee5d37c888a355abfac33e59060c4e15c317299f7420",
+          "lower": 48
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 3191212141667228,
+          "price": 298,
+          "lower": 46
+        },
+        "quadratic": {
+          "value": 3279688436732944,
+          "price": 572,
+          "lower": 47
+        },
+        "terminal": {
+          "value": 3285669636250828,
+          "price": 574,
+          "lower": 47
+        },
+        "fixed": {
+          "value": 13381161855209149,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 35,
+          "cut_sum": 5947945443,
+          "cut_sha256": "4ee7bd628bc2d5cdae15b3d68014851f583f4456305054b345b1875251d30df9",
+          "lower": 48
+        },
+        "joint": {
+          "value": 13394102494423098,
+          "scale": 281474976710656,
+          "price": 256,
+          "step": 40,
+          "cut_sum": 5057682013,
+          "cut_sha256": "12916778c38b628b15be636805f5b5754dea23e777dd97b19509c69e67e052c3",
+          "lower": 48
+        }
+      }
+    },
+    "sp2-v6/light-ordered": {
+      "comparison": {
+        "capacity": 45,
+        "historical_cut": 49,
+        "observed": 52,
+        "relaxed_bytes": 45,
+        "relaxed_quadratic": 48,
+        "relaxed_terminal": 48,
+        "relaxed_fixed": 49,
+        "relaxed_joint": 49,
+        "cap_bytes": 47,
+        "cap_quadratic": 48,
+        "cap_terminal": 48,
+        "cap_fixed": 49,
+        "cap_joint": 49
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 3144888062878718,
+          "price": 423,
+          "lower": 45
+        },
+        "quadratic": {
+          "value": 3326772239006384,
+          "price": 662,
+          "lower": 48
+        },
+        "terminal": {
+          "value": 3333451827193650,
+          "price": 667,
+          "lower": 48
+        },
+        "fixed": {
+          "value": 13555431460599931,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 7250356192,
+          "cut_sha256": "2a3cb8ea4f3f9b96f466d43ab6d2a52e645a6cbddd9a12abe6743ece9f118262",
+          "lower": 49
+        },
+        "joint": {
+          "value": 13591065329929658,
+          "scale": 281474976710656,
+          "price": 864,
+          "step": 40,
+          "cut_sum": 4996870721,
+          "cut_sha256": "4df6a35a7f2b8722bc0f6164060e0140f18866907b2fb4065a8b1730045bcf3e",
+          "lower": 49
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 3240561185092474,
+          "price": 345,
+          "lower": 47
+        },
+        "quadratic": {
+          "value": 3336905871488408,
+          "price": 530,
+          "lower": 48
+        },
+        "terminal": {
+          "value": 3342341209062894,
+          "price": 533,
+          "lower": 48
+        },
+        "fixed": {
+          "value": 13611964112826725,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 5446069764,
+          "cut_sha256": "0c5e4d1e8b7150e9b08f07f8c32a2112bfd822b32046e06e1cfee90fbddb30e1",
+          "lower": 49
+        },
+        "joint": {
+          "value": 13625667544076818,
+          "scale": 281474976710656,
+          "price": 495,
+          "step": 38,
+          "cut_sum": 4729366344,
+          "cut_sha256": "c36f1ebcab61e886116d9d0f6077b43ac337ba920d84bb85bcb72a2ae3d4ce12",
+          "lower": 49
+        }
+      }
+    },
+    "sp2-v6/heavy-ordered": {
+      "comparison": {
+        "capacity": 46,
+        "historical_cut": 49,
+        "observed": 56,
+        "relaxed_bytes": 46,
+        "relaxed_quadratic": 48,
+        "relaxed_terminal": 48,
+        "relaxed_fixed": 49,
+        "relaxed_joint": 49,
+        "cap_bytes": 47,
+        "cap_quadratic": 48,
+        "cap_terminal": 48,
+        "cap_fixed": 49,
+        "cap_joint": 49
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 3156983698167616,
+          "price": 352,
+          "lower": 46
+        },
+        "quadratic": {
+          "value": 3322656943260924,
+          "price": 662,
+          "lower": 48
+        },
+        "terminal": {
+          "value": 3329110694466694,
+          "price": 667,
+          "lower": 48
+        },
+        "fixed": {
+          "value": 13609923941759730,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 34,
+          "cut_sum": 7433833190,
+          "cut_sha256": "f9d545022ccbb5f5eb7f02b55165ce16708cd25b076e4b795c5fd143880278ea",
+          "lower": 49
+        },
+        "joint": {
+          "value": 13633651903637438,
+          "scale": 281474976710656,
+          "price": 766,
+          "step": 32,
+          "cut_sum": 5512033538,
+          "cut_sha256": "fc689a6b0fcebfd8171147a0b154f762f777d28e20fe8a71602e8df3f082d4fb",
+          "lower": 49
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 3276318338438668,
+          "price": 235,
+          "lower": 47
+        },
+        "quadratic": {
+          "value": 3348957747117228,
+          "price": 346,
+          "lower": 48
+        },
+        "terminal": {
+          "value": 3352421771437574,
+          "price": 347,
+          "lower": 48
+        },
+        "fixed": {
+          "value": 13648594552147515,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 38,
+          "cut_sum": 6871472991,
+          "cut_sha256": "ab97bcb8654e4b44b6247a5a1ac68d4b1bec614202d87dcaff64a2763b00cc95",
+          "lower": 49
+        },
+        "joint": {
+          "value": 13673004754360288,
+          "scale": 281474976710656,
+          "price": 772,
+          "step": 40,
+          "cut_sum": 4630690855,
+          "cut_sha256": "a81830776653d34efe8c0308f77238bf1a7bcc44e54f392418e28fbe5dbe3d86",
+          "lower": 49
+        }
+      }
+    },
+    "citations-v6/local-ordered": {
+      "comparison": {
+        "capacity": 3,
+        "historical_cut": 3,
+        "observed": 3,
+        "relaxed_bytes": 3,
+        "relaxed_quadratic": 3,
+        "relaxed_terminal": 3,
+        "relaxed_fixed": 3,
+        "relaxed_joint": 3,
+        "cap_bytes": 3,
+        "cap_quadratic": 3,
+        "cap_terminal": 3,
+        "cap_fixed": 3,
+        "cap_joint": 3
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 115698323791458,
+          "price": 235,
+          "lower": 3
+        },
+        "quadratic": {
+          "value": 208712639539904,
+          "price": 352,
+          "lower": 3
+        },
+        "terminal": {
+          "value": 208713140383104,
+          "price": 352,
+          "lower": 3
+        },
+        "fixed": {
+          "value": 563626862128802,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 22,
+          "cut_sum": 1890452453,
+          "cut_sha256": "a077f61a36f7c87e11bc057874c6fbc736ff4cab7bb7e6b807664ad8b739d3c8",
+          "lower": 3
+        },
+        "joint": {
+          "value": 834859360089660,
+          "scale": 281474976710656,
+          "price": 1407,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 3
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 211106232532992,
+          "price": 0,
+          "lower": 3
+        },
+        "quadratic": {
+          "value": 211106232532992,
+          "price": 0,
+          "lower": 3
+        },
+        "terminal": {
+          "value": 211106232532992,
+          "price": 0,
+          "lower": 3
+        },
+        "fixed": {
+          "value": 844424930131968,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 3
+        },
+        "joint": {
+          "value": 844424930131968,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 3
+        }
+      }
+    },
+    "citations-v6/ordered": {
+      "comparison": {
+        "capacity": 1,
+        "historical_cut": 1,
+        "observed": 1,
+        "relaxed_bytes": 1,
+        "relaxed_quadratic": 1,
+        "relaxed_terminal": 1,
+        "relaxed_fixed": 1,
+        "relaxed_joint": 1,
+        "cap_bytes": 1,
+        "cap_quadratic": 1,
+        "cap_terminal": 1,
+        "cap_fixed": 1,
+        "cap_joint": 1
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 1
+        },
+        "quadratic": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 1
+        },
+        "terminal": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 1
+        },
+        "fixed": {
+          "value": 281474976710656,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 1
+        },
+        "joint": {
+          "value": 281474976710656,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 1
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 1
+        },
+        "quadratic": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 1
+        },
+        "terminal": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 1
+        },
+        "fixed": {
+          "value": 281474976710656,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 1
+        },
+        "joint": {
+          "value": 281474976710656,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 1
+        }
+      }
+    },
+    "citations-v6/light-ordered": {
+      "comparison": {
+        "capacity": 2,
+        "historical_cut": 2,
+        "observed": 2,
+        "relaxed_bytes": 2,
+        "relaxed_quadratic": 2,
+        "relaxed_terminal": 2,
+        "relaxed_fixed": 2,
+        "relaxed_joint": 2,
+        "cap_bytes": 2,
+        "cap_quadratic": 2,
+        "cap_terminal": 2,
+        "cap_fixed": 2,
+        "cap_joint": 2
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 70368744177664,
+          "price": 0,
+          "lower": 2
+        },
+        "quadratic": {
+          "value": 115465162722424,
+          "price": 471,
+          "lower": 2
+        },
+        "terminal": {
+          "value": 115448466183136,
+          "price": 471,
+          "lower": 2
+        },
+        "fixed": {
+          "value": 320242885171429,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 3,
+          "cut_sum": 427443076,
+          "cut_sha256": "d29132dda9f8668154a5bfe75e863d7a923741fe4f3428c4f9e7cc7c124dfd57",
+          "lower": 2
+        },
+        "joint": {
+          "value": 461889575394976,
+          "scale": 281474976710656,
+          "price": 1885,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 2
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 140737488355328,
+          "price": 0,
+          "lower": 2
+        },
+        "quadratic": {
+          "value": 140737488355328,
+          "price": 0,
+          "lower": 2
+        },
+        "terminal": {
+          "value": 140737488355328,
+          "price": 0,
+          "lower": 2
+        },
+        "fixed": {
+          "value": 562949953421312,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 2
+        },
+        "joint": {
+          "value": 562949953421312,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 2
+        }
+      }
+    },
+    "citations-v6/heavy-ordered": {
+      "comparison": {
+        "capacity": 3,
+        "historical_cut": 3,
+        "observed": 3,
+        "relaxed_bytes": 3,
+        "relaxed_quadratic": 3,
+        "relaxed_terminal": 3,
+        "relaxed_fixed": 3,
+        "relaxed_joint": 3,
+        "cap_bytes": 3,
+        "cap_quadratic": 3,
+        "cap_terminal": 3,
+        "cap_fixed": 3,
+        "cap_joint": 3
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 109181035207184,
+          "price": 268,
+          "lower": 3
+        },
+        "quadratic": {
+          "value": 198878788119408,
+          "price": 402,
+          "lower": 3
+        },
+        "terminal": {
+          "value": 198881196207948,
+          "price": 402,
+          "lower": 3
+        },
+        "fixed": {
+          "value": 553166963670102,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 1750187701,
+          "cut_sha256": "c9f8252461f8caef3bc820c6920aae68423f5c5e04f07abe186a73e2f4572fab",
+          "lower": 3
+        },
+        "joint": {
+          "value": 795555195369914,
+          "scale": 281474976710656,
+          "price": 1607,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 3
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 211106232532992,
+          "price": 0,
+          "lower": 3
+        },
+        "quadratic": {
+          "value": 211106232532992,
+          "price": 0,
+          "lower": 3
+        },
+        "terminal": {
+          "value": 211106232532992,
+          "price": 0,
+          "lower": 3
+        },
+        "fixed": {
+          "value": 844424930131968,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 3
+        },
+        "joint": {
+          "value": 844424930131968,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d",
+          "lower": 3
+        }
+      }
+    },
+    "ontology-v6/local-ordered": {
+      "comparison": {
+        "capacity": 5,
+        "historical_cut": 5,
+        "observed": 5,
+        "relaxed_bytes": 5,
+        "relaxed_quadratic": 5,
+        "relaxed_terminal": 5,
+        "relaxed_fixed": 5,
+        "relaxed_joint": 5,
+        "cap_bytes": 5,
+        "cap_quadratic": 5,
+        "cap_terminal": 5,
+        "cap_fixed": 5,
+        "cap_joint": 5
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "quadratic": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "terminal": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "fixed": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        },
+        "joint": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "quadratic": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "terminal": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "fixed": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        },
+        "joint": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        }
+      }
+    },
+    "ontology-v6/ordered": {
+      "comparison": {
+        "capacity": 5,
+        "historical_cut": 5,
+        "observed": 5,
+        "relaxed_bytes": 5,
+        "relaxed_quadratic": 5,
+        "relaxed_terminal": 5,
+        "relaxed_fixed": 5,
+        "relaxed_joint": 5,
+        "cap_bytes": 5,
+        "cap_quadratic": 5,
+        "cap_terminal": 5,
+        "cap_fixed": 5,
+        "cap_joint": 5
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "quadratic": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "terminal": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "fixed": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        },
+        "joint": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "quadratic": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "terminal": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "fixed": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        },
+        "joint": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        }
+      }
+    },
+    "ontology-v6/light-ordered": {
+      "comparison": {
+        "capacity": 5,
+        "historical_cut": 5,
+        "observed": 5,
+        "relaxed_bytes": 5,
+        "relaxed_quadratic": 5,
+        "relaxed_terminal": 5,
+        "relaxed_fixed": 5,
+        "relaxed_joint": 5,
+        "cap_bytes": 5,
+        "cap_quadratic": 5,
+        "cap_terminal": 5,
+        "cap_fixed": 5,
+        "cap_joint": 5
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "quadratic": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "terminal": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "fixed": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        },
+        "joint": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "quadratic": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "terminal": {
+          "value": 351843720888320,
+          "price": 0,
+          "lower": 5
+        },
+        "fixed": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        },
+        "joint": {
+          "value": 1407374883553280,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 0,
+          "cut_sum": 0,
+          "cut_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230",
+          "lower": 5
+        }
+      }
+    },
+    "compact-v6/local-ordered": {
+      "comparison": {
+        "capacity": 34,
+        "historical_cut": 35,
+        "observed": 36,
+        "relaxed_bytes": 34,
+        "relaxed_quadratic": 35,
+        "relaxed_terminal": 35,
+        "relaxed_fixed": 35,
+        "relaxed_joint": 35,
+        "cap_bytes": 34,
+        "cap_quadratic": 35,
+        "cap_terminal": 35,
+        "cap_fixed": 35,
+        "cap_joint": 35
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 2337479141589632,
+          "price": 424,
+          "lower": 34
+        },
+        "quadratic": {
+          "value": 2397929881058608,
+          "price": 744,
+          "lower": 35
+        },
+        "terminal": {
+          "value": 2400383899210782,
+          "price": 757,
+          "lower": 35
+        },
+        "fixed": {
+          "value": 9660521448283686,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 38,
+          "cut_sum": 3075052822,
+          "cut_sha256": "c9abf273f2b7950f8e7e96ced131e5a48ff27b1bf3aefa1ce66e258f3e2752b3",
+          "lower": 35
+        },
+        "joint": {
+          "value": 9701075137576018,
+          "scale": 281474976710656,
+          "price": 1451,
+          "step": 40,
+          "cut_sum": 1447229256,
+          "cut_sha256": "e831e40067efc7a36ebc7a4ef307222e2e691f95f322b35d2fce2b2831ccdadf",
+          "lower": 35
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 2392537302040576,
+          "price": 0,
+          "lower": 34
+        },
+        "quadratic": {
+          "value": 2397929881058608,
+          "price": 744,
+          "lower": 35
+        },
+        "terminal": {
+          "value": 2400383899210782,
+          "price": 757,
+          "lower": 35
+        },
+        "fixed": {
+          "value": 9751555403305877,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 36,
+          "cut_sum": 2180550307,
+          "cut_sha256": "afc4c4e2957de59eb2c1267d529341d7b5bb69c2ea25702811fc9508ac6a03f4",
+          "lower": 35
+        },
+        "joint": {
+          "value": 9751231022172590,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 2108360429,
+          "cut_sha256": "622bc40fa93219b9775cc2ecd88a38b5297705deff9d7c875444a516b0dacb31",
+          "lower": 35
+        }
+      }
+    },
+    "compact-v6/ordered": {
+      "comparison": {
+        "capacity": 34,
+        "historical_cut": 35,
+        "observed": 36,
+        "relaxed_bytes": 34,
+        "relaxed_quadratic": 34,
+        "relaxed_terminal": 34,
+        "relaxed_fixed": 35,
+        "relaxed_joint": 35,
+        "cap_bytes": 34,
+        "cap_quadratic": 34,
+        "cap_terminal": 34,
+        "cap_fixed": 35,
+        "cap_joint": 35
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 2327184405021728,
+          "price": 472,
+          "lower": 34
+        },
+        "quadratic": {
+          "value": 2387987860679712,
+          "price": 277,
+          "lower": 34
+        },
+        "terminal": {
+          "value": 2389056003083516,
+          "price": 281,
+          "lower": 34
+        },
+        "fixed": {
+          "value": 9626530069880570,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 2954205880,
+          "cut_sha256": "2e1970227c360246e756016f0988a1df555b2346b5c70848e7fa074fc7df7d9e",
+          "lower": 35
+        },
+        "joint": {
+          "value": 9643314616481505,
+          "scale": 281474976710656,
+          "price": 1021,
+          "step": 35,
+          "cut_sum": 1864027629,
+          "cut_sha256": "bac59f46bb54f1acd17efb01e347762f690595394a31d083aed26464c1074bf5",
+          "lower": 35
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 2392537302040576,
+          "price": 0,
+          "lower": 34
+        },
+        "quadratic": {
+          "value": 2392537302040576,
+          "price": 0,
+          "lower": 34
+        },
+        "terminal": {
+          "value": 2392537302040576,
+          "price": 0,
+          "lower": 34
+        },
+        "fixed": {
+          "value": 9716362740854699,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 39,
+          "cut_sum": 2278400139,
+          "cut_sha256": "b69bb7cdcf15940c9589c08dfc954450d0154690837e466b312f3f0e83aa5b7d",
+          "lower": 35
+        },
+        "joint": {
+          "value": 9716305096523948,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 2372200982,
+          "cut_sha256": "3a83be8b8a2fc64c9b3f63cde206b9c74f39897d7029b40e77a849dbfe293d28",
+          "lower": 35
+        }
+      }
+    },
+    "compact-v6/light-ordered": {
+      "comparison": {
+        "capacity": 34,
+        "historical_cut": 35,
+        "observed": 36,
+        "relaxed_bytes": 34,
+        "relaxed_quadratic": 34,
+        "relaxed_terminal": 35,
+        "relaxed_fixed": 35,
+        "relaxed_joint": 35,
+        "cap_bytes": 34,
+        "cap_quadratic": 34,
+        "cap_terminal": 35,
+        "cap_fixed": 35,
+        "cap_joint": 35
+      },
+      "relaxed": {
+        "bytes": {
+          "value": 2333946739774240,
+          "price": 439,
+          "lower": 34
+        },
+        "quadratic": {
+          "value": 2392265906945024,
+          "price": 256,
+          "lower": 34
+        },
+        "terminal": {
+          "value": 2394322218681616,
+          "price": 780,
+          "lower": 35
+        },
+        "fixed": {
+          "value": 9644731851103312,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 37,
+          "cut_sum": 3071603139,
+          "cut_sha256": "e883a69c6e0b3eef24ddafcaaf39f82c5a2cfd67353ee4bda868159c96e80143",
+          "lower": 35
+        },
+        "joint": {
+          "value": 9674038622020095,
+          "scale": 281474976710656,
+          "price": 1144,
+          "step": 37,
+          "cut_sum": 1679582505,
+          "cut_sha256": "968bee73d384903a916f41123a54e5cf584bfd2e98afdb0caaf7752ea458e0c3",
+          "lower": 35
+        }
+      },
+      "cap": {
+        "bytes": {
+          "value": 2392537302040576,
+          "price": 0,
+          "lower": 34
+        },
+        "quadratic": {
+          "value": 2392537302040576,
+          "price": 0,
+          "lower": 34
+        },
+        "terminal": {
+          "value": 2394322218681616,
+          "price": 780,
+          "lower": 35
+        },
+        "fixed": {
+          "value": 9739736415053508,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 35,
+          "cut_sum": 2211271660,
+          "cut_sha256": "29b76a92c38f94622be6d548d38192660495f86b7149256a5e3b4b9c933f7967",
+          "lower": 35
+        },
+        "joint": {
+          "value": 9741519028709464,
+          "scale": 281474976710656,
+          "price": 0,
+          "step": 40,
+          "cut_sum": 2162598407,
+          "cut_sha256": "4911d8dbc4ebf9a91756537aca3f54dcf50b534607a9f81ca3eb73b97ce2c500",
+          "lower": 35
+        }
+      }
+    }
+  },
+  "summary": {
+    "totals": {
+      "capacity": 388,
+      "historical_cut": 472,
+      "observed": 520,
+      "relaxed_bytes": 425,
+      "relaxed_quadratic": 449,
+      "relaxed_terminal": 450,
+      "relaxed_fixed": 472,
+      "relaxed_joint": 474,
+      "cap_bytes": 430,
+      "cap_quadratic": 449,
+      "cap_terminal": 450,
+      "cap_fixed": 474,
+      "cap_joint": 474
+    },
+    "vetoes": 3,
+    "verified": 126
+  }
+}

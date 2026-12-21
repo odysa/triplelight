@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Audit contiguous OSP reads and separate execution from worker overhead."""
+import argparse
 from collections import defaultdict
 import json
 from pathlib import Path
-import sys
 
 from check_donor import artifacts, summarize
 import donor_runs
+import edge_runs
 
 
 def overhead(samples):
@@ -26,13 +27,18 @@ def overhead(samples):
     return result
 
 
-def verify(root):
+def verify(root, protocol=donor_runs):
     data = artifacts(root, ("setup.json", "samples.jsonl", "frames.json"))
     samples = list(map(json.loads, data["samples.jsonl"].splitlines()))
     result = summarize(json.loads(data["setup.json"]), json.loads(data["frames.json"]),
-                       samples, donor_runs)
+                       samples, protocol)
     return dict(result, worker_overhead=overhead(samples))
 
 
 if __name__ == "__main__":
-    print(json.dumps(verify(Path(sys.argv[1])), indent=2, sort_keys=True))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--boundaries", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(verify(args.root, edge_runs if args.boundaries else donor_runs),
+                     indent=2, sort_keys=True))

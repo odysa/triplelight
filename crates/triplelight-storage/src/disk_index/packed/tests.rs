@@ -831,6 +831,18 @@ fn shared_pos_handles_mixed_and_constant_two_source_frames() {
             assert_eq!(result, Some(n / 2));
             assert!(out.into_iter().eq((1..=n / 2).map(|i| i * 6)));
         }
+        idx.packed = Some(Box::new(Pool::new(Mode::Full, Shape::Dense, 1 << 20)));
+        let interval = idx.range(&key(2)).unwrap();
+        let selected = |live: &mut Vec<(u64, u64)>| {
+            let target = progressive::Target::open(&idx, key(2), &interval)?.unwrap();
+            target.restrict(live, std::slice::from_ref(&(20..22)), &|| {})
+        };
+        let term = 3 * (20 * 256 + 1);
+        for expected in [2, 0] {
+            let mut live = vec![(term / 64, 3 << (term % 64))];
+            assert_eq!(selected(&mut live).unwrap().0, expected);
+            assert_eq!(live, [(term / 64, 1 << (term % 64))]);
+        }
         let source = DiskIndex::<3>::open(dir.join("osp")).unwrap();
         let file = fs::OpenOptions::new()
             .read(true)
@@ -842,6 +854,13 @@ fn shared_pos_handles_mixed_and_constant_two_source_frames() {
         file.read_exact_at(&mut b, at).unwrap();
         file.write_all_at(&[b[0] ^ 1], at).unwrap();
         idx.clear_cache().unwrap();
+        for _ in 0..2 {
+            let mut live = vec![(term / 64, 3 << (term % 64))];
+            assert_eq!(
+                selected(&mut live).unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+        }
         // Rank 20 uses donor 21 only for its final row. An unused part
         // of that donor is still protected by the complete donor CRC.
         for block in [20, 21] {
@@ -1495,6 +1514,10 @@ fn progressive_damage_and_cancellation_do_not_publish_a_false_absence() {
 
 #[test]
 fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
+    let projected = matches!(
+        std::env::var("TL_PACKED_REUSE").as_deref(),
+        Ok("immediate" | "second" | "rank")
+    );
     let inputs = (1..=65_536).step_by(67);
     let expected = inputs
         .clone()
@@ -1513,7 +1536,13 @@ fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
             IndexVersion::V6(block_codec::Policy::All),
             Mode::Full,
             2 << 20,
-            false,
+            projected,
+        ),
+        (
+            IndexVersion::V6(block_codec::Policy::All),
+            Mode::Full,
+            6 << 20,
+            projected,
         ),
     ] {
         let (idx, _) = index(&data, Some(format), mode, limit);
@@ -1531,15 +1560,32 @@ fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
             assert_eq!(selected, expected);
             assert_eq!(count, Some(expected.len() as u64));
         };
-        if admitted {
+        let pool = idx.packed.as_ref().unwrap();
+        if admitted && limit >= 6 << 20 {
             std::thread::scope(|scope| {
                 for _ in 0..4 {
                     scope.spawn(run);
                 }
             });
         }
+        if limit == 2 << 20 {
+            // Four simultaneous 1 MiB workspaces cannot fit here.
+            // Force refusal, ensuring no callback, then release and
+            // run two serial demands to cover delayed admission too.
+            let reservation = pool.reserve(limit, Reservation::Scratch).unwrap().unwrap();
+            let decision = filter::pair(
+                &[],
+                filter::Mode::Progressive,
+                [(&idx, key(1)), (&idx, key(2))],
+                &|| {},
+                &mut Some(&mut |_| panic!("emitted before refusal")),
+            )
+            .unwrap();
+            assert_eq!(decision, None);
+            drop(reservation);
+            run();
+        }
         run();
-        let pool = idx.packed.as_ref().unwrap();
         assert_eq!(
             pool.available.load(Ordering::Relaxed) < pool.limit,
             admitted
@@ -1547,6 +1593,39 @@ fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
         assert!(pool.lookup(key(2)).unwrap().is_none());
         pool.clear().unwrap();
         assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    }
+}
+
+#[test]
+fn repeated_multi_inputs_keep_separate_indexes_and_preserve_order() {
+    let ids = (1..=65_536).step_by(131);
+    let data: Vec<_> = rows(1, ids.clone())
+        .chain(rows(2, (2..=65_536).step_by(2)))
+        .collect();
+    let alternate: Vec<_> = rows(1, (3..=65_536).step_by(3)).collect();
+    let expected = ids.filter(|x| x % 6 == 0).map(TermId).collect::<Vec<_>>();
+    for format in [V5, IndexVersion::V6(block_codec::Policy::All)] {
+        let (left, _) = index(&data, Some(format), Mode::Full, 3 << 20);
+        let (right, _) = index(&alternate, Some(format), Mode::Full, 3 << 20);
+        let inputs = [
+            (&left, key(1)),
+            (&right, key(1)),
+            (&left, key(2)),
+            (&left, key(1)),
+        ];
+        for _ in 0..3 {
+            let mut found = Vec::new();
+            let result = filter::many(
+                &[],
+                filter::Multi::Progressive,
+                &inputs,
+                &|| {},
+                &mut Some(&mut |term| found.push(term)),
+            )
+            .unwrap();
+            assert_eq!(result, Some(expected.len() as u64));
+            assert_eq!(found, expected);
+        }
     }
 }
 

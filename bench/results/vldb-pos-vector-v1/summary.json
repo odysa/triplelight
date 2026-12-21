@@ -1,0 +1,90 @@
+{
+  "outputs": 105,
+  "vetoes": 15,
+  "metadata": {
+    "interval": 20,
+    "controller": 2016,
+    "metadata": 8136
+  },
+  "totals": {
+    "auto": {
+      "runs": 1035,
+      "writes": 2112,
+      "emitted": 20381604,
+      "inserted": 20189566,
+      "moved": 2177064,
+      "total": 22366630,
+      "peak_rss": 5718016,
+      "wins": 0,
+      "losses": 0
+    },
+    "pool": {
+      "runs": 521,
+      "writes": 1084,
+      "emitted": 20381604,
+      "inserted": 20321102,
+      "moved": 39255040,
+      "total": 59576142,
+      "peak_rss": 5472256,
+      "wins": 17,
+      "losses": 1
+    },
+    "pages": {
+      "runs": 521,
+      "writes": 1467,
+      "emitted": 20381604,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "spans": 898,
+      "pages": 40141,
+      "segments": 40141,
+      "submissions": 1281,
+      "interrupted": 0,
+      "partial": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "peak_rss": 5652480,
+      "wins": 17,
+      "losses": 4
+    },
+    "adjacent": {
+      "runs": 521,
+      "writes": 1347,
+      "emitted": 20381604,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "spans": 898,
+      "pages": 40141,
+      "segments": 32602,
+      "submissions": 1161,
+      "interrupted": 0,
+      "partial": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "peak_rss": 5783552,
+      "wins": 17,
+      "losses": 3
+    },
+    "preserve": {
+      "runs": 521,
+      "writes": 1299,
+      "emitted": 20381604,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "spans": 898,
+      "pages": 40141,
+      "segments": 28983,
+      "submissions": 1113,
+      "interrupted": 0,
+      "partial": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "peak_rss": 5439488,
+      "wins": 17,
+      "losses": 3
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "audit": "bbea870b7483df253c489705ca9e3332c9543a76",
+  "boot_policy": "pseudonymous common UUID",
+  "exceptions": {
+    "other": [],
+    "pairs": []
+  },
+  "failures": [
+    "rank-a1-des",
+    "rank-a2-des"
+  ],
+  "host": "Darwin shared host",
+  "ingestion": "55fd50c1e349afde8d337f4d089cff0f5493d42e",
+  "os_cache": "uncontrolled",
+  "protocol": "0fd1c731d301ec0b35672542472a6ffe30702aaa",
+  "run_reader": "79580ce0055a75c8bfb2d240a66ab96761d74803",
+  "sha256": {
+    "checks/failures.jsonl": "ac2c66a18451d24bc3433c243c3065d80bada2c2fa392706a3fc7cb0d4b4bf1d",
+    "checks/passed.jsonl.gz": "305f56907fd92ae75d1408a98a450b214550c65f9865934edc0415d545dd047b",
+    "sp2/build.jsonl": "a22d9bac45bfabe00870c26598302e1815cc0cc45e846c5cf28dd6662f4117e8",
+    "sp2/chains.json": "b88799b21180648b25a717fc769f2a7efa3ee8e4ec444a878daf242db66ad317",
+    "sp2/pairs.jsonl.xz": "e2b3e1136e5cba872855bfc766e3bca9b9c2321a5aed44c56937edc714138b45",
+    "sp2/prefixes.jsonl.xz": "ab2358eddace7afcdaec47f4478d902133e35380dbc1f8a18866a349dd439ee8"
+  },
+  "timing_claims": false,
+  "version": "packed-ranks-darwin-v1"
+}

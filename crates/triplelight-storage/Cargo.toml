@@ -11,6 +11,8 @@ keywords.workspace = true
 categories.workspace = true
 
 [features]
+# Research POS writer. The default build retains ordinary positional writes.
+pos-vectored = ["dep:nix"]
 # RDF 1.2 terms in the stores (task #101, docs/rdf12-storage-design.md).
 # The test-only executor sees the same term variants as the store.
 rdf-12 = ["triplelight-core/rdf-12", "triplelight-rdf/rdf-12", "triplelight-exec/rdf-12"]
@@ -26,6 +28,9 @@ sha2.workspace = true
 # too: the wasm build (in-memory only) never links it.
 [target.'cfg(unix)'.dependencies]
 zstd = { version = "0.13", default-features = false }
+
+[target.'cfg(all(target_pointer_width = "64", any(target_os = "linux", target_os = "macos")))'.dependencies]
+nix = { version = "0.31.4", default-features = false, features = ["uio"], optional = true }
 
 [dev-dependencies]
 # Comparator only (task #45): the WAL parity test checks the parser against oxttl.
