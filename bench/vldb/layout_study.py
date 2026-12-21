@@ -24,6 +24,23 @@ CAPTURES = {
 }
 
 
+# Each pair has a fixed direction. Several compare releases, so the
+# program identity is explicit in addition to the arm labels.
+CONTRASTS = {
+    "shared-layout-v3": (
+        ("adaptive", "direct"), ("direct", "direct_coalesced"),
+        ("direct_coalesced", "cap500"), ("direct_coalesced", "cap1000"), ("cap1000", "cap500"),
+    ),
+    "shared-layout-v4": (
+        ("cap1000", "cap500"), ("cap500", "profile500"), ("cap1000", "profile1000"),
+    ),
+    "shared-layout-v5": (
+        ("main", "packing_control"), ("packing_control", "packing"), ("packing_control", "gap"),
+        ("packing_control", "dictionary"), ("packing_control", "adaptive"), ("adaptive", "combined"),
+    ),
+}
+
+
 def load(path):
     return json.loads(path.read_bytes())
 
@@ -137,15 +154,19 @@ def occurrences(records):
             timer = mode + ("_warm" if row["repeat"] else "_cold")
             times[arm, timer, pos][query].append(row[mode + "_ns"])
     require(set(visits.values()) == {2}, "requires two mirrored query launches")
-    return {arm: dict(build_s=values, **{
+    totals = {arm: dict(build_s=values, **{
         timer + "_ms": [fsum(median(ns) for ns in times[arm, timer, pos].values()) / 1e6
                         for pos in range(2)] for timer in TIMERS})
             for arm, values in by_arm.items()}
+    cases = {arm: {timer: {query: [median(times[arm, timer, pos][query]) for pos in range(2)]
+                           for query in times[arm, timer, 0]} for timer in TIMERS}
+             for arm in by_arm}
+    return totals, cases
 
 
-def controls(builds, quantities):
+def controls(builds, quantities, reference="main"):
     """Keep all lower-is-better coordinates separate, including lost launches."""
-    control = quantities["main"]
+    control = quantities[reference]
     results = {}
     for arm, values in quantities.items():
         metrics = {}
@@ -153,10 +174,41 @@ def controls(builds, quantities):
             deltas = [round(a - b, 9) for a, b in zip(series, control[key], strict=True)]
             metrics[key] = {"paired_deltas": deltas,
                             "wins": sum(d < 0 for d in deltas), "losses": sum(d > 0 for d in deltas)}
-        strict = builds[arm]["store_bytes"] < builds["main"]["store_bytes"] and all(
+        strict = builds[arm]["store_bytes"] < builds[reference]["store_bytes"] and all(
             v["wins"] == len(v["paired_deltas"]) for v in metrics.values())
         results[arm] = dict(metrics=metrics, improves_every_pair=strict)
     return results
+
+
+def case_effects(before, after):
+    """Only count a win or loss if both mirrored launches agree strictly."""
+    require(before.keys() == after.keys(), "different paired queries")
+    delta = {}
+    for query, times in before.items():
+        other = after[query]
+        require(len(other) == len(times) == 2, "missing launch")
+        delta[query] = [(a - b) / 1e6 for a, b in zip(other, times, strict=True)]
+    wins = sum(max(v) < 0 for v in delta.values())
+    losses = sum(min(v) > 0 for v in delta.values())
+    return dict(wins=wins, losses=losses, mixed_or_tied=len(delta) - wins - losses, delta_ms=delta)
+
+
+def contrasts(pairs, meta, summary, totals, cases):
+    builds = summary["builds"]
+    result = []
+    for a, b in pairs:
+        comparison = controls(builds, {a: totals[a], b: totals[b]}, a)[b]
+        costs = {key: builds[b][key] - builds[a][key] for key in
+                 ("store_bytes", "pos_bytes", "median_cpu_s", "peak_rss_bytes", "peak_temporary_bytes")}
+        if "full_scan" in builds[a] and "full_scan" in builds[b]:
+            left, right = builds[a]["full_scan"], builds[b]["full_scan"]
+            costs["donor_calls"] = right["osp_calls"] - left["osp_calls"]
+            costs["scan_bytes"] = costs["pos_bytes"] + right["osp_bytes"] - left["osp_bytes"]
+            costs["storage_plus_scan"] = costs["pos_bytes"] + costs["scan_bytes"]
+        result.append(dict(reference=a, candidate=b, same_binary=meta["releases"][a] == meta["releases"][b],
+                           cost_deltas=costs, **comparison,
+                           queries={t: case_effects(cases[a][t], cases[b][t]) for t in TIMERS}))
+    return result
 
 
 def replay(root, oracle):
@@ -181,7 +233,10 @@ def replay(root, oracle):
         records = list(map(json.loads, samples(path).splitlines()))
         totals["builds"] += sum(b["builds"] for b in summary["builds"].values())
         totals["ordered_row_comparisons"] += check_frames(path, records)
-        summary["relative_to_main"] = controls(summary["builds"], occurrences(records))
+        quantities, cases = occurrences(records)
+        summary["relative_to_main"] = controls(summary["builds"], quantities)
+        if root.name in CONTRASTS:
+            summary["contrasts"] = contrasts(CONTRASTS[root.name], meta, summary, quantities, cases)
         builds = summary["builds"]
         summary["joint_median_wins"] = [arm for arm, cost in builds.items()
             if cost["store_bytes"] < builds["main"]["store_bytes"]

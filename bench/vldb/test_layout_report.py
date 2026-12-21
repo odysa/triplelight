@@ -327,6 +327,16 @@ class LayoutReceipt(unittest.TestCase):
         measurements["other"]["service"][1] = 4
         self.assertTrue(controls(build, measurements)["other"]["improves_every_pair"])
 
+    def test_per_query_disagreement_is_visible_even_when_a_panel_gets_faster(self):
+        from layout_study import case_effects
+        before = dict(a=[5000000, 5000000], b=[5000000, 5000000], c=[5000000, 5000000])
+        after = dict(a=[1000000, 1000000], b=[6000000, 6000000], c=[2000000, 5500000])
+        self.assertEqual(case_effects(before, after), dict(
+            wins=1, losses=1, mixed_or_tied=1, delta_ms=dict(a=[-4, -4], b=[1, 1], c=[-3, 0.5])))
+        del after["c"]
+        with self.assertRaisesRegex(RuntimeError, "different paired"):
+            case_effects(before, after)
+
     def test_changed_seal(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
