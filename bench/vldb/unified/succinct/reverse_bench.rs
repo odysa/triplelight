@@ -209,6 +209,10 @@ enum Strategy {
     Near,
     Route,
     Fused,
+    Greedy,
+    PackedOne,
+    LiftedOne,
+    LiftedThree,
 }
 
 struct Panel {
@@ -260,26 +264,11 @@ impl Panel {
         let total = samples.iter().sum::<u128>();
         samples.sort_unstable();
         let q = |p: usize| samples[(n * p).div_ceil(100) - 1];
-        let bytes = if matches!(
-            arm,
-            Strategy::Succinct
-                | Strategy::Leaves16
-                | Strategy::Leaves64
-                | Strategy::Leaves256
-                | Strategy::Degree
-                | Strategy::Uniform
-                | Strategy::Adaptive
-                | Strategy::Pruned
-                | Strategy::Shared
-                | Strategy::All
-                | Strategy::Optimal
-                | Strategy::Near
-                | Strategy::Route
-                | Strategy::Fused
-        ) {
-            work.read_bytes.to_string()
-        } else {
-            String::new()
+        let bytes = match arm {
+            Strategy::Native | Strategy::Array | Strategy::Gallop | Strategy::Dense => {
+                String::new()
+            }
+            _ => work.read_bytes.to_string(),
         };
         println!(
             "{round},{slot},{},{arm:?},{n},{nonempty},{matched},{total},{},{},{},{},{bytes},{},{}",
@@ -328,20 +317,22 @@ impl Panel {
 fn main() {
     let args: Vec<_> = std::env::args().collect();
     use Strategy::*;
-    let variants:&[Strategy]= match (args.len(), args.get(5).map(String::as_str)) {
+    let variants: &[Strategy] = match (args.len(), args.get(5).map(String::as_str)) {
         (5, None) | (6, Some("frontier")) => &[Leaves16, Leaves64, Leaves256],
         (10, Some("forward")) => &[Degree, Uniform, Adaptive],
         (10, Some("pruned")) => &[Pruned, Uniform, Adaptive],
         (10, Some("envelope")) => &[Pruned, Shared, All],
-        (8,Some("chain-spo"|"chain-pos"))=>&[Optimal,Near,Route,Fused],
+        (8, Some("chain-spo" | "chain-pos")) => &[Optimal, Near, Route, Fused],
+        (11, Some("quotient-pos")) => &[Greedy, PackedOne, LiftedOne, LiftedThree],
         _ => panic!(concat!(
             "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive",
             " | pruned off pruned uniform adaptive | envelope off pruned shared all",
-            " | chain-spo flat optimal | chain-pos flat optimal]"
-        ))
+            " | chain-spo flat optimal | chain-pos flat optimal",
+            " | quotient-pos stable greedy packed1 lifted1 lifted3]"
+        )),
     };
     let from_images = args.len() >= 8;
-    let forward = from_images && args[5] != "chain-pos";
+    let forward = from_images && !args[5].ends_with("-pos");
     let frontier = args.len() > 5;
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
