@@ -5089,3 +5089,60 @@ group count and layer count. The resulting complete image ceiling
 is 8,812,184,568 bytes, or 11,898,361,990 bytes including the same
 lexical dictionary and manifest allowance as A63. These are upper
 bounds. The actual savings depend on the observed dimensions.
+
+### A72 directory and interruption controls
+
+The [A72 ledgers](../bench/vldb/unified/succinct/results/sparse-a72/)
+use source `3341c408b67f340d9cfcafc45e6d45342b53b5be`. The Python
+checker reconstructs the selected directories from unmodified
+payload words, copies every unaffected region of the dense image,
+recomputes its successor checksum and compares all emitted bytes.
+Rust then reopens the emitted image. The independent SPO and PSO
+feeds cover whole orders and the last fixed PSO predicate, with
+early prefixes and full exhaustion in every scope. Each visit
+record uses the immediately preceding `columns` list. All
+six A71 controls have identical dense images and complete-feed
+work records. The seventh fixture exercises fourteen predicate
+layers, 8,604 subjects, 8,604 predicates and 86,019 singleton
+SP groups. Its shape is synthetic.
+
+| Graph | Dense image B | Support B | Dense rank/refund SPO B | Support SPO B | Dense PSO B | Support PSO B |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 192,968 | 190,576 | 11,436,584 | 11,436,968 | 11,957,880 | 12,007,792 |
+| Citations | 598,960 | 598,680 | 55,809,464 | 55,809,464 | 55,809,464 | 55,809,464 |
+| Pure | 52,088 | 51,712 | 11,202,072 | 11,336,728 | 11,409,968 | 11,575,640 |
+| Holes | 209,208 | 207,616 | 48,657,864 | 49,397,120 | 49,672,968 | 50,515,016 |
+| Shared | 96,296 | 95,536 | 19,988,968 | 20,323,288 | 20,457,200 | 20,893,296 |
+| Burst | 540,992 | 540,952 | 26,348,992 | 26,349,304 | 26,382,080 | 26,383,296 |
+| Wide | 499,424 | 484,312 | 128,693,256 | 142,037,616 | 160,511,304 | 168,839,592 |
+
+The four scan columns are nominal immutable reads for complete
+scans. The two image columns charge framing and all directories.
+The 6,210 ordered visits include 138 reference limits times nine
+query arms times five build policies. Identical masks are retained
+as duplicate controls. For example citations has one predicate
+and no predicate layers. These observations share prefixes and
+images, so they are dependent.
+
+For rank/refund, subject wins in six limits, ties in 69 and loses
+in 63 against dense. Front5 and predicate each win in nine,
+tie in 33 and lose in 96. Support wins in thirteen, ties in 25
+and loses in 100. The wide first PSO row rises by 35% from 960
+to 1,296 bytes. Front5 keeps wide full SPO within 560 bytes of
+dense while saving 5,032 bytes, yet its pure first PSO row still
+rises from 592 to 720 bytes. Repeated sparse inverse lookups
+can erase forward gains and cheap short-page reads. These
+structural controls alone do not justify a default change.
+
+```sh
+cd bench/vldb/unified/succinct
+python3 -B -m unittest test_sparse_check.py
+python3 -B sparse_check.py
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  stream.rs -o "$OUT/stream"
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' --cfg 'feature="rank_trace"' \
+  prefix_compare.rs -o "$OUT/rank-compare"
+python3 -B sparse_check.py --data "$DATA" --builder "$OUT/stream" \
+  --driver "$OUT/rank-compare" --output "$OUT/a72"
+```
