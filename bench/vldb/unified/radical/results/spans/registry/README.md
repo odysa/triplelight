@@ -34,7 +34,7 @@ The flattened schedule has offset 17i+j, with i outermost. A diagonal
 requires a real edge or cycle. The aggregate weights each positive
 pair by the product of its two occurrence weights once. The oracle
 uses reverse BFS on predecessor IDs and counts first arrivals before
-suppressing already expanded nodes. The [forward oracle](../../../study/fixtures/witness.rs)
+suppressing already expanded nodes. The [forward oracle](https://github.com/odysa/triplelight/blob/ec8f70eea8c12ff737bd5b255b28a490a1bcdd07/bench/vldb/unified/radical/study/fixtures/witness.rs)
 independently starts at each source. Its ordered proof ledgers agree
 on predicate, edge count, positive pairs and weight.
 

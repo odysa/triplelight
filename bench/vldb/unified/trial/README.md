@@ -142,3 +142,7 @@ Diagnostic IDs use their own process. No trace timing is pooled with
 uninstrumented execution. Use `--strategy paired --factor retire
 --frames carry --window adaptive` for an explicit joined execution
 control and keep a default run. No recipe changes production defaults.
+
+## Weighted reachability
+
+[Run the compressed reachability join and replay all 1,318 launches](roles.md).
