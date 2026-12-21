@@ -1738,3 +1738,146 @@ python3 "$U/pair_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" 
 ```
 
 Running without arguments checks all stored totals and rotations.
+
+## A43. A priced boundary between row supports and edge labels
+
+The A42 matching duplicates coarse counts. A43 returns to a single
+incidence payload. The input is the same sorted list of object codes
+per logical PS row. Project rows through h binary splits before
+storing a conventional suffix. Both the full prefix and the ordinary
+matrix are important baselines. Binary child membership follows the
+[BRWT of Barbay, Claude and Navarro](https://arxiv.org/abs/1201.3602).
+[Quijada-Fuentes et al.](https://arxiv.org/abs/2002.09041) already give
+set operations directly on BRWTs. The questions here concern the exact
+switch depth for a row-ordered RDF relation, and what a join can certify
+before remapping endpoints. No priority claim attaches to binary
+membership vectors or the wavelet matrix.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    B[One PS delimiter per group] --> Y[All object digits in one matrix]
+  end
+  subgraph After
+    S[PS ordinal rows] --> F[Zero, one or two membership planes per level]
+    F --> C[Stable rows at depth h]
+    C -->|Remaining low digits| D[Packet delimiters] --> M[Low-digit matrix]
+    C -->|All digits resolved| T[One terminal per edge]
+    M --> T
+  end
+```
+
+Write `D = w(O)`. At depth i a live cell represents one PS row and
+one occupied i-bit object prefix. List all left children in parent
+order followed by all right children in parent order. A fork is a
+parent with both children. If a level has no forks, store just its
+right membership bitvector. If every active cell forks, use arithmetic
+on the parent ordinal with no planes at all. Otherwise store both
+membership vectors. Parent rank in the chosen plane gives the child
+coordinate, adding the left population for a right child. Select is
+the inverse. If `h < D` append a length-n packet delimiter and one
+`D−h` level matrix over low object digits in the stable packet order.
+If `h = D` there is exactly one edge per live cell. Omit that entire
+suffix. A43 (`60d51df436071adb79d433d354a574980afd4b6d`) uses outer
+`TLSUCC13` framing over ordinary or signed PS supports. The h=0
+candidate is the original unwrapped image.
+
+**Exact depth price.** Let `a_i` count live cells at depth i. Each
+fork has precisely one boundary between its last left and first right
+label in that PS row. Conversely, each adjacent pair in a row splits
+at precisely its first differing bit, so it names exactly one fork.
+The A18 adjacent-XOR histogram therefore gives every
+`f_i = a_(i+1) − a_i`. In particular, `sum f_i = n − m`. For level i,
+set `c_i` to 0 when `f_i = a_i`, 1 when `f_i = 0` and 2 otherwise.
+The ordinary edge price is `(1+D)V(n)`. For positive h add
+
+```text
+16 + sum_{0 <= i < h} (8 + c_i V(a_i))
+   + [h < D] (1 + D - h) V(n)
+```
+
+to the common support and alphabet cost. This includes the outer
+magic, depth word, one level tag per level, samples and padding.
+One histogram scan and D comparisons find the smallest image in the
+family. Ties select smaller h. The result optimizes bytes, with no
+query or build-time guarantee. The implemented stable scatter uses
+two ordinal buffers and two temporary delimiter arrays and costs
+`O(nD)` work. Compression of an all-fork level does not save that
+construction pass. A fully implicit rectangle can contain more than
+eight edges per serialized byte. Decoder checks now bound the logical
+cardinality by the maximum representable input slice and additionally
+verify the live-cell recurrence and suffix extents. Files remain
+trusted research artifacts.
+
+**Queries.** For a fixed prefix, a PS interval reaches an interval
+of active cells with the same increasing PS order. This holds at the
+root and persists by stable filtering. Expand at the final packet
+delimiter if present and route the low label by matrix rank. Therefore
+all occurrences of a given object within a predicate retain subject
+order. A cut takes at most D rank levels and one select for a packet
+boundary. An inverse takes the suffix inverse and packet ownership,
+then at most h parent selects. For an SP row, traverse active children
+left to right, then scan the sorted suffix within a packet. Two rows
+meet by descending only their common children and intersecting their
+suffixes on matching high prefixes. Branching alone says nothing
+about the intersection of low digits. Degree must sum the reached
+packet lengths. In the worst case this visits up to `2^h` packets.
+There is no independent degree index.
+
+[The 40 builds and four rotations](../bench/vldb/unified/succinct/results/fork-a43/)
+include an explicit two-plane full-depth control, full-depth with
+implicit levels, forced depth two, minimum-price prefix and the
+minimum-price prefix combined with A37 automatic support selection.
+Columns below are image bytes, excluding the common external dictionary.
+
+| Input | A1 | Two planes | Implicit | h=2 | Minimum | h | Combined |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 195624 | 312000 | 312000 | 204760 | 195624 | 0 | 177720 |
+| Citations | 805456 | 893912 | 893912 | 724240 | 630832 | 6 | 627344 |
+| 1M uniform | 2742528 | 4302264 | 4302264 | 2663504 | 2663504 | 2 | 2376168 |
+| 1M repeated | 1547200 | 281528 | 4248 | 1266528 | 4248 | 10 | 4144 |
+| 1M skew | 2820776 | 4378208 | 4378208 | 2783016 | 2783016 | 2 | 2663192 |
+| 1M tagged | 3515912 | 6188096 | 3375456 | 3515944 | 3375456 | 20 | 3094256 |
+| 1M sparse | 15899696 | 18571880 | 15759240 | 15899728 | 15759240 | 20 | 15759240 |
+| 10M split | 32695584 | 44250264 | 44250264 | 32390944 | 32390944 | 2 | 27969968 |
+
+Citations improves 21.7% over A1 before combining supports, and 6.2%
+over the A18 core optimum of 672,512 bytes. The repeated case is
+particularly regular. Its 976 complete rows and one partial row of
+576 objects need only three explicit two-plane levels. The figure is
+unsuitable as a general RDF byte estimate. At 10M the incremental
+gain over the A37 automatic image is only 304,640 bytes. The combined
+process peaked at 813,203,456 bytes and measured 1.60 s for construction
+of the identifier index alone. The single runs overlapped other local
+work, so they cannot establish a construction speedup.
+
+The price rule also incurs substantial costs. On citations, median
+per-round p50s for heavy SPO COUNT were 12.67 µs for A1, 20.71 for
+the minimum-price variant and 5.71 for native. For heavy POS COUNT
+they were 445.17, 432.88 and 15.00 µs respectively. A41 direct
+reached 37.60 µs for heavy POS in this same panel. Pricing does
+little to resolve inverse select overhead. The single citations SPO
+and OPS scans took 196 and 546 ms, versus 47 and 49 ms for A1 on
+the earlier A41 diagnostic. The A43 prefix is currently excluded from
+A3 column expansion and the later transports. On ontology the minimum
+matches the A1 image. The new reverse arms use the same-predicate
+alignment rule when direct intersection declines. Differences there
+can include policy effects and timing noise.
+
+The independent verifier reconstructed every PS row and object pair
+on both real pilots and every new layout, directly from the stored
+planes, packet delimiters and suffix. It checks all h prices, the
+separately measured A18 occupancy histograms, support-independent
+payload hashes and ordered-set answers for both query directions.
+The 100 Rust tests include complete and nearly complete rectangles,
+every truncation of the compressed rectangle, irregular duplicate
+runs and depth-by-depth price checks. Five independent 262-case
+configurations passed. `TL_SUCCINCT_AXIS=binary|branch|branch-2|branch-price`
+selects the four isolated variants. Add `TL_SUCCINCT_FOREST=auto` for
+the combined arm. Rebuild both drivers from A43 and run
+
+```sh
+python3 "$U/fork_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Running without arguments checks the archived accounting and answers.

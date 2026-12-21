@@ -26,15 +26,15 @@ ARMS = ("paired-6", "paired", "paired-12", "object", "paired-15")
 PROBES = 128
 
 
-def run_panel(driver, graph, data, folder, output):
+def run_panel(driver, graph, data, folder, output, *, family="paired", variants=ARMS):
     case = data / f"l4-pilot-{graph}"
     require(digest(case / "db/dictionary.unified") == DICTIONARIES[graph], graph)
     for axis in ("pos", "spo"):
-        study = "paired-" + axis
+        study = family + "-" + axis
         prefix = output / f"{graph}-{axis}"
         command = ["/usr/bin/time", "-l" if platform.system() == "Darwin" else "-v",
                    "/usr/bin/nice", "-n", "16", driver, case / "rows.bin", case / "db",
-                   str(PROBES), "1", study, folder / "off", *[folder / x for x in ARMS]]
+                   str(PROBES), "1", study, folder / "off", *[folder / x for x in variants]]
         env = dict(LC_ALL="C", RAYON_NUM_THREADS="1", TL_SUCCINCT_SEEK="pair", TMPDIR=folder)
         with prefix.with_suffix(".csv").open("xb") as out, prefix.with_suffix(".time").open("xb") as err:
             subprocess.run(command, stdout=out, stderr=err, env=env, check=True)
@@ -86,10 +86,10 @@ def record(data, builder, driver, output):
                     (output / f"{graph}-smoke.csv").write_text(smoke)
 
 
-def results(directory, graph, arms):
+def results(directory, graph, arms, *, family="paired", variants=ARMS, smoke="paired"):
     with (directory / f"{graph}-smoke.csv").open() as fp:
         require(f" n={DUMPS[graph][0]} probes=128" in next(fp), graph)
-        require(f"image={arms['paired']['image']} " in next(fp), graph)
+        require(f"image={arms[smoke]['image']} " in next(fp), graph)
         probes = list(csv.DictReader(line for line in fp if not line.startswith("#")))
     with (RESULTS / "object-a41" / f"{graph}-off.csv").open() as fp:
         reference = list(csv.DictReader(line for line in fp if not line.startswith("#")))
@@ -97,11 +97,11 @@ def results(directory, graph, arms):
         require(all(row[k] == expected[k] for k in ("operation", "calls", "matched")), row)
     for axis in ("pos", "spo"):
         path = directory / f"{graph}-{axis}.csv"
-        result, _ = check_panel(path, PROBES, 1, "paired-" + axis)
+        result, _ = check_panel(path, PROBES, 1, family + "-" + axis)
         with path.open() as fp:
             meta = [dict((k, int(v)) for k, v in (t.split("=") for t in next(fp).split()[1:]))
                     for _ in range(7)]
-        for i, mode in enumerate(ARMS):
+        for i, mode in enumerate(variants):
             require(meta[i]["mode"] == i, path)
             for key in ("image", "replicas"):
                 require(meta[i][key] == int(arms[mode][key]), path)
