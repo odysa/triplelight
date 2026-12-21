@@ -152,3 +152,41 @@ python3 -B "$F" "$CHECKOUT" "$R" "$PANEL" "$OUT/commitment.json" \
 python3 -B "$F" "$CHECKOUT" "$R" "$PANEL" "$OUT/commitment.json" \
   "$SPLIT" "$SPLIT_REPORT" "$OUT/conditional-split.json" --split
 ```
+
+## A negative control on earlier generated graphs
+
+The following [exploratory calculation](factor_shift_synthetic.py)
+uses only [published generated summaries](../../results/optional-defer/report.json).
+It has a separate denominator from the original-query panels.
+For each of the 14 eligible generated cases, use both sizes and
+both phases. This gives 14 × 2 × 2 × 9 = 504 reconstructions
+per metric. Apply the same three-corner calculation to each
+reported lower median. The timings were collected on a shared
+host and include ordinary run-to-run variation.
+
+| Metric | Exact | Absolute error above 10% of measured | Negative forecast |
+|---|---:|---:|---:|
+| Scalar probes | 504 | 0 | 0 |
+| Index bytes | 504 | 0 | 0 |
+| Index reads | 504 | 0 | 0 |
+| Dictionary bytes | 504 | 0 | 0 |
+| Process CPU | 1 | 150 | 2 |
+
+The [receipt](../../results/optional-shift/synthetic.json)
+retains negative values in the absolute error and threshold
+counts. Among positive CPU forecasts, eight differ from the
+observed value by more than a factor of two. All observed
+CPU medians are positive. This invalidates direct use of the
+identity on these CPU medians. The experiment does not
+distinguish variation in individual calls, the nonlinear
+effect of taking medians and state shared by the two operators.
+The exact byte and read matches apply only to these graphs
+and these accounting boundaries. No such identity is assumed
+for the WDBench readers.
+
+```sh
+python3 -B "$B/factor_shift_synthetic.py" bench/results/optional-defer/report.json \
+  "$OUT/synthetic.json"
+cmp bench/results/optional-shift/synthetic.json "$OUT/synthetic.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_shift_synthetic.py
+```
