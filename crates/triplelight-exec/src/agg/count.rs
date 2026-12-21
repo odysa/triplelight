@@ -1,5 +1,7 @@
 //! Exact aggregate pushdown. Unsupported algebra keeps the ordinary evaluator.
 mod mass;
+mod weighted;
+pub(crate) use weighted::WeightedFactor;
 use crate::{Ctx, Row, UNBOUND, bgp, pattern, storage_failure};
 use crate::{
     model::{Perm, TermId},
@@ -51,6 +53,9 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                 _ => return None,
             };
             requests.push((self.var(out), count));
+        }
+        if let Some(rows) = self.try_weighted_count(inner, keys, aggs, input, &requests) {
+            return Some(rows);
         }
         let GraphPattern::Bgp { patterns } = inner else {
             return None;

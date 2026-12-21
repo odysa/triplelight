@@ -17,6 +17,7 @@ mod flat;
 mod general;
 mod shared;
 mod spilled;
+pub(crate) use count::WeightedFactor;
 use super::{expr, phase, storage_failure, Ctx, Row, UNBOUND};
 use crate::id_hash::{FastMap, FastSet, IdMap};
 use crate::model::TermId;
@@ -1151,6 +1152,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
 #[cfg(test)]
 mod tests {
+    mod weighted_contract;
     use super::*;
     use crate::model::{Perm, TripleBatch};
     use crate::storage::{Dictionary, StorageError};
