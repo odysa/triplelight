@@ -76,7 +76,7 @@ impl Plan {
                 let entry = directory_entry(id, rows[rows.len() - 1], slot.crc, bytes.len() as u32);
                 buffered.push(id, bytes, &entry)
             })?;
-            buffered.finish()?
+            buffered.finish(trace)?
         } else {
             let mut runs = Runs::new(&file, at);
             self.replay(&input, |id, slot, rows, bytes| {
@@ -84,6 +84,12 @@ impl Plan {
                 runs.push(id, slot, bytes, &entry)
             })?;
             runs.flush()?;
+            if trace && std::env::var("TL_POS_COPY_TRACE").as_deref() == Ok("1") {
+                let inserted = self.body + 36 * self.slots.len() as u64;
+                eprintln!(
+                    "pos_baseline writer=original inserted={inserted} moved=0 total={inserted}"
+                );
+            }
             runs.writes
         };
         self.writer.check(writes)?;

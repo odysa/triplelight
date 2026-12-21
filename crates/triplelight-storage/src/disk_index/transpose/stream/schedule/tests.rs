@@ -65,7 +65,11 @@ fn every_forecast_matches_emitted_bytes_and_physical_write_counts() {
     prepare(&dir, &rows);
     for share in [false, true] {
         let expected = generated(&dir, Mode::Off, share);
-        for mode in TRACKS.map(Mode::Fixed).into_iter().chain([Mode::Auto]) {
+        for mode in TRACKS
+            .map(Mode::Fixed)
+            .into_iter()
+            .chain([Mode::Auto, Mode::Pool, Mode::Mixed])
+        {
             assert_eq!(generated(&dir, mode, share), expected);
         }
     }
