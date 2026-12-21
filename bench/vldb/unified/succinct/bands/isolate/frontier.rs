@@ -79,6 +79,15 @@ impl Bands {
             return None;
         }
         let mut space = Space::new(words);
+        if mode.accounts() {
+            // k active heads per slot plus an old allocation during
+            // growth. No packet may displace a future mask queue.
+            space.protect(
+                (slots + 1)
+                    .saturating_mul(split.columns.len())
+                    .saturating_mul(size_of::<Head>()),
+            );
+        }
         if !space.permit(slots * size_of::<State>()) {
             return None;
         }
@@ -174,6 +183,11 @@ impl Detached {
         };
         if let Some(stream) = credit {
             let owners = self.live.map(&(row..row + 1), w);
+            if !owners.is_empty() {
+                stream.map_end(&self.inner, objects.end, space, w, |stop, w| {
+                    self.live.rank(stop, w)
+                });
+            }
             if !owners.is_empty()
                 && !stream.visit(&self.inner, owners.start, objects, space, w, |o, w| {
                     advance(o, w, emit).then(|| emit(o, w))
@@ -210,7 +224,7 @@ impl Frontier<'_> {
         ]
     }
 
-    pub(in super::super::super) fn window_counters(&self) -> [u64; 10] {
+    pub(in super::super::super) fn window_counters(&self) -> [u64; 15] {
         self.space.counters()
     }
 
@@ -247,7 +261,7 @@ impl Frontier<'_> {
                     .prepare(row..stop, w, &mut self.space, &mut self.meter);
                 if matches!(state, State::Ready(_)) {
                     if let Some(stream) = self.windows.get_mut(slot) {
-                        stream.carry_until(self.split.live.rank(stop, w));
+                        stream.bind(stop, w, |s, w| self.split.live.rank(s, w));
                     }
                 }
             } else {

@@ -19,7 +19,11 @@ from transport_panel import digest
 OUT = RESULTS / "credit-a67"
 CONTROL = RESULTS / "support-a66"
 SHAPES = (*DUMPS, *GRAPHS, "burst")
-PANELS = {"a67": ("off", "fixed", "credit"), "a68": ("off", "credit", "cached", "ranked")}
+PANELS = {
+    "a67": ("off", "fixed", "credit"),
+    "a68": ("off", "credit", "cached", "ranked"),
+    "a69": ("off", "cached", "ranked", "prepaid", "refund"),
+}
 CASES = ((0, 1), (0, 31), (0, 128), (0, 1024), (0, 16384), (0, None),
          (2, 1), (2, 128), (2, 16384), (2, None), (2, "last"))
 
@@ -115,10 +119,24 @@ def validate(r, case, mode):
     require(r["windows"] <= r["window_plans"] and r["largest"] <= min(65536, loaded), r)
     if mode == "off":
         require(not (loaded or delivered or r["window_plans"]), r)
-    if mode in ("credit", "cached", "ranked"):
+    if mode not in ("off", "fixed"):
         require(loaded - consumed <= delivered and r["largest"] <= delivered, r)
     if "/" not in case[0]:
         require(loaded == consumed, r)
+
+
+def check_charge(mode, ordinary, r):
+    spent = r["plan_reads"] + r["load_reads"]
+    floor, redeemed = r["read_floor"], r["recovered"]
+    require(r["load_reads"] <= r["load_bound"] and r["headroom"] > 0, r)
+    require(redeemed <= floor <= ordinary, r)
+    if mode == "prepaid":
+        require(not redeemed, r)
+    else:
+        require(redeemed * r["retained"] == floor * r["consumed"], r)
+    require(spent <= redeemed + floor // 4, r)
+    require(r["read_bytes"] + redeemed <= ordinary + spent, r)
+    require(4 * r["read_bytes"] <= 5 * ordinary, r)
 
 
 def audit(graph, folder, data, panel):
@@ -168,6 +186,8 @@ def audit(graph, folder, data, panel):
                         require(r["read_floor"] <= baseline[slot], r)
                     if mode == "ranked":
                         require(4 * r["plan_reads"] <= r["read_floor"], r)
+                    if mode in ("prepaid", "refund"):
+                        check_charge(mode, baseline[slot], r)
                 common = tuple(r[k] for k in ("support_bytes", "started", "probed", "seeded", "direct"))
                 require(stable.setdefault(slot, common) == common, r)
                 if slot in (1, 4, 5):

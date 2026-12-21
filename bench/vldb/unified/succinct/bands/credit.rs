@@ -18,6 +18,14 @@ pub(in super::super) enum WindowMode {
     Fixed,
     Cached,
     Ranked,
+    Prepaid,
+    Refund,
+}
+
+impl WindowMode {
+    pub(super) fn accounts(self) -> bool {
+        matches!(self, Self::Prepaid | Self::Refund)
+    }
 }
 
 #[derive(Default)]
@@ -32,12 +40,17 @@ struct Meter {
     denied: u64,
     lower: u64,
     deferred: u64,
+    loaded_bytes: u64,
+    reserved_bytes: u64,
+    recovered: u64,
+    refused: u64,
 }
 
 pub(super) struct Space {
     limit: usize,
     used: usize,
     peak: usize,
+    headroom: usize,
     count: Meter,
 }
 
@@ -47,8 +60,17 @@ impl Space {
             limit: words.saturating_mul(4),
             used: 0,
             peak: 0,
+            headroom: 0,
             count: Meter::default(),
         }
+    }
+    /// Guard all possible future head-array growth separately from
+    /// window storage. Head permits continue to see the original grant.
+    pub(super) fn protect(&mut self, bytes: usize) {
+        self.headroom = bytes;
+    }
+    fn window_bytes(&self) -> usize {
+        (self.limit - self.used).saturating_sub(self.headroom)
     }
     pub(super) fn permit(&mut self, bytes: usize) -> bool {
         if bytes > self.limit - self.used {
@@ -64,7 +86,7 @@ impl Space {
     pub(super) fn peak(&self) -> u64 {
         self.peak as u64
     }
-    pub(super) fn counters(&self) -> [u64; 10] {
+    pub(super) fn counters(&self) -> [u64; 15] {
         let m = &self.count;
         [
             m.plans,
@@ -77,6 +99,11 @@ impl Space {
             m.denied,
             m.lower,
             m.deferred,
+            m.loaded_bytes,
+            m.reserved_bytes,
+            m.recovered,
+            m.refused,
+            self.headroom as u64,
         ]
     }
 }
@@ -87,6 +114,10 @@ pub(super) struct Credit {
     served: usize,
     skip: usize,
     expense: u64,
+    recovered: u64,
+    seen: usize,
+    retry: usize,
+    pending: bool,
     packet: Packet,
 }
 
@@ -101,7 +132,8 @@ impl Credit {
         if mode == WindowMode::Off || objects > 1 << 31 {
             return Vec::new();
         }
-        if !space.permit(slots * size_of::<Self>()) {
+        let bytes = slots * size_of::<Self>();
+        if bytes > space.window_bytes() || !space.permit(bytes) {
             space.count.denied += 1;
             return Vec::new();
         }
@@ -113,13 +145,53 @@ impl Credit {
                 served: 0,
                 skip: 0,
                 expense: 0,
+                recovered: 0,
+                seen: 0,
+                retry: 0,
+                pending: false,
                 packet: Packet::default(),
             })
             .collect()
     }
 
-    pub(super) fn carry_until(&mut self, end: usize) {
-        self.end = end;
+    /// Guarded modes can pay for support conversion only after enough
+    /// retained callbacks. Other modes preserve their original ledger.
+    pub(super) fn bind(
+        &mut self,
+        end: usize,
+        w: &mut Work,
+        local: impl FnOnce(usize, &mut Work) -> usize,
+    ) {
+        self.pending = self.mode.accounts();
+        self.end = if self.pending { end } else { local(end, w) };
+    }
+
+    pub(super) fn map_end(
+        &mut self,
+        index: &Bands,
+        objects: usize,
+        space: &mut Space,
+        w: &mut Work,
+        local: impl FnOnce(usize, &mut Work) -> usize,
+    ) {
+        if !self.pending || self.served < MIN || index.scalar_floor(width(objects)) == 0 {
+            return;
+        }
+        let before = w.read_bytes;
+        self.end = local(self.end, w);
+        self.pending = false;
+        let bytes = w.read_bytes - before;
+        // At most 32 accesses to packed omissions, or one dense rank.
+        debug_assert!(bytes <= 256);
+        self.expense += bytes;
+        space.count.plan_reads += bytes;
+    }
+
+    fn refuse(&mut self, space: &mut Space) {
+        if self.mode.accounts() {
+            self.retry = self.served.saturating_mul(2);
+            space.count.refused += 1;
+        }
     }
 
     fn release(&mut self, space: &mut Space) {
@@ -133,6 +205,10 @@ impl Credit {
         self.served = 0;
         self.skip = 0;
         self.expense = 0;
+        self.recovered = 0;
+        self.seen = 0;
+        self.retry = 0;
+        self.pending = false;
     }
 
     fn prepare(
@@ -143,7 +219,7 @@ impl Credit {
         space: &mut Space,
         w: &mut Work,
     ) {
-        if row < self.skip {
+        if self.pending || row < self.skip || self.served < self.retry {
             space.count.deferred += 1;
             return;
         }
@@ -155,37 +231,69 @@ impl Credit {
         if earned < MIN {
             return;
         }
-        let available = (space.limit - space.used) / 8;
+        let available = space.window_bytes() / 8;
         if available < MIN {
             space.count.denied += 1;
             return;
         }
         let before = w.read_bytes;
-        let ceiling = if self.mode == WindowMode::Ranked {
-            let total = self.served as u64 * index.scalar_floor(width(objects)) / 4;
-            before.saturating_add(total - self.expense)
+        let bits = width(objects);
+        let floor = index.scalar_floor(bits);
+        let total = if self.mode == WindowMode::Ranked || self.mode.accounts() {
+            self.served as u64 * floor / 4 + self.recovered
         } else {
             u64::MAX
         };
-        let plan = index.fit_packet(row..self.end, earned.min(available), ceiling, w);
+        let allowance = total - self.expense;
+        let ceiling = before.saturating_add(allowance);
+        let mut capacity = earned.min(available);
+        let plan = if self.mode.accounts() {
+            // The rate estimate sets only the requested range. Admission
+            // still needs the structural upper bound below.
+            let priced = (allowance / (floor * 3 / 2 + 64)).min(MAX as u64) as usize;
+            capacity = capacity.min(priced);
+            if capacity < MIN {
+                return;
+            }
+            let groups = (capacity * self.seen / self.served).max(1);
+            let last = self.end.min(row + groups);
+            index.fit_packet::<true>(row..last, capacity, ceiling, bits, w)
+        } else {
+            index.fit_packet::<false>(row..self.end, capacity, ceiling, bits, w)
+        };
         debug_assert!(w.read_bytes <= ceiling);
         self.expense += w.read_bytes - before;
         space.count.plans += 1;
         space.count.plan_reads += w.read_bytes - before;
-        let Some((rows, n)) = plan else {
+        let Some((rows, n, bound)) = plan else {
+            self.refuse(space);
             return;
         };
         if n < MIN {
-            if matches!(self.mode, WindowMode::Cached | WindowMode::Ranked) {
+            if !matches!(self.mode, WindowMode::Credit | WindowMode::Fixed) {
                 self.skip = rows.end;
             }
+            self.refuse(space);
             return;
         }
-        if n > earned || !space.permit(n * 8) {
+        if self.mode.accounts() && bound > total - self.expense {
+            self.refuse(space);
+            return;
+        }
+        if n > capacity || !space.permit(n * 8) {
             space.count.denied += 1;
             return;
         }
-        self.packet = index.load_packet(rows, n, width(objects), w);
+        let start = w.read_bytes;
+        self.packet = index.load_packet(rows, n, bits, w);
+        let charged = w.read_bytes - start;
+        space.count.loaded_bytes += charged;
+        if self.mode.accounts() {
+            debug_assert!(charged <= bound);
+            self.expense += charged;
+            space.count.reserved_bytes += bound;
+            self.retry = 0;
+        }
         space.give_back(n * 4);
         space.count.windows += 1;
         space.count.loaded += n as u64;
@@ -204,17 +312,23 @@ impl Credit {
         w: &mut Work,
         mut emit: impl FnMut(usize, &mut Work) -> Option<bool>,
     ) -> bool {
-        debug_assert!(row < self.end);
+        debug_assert!(self.pending || row < self.end);
         if self.packet.empty() {
             self.prepare(index, row, objects.end, space, w);
         }
+        self.seen += 1;
         let loaded = !self.packet.empty();
+        let unit = index.scalar_floor(width(objects.end));
         let mut visit = |o, w: &mut Work| {
             let Some(more) = emit(o, w) else {
                 return false;
             };
             self.served += 1;
-            space.count.lower += index.scalar_floor(width(objects.end));
+            space.count.lower += unit;
+            if loaded && self.mode == WindowMode::Refund {
+                self.recovered += unit;
+                space.count.recovered += unit;
+            }
             space.count.delivered += 1;
             space.count.consumed += u64::from(loaded);
             more
@@ -264,7 +378,9 @@ mod tests {
             for first in [0, 1, 63, 72, 82, 83, 84, 103, 192] {
                 for cap in [0, 1, 7, 29, 64, 1024, 8191, 8192, 10000] {
                     let mut w = Work::default();
-                    let Some((range, n)) = rel.fit_packet(first..193, cap, u64::MAX, &mut w) else {
+                    let Some((range, n, bound)) =
+                        rel.fit_packet::<true>(first..193, cap, u64::MAX, 13, &mut w)
+                    else {
                         assert!(offsets[first + 1] - offsets[first] > cap);
                         assert_eq!(w.buffered, 0);
                         continue;
@@ -275,7 +391,9 @@ mod tests {
                     if depth == 0 && range.end < 193 {
                         assert!(offsets[range.end + 1] - offsets[first] > cap);
                     }
+                    let before = w.read_bytes;
                     let mut packet = rel.load_packet(range.clone(), n, 13, &mut w);
+                    assert!(w.read_bytes - before <= bound);
                     for i in range {
                         assert_eq!(
                             packet.group().map(|x| x as u32).collect::<Vec<_>>(),
@@ -305,7 +423,7 @@ mod tests {
                     let mut slots =
                         Credit::directory(1, WindowMode::Credit, 8192, &mut space, &mut w);
                     let actual = &mut slots[0];
-                    actual.carry_until(offsets.len());
+                    actual.bind(offsets.len(), &mut w, |i, _| i);
                     let mut seen = vec![];
                     for i in 0..offsets.len() {
                         if !actual.visit(&rel, i, &(0..8192), &mut space, &mut w, |code, _| {
@@ -361,7 +479,7 @@ mod tests {
                         read_bytes: 753,
                         ..Work::default()
                     };
-                    let _ = index.fit_packet(first..193, 65536, 753 + amount, &mut w);
+                    let _ = index.fit_packet::<true>(first..193, 65536, 753 + amount, 13, &mut w);
                     assert!(w.read_bytes <= 753 + amount);
                     assert_eq!(w.buffered, 0);
                 }
@@ -371,7 +489,7 @@ mod tests {
                 let mut space = Space::new(1 << 18);
                 let mut slots = Credit::directory(1, WindowMode::Ranked, 8192, &mut space, &mut w);
                 let cursor = &mut slots[0];
-                cursor.carry_until(offsets.len());
+                cursor.bind(offsets.len(), &mut w, |i, _| i);
                 let mut seen = Vec::new();
                 for row in 0..offsets.len() {
                     let more =
@@ -416,7 +534,7 @@ mod tests {
             let mut w = Work::default();
             let mut slots = Credit::directory(1, mode, 128, &mut space, &mut w);
             let cursor = &mut slots[0];
-            cursor.carry_until(100);
+            cursor.bind(100, &mut w, |i, _| i);
             for row in 0..100 {
                 assert!(
                     cursor.visit(&index, row, &(0..128), &mut space, &mut w, |value, _| {
@@ -425,12 +543,68 @@ mod tests {
                     })
                 );
             }
-            let [plans, _, windows, _, _, _, _, _, _, deferred] = space.counters();
+            let [plans, _, windows, _, _, _, _, _, _, deferred, ..] = space.counters();
             assert_eq!(windows, 0);
             if mode == WindowMode::Credit {
                 assert_eq!((plans, deferred), (36, 0));
             } else {
                 assert_eq!((plans, deferred), (1, 35));
+            }
+        }
+    }
+    #[test]
+    fn every_projection_quote_covers_the_decoder_with_mixed_group_pressure() {
+        let mut seed = 17u64;
+        for bits in [1, 3, 7, 12, 23, 31] {
+            let alphabet = 1usize << bits;
+            let mut marks = Vec::new();
+            let mut codes = Vec::new();
+            for group in 0..129 {
+                marks.push(codes.len());
+                let n = alphabet.min(1 + group * 7 % 113);
+                let mut labels = Vec::new();
+                for i in 0..n {
+                    seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    labels.push(if group % 4 == 0 {
+                        i as u32
+                    } else {
+                        (seed % (alphabet as u64)) as u32
+                    });
+                }
+                labels.sort_unstable();
+                labels.dedup();
+                codes.extend(labels);
+            }
+            for axis in [
+                Orientation::Ternary(Some(0)),
+                Orientation::BranchDepth(3),
+                Orientation::Ternary(Some(4)),
+                Orientation::Binary,
+            ] {
+                let index = Bands::forks(codes.clone(), marks.clone(), alphabet, axis);
+                for first in [0, 1, 37, 62, 63, 64, 65, 126, 128] {
+                    for cap in [1, 8, 9, 63, 64, 65, 511, 512, 65536] {
+                        let mut w = Work::default();
+                        if let Some((rows, n, bound)) =
+                            index.fit_packet::<true>(first..129, cap, u64::MAX, bits, &mut w)
+                        {
+                            let before = w.read_bytes;
+                            let mut packet = index.load_packet(rows.clone(), n, bits, &mut w);
+                            let last = marks.get(rows.end).copied().unwrap_or(codes.len());
+                            let expected = &codes[marks[first]..last];
+                            let mut got = Vec::new();
+                            for _ in rows {
+                                got.extend(packet.group().map(|x| x as u32));
+                            }
+                            assert_eq!(got, expected);
+                            assert!(packet.empty());
+                            assert!(
+                                w.read_bytes - before <= bound,
+                                "bits {bits}, from {first}, cap {cap}"
+                            );
+                        }
+                    }
+                }
             }
         }
     }

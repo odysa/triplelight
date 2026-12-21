@@ -4588,3 +4588,135 @@ python3 -B credit_check.py --panel a68
 python3 -B credit_check.py --panel a68 --data "$DATA" --builder "$OUT/build" \
   --driver "$OUT/probe" --output "$OUT/ranked"
 ```
+
+## A69 · A deterministic bound on all speculative reads
+
+On the same detached image, compare two prefix readers with
+`TL_SUCCINCT_CONTINUATION=frontier` and
+`TL_SUCCINCT_FRONTIER_SOURCE=staged`. The control sets
+`TL_SUCCINCT_FRONTIER_WINDOW=off`. The `prepaid` and `refund`
+readers both limit speculation to a fraction of the compulsory
+scalar suffix reads earned by actual output. The second also
+recovers credit on delivery of a decoded label. All remain opt-in.
+The file and query result are unchanged.
+
+```text
+A68   spend up to one quarter of scalar suffix floor on price probes
+      -> decode without a byte reservation -> serve packet
+
+A69   reserve all future head growth before admitting windows
+      -> debit actual planning, including failures and support cuts
+      -> quote a complete reconstruction -> admit only if covered
+      -> debit actual reconstruction -> merge and serve
+      -> refund only delivered packet labels (refund arm)
+```
+
+**Domain and comparison.** The program applies to lane-free
+detached layouts with a flat or projected retained component,
+at most 2³²−1 edges and at most 2³¹ object symbols. A predicate
+scan reuses a single slot. A subject scan requires at most 65,536
+predicate slots. Both paths use the same grant and the same source
+and translation policy. The guarantee concerns `Work.read_bytes`,
+the nominal bytes charged for immutable index accesses. It places
+no bound on elapsed time, heap traffic, temporary-array touches,
+OS reads or CPU cycles. It compares to the matching scalar
+continuation, which can be slower than other query algorithms.
+
+**Protecting the comparison.** For `s` slots and `k` moved columns,
+each admitted allocation for speculative paths must leave
+`16·(s+1)·k` bytes free. This covers one 16-byte head per column
+per slot and an extra array during growth. Insufficient space
+disables the speculative path without changing head admission.
+Thus the heap, support and source work do not increase. Converting
+the end of a logical interval to a retained boundary is charged
+as planning. It waits for 64 retained deliveries and a nonempty
+low suffix, sufficient to cover the 256-byte maximum of a dense
+rank or 32 packed omission probes. A lower direct object can
+stop the sink before delivery of a waiting retained label. It
+earns that label no credit. A delivered retained label earns
+credit even when its callback asks to stop.
+
+**Pricing a packet.** A projection walk that succeeds in pricing
+the packet uses the same child cuts and terminal delimiter selects
+as gathering it. Reserve this measured work again, plus a merge
+allowance for each projection node with two nonempty children.
+Per 64 intersecting groups, the `Both`, `Choice`, `Branch` and
+`Ternary` cases require at most 0, 16, 32 and 56 bytes respectively.
+A flat interval prices both cuts and can include an extra owner
+rank. A68's guard applies at every planning step.
+
+For a low matrix slice containing `n` labels and `b` layers the
+additional allowance in bytes is
+
+```text
+8·(1+ceil(n/64)) + Σ[0≤d<b] min(24n, 192·2^d + floor(n/8)).
+```
+
+The first term covers intersecting marker words. At depth `d`
+there are at most `2^d` active nodes, including a virtual
+continuation of each small scalar tail. A node of size at most
+eight spends at most 24 bytes per item per layer, hence at most
+192. Larger nodes use at most two ranks of 24 bytes each plus
+overlapping payload words, at most `16 + floor(n_node/8)` bytes.
+These costs are bounded by both summands inside the minimum,
+after summing across the disjoint node positions. Fully projected
+leaves can omit the marker reads. Arity, rank sample layout
+or decoder changes require repricing these bounds.
+
+**Theorem.** At every interruption and at completion, let `R₀`
+denote scalar continuation reads. For each active predicate
+epoch `p` let `d_p` count delivered retained labels and `c_p`
+count the subset delivered from packets. Set `β=16b`,
+`F=Σβd_p` and `W=Σβc_p`. Every scalar route must inspect the
+payload word and rank sample at each low layer, so `F≤R₀`.
+The guard debits all price attempts and actual reconstruction,
+including labels left unused. A packet must fit before its
+reconstruction starts. Remaining balances stay nonnegative
+and resets discard credit. Summing the balances gives
+`spent ≤ F/4 + W` in the refund arm and `spent ≤ F/4` in
+the prepaid arm. Only the unbatched part of scalar work remains,
+and every delivered packet label skips at least `β` scalar
+reads. Therefore
+
+```text
+R ≤ R₀ − W + spent ≤ R₀ + F/4 ≤ 1.25 R₀.
+```
+
+No probabilistic assumption about future consumption is needed.
+The ratio is a uniform baseline guarantee for this instrumented
+algorithm. Related concerns include protecting an online baseline
+in [Conservative Bandits](https://proceedings.mlr.press/v48/wu16.html)
+and limited exploration during joins in
+[SkinnerDB](https://www.vldb.org/pvldb/vol11/p2074-trummer.pdf).
+The specific mechanism here prices compressed packet inversion
+from measured projection cuts and per-layer bounds. No priority
+claim follows from these comparisons.
+
+**Experiment.** The [A69 ledger](../bench/vldb/unified/succinct/results/credit-a69/)
+checks 330 traces across the original six A67 inputs. Among
+132 guarded comparisons to off, 20 use fewer nominal bytes,
+12 use more and 100 tie. The largest increase is from 502,456
+to 510,904 bytes on citations at SPO 1,024. On the four fully
+projected synthetic fixtures, the guarded arms never activate
+and match the scalar read count, including burst. Full SPO
+results are below. The last four columns describe refund alone.
+
+| Graph | Off | Prepaid | Refund | Plan | Decode | Decode bound | Credit recovered |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 46,205,128 | 39,607,384 | 21,362,664 | 18,512 | 4,694,128 | 9,459,174 | 14,244,384 |
+| Citations | 173,318,344 | 129,964,136 | 58,307,792 | 1,119,136 | 12,948,776 | 23,417,602 | 34,143,616 |
+
+Refund decodes 63,591 and 266,747 labels, with peak tracked
+temporary storage of 129,748 and 371,772 bytes respectively.
+It preserves fewer of the full-scan savings than unguarded
+A68 cached, especially on citations. Cost underestimation is
+tested over both flat and mixed projections, small and high
+degrees, irregular starts, 1 to 31-bit domains and partial
+consumption. Cardinality and density hints influence how large
+an interval to ask for, never admission safety.
+
+```sh
+python3 -B credit_check.py --panel a69
+python3 -B credit_check.py --panel a69 --data "$DATA" --builder "$OUT/build" \
+  --driver "$OUT/probe" --output "$OUT/prepaid"
+```

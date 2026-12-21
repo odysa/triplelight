@@ -9,7 +9,7 @@ mod tests;
 
 #[cfg(feature = "frontier_trace")]
 thread_local! {
-    static RECEIPT: std::cell::Cell<[u64; 23]> = const { std::cell::Cell::new([0; 23]) };
+    static RECEIPT: std::cell::Cell<[u64; 28]> = const { std::cell::Cell::new([0; 28]) };
 }
 
 struct Plan {
@@ -47,6 +47,8 @@ fn enabled() -> Option<(u32, Source, WindowMode)> {
             Ok("credit") => WindowMode::Credit,
             Ok("cached") => WindowMode::Cached,
             Ok("ranked") => WindowMode::Ranked,
+            Ok("prepaid") => WindowMode::Prepaid,
+            Ok("refund") => WindowMode::Refund,
             _ => WindowMode::Off,
         };
         Some((delay, source, window))
@@ -57,7 +59,7 @@ impl Relation {
     /// Available only to the standalone research driver. One receipt
     /// per visit on its calling thread, never attached to an index.
     #[cfg(feature = "frontier_trace")]
-    pub fn take_frontier() -> [u64; 23] {
+    pub fn take_frontier() -> [u64; 28] {
         RECEIPT.take()
     }
 
@@ -95,7 +97,7 @@ impl Relation {
         prefix: &[u64],
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> Option<[u64; 23]> {
+    ) -> Option<[u64; 28]> {
         let Plan {
             order,
             bounds: (lo, hi),
@@ -112,12 +114,12 @@ impl Relation {
             return None;
         }
         if hi.is_some_and(|bound| lo >= bound) {
-            return Some([0; 23]);
+            return Some([0; 28]);
         }
         let fixed = match prefix {
             [p] => {
                 let Some(id) = self.domain[1].lookup(*p, w) else {
-                    return Some([0; 23]);
+                    return Some([0; 28]);
                 };
                 Some(id)
             }
@@ -127,7 +129,7 @@ impl Relation {
         let band =
             (if lo == 0 { 0 } else { d.lower(lo, w) })..hi.map_or(d.len(), |h| d.lower(h, w));
         if band.is_empty() {
-            return Some([0; 23]);
+            return Some([0; 28]);
         }
         let (first, second) = if let Some(p) = fixed {
             (p..p + 1, band)
@@ -199,7 +201,7 @@ impl Relation {
                 frontier.reset();
             }
         }
-        let mut result = [0; 23];
+        let mut result = [0; 28];
         result[..8].copy_from_slice(&frontier.counters());
         result[8..13].copy_from_slice(&[
             groups,

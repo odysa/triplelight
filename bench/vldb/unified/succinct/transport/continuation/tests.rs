@@ -80,7 +80,7 @@ fn verify(
     plan: Plan,
     prefix: &[u64],
     stop: usize,
-) -> ([u64; 23], Work) {
+) -> ([u64; 28], Work) {
     let [a, b, _] = plan.order;
     let (lo, hi) = plan.bounds;
     let field = if prefix.is_empty() { a } else { b };
@@ -411,4 +411,74 @@ fn interleaved_retained_credit_is_conserved_across_all_predicates_and_cap_fallba
             }
         }
     }
+}
+
+#[test]
+fn prepaid_prefix_regret_charges_mask_growth_support_setup_and_unobserved_packets() {
+    let mut rows = Vec::new();
+    let mut seed = 7;
+    for s in 0..1801 {
+        for p in 0..3 {
+            if p == 1 && s % 7 == 0 || p == 2 && s % 3 != 0 {
+                continue;
+            }
+            if (p + s) % 5 == 0 {
+                for v in [0, 40_000, 80_000, 120_000, 160_000, 200_000, 240_000, MAX] {
+                    rows.push([s, p, v]);
+                }
+            }
+            if (s + p) % 25 == 0 {
+                continue;
+            }
+            for _ in 0..(1 + (s * 13 + p * 5) % 11) {
+                seed = seed * 16387 % 262_147;
+                rows.push([s, p, seed]);
+            }
+        }
+    }
+    rows.sort_unstable();
+    let mut packets = 0;
+    let mut denied = 0;
+    for (local, signed) in [(false, true), (true, false)] {
+        let index = build(&rows, local, signed);
+        for order in [SPO, PSO] {
+            let reference = sorted(&rows, order);
+            for budget in [256, 8192, 1 << 20] {
+                for stop in [1, 31, 511, 2048, 7777, usize::MAX] {
+                    let setup = |mode| {
+                        let mut options = plan(order, true);
+                        options.window = mode;
+                        options.source = Source::Staged;
+                        options.budget = budget;
+                        options
+                    };
+                    let (plain, base) =
+                        verify(&index, &reference, setup(WindowMode::Off), &[], stop);
+                    for mode in [WindowMode::Prepaid, WindowMode::Refund] {
+                        let (m, w) = verify(&index, &reference, setup(mode), &[], stop);
+                        let (spent, bound, redeemed) = (m[14] + m[23], m[24], m[25]);
+                        let floor = m[21];
+                        assert_eq!(m[..7], plain[..7]);
+                        assert_eq!(m[8..13], plain[8..13]);
+                        assert_eq!(base.decoded, w.decoded);
+                        assert!(m[23] <= bound && redeemed <= floor && floor <= base.read_bytes);
+                        assert!(spent <= redeemed + floor / 4);
+                        assert!(
+                            w.read_bytes + redeemed <= base.read_bytes + spent,
+                            "{base:?}, {w:?}, {m:?}"
+                        );
+                        assert!(4 * w.read_bytes <= 5 * base.read_bytes);
+                        assert!(m[16] - m[17] <= m[18]);
+                        if mode == WindowMode::Prepaid {
+                            assert_eq!(redeemed, 0);
+                        }
+                        packets += m[15];
+                        denied += m[20];
+                    }
+                }
+            }
+        }
+    }
+    assert!(packets > 0, "an unexercised upper bound proves nothing");
+    assert!(denied > 0);
 }
