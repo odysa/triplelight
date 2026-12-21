@@ -10,6 +10,22 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_covered_and_fully_materialized_labels(self):
+        results = panel.replay(ROOT / "cover-v4.jsonl")
+        self.assertEqual(sum(r["n"] for r in results), 72)
+        by_case = {(r["data"], r["arm"]): r for r in results}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            minimal, trained, dual = [by_case[graph, arm] for arm in panel.COVERS]
+            self.assertEqual(minimal["payload"], dual["payload"])
+            self.assertEqual(minimal["framing"], dual["framing"])
+            self.assertLessEqual(minimal["bytes"], trained["bytes"])
+            self.assertLessEqual(minimal["bytes"], dual["bytes"])
+            self.assertLess(trained["replicas"], dual["replicas"])
+        self.assertEqual(by_case["ontology", "cover"]["bytes"], 443181)
+        self.assertEqual(by_case["citations", "cover"]["bytes"], 1430170)
+        self.assertEqual(by_case["citations", "trained_cover"]["operations"]["rev"]["bytes"], 735384)
+        self.assertEqual(by_case["citations", "dual"]["operations"]["rev"]["bytes"], 607244)
+
     def test_two_partial_projections(self):
         results = panel.replay(ROOT / "margins-v3.jsonl")
         self.assertEqual(sum(r["n"] for r in results), 48)

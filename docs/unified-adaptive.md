@@ -660,3 +660,148 @@ nice -n 15 python3 -B "$d/panel.py" "$new_margins" --binary /tmp/tl-panel \
   --arms six sparse matched margins
 python3 -B "$d/panel.py" "$d/evidence/margins-v3.jsonl" --replay
 ```
+
+## Fourth design using selected runs of exact labels
+
+The third reader spent extra accesses on both exception lookup and
+opposite probes. The fourth drops the exception map entirely. It keeps
+both partial projections, then completes the low labels in chosen
+consecutive runs of endpoint pairs. Each selected pair supplies every
+missing low bit for its two endpoint lists. All selected bits count
+as replicas, including the ones needed to disambiguate matchings.
+
+```mermaid
+flowchart LR
+  A[Before, two projections] --> B[Search shared correction keys]
+  B --> C[Otherwise probe projected endpoint]
+  D[After, same projections] --> E{Endpoint selected}
+  E -->|Yes| F[Read full targets directly]
+  E -->|No| G{Singleton target pair}
+  G -->|No| H[Emit both]
+  G -->|Yes| I{Lower opposite endpoint selected}
+  I -->|Yes| J[Probe exact original ID rank]
+  I -->|No| K[Probe original pair rank]
+```
+
+### Exact coverage condition
+
+An unselected singleton asks the lower candidate's list whether it
+contains the origin. A selected opposite endpoint answers this
+question on the exact rank. Otherwise it tests only the origin's pair.
+Both hits and misses are decisive with an exact rank. When both
+endpoints are unselected, the third design's sixteen-case proof
+characterizes the five failure shapes. Consequently the new reader
+is correct in both directions **if and only if** at least one of the
+two endpoint pairs is selected in each occupied cell of shape 6, 9,
+11, 13 or 14. The necessity concerns this particular one-probe rule.
+A reader that probes both candidates has a different feasible set.
+
+### Physical price and solver
+
+Matrix kind 4 appends two arrays of runs. For each axis a four-byte
+count precedes sorted records of three little-endian 32-bit integers.
+A record gives the first selected pair, the exclusive end and a signed
+byte displacement. A maximal selected interval whose edge ordinals
+span [a,b) stores ceil(b/8) − floor(a/8) contiguous low bytes. For
+ordinal k, read bit k mod 8 of byte floor(k/8) plus the displacement.
+The displacement is the number of preceding low bytes minus floor(a/8).
+Each interval adds at most two partially occupied bytes. With at most
+ceil(E/4) runs per direction and E below 2³² the displacement fits
+i32. Opening checks interval order and bounds, recomputes displacement
+and reads exactly the required low bytes. It performs no replanning.
+After the two fixed length fields, an interval costs exactly
+
+```text
+12 + ceil(b/8) − floor(a/8) bytes.
+```
+
+Let xᵢ indicate whether pair i is selected. Add a hard coverage clause
+xᵣ ∨ x꜀ for each of the five exceptional shapes. Row decisions are
+positive cut events, column decisions negative. Each hard clause is
+one directed arc from the column vertex to the row vertex. Let [aᵢ,bᵢ)
+be the edge span of pair i. With virtual unselected endpoints just
+outside each axis, charge the following for stored-byte price B,
+construction price A per emitted record and price Hᵢ for the forecast
+work of leaving pair i unselected.
+
+```text
+B (floor(bᵢ/8) − floor(aᵢ/8)) xᵢ
++ (12B + A) xᵢ (1 − xᵢ₋₁)
++ B [bᵢ mod 8 ≠ 0] xᵢ (1 − xᵢ₊₁)
++ Hᵢ (1 − xᵢ).
+```
+
+The first term telescopes across each selected run. The second charges
+the record once, and the third rounds up only its final byte. The last
+term uses the sum, over singleton labels in that pair, of the training
+visits to their fixed endpoints times 7r + d + m. It approximates the
+saving from avoiding one opposite word and its decode and miss, less
+reading one low byte. It omits variable search depth, amortization
+across labels and the run-directory search. This is a forecast model.
+The physical byte terms are exact.
+
+Unary terms use terminal arcs. Adjacent choices have the same sign
+so each transition takes one ordinary directed arc. Every feasible
+selection therefore induces a cut of its price and every finite cut
+induces a selection with exactly that price. Selecting all pairs is
+always feasible and costs less than 2⁶¹ for the permitted dimensions
+and u16 prices. Clipping any Hᵢ at 2⁶¹ preserves the optimum. With
+A and all Hᵢ zero and positive B, the result minimizes the complete
+image size for this fixed reader, ordering, pairing and record format.
+It need not outperform the third layout or other pairing choices.
+
+The [solver](../bench/vldb/unified/adaptive/matrix/cover.rs) builds
+the graph with O(R+C) vertices and O(R+C+K) arcs in O(E+R+C) time,
+then applies a general blocking-flow algorithm with the conservative
+O(V² M) bound for V vertices and M arcs. Augmenting paths use a heap
+stack. Scanning a selected endpoint requires O(log(L+1)) to find the
+run in a directory of L runs followed by direct adjacency access.
+An unselected singleton needs an opposite run search and an
+O(log(d+1)) membership probe as well. Selected and unselected readers
+still emit ordered masks to the same intersection and count paths.
+
+Binary graph cut energies are established, as are partially materialized
+adjacency views such as [A+ indexes](https://arxiv.org/pdf/2004.00130#page=6).
+The specific result to examine is the necessary and sufficient
+one-probe coverage condition together with exact joint pricing of
+the physical completion runs. The
+[oracle](../bench/vldb/unified/adaptive/matrix/cover_tests.rs)
+evaluates unselected probes against the actual endpoint lists and
+prices serialized records. It checks all 64 selections on each of
+4,096 small matrices and compares the best feasible price to the cut.
+A separate test sends an augmenting path through 65,536 vertices.
+
+### Fourth training panel
+
+The [fourth ledger](../bench/vldb/unified/adaptive/evidence/cover-v4.jsonl)
+uses `ca7148fc5ec8c698ceeb7c7be0d79faee9630255`. All 72 starts finished
+with matching answer digests. Cover minimizes bytes alone, trained
+uses the forecast above, and dual selects every pair without running a
+solver. Dual therefore stores both complete adjacency directions and
+charges all low bytes. Its remaining high labels are still classified
+as shared payload. Use the full image size for comparisons.
+
+| Input | Arm | Image bytes | Run bytes | Low bytes | Forward p50 µs | Reverse p50 µs | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Cover | 443,181 | 1,848 | 4,810 | 0.33 | 0.38 | 216.12 |
+| Ontology | Trained | 445,416 | 432 | 8,461 | 0.29 | 0.29 | 217.41 |
+| Ontology | Dual | 454,521 | 120 | 17,878 | 0.21 | 0.29 | 5.22 |
+| Citations | Cover | 1,430,170 | 2,940 | 2,463 | 2.50 | 4.25 | 48.20 |
+| Citations | Trained | 1,483,224 | 14,724 | 43,733 | 1.00 | 1.56 | 56.14 |
+| Citations | Dual | 1,512,993 | 24 | 88,202 | 0.54 | 0.77 | 17.97 |
+
+Training halved the number of low bytes compared with dual on both
+inputs but saved only about 2% of total image bytes. Citations still
+required 735,384 logical bytes for 96 reverse requests against 607,244
+for dual. Construction on ontology took over forty times as long as
+dual. On random data the minimum-byte cover saved 249,849 bytes but
+took 236 ms to build against 70 ms and its forward median was 0.83 µs
+against 0.17 µs. A better solver alone cannot fix the small fraction
+of total storage affected by low-bit completion.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_cover" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six matched margins cover trained_cover dual
+python3 -B "$d/panel.py" "$d/evidence/cover-v4.jsonl" --replay
+```
