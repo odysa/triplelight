@@ -77,6 +77,18 @@ class CheckTrials(unittest.TestCase):
         self.assertIsNone(controls("meeting")["diagonal"])
         self.assertIsNone(controls("disabled")["strip"])
 
+    def test_prefixes_preserve_policy_and_do_not_admit_online_staged_arms(self):
+        for policy in ("sink4", "solo1", "bid4-4", "cycle-reserve1", "cycle-priced4"):
+            for strategy in ("prefix", "bag"):
+                self.assertEqual(controls(strategy + "-" + policy),
+                                 dict(controls(policy), factor="fan-" + strategy))
+        for strategy in ("prefix", "bag", "online"):
+            self.assertEqual(controls("fan-" + strategy),
+                             dict(controls("meeting"), factor="fan-" + strategy))
+        for bad in ("online-sink1", "fan-bag4", "prefix-guarded", "bag-bid1-3", "prefix-cycle2"):
+            with self.assertRaises(ValueError):
+                controls(bad)
+
     def test_legacy_controls_only_as_a_complete_inactive_extension(self):
         settings = {"main": controls("main")}
         legacy = {"main": {k: v for k, v in controls("main").items() if k not in ("closed", "support", "bridge", "domain", "open")}}
