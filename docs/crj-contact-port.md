@@ -97,3 +97,59 @@ including any historical projected-frame configurations. A current
 binary may have different frame controls, memory bounds and optional
 cost policies. Result verification reads archived typed answers,
 digests, work and failures independently of the live worker.
+
+## Diagnostic parity
+
+The ordered control suite compares two executables under the same
+`control` frame instrumentation. Native frontier selection retains
+the hash layout for this comparison. The 461 paired records cover
+160 linked admission diagnostics, 224 owner transfer cases, 24
+row-lifetime cases, 16 combined controls and 37 pressure attempts.
+All 437 completions and 24 budget refusals matched. We check every
+shared non-clock field including the cutoff prefix of interrupted
+attempts. The port adds seven separately hashed frontier counters.
+These comparisons certify the retained controls only. The mixed-layout
+unit tests exercise actual transitions from sorted to hashed storage.
+
+| Build | Commit | Local unit-test binary SHA-256 |
+|---|---|---|
+| `codex/vldb-contact-recover-measured` | `d139e50295e7171e05a5462268c35a119cd2ab31` | `2b586fc744a00f6e9e6faf2286e7986d544347ef0730ba33783adc28371f7526` |
+| `codex/vldb-contact-port-measured` | `6bb47efc5b28eb6ba40a6dda97b8ef000b791590` | `8e0e89342c50384d34118c6fa45dabdd3b51211748d3fff66dcb8044b2f874a4` |
+
+The [complete paired records](../bench/results/crj-contact/port/controls.json.gz)
+retain both sets of native timing counters, with archive SHA-256
+`9497c5930391a36262d3613f329e2ca0db2db9ad2d015233610713379fae0790`.
+Timing fields can differ across runs. Their values are excluded from
+the shared and port hashes in the [checks](../bench/results/crj-contact/port/checks.json).
+These unoptimized diagnostic records do not estimate throughput.
+
+Run the following offline audit from the evidence checkout.
+
+```sh
+python3 -B bench/vldb/crj/contact_port.py | cmp - bench/results/crj-contact/port/checks.json
+```
+
+For fresh records, set `MEASURED` and `PORT` to clean checkouts of the
+two pinned commits and `WORK` to an empty absolute directory. Run
+in a clean shell on a 64-bit machine with Rust 1.100.0.
+
+```sh
+export CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_TEST_DEBUG=0
+export RUST_TEST_THREADS=2 TL_CRJ_FRAME=control TL_CRJ_FRAME_ORDER=1
+capture_contact() (
+  cd "$1"
+  cargo +1.100.0 test --locked -p triplelight-exec --lib -- \
+    path::crj::rectangle::tests::contact::window:: \
+    path::crj::rectangle::tests::contact::transfer:: \
+    path::crj::rectangle::tests::contact::rent:: --nocapture
+)
+capture_contact "$MEASURED" > "$WORK/original.log"
+capture_contact "$PORT" > "$WORK/port.log"
+python3 -B bench/vldb/crj/contact_port.py --logs "$WORK/original.log" "$WORK/port.log" \
+  --save "$WORK/paired.json.gz" | cmp - bench/results/crj-contact/port/checks.json
+```
+
+The archive records the raw dispatch payload of each diagnostic.
+The checker groups those payloads by scenario and policy before
+comparison so parallel test completion order does not affect replay.
+Repeated diagnostics for any one key retain their original order.

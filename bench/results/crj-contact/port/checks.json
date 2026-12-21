@@ -1,0 +1,32 @@
+{
+  "additions": [
+    "bracket_hits",
+    "bracket_misses",
+    "frontier",
+    "frontier_capacity",
+    "frontier_hashed",
+    "frontier_slots",
+    "frontier_sorted"
+  ],
+  "attempts": 461,
+  "by_control": {
+    "contact_recover": 16,
+    "contact_rent": 160,
+    "contact_rent_pressure": 4,
+    "contact_transfer": 224,
+    "contact_transfer_pressure": 17,
+    "contact_window": 24,
+    "contact_window_pressure": 16
+  },
+  "port_sha256": "6fdaf46ee1f6283c5bc369c2fccc3e732044851f0b2866125970b1b0ec185715",
+  "refusals": {
+    "contact_rent_pressure": 1,
+    "contact_transfer_pressure": 11,
+    "contact_window_pressure": 12
+  },
+  "shared_sha256": "69541f442907bff2c4b00df087388a19fd6b51769de55d6c5d8ff886f845392b",
+  "sources": {
+    "measured": "d139e50295e7171e05a5462268c35a119cd2ab31",
+    "port": "6bb47efc5b28eb6ba40a6dda97b8ef000b791590"
+  }
+}
