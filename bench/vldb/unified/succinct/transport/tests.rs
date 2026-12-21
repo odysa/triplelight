@@ -90,3 +90,30 @@ fn exact_memory_rejection_emits_nothing() {
         &mut |_, _| panic!("a single SOP run exceeds budget")
     ));
 }
+
+#[test]
+fn sparse_object_bitmap_keeps_external_ids_at_full_precision() {
+    use crate::contract::Index;
+    let mut rows = Vec::new();
+    for s in 0..591u64 {
+        for p in 0..4u64 {
+            for k in 0..26u64 {
+                let o = (s * 41 + p * 67 + k * 313) % 383;
+                rows.push([s, p, u64::MAX - (o + o / 7)]);
+            }
+        }
+    }
+    rows.sort_unstable();
+    let index = Relation::construct(&rows, 0);
+    assert!(matches!(index.domain[2], super::Alphabet::Bitmap { .. }));
+    for order in ORDERS {
+        let mut expected = rows.clone();
+        expected.sort_unstable_by_key(|t| order.map(|j| t[j]));
+        let mut actual = vec![];
+        index.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+            actual.push(t);
+            true
+        });
+        assert_eq!(actual, expected);
+    }
+}
