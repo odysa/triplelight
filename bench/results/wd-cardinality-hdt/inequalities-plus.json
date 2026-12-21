@@ -1,0 +1,58 @@
+{
+  "corpus": {
+    "disagreements": 0,
+    "disagreements_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "totals": {
+      "above": 122,
+      "above_checked": 47,
+      "new_exact": 246,
+      "new_exclusion": 198,
+      "originally_unanchored": 594,
+      "positive": 148,
+      "positive_checked": 54,
+      "positive_tight": 0,
+      "unknown_to_empty": 1
+    }
+  },
+  "earlier_sha256": "ae6d64a0628c35f1cdb57347ce102b5c9a0fbfd83dffd43ee547c81616907f3c",
+  "families": {
+    "multiple_bgps": {
+      "disagreements": 0,
+      "disagreements_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "totals": {
+        "above": 18,
+        "above_checked": 16,
+        "new_exact": 166,
+        "new_exclusion": 149,
+        "originally_unanchored": 203,
+        "positive": 25,
+        "positive_checked": 22,
+        "positive_tight": 0,
+        "unknown_to_empty": 1
+      }
+    },
+    "opts": {
+      "disagreements": 0,
+      "disagreements_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "totals": {
+        "above": 44,
+        "above_checked": 31,
+        "new_exact": 80,
+        "new_exclusion": 49,
+        "originally_unanchored": 209,
+        "positive": 50,
+        "positive_checked": 32,
+        "positive_tight": 0,
+        "unknown_to_empty": 0
+      }
+    },
+    "single_bgps": {
+      "disagreements": 0,
+      "disagreements_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+      "totals": {}
+    }
+  },
+  "format": "wd-direct-inequalities-v1",
+  "include_diagnostic": true,
+  "measured_sha256": "47bc882dc484f8f58063d2eabf3bfe3644cf95a925956a2d60a72cf12762739d"
+}

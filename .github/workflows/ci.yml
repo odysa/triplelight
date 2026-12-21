@@ -113,6 +113,17 @@ jobs:
           cmp bench/results/crj-strips/retention.json "$RUNNER_TEMP/crj-retention.json"
           python3 -B -m bench.vldb.crj.oracle.exhaustive > "$RUNNER_TEMP/crj-counts.json"
           cmp bench/results/crj-theory/exhaustive.json "$RUNNER_TEMP/crj-counts.json"
+      - name: Check WDBench direct cardinalities and retain the original failed controls
+        run: |
+          r=bench/results/wd-cardinality-hdt
+          for file in SHA256SUMS primary.SHA256SUMS diagnostic.SHA256SUMS results.SHA256SUMS factors.SHA256SUMS; do
+            sha256sum --quiet -c "$r/$file"
+          done
+          python3 -B -m unittest docs.vldb.cardinality.test_hdt docs.vldb.cardinality.test_followup docs.vldb.cardinality.test_first_edge docs.vldb.cardinality.test_screen
+          python3 -B -m unittest docs.vldb.cardinality.test_residual_factors
+          python3 -B -m docs.vldb.cardinality.calibration | cmp - "$r/calibration.json"
+          python3 -B -m docs.vldb.cardinality.comparison | cmp - "$r/verified.json"
+          python3 -B -m docs.vldb.cardinality.direct_ledger --include-diagnostic | cmp - "$r/augmented.json"
       - name: Verify independent HDT path references and all three-vertex graph fixtures
         run: |
           python3 -B bench/vldb/crj/reference/tail/history.py
