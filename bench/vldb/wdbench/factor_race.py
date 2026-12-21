@@ -11,6 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from factor_fixtures import fixtures, graph
+from factor_joined import additional as joined_cases
 from factor_meter import Meter
 from factor_panel import build, environment, release, typed, work
 from factor_scope import digest, require
@@ -21,6 +22,7 @@ SIZES = (1024, 16384)
 ROUTES = ("direct", "exceptions", "auto", "race")
 INTERSECTION = ("direct", "exceptions", "race", "intersect")
 UNION = ("direct", "exceptions", "race", "union")
+JOINED = ("direct", "exceptions", "race", "joined")
 REPETITIONS = 4
 CACHE = ("hits", "misses", "reads", "bytes", "evictions")
 REQUESTS = ("initial", "repeat")
@@ -28,8 +30,10 @@ REQUESTS = ("initial", "repeat")
 
 def cases(size, routes):
     yield from fixtures(size)
-    if routes == UNION:
+    if routes in (UNION, JOINED):
         yield from additional(size)
+    if routes == JOINED:
+        yield from joined_cases(size)
 
 
 def schedule(size, routes=ROUTES):
@@ -43,7 +47,7 @@ def schedule(size, routes=ROUTES):
 
 
 def trace(raw, route):
-    if route not in ("race", "intersect", "union"):
+    if route not in ("race", "intersect", "union", "joined"):
         return work(raw)
     lines = [s for s in raw.splitlines() if s.startswith(b"plan_trace strategy=optional-mass ")]
     if not lines:
@@ -51,7 +55,12 @@ def trace(raw, route):
     require(len(lines) == 1)
     row = lines[0]
     counts = {}
-    if route == "union":
+    if route == "joined":
+        suffix = re.fullmatch(rb"(.+) joined=([0-9]+) live=([0-9]+) base_probes=([0-9]+) outcome=accepted", row)
+        require(suffix)
+        counts.update(joined=int(suffix[2]), live=int(suffix[3]), base_probes=int(suffix[4]))
+        row = suffix[1] + b" outcome=accepted"
+    if route in ("union", "joined"):
         header = re.fullmatch(rb"(.+) heads_bytes=([0-9]+) heads_refused=([0-9]+) (.+)", row)
         require(header)
         counts.update(heads_bytes=int(header[2]), heads_refused=int(header[3]))
@@ -60,7 +69,7 @@ def trace(raw, route):
         require(suffix)
         counts.update(unions=int(suffix[2]), sources=int(suffix[3]), aliases=int(suffix[4]))
         row = suffix[1] + b" outcome=accepted"
-    if route in ("intersect", "union"):
+    if route in ("intersect", "union", "joined"):
         suffix = re.fullmatch(rb"(.+) intersections=([0-9]+) meetings=([0-9]+) last_candidates=([0-9]+) outcome=accepted", row)
         require(suffix)
         counts.update(intersections=int(suffix[2]), meetings=int(suffix[3]), last_candidates=int(suffix[4]))
@@ -175,6 +184,7 @@ def controls(parser):
     options = parser.add_mutually_exclusive_group()
     options.add_argument("--intersection", dest="routes", action="store_const", const=INTERSECTION)
     options.add_argument("--union", dest="routes", action="store_const", const=UNION)
+    options.add_argument("--joined", dest="routes", action="store_const", const=JOINED)
     parser.set_defaults(routes=ROUTES)
 
 

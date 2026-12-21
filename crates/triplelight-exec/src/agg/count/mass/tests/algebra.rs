@@ -35,6 +35,7 @@ fn check_probes(star: &Star<'_, impl Snapshot>, expected: u64) -> Work {
     run(Mode::Auto);
     run(Mode::Intersect);
     let combined = run(Mode::Union);
+    assert_eq!(run(Mode::Joined).probes(), combined.probes());
     if expected > 0 {
         assert_eq!(
             (combined.unions, combined.sources, combined.aliases),
@@ -168,19 +169,20 @@ fn overflow_survives_only_live_products() {
         Mode::Race,
         Mode::Intersect,
         Mode::Union,
+        Mode::Joined,
     ] {
-        let mandatory = [outgoing(1, 0)];
+        let mandatory = [outgoing(1, 0), outgoing(1, 0)];
         let missing = [
             outgoing(2, 1),
             outgoing(3, 1),
             outgoing(4, 1),
             outgoing(5, 2),
         ];
-        let run = |optional: &[Spoke]| {
+        let run = |count: usize, optional: &[Spoke]| {
             route::count(
                 &Star {
                     graph: &huge,
-                    mandatory: &mandatory,
+                    mandatory: &mandatory[..count],
                     optional,
                 },
                 mode,
@@ -189,12 +191,14 @@ fn overflow_survives_only_live_products() {
             )
         };
         // The last zero annuls a product of 2^64 inside a single arm.
-        assert_eq!(run(&missing).exact(), 2);
-        let too_large = run(&missing[..2]);
-        assert_eq!(too_large.times(Mass::ZERO).exact(), 0);
-        let e = crate::catching_query_failure(|| Ok(too_large.exact())).unwrap_err();
-        assert_eq!(e.kind, QueryErrorKind::Storage);
-        assert!(e.to_string().contains("aggregate count overflow"));
+        for count in [1, 2] {
+            assert_eq!(run(count, &missing).exact(), 2);
+            let too_large = run(count, &missing[..2]);
+            assert_eq!(too_large.times(Mass::ZERO).exact(), 0);
+            let e = crate::catching_query_failure(|| Ok(too_large.exact())).unwrap_err();
+            assert_eq!(e.kind, QueryErrorKind::Storage);
+            assert!(e.to_string().contains("aggregate count overflow"));
+        }
     }
 }
 
@@ -239,6 +243,7 @@ fn late_failure_or_interrupt_cannot_publish_a_partial_mass() {
         Mode::Race,
         Mode::Intersect,
         Mode::Union,
+        Mode::Joined,
     ] {
         for broken in [None, Some(3)] {
             let graph = Wide {
