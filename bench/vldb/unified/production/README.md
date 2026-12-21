@@ -231,3 +231,42 @@ and any native or candidate cache warming separately at startup. A query
 immediately following verification has no certified cold-cache state.
 Receipts are versioned experiment evidence from the trusted build process.
 They provide no adversarial authentication.
+
+## Stream a native order without a full staging file
+
+The separate `production-feed` binary writes one complete physical order to
+standard output and a JSON receipt to standard error. Each row is three
+little-endian u64 IDs in **key order**. A POS record contains predicate,
+object and subject in that order. Use the base directory containing
+`MANIFEST`, and check both ends of each pipe.
+
+```sh
+set -o pipefail
+cargo build --locked --release --bin production-feed
+production-feed spo "$base" 100000000 sample.spo 2> spo.json | consumer-spo
+production-feed pos "$base" 2> pos.json | consumer-pos
+```
+
+Replace the consumers with readers of headerless 24-byte keys. A successful
+producer checks nonzero IDs, strict ordering and equality to the order's
+reported count, then emits the count and SHA-256 of the full stream. A sample
+is optional and only accepted on SPO. Its file must be new. Check its receipt
+and digest before use. A failed process may leave partial bytes, so keep the
+failure log and withhold that output from experiments.
+
+For a nonempty store of size n, let k be the requested sample size, 1 ≤ k ≤ n.
+After consuming i rows we retain floor((ik + floor(n/2)) / n). The counter
+starts at floor(n/2), adds k and emits on each wrap modulo n. Subtracting
+n − k when a wrap is due avoids overflow. Each step emits at most once and
+the final count is k. Every prefix differs from its proportional share by
+at most half a row. Emission preserves native SPO order in bounded buffers.
+
+These are deterministic systematic ranks. Periodic order, low-degree stars
+and paths can be distorted. The subset has the original sparse ID ranges.
+It does not represent an independently loaded RDF database or a random
+sample, and full-store dictionary bytes cannot be assigned proportionally.
+Report the sample as an ID-only construction control. Full-graph stream
+counts and any input reads belong to a separate experiment. The
+`native_agreement` integration test compares both streams against independent
+sorts over resolved terms for four layouts and checks the inverse formula
+for each retained rank, digest and refusal to replace an existing output.
