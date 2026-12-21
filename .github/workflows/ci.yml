@@ -95,7 +95,7 @@ jobs:
             TL_CRJ=sink4 TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
           done
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_fan_prefix*.py'
-          for build in depot1 depot2; do
+          for build in depot1 depot2 rescan1; do
             python3 -B -m bench.vldb.crj.fan_prefix_ledger "$build" > "$RUNNER_TEMP/crj-$build.json"
           done
           TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
