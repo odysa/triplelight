@@ -76,7 +76,7 @@ impl<E: EndpointFactor> Weighted<E> {
             || Some(self.input),
             |factor, batch| {
                 let (total, items) = factor.axis();
-                Axis::collect(items, Some(total), || batch.check())
+                Axis::collect(items, Some(total), strategy.ordered(), || batch.check())
             },
         );
         decision.record_outcome(if result.is_some() {

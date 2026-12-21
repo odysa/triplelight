@@ -247,16 +247,7 @@ impl<'g> Side<'g> {
         if let Some(value) = y {
             c.last = value;
             meter.event(pair, reverse, c.work, y, false, space)?;
-            let (ix, new) = self.seen.intern(Arrival { origin: id, value, next: END }, space)?;
-            // Include a real nonempty return to the root in discovery
-            // order. The root seed alone is never an arrival.
-            if new {
-                if c.first == END { c.first = ix }
-                if c.next == END { c.next = ix }
-                if c.tail != END { self.seen.edit(c.tail).next = ix }
-                c.tail = ix;
-                c.len += 1;
-            }
+            Self::append_arrival(&mut self.seen, c, id, value, space)?;
         } else {
             c.last = UNBOUND;
             // A return is a valid witness but never a second expansion.
@@ -272,6 +263,45 @@ impl<'g> Side<'g> {
             meter.event(pair, reverse, c.work, None, c.done(), space)?;
         }
         Some(y)
+    }
+
+    fn append_arrival(seen: &mut Table<Arrival>, c: &mut Cursor, id: u32, value: TermId, space: &mut Space<'_>) -> Option<()> {
+        let (ix, new) = seen.intern(Arrival { origin: id, value, next: END }, space)?;
+        // Include a real nonempty return to the root in discovery
+        // order. The root seed alone is never an arrival.
+        if new {
+            if c.first == END { c.first = ix }
+            if c.next == END { c.next = ix }
+            if c.tail != END { seen.edit(c.tail).next = ix }
+            c.tail = ix;
+            c.len += 1;
+        }
+        Some(())
+    }
+
+    /// A matched or extra row has paid exactly once before the
+    /// exception scan. Only a nonempty first answer needs resuming.
+    fn suspend_first(&self, root: TermId) -> Option<TermId> {
+        let Some(id) = self.lookup(root) else { return Some(UNBOUND) };
+        let c = self.roots.get(id);
+        if c.work != 1 { return None }
+        if c.done() { return (c.len == 0).then_some(UNBOUND) }
+        (c.len == 1 && c.node == root && c.last != UNBOUND).then_some(c.last)
+    }
+
+    /// Restore the cursor without purchasing its first edge again. Discovery order and the self-loop rule are the
+    /// same as for a normal paid arrival.
+    fn resume_first(&mut self, root: TermId, first: TermId, space: &mut Space<'_>) -> Option<()> {
+        self.recycle(space);
+        let id = self.open(root, false, space)?;
+        let c = self.roots.edit(id);
+        c.work = 1;
+        c.last = first;
+        Self::append_arrival(&mut self.seen, c, id, first, space)
+    }
+
+    fn directory_size(&self) -> u64 {
+        self.seen.bytes() + self.roots.bytes()
     }
 
     fn degree(&mut self, p: TermId, root: TermId, meter: &mut Meter) -> u64 {
