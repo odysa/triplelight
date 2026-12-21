@@ -9,6 +9,7 @@ on:
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
+      - "bench/results/unified-orders/**"
       - ".github/workflows/unified.yml"
   push:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - "docs/vldb/*role*"
       - "bench/results/role-prefix-*/**"
       - "bench/results/role-recovery-*/**"
+      - "bench/results/unified-orders/**"
       - ".github/workflows/unified.yml"
 
 concurrency:
@@ -63,6 +65,14 @@ jobs:
           python3 -W error -B -m unittest discover -s trial -p 'test_*flow*.py'
           bash -n ../../results/unified-scale-01/wd2-field-vm
           bash -n trial/scale_linux.sh
+          for worker in order_feed succinct_replay; do
+            rustc -Dwarnings --edition=2021 --test "trial/$worker.rs" -o "$RUNNER_TEMP/$worker-tests"
+            "$RUNNER_TEMP/$worker-tests" --test-threads=2
+          done
+          python3 -W error -B -m unittest discover -s trial -p 'test_order*.py'
+          bash -n trial/order_build.sh
+          bash -n ../../results/unified-orders/wd2-orders-vm
+          (cd ../../results/unified-orders && sha256sum -c freeze)
       - name: Replay grouping builds and matched dictionary transitions
         run: |
           python3 -B -m unittest docs.vldb.test_role_components
