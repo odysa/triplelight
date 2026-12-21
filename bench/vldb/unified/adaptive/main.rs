@@ -21,6 +21,7 @@ fn main() {
         adaptive::RunOrder::Stored,
         adaptive::RunOrder::Rotated,
         adaptive::RunOrder::Minimum,
+        adaptive::RunOrder::Forward,
     ] {
         let mut suffix = Vec::new();
         adaptive::OrderedRequest::new(ORDERS[0], &[], 0, None, Some([0, 0, u64::MAX]))
@@ -156,6 +157,7 @@ fn main() {
     println!("{work:?}");
 }
 #[cfg(test)]
+#[path = "diagnostics/relation.rs"]
 mod tests;
 
 #[cfg(test)]

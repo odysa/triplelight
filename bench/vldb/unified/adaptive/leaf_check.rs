@@ -50,7 +50,12 @@ fn check(bytes: &[u8], rows: &mut [Triple], work: &mut Work) -> io::Result<()> {
         let after = order.map(|i| rows[pivot][i]);
         for (lower, skip) in [(None, 0), (Some(after), pivot + 1)] {
             let request = OrderedRequest::new(order, &[], 0, None, lower)?;
-            for plan in [RunOrder::Stored, RunOrder::Rotated, RunOrder::Minimum] {
+            for plan in [
+                RunOrder::Stored,
+                RunOrder::Rotated,
+                RunOrder::Minimum,
+                RunOrder::Forward,
+            ] {
                 let mut gold = rows[skip..].iter();
                 let charge = if plan == RunOrder::Stored {
                     &mut *work

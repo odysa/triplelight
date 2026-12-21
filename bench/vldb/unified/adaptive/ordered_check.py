@@ -137,8 +137,8 @@ class Forecast:
 
 
 class Family:
-    def __init__(self,samples):
-        self.plans={"direct":Forecast(samples),**{k:Forecast(samples,k) for k in route_check.MODES}}
+    def __init__(self,samples,modes=route_check.MODES):
+        self.plans={"direct":Forecast(samples),**{k:Forecast(samples,k) for k in modes}}
 
     def capture(self,*args):
         for forecast in self.plans.values():

@@ -37,7 +37,8 @@ OWN=["repaired","fixstrict",position.DIRECT]
 JOINT="tl-axis-placement-6"
 ORDERED="tl-axis-placement-7"
 ROUTES="tl-axis-placement-8"
-READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES)}
+FORWARD="tl-axis-placement-9"
+READERS={ORDERED:("direct",),ROUTES:("direct",*route_check.MODES),FORWARD:("direct",*route_check.MODES,"forward")}
 PAIRED=[*OWN,*position.JOINT]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
@@ -130,8 +131,8 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        ordered=args.ordered or args.routes
-        head=dict(format=ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        ordered=args.ordered or args.routes or args.forward
+        head=dict(format=FORWARD if args.forward else ROUTES if args.routes else ORDERED if args.ordered else JOINT if args.joint else DIRECT if args.occurrences else REPAIR if args.repaired else POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
@@ -164,7 +165,11 @@ def measure(args):
                         if arm==position.DIRECT:
                             reference=[]
                         paired=(args.joint or ordered) and (arm==position.DIRECT or arm in position.JOINT)
-                        walk=(ordered_check.Family if args.routes else ordered_check.Forecast)(samples) if ordered else None
+                        walk=None
+                        if args.routes or args.forward:
+                            walk=ordered_check.Family(samples,READERS[head["format"]][1:])
+                        elif args.ordered:
+                            walk=ordered_check.Forecast(samples)
                         row["audit"],row["plans"],row["positions"]=position.audit(
                             url,image,n,k,arm,samples,reference=reference if paired else None,walk=walk)
                         if walk:
@@ -276,7 +281,7 @@ def records(path):
 
 def replay(path):
     head,*rows,footer=records(path)
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED],FORWARD:[PAIRED]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -302,7 +307,7 @@ def replay(path):
             event,=build["events"]
             peak=peak_axis=queued=scan_ns=0
             if head["format"] in READERS:
-                plans=build["walk"] if head["format"]==ROUTES else {"direct":build["walk"]}
+                plans=build["walk"] if head["format"] in (ROUTES,FORWARD) else {"direct":build["walk"]}
                 pair={key:ordered_check.Pair(plans[key],key!="direct") for key in READERS[head["format"]]}
         if task.startswith("scan_"):
             direct,=row["events"]
@@ -323,7 +328,7 @@ def replay(path):
             else:
                 rec[key]=values
             if key==READERS[head["format"]][-1]:
-                if head["format"]==ROUTES:
+                if head["format"] in (ROUTES,FORWARD):
                     route_check.reconcile(rec)
                 pending_peek=None
                 yield rec
@@ -384,7 +389,7 @@ def replay(path):
                 rec.update({f:name.get(f,0) for f in ("generated_parts","generated_slots",
                           "carrier_s","carrier_o","representatives","rank_planes","peak_rank_bytes","event_bytes")})
                 rec["rank_reads"]=event["rank_reads"]
-                if head["format"] in (JOINT,ORDERED,ROUTES):
+                if head["format"] in (JOINT,ORDERED,ROUTES,FORWARD):
                     rec.update({f:name.get(f,0) for f in ("offered","overpriced","underpriced",
                                "reassigned","reassigned_rows","activated","retired","rotated","naive_removed")})
                     rec["net_removed"]=build["audit"]["removed"]
@@ -414,6 +419,7 @@ def main():
     mode.add_argument("--joint",action="store_true")
     mode.add_argument("--ordered",action="store_true")
     mode.add_argument("--routes",action="store_true")
+    mode.add_argument("--forward",action="store_true")
     p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED,*natural_check.RUNS,*route_check.PATTERNS),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
@@ -421,7 +427,7 @@ def main():
     args=p.parse_args()
     if not args.replay:
         require(args.input and args.binary and min(args.caps)>0,"binary, input and caps required")
-        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.ordered or args.routes) or max(args.caps)<=256,"position audit limit")
+        require(not (args.positions or args.repaired or args.occurrences or args.joint or args.ordered or args.routes or args.forward) or max(args.caps)<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

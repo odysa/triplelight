@@ -336,9 +336,12 @@ fn projected_occurrences_preserve_all_orders_costs_and_early_stops() {
                         for (batch, stop) in [(3, 1), (11, 511), (k, usize::MAX)] {
                             let (expected, base) = read(&local, q, batch, stop).unwrap();
                             let (got, t) = read(&image, q, batch, stop).unwrap();
-                            for direction in
-                                [RunOrder::Stored, RunOrder::Rotated, RunOrder::Minimum]
-                            {
+                            for direction in [
+                                RunOrder::Stored,
+                                RunOrder::Rotated,
+                                RunOrder::Minimum,
+                                RunOrder::Forward,
+                            ] {
                                 let (streamed, reader) =
                                     reader(&image, q, batch, stop, Some(direction)).unwrap();
                                 assert_eq!(streamed, expected);

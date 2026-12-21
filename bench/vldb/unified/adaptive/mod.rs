@@ -12,14 +12,12 @@ pub(crate) use query::{Access, OrderedRequest, Owners, Registry, Residency, Stor
 mod routing;
 mod streamed;
 pub(crate) use packed::{Natural, RunOrder, Synthesis, Traversal};
-mod tiles;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use image::{guard, Field, Input, Sink};
 use matrix::Matrix;
 use packed::{Axis, Endpoints};
 use std::io;
-pub use tiles::Prices;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strategy {
@@ -46,6 +44,30 @@ pub enum Strategy {
 impl Strategy {
     fn addressed(self) -> bool {
         [Self::Anchors, Self::Pruned].contains(&self)
+    }
+}
+
+/// Common units for comparing tile and band ownership decisions.
+#[derive(Clone, Copy, Debug)]
+pub struct Prices {
+    pub stored_byte: u16,
+    pub build_record: u16,
+    pub read_byte: u16,
+    pub decode_word: u16,
+    pub cache_line: u16,
+    pub page_io: u16,
+}
+
+impl Default for Prices {
+    fn default() -> Self {
+        Self {
+            stored_byte: 32,
+            build_record: 8,
+            read_byte: 1,
+            decode_word: 4,
+            cache_line: 16,
+            page_io: 0,
+        }
     }
 }
 

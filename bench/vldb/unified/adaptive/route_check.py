@@ -122,6 +122,42 @@ def price(slot,width):
     return 9+8*int(slot*width%64+width>64)
 
 
+def token_price(values,n,natural,r,cuts):
+    """Calculate retained starts by projecting all prior thresholds at
+    once. Equal projected thresholds only need the latest token. The
+    final value of a list remains in a register outside this set.
+    """
+    maximum=[0,0]
+    tokens={}
+    probes=pushes=0
+    has_link=False
+    number=0
+    for i,row in enumerate(values):
+        next_tokens={}
+        if i and values[i-1][-1]>row[0]:
+            boundary=values[i-1][-1]
+            number+=1
+            probes+=min(len(tokens),1+sum(x<=row[-1] for x in tokens))
+            for x,start in (*tokens.items(),(boundary,number-1)):
+                pivot=bisect_left(row,x)
+                if 0<pivot<len(row):
+                    key=row[pivot-1]
+                    next_tokens[key]=max(next_tokens.get(key,-1),start)
+            has_link|=any(number>start+1 for start in next_tokens.values())
+        tokens=next_tokens
+        pushes+=len(tokens)
+        maximum[i%2]=max(maximum[i%2],len(tokens))
+        require((len(tokens)+1)*(len(tokens)+2)<=2*n,"impossible frontier width")
+    require(number+1==natural,"token boundaries")
+    saved=natural-r
+    splits=sum(bool(k) for k in cuts)
+    reads=12*probes
+    if saved:
+        reads+=2*(natural-1-splits)+(splits-saved)+18*natural
+    entries=pushes+n*(int(has_link)+int(bool(saved)))+saved
+    memory=n*(int(has_link)+2*int(bool(saved)))+16*sum(capacity(v) for v in maximum if v)
+    return reads,entries,memory
+
 def account(bill,part,edges,selected,mode):
     side=part.carrier//2
     physical=sorted(edges,key=lambda e:(e[1-side],e[side]))
@@ -156,16 +192,23 @@ def account(bill,part,edges,selected,mode):
     r=len(chains)
     jumps=hops(chains)
     require(r<=natural<=2*r-1 and jumps<=2*r,"rotation bound")
-    if mode=="minimum":
+    if mode in ("minimum","forward"):
         require(jumps==sum(bool(a or b) for a,b in pairwise(cuts)),"unprofitable cut")
-        table,setup,peak=tables(groups,values,arcs,width,part.n,chains,jumps,natural)
-        bill["table_entries"]+=2*m+2*part.n
+        if mode=="minimum":
+            table,setup,peak=tables(groups,values,arcs,width,part.n,chains,jumps,natural)
+            entries=2*m+2*part.n
+        else:
+            table,entries,peak=token_price(values,part.n,natural,r,cuts)
+            setup=0
+            old,extra,_=tables(groups,values,arcs,width,part.n,chains,jumps,natural)
+            require(table<old+extra and table<=20*count,"logical planning bound")
+        bill["table_entries"]+=entries
         bill["table_reads"]+=table
         bill["setup_reads"]+=setup
         bill["peak_table_bytes"]=max(bill["peak_table_bytes"],peak)
         bill["packed_reads"]+=setup
         bill["cache_reads"]+=table
-        bill["held"]+=2*m+2*part.n
+        bill["held"]+=entries
     bill["peers"]+=m
     bill["natural"]+=natural
     bill["splits"]+=sum(bool(c) for c in cuts)
@@ -189,7 +232,7 @@ def account(bill,part,edges,selected,mode):
     bill["cache_reads"]+=11*count+spans-r+lookups+4*updates+16*duels
     bill["ordered"]+=count*int(r>1)
     bill["held"]+=count+2*r-1
-    bill["cursor_bytes"]+=16*capacity(r)+4*r+(part.n+3)//4
+    bill["cursor_bytes"]+=16*capacity(natural if mode=="forward" else r)+4*r+(part.n+3)//4
 
 
 def combine(total,bill):
@@ -209,6 +252,20 @@ def reconcile(record):
         for trial in (rotated,minimum):
             for key in ("slots","chosen","runs","native","reverse","after_decoded"):
                 require(old[key]==trial[key],"changed event set "+key)
+        if "forward" in record:
+            single=record["forward"][task]
+            require(single["setup_reads"]==0,"reread packed values")
+            for key in ("slots","chosen","runs","intervals","trees","native","reverse","refills",
+                        "comparisons","updates","peers","natural","splits","jumps","followed",
+                        "jump_reads","span","steps","after_decoded","after_sorted"):
+                require(single[key]==minimum[key],"different chosen path "+key)
+            require(single["packed_reads"]+minimum["setup_reads"]==minimum["packed_reads"],
+                    "hidden packed probes")
+            require(single["after_buffered"]-single["table_entries"]==
+                    minimum["after_buffered"]-minimum["table_entries"],"hidden planning buffers")
+            require(single["after_local_read_bytes"]-single["table_reads"]==
+                    minimum["after_local_read_bytes"]-minimum["table_reads"]-minimum["setup_reads"],
+                    "unexplained logical traffic")
 
 
 def compare(records,control,variants):

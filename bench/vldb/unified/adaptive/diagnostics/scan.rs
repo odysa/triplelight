@@ -81,6 +81,7 @@ fn variant(arm: &str) -> Option<crate::adaptive::Traversal> {
         "direct" => RunOrder::Stored,
         "rotated" => RunOrder::Rotated,
         "minimum" => RunOrder::Minimum,
+        "forward" => RunOrder::Forward,
         _ => unreachable!(),
     };
     Some(crate::adaptive::Traversal {

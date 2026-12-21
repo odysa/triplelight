@@ -4,6 +4,7 @@
 use super::{guard, Head, Merge, Occurrences, Work};
 use crate::adaptive::packed::axis::Slot;
 use std::io;
+mod forward;
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RunOrder {
@@ -11,6 +12,7 @@ pub(crate) enum RunOrder {
     Stored,
     Rotated,
     Minimum,
+    Forward,
 }
 
 #[derive(Default)]
@@ -38,6 +40,7 @@ impl Charge {
 enum Mode {
     Rotated(Rotation),
     Minimum(Intervals),
+    Forward(forward::Forward),
 }
 
 pub(in super::super) struct Planner {
@@ -47,10 +50,11 @@ pub(in super::super) struct Planner {
 }
 
 impl Planner {
-    pub(in super::super) fn new(order: RunOrder) -> Option<Self> {
+    pub(in super::super) fn new(order: RunOrder, n: usize) -> Option<Self> {
         let mode = match order {
             RunOrder::Stored => return None,
             RunOrder::Rotated => Mode::Rotated(Rotation::default()),
+            RunOrder::Forward => Mode::Forward(forward::Forward::new(n)),
             RunOrder::Minimum => Mode::Minimum(Intervals::default()),
         };
         Some(Self {
@@ -73,6 +77,7 @@ impl Planner {
         }
         match &mut self.mode {
             Mode::Rotated(r) => r.accept(slot, keep, merge, &mut self.cost),
+            Mode::Forward(f) => f.accept(slot, keep, merge, &mut self.cost),
             Mode::Minimum(g) => g.accept(slot, keep),
         }
     }
@@ -91,6 +96,7 @@ impl Planner {
                     cost.push(merge, head)
                 }
             }
+            Mode::Forward(f) => f.finish(merge, &mut cost)?,
             Mode::Minimum(g) => g.solve(n, column, w, merge, &mut cost)?,
         }
         let r = cost.runs;

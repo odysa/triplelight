@@ -9,7 +9,7 @@ const EMPTY: u16 = u16::MAX;
 /// of a run and a suffix at the end of the previous run. Every
 /// intermediate peer is whole. Only those two joins can jump
 /// over other accepted slots. Byte 255 cannot have a successor.
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy)]
 struct Head {
     value: u64,
     slot: u8,
@@ -71,6 +71,38 @@ impl Merge {
         self.jumps |= jumps > 0;
         self.heads.push(head);
         (length, jumps)
+    }
+
+    /// A split changes two adjacent end positions. A closure retires
+    /// the head of the closing peer. Walk forward with one pending
+    /// head so a shared endpoint can close and start a repair.
+    fn rewrite(&mut self, path: &[[u8; 2]]) -> io::Result<(u64, u64, u64)> {
+        let (mut count, mut span, mut jumps) = (0usize, 0u64, 0u64);
+        guard(!self.heads.is_empty() && path.len() >= self.heads.len())?;
+        let mut pending = self.heads[0];
+        for (i, &[kind, pivot]) in path.iter().enumerate().take(self.heads.len()).skip(1) {
+            let mut head = self.heads[i];
+            if kind == 2 {
+                pending.append(head.slot, head.last, true)?;
+                jumps += 1;
+                continue;
+            }
+            if kind == 1 {
+                guard(head.slot < pivot && pivot <= head.last)?;
+                pending.append(pivot, head.last, true)?;
+                jumps += 1;
+                head.last = pivot - 1;
+            }
+            span += u64::from(pending.last - pending.slot) + 1;
+            self.heads[count] = pending;
+            count += 1;
+            pending = head;
+        }
+        span += u64::from(pending.last - pending.slot) + 1;
+        self.heads[count] = pending;
+        self.heads.truncate(count + 1);
+        self.jumps = jumps > 0;
+        Ok(((count + 1) as u64, span, jumps))
     }
 
     pub(super) fn start(&mut self, at: usize, n: usize, value: u64) {

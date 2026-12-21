@@ -75,6 +75,34 @@ class Routes(unittest.TestCase):
             self.assertEqual(candidate(rows)[0],(m+1,m+1))
             self.assertEqual(len(rows),m+2)
 
+    def test_online_planning_ledger_for_each_small_graph(self):
+        labels=[tuple(x for x in range(3) if mask&(1<<x)) for mask in range(1,8)]
+        for m in range(1,5):
+            for rows in product(labels,repeat=m):
+                groups=physical(rows)
+                n=sum(map(len,groups))
+                arcs=routes.options(rows)
+                natural=score(groups,[0]*m)[0]
+                cuts=routes.optimum(rows,arcs)
+                chains=routes.runs(groups,cuts)
+                jumps=routes.hops(chains)
+                old,probes,_=routes.tables(groups,rows,arcs,2,n,chains,jumps,natural)
+                new,_,_=routes.token_price(rows,n,natural,len(chains),cuts)
+                self.assertLess(new,old+probes)
+                self.assertLessEqual(new,20*n)
+
+    def test_tight_queue_width_and_terminal_register(self):
+        rows=[[21-i+2*j for j in range(i+1)] for i in range(22)]
+        old=routes.token_price(rows,253,22,22,[0]*22)
+        # 1 + ... + 20 nonterminal states read in the validation pass.
+        self.assertEqual(old,(12*210,231+253,2*32*16+253))
+        for final,length in (([0],22),([41],2)):
+            values=rows+[final]
+            cuts=routes.optimum(values,routes.options(values))
+            self.assertEqual(score(physical(values),cuts),(22,length))
+            cost=routes.token_price(values,254,23,22,cuts)
+            self.assertEqual(cost[2],2*32*16+3*254)
+
     def test_retained_jumps_and_archive_digests(self):
         from pathlib import Path
         import axis_panel

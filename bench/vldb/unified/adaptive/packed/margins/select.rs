@@ -219,7 +219,7 @@ impl Cursor {
         let filter = request.map(|q| Clipped::new(q, &source, w));
         let reverse = filter.as_ref().is_some_and(|f| f.leading != source.major);
         let mut merge = Merge::default();
-        let mut planner = Planner::new(if reverse { t.order } else { RunOrder::Stored });
+        let mut planner = Planner::new(if reverse { t.order } else { RunOrder::Stored }, n);
         let arranged = planner.is_some();
         let mut mask = Vec::new();
         let mut packed = Work::default();
