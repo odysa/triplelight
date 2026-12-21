@@ -1,0 +1,62 @@
+{
+  "totals": {
+    "cases": 54,
+    "strict_copy_saving": 1,
+    "request_violations": 1
+  },
+  "changes": {
+    "additional-adversary": {
+      "frames": 814,
+      "baseline": {
+        "calls": 50,
+        "views": 127,
+        "inserted": 443283,
+        "saved": 0,
+        "submitted": 0,
+        "additional_views": 0,
+        "additional_calls": 0
+      },
+      "both": {
+        "feasible": true,
+        "view_room": 2,
+        "call_room": 0,
+        "cutoffs": [
+          128,
+          6172
+        ],
+        "ties": [
+          2,
+          0
+        ],
+        "calls": 50,
+        "views": 127,
+        "inserted": 436856,
+        "saved": 6427,
+        "submitted": 3,
+        "additional_views": 2,
+        "additional_calls": 0,
+        "layout": "fixed"
+      },
+      "relaxed": {
+        "feasible": true,
+        "view_room": 2,
+        "call_room": 79,
+        "cutoffs": [
+          128,
+          512
+        ],
+        "ties": [
+          1,
+          1
+        ],
+        "calls": 51,
+        "views": 127,
+        "inserted": 436472,
+        "saved": 6811,
+        "submitted": 3,
+        "additional_views": 2,
+        "additional_calls": 1
+      }
+    }
+  }
+}
