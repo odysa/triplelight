@@ -11,13 +11,14 @@ pub(super) use masks::Reuse;
 mod protocol;
 pub(super) mod rectangle;
 mod returns;
+mod replay;
 mod search;
 mod telemetry;
 
 use super::{Ctx, Endpoint, P, Ppe, Row, Snapshot, TermId, UNBOUND, Walk};
 use crate::{Interrupt, MemoryBudget};
 use index::{Record, Space, Table};
-use protocol::{Config, Counts, Mode, Pair, config};
+use protocol::{Config, Counts, Layout, Mode, Pair, config};
 use search::{Hub, Mark, Searches};
 use telemetry::Meter;
 
@@ -102,6 +103,19 @@ impl Table<Verdict> {
     fn demand(&self, id: u32) -> Pair { self.get(id).pair }
 
     fn answer(&self, id: u32) -> Option<bool> { self.get(id).yes }
+
+    /// A compact acceptance mask doubles as a completion check. A missing
+    /// proof refuses replay before the first binding can be changed.
+    fn accepted(&self, space: &mut Space<'_>) -> Option<Vec<u64>> {
+        let mut bits = Vec::new();
+        space.grow(&mut bits, self.len().div_ceil(64))?;
+        for i in 0..self.len() {
+            if i.is_multiple_of(4096) { space.check() }
+            if i.is_multiple_of(64) { bits.push(0) }
+            if self.answer(i as u32)? { bits[i / 64] |= 1 << (i % 64) }
+        }
+        Some(bits)
+    }
 
     fn commit(&mut self, id: u32, yes: bool) {
         debug_assert!(self.answer(id).is_none());
@@ -443,12 +457,13 @@ impl<'g> Crj<'g> {
 
     /// Enumerate only demands present in the current bag. Commit answers
     /// in proof order. Replay the immutable bag in its original order.
-    fn group(&mut self, rows: &[Row], (a,b): (usize,usize)) -> Option<()> {
+    fn group(&mut self, rows: &[Row], (a,b): (usize,usize), mut index: Option<&mut replay::Replay>) -> Option<()> {
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
             let pair = (row[a], row[b]);
             self.meter.demand(pair);
-            self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
+            let (id, _) = self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
+            if let Some(tape) = &mut index { tape.append(id, &mut self.space)? }
         }
         Some(())
     }
@@ -460,14 +475,30 @@ impl<'g> Crj<'g> {
         result
     }
 
+    fn indexed(&mut self, rows: &mut Vec<Row>, slots: (usize, usize), layout: Layout) -> Option<()> {
+        let started = self.meter.begin();
+        let mut index = replay::Replay::new(rows.len(), layout, &mut self.space)?;
+        self.group(rows, slots, Some(&mut index))?;
+        self.meter.indexed(started, index.bytes());
+        self.schedule()?;
+        let started = self.meter.begin();
+        let accept = self.verdicts.accepted(&mut self.space)?;
+        self.meter.replayed(started);
+        index.retain(rows, &accept, &self.space);
+        Some(())
+    }
+
     fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
+        if let Some(layout) = self.cfg.replay {
+            return self.indexed(rows, (a,b), layout)
+        }
         let n = rows.len().div_ceil(64);
         let mut accept = Vec::new();
         self.space.grow(&mut accept, n)?;
         accept.resize(n, 0u64);
         if self.mode.staged() {
             let started = self.meter.begin();
-            self.group(rows, (a,b))?;
+            self.group(rows, (a,b), None)?;
             self.meter.grouped(started);
             self.schedule()?;
             let started = self.meter.begin();
@@ -590,7 +621,7 @@ mod tests {
         Walk { predicate: Some(TermId(8)), reverse, zero, once: false }
     }
 
-    fn options(mode: Mode) -> Config { Config { mode, log: None, trace: None } }
+    fn options(mode: Mode) -> Config { Config::new(mode) }
 
     #[test]
     fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
@@ -615,7 +646,7 @@ mod tests {
                 for zero in [false, true] {
                     // Scheduling can expose proofs in a different order from
                     // the row stream. Carry an extra payload through duplicates.
-                    for mode in [false, true].into_iter().flat_map(|wide| [
+                    let staged = [false, true].into_iter().flat_map(|wide| [
                         Mode::Sink { wide, solo: false }, Mode::Sink { wide, solo: true },
                         Mode::Bid { wide, tariff: Tariff::Events }, Mode::Bid { wide, tariff: Tariff::Items },
                         Mode::Bid { wide, tariff: Tariff::Equal }, Mode::Bid { wide, tariff: Tariff::Four },
@@ -626,8 +657,9 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Priced },
                         Mode::Cycle { wide, rule: Cycle::Anchor },
                         Mode::Cycle { wide, rule: Cycle::Reserve },
-                    ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]) {
-                        let cfg = options(mode);
+                    ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]);
+                    for (mode, replay) in staged.flat_map(|m| [None, Some(Layout::Plain), Some(Layout::Suffix)].map(|r| (m,r))) {
+                        let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
                         let mut rows = Vec::new();
@@ -643,7 +675,7 @@ mod tests {
                             rows.push(row);
                         }
                         assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
-                        assert_eq!(rows, filtered, "{bits} {mode:?} {inverse} {zero}");
+                        assert_eq!(rows, filtered, "{bits} {mode:?} {replay:?} {inverse} {zero}");
                         let (events, rounds, _, _) = batch.meter.work();
                         let (_, _, roles) = batch.meter.components();
                         if matches!(mode, Mode::Cycle { rule: Cycle::Reserve, .. }) {
@@ -957,8 +989,11 @@ mod tests {
         edges.extend([[10,8,11],[10,8,13],[10,8,17], [11,8,12],[11,8,14],[11,8,16],
             [12,8,10],[12,8,15],[12,8,17]]);
         let graph = Triples::new(&edges);
-        for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
-            let cfg = options(Mode::Sink { wide, solo });
+        let plans = [(false,false),(true,false),(false,true),(true,true)];
+        for (mode, replay) in plans.into_iter().flat_map(|(wide, solo)| {
+            [None, Some(Layout::Plain), Some(Layout::Suffix)].map(|r| (Mode::Sink { wide, solo }, r))
+        }) {
+            let cfg = Config { replay, ..options(mode) };
             let input: Vec<_> = [10,11,12,11].map(|v| vec![TermId(v), TermId(16)]).into();
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
             let mut rows = input.clone();
