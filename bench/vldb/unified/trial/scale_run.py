@@ -7,6 +7,7 @@ import resource
 from types import SimpleNamespace
 
 import matrix
+import scale_scans
 from resources import identity
 from scale_audit import replay, summarize
 from scale_policy import (
@@ -44,6 +45,10 @@ def execute(root, binary, source):
     require(header["release"] == read(root / "host.json")["binary"], "binary drift")
     require(resource.getpagesize() == 4096, "unexpected page size")
     limited()
+    validation = root / "scans" / "plan.json"
+    if validation.parent.exists():
+        require(scale_scans.bind(root) == read(validation), "scan packet mismatch")
+        header["scans"] = identity(validation)
     matrix.save(root / "binding.json", header)
     args = SimpleNamespace(
         source=source,
@@ -88,19 +93,34 @@ def execute(root, binary, source):
             require(boot() == header["boot"], "boot changed")
             print("start", name, flush=True)
             ok = matrix.trial(args, arm, folder, packet, gold, header["dump"])
-            if ok:
-                try:
-                    observed = summarize(folder, arm, plan, gold)
-                    image = folder / "image"
+            image = folder / "image"
+            try:
+                observed = summarize(folder, arm, plan, gold)
+                build = observed["phases"][0]
+                require(ok == (observed["status"] == "ok"), "result classification")
+                if build["status"] == "ok":
                     signature = identity(image)
                     require(
-                        signature == observed["phases"][0]["image"]
+                        signature == build["image"]
                         and signatures.setdefault(arm, signature) == signature,
                         "image changed",
                     )
-                    # Keep one reference for a separate mirrored construction panel.
-                    if arm != "G-build-ranked" or start != 0:
-                        image.unlink()
+            except (
+                ValueError,
+                KeyError,
+                IndexError,
+                OSError,
+                TypeError,
+                ArithmeticError,
+            ) as error:
+                matrix.save(folder / "audit-error.json", dict(error=str(error)))
+                print(name, "invalid", flush=True)
+                continue
+            print(name, "ok" if ok else "review", flush=True)
+            if "scans" in header and build["status"] == "ok":
+                try:
+                    scans_ok = scale_scans.after(args, folder, start, build)
+                    print(name, "scans", "ok" if scans_ok else "review", flush=True)
                 except (
                     ValueError,
                     KeyError,
@@ -109,20 +129,34 @@ def execute(root, binary, source):
                     TypeError,
                     ArithmeticError,
                 ) as error:
-                    ok = False
-                    matrix.save(folder / "audit-error.json", dict(error=str(error)))
-            print(name, "ok" if ok else "review", flush=True)
+                    matrix.save(folder / "scans-error.json", dict(error=str(error)))
+                    print(name, "invalid scans", flush=True)
+                    scans_ok = False
+                ok = ok and scans_ok
+            if ok and (arm != "G-build-ranked" or start != 0):
+                image.unlink()
     require(boot() == header["boot"], "boot changed")
-    require(header == freeze(root, binary, source, args.packet), "input drift")
+    after = freeze(root, binary, source, args.packet)
+    if "scans" in header:
+        after["scans"] = identity(validation)
+    require(header == after, "input drift")
     reduction = replay(root, args.output, args.packet)
     matrix.save(root / "matrix.json", reduction)
     print(reduction["starts"], flush=True)
-    return 0 if set(reduction["starts"]) == {"ok"} else 1
+    status = set(reduction["starts"]) == {"ok"}
+    if "scans" in header:
+        wide = scale_scans.replay(root, reduction)
+        matrix.save(root / "scan-results.json", wide)
+        print("scans", wide["starts"], flush=True)
+        status = status and set(wide["starts"]) == {"ok"}
+    return 0 if status else 1
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=("plan", "oracle", "measure", "replay"))
+    parser.add_argument(
+        "task", choices=("plan", "oracle", "scans", "measure", "replay")
+    )
     parser.add_argument("root", type=Path)
     parser.add_argument("--source", type=Path)
     parser.add_argument("--binary", type=Path)
@@ -135,9 +169,23 @@ def main():
         limited()
         print("checked", oracle(args.source / "rows.bin", args.root / "packet"))
         return 0
+    if args.task == "scans":
+        require(
+            args.source is not None and args.binary is not None,
+            "need source and reference sorter",
+        )
+        limited()
+        scale_scans.prepare(args.root, args.source / "rows.bin", args.binary)
+        return 0
     if args.task == "replay":
         report = replay(args.root, args.root / "runs", args.root / "packet")
         require(read(args.root / "matrix.json") == report, "changed matrix")
+        if "scans" in read(args.root / "binding.json"):
+            wide = scale_scans.replay(args.root, report)
+            require(
+                read(args.root / "scan-results.json") == wide, "changed broad counts"
+            )
+            print(json.dumps(wide, sort_keys=True))
         print(json.dumps(report, sort_keys=True))
         return 0
     require(

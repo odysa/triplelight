@@ -129,12 +129,23 @@ def build_output(stdout, phase):
     )
 
 
-def summarize(folder, arm, policy, gold):
+def summarize(folder, arm, policy, gold, *, prepared=None):
     require(not (folder / "audit-error.json").exists(), "online verification failed")
     row = read(folder / "receipt.json")
     require(row["arm"] == arm and row["settings"] == policy["settings"][arm], "arm")
     require(row["requests"] == len(gold), "request count")
-    stages = [("build", policy["input"]), ("proof", policy["proof"])]
+    stages = []
+    if prepared is None:
+        require("reused" not in row, "build replaced")
+        stages.append(("build", policy["input"]))
+    else:
+        require(
+            prepared["status"] == "ok"
+            and prepared["action"] == "build"
+            and row["reused"] == prepared["image"],
+            "different prebuilt image",
+        )
+    stages.append(("proof", policy["proof"]))
     stages.extend(("time", x) for x in policy["cache"])
     require(0 < len(row["phases"]) <= len(stages), "phase count")
     observations = []
@@ -149,7 +160,8 @@ def summarize(folder, arm, policy, gold):
         require(phase["action"] == action, "stage mismatch")
         obs["status"] = status = phase["status"]
         is_build = action == "build"
-        expected_bytes = 24 * SAMPLE if is_build else observations[0]["image"]["bytes"]
+        control = observations[0] if prepared is None else prepared
+        expected_bytes = 24 * SAMPLE if is_build else control["image"]["bytes"]
         cache(
             phase["cache"],
             state,
@@ -208,14 +220,15 @@ def summarize(folder, arm, policy, gold):
         if action == "build":
             obs.update(build_output(stdout, phase))
             continue
-        control = observations[0]
         require(
             phase["header"]["size"] == control["sections"], "changed reopened bytes"
         )
         obs.update(answer_output(stdout, phase, gold))
     require("error" not in row, "driver or correctness failure")
     require(
-        outcome == "ok" or len(row["phases"]) < 3 or len(row["phases"]) == len(stages),
+        outcome == "ok"
+        or len(row["phases"]) <= len(stages) - len(policy["cache"])
+        or len(row["phases"]) == len(stages),
         "missing timed attempt",
     )
     return dict(arm=arm, status=outcome, phases=observations)

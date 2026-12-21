@@ -38,6 +38,9 @@ SOURCES = (
     "scale_audit.py",
     "group_panel.py",
     "scale_run.py",
+    "scale_scans.py",
+    "scale_feed.py",
+    "scale_linux.sh",
 )
 
 
