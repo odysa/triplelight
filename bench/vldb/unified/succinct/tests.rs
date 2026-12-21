@@ -326,7 +326,9 @@ fn weighted_boundaries_uneven_groups_and_reverse_joins() {
                 true
             });
             assert_eq!(actual, expected);
-            assert_eq!((work.buffered, work.sorted, work.decoded), (0, 0, 0));
+            let lifted = a != b && index.want_lift(left.len(), right.len());
+            assert_eq!(work.buffered > 0, lifted);
+            assert_eq!((work.sorted, work.decoded), (0, 0));
         }
         for start in [0, 1, 31, 92, 1000, 3090, u64::MAX] {
             for end in [31, 3090, 3091, u64::MAX] {
@@ -517,4 +519,37 @@ fn arbitrary_window_cuts_and_oversized_leading_keys() {
             }
         }
     }
+}
+
+#[test]
+fn wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins() {
+    let mut rows = Vec::new();
+    for s in 0..394u64 {
+        for p in 0..7 {
+            if (s + p) % 5 == 0 {
+                continue;
+            }
+            for i in 0..=s % 11 {
+                rows.push([s, p, (7 * s + 13 * p + 17 * i) % 41]);
+            }
+        }
+    }
+    rows.sort();
+    let index = Relation::open(&image(&rows)).unwrap();
+    let mut w = Work::default();
+    for i in 0..211 {
+        let a = (i % 7, i % 41);
+        let b = ((3 * i + 1) % 7, (2 * i + 3) % 41);
+        let lookup = |(p, o): (usize, usize)| {
+            rows.iter()
+                .filter_map(|&[s, x, y]| (x == p as u64 && y == o as u64).then_some(s))
+                .collect::<BTreeSet<_>>()
+        };
+        assert_eq!(
+            index.lifted_count(a, b, &mut w),
+            lookup(a).intersection(&lookup(b)).count() as u64
+        );
+    }
+    assert!(w.buffered > 0 && w.read_bytes > 0);
+    assert_eq!((w.decoded, w.sorted), (0, 0));
 }

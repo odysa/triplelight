@@ -113,6 +113,11 @@ impl Relation {
         w: &mut Work,
         sink: Option<&mut dyn FnMut(u64) -> bool>,
     ) -> u64 {
+        // Optional single-copy wordwise experiment. Preserve the ordinal
+        // implementation for enumeration and out-of-budget masks.
+        if sink.is_none() && a.span != b.span && self.want_lift(a.len(), b.len()) {
+            return self.lifted_count((a.p, a.o), (b.p, b.o), w);
+        }
         let mut result = Matches { sink, count: 0 };
         self.subject_join(a, b, 0..self.domain[0].len(), w, &mut result);
         result.count
