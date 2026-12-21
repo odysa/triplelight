@@ -159,6 +159,10 @@ live charges stays within L even across cancellation. Joins pin earlier
 inputs as they build later ones. A subsequent refusal returns no output.
 Pinned or already published complete postings remain valid.
 
+The dense-target route needs a [second source reservation](../../docs/packed-target-source.md)
+after this build or a resident hit. See the independent historical
+recount for the earlier uncharged reader.
+
 The narrow read cap can increase the number of positional reads on
 small pools, and charging scratch can increase fallback. The diagnostic
 line `packed_workspace` records admitted and declined requests with
