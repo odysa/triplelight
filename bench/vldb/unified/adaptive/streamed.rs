@@ -63,7 +63,10 @@ impl Relation {
         let fragmented = parts
             .windows(2)
             .any(|ab| ab[0].predicate == ab[1].predicate);
+        let routes = (fragmented && policy.route_fragments)
+            .then(|| super::routing::Routes::build(&parts, policy.prices, &demand));
         Ok(Self {
+            routes,
             parts,
             count,
             fragmented,

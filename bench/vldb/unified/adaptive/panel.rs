@@ -94,6 +94,15 @@ fn trace(rows: &[Triple], n: usize, seed: u64) -> Vec<Triple> {
         .collect()
 }
 
+fn training(rows: &[Triple]) -> impl Fn(u64, bool, u64) -> u16 {
+    let mut heat = BTreeMap::<_, u16>::new();
+    for [s, p, o] in trace(rows, 4096, 0x154837) {
+        *heat.entry((p, false, s)).or_default() += 1;
+        *heat.entry((p, true, o)).or_default() += 1;
+    }
+    move |p, r, id| heat.get(&(p, r, id)).copied().unwrap_or(0)
+}
+
 #[derive(Default)]
 struct Digest {
     hash: u64,
@@ -314,21 +323,25 @@ fn main() {
         "cyclic" => panel::<Copies<3>>(&rows, q, Copies::build),
         "six" => panel::<Copies<6>>(&rows, q, Copies::build),
         "auto" => panel::<Relation>(&rows, q, Relation::build),
-        "window4" | "window64" => panel::<Relation>(&rows, q, |input| {
-            let cap = if arm == "window4" { 4096 } else { 65536 };
-            let options = Policy {
-                strategy: Strategy::Anchors,
-                ..Policy::default()
-            };
-            Relation::streamed(
-                input.iter().copied().map(Ok),
-                None,
-                cap,
-                options,
-                |_, _, _| 1,
-            )
-            .unwrap()
-        }),
+        "window4" | "window64" | "route4" | "route64" | "trained_route4" | "trained_route64" => {
+            panel::<Relation>(&rows, q, |input| {
+                let cap = if arm.ends_with("64") { 65536 } else { 4096 };
+                let options = Policy {
+                    strategy: Strategy::Anchors,
+                    route_fragments: arm.contains("route"),
+                    ..Policy::default()
+                };
+                let forecast = arm.starts_with("trained_").then(|| training(input));
+                Relation::streamed(
+                    input.iter().copied().map(Ok),
+                    None,
+                    cap,
+                    options,
+                    |p, r, id| forecast.as_ref().map_or(1, |f| f(p, r, id)),
+                )
+                .unwrap()
+            })
+        }
         "sparse" | "tiled" | "trained" | "copy" | "adjacent" | "matched" | "trained_pairs"
         | "complete" | "margins" | "cover" | "trained_cover" | "dual" | "bands" | "balanced"
         | "band4" | "band7" | "anchors" | "anchor4" | "anchor7" | "pruned" | "catalog"
@@ -378,14 +391,7 @@ fn main() {
             ) {
                 return Relation::with_policy(rows, options, |_, _, _| 1);
             }
-            let mut heat = BTreeMap::<_, u16>::new();
-            for [s, p, o] in trace(rows, 4096, 0x154837) {
-                *heat.entry((p, false, s)).or_default() += 1;
-                *heat.entry((p, true, o)).or_default() += 1;
-            }
-            Relation::with_policy(rows, options, |p, r, id| {
-                heat.get(&(p, r, id)).copied().unwrap_or(0)
-            })
+            Relation::with_policy(rows, options, training(rows))
         }),
         _ => panic!("unknown arm"),
     }

@@ -5,6 +5,7 @@ mod cut;
 mod image;
 mod matrix;
 mod packed;
+mod routing;
 mod scan;
 mod streamed;
 mod tail;
@@ -46,6 +47,7 @@ pub struct Policy {
     pub replicas: bool,
     pub prices: Prices,
     pub band_bits: Option<u8>,
+    pub route_fragments: bool,
 }
 
 impl Default for Policy {
@@ -55,6 +57,7 @@ impl Default for Policy {
             replicas: false,
             prices: Prices::default(),
             band_bits: None,
+            route_fragments: false,
         }
     }
 }
@@ -133,6 +136,7 @@ impl Part {
 pub struct Relation {
     parts: Vec<Part>,
     fragmented: bool,
+    routes: Option<routing::Routes>,
     count: u64,
 }
 
@@ -201,11 +205,14 @@ impl Relation {
     }
 
     fn image(&self, dest: Option<&mut dyn io::Write>) -> io::Result<Size> {
-        let mut sink = Sink::start(dest, self.fragmented)?;
+        let mut sink = Sink::start(dest, self.fragmented, self.routes.is_some())?;
         sink.u32(self.parts.len())?;
         sink.put(&self.count.to_le_bytes(), Field::Frame)?;
         for part in &self.parts {
             part.save(&mut sink)?;
+        }
+        if let Some(routes) = &self.routes {
+            routes.save(&mut sink)?;
         }
         sink.finish()
     }
@@ -246,7 +253,7 @@ impl Index for Relation {
     }
 
     fn open(image: &[u8]) -> io::Result<Self> {
-        let (mut src, fragmented) = Input::new(image)?;
+        let (mut src, fragmented, routed) = Input::new(image)?;
         let n = src.u32()?;
         let count = src.u64()?;
         guard(n as u64 <= count && n <= image.len() / 12)?;
@@ -267,8 +274,14 @@ impl Index for Relation {
             parts.push(part);
         }
         guard(observed == count && repeated == fragmented)?;
+        let routes = if routed {
+            Some(routing::Routes::open(&mut src, &parts)?)
+        } else {
+            None
+        };
         src.finish()?;
         Ok(Self {
+            routes,
             parts,
             count,
             fragmented,

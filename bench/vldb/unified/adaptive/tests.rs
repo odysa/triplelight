@@ -409,3 +409,63 @@ fn split_subject_fragments_preserve_all_orders_and_mixed_intersections() {
         assert!(merged.sorted > 0 && merged.buffered > 0);
     }
 }
+
+#[test]
+fn routed_predicate_fragments_skip_absent_and_disjoint_object_ranges() {
+    let mut input = Vec::new();
+    for s in 0..1100 {
+        input.push([s, 13, s * 13]);
+        input.push([s, 13, HI]);
+        if s % 5 == 0 {
+            input.push([s, 17, s / 63 * 101 + 1]);
+        }
+    }
+    let mut charges = Vec::new();
+    for routed in [false, true] {
+        let policy = Policy {
+            strategy: Strategy::Anchors,
+            route_fragments: routed,
+            ..Policy::default()
+        };
+        let built =
+            Relation::streamed(input.iter().copied().map(Ok), None, 4, policy, |_, _, _| 13)
+                .unwrap();
+        let mut data = Vec::new();
+        built.write(&mut data).unwrap();
+        if routed {
+            assert!(data.starts_with(b"TLTILE03"))
+        }
+        let relation = Relation::open(&data).unwrap();
+        let mut second = Vec::new();
+        relation.write(&mut second).unwrap();
+        assert_eq!(data, second);
+        let mut work = Work::default();
+        let mut prefixes = Vec::new();
+        for order in ORDERS {
+            compare(&relation, &input, order, &[], 0, None);
+            for row in [
+                [3, 13, 39],
+                [10, 17, 1],
+                [1099, 13, HI],
+                [20, 13, 41],
+                [19, 17, HI],
+            ] {
+                let key = order.map(|i| row[i]);
+                for len in 1..=3 {
+                    compare(&relation, &input, order, &key[..len], 0, None);
+                }
+                if order[2] == 0 {
+                    prefixes.push((order, [key[0], key[1]]));
+                }
+            }
+        }
+        tails(&relation, &input, &prefixes);
+        for s in (0..1100).step_by(23) {
+            let result = relation.seek(ORDERS[5], &[s * 13, 13], 0, &mut work);
+            assert_eq!(result, Some([s, 13, s * 13]));
+        }
+        charges.push((data.len(), work.read_bytes));
+    }
+    assert!(charges[1].0 > charges[0].0);
+    assert!(charges[1].1 * 10 < charges[0].1);
+}

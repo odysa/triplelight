@@ -5,6 +5,7 @@ use std::io::{self, Write};
 
 const MAGIC: &[u8] = b"TLTILE01";
 const FRAGMENTS: &[u8] = b"TLTILE02";
+const ROUTED: &[u8] = b"TLTILE03";
 const INITIAL: u64 = 0xcbf29ce484222325;
 
 fn hash(mut h: u64, bytes: &[u8]) -> u64 {
@@ -41,16 +42,29 @@ pub(super) struct Sink<'a> {
 
 impl<'a> Sink<'a> {
     pub(super) fn new(dest: Option<&'a mut dyn Write>) -> io::Result<Self> {
-        Self::start(dest, false)
+        Self::start(dest, false, false)
     }
 
-    pub(super) fn start(dest: Option<&'a mut dyn Write>, fragmented: bool) -> io::Result<Self> {
+    pub(super) fn start(
+        dest: Option<&'a mut dyn Write>,
+        fragmented: bool,
+        routed: bool,
+    ) -> io::Result<Self> {
         let mut sink = Self {
             dest,
             sum: INITIAL,
             bytes: Size::default(),
         };
-        sink.put(if fragmented { FRAGMENTS } else { MAGIC }, Field::Frame)?;
+        sink.put(
+            if routed {
+                ROUTED
+            } else if fragmented {
+                FRAGMENTS
+            } else {
+                MAGIC
+            },
+            Field::Frame,
+        )?;
         Ok(sink)
     }
 
@@ -86,12 +100,13 @@ impl<'a> Sink<'a> {
 pub(super) struct Input<'a>(&'a [u8]);
 
 impl<'a> Input<'a> {
-    pub(super) fn new(bytes: &'a [u8]) -> io::Result<(Self, bool)> {
-        let fragmented = bytes.starts_with(FRAGMENTS);
+    pub(super) fn new(bytes: &'a [u8]) -> io::Result<(Self, bool, bool)> {
+        let routed = bytes.starts_with(ROUTED);
+        let fragmented = routed || bytes.starts_with(FRAGMENTS);
         guard(bytes.len() >= MAGIC.len() + 8 && (fragmented || bytes.starts_with(MAGIC)))?;
         let (data, checksum) = bytes.split_at(bytes.len() - 8);
         guard(hash(INITIAL, data).to_le_bytes() == checksum)?;
-        Ok((Self(&data[MAGIC.len()..]), fragmented))
+        Ok((Self(&data[MAGIC.len()..]), fragmented, routed))
     }
 
     pub(super) fn take(&mut self, n: usize) -> io::Result<&'a [u8]> {

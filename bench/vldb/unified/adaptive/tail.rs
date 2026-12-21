@@ -9,7 +9,7 @@ type Prefix = (Order, [u64; 2]);
 enum Tail<'a> {
     Neighbors(&'a Axis, Stripe<'a>),
     Chain {
-        remaining: std::slice::Iter<'a, Part>,
+        remaining: super::routing::Candidates<'a>,
         side: usize,
         origin: u64,
         current: Option<(&'a Axis, Stripe<'a>)>,
@@ -57,7 +57,7 @@ impl<'a> Tail<'a> {
                         return Some(axis.id(rank, work));
                     }
                 }
-                *current = match Self::adjacent(remaining.next()?, *side, *origin, work) {
+                *current = match Self::adjacent(remaining.next(work)?, *side, *origin, work) {
                     Self::Neighbors(axis, stripe) => Some((axis, stripe)),
                     _ => None,
                 };
@@ -100,7 +100,7 @@ impl Relation {
             [] => Tail::Empty,
             [part] => Tail::adjacent(part, side, origin, work),
             parts => Tail::Chain {
-                remaining: parts.iter(),
+                remaining: self.candidates(parts, (side == 1).then_some(origin), work),
                 side,
                 origin,
                 current: None,
