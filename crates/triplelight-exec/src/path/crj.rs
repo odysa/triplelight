@@ -203,7 +203,7 @@ impl<'g> Crj<'g> {
     }
 
     fn contact(&mut self, axes: [Shore<'_>; 2]) -> Option<[u64; 3]> {
-        self.searches.contact(axes, &mut self.calls, &mut self.meter, &mut self.space)
+        search::Contact::count(axes, &mut self.searches, &mut self.calls, &mut self.meter, &mut self.space)
     }
 
     fn test_cell(&mut self, s: TermId, t: TermId, cells: Cells) -> Option<bool> {
