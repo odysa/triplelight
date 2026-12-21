@@ -1,0 +1,55 @@
+{
+  "threshold": {
+    "matched": {
+      "aliases-31/weighted": "36562379ea701ee0db814681e320760486dde75a7e20b25fdea29a0e2819416e",
+      "aliases-32/weighted": "0a79917adec96ed8d8e0b1c457992a65379afe1b915863c4a01dd26b1082ca6a",
+      "aliases-511/weighted": "4771412340aca1145b278a203beb54134c1d00f911fa798151631dcf537e1393",
+      "aliases-512/weighted": "7cdecc930d4599cfbbe8c5d0f41dcf2e2012338a5ca0d149cd7050a2666db675",
+      "aliases-513/weighted": "50639f8e6de0cd0d9f63b671834617ac304a918c067e576fe3467e3ba8a33657",
+      "original-31/weighted": "ec65094ac9d4082a0313bcb652ed12da76a849f4b5c9332d86db31590f76d690",
+      "original-32/weighted": "7fbf652f6a262388cda11611b558dadaa66050e87468020c97f25f120c9ea83d",
+      "original-511/weighted": "b2f431a2eeb5cb4d9ae40a5ee5054e926e48e0a105688ee9fdf2d7d83914184b",
+      "original-512/weighted": "cee4807f66e6380231eb8770c27b5c24f89b1bd77004cfbc459f0c8c7d9abc73",
+      "original-513/weighted": "3c2b29d345538898e87c607ae0cfe21ec20a11fd8b63059236eb4e2961c36b88"
+    },
+    "totals": {
+      "answers": 60,
+      "builds": 20,
+      "decisions": 240,
+      "events": 1200,
+      "floor32-1-Accepted": 20,
+      "floor32-3-Accepted": 16,
+      "floor32-3-Declined": 4,
+      "optimum": 750,
+      "packed-1-Accepted": 20,
+      "packed-3-Accepted": 8,
+      "packed-3-Declined": 12,
+      "path": 60,
+      "products": 60
+    }
+  },
+  "tiny": {
+    "matched": {
+      "aliases/coupled": "1e966418ed29d0279d5f9becf8223142f38cac84b8f0d482d04c93fbf8f96326",
+      "aliases/restricted": "0bd8807a93aa78e29e71be2441e5697f2b2c99c2278777db1a55ea5bccd9d47a",
+      "aliases/unary": "3d21e34c4a486df5c48db389f0d2713eac5ad3fad8e591d911f53db50b4a7e08",
+      "aliases/weighted": "0124726057ec37de65e92a6ae72793c14c2f6089dd8362073b628ec22ffb0d22",
+      "original/coupled": "fd12f5566e0742b96eb0ca14767fc36ece9c1f08e6ec8d89f2962f6c3c75daba",
+      "original/restricted": "270c88415cb68917d5c6b13c444f0f0a50969260bdf021c210648e7e066d36b1",
+      "original/unary": "e20ee225597a72512c292b10df5c2d054ea2b33d943985006380869db24a31c1",
+      "original/weighted": "266e7979a434001a11168d09671db8470a59a5c495a273b24ad66be257a813b4"
+    },
+    "totals": {
+      "answers": 48,
+      "builds": 4,
+      "coupled": 8,
+      "decisions": 140,
+      "events": 584,
+      "optimum": 372,
+      "packed-1-Accepted": 16,
+      "packed-3-Declined": 8,
+      "path": 32,
+      "products": 24
+    }
+  }
+}

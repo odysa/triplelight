@@ -7,14 +7,9 @@ exact fallback even when the environment requests a weighted product.
 from hashlib import sha256
 from itertools import product
 import json
-import os
 from pathlib import Path
-import subprocess
-import sys
-from tempfile import TemporaryDirectory
 
 from bench.vldb.system.system_plan import ACCESS, COMPACT
-from ..role_costs import require
 from .aliases import aliases
 from .check import read_fixture
 

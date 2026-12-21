@@ -12,6 +12,7 @@ from .integrated import (
     LAYOUTS, LOGS, ORDER, POLICIES, REGISTRATION, as_json,
     checksum, graphs, registration, tasks,
 )
+from . import threshold
 
 
 def invoke(folder, args, config):
@@ -25,16 +26,27 @@ def invoke(folder, args, config):
     return attempt.returncode
 
 
-def capture(binary, dest):
+def inputs(extra):
+    if extra:
+        for name, content, query, _ in threshold.fixtures():
+            yield name, content, {"weighted": query}, threshold.CASES
+    else:
+        for name, (content, graph) in graphs().items():
+            cases = {key: query for key, (query, _) in tasks(graph).items()}
+            yield name, content, cases, POLICIES
+
+
+def capture(binary, dest, extra=False):
     binary = binary.resolve(strict=True)
-    plan = REGISTRATION.read_bytes()
-    require(json.loads(plan) == registration(), "registration changed")
+    plan = (threshold.PIN if extra else REGISTRATION).read_bytes()
+    forecast = threshold.registration() if extra else registration()
+    require(json.loads(plan) == forecast, "registration changed")
     dest.mkdir()
     manifest = dict(binary=checksum(binary.read_bytes()), plan=checksum(plan),
                     os=platform.system(), machine=platform.machine())
     (dest / "manifest.json").write_text(as_json(manifest) + "\n")
     attempts = 0
-    for name, (content, graph) in graphs().items():
+    for name, content, queries, policies in inputs(extra):
         nt = dest / (name + ".nt")
         nt.write_bytes(content)
         for layout, config in LAYOUTS.items():
@@ -49,8 +61,8 @@ def capture(binary, dest):
             if code:
                 print(name, layout, "verify failed", code, file=sys.stderr)
                 continue
-            for sample, (query, _) in tasks(graph).items():
-                for mode, settings in POLICIES.items():
+            for sample, query in queries.items():
+                for mode, settings in policies.items():
                     path = folder / (sample + "-" + mode)
                     logs = {var: str((path / (key + ".jsonl")).resolve())
                             for key, var in LOGS.items()}
@@ -63,4 +75,10 @@ def capture(binary, dest):
 
 
 if __name__ == "__main__":
-    capture(*map(Path, sys.argv[1:]))
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("binary", type=Path)
+    parser.add_argument("dest", type=Path)
+    parser.add_argument("--threshold", action="store_true")
+    args = parser.parse_args()
+    capture(args.binary, args.dest, args.threshold)

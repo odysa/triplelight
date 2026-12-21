@@ -1,9 +1,5 @@
 """Follow-up threshold test after the three-list decline on the tiny examples."""
 
-import json
-from pathlib import Path
-import sys
-
 from ..role_costs import require
 from .integrated import (
     HERE, LAYOUTS, ORDER, POLICIES, REGISTRATION, as_json, checksum, graphs, tasks,
