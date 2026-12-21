@@ -18,7 +18,9 @@ NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
 LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
 SIGNED = "cf80d0ff52162db3c066bb58c07ac4a44ed69d44"
 PRUNED = "frontier-a16-forward"
+ENVELOPE = "frontier-a17-forward"
 FORWARD = {
+    ENVELOPE: "c70006f254db6fbf1f3406cc92a430b76b2533ea",
     "frontier-a15-forward": "83265be2579bc4085bd919e725b7fafac50a88b6",
     PRUNED: "a9831e6f3d20a815aae9572e5e245a3d9780614a",
 }
@@ -53,7 +55,9 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if forward:
+        if study == ENVELOPE:
+            arms.update({"Pruned", "Shared", "All"})
+        elif forward:
             arms.update({"Pruned" if study == PRUNED else "Degree", "Uniform", "Adaptive"})
         else:
             arms.update({"Leaves16", "Leaves64", "Leaves256"})
@@ -92,7 +96,7 @@ def inspect(path, probes, cycles=None, study=None):
         require(int(r["native_direct"]) + int(r["native_fallback"]) == (
             probes if strategy == "Native" and count else 0
         ), (path, ticket, "dispatch"))
-        measured = strategy in {"Succinct", "Degree", "Uniform", "Adaptive", "Pruned"} or strategy.startswith("Leaves")
+        measured = strategy in {"Succinct", "Degree", "Uniform", "Adaptive", "Pruned", "Shared", "All"} or strategy.startswith("Leaves")
         require(measured == bool(r["read_bytes"]), path)
         times = tuple(int(r[k]) for k in ("p50_ns", "p95_ns", "p99_ns", "max_ns", "ns"))
         require(times == tuple(sorted(times)), (path, ticket, "timings"))
@@ -122,8 +126,21 @@ def check_budgets(path, graph, probes, cycles, study):
         published = RESULTS / "frontier" / study.removeprefix("frontier-") / f"{graph}.images.csv"
         with published.open() as archived:
             require(list(csv.DictReader(archived)) == manifest, (path, "image digest mismatch"))
+        if study == ENVELOPE:
+            original = RESULTS / "frontier/a16-forward" / f"{graph}.images.csv"
+            with original.open() as stream:
+                baseline = list(csv.DictReader(stream))
+            require(manifest[:2] == baseline[:2], (path, "pruned parity"))
+            require(all(r["sha256"] == baseline[1]["sha256"] for r in manifest[2:]), path)
+            require(meta[0]["envelope"] == 0 and meta[1]["envelope"] == meta[2]["envelope"], path)
+            require(meta[0]["exact"] == meta[1]["exact"] == meta[1]["singletons"] == 0, path)
+            require(0 <= meta[2]["singletons"] <= meta[2]["exact"] <= 256, path)
+            require((meta[1]["envelope"] > 0) == (graph == "citations"), path)
         if graph == "ontology":
             require(len({r["sha256"] for r in manifest}) == 1, (path, "mixed predicates must decline"))
+        elif study == ENVELOPE:
+            require(all(r["magic"] == "TLSUCC07" for r in manifest[1:]), path)
+            cover_score.audit_envelopes(path.parent.parent / "envelopes.csv")
         else:
             require(manifest[0]["magic"] == "TLSUCC05", path)
             require(all(r["magic"] == "TLSUCC06" for r in manifest[2:]), path)
@@ -223,6 +240,8 @@ def build(path, study):
 
 
 def variants(study):
+    if study == ENVELOPE:
+        return ("off", "pruned", "shared", "all")
     return ("off", "pruned" if study == PRUNED else "degree", "uniform", "adaptive")
 
 
@@ -233,12 +252,15 @@ def forward_images(scratch, output, source, name, builder, env, study):
         table.writerow(("policy", "bytes", "magic", "sha256"))
         for policy in variants(study):
             path = scratch / f"{name}.{policy}.img"
+            directory = "pruned" if policy in ("shared", "all") else policy
             subprocess.run([
                 "/usr/bin/nice", "-n", "16", builder, f"@{source}", str(DUMPS[name][0]), "512", "build", path,
-            ], stdout=sys.stderr, check=True, env={**env, "TL_SUCCINCT_DIRECTORY": policy})
+            ], stdout=sys.stderr, check=True, env={**env, "TL_SUCCINCT_DIRECTORY": directory})
             data = path.read_bytes()
             table.writerow((policy, len(data), data[:8].decode(), sha256(data).hexdigest()))
             images.append(path)
+    if study == ENVELOPE and name == "citations":
+        cover_score.record_envelopes(source, images[1], output / "envelopes.csv")
     if study == PRUNED and name == "citations":
         cover_score.record(source, dict(zip(variants(study), images, strict=True)), output / "cover.csv")
     return images
@@ -252,6 +274,7 @@ def forward_controls(temp, output, data, exe, builder, study):
         env = dict(RAYON_NUM_THREADS="1", TMPDIR=str(temp), TL_SUCCINCT_BUILD="fused",
                    TL_SUCCINCT_SLICES="priced", TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SEEK="pair",
                    TL_SUCCINCT_INTERSECT="word", TL_SUCCINCT_CERTIFICATES="rows")
+        panel = {PRUNED: "pruned", ENVELOPE: "envelope"}.get(study, "forward")
         images = forward_images(temp, output, case / "rows.bin", name, builder, env, study)
         for label, q, cycles in (("smoke", "32", "1"), ("full", "512", "2")):
             dest = output / label
@@ -259,7 +282,7 @@ def forward_controls(temp, output, data, exe, builder, study):
             timing = "-l" if platform.system() == "Darwin" else "-v"
             with (dest / f"{name}.csv").open("xb") as out, (dest / f"{name}.time").open("xb") as err:
                 subprocess.run(["/usr/bin/time", timing, "/usr/bin/nice", "-n", "16", exe,
-                                case / "rows.bin", case / "db", q, cycles, "pruned" if study == PRUNED else "forward", *images],
+                                case / "rows.bin", case / "db", q, cycles, panel, *images],
                                env=env, stdout=out, stderr=err, check=True)
 
 

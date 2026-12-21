@@ -29,6 +29,8 @@ DIRECTORIES = {
     "a16-adaptive": A16,
     "a16-pruned": A16,
 }
+A17 = "3f7a5115acb4ab2262f22d36f65f45526170d7e8"
+ENVELOPES = {f"a17-{mode}": A17 for mode in ("off", "shared", "all")}
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
@@ -41,6 +43,7 @@ REVISIONS = {
     "a11-64": "349dd13b2895d15116029e258f2b22baff6d887b",
     **SLICES,
     **DIRECTORIES,
+    **ENVELOPES,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -93,7 +96,7 @@ def audit(path, fixture, version):
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
-    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES
+    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES or version in ENVELOPES
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
@@ -144,6 +147,14 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in ENVELOPES:
+                meta, _ = read(path)
+                control, _ = read(RESULTS / "a16-pruned" / path.name)
+                require(all(meta[k] == control[k] for k in ("image", "payload", "navigation", "framing")), path)
+                require(0 <= int(meta["singletons"]) <= int(meta["exact_classes"]) <= 256, path)
+                require(version == "a17-all" or int(meta["exact_classes"]) == 0, path)
+                enabled = version != "a17-off" and fixture in ("repeated", "citations")
+                require((int(meta["envelope_bytes"]) > 0) == enabled, path)
             if version in DIRECTORIES:
                 target = "a14-priced-256" if version == "a15-off" else "a15-degree"
                 expected_image, _ = read(RESULTS / target / path.name)
@@ -235,11 +246,13 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version in DIRECTORIES:
+            if version in DIRECTORIES or version in ENVELOPES:
                 env.update(TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SLICES="priced",
                            TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused",
                            TL_SUCCINCT_CERTIFICATES="rows", TL_SUCCINCT_INTERSECT="word",
-                           TL_SUCCINCT_DIRECTORY=version.split("-")[1])
+                           TL_SUCCINCT_DIRECTORY="pruned" if version in ENVELOPES else version.split("-")[1])
+                if version in ENVELOPES:
+                    env["TL_SUCCINCT_ENVELOPE"] = version.split("-")[1]
             elif version in SLICES:
                 build, variant, budget = version.split("-")
                 env.update(TL_SUCCINCT_LEAVES=budget, TL_SUCCINCT_SLICES=variant,
