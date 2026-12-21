@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import urllib.parse
 
 import measure
@@ -78,6 +78,36 @@ class RunnerTests(unittest.TestCase):
     def invoke(self, *args):
         with patch("sys.argv", self.argv + list(args)):
             return measure.main()
+
+    def test_fixture_callback_borrows_each_server_before_shutdown(self):
+        work = self.out.parent
+        docker, nt = ["docker"], work / "lubm100.nt"
+        limits = ["--memory", "256m"]
+        received = []
+
+        def collect(url, **details):
+            received.append((urllib.parse.urlsplit(url), details))
+
+        for name in ("qlever", "virtuoso"):
+            (work / name).mkdir()
+        measure.qlever(docker, nt, work/"qlever", {}, "default", limits=limits, collect=collect)
+        measure.virtuoso(docker, nt, work/"virtuoso", {}, limits=limits, collect=collect)
+        leaf = Mock()
+        leaf.command.side_effect = lambda cmd: ["enter", *cmd]
+        for name in ("oxigraph", "fuseki"):
+            folder = work / ("native-" + name)
+            folder.mkdir()
+            measure.native(name, work, nt, folder, {}, True, leaf=leaf, collect=collect)
+        self.assertEqual([url.path for url, _ in received], ["/", "/sparql", "/query", "/ds/sparql"])
+        self.assertTrue(received[0][1]["clear"])
+        self.assertEqual(urllib.parse.parse_qs(received[1][0].query)["default-graph-uri"], ["http://bench/lubm100"])
+        self.assertTrue(all(v["cid"] == "a"*64 for _, v in received[:2]))
+        self.assertTrue(all(v["proc"] is self.servers.return_value for _, v in received[2:]))
+        self.assertEqual(leaf.command.call_count, 2)
+        self.assertTrue(all(call.args[0][0] == "enter" for call in self.servers.call_args_list))
+        self.assertEqual(sum("stop" in c for c in self.commands), 2)
+        self.assertEqual(sum("--memory" in c for c in self.commands), 3)
+        self.http.assert_not_called()
 
     def test_profiles_and_protocol(self):
         self.assertEqual(self.invoke("--qlever-cache", "both", "--optimized"), 0)
