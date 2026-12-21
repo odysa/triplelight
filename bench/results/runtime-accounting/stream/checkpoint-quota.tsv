@@ -1,0 +1,3 @@
+extra	invalidations	discarded	skipped_bytes	replay_records	replay_consumed	peak	unwound	aborted
+1	1	258	0	880	17600	64049	0	0
+500	1	258	0	874	17552	64044	63544	25552

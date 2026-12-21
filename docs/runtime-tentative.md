@@ -282,6 +282,12 @@ all successful ordered bags with a nested product. These are
 structural measurements on a shared host. They establish neither
 a time saving nor the probability that a real query starts a trial.
 
+A [separate checkpoint experiment](runtime-checkpoint.md) relaxes
+the full-reset assumption. It preserves a paid prefix while the
+build restarts, seeks to an exact probe record and verifies the
+first missing partner. The regret bounds above apply to full
+resets only.
+
 ## Reproduction
 
 Measured worker `3c5639d02f3e86f7bbe0571dd9196ab0a35b0965`, 64-bit build.
