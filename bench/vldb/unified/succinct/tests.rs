@@ -1,0 +1,281 @@
+use super::Relation;
+use crate::contract::{Index, Order, Triple, Work, ORDERS};
+use std::collections::BTreeSet;
+
+fn image(rows: &[Triple]) -> Vec<u8> {
+    let index = Relation::build(rows);
+    let mut bytes = Vec::new();
+    index.write(&mut bytes).unwrap();
+    let size = index.size();
+    assert_eq!(
+        bytes.len() as u64,
+        size.payload + size.replicas + size.navigation + size.framing
+    );
+    assert_eq!(size.replicas, 0);
+    bytes
+}
+
+fn key(order: Order, t: Triple) -> Triple {
+    order.map(|i| t[i])
+}
+
+fn sorted(rows: &[Triple], order: Order) -> Vec<Triple> {
+    let mut all = rows.to_vec();
+    all.sort_unstable_by_key(|&t| key(order, t));
+    all.dedup();
+    all
+}
+
+fn check_lookups(index: &Relation, rows: &[Triple], order: Order, query: Triple) {
+    let mut work = Work::default();
+    let target = key(order, query);
+    for n in 0..=3 {
+        let prefix = &target[..n];
+        let expected: Vec<_> = rows
+            .iter()
+            .copied()
+            .filter(|&t| key(order, t).starts_with(prefix))
+            .collect();
+        let next = target[n % 3];
+        let mut ranges = vec![(0, None)];
+        if n < 3 {
+            ranges.extend([
+                (next, None),
+                (next, Some(next)),
+                (next, next.checked_add(1)),
+                (0, Some(next)),
+                (u64::MAX, None),
+            ]);
+        }
+        assert_eq!(index.count(order, prefix, &mut work), expected.len() as u64);
+        for (lo, hi) in ranges {
+            let oracle: Vec<_> = expected
+                .iter()
+                .copied()
+                .filter(|&t| n == 3 || (t[order[n]] >= lo && hi.is_none_or(|v| t[order[n]] < v)))
+                .collect();
+            let mut scan = Vec::new();
+            index.visit(order, prefix, lo, hi, &mut work, &mut |v| {
+                scan.push(v);
+                true
+            });
+            assert_eq!(scan, oracle, "{order:?} {prefix:?} {lo} {hi:?}");
+            if hi.is_none() {
+                assert_eq!(
+                    index.seek(order, prefix, lo, &mut work),
+                    oracle.first().copied()
+                );
+            }
+        }
+    }
+}
+
+fn cube() -> Vec<Triple> {
+    (0..8)
+        .map(|i| [4, 2, 1].map(|mask| if i & mask == 0 { 0 } else { u64::MAX }))
+        .collect()
+}
+
+#[test]
+fn all_binary_relations_and_bands() {
+    let universe = cube();
+    for mask in 0..256u16 {
+        let mut rows = Vec::new();
+        for (i, &row) in universe.iter().enumerate() {
+            if mask & (1 << i) != 0 {
+                rows.extend([row, row]);
+            }
+        }
+        let index = Relation::open(&image(&rows)).unwrap();
+        for order in ORDERS {
+            let rows = sorted(&rows, order);
+            for t in universe
+                .iter()
+                .copied()
+                .chain([[1, 1, 1], [u64::MAX, 0, 1]])
+            {
+                check_lookups(&index, &rows, order, t);
+            }
+        }
+    }
+}
+
+fn intersections(rows: &[Triple], queries: &[Triple]) {
+    let mut prefixes = BTreeSet::new();
+    for order in ORDERS {
+        for &q in queries {
+            let [x, y, _] = key(order, q);
+            prefixes.insert((order, [x, y]));
+        }
+    }
+    let streams: Vec<_> = prefixes
+        .into_iter()
+        .map(|(order, prefix)| {
+            let ids: BTreeSet<_> = rows
+                .iter()
+                .filter_map(|&t| {
+                    let v = key(order, t);
+                    v.starts_with(&prefix).then_some(v[2])
+                })
+                .collect();
+            ((order, prefix), ids)
+        })
+        .collect();
+    let index = Relation::open(&image(rows)).unwrap();
+    for &(a, ref l) in &streams {
+        for &(b, ref r) in &streams {
+            let expected: Vec<_> = l.intersection(r).copied().collect();
+            let mut w = Work::default();
+            assert_eq!(index.intersect_count(a, b, &mut w), expected.len() as u64);
+            let mut values = Vec::new();
+            index.intersect(a, b, &mut w, &mut |id| {
+                values.push(id);
+                true
+            });
+            assert_eq!(values, expected, "{a:?} {b:?}");
+            values.clear();
+            index.intersect(a, b, &mut w, &mut |id| {
+                values.push(id);
+                false
+            });
+            assert_eq!(values, expected[..expected.len().min(1)]);
+            assert_eq!(w.decoded, 0);
+            if a.0[2] == 2 && b.0[2] == 2 {
+                assert_eq!((w.sorted, w.buffered), (0, 0));
+            }
+        }
+    }
+}
+
+#[test]
+fn mixed_intersections_and_sink_stop() {
+    let universe = cube();
+    for mask in 0..256u16 {
+        let rows: Vec<_> = universe
+            .iter()
+            .copied()
+            .enumerate()
+            .filter_map(|(i, t)| (mask & (1 << i) != 0).then_some(t))
+            .collect();
+        intersections(&rows, &universe);
+    }
+    let mut rows = Vec::new();
+    for i in 0..137 {
+        rows.push([i, 7, 11]);
+        rows.push([7, 11, i + 6]);
+        rows.push([11, i * 5, 7]);
+    }
+    rows.sort();
+    intersections(&rows, &[[7, 7, 11], [7, 11, 6], [11, 5, 7]]);
+}
+
+#[test]
+fn partial_words_sample_boundaries_and_skew() {
+    for n in [1, 3, 63, 64, 65, 511, 512, 513, 1023, 1024, 1025, 4093] {
+        let mut rows = Vec::new();
+        for i in 0..n {
+            let s = (37 * i) % 131;
+            let p = (71 * i) % 17;
+            let o = if i % 3 == 0 { u64::MAX } else { (11 * i) % 127 };
+            rows.push([s, p, o]);
+            if i % 7 == 0 {
+                rows.push([s, p, o]);
+            }
+        }
+        rows.sort_unstable();
+        let bytes = image(&rows);
+        rows.dedup();
+        assert_eq!(image(&rows), bytes);
+        let index = Relation::open(&bytes).unwrap();
+        for order in ORDERS {
+            let oracle = sorted(&rows, order);
+            check_lookups(&index, &oracle, order, rows[rows.len() / 2]);
+        }
+    }
+}
+
+#[test]
+fn joint_order_maps_round_trip() {
+    let mut w = Work::default();
+    for sigma in [1, 2, 3, 5, 15, 16, 17, 499, 771] {
+        let codes: Vec<usize> = (0..2549).map(|i| (991 * i + 29) % sigma).collect();
+        for lsd in [true, false] {
+            let mat = super::bits::Matrix::new(codes.clone(), sigma, lsd);
+            let mut target: Vec<_> = (0..codes.len()).collect();
+            target.sort_by_key(|&i| {
+                if lsd {
+                    codes[i]
+                } else {
+                    codes[i].reverse_bits()
+                }
+            });
+            for (rank, i) in target.into_iter().enumerate() {
+                assert_eq!(mat.route(i, &mut w), (codes[i], rank));
+                assert_eq!(mat.back(rank, &mut w), (codes[i], i));
+            }
+            for lo in [0, 1, 64, 512, 513, 2000] {
+                let slice = lo..(lo + 271);
+                for code in [0, sigma / 2, sigma - 1] {
+                    let actual: Vec<_> = mat
+                        .map(slice.clone(), code, &mut w)
+                        .map(|rank| mat.back(rank, &mut w).1)
+                        .collect();
+                    let indices: Vec<_> = slice.clone().filter(|&i| codes[i] == code).collect();
+                    assert_eq!(actual, indices);
+                    if !lsd {
+                        assert_eq!(
+                            mat.less(slice.clone(), code, &mut w),
+                            slice.clone().filter(|&i| codes[i] < code).count()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn full_support_certificate_and_disjoint_intervals() {
+    let mut rows = Vec::new();
+    for i in 0..4096 {
+        rows.push([0, 7, i]);
+    }
+    for i in 0..1024 {
+        rows.push([1, 7, i]);
+    }
+    for i in 3072..4096 {
+        rows.push([2, 7, i]);
+    }
+    let index = Relation::open(&image(&rows)).unwrap();
+    let q = |s| (ORDERS[0], [s, 7]);
+    let mut w = Work::default();
+    assert_eq!(index.intersect_count(q(0), q(1), &mut w), 1024);
+    assert!(w.read_bytes < 1024);
+    assert_eq!(index.intersect_count(q(1), q(2), &mut w), 0);
+    assert_eq!((w.decoded, w.sorted, w.buffered), (0, 0, 0));
+}
+
+#[test]
+fn corruption_and_truncation_rejected() {
+    let mut bytes = image(&cube());
+    for i in 0..bytes.len() {
+        assert!(Relation::open(&bytes[..i]).is_err());
+        bytes[i] ^= 37;
+        assert!(Relation::open(&bytes).is_err());
+        bytes[i] ^= 37;
+    }
+    bytes.extend([0; 8]);
+    assert!(Relation::open(&bytes).is_err());
+}
+
+#[test]
+fn overflow_and_constant_alphabets() {
+    let mut rows: Vec<_> = (0..1053)
+        .map(|i| [u64::MAX - i, u64::MAX, u64::MAX])
+        .collect();
+    rows.sort();
+    let index = Relation::open(&image(&rows)).unwrap();
+    for order in ORDERS {
+        check_lookups(&index, &rows, order, rows[101]);
+    }
+}
