@@ -8,6 +8,7 @@ pub(super) struct Probe {
     log: File,
     request: u64,
     force_rows: Option<usize>,
+    origin: Option<(u64, File)>,
 }
 
 impl Probe {
@@ -17,7 +18,20 @@ impl Probe {
         };
         // The private harness creates an empty log before worker startup.
         // Append on restart so an earlier failure is never overwritten.
-        let log = OpenOptions::new().append(true).open(path)?;
+        let log = OpenOptions::new().append(true).open(&path)?;
+        let origin = match std::env::var_os("TL_MEMORY_ORIGIN_BYTES") {
+            Some(raw) => {
+                let threshold = raw
+                    .to_str()
+                    .and_then(|s| s.parse::<u64>().ok())
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| io::Error::other("invalid TL_MEMORY_ORIGIN_BYTES"))?;
+                let mut trace = path;
+                trace.push(".origin");
+                Some((threshold, OpenOptions::new().append(true).open(trace)?))
+            }
+            None => None,
+        };
         let force_rows = std::env::var_os("TL_MEMORY_SPILL_ROWS")
             .map(|raw| {
                 raw.to_str()
@@ -29,11 +43,15 @@ impl Probe {
             log,
             request: 0,
             force_rows,
+            origin,
         }))
     }
 
     pub(super) fn enable(&self, budget: MemoryBudget) -> MemoryBudget {
-        let tracked = budget.with_accounting();
+        let mut tracked = budget.with_accounting();
+        if let Some((threshold, _)) = self.origin {
+            assert!(tracked.trace_reservations_at(threshold));
+        }
         match self.force_rows {
             None => tracked,
             Some(rows) => tracked.with_spill_rows(rows),
@@ -44,7 +62,28 @@ impl Probe {
         self.request += 1;
         let report = budget.report().expect("probe enabled");
         let line = render(self.request, budget.limit(), self.force_rows, report);
-        self.log.write_all(line.as_bytes())
+        self.log.write_all(line.as_bytes())?;
+        if let Some((threshold, file)) = &mut self.origin {
+            write_origin(file, self.request, *threshold, budget)?;
+        }
+        Ok(())
+    }
+}
+
+// Backtraces may contain local paths. Keep this length-delimited stream
+// separate from the shareable accounting data, even when there is no hit.
+fn write_origin(
+    out: &mut impl Write,
+    request: u64,
+    threshold: u64,
+    budget: &MemoryBudget,
+) -> io::Result<()> {
+    if let Some((before, after, trace)) = budget.reservation_trace() {
+        let body = trace.to_string();
+        writeln!(out, "{request} {threshold} {before} {after} {}", body.len())?;
+        out.write_all(body.as_bytes())
+    } else {
+        writeln!(out, "{request} {threshold} 0 0 0")
     }
 }
 
@@ -84,6 +123,23 @@ fn render(request: u64, limit: u64, force: Option<usize>, r: MemoryReport) -> St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn private_origin_frames_handle_misses_and_body_lengths() {
+        let mut budget = MemoryBudget::new(64).with_accounting();
+        assert!(budget.trace_reservations_at(32));
+        let mut bytes = Vec::new();
+        write_origin(&mut bytes, 1, 32, &budget).unwrap();
+        assert_eq!(bytes, b"1 32 0 0 0\n");
+        bytes.clear();
+        drop(budget.try_charge(40).unwrap());
+        write_origin(&mut bytes, 2, 32, &budget).unwrap();
+        let line = bytes.iter().position(|c| *c == b'\n').unwrap();
+        assert_eq!(
+            &bytes[..line],
+            format!("2 32 0 40 {}", bytes.len() - line - 1).as_bytes()
+        );
+    }
 
     #[test]
     fn every_request_gets_a_new_budget_and_repeatable_diagnostics() {

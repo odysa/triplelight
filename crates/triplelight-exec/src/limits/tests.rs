@@ -101,3 +101,56 @@ fn cancellation_accounts_partial_spill_next_to_a_live_run() {
     assert_eq!(r.cleanup_failures, 0);
     std::fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn origin_is_opt_in_and_keeps_the_first_crossing_after_release() {
+    let mut budget = MemoryBudget::new(256);
+    assert!(!budget.trace_reservations_at(120));
+    budget = budget.with_accounting();
+    assert!(!budget.trace_reservations_at(0));
+    assert!(budget.trace_reservations_at(120));
+    assert!(!budget.trace_reservations_at(100));
+    {
+        let mut held = budget.try_charge(100).unwrap();
+        let guard = budget.try_charge(19).unwrap();
+        assert!(held.try_resize(238).is_err());
+        assert!(budget.reservation_trace().is_none());
+        held.try_resize(101).unwrap();
+        drop(guard);
+        held.try_resize(240).unwrap();
+    }
+    let (before, after, _) = budget.reservation_trace().unwrap();
+    assert_eq!((before, after), (119, 120));
+    let report = budget.report().unwrap();
+    assert_eq!(
+        (
+            report.peak_reserved_bytes,
+            report.reserved_bytes,
+            report.refusals
+        ),
+        (240, 0, 1)
+    );
+    let mut late = MemoryBudget::new(256).with_accounting();
+    drop(late.try_charge(1).unwrap());
+    assert!(!late.trace_reservations_at(3));
+}
+
+#[test]
+fn concurrent_equal_increments_keep_one_threshold_crossing() {
+    let mut budget = MemoryBudget::new(512).with_accounting();
+    assert!(budget.trace_reservations_at(64));
+    let ready = Barrier::new(4);
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                let _live = budget.try_charge(64).unwrap();
+                ready.wait();
+            });
+        }
+    });
+    let (before, after, _) = budget.reservation_trace().unwrap();
+    assert_eq!(after - before, 64);
+    assert!(after >= 64);
+    assert_eq!(budget.report().unwrap().peak_reserved_bytes, 256);
+    assert_eq!(budget.used(), 0);
+}

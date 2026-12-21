@@ -1,8 +1,9 @@
 //! Opt-in observations for one budget. They do not grant memory or alter
 //! spill policy. All workers sharing the budget contribute to one ledger.
 use super::MemoryBudget;
+use std::backtrace::Backtrace;
 use std::sync::{
-    Arc,
+    Arc, OnceLock,
     atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
 };
 
@@ -48,8 +49,15 @@ pub struct MemoryReport {
     pub saturated: bool,
 }
 
+#[derive(Debug)]
+struct Origin {
+    threshold: u64,
+    hit: OnceLock<(u64, u64, Backtrace)>,
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Ledger {
+    origin: OnceLock<Origin>,
     admitted: AtomicU64,
     high: AtomicU64,
     unwound: AtomicU64,
@@ -79,8 +87,19 @@ impl Ledger {
     }
 
     pub(super) fn admit(&self, bytes: u64, held: u64) {
-        self.high.fetch_max(held, Relaxed);
+        let previous = self.high.fetch_max(held, Relaxed);
         self.add(&self.admitted, bytes);
+        // Only an instrumented ledger enters this method. A single atomic
+        // high-water update can cross the threshold, even with many clients.
+        if previous < held
+            && let Some(origin) = self.origin.get()
+            && previous < origin.threshold
+            && origin.threshold <= held
+        {
+            let _ = origin
+                .hit
+                .set((held - bytes, held, Backtrace::force_capture()));
+        }
     }
 
     pub(super) fn refuse(&self, bytes: u64) {
@@ -102,6 +121,34 @@ impl MemoryBudget {
     pub fn with_accounting(mut self) -> Self {
         self.ledger.get_or_insert_with(Arc::default);
         self
+    }
+
+    /// Arm one diagnostic trace before using an accounted budget. A
+    /// successful reservation that raises the observed high-water mark
+    /// across the threshold records its stack. Failed charges do not.
+    /// Returns false if disabled, already armed, used or threshold is zero.
+    /// Use only for untimed diagnostics. The trace can include local paths.
+    #[must_use]
+    pub fn trace_reservations_at(&mut self, threshold: u64) -> bool {
+        let Some(log) = &self.ledger else {
+            return false;
+        };
+        threshold != 0
+            && log.high.load(Relaxed) == 0
+            && log
+                .origin
+                .set(Origin {
+                    threshold,
+                    hit: OnceLock::new(),
+                })
+                .is_ok()
+    }
+
+    /// Before and after reservation totals and the private stack at the
+    /// threshold crossing, if any. Read after joining the query workers.
+    pub fn reservation_trace(&self) -> Option<(u64, u64, &Backtrace)> {
+        let (before, after, trace) = self.ledger.as_ref()?.origin.get()?.hit.get()?;
+        Some((*before, *after, trace))
     }
 
     /// Read the counters without resetting them, or `None` when disabled.
