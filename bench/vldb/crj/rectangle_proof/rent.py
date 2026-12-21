@@ -8,7 +8,8 @@ from .rank_dispatch import _index, replay as ranked_scan
 ADAPTIVE = ("forecast", "rent")
 
 
-def replay(job, rows, columns, closure, policy, *, denied=False, **limits):
+def replay(job, rows, columns, closure, policy, *, denied=False, history=None,
+           history_audit=None, original=True, **limits):
     """Given prelude events, recover the guard and partition a full-grid replay."""
     if policy not in ("retire", "switch", *ADAPTIVE):
         raise ValueError("unknown transition policy")
@@ -66,6 +67,11 @@ def replay(job, rows, columns, closure, policy, *, denied=False, **limits):
 
     def suffix(i):
         offset = len(visits)
+        if history is not None:
+            active = [t for group in buckets.values() for t in group if t not in expired]
+            limits["seed"] = history.recover(seen.right, active).state
+            if original:
+                limits["retired"] = expired
         release = limits.pop("release", None)
         if release is not None:
             if release < offset:
@@ -97,11 +103,14 @@ def replay(job, rows, columns, closure, policy, *, denied=False, **limits):
                     raise ArithmeticError("retired an unresolved or wrong cell")
                 continue
             visits.append(key)
+            start = len(job.events)
             decision = job.resolve(key)
             decisions.append(decision)
             if decision[-1] != expected:
                 raise ArithmeticError("linked sign disagrees with closure")
             seen.feed(job.events)
+            if history is not None:
+                history.visit(s, t, seen, len(job.events) > start, expected)
             if not expected:
                 totals["negative_pairs"] += 1
             if done(key, job.anchor):
@@ -116,6 +125,9 @@ def replay(job, rows, columns, closure, policy, *, denied=False, **limits):
                 totals["closed_rows"] += 1
                 totals["replaced_pairs"] += credits[s]
                 totals["forward_pairs"] += sum(u in seen.left[s] for u in columns)
+        if history_audit is not None:
+            pending = [t for group in buckets.values() for t in group if t not in expired]
+            history_audit(history, seen.right, pending)
         if guard["state"] != "retained":
             continue
         width = live - len(expired)
