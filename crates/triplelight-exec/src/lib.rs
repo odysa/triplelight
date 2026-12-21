@@ -206,7 +206,7 @@ pub enum QueryErrorKind {
     ResourceLimit,
 }
 
-pub use limits::{Interrupt, MemoryBudget, OverBudget, QueryLimits, Reservation};
+pub use limits::{Interrupt, MemoryBudget, MemoryReport, OverBudget, QueryLimits, Reservation};
 pub use limits::spill::sweep_stale as sweep_stale_spills;
 use limits::{Interrupted, OverBudgetStop};
 
@@ -676,7 +676,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     /// Ends the query with `ResourceLimit` unless `bytes` more fit in the budget now (a structure about to exist, or one
     /// that exists only while its operator runs). Without a budget, always fits.
     pub(crate) fn fits(&self, bytes: u64) {
-        if let Some(b) = self.budget && bytes > b.available() { limits::over_budget(OverBudget { requested: bytes, available: b.available() }) }
+        if let Some(b) = self.budget && let Err(e) = b.check_fit(bytes) { limits::over_budget(e) }
     }
     /// Holds `bytes` against the budget until the returned reservation drops (`None` without a budget).
     pub(crate) fn reserve(&self, bytes: u64) -> Option<Reservation<'a>> {
@@ -775,7 +775,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         let out = self.eval_op(p, input);
         operator.finish(out.len());
         // Every operator's result is a materialized row set: it must fit next to what the others hold.
-        self.fits(out.len() as u64 * self.row_bytes());
+        let bytes = out.len() as u64 * self.row_bytes();
+        if let Some(budget) = self.budget { budget.row_batch(out.len(), bytes) }
+        self.fits(bytes);
         out
     }
     fn eval_op(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
@@ -1034,7 +1036,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
     /// `eval_bgp_filtered` as one flat buffer of rows, for a BGP with at least one variable and no triple terms.
     fn eval_bgp_filtered_flat(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<TermId> {
-        phase::bgp(|| self.eval_bgp_flat(patterns, rows, filters))
+        let out = phase::bgp(|| self.eval_bgp_flat(patterns, rows, filters));
+        if let Some(budget) = self.budget { budget.flat_batch(out.len(), self.vars.len()) }
+        out
     }
 
     fn eval_bgp_filtered_untimed(&self, patterns: &[TriplePattern], rows: Vec<Row>, filters: &[(&Expression, Vec<usize>)]) -> Vec<Row> {
