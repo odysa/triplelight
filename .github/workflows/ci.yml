@@ -228,6 +228,13 @@ jobs:
             cmp "$root/summary.json" "$RUNNER_TEMP/layout.json"
           done
           TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Check POS regret certificates and replay hot-frame witnesses
+        run: |
+          python3 -B -m unittest discover -s bench/vldb -p test_pos_regret.py
+          python3 -B bench/vldb/pos_regret_study.py > "$RUNNER_TEMP/pos-regret.json"
+          cmp bench/results/pos-regret-v1/summary.json "$RUNNER_TEMP/pos-regret.json"
+          python3 -B bench/vldb/pos_regret_audit.py > "$RUNNER_TEMP/pos-regret-audit.json"
+          cmp bench/results/pos-regret-v1/audit.json "$RUNNER_TEMP/pos-regret-audit.json"
       - name: Check adaptive frames, unchanged V5 bytes and projected OSP coverage
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_verify_frames.py

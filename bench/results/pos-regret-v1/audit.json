@@ -1,0 +1,3305 @@
+[
+  {
+    "panel": "bsbm-all",
+    "cap": 512,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          220
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1770286,
+        "prices": [
+          236,
+          220
+        ],
+        "thresholds": [
+          13904
+        ]
+      },
+      "stored": 244861,
+      "requested": 405730,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          304,
+          200,
+          248
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1340112,
+        "prices": [
+          236,
+          304
+        ],
+        "thresholds": [
+          976,
+          1008
+        ]
+      },
+      "stored": 251956,
+      "requested": 400436,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          290,
+          546
+        ],
+        "integral_checks": [
+          592
+        ]
+      },
+      "search": {
+        "score_2": 1325034,
+        "prices": [
+          236,
+          546,
+          290
+        ],
+        "thresholds": [
+          0,
+          592
+        ]
+      },
+      "stored": 253132,
+      "requested": 399612,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          290,
+          416
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1328384,
+        "prices": [
+          236,
+          420,
+          324,
+          290
+        ],
+        "thresholds": [
+          396,
+          524,
+          622
+        ]
+      },
+      "stored": 255423,
+      "requested": 398414,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "bsbm-all",
+    "cap": 512,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          184
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3092594,
+        "prices": [
+          236,
+          184
+        ],
+        "thresholds": [
+          13392
+        ]
+      },
+      "stored": 254010,
+      "requested": 403927,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          528,
+          274
+        ],
+        "integral_checks": [
+          384
+        ]
+      },
+      "search": {
+        "score_2": 1403054,
+        "prices": [
+          236,
+          528
+        ],
+        "thresholds": [
+          384
+        ]
+      },
+      "stored": 279573,
+      "requested": 390874,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          546
+        ],
+        "integral_checks": [
+          0
+        ]
+      },
+      "search": {
+        "score_2": 1333436,
+        "prices": [
+          236,
+          546
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 274852,
+      "requested": 391464,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          498
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1338286,
+        "prices": [
+          236,
+          510,
+          498
+        ],
+        "thresholds": [
+          12,
+          0
+        ]
+      },
+      "stored": 275417,
+      "requested": 391345,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "bsbm-all",
+    "cap": 1024,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1748692,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          13904
+        ]
+      },
+      "stored": 238370,
+      "requested": 401424,
+      "calls": 972
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1318546,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          528
+        ]
+      },
+      "stored": 247859,
+      "requested": 397214,
+      "calls": 952
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1297628,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          94
+        ]
+      },
+      "stored": 251794,
+      "requested": 394158,
+      "calls": 728
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1297691,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          96
+        ]
+      },
+      "stored": 251794,
+      "requested": 394158,
+      "calls": 728
+    }
+  },
+  {
+    "panel": "bsbm-all",
+    "cap": 1024,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3071668,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          13760
+        ]
+      },
+      "stored": 238370,
+      "requested": 401424,
+      "calls": 972
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1365454,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          384
+        ]
+      },
+      "stored": 249476,
+      "requested": 395659,
+      "calls": 854
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1300026,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 252187,
+      "requested": 394075,
+      "calls": 722
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1300161,
+        "prices": [
+          2,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 252187,
+      "requested": 394075,
+      "calls": 722
+    }
+  },
+  {
+    "panel": "bsbm-all",
+    "cap": 2048,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1748692,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          13904
+        ]
+      },
+      "stored": 238370,
+      "requested": 401424,
+      "calls": 972
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1318546,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          528
+        ]
+      },
+      "stored": 247859,
+      "requested": 397214,
+      "calls": 952
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1297628,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          94
+        ]
+      },
+      "stored": 251794,
+      "requested": 394158,
+      "calls": 728
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1297628,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          94
+        ]
+      },
+      "stored": 251794,
+      "requested": 394158,
+      "calls": 728
+    }
+  },
+  {
+    "panel": "bsbm-all",
+    "cap": 2048,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3071668,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          13760
+        ]
+      },
+      "stored": 238370,
+      "requested": 401424,
+      "calls": 972
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1365454,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          384
+        ]
+      },
+      "stored": 249476,
+      "requested": 395659,
+      "calls": 854
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1300026,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 252187,
+      "requested": 394075,
+      "calls": 722
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1300026,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 252187,
+      "requested": 394075,
+      "calls": 722
+    }
+  },
+  {
+    "panel": "bsbm-v5",
+    "cap": 512,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          848
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2513432,
+        "prices": [
+          848
+        ],
+        "thresholds": [
+          16816
+        ]
+      },
+      "stored": 359516,
+      "requested": 620248,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          848
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2006912,
+        "prices": [
+          848
+        ],
+        "thresholds": [
+          1472
+        ]
+      },
+      "stored": 361430,
+      "requested": 618106,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          848
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1986854,
+        "prices": [
+          848
+        ],
+        "thresholds": [
+          944
+        ]
+      },
+      "stored": 359434,
+      "requested": 618877,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          848
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1989218,
+        "prices": [
+          848
+        ],
+        "thresholds": [
+          928
+        ]
+      },
+      "stored": 361475,
+      "requested": 618058,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "bsbm-v5",
+    "cap": 512,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          848
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 4099014,
+        "prices": [
+          848
+        ],
+        "thresholds": [
+          15792
+        ]
+      },
+      "stored": 364418,
+      "requested": 619993,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          848
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2094954,
+        "prices": [
+          848
+        ],
+        "thresholds": [
+          832
+        ]
+      },
+      "stored": 378138,
+      "requested": 611475,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          1000
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2034208,
+        "prices": [
+          848,
+          1000
+        ],
+        "thresholds": [
+          432
+        ]
+      },
+      "stored": 377804,
+      "requested": 611276,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          620
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2044462,
+        "prices": [
+          848,
+          620
+        ],
+        "thresholds": [
+          366
+        ]
+      },
+      "stored": 385543,
+      "requested": 609311,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "bsbm-v5",
+    "cap": 1024,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2441718,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          16816
+        ]
+      },
+      "stored": 328333,
+      "requested": 615758,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          108,
+          364,
+          204,
+          140
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1934328,
+        "prices": [
+          108,
+          332,
+          268,
+          236,
+          204,
+          172,
+          140
+        ],
+        "thresholds": [
+          704,
+          736,
+          752,
+          768,
+          784,
+          800
+        ]
+      },
+      "stored": 341127,
+      "requested": 609125,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          416,
+          108,
+          364
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1910410,
+        "prices": [
+          108,
+          416,
+          364
+        ],
+        "thresholds": [
+          0,
+          304
+        ]
+      },
+      "stored": 346656,
+      "requested": 607278,
+      "calls": 1024
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          416,
+          108,
+          308,
+          204,
+          192,
+          410,
+          184
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1912630,
+        "prices": [
+          108,
+          416,
+          368,
+          332,
+          304,
+          268,
+          236,
+          204,
+          192,
+          184
+        ],
+        "thresholds": [
+          82,
+          302,
+          320,
+          334,
+          352,
+          368,
+          384,
+          390,
+          394
+        ]
+      },
+      "stored": 346656,
+      "requested": 607278,
+      "calls": 1024
+    }
+  },
+  {
+    "panel": "bsbm-v5",
+    "cap": 1024,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 4034534,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          15792
+        ]
+      },
+      "stored": 333485,
+      "requested": 614822,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          318,
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1986534,
+        "prices": [
+          108,
+          372,
+          318
+        ],
+        "thresholds": [
+          480,
+          400
+        ]
+      },
+      "stored": 348223,
+      "requested": 607220,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          416,
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1910410,
+        "prices": [
+          108,
+          416
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 346656,
+      "requested": 607278,
+      "calls": 1024
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          370,
+          108,
+          340
+        ],
+        "integral_checks": [
+          30
+        ]
+      },
+      "search": {
+        "score_2": 1917438,
+        "prices": [
+          108,
+          370,
+          340
+        ],
+        "thresholds": [
+          30,
+          0
+        ]
+      },
+      "stored": 346978,
+      "requested": 607207,
+      "calls": 1024
+    }
+  },
+  {
+    "panel": "bsbm-v5",
+    "cap": 2048,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2437838,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          16816
+        ]
+      },
+      "stored": 328501,
+      "requested": 613650,
+      "calls": 1105
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1931432,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          640
+        ]
+      },
+      "stored": 341222,
+      "requested": 607982,
+      "calls": 1069
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1903452,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 340821,
+      "requested": 608066,
+      "calls": 1072
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1903452,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 340821,
+      "requested": 608066,
+      "calls": 1072
+    }
+  },
+  {
+    "panel": "bsbm-v5",
+    "cap": 2048,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 4030922,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          15792
+        ]
+      },
+      "stored": 329432,
+      "requested": 613517,
+      "calls": 1105
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1982100,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          480
+        ]
+      },
+      "stored": 341782,
+      "requested": 607892,
+      "calls": 1069
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1903452,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 340821,
+      "requested": 608066,
+      "calls": 1072
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1903452,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 340821,
+      "requested": 608066,
+      "calls": 1072
+    }
+  },
+  {
+    "panel": "lubm-all",
+    "cap": 512,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          180
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1441152,
+        "prices": [
+          192,
+          180
+        ],
+        "thresholds": [
+          9264
+        ]
+      },
+      "stored": 218222,
+      "requested": 341818,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          224
+        ],
+        "integral_checks": [
+          512
+        ]
+      },
+      "search": {
+        "score_2": 1147908,
+        "prices": [
+          192,
+          224
+        ],
+        "thresholds": [
+          512
+        ]
+      },
+      "stored": 239428,
+      "requested": 325990,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          324
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1132376,
+        "prices": [
+          192,
+          324
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 240462,
+      "requested": 325353,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          258,
+          112
+        ],
+        "integral_checks": [
+          126
+        ]
+      },
+      "search": {
+        "score_2": 1137316,
+        "prices": [
+          192,
+          258
+        ],
+        "thresholds": [
+          126
+        ]
+      },
+      "stored": 239739,
+      "requested": 325513,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "lubm-all",
+    "cap": 512,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          182
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2267360,
+        "prices": [
+          192,
+          182
+        ],
+        "thresholds": [
+          7920
+        ]
+      },
+      "stored": 225737,
+      "requested": 336959,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          226
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1191956,
+        "prices": [
+          192,
+          226
+        ],
+        "thresholds": [
+          384
+        ]
+      },
+      "stored": 239428,
+      "requested": 325990,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          324
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1132376,
+        "prices": [
+          192,
+          324
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 240462,
+      "requested": 325353,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          132
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1144672,
+        "prices": [
+          192,
+          132
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 240765,
+      "requested": 325287,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "lubm-all",
+    "cap": 1024,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1419470,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          9296,
+          9584
+        ]
+      },
+      "stored": 198146,
+      "requested": 349077,
+      "calls": 969
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1140442,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          512
+        ]
+      },
+      "stored": 234046,
+      "requested": 327575,
+      "calls": 708
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1129310,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1130330,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    }
+  },
+  {
+    "panel": "lubm-all",
+    "cap": 1024,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2246940,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          8080
+        ]
+      },
+      "stored": 206299,
+      "requested": 344819,
+      "calls": 953
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1184984,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          384
+        ]
+      },
+      "stored": 234441,
+      "requested": 327427,
+      "calls": 701
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1129310,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1130387,
+        "prices": [
+          34,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    }
+  },
+  {
+    "panel": "lubm-all",
+    "cap": 2048,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1419470,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          9584
+        ]
+      },
+      "stored": 198146,
+      "requested": 349077,
+      "calls": 969
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1140442,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          512
+        ]
+      },
+      "stored": 234046,
+      "requested": 327575,
+      "calls": 708
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1129310,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1129310,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    }
+  },
+  {
+    "panel": "lubm-all",
+    "cap": 2048,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2246940,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          8080
+        ]
+      },
+      "stored": 206299,
+      "requested": 344819,
+      "calls": 953
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1184984,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          384
+        ]
+      },
+      "stored": 234441,
+      "requested": 327427,
+      "calls": 701
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1129310,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1129310,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 237986,
+      "requested": 325666,
+      "calls": 547
+    }
+  },
+  {
+    "panel": "lubm-v5",
+    "cap": 512,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          872
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2392176,
+        "prices": [
+          900,
+          872
+        ],
+        "thresholds": [
+          15728
+        ]
+      },
+      "stored": 339152,
+      "requested": 592832,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          796
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1915536,
+        "prices": [
+          900,
+          596,
+          796
+        ],
+        "thresholds": [
+          832,
+          1072,
+          1104
+        ]
+      },
+      "stored": 352095,
+      "requested": 586249,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          828,
+          824,
+          804
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1893708,
+        "prices": [
+          900,
+          804,
+          828,
+          824
+        ],
+        "thresholds": [
+          432,
+          444,
+          442
+        ]
+      },
+      "stored": 352391,
+      "requested": 585910,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          684
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1903302,
+        "prices": [
+          900,
+          684
+        ],
+        "thresholds": [
+          954
+        ]
+      },
+      "stored": 346159,
+      "requested": 588462,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "lubm-v5",
+    "cap": 512,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          772
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3719134,
+        "prices": [
+          900,
+          772
+        ],
+        "thresholds": [
+          12672
+        ]
+      },
+      "stored": 350511,
+      "requested": 590424,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          596
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1999642,
+        "prices": [
+          900,
+          398,
+          596
+        ],
+        "thresholds": [
+          0,
+          832
+        ]
+      },
+      "stored": 356980,
+      "requested": 584873,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          804
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1935244,
+        "prices": [
+          900,
+          804
+        ],
+        "thresholds": [
+          432
+        ]
+      },
+      "stored": 352335,
+      "requested": 585894,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          576
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1964710,
+        "prices": [
+          900,
+          544,
+          576
+        ],
+        "thresholds": [
+          0,
+          200
+        ]
+      },
+      "stored": 387717,
+      "requested": 577187,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "lubm-v5",
+    "cap": 1024,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2299912,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          15632
+        ]
+      },
+      "stored": 263375,
+      "requested": 621973,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1850650,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          1632
+        ]
+      },
+      "stored": 303082,
+      "requested": 592539,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1833434,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          1138
+        ]
+      },
+      "stored": 303902,
+      "requested": 591674,
+      "calls": 1024
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1835600,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          1246
+        ]
+      },
+      "stored": 303553,
+      "requested": 591827,
+      "calls": 1024
+    }
+  },
+  {
+    "panel": "lubm-v5",
+    "cap": 1024,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3640654,
+        "prices": [
+          108
+        ],
+        "thresholds": [
+          12720
+        ]
+      },
+      "stored": 286147,
+      "requested": 608876,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1934444,
+        "prices": [
+          108,
+          0
+        ],
+        "thresholds": [
+          400,
+          528
+        ]
+      },
+      "stored": 336431,
+      "requested": 579687,
+      "calls": 993
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1857400,
+        "prices": [
+          108,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 339015,
+      "requested": 578918,
+      "calls": 939
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1866270,
+        "prices": [
+          108,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 342762,
+      "requested": 578195,
+      "calls": 921
+    }
+  },
+  {
+    "panel": "lubm-v5",
+    "cap": 2048,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2284040,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          15632
+        ]
+      },
+      "stored": 261718,
+      "requested": 615694,
+      "calls": 1329
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1839912,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          2272
+        ]
+      },
+      "stored": 281003,
+      "requested": 600625,
+      "calls": 1277
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1827348,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1226
+        ]
+      },
+      "stored": 300606,
+      "requested": 590106,
+      "calls": 1150
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1827348,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1226
+        ]
+      },
+      "stored": 300606,
+      "requested": 590106,
+      "calls": 1150
+    }
+  },
+  {
+    "panel": "lubm-v5",
+    "cap": 2048,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3628186,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          12720
+        ]
+      },
+      "stored": 285993,
+      "requested": 602324,
+      "calls": 1263
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1934444,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          528
+        ]
+      },
+      "stored": 336431,
+      "requested": 579687,
+      "calls": 993
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1857400,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 339015,
+      "requested": 578918,
+      "calls": 939
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 1857400,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 339015,
+      "requested": 578918,
+      "calls": 939
+    }
+  },
+  {
+    "panel": "wd-all",
+    "cap": 512,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          1036
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3206800,
+        "prices": [
+          1028,
+          1036
+        ],
+        "thresholds": [
+          20288
+        ]
+      },
+      "stored": 418107,
+      "requested": 842413,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          1232
+        ],
+        "integral_checks": [
+          2608,
+          2592
+        ]
+      },
+      "search": {
+        "score_2": 2642406,
+        "prices": [
+          1028,
+          1232
+        ],
+        "thresholds": [
+          2656,
+          2592,
+          2608
+        ]
+      },
+      "stored": 462233,
+      "requested": 814722,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          1144
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2608766,
+        "prices": [
+          1028,
+          1146,
+          1144
+        ],
+        "thresholds": [
+          2064,
+          2096
+        ]
+      },
+      "stored": 445025,
+      "requested": 823741,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          1200
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2621216,
+        "prices": [
+          1028,
+          1208,
+          1198,
+          1200
+        ],
+        "thresholds": [
+          1940,
+          1880,
+          1886
+        ]
+      },
+      "stored": 464032,
+      "requested": 813783,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "wd-all",
+    "cap": 512,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          1208
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 4958754,
+        "prices": [
+          1028,
+          1208
+        ],
+        "thresholds": [
+          16992
+        ]
+      },
+      "stored": 476830,
+      "requested": 809635,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          1204,
+          740
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2797488,
+        "prices": [
+          1028,
+          1204,
+          868
+        ],
+        "thresholds": [
+          1472,
+          528,
+          1456
+        ]
+      },
+      "stored": 500811,
+      "requested": 799693,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          1348
+        ],
+        "integral_checks": [
+          0
+        ]
+      },
+      "search": {
+        "score_2": 2691242,
+        "prices": [
+          1028,
+          1348
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 554278,
+      "requested": 786088,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          1016
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2697488,
+        "prices": [
+          1028,
+          1016
+        ],
+        "thresholds": [
+          548
+        ]
+      },
+      "stored": 506640,
+      "requested": 797627,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "wd-all",
+    "cap": 1024,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          220
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3093616,
+        "prices": [
+          236,
+          220
+        ],
+        "thresholds": [
+          20336
+        ]
+      },
+      "stored": 379200,
+      "requested": 823392,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          156
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2516146,
+        "prices": [
+          236,
+          156
+        ],
+        "thresholds": [
+          2224
+        ]
+      },
+      "stored": 406336,
+      "requested": 809809,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          148
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2482120,
+        "prices": [
+          236,
+          148
+        ],
+        "thresholds": [
+          1162
+        ]
+      },
+      "stored": 409702,
+      "requested": 807668,
+      "calls": 1024
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          148
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2489068,
+        "prices": [
+          236,
+          148
+        ],
+        "thresholds": [
+          1324,
+          1272
+        ]
+      },
+      "stored": 410345,
+      "requested": 807296,
+      "calls": 1024
+    }
+  },
+  {
+    "panel": "wd-all",
+    "cap": 1024,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          156
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 4839756,
+        "prices": [
+          236,
+          152,
+          156
+        ],
+        "thresholds": [
+          16928,
+          16960
+        ]
+      },
+      "stored": 412125,
+      "requested": 810585,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          110
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2658846,
+        "prices": [
+          236,
+          106,
+          110
+        ],
+        "thresholds": [
+          1136,
+          1152
+        ]
+      },
+      "stored": 434162,
+      "requested": 800341,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2519394,
+        "prices": [
+          236,
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 439761,
+      "requested": 797519,
+      "calls": 980
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2544362,
+        "prices": [
+          236,
+          0
+        ],
+        "thresholds": [
+          0,
+          60
+        ]
+      },
+      "stored": 446769,
+      "requested": 796199,
+      "calls": 941
+    }
+  },
+  {
+    "panel": "wd-all",
+    "cap": 2048,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3076692,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          20384
+        ]
+      },
+      "stored": 370622,
+      "requested": 823148,
+      "calls": 1350
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2506208,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          2320
+        ]
+      },
+      "stored": 398247,
+      "requested": 810513,
+      "calls": 1272
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2473240,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1414
+        ]
+      },
+      "stored": 397988,
+      "requested": 810182,
+      "calls": 1268
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2473240,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1414
+        ]
+      },
+      "stored": 397988,
+      "requested": 810182,
+      "calls": 1268
+    }
+  },
+  {
+    "panel": "wd-all",
+    "cap": 2048,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 4829532,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          16976
+        ]
+      },
+      "stored": 401912,
+      "requested": 812102,
+      "calls": 1279
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2653760,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1152
+        ]
+      },
+      "stored": 428904,
+      "requested": 802152,
+      "calls": 1189
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2519394,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 439761,
+      "requested": 797519,
+      "calls": 980
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 2519394,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 439761,
+      "requested": 797519,
+      "calls": 980
+    }
+  },
+  {
+    "panel": "wd-v5",
+    "cap": 512,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          1426
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3983338,
+        "prices": [
+          1432,
+          1426
+        ],
+        "thresholds": [
+          22960
+        ]
+      },
+      "stored": 613905,
+      "requested": 990532,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          1432
+        ],
+        "integral_checks": [
+          1968
+        ]
+      },
+      "search": {
+        "score_2": 3301332,
+        "prices": [
+          1432
+        ],
+        "thresholds": [
+          1968
+        ]
+      },
+      "stored": 639846,
+      "requested": 977196,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          1426
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3274182,
+        "prices": [
+          1432,
+          1426
+        ],
+        "thresholds": [
+          1454
+        ]
+      },
+      "stored": 633597,
+      "requested": 979244,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          1402
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3280342,
+        "prices": [
+          1432,
+          1402
+        ],
+        "thresholds": [
+          1266
+        ]
+      },
+      "stored": 640523,
+      "requested": 976953,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "wd-v5",
+    "cap": 512,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          1418
+        ],
+        "integral_checks": [
+          19824
+        ]
+      },
+      "search": {
+        "score_2": 6002164,
+        "prices": [
+          1432,
+          1418
+        ],
+        "thresholds": [
+          19824
+        ]
+      },
+      "stored": 631379,
+      "requested": 981815,
+      "calls": 512
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          1342,
+          868,
+          1106,
+          1010,
+          1334,
+          964
+        ],
+        "integral_checks": [
+          1120
+        ]
+      },
+      "search": {
+        "score_2": 3432602,
+        "prices": [
+          1432,
+          366,
+          884,
+          1168,
+          1042,
+          1334,
+          978,
+          1122,
+          1342
+        ],
+        "thresholds": [
+          0,
+          528,
+          832,
+          704,
+          1104,
+          640,
+          784,
+          1120
+        ]
+      },
+      "stored": 658684,
+      "requested": 971801,
+      "calls": 512
+    },
+    "free": {
+      "check": {
+        "prices": [
+          1452
+        ],
+        "integral_checks": [
+          0
+        ]
+      },
+      "search": {
+        "score_2": 3340020,
+        "prices": [
+          1432,
+          1452
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 692982,
+      "requested": 964050,
+      "calls": 512
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          1032,
+          888,
+          976
+        ],
+        "integral_checks": [
+          708
+        ]
+      },
+      "search": {
+        "score_2": 3368388,
+        "prices": [
+          1432,
+          770,
+          1064,
+          926,
+          1004,
+          1032
+        ],
+        "thresholds": [
+          0,
+          740,
+          560,
+          654,
+          708
+        ]
+      },
+      "stored": 657027,
+      "requested": 972458,
+      "calls": 512
+    }
+  },
+  {
+    "panel": "wd-v5",
+    "cap": 1024,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          338
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3745788,
+        "prices": [
+          364,
+          338
+        ],
+        "thresholds": [
+          22960
+        ]
+      },
+      "stored": 472495,
+      "requested": 1012999,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          236
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3089540,
+        "prices": [
+          364,
+          236
+        ],
+        "thresholds": [
+          2224
+        ]
+      },
+      "stored": 510629,
+      "requested": 992757,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          216
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3052746,
+        "prices": [
+          364,
+          210,
+          216
+        ],
+        "thresholds": [
+          962,
+          1016
+        ]
+      },
+      "stored": 514618,
+      "requested": 990347,
+      "calls": 1024
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          168
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3063404,
+        "prices": [
+          364,
+          136,
+          184,
+          168
+        ],
+        "thresholds": [
+          1272,
+          1398,
+          1326
+        ]
+      },
+      "stored": 514136,
+      "requested": 990555,
+      "calls": 1024
+    }
+  },
+  {
+    "panel": "wd-v5",
+    "cap": 1024,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          236
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 5788950,
+        "prices": [
+          364,
+          236
+        ],
+        "thresholds": [
+          19840,
+          19744
+        ]
+      },
+      "stored": 506558,
+      "requested": 997829,
+      "calls": 1024
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          108
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3231004,
+        "prices": [
+          364,
+          108
+        ],
+        "thresholds": [
+          1168
+        ]
+      },
+      "stored": 533822,
+      "requested": 984672,
+      "calls": 1024
+    },
+    "free": {
+      "check": {
+        "prices": [
+          478,
+          136
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3098738,
+        "prices": [
+          364,
+          478
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 565211,
+      "requested": 975109,
+      "calls": 1024
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          228
+        ],
+        "integral_checks": [
+          304
+        ]
+      },
+      "search": {
+        "score_2": 3125262,
+        "prices": [
+          364,
+          228
+        ],
+        "thresholds": [
+          304
+        ]
+      },
+      "stored": 545500,
+      "requested": 980460,
+      "calls": 1024
+    }
+  },
+  {
+    "panel": "wd-v5",
+    "cap": 2048,
+    "hot": 32,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3720808,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          22960
+        ]
+      },
+      "stored": 468380,
+      "requested": 1003864,
+      "calls": 1353
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3075500,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          2448
+        ]
+      },
+      "stored": 503309,
+      "requested": 988369,
+      "calls": 1266
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3040618,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1288
+        ]
+      },
+      "stored": 505300,
+      "requested": 987694,
+      "calls": 1256
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3040618,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1288
+        ]
+      },
+      "stored": 505300,
+      "requested": 987694,
+      "calls": 1256
+    }
+  },
+  {
+    "panel": "wd-v5",
+    "cap": 2048,
+    "hot": 128,
+    "absolute": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 5771770,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          19888
+        ]
+      },
+      "stored": 498650,
+      "requested": 992419,
+      "calls": 1294
+    },
+    "excess": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3222774,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          1168
+        ]
+      },
+      "stored": 530018,
+      "requested": 981353,
+      "calls": 1190
+    },
+    "free": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3077480,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 535400,
+      "requested": 979952,
+      "calls": 1156
+    },
+    "priced": {
+      "check": {
+        "prices": [
+          0
+        ],
+        "integral_checks": []
+      },
+      "search": {
+        "score_2": 3077480,
+        "prices": [
+          0
+        ],
+        "thresholds": [
+          0
+        ]
+      },
+      "stored": 535400,
+      "requested": 979952,
+      "calls": 1156
+    }
+  }
+]
