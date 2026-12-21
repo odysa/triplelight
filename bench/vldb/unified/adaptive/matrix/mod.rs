@@ -1,5 +1,6 @@
 //! One physical stream of slots. A slot is either a single sparse edge
 //! or a local tile. The reverse directory points to those same slots.
+mod chain;
 mod cover;
 mod directory;
 mod margins;

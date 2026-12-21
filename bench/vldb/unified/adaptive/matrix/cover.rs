@@ -9,13 +9,12 @@ use super::{
         packed::{lower, Packed},
         Policy, Prices, Strategy,
     },
+    chain::Chain,
     margins::{cells, correction},
     Completion,
 };
 use crate::contract::Work;
 use std::io;
-
-const RECORD_BYTES: u64 = 12;
 
 fn select(
     edges: &[[u32; 2]],
@@ -24,19 +23,16 @@ fn select(
     visits: impl Fn(usize, usize) -> u16,
 ) -> [Vec<bool>; 2] {
     let mut net = Network::new();
-    let nodes = starts.each_ref().map(|axis| {
-        (0..axis.len().div_ceil(2))
-            .map(|_| net.node())
-            .collect::<Vec<_>>()
-    });
-    let mut saved = nodes.each_ref().map(|v| vec![0u64; v.len()]);
+    let mut chains = starts.each_ref().map(|axis| Chain::new(axis.len()));
     let benefit = 7 * u64::from(prices.read_byte)
         + u64::from(prices.decode_word)
         + u64::from(prices.cache_line)
         + u64::from(prices.page_io);
     cells(edges, |row, col, shape| {
         if correction(shape).is_some() {
-            net.arc(nodes[1][col], nodes[0][row], HARD);
+            let from = chains[1].node(col, &mut net);
+            let to = chains[0].node(row, &mut net);
+            net.arc(from, to, HARD);
         }
         for (side, pair, singletons) in [
             (
@@ -53,43 +49,16 @@ fn select(
             for (i, multiplicity) in singletons.into_iter().enumerate() {
                 if multiplicity == 1 {
                     let n = u64::from(visits(side, pair * 2 + i));
-                    let price = &mut saved[side][pair];
-                    *price = price.saturating_add(n * benefit).min(HARD);
+                    chains[side].probe(pair, n * benefit);
                 }
             }
         }
     });
-    let byte = u64::from(prices.stored_byte);
-    let open = RECORD_BYTES * byte + u64::from(prices.build_record);
     for side in 0..2 {
-        let positive = side == 0;
-        let chain = &nodes[side];
-        for (i, &node) in chain.iter().enumerate() {
-            let a = starts[side][2 * i];
-            let b = starts[side].get(2 * i + 2).copied().unwrap_or(edges.len());
-            net.fee(node, positive, byte * (b / 8 - a / 8) as u64);
-            net.fee(node, !positive, saved[side][i]);
-            if i == 0 {
-                net.fee(node, positive, open);
-            } else {
-                net.link(node, chain[i - 1], positive, open);
-            }
-            if b % 8 != 0 {
-                if let Some(&next) = chain.get(i + 1) {
-                    net.link(node, next, positive, byte);
-                } else {
-                    net.fee(node, positive, byte);
-                }
-            }
-        }
+        chains[side].reduce(&mut net, side == 0, &starts[side], edges.len(), prices);
     }
     let (_, cut) = net.solve();
-    std::array::from_fn(|side| {
-        nodes[side]
-            .iter()
-            .map(|&node| cut[node] == (side == 0))
-            .collect()
-    })
+    std::array::from_fn(|side| chains[side].recover(&cut, side == 0))
 }
 
 struct Run {
