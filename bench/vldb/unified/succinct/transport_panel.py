@@ -27,8 +27,16 @@ ARMS = {
     "narrow": ("large", "narrow"),
     "both": ("large", "both"),
 }
+FOLLOWUP = {
+    "both": ("large", "both", "off", "off"),
+    "byte-narrow": ("large", "byte-narrow", "off", "off"),
+    "fan": ("large", "fan", "off", "off"),
+    "paired": ("large", "fan", "pair", "off"),
+    "lists": ("large", "fan", "pair", "lists"),
+    "compact": ("large", "fan", "pair", "compact"),
+}
+PANELS = {"a28": (ARMS, (305, 315, 447, 189)), "a31": (FOLLOWUP, (305, 447, 189, 275, 0))}
 PROOF = (305, 285, 320, 315, 447, 275, 361, 189, 0, 103)
-TIMED = (305, 315, 447, 189)
 CHECK = ("rows", "fold", "decoded", "read_bytes", "sorted", "buffered")
 
 
@@ -41,16 +49,20 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def jobs():
-    """Latin rotations among transport arms. Bracket these with old."""
-    for arm in ARMS:
-        yield "proof", 0, arm, PROOF if arm in ("carry", "map", "both") else TIMED
-    yield "timed", 0, "old", TIMED
-    ordered = list(ARMS)[1:]
+def jobs(panel):
+    """Rotate transport arms, optionally bracketing with the slow control."""
+    arms, timed = PANELS[panel]
+    for arm in arms:
+        broad = panel == "a31" or arm in ("carry", "map", "both")
+        yield "proof", 0, arm, PROOF if broad else timed
+    if "old" in arms:
+        yield "timed", 0, "old", timed
+    ordered = [a for a in arms if a != "old"]
     for cycle in range(len(ordered)):
         for arm in ordered[cycle:] + ordered[:cycle]:
-            yield "timed", cycle + 1, arm, TIMED
-    yield "timed", len(ordered) + 1, "old", TIMED
+            yield "timed", cycle + 1, arm, timed
+    if "old" in arms:
+        yield "timed", len(ordered) + 1, "old", timed
 
 
 def spec(slot, query):
@@ -65,9 +77,10 @@ def spec(slot, query):
     return f"{slot}:3:{p}"
 
 
-def execute(binary, image, mode, arm, arguments):
+def execute(binary, image, mode, settings, arguments):
     env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-    env["TL_SUCCINCT_SWEEP"], env["TL_SUCCINCT_ROUTE"] = ARMS[arm]
+    for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS"), settings):
+        env[f"TL_SUCCINCT_{key}"] = value
     with tempfile.TemporaryFile("w+t") as stdout, tempfile.TemporaryFile("w+t") as stderr:
         start = time.monotonic_ns()
         process = subprocess.Popen([binary, image, mode, *arguments],
@@ -84,7 +97,7 @@ def execute(binary, image, mode, arm, arguments):
         }
 
 
-def generate(binary, image, packet, output):
+def generate(binary, image, packet, output, panel):
     require(digest(image) == IMAGE, "wrong immutable image")
     if packet is None:
         with RESULT.open() as source:
@@ -99,31 +112,33 @@ def generate(binary, image, packet, output):
         queries = json.loads(queries.read_text())
         expected = json.loads(expected.read_text())
     header = {
-        "format": "transport-a28", "image": IMAGE, "dump": DUMP, "cache": "uncontrolled",
+        "format": f"transport-{panel}", "image": IMAGE, "dump": DUMP, "cache": "uncontrolled",
         "arch": platform.machine(), "system": platform.system(), "sha256": digest(binary),
         "queries": QUERIES, "answers": EXPECTED, "image_bytes": image.stat().st_size,
         "cases": {i: [queries[i], expected[i]] for i in PROOF},
     }
     with output.open("x") as stream:
         print(json.dumps(header, sort_keys=True), file=stream, flush=True)
-        for mode, cycle, arm, slots in jobs():
+        for mode, cycle, arm, slots in jobs(panel):
             args = [spec(i, queries[i]) for i in slots]
-            item = execute(binary.resolve(), image, mode, arm, args)
+            settings = PANELS[panel][0][arm]
+            item = execute(binary.resolve(), image, mode, settings, args)
             item.update(mode=mode, cycle=cycle, arm=arm)
             print(json.dumps(item, sort_keys=True), file=stream, flush=True)
 
 
-def audit(path):
+def audit(path, panel='a28'):
     header, *items = [json.loads(line) for line in path.read_text().splitlines()]
-    require(header["format"] == "transport-a28" and header["image_bytes"] == 32695584, header)
+    require(header["format"] == f"transport-{panel}" and header["image_bytes"] == 32695584, header)
     require(header["image"] == IMAGE and header["dump"] == DUMP, "image or dump")
     require(header["queries"] == QUERIES and header["answers"] == EXPECTED, "input hashes")
     require(sha256(json.dumps(header["cases"], sort_keys=True).encode()).hexdigest() == CASES,
             "independent packet subset changed")
     require(header["cases"]["0"][1]["sha256"] == DUMP, "SPO hash")
-    by_arm = {arm: [] for arm in ARMS}
+    arms, timed = PANELS[panel]
+    by_arm = {arm: [] for arm in arms}
     controls = {}
-    for job, item in zip(jobs(), items, strict=True):
+    for job, item in zip(jobs(panel), items, strict=True):
         mode, cycle, arm, slots = job
         require((item["mode"], item["cycle"], item["arm"]) == job[:3], item)
         require(item["exit"] == 0 and not item["stderr"], item)
@@ -141,9 +156,9 @@ def audit(path):
             require(controls.setdefault((arm, slot), work) == work, "non-deterministic work")
         if mode == "timed":
             by_arm[arm].append(item)
-    print("arm,processes,median_cpu_s,peak_rss," + ",".join(f"slot_{i}_ms" for i in TIMED))
+    print("arm,processes,median_cpu_s,peak_rss," + ",".join(f"slot_{i}_ms" for i in timed))
     for arm, rounds in by_arm.items():
-        medians = [median(int(x["rows"][k]["ns"]) / 1e6 for x in rounds) for k in range(len(TIMED))]
+        medians = [median(int(x["rows"][k]["ns"]) / 1e6 for x in rounds) for k in range(len(timed))]
         print(arm, len(rounds), round(median(r["cpu_s"] for r in rounds), 4),
               max(r["rss"] for r in rounds), *(round(x, 3) for x in medians), sep=",")
 
@@ -153,10 +168,12 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--replay", metavar=("BINARY", "IMAGE"), nargs=2, type=Path)
     group.add_argument("--generate", metavar=("BINARY", "IMAGE", "PACKET"), nargs=3, type=Path)
-    parser.add_argument("--output", type=Path, default=RESULT)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--study", choices=PANELS, default="a28")
     args = parser.parse_args()
+    args.output = args.output or RESULT.with_name(f"transport-{args.study}.jsonl")
     if args.generate:
-        generate(*args.generate, args.output)
+        generate(*args.generate, args.output, args.study)
     if args.replay:
-        generate(*args.replay, None, args.output)
-    audit(args.output)
+        generate(*args.replay, None, args.output, args.study)
+    audit(args.output, args.study)
