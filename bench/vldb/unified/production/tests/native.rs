@@ -69,6 +69,7 @@ fn one(root: &Path, name: &str) {
         .collect();
     let rows: Vec<_> = set.into_iter().collect();
     drop(snap);
+    streams(&dir, &rows, &root.join(format!("{name}.sample")));
     let dump = root.join(format!("{name}.spo"));
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_production-dump"))
@@ -243,4 +244,65 @@ fn terms(root: &Path, name: &str, dir: &Path, rows: &[Triple], receipt: &Value) 
     bytes[12] ^= 1;
     fs::write(&p, bytes).unwrap();
     assert!(Terms::open(&stripped, receipt).is_err());
+}
+
+fn streams(dir: &Path, rows: &[Triple], sample: &Path) {
+    use sha2::{Digest, Sha256};
+    let hex = |data: &[u8]| {
+        Sha256::digest(data)
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    let n = rows.len();
+    let k = 213_usize;
+    let encode = |rows: Vec<Triple>| {
+        rows.into_iter()
+            .flatten()
+            .flat_map(u64::to_le_bytes)
+            .collect::<Vec<_>>()
+    };
+    let run = |order: &str, take: bool| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_production-feed"));
+        cmd.arg(order).arg(dir);
+        if take {
+            cmd.arg(k.to_string()).arg(sample);
+        }
+        cmd.output().unwrap()
+    };
+    assert!(!run("pos", true).status.success());
+    assert!(!sample.exists());
+    for order in ["spo", "pos"] {
+        let spo = order == "spo";
+        let mut expected: Vec<_> = rows
+            .iter()
+            .map(|&[s, p, o]| if spo { [s, p, o] } else { [p, o, s] })
+            .collect();
+        expected.sort();
+        let result = run(order, spo);
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert_eq!(result.stdout, encode(expected));
+        let receipt: Value = serde_json::from_slice(&result.stderr).unwrap();
+        assert_eq!(receipt["order"], order);
+        assert_eq!(receipt["rows"], n);
+        assert_eq!(receipt["sha256"], hex(&result.stdout));
+        if spo {
+            let part: Vec<_> = (1..=k)
+                .map(|i| rows[(i * n - n / 2).div_ceil(k) - 1])
+                .collect();
+            let kept = fs::read(sample).unwrap();
+            assert_eq!(kept, encode(part));
+            assert_eq!(receipt["sample"], k);
+            assert_eq!(receipt["sample_sha256"], hex(&kept));
+            assert!(!run("spo", true).status.success());
+            assert_eq!(kept, fs::read(sample).unwrap());
+        } else {
+            assert_eq!(receipt["sample"], 0);
+            assert!(receipt["sample_sha256"].is_null());
+        }
+    }
 }

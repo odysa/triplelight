@@ -11,7 +11,7 @@ mod native;
 mod orders;
 mod queries;
 pub use dictionary::Terms;
-pub use native::{Receipt, dump};
+pub use native::{Receipt, digest_hex, dump};
 pub use queries::{Independent, Production, Shared};
 
 // Private dependencies of the current raw index modules. Keep this bridge

@@ -49,7 +49,7 @@ pub(crate) fn inspect(root: &Path, mode: u8) -> io::Result<Inventory> {
     Inventory::inspect(root, mode)
 }
 
-pub(crate) fn digest_hex(digest: Sha256) -> String {
+pub fn digest_hex(digest: Sha256) -> String {
     use std::fmt::Write as _;
     let mut value = String::with_capacity(64);
     for byte in digest.finalize() {
