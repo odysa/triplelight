@@ -3,6 +3,8 @@
 //! boundaries, without enumerating either inverse permutation.
 use super::{bits::Span, Relation};
 use crate::contract::Work;
+mod aligned;
+pub(super) use aligned::Alignment;
 
 #[derive(Clone)]
 pub(super) struct Reverse {
@@ -30,10 +32,9 @@ impl Reverse {
     /// X_p maps SP group cuts to PS group cuts. The expansion B must
     /// occur between X_p and Y_o. Ranks count groups before B, edges after.
     fn boundary(&self, index: &Relation, s: usize, w: &mut Work) -> usize {
-        let group = index.subjects.cut(s, w);
-        let row = index.predicates.boundary(group, self.p, w);
-        let edge = index.edges.cut(row, w);
-        index.objects.boundary(edge, self.o, w)
+        let row = index.p_cut(self.p, s, w);
+        let edge = index.bands.axis().cut(row, w);
+        index.bands.boundary(edge, self.o, w)
     }
 
     fn bisect(&self, index: &Relation, mid: usize, w: &mut Work) -> [Self; 2] {
@@ -118,15 +119,79 @@ impl Relation {
         a: &Reverse,
         b: &Reverse,
         w: &mut Work,
-        sink: Option<&mut dyn FnMut(u64) -> bool>,
+        mut sink: Option<&mut dyn FnMut(u64) -> bool>,
     ) -> u64 {
+        if a.p == b.p && matches!(self.alignment, Alignment::Direct | Alignment::Fork(_)) {
+            if let Alignment::Fork(policy) = self.alignment {
+                if (self.bands.is_forked() || self.bands.is_detached())
+                    && sink.is_none()
+                    && a.o != b.o
+                    && a.len().min(b.len()) > 0
+                {
+                    if let Some(n) = self.bands.fork_count(
+                        policy,
+                        self.p_rows(a.p, w),
+                        [a.o, b.o],
+                        [a.len(), b.len()],
+                        w,
+                    ) {
+                        return n;
+                    }
+                }
+            }
+            let count = match sink.as_mut() {
+                Some(out) => self.bands.intersect_reverse(
+                    a.span.clone(),
+                    b.span.clone(),
+                    w,
+                    Some(&mut |r, w| {
+                        let (s, _) = self.label(r, w);
+                        out(self.domain[0].get(s, w))
+                    }),
+                ),
+                None => self
+                    .bands
+                    .intersect_reverse(a.span.clone(), b.span.clone(), w, None),
+            };
+            if let Some(n) = count {
+                return n;
+            }
+        }
         // Optional single-copy wordwise experiment. Preserve the ordinal
         // implementation for enumeration and out-of-budget masks.
         if sink.is_none() && a.span != b.span && self.want_lift(a.len(), b.len()) {
             return self.lifted_count((a.p, a.o), (b.p, b.o), w);
         }
         let mut result = Matches { sink, count: 0 };
-        self.subject_join(a, b, 0..self.domain[0].len(), w, &mut result);
+        let subjects = self.domain[0].len();
+        let bypass = a.span == b.span || a.len().max(b.len()) == subjects;
+        if !bypass
+            && self.alignment != Alignment::Off
+            && a.len().min(b.len()) != 0
+            && self.try_aligned(a, b, w, &mut result)
+        {
+            return result.count;
+        }
+        match &self.quotients {
+            Some(map) if !bypass => {
+                map.intersect(a.span.clone(), b.span.clone(), w, |left, right, band, w| {
+                    let l = Reverse::new(a.p, a.o, left);
+                    let r = Reverse::new(b.p, b.o, right);
+                    // Two singleton occurrences in an aligned pair agree iff
+                    // both select the lower member or both select the upper.
+                    if band.len() == 2 && l.len() == 1 && r.len() == 1 {
+                        let first = self.contains([band.start, a.p, a.o], w);
+                        let same = first == self.contains([band.start, b.p, b.o], w);
+                        !same || result.accept(self, band.start + usize::from(!first), w)
+                    } else {
+                        self.subject_join(&l, &r, band, w, &mut result)
+                    }
+                })
+            }
+            _ => {
+                self.subject_join(a, b, 0..subjects, w, &mut result);
+            }
+        }
         result.count
     }
 

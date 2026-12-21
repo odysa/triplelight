@@ -1,0 +1,22 @@
+
+thread 'main' (1075503578) panicked at bench/vldb/unified/succinct/frontier.rs:291:63:
+index out of bounds: the len is 5 but the index is 5
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+        0.23 real         0.04 user         0.01 sys
+           134758400  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                8534  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  21  voluntary context switches
+                  29  involuntary context switches
+           528839143  instructions retired
+           180995968  cycles elapsed
+           133267984  peak memory footprint

@@ -1,0 +1,40 @@
+{
+  "reason": "The hand-written one-row frame omitted all three 128-bit subprefix counts in a rank sample.",
+  "incorrect_sample": 0,
+  "corrected_sample": 1049601,
+  "reader_changed": false,
+  "initial": [
+    "",
+    "running 4 tests",
+    "test succinct::image::streamed::reject_all_truncations_bad_checksums_and_trailing_bytes ... ok",
+    "test succinct::image::streamed::reject_unsupported_dimensions_and_grant_before_first_read ... ok",
+    "test succinct::image::streamed::single_pass_close_over_short_reads_and_large_multi_chunk_planes ... ok",
+    "test succinct::image::streamed::validate_malformed_headers_and_samples_with_recomputed_checksum ... FAILED",
+    "",
+    "failures:",
+    "",
+    "---- succinct::image::streamed::validate_malformed_headers_and_samples_with_recomputed_checksum stdout ----",
+    "",
+    "thread 'succinct::image::streamed::validate_malformed_headers_and_samples_with_recomputed_checksum' (1075887346) panicked at bench/vldb/unified/succinct/image/streamed.rs:171:5:",
+    "assertion failed: framed(&good).is_ok()",
+    "note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace",
+    "",
+    "",
+    "failures:",
+    "    succinct::image::streamed::validate_malformed_headers_and_samples_with_recomputed_checksum",
+    "",
+    "test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 154 filtered out; finished in 0.38s",
+    ""
+  ],
+  "corrected": [
+    "",
+    "running 4 tests",
+    "test succinct::image::streamed::reject_all_truncations_bad_checksums_and_trailing_bytes ... ok",
+    "test succinct::image::streamed::reject_unsupported_dimensions_and_grant_before_first_read ... ok",
+    "test succinct::image::streamed::single_pass_close_over_short_reads_and_large_multi_chunk_planes ... ok",
+    "test succinct::image::streamed::validate_malformed_headers_and_samples_with_recomputed_checksum ... ok",
+    "",
+    "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 154 filtered out; finished in 0.34s",
+    ""
+  ]
+}

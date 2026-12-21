@@ -1,7 +1,7 @@
 //! POS after one global inverse of the object planes. SP owners and
 //! per-P counting scatter share a single scratch arena. Only the live
 //! representation of each P support occupies its prefix during scatter.
-use super::{footprint, Sink, Sweep, Work};
+use super::{footprint, Sink, Source, Work};
 use std::sync::OnceLock;
 
 fn members(words: &[u32]) -> impl Iterator<Item = usize> + '_ {
@@ -81,8 +81,8 @@ impl Buckets<'_> {
     }
 }
 
-impl Sweep<'_> {
-    pub(super) fn try_pos(&self, w: &mut Work, emit: &mut Sink) -> bool {
+impl Source<'_> {
+    pub(super) fn try_pos(&mut self, w: &mut Work, emit: &mut Sink) -> bool {
         static MODE: OnceLock<Option<bool>> = OnceLock::new();
         let mode = *MODE.get_or_init(|| match std::env::var("TL_SUCCINCT_POS").as_deref() {
             Ok("lists") => Some(false),
@@ -96,7 +96,7 @@ impl Sweep<'_> {
     /// layout has two lifetimes. No row is emitted before admission.
     fn allocate(&self, compact: bool, w: &mut Work) -> Option<(usize, usize)> {
         let n = self.cuts.len();
-        let m = self.index.subjects.len();
+        let m = self.cuts.ones();
         let subjects = self.index.domain[0].len();
         let alphabet = self.index.domain[2].len();
         let mut kept = 0;
@@ -141,16 +141,15 @@ impl Sweep<'_> {
         cursor
     }
 
-    pub(super) fn scatter(&self, compact: bool, w: &mut Work, emit: &mut Sink) -> bool {
+    pub(super) fn scatter(&mut self, compact: bool, w: &mut Work, emit: &mut Sink) -> bool {
         let Some((reserve, kept)) = self.allocate(compact, w) else {
             return false;
         };
-        let n = self.cuts.len();
-        let m = self.index.subjects.len();
-        let objects = self.objects.restore(n, self.budget, w);
+        let m = self.cuts.ones();
+        let objects = self.restore(w);
         let mut arena = vec![0; reserve];
         let (owners, tmp) = arena.split_at_mut(m);
-        self.owners(owners, tmp, w);
+        self.index.owner_tags(owners, tmp, w);
         if compact {
             let used = self.compact(owners, tmp, w);
             debug_assert_eq!(used, kept);

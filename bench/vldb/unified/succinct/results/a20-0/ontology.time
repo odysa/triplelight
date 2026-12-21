@@ -1,0 +1,74 @@
+choice rows=0 support=0 residual=71496 mask=0 bytes=195624 selected=0
+choice rows=1 support=438 residual=71058 mask=0 bytes=195432 selected=1
+choice rows=2 support=717 residual=70779 mask=0 bytes=197248 selected=0
+choice rows=3 support=979 residual=70517 mask=0 bytes=198008 selected=0
+choice rows=4 support=1212 residual=70284 mask=0 bytes=199312 selected=0
+choice rows=5 support=1389 residual=70107 mask=0 bytes=199880 selected=0
+choice rows=6 support=1557 residual=69939 mask=0 bytes=201168 selected=0
+choice rows=7 support=1717 residual=69779 mask=0 bytes=201504 selected=0
+choice rows=8 support=1863 residual=69629 mask=0 bytes=201704 selected=0
+choice rows=10 support=1960 residual=69479 mask=0 bytes=199952 selected=0
+choice rows=11 support=2102 residual=69337 mask=0 bytes=200312 selected=0
+choice rows=12 support=2232 residual=69207 mask=0 bytes=200520 selected=0
+choice rows=13 support=2357 residual=69082 mask=0 bytes=200608 selected=0
+choice rows=14 support=2477 residual=68962 mask=0 bytes=200576 selected=0
+choice rows=15 support=2597 residual=68842 mask=0 bytes=200768 selected=0
+choice rows=16 support=2716 residual=68723 mask=0 bytes=200912 selected=0
+choice rows=17 support=2803 residual=68604 mask=0 bytes=200856 selected=0
+choice rows=18 support=2921 residual=68486 mask=0 bytes=201128 selected=0
+choice rows=19 support=2960 residual=68372 mask=0 bytes=201088 selected=0
+choice rows=20 support=3074 residual=68258 mask=0 bytes=201232 selected=0
+choice rows=21 support=3187 residual=68145 mask=0 bytes=201264 selected=0
+choice rows=23 support=3230 residual=68034 mask=0 bytes=201312 selected=0
+choice rows=24 support=3336 residual=67928 mask=0 bytes=201400 selected=0
+choice rows=25 support=3433 residual=67824 mask=0 bytes=201392 selected=0
+choice rows=29 support=3534 residual=67723 mask=0 bytes=201632 selected=0
+choice rows=30 support=3598 residual=67623 mask=0 bytes=201688 selected=0
+choice rows=31 support=3697 residual=67524 mask=0 bytes=201680 selected=0
+choice rows=32 support=3757 residual=67425 mask=0 bytes=201696 selected=0
+choice rows=33 support=3853 residual=67329 mask=0 bytes=201856 selected=0
+choice rows=34 support=3949 residual=67233 mask=0 bytes=201856 selected=0
+choice rows=35 support=4019 residual=67137 mask=0 bytes=201968 selected=0
+choice rows=38 support=4112 residual=67042 mask=0 bytes=201872 selected=0
+choice rows=39 support=4206 residual=66948 mask=0 bytes=202024 selected=0
+choice rows=40 support=4283 residual=66855 mask=0 bytes=202056 selected=0
+choice rows=41 support=4375 residual=66763 mask=0 bytes=202112 selected=0
+choice rows=42 support=4460 residual=66671 mask=0 bytes=202120 selected=0
+choice rows=46 support=4548 residual=66583 mask=0 bytes=202336 selected=0
+choice rows=47 support=4635 residual=66496 mask=0 bytes=202184 selected=0
+choice rows=48 support=4718 residual=66412 mask=0 bytes=202272 selected=0
+choice rows=53 support=4793 residual=66328 mask=0 bytes=202192 selected=0
+choice rows=54 support=4821 residual=66244 mask=0 bytes=202272 selected=0
+choice rows=55 support=4902 residual=66162 mask=0 bytes=202224 selected=0
+choice rows=57 support=4984 residual=66080 mask=0 bytes=202312 selected=0
+choice rows=61 support=5065 residual=65999 mask=0 bytes=202392 selected=0
+choice rows=62 support=5140 residual=65922 mask=0 bytes=202464 selected=0
+choice rows=63 support=5216 residual=65846 mask=0 bytes=202400 selected=0
+choice rows=67 support=5291 residual=65771 mask=0 bytes=202560 selected=0
+choice rows=68 support=5365 residual=65697 mask=0 bytes=202616 selected=0
+choice rows=69 support=5439 residual=65623 mask=0 bytes=202672 selected=0
+choice rows=70 support=5503 residual=65550 mask=0 bytes=202768 selected=0
+choice rows=71 support=5572 residual=65481 mask=0 bytes=202704 selected=0
+choice rows=72 support=5641 residual=65412 mask=0 bytes=202760 selected=0
+choice rows=73 support=5708 residual=65345 mask=0 bytes=202768 selected=0
+choice rows=77 support=5771 residual=65280 mask=0 bytes=202800 selected=0
+choice rows=78 support=5836 residual=65215 mask=0 bytes=202840 selected=0
+choice rows=79 support=5900 residual=65151 mask=0 bytes=202872 selected=0
+        0.36 real         0.14 user         0.01 sys
+            11255808  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                 994  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                  90  voluntary context switches
+                 350  involuntary context switches
+           863062178  instructions retired
+           321369925  cycles elapsed
+            10355144  peak memory footprint

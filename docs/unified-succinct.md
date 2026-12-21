@@ -545,7 +545,274 @@ True matches total 37,428,865. Most of the reduction comes from negative evidenc
 
 Shared edge p50/p95/p99 were 3.13/11.06/15.25 µs vs native 6.35/11.60/15.35. On top-64 pairs shared p99 was 38.71 vs native 18.42 µs. Allowing singleton replication helped top-64 p50 substantially more than the uniform-pair counts suggest, 17.65 to 15.98 µs. Overlap totals were close to native but shared p99 remained worse at 21.67 vs 13.37 µs. None of these local in-process results establish an end-to-end SPARQL improvement.
 
-The transport studies below use research revision identifiers. They were measured on the flat, unextracted graph with optional replication disabled. The release applies their traversal changes directly to the A17 image and excludes separate A18–A25 representation experiments. Reproduction checks both the exact image digest and independently computed ordered answers.
+## A18 recursive weighted transposition
+
+A18 (`026d5d95`) targets a different source of redundancy. In each PS row, many sorted object ordinals may share a high prefix. The ordinary wavelet representation sends those high bits through every stable partition once per edge. Can a row send each observed high prefix only once, without losing reverse navigation? This study treats the A1 transposition itself as a recursive representation primitive. It applies independently to the entire graph or to the residual graph after signed extraction.
+
+### Representation
+
+Each nonempty row is a strictly increasing list of D-bit object ordinals, with `D=⌈lg |O|⌉`. Split this width at selected suffix lengths `D > j₁ > … > jₖ = 0`. At each stage, partition every current row into maximal runs with the same next digit. A digit has `jᵢ₋₁−jᵢ` bits, with `j₀=D`. Keep one digit per run and one delimiter bit per retained digit, set on each row's first digit. Represent the digit sequence by an MSD wavelet matrix. Concatenate the suffix lists **in the stable terminal order of the retained digits**. Each retained digit corresponds to exactly one nonempty child row. Continue on those rows. At suffix width zero every digit already identifies one actual edge because the triples are distinct.
+
+`TLSUCC08` prefixes the ordinary image header with 16 bytes holding its identifier and a bitmask of positive suffix widths. Persist the bands deepest first. The bottom delimiter length is the residual edge count, and each higher length is exactly the next delimiter's one count. This avoids per-band size fields. The top delimiter must have one bit set per PS group. A flat image remains byte-identical to the earlier format. Each incidence belongs to one terminal digit, with its path of shared prefix digits and no stored inverse permutation.
+
+```mermaid
+flowchart TB
+  subgraph before["Flat object stream"]
+    S["One PS group"] --> B["One position per edge"]
+    B --> Y["All D bits at every position"]
+  end
+  subgraph after["Recursive transposition"]
+    G["PS groups"] --> A["Starts of high digits"]
+    A --> H["Stable high-digit matrix"]
+    H -->|"one child per terminal occurrence"| W["Starts of suffix rows"]
+    W --> P["Next stable digit matrix"]
+    P -->|"repeat through suffix zero"| L["One terminal per edge"]
+    L -->|"select, then row owner"| P
+    P -->|"select, then row owner"| H
+    G --> E["Monotone cumulative excess"]
+    A --> E
+    E --> Q["Exact group counts and full-domain proof"]
+  end
+```
+
+**Correctness.** Within each row a digit appears once, in sorted order, and its remaining suffixes remain sorted and distinct. Stable transposition preserves the order of all rows having that digit. For any consecutive set of current rows, expand its two row boundaries to digit positions, then map those cuts through the exact digit's matrix ranks. The result selects precisely the corresponding consecutive child rows, even if the interval is empty. Repeating this operation proves the weighted boundary theorem by induction down to the final digits. Inverting a terminal position uses inverse select and delimiter ownership once per level. Thus the terminal stream for a full object still has PS order. A fixed predicate substream has strictly increasing subjects. Numeric range enumeration descends digits in increasing order. Multi-row PO seeks and the reverse interval COUNT proof remain valid unchanged at the logical level.
+
+**Joining two PS rows.** Synchronize their high-digit searches. Each surviving high digit determines a different child-row ordinal in each operand. Intersect those suffix rows recursively and emit in digit order. These subanswers are disjoint. A complete high-digit row alone cannot prove full coverage. For instance, two lists containing only even and only odd codes can both hit every high prefix. The tests include this counterexample and every nonempty cut mask for a seven-bit graph with uneven multiplicities and several predicates. Both early termination and complete enumeration are checked.
+
+### Restoring the degree shortcut
+
+The first prototype (`f3b10742`) [lost the bounded-work full-domain certificate](../bench/vldb/unified/succinct/results/bands/uncounted-interval.txt) because the top-level cardinality counts packets. Let `Pᵢ` be the number of high-digit packets before PS group i, and `Tᵢ` its original edge boundary. The surplus `Eᵢ=Tᵢ−Pᵢ` is monotone because each packet contains at least one edge. For a consecutive interval of whole PS groups, the edge mass is exactly its packet count plus the difference of the two surplus values. This restores exact degree and allows full-domain COUNT when the true weight reaches the object alphabet size. A complete high-digit count is a cheap necessary filter before computing that weight.
+
+With m PS groups, n edges and M top packets, the final surplus is `F=n−M`. F=0 needs no storage. Otherwise set `b=bit_length(⌊F/m⌋)`. Retain m low values of b bits and a unary high vector of length `m+⌊F/2ᵇ⌋` with ones at `i+⌊Eᵢ/2ᵇ⌋`. The final boundary is implicit. Charge the entire Elias–Fano structure as navigation. The arithmetic must use PS order throughout. `b17dd453` [failed an irregular-order test](../bench/vldb/unified/succinct/results/bands/mixed-order.txt) by subtracting PS cuts from offsets originally emitted in SP order. Enumerating both delimiter sets in increasing physical order fixes the underflow and removes the need to sort any offset array.
+
+### Exact space optimization
+
+Define `Mⱼ` as the total number of distinct `O≫j` prefixes counted separately within each PS row. Then `M₀=n` and `M_D=m`. For each adjacent pair x,y in the same sorted row accumulate one count in `f[bit_length(x XOR y)]`. The pair crosses a prefix boundary at j exactly when its histogram position exceeds j. Every row contributes one first prefix. Thus
+
+`Mⱼ = m + Σ_{r>j} f[r]`.
+
+These values are independent of the other chosen cuts. A higher-level stable transposition only reorders rows. It cannot merge two runs across different parent prefixes. This is the property that permits pricing exponentially many split sets from one adjacent-pair pass.
+
+A sampled bitvector of length x occupies exactly `V(x)=8(⌈x/64⌉+⌈x/512⌉)` bytes. For any arc from width h to j, its complete matrix and delimiter cost is `(h−j+1)V(Mⱼ)`. Add `V(m+⌊F/2ᵇ⌋)+8⌈mb/64⌉` to a top split arc with positive surplus. A nonempty cut set pays the 16-byte extension. The minimum-cost continuation from width h is the minimum, over allowed j<h, of that arc cost plus the optimum continuation at j, starting with zero at width zero. The first arc uniquely decomposes any solution. Induction proves exact optimality among these band choices. Internal digit widths are capped at 20 for construction memory. The final digit can use the remaining word width. Flat wins a tie. The search takes `O(n+D²)` time and `O(D)` additional words including the histogram.
+
+The [separate Python checker](../bench/vldb/unified/succinct/band_score.py) recomputes whole-object admission with explicit subject sets, directly counts occupied prefixes per row, and enumerates every legal mask on both 15-bit pilot graphs. All 65,536 candidate prices across the four graph and extraction combinations agree with the chosen minimum and the measured flat, one-cut and optimal image totals. Use `band_score.py` to recompute the optimum from the [recorded counts](../bench/vldb/unified/succinct/results/bands/packets.csv), or `band_score.py --data <pilot-root> --output <new.csv>` to regenerate them. This claim concerns the total image price given the chosen physical family and extraction. Other decompositions can be smaller.
+
+**Construction and access costs.** Stable terminal digit order is reversed-bit order for each MSD matrix. Histogram the edge mass by reversed digit and scatter each suffix once into that bucket. The first edge of each run starts a child row. Write one high digit at the front of the consumed source array and discard unused capacity. No edge sort joins these layers. A loose bound for the object cascade is `O(kn + Σᵢ (jᵢ₋₁−jᵢ)M_{jᵢ} + Σ_{i<k}2^(jᵢ₋₁−jᵢ))` operations with k band matrices. Temporary ordinal space is linear in n, with at most one active scatter histogram and up to three symbol columns while packing high digits. All earlier local-ID mapping costs remain. Exact forward-to-reverse cuts spend D rank layers plus up to k−1 extra delimiter selects. Inversion spends D select layers and k row-owner ranks. A synchronous intersection also pays for each matched prefix expansion, even if suffixes turn out disjoint. These costs can outweigh saved bytes. Full ordinal sweeps invert the bands bottom-up with the same stable histogram rule and transient columns. A18 falls back to the scalar six-order implementation for a split residual above the full-column threshold, and declines the A7 lift for split inputs. The earlier windowed fast path applies to flat streams.
+
+**Prior work.** [The wavelet matrix](https://arxiv.org/abs/1405.1220) establishes stable layered partitions. [Run-bounded FM-indexes](https://drops.dagstuhl.de/storage/00lipics/lipics-vol265-sea2023/LIPIcs.SEA.2023.7/LIPIcs.SEA.2023.7.pdf) already exploit run heads and lengths. [Partitioned Elias–Fano](https://homepages.dcc.ufmg.br/~mirella/DCC851/Exemplos%20Artigos/ottaviano-SIGIR2014-bestpaper.pdf) uses partition-cost optimization. [Faster Wavelet Tree Queries](https://arxiv.org/abs/2302.09239) explores multiary wavelet primitives, and [Trie-Compressed Intersectable Sets](https://arxiv.org/abs/2212.00946) treats synchronized compressed intersection. A18 investigates a specific combination of invariants. Each sorted row contracts prefix occurrences independently, transposes children by the parent's stable terminal order and preserves a common reverse occurrence coordinate. The same adjacent-change histogram prices every depth, including the extra exact-weight navigation term. We have no priority result for that combination.
+
+### A18 results and limitations
+
+Set `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair` and independently vary `TL_SUCCINCT_CHAIN=off|one|optimal`. One allows at most one split. Optimal selects any number by the recurrence above. Both compare with the flat image. The second panel also applies A17's pruned, shared-only switches at 256 extracted rows. The [294 construction runs](../bench/vldb/unified/succinct/results/build-a18.csv) use one primer and six balanced rotations of six arms per fixture. Audit with `build_panel.py --chain` or rebuild from the pinned commit with `--data <pilot-root> --output <new.csv>`. All six policy images are also covered by `evidence.py` with names such as `a18-core-optimal` and `a18-shared-one`.
+
+| Fixture and extraction | Chain | Image B | Median build ms | Median open ms | Process RSS MiB |
+|---|---|---:|---:|---:|---:|
+| Citations core | Flat | 805,456 | 32.68 | 0.31 | 25.36 |
+| Citations core | One | 698,552 | 33.51 | 1.30 | 25.60 |
+| Citations core | Optimal | 672,512 | 37.24 | 1.29 | 28.21 |
+| Citations shared | Flat | 801,624 | 58.57 | 1.14 | 27.44 |
+| Citations shared | One | 725,560 | 59.70 | 1.97 | 27.53 |
+| Citations shared | Optimal | 709,832 | 62.19 | 2.13 | 28.19 |
+| Repeated 1M core | Flat | 1,547,200 | 59.44 | 0.63 | 43.85 |
+| Repeated 1M core | One | 705,016 | 50.03 | 0.35 | 42.82 |
+| Repeated 1M core | Optimal | 563,872 | 60.17 | 0.28 | 42.81 |
+| Repeated 1M shared | Flat | 1,167,432 | 92.89 | 1.32 | 41.23 |
+| Repeated 1M shared | One | 536,256 | 84.57 | 1.11 | 40.02 |
+| Repeated 1M shared | Optimal | 430,416 | 91.04 | 1.07 | 40.05 |
+
+[Core](../bench/vldb/unified/succinct/results/a18-core-optimal/) citations chose suffix lengths 13, 11 and 9. The four streams contain 48,599, 106,043, 191,423 and 352,807 digits. The image fell 16.5% to 1.91 bytes per triple before the shared term dictionary. Build slowed by 14% and open by about four times. Extraction and partitioning interact. Factoring out frequent objects makes the remaining streams less compressible, so the [combined](../bench/vldb/unified/succinct/results/a18-shared-optimal/) image was 37,320 B larger than the optimal core. On repeated data one cut improved space and build time simultaneously. The other five fixtures retained flat storage. Planning time on these inputs has no image payoff.
+
+| Citations core, local probes | Flat | One | Optimal |
+|---|---:|---:|---:|
+| Full SPO sweep ms | 48.46 | 45.31 | 41.48 |
+| Reverse adjacency p50 µs | 71.67 | 66.33 | 55.42 |
+| Reverse adjacency p99 µs | 3,921.67 | 3,433.83 | 3,066.75 |
+| PO seek hit p50 µs | 0.88 | 0.96 | 1.13 |
+| SP seek hit p50 µs | 0.88 | 1.33 | 1.38 |
+| SP common COUNT p50 µs | 1.75 | 2.29 | 3.04 |
+| SP common COUNT p99 µs | 10.08 | 12.17 | 14.96 |
+
+These [flat](../bench/vldb/unified/succinct/results/a18-core-off/), [one-cut](../bench/vldb/unified/succinct/results/a18-core-one/) and optimal query runs were separate diagnostics with 512 probes per operation. Only construction used balanced rotations here. Optimal charged 2,861,336 nominal bytes for the forward common counts vs flat 1,492,600. Reverse adjacency's lower median still hides expensive positive lists. At 256 extracted rows combined optimal reverse adjacency p99 was 168 µs. Shared-only flat remained faster for SP COUNT intersections. This is a storage improvement with a substantial point-query penalty.
+
+## A19 restoring direct successor descent
+
+`db864b25` adds two orthogonal controls to the image from A18. With `TL_SUCCINCT_ROUTING=near` a singleton parent span buys its first child boundary by select and searches the next one or two words for the next set bit. Success is the exact adjacent boundary. Failure buys the original second select. An empty span needs just one select. This bounds extra reads on a very long row. With `route` an SP lower-bound descent retains both the number of smaller digits and the matching digit's terminal address, if present. An exact digit descends directly into the child row for its remaining suffix. If that fails, advance once to the next higher digit and follow first children. A missing digit similarly starts at its lower rank. This is exact since each row is sorted, all descendants of an earlier digit precede the next digit, and each retained digit has a nonempty child. `fused` enables both. Neither modifies the image. Tests force long gaps, word boundaries, missing labels, exhausted child rows and arbitrary starting bounds.
+
+The [core SP](../bench/vldb/unified/succinct/results/frontier/a19-core-spo/), [core PO](../bench/vldb/unified/succinct/results/frontier/a19-core-pos/), [shared SP](../bench/vldb/unified/succinct/results/frontier/a19-shared-spo/) and [shared PO](../bench/vldb/unified/succinct/results/frontier/a19-shared-pos/) panels use `7dc84586`. Audit via `reverse_panel.py --study frontier-a19-core-spo` and substitute the appropriate base and axis. Each panel loads the flat and optimal A18 images, pinned against the construction hashes. The optimal image is opened four times, once per routing arm. Full runs across both pilot graphs completed 12,017,664 checked calls including primers. Each group rotates twice through all eight seek/degree or nine COUNT positions. The direction-specific galloping control applies only to COUNT. Shared retains A17's pruned directory and shared-only envelopes.
+
+| Citations, median p50 µs | Native | Array | Dense | Flat | Optimal | Near | Route | Fused |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Core SP seek hit | 0.67 | 0.25 | 0.25 | 1.08 | 2.00 | 1.67 | 1.60 | 1.31 |
+| Core SP seek bound | 0.58 | 0.29 | 0.33 | 1.17 | 1.83 | 1.56 | 1.56 | 1.38 |
+| Core PO seek hit | 0.75 | 0.29 | 0.25 | 1.04 | 1.54 | 1.29 | 1.52 | 1.29 |
+| Core SP common edge | 6.73 | 0.67 | 0.73 | 2.60 | 6.08 | 4.65 | 6.19 | 4.96 |
+| Core PO common heavy | 17.08 | 4.54 | 0.29 | 543.10 | 677.69 | 615.90 | 671.35 | 609.98 |
+| Shared SP common edge | 6.75 | 0.71 | 0.77 | 3.31 | 6.83 | 5.19 | 6.69 | 5.29 |
+| Shared PO common edge | 9.60 | 0.92 | 0.79 | 29.33 | 35.29 | 33.69 | 35.15 | 33.02 |
+| Shared PO common heavy | 18.33 | 5.13 | 0.33 | 1.21 | 1.21 | 1.21 | 1.21 | 1.21 |
+
+Core SP seek hits charged 822,936 B before both improvements and 507,432 B after, compared with flat's 468,680 B. Core SP edge COUNT p99 remained worse at 20.00 µs vs flat 12.63 and native 17.52. Generic reverse heavy intersection remained very slow and p99 rose from optimal 3.81 to fused 5.19 ms in this run. Routing only changes SP seeks, so differences between near and fused on this group are noise. Shared heavy PO queries bypass these changes entirely, reading identical bytes in all five experimental arms. Shared PO edge COUNT p99 remained 239 µs vs native 48. The extracted-rows choice is critical, and neither routing trick by itself closes the cost gap.
+
+## A20 joint extraction and digit selection
+
+The A18 citation regression asks a precise question. Which whole objects should leave the matrix if the matrix can *also* change its digit boundaries? The first tractable family keeps the A12 candidate order fixed and admits only prefixes passing A12’s row and signed-membership budgets. It retains the original O alphabet in any nonempty residual, so removing objects leaves unused codes. This buys stable digit boundaries and makes joint pricing possible in one sweep. Empty residuals drop all three maps. Current image validation requires at most as many O codes as residual edges, so we skip prefixes violating this limit even when another wire format might encode them.
+
+`5cbb8bcd` implements this policy. Use `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair TL_SUCCINCT_LEAVES=256 TL_SUCCINCT_SLICES=priced TL_SUCCINCT_INTERSECT=word TL_SUCCINCT_CERTIFICATES=rows TL_SUCCINCT_DIRECTORY=pruned TL_SUCCINCT_ENVELOPE=shared TL_SUCCINCT_ROUTING=fused TL_SUCCINCT_CHAIN=optimal`. With `TL_SUCCINCT_JOINT=off` the reference fully extracts the admitted set, compacts O and then prices digits. A nonnegative integer `e` selects the **longest** eligible prefix within `e` percent of the minimum stable-alphabet image, rounded down to whole bytes. Zero thus minimizes bytes with longer prefixes breaking ties. `TL_SUCCINCT_TRACE_CHOICE=1` emits every candidate and the chosen one. All switches are research-only.
+
+```mermaid
+flowchart LR
+  subgraph old["A18"]
+    F["Frequency budget"] --> E["Extract all admitted labels"]
+    E --> R["Renumber O"]
+    R --> D["Select digit cuts"]
+  end
+  subgraph joint["A20"]
+    G["Frequency budget"] --> K["Whole-object removal order"]
+    K --> L["Per-row nearest surviving labels"]
+    L --> M["Packet counts for every prefix"]
+    K --> H["Role supports and signed row costs"]
+    M --> J["Exact total for each prefix and its best cuts"]
+    H --> J
+    J --> P["Select one and materialize once"]
+  end
+```
+
+### Removing a label and all of its prefixes
+
+Fix an SP row, its sorted distinct original object codes, and their extraction ranks `0…K−1`. All other codes have rank `K` and survive forever. Write `D` for the code width. For a code `x` deleted at rank `r`, let `L,R` be its nearest left and right codes of **strictly larger** rank. Let `b(x,y)` be the bit length of `x xor y` and define `b(x,missing)=D+1`. Set `h=min(b(x,L),b(x,R))`.
+
+**Loss lemma.** Deleting `x` reduces the number of distinct `q`-shifted codes in the row by exactly one for `0 ≤ q < h` and by zero for `h ≤ q ≤ D`. At deletion, larger-rank neighbors are the remaining row after removing `x`. A shared right-shift prefix occupies a consecutive interval. Any surviving copy of `x >> q` therefore occurs at its nearest remaining neighbor on that side. Two codes have equal shifted prefixes exactly when `q ≥ b(x,y)`. Taking the better side proves the claim, including loss of the whole SP group when both neighbors are absent.
+
+A strictly decreasing stack of pending extraction ranks implements the neighbor test. An arrival pops all smaller ranks. For each pop, the arrival is the first surviving code on its right and the new stack top is its surviving predecessor. An unremoved code empties the stack and serves as the next left anchor. End of row flushes without a right neighbor. Each removable occurrence is pushed and popped once. Unique triples ensure distinct finite ranks within a row. This use of nearest neighbors for the longest common prefix has close precedents in text compression, including [Kärkkäinen, Kempa and Puglisi’s LZ77 factorization](https://arxiv.org/abs/1212.2952). The proposed storage contribution combines all rank-indexed losses with the weighted transposition recurrence and disjoint role support pricing. There is no priority claim for the stack, longest-prefix argument or shortest path.
+
+Initially count each row’s first code at bin `D+1` and each later code at the bit length of its XOR with the previous code. For any shift `q`, the sum of bins above `q` counts exactly the runs of distinct shifted codes. Record one loss in bin `h` at each occurrence’s extraction rank. By the lemma, subtracting those losses preserves the run-count invariant for **every** shift. Suffix sums after each rank supply the entire A18 packet histogram. Changes are local even if deletions split off very many whole rows.
+
+For S and P, the last incident rank determines how long the label survives. For the selected side the first incident rank determines when a subject enters support. Combine disjoint buckets by cardinality, minimum, maximum and gcd of pairwise differences. On union, the gcd becomes the gcd of both component gcds and the distance between their minima. For `k>1` distinct values, the set is an arithmetic progression precisely when `(k−1) gcd = max−min`. Necessity is immediate, and sufficiency follows because there are exactly `k` admissible lattice points. Otherwise cardinality and span determine the A3 representation cost. These statistics suffice to price all maps without building a copy for each prefix.
+
+The price adds 32 header/checksum bytes, the three residual maps, A and X at their surviving widths, the least feasible A18 cost, and any selected section. A nonempty selected section costs 16 header bytes, its support map, 24 bytes per PO key and tag plus signed membership words and any pruned directory. One predicate and 4–256 rows guarantee a degree partition with at most 256 classes, so its padded code bytes are fixed. More general directory choices are outside the priced family.
+
+Given the ranked codes, the loss computation takes `O(n + KD)` time and `O(KD + K + D)` words. Actual A20 uses a binary search on the object alphabet per edge, an expected constant-time label map and `O(p)` temporary predicate records. Pricing all digit schedules costs `O(KD²)` or less, and direct repricing of `B` signed PO rows costs `O(KB)`. Add initial sorting, A12 candidate selection and one ordinary materialization. The proof concerns the **least serialized byte count in this family**. It cannot certify the best arbitrary subset, a reordering of codes, server latency, or a trade-off between CPU and bytes. Packed posting controls and earlier compact renumbering remain valid competitors.
+
+### Verification and negative outcomes
+
+For seven codes across five permanent-neighbor patterns, [the loss tests](../bench/vldb/unified/succinct/terminals/joint/loss.rs) examine all 5,040 rank permutations and every prefix and shift against explicit sets. Additional [image tests](../bench/vldb/unified/succinct/terminals/joint/tests.rs) remove complete roles, include duplicates and extreme IDs, and reopen every admitted prefix in all six orders. [The independent price check](../bench/vldb/unified/succinct/joint_check.py) uses `67489e2e`, whose `TL_SUCCINCT_JOINT=rows:N` diagnostic forces each eligible descriptor count. Each separate process writes an actual image and reopens it. Python obtains the split mask, residual size, support and descriptor count directly from bytes, locating sections by popcount on stored delimiter bits. It also checks all seven zero-extraction digests against A18. Replay with `python3 "$U/joint_check.py" --data DATA --output NEW.csv`, or omit both arguments to audit the retained [physical prices](../bench/vldb/unified/succinct/results/bands/price-check.csv). Open and size checks on all candidates complement the full operation checks on the four selected policies.
+
+| Training fixture | Eligible prefixes | A18 core bytes | Greedy compact bytes | Minimum stable bytes (PO rows) | +1% bytes (rows) | +5% bytes (rows) |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 56 | 195,624 | 202,872 | 195,432 (1) | 197,248 (2) | 202,872 (79) |
+| Citations | 257 | 672,512 | 709,832 | 665,640 (3) | 672,128 (15) | 698,920 (148) |
+| Repeated 1M | 257 | 563,872 | 430,416 | 430,416 (256) | same | same |
+| Skew 1M | 2 | 2,820,776 | 2,521,912 | 2,521,912 (1) | same | same |
+| Uniform 1M | 1 | 2,742,528 | 2,742,528 | 2,742,528 (0) | same | same |
+| Tagged 1M | 1 | 3,515,912 | 3,515,912 | 3,515,912 (0) | same | same |
+| Sparse 1M | 1 | 15,899,696 | 15,899,696 | 15,899,696 (0) | same | same |
+
+The 575 predictions exhibit sharply nonmonotone costs. On citations 240 successive changes increased bytes, 13 decreased them and three tied. Three extracted descriptors reduced image bytes 6.2% vs greedy and 1.0% vs the A18 core. The next marginal benefit from removing more data need not repay either a support expansion or another directory. GO alternated the sign of strictly consecutive nonzero changes 25 times.
+
+The [greedy](../bench/vldb/unified/succinct/results/a20-off/), [minimum](../bench/vldb/unified/succinct/results/a20-0/), [one percent](../bench/vldb/unified/succinct/results/a20-1/) and [five percent](../bench/vldb/unified/succinct/results/a20-5/) single-process runs each check 24 operations per graph. These timings were unbalanced diagnostics, including choice logging during joint builds. Citation PO common COUNT p99 rose from 187 µs to 741 µs at minimum size, 611 µs at one percent and 253 µs at five percent. Forward common COUNT p99 fell from 23.5 µs to 15.8 µs at minimum. The minimum policy added substantial build work even on sparse, with no admissible extraction. The repeated graph exposed a more serious regression. Equal image size hid an increase from 46,048 to 4,298,984 nominal bytes for 128 SP COUNT intersections and a p50 rise from 0.625 µs to 35.8 µs. Its full-row shortcut compared the residual degree to the unchanged alphabet cardinality, which includes absent labels. Retaining those labels changes what completeness means.
+
+## A21 certifying occupied codes
+
+`c3b9c5b2` adds `TL_SUCCINCT_LIVE=1`. On loading or building, count distinct extracted O labels present in the residual map, coalescing all predicates of each selected label. Under whole-object extraction each of those codes is empty, every other mapped label is used, and the count is zero when the alphabet has been compacted. The check takes one map lookup per selected object, a walk over the sorted PO descriptors and one machine word of resident metadata. No bytes are written to the image. This relies on trusted images emitted by these builders and does not apply if another design splits occurrences of a label across representations.
+
+Let `v` be the map cardinality minus empty labels. Since each SP row is distinct, any row of exact weight `v` contains all occupied codes. A packet at suffix width `j` has at most `2^j` labels. A complete row needs **at least** `ceil(v/2^j)` packets. It may occupy more when empty codes are scattered. The threshold cheaply rules out small rows and exact weight equality proves coverage, so COUNT can return the other row’s weight. Enumeration still traverses actual matches. Tests use holes in each four-code group, two predicates on every extracted object, incomplete rows, both flat and split storage, and both compact and stable alphabets.
+
+The [disabled](../bench/vldb/unified/succinct/results/a21-0/) and [enabled](../bench/vldb/unified/succinct/results/a21-1/) controls use the same executable, zero-percent joint policy and seven A20 graphs. The repeated 1M case returned all 131,072 matches across 128 SP common counts. Nominal bytes fell from 4,298,984 back to 46,048 and p50/p99 fell from 27.96/31.63 to 0.50/0.67 µs. The other 167 graph/operation records had identical work and answer counters. This addresses the known completeness regression. It did not reduce the cost of generic sparse citation intersections.
+
+## A22 joint construction controls
+
+`225603d4` tests two independent construction accelerators via `TL_SUCCINCT_ASSEMBLY=plan|emit|both`. The plan arm bypasses choice analysis when there are no candidates and no request for a diagnostic trace. Otherwise it translates contiguous known IDs by subtraction, or uses a direct 32-bit table when the interval contains at most four times as many values as the alphabet and no more than 2²⁰ positions. An additional 16-bit table maps their ordinals to ranks when the alphabet fits that cap. Emit applies the same direct table rule to irregular P and O alphabets during final positioning, retaining the original progression and sparse paths. Peak extra allocations are at most 6 MiB for the planner tables or 8 MiB for both final tables, which are released before transposition. Unknown external RDF IDs never use these tables. The durable maps are unchanged.
+
+The [294-process panel](../bench/vldb/unified/succinct/results/build-a22.csv) uses six Latin rotations after one primer per graph/arm. Run `python3 "$U/build_panel.py" --assembly`. Every image digest matches a separately built A18 or A20 reference. All stable arms use the zero-percent policy with A21 enabled and no diagnostic trace.
+
+| Median build ms | A18 core | Greedy | Stable | Plan | Emit | Both |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 6.42 | 10.71 | 16.86 | 11.60 | 11.82 | 9.96 |
+| Citations | 37.89 | 59.11 | 48.93 | 42.49 | 55.01 | 42.31 |
+| Uniform 1M | 71.21 | 86.61 | 110.10 | 76.18 | 117.84 | 86.67 |
+| Repeated 1M | 50.80 | 76.97 | 89.61 | 87.29 | 93.01 | 82.30 |
+| Skew 1M | 104.80 | 139.30 | 169.93 | 144.58 | 129.14 | 100.03 |
+| Tagged 1M | 154.33 | 153.41 | 310.65 | 154.48 | 254.30 | 166.53 |
+| Sparse 1M | 255.08 | 254.47 | 361.91 | 217.48 | 407.30 | 229.47 |
+
+Citations with both enabled reached 8.34 million resident sorted edges/s and 26.8 MiB process RSS. It was 28% faster in elapsed build time and 6.2% smaller than greedy, while still slower than core. Skew showed a gain against both comparators. Repeated took longer than greedy at identical bytes. Plan alone dominated the three cases with no admitted extraction. Wall times include local contention, system CPU counters have coarse resolution and these numbers exclude RDF parsing, dictionary construction, sorting into SPO and writing the output.
+
+## A23 a controlled relaxation of single-copy storage
+
+A19’s generic reverse join still pays many inverse selects when lists hardly overlap. A23 asks how much *partial duplication* buys better filtering. The control keeps the same A20 minimum image, occupancy enabled and both construction accelerators. `b690b04b` adds an optional array of subject quotient codes, one per **residual** edge in the matrix’s terminal order. Reading any one quotient cannot in general identify the subject. The array nevertheless copies endpoint information, so the experiment charges every array word to `replicas` plus 16 framing bytes. These are hybrid results. A one-bit omission in particular approaches a duplicate subject stream.
+
+Let `S` be the residual subject cardinality and choose `0 < r < w(S)`. The stored code of an occurrence with dense subject ordinal `s` is `q=s>>r`. A packed array costs `8 ceil(n_res (w(S)−r)/64)` bytes. The first implementation operates on a 64-bit host with at most `2³²−1` residual edges. Other hosts, larger inputs, invalid shifts or tiny alphabets retain the exact unassisted relation. The joint price applies before adding this array. There is no claim that the same extraction minimizes the combined cost.
+
+**Schedule invariance.** For any feasible cuts in A18 the final edge order equals stable sort of the PSO source by bit reversal of the full fixed-width O code. Each wavelet matrix consumes its digit most significant bit first, making reversed digit bits the terminal sort key. Expanding a packet preserves the local suffix order. Induct on levels, since a subsequent stable digit sort places reversed bits of the next digit before all preceding bits and retains PS order on ties. Thus the terminal addresses for quotients can be computed without constructing the final matrices or running an inverse per occurrence. The builder assigns subject ordinals to PSO group starts, propagates them within groups and scatters by a single bit-reversed histogram. This takes `O(n_res + 2^D)` time and temporary `4(n_res + 2^D)` bytes in addition to the packed output, where `D` is residual O width. The histogram can be impractical on a large alphabet.
+
+```mermaid
+flowchart LR
+  subgraph exact["A20 residual"]
+    P["PSO stream"] --> B["Stable weighted bands"]
+    B --> X["Terminal intervals by PO"]
+    X --> V["Exact rank/select"]
+  end
+  subgraph assist["A23 optional copied information"]
+    P --> H["Stable bit-reversed histogram"]
+    H --> Q["Subject high bits in terminal order"]
+    X -->|"same positions"| Q
+    Q --> R["Merge equal quotient runs"]
+    R -->|"ambiguous only"| V
+  end
+```
+
+A reverse PO interval has increasing distinct subjects and hence nondecreasing quotients. Merge runs directly in the packed array. Disjoint quotient ranges cannot share a subject. An equal quotient restricts the residual subject interval to one aligned bucket of up to `2^r` ordinals and yields exact occurrence spans for both bindings in that bucket. Invoke the weighted subject join on those spans. When a bucket contains exactly two possible subjects and both spans are singletons, two direct tests of the lower subject distinguish all four assignments. Equal test bits give a singleton intersection and unequal bits prove disjointness. These buckets partition the true intersection in subject order. Both enumeration with early stop and COUNT remain exact. This resembles established [segment-wise intersection filtering](https://users.ece.cmu.edu/~franzf/papers/icde2020_zhang.pdf). Here terminal ranks simultaneously locate the coarse evidence and the exact subqueries, so the filter has no independent list or occurrence directory.
+
+Work is linear in examined quotients plus the sum of weighted subquery costs for shared buckets. These spans can still include every occurrence, and a highly unbalanced pair can pay for scanning most of the longer list. The implementation avoids extra query-time vectors. It bypasses the quotient walk for equal spans or a side covering the whole subject domain. The charge includes every packed word load including repeats. As with all existing prototype images, validation checks framing and numeric ranges on trusted inputs and does not reconstruct each claim before serving it.
+
+The [off](../bench/vldb/unified/succinct/results/a23-off/), [one](../bench/vldb/unified/succinct/results/a23-1/), [three](../bench/vldb/unified/succinct/results/a23-3/), [five](../bench/vldb/unified/succinct/results/a23-5/) and [eight](../bench/vldb/unified/succinct/results/a23-8/) arms set `TL_SUCCINCT_QUOTIENT` to the omitted bit count. All 35 graph/arm runs use one diagnostic process each. The enabled runs changed only PO intersection and PO COUNT work counters. [Tests](../bench/vldb/unified/succinct/quotient/tests.rs) also compare every quotient to full inverse navigation across every cut schedule on a five-bit O alphabet.
+
+| Citations, 512 PO counts | Image B | Copied B | p50 µs | p95 µs | p99 µs | Total ms | Inspected B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Off | 665,640 | 0 | 26.75 | 212.79 | 591.92 | 30.62 | 30,772,000 |
+| r=1 | 1,272,872 | 607,216 | 1.75 | 28.00 | 165.88 | 6.22 | 6,100,432 |
+| r=3 | 1,186,128 | 520,472 | 2.13 | 58.13 | 311.63 | 8.11 | 8,809,032 |
+| r=5 | 1,099,384 | 433,728 | 5.17 | 96.88 | 437.67 | 15.07 | 13,885,480 |
+| r=8 | 969,264 | 303,608 | 14.88 | 151.88 | 603.17 | 33.57 | 23,195,888 |
+
+The one-bit omission reduced total time 4.9× while increasing bytes by 91%. The eight-bit omission was slower overall even with a better median. GO’s sampled pairs had no common subjects and mostly benefited from early rejection. The repeated 1M case nearly tripled its image at one-bit omission, from 430,416 to 1,274,056 B. Its nominal PO work increased from 292,400 to 378,024 B. This sensitivity motivates measuring substantially cheaper quotient representations and exact no-copy alternatives.
+
+## A24 modular monotone lifting without a list directory
+
+`e9d16eb7` enables `TL_SUCCINCT_PHASE=ef` on A23. Let `U = ceil(S/2^r)` and let `q_i` be terminal-order subject quotients across the *entire* residual. Define `d_i` as the number of strict drops up through position `i` and `z_i=q_i+U d_i`. This is the unique pointwise least nonnegative monotone sequence whose elements reduce to the original quotients modulo `U`. The first value is the least permitted representative. Inductively a nondecrease needs no change of origin and a decrease requires one whole additional universe. A larger choice at any point cannot lower any future choice. Equivalently each adjacent increment is the least nonnegative modular difference, so the arithmetic predates this application.
+
+**Why a global origin works.** All occurrences of one fixed PO label have increasing subject ordinals. Its quotient substream therefore contains no strict drop. Consequently `d` is constant on *any* subrange of that PO interval. The first lifted value determines its origin `U floor(z_first/U)`. Every subsequent quotient in the range is the corresponding lifted value minus that one constant. Neighboring PO ranges may even share the same origin. If there are `k` nonempty PO rows then at most `k−1` drops occur and the lifted maximum is below `kU`. Neither the drop positions nor a separate offset per PO row need to be stored. The exact stable transposition itself supplies the range addresses.
+
+For `N` residual edges, store `b` low bits per lifted value and set bit `i+(z_i >> b)` in a bitvector of length `N+(z_last >> b)`. This is ordinary [Elias–Fano coding](https://homepages.dcc.ufmg.br/~mirella/DCC851/Exemplos%20Artigos/ottaviano-SIGIR2014-bestpaper.pdf). The candidate contribution combines modular monotonicity with transposition-invariant terminal addressability and a single origin per reverse cursor. It requires no new select algorithm. The reader starts with one select for each nonempty cursor, advances through high set bits wordwise, and reads low bits directly. The exact word-rounded replication cost is `8 ceil(Nb/64) + V(N+(z_last >> b))`, charging rank samples as replicas too. Include two additional header words for `b` and the vector length. Try every `0 ≤ b < w(U)` and fall back to raw A23 unless there is a strict net saving. This is a size rule, and can be slower at the same query work. Recovery reads a constant number of words per low code and at most all high words in the selected intervals plus the initial selects. The space guarantee is relative to a **partially replicated** A23 plan.
+
+[The independent verifier](../bench/vldb/unified/succinct/phase_score.py) builds the two original pilot graphs for each shift. Python removes complete labels directly from sorted SPO, sorts surviving rows by reversed stable O codes, predicate and subject, and checks every quotient against raw low bits and high set positions. It also computes the optimal split independently. These [eight profiles](../bench/vldb/unified/succinct/results/bands/phase.csv) cover 1,672,140 positions. Use `python3 "$U/phase_score.py" --data DATA --output NEW.csv` to recreate them and omit both arguments to audit their costs. Exhaustive four-symbol sequences through length seven check minimal lifts, and long tests cover partial cursors and zero low bits.
+
+| Omitted bits | GO replica B | Citation replica B | Repeated replica B | Citation p50 / p99 µs |
+|---|---:|---:|---:|---:|
+| [1](../bench/vldb/unified/succinct/results/a24-1/) | 126,360 | 509,416 | 158,272 | 2.25 / 162.33 |
+| [3](../bench/vldb/unified/succinct/results/a24-3/) | 107,512 | 422,664 | 118,744 | 2.42 / 250.67 |
+| [5](../bench/vldb/unified/succinct/results/a24-5/) | 89,200 | 335,912 | 108,808 | 4.71 / 401.33 |
+| [8](../bench/vldb/unified/succinct/results/a24-8/) | 62,208 | 205,760 | 105,888 | 12.71 / 460.46 |
+
+For citations at `r=1`, 346,977 surviving occurrences form 23,177 PO rows and 20,418 drops. The best split used nine low bits. The image fell from 1,272,872 to 1,175,088 B and median latency worsened from 1.75 to 2.25 µs. On repeated 1M, replica bytes fell 81% while p99 increased from 7.38 to 11.33 µs. Skew saved only 25,096 B. Uniform, tagged and sparse fell back to packed storage at all four widths. The [disabled control](../bench/vldb/unified/succinct/results/a24-off/) and enabled diagnostic runs still use distinct processes without balanced order.
+
+## A25 comparing projected reverse helpers against ordinary indexes
+
+`5e555902` measures each reverse microkernel against the same keys and expected answers. Both [training graphs](../bench/vldb/unified/succinct/results/frontier/a25-quotient-pos/) include a 32-call smoke round and a 512-call main panel. The latter records a primer and two full rotations per group. Each arm therefore appears 18 times for COUNT, 16 times for seek. Values below are medians of within-round quantiles. All COUNT probes on this native adapter used its fallback path. Reproduce the table using `python3 "$U/reverse_panel.py" --study frontier-a25-quotient-pos`.
+
+| Citations | COUNT sampled edges p50 / p99 µs | COUNT heavy p50 / p99 µs | Seek hit p50 / p99 µs |
+|---|---:|---:|---:|
+| A20 minimum | 34.33 / 554.10 | 579.90 / 9611.96 | 1.21 / 2.27 |
+| Greedy extraction | 28.62 / 211.48 | 1.00 / 2.02 | 1.25 / 3.15 |
+| Packed r=1 | 3.10 / 198.21 | 63.15 / 1930.40 | 1.21 / 2.33 |
+| Lifted r=1 | 3.33 / 196.88 | 64.04 / 1721.67 | 1.21 / 2.33 |
+| Lifted r=3 | 4.25 / 230.92 | 179.10 / 2269.40 | 1.25 / 2.60 |
+| Production | 7.85 / 38.62 | 16.10 / 44.69 | 0.71 / 4.58 |
+| Sorted POS | 0.83 / 4.77 | 4.12 / 13.81 | 0.27 / 0.90 |
+| Galloping POS | 0.54 / 4.35 | 4.25 / 14.23 | — |
+| Dense POS | 0.71 / 1.52 | 0.25 / 1.50 | 0.25 / 0.88 |
+
+The memory measures have different scopes. Sorted and dense controls used 3,378,824 and 73,263,912 allocated bytes for the single POS direction. A20 uses a 665,640-byte six-order serialized graph. Greedy spends only 44,192 more bytes here, including 70,647 occurrences across 256 selected descriptors. For the heavy cohort this choice was substantially faster than either partial replica. The lifted one-bit image was 1,175,088 bytes, improved the sampled median over production and had five times its p99. The data support distribution-specific selection, with no universal dominance. Neither the specialized in-memory controls nor their cost accounting represent end-to-end RDF systems.
 
 ## A26–A28 ordered scans by owner propagation
 
@@ -744,4 +1011,3291 @@ The [bound-P panel](../bench/vldb/unified/succinct/results/transport-a36.jsonl) 
 | Byte table pull | 31.83 | 8.06 | 3,317,320 | 145,626 |
 | Tiled cursor | 36.49 | 6.16 | 2,788,184 | 145,627 |
 
-Lower temporary traffic did not guarantee lower latency. The materialized mask won this sample and uses roughly `m/4` bytes of scratch before disposal. At one billion SP groups this exceeds the configured memory cap even for a small output. Increasing PS ranks and word pulls remain eligible as a function of the requested rows and fixed cursor state. The bound concerns workspace. Billion-edge timings remain unmeasured here.
+Lower temporary traffic did not guarantee lower latency. The materialized mask won this sample and uses roughly `m/4` bytes of scratch before disposal. At one billion SP groups this exceeds the configured memory cap even for a small output. Increasing PS ranks and word pulls remain eligible as a function of the requested rows and fixed cursor state. This is a space argument, not a billion-edge timing result.
+
+## A37. Signed support programs and an exact forest cover
+
+The flat index pays for all `m` nonempty subject–predicate pairs, even
+when many predicates have identical subject sets. A37 changes what a
+symbol means in X. A symbol denotes a **shared set of subject ordinals**.
+One short, nonrecursive program per predicate reconstructs rank and select
+on its actual support. B still has m groups and Y still carries every
+object exactly once. This preserves the weighted composition used in reverse
+intersections. The experiment is opt-in. No production file format changes.
+
+```mermaid
+flowchart LR
+    subgraph Before
+      S0[Subject] --> A[SP starts] --> X[Predicate matrix]
+      X --> R0[PS row] --> B0[Group boundary] --> Y0[Object matrix]
+    end
+    subgraph After
+      S[Subject] --> U[Unary atom starts] --> T[Atom matrix]
+      S --> C[Progression]
+      T --> F[Add or subtract one atom]
+      C --> F
+      P[Predicate directory] --> C
+      P --> F
+      F --> R[PS row] --> B[Same group boundary] --> Y[Same object matrix]
+    end
+```
+
+### Building the candidate family
+
+For each predicate p, let `D_p` be its increasing list of distinct
+subjects, using local ordinal IDs. Equal supports share a class. A
+nonempty class D has two options.
+
+* Store D directly as one atom.
+* Strip the longest contiguous subsequence of D with constant positive
+  gap, breaking ties by the earliest position. The progression forms the
+  core and D outside that run is the residual. A singleton uses step one.
+  Also consider the progression from first to last with step equal to the
+  gcd of adjacent gaps. It contains D. If its missing terms are strictly
+  fewer than the first option's residual, store those holes instead and
+  subtract them from the progression.
+
+Both contractions give `|R(D)| < |D|`. Only the chosen envelope's holes
+are generated, so a sparse high-span set never triggers a universe scan.
+The gcd is computed over bounded 32-bit local positions. The selections
+depend on the local ID order and can fail under an ID permutation.
+
+Intern all direct sets and residuals by exact list equality, including
+the empty set. Add one edge `D → R(D)` for every distinct actual support.
+Empty is always available at zero cost. Every vertex has outdegree at most
+one and every directed path strictly decreases cardinality. An undirected
+cycle would consume one outgoing edge at every vertex of the cycle, hence
+would be directed, a contradiction. The resulting graph is a forest.
+
+**Optimization theorem.** For this one fixed alternative per class, the
+charged minimum over feasible programs equals a cardinality-sensitive
+vertex cover optimum. Each program requires one endpoint of its edge.
+Conversely, given a cover, select any retained endpoint of each edge.
+Unreferenced atoms can be dropped. Minimize bytes, breaking ties by total
+incidences then number of atoms. Every retained nonempty atom now has a
+private edge and can be charged to a different predicate. Its size is at
+most the support of that predicate. Thus `k ≤ P` and `r ≤ m` for k retained
+nonempty atoms and r total retained incidences.
+
+Let `V(t) = 8(ceil(t/64)+ceil(t/512))` bytes and `w(k) = ceil(log₂ k)`
+with `w(0) = 0`. For S subjects and P predicates the exact support charge is
+
+```text
+16 + 24P + 8k + [k > 0] · (V(S+r) + w(k) V(r)).
+```
+
+This replaces `(1+w(P)) V(m)` bytes. Role alphabets, B, Y, outer framing
+and checksum widths are the same. The charge includes sample directories
+and word rounding. Two dynamic programming tables at each vertex condition
+on buying it or skipping it. Entry j minimizes r at exactly j atoms.
+If the parent is skipped, require the child. Otherwise take either child
+state. Combine children by min-plus convolution. Attach all roots to a
+selected, cost-free dummy root. For fixed j the byte function is monotone
+in r, so evaluating every finite entry of the root yields the exact
+minimum even at wavelet width jumps. Backpointers recover the atom set.
+The summed convolution cost and memory are `O(v²)` for v vertices. A
+pair in separate subtrees is charged at its lowest common ancestor, and
+the extra linear terms sum to at most quadratic work. Construction adds
+`O(m log(P+1) + S + v² + r(1+w(k)))` work and `O(m+S+v²)` auxiliary
+words on this fixed-width machine. This is an in-memory algorithm.
+The prototype admits `P ≤ 1024` and `m ≤ 2³²−1` and uses ordinary X
+otherwise. No bound here applies to unrestricted grammar optimization,
+arbitrary residual choices, or query latency.
+
+### Navigation and physical contract
+
+When r is nonzero, one marker per subject precedes zero or more
+incidences in the unary delimiter U. The atom labels in subject order
+pass through an LSD matrix T. A fixed program stores the PS base, count
+before the core, first, step, progression count, and signed nullable
+atom ID in three 64-bit words. A directory stores the first terminal
+address per atom. Let `c` be that atom, `b_c` its base and `a_p` the
+logical predicate base. With exclusive prefix ranks,
+
+```text
+u(s)       = select₁(U,s) − s               with u(S) = r
+E_c(s)     = T_c(u(s)) − b_c                zero for a missing atom
+A_p(s)     = min(count, ceil(max(0,s−first) / step))
+row_p(s)   = a_p + A_p(s) ± E_c(s)
+cut_po(s)  = Y_o(B(row_p(s)))
+```
+
+The positive option is a disjoint union. The negative option subtracts
+a subset. Therefore each adjacent difference of `row_p` is zero or one,
+exactly testing membership. A positive core occupies consecutive positions
+in its support. Selection uses arithmetic inside it, or one inverse
+atom walk outside it. An incidence at position g belongs to subject
+`select₀(U,g)−g−1`. For a negative core with h holes, the j-th retained
+position lies in `[j,j+h]`. Binary search on inclusive rank finds it in
+`O(log(h+1))` probes. Locating an unknown predicate by PS address adds
+`O(log P)` directory reads. Each rank probe costs one marker select and
+`O(w(k))` binary ranks, plus existing B and Y navigation for edge cuts.
+A37 subject-bound enumeration tests up to P candidates. The scalar
+fallback can consequently cost `Ω(SP)` across a subject-major scan.
+It also bypasses the older bulk methods. A38 addresses this failure.
+
+The trusted little-endian research image uses `TLSUCC10`, the ordinary
+edge and group counts, the three role alphabets, `r,k`, atom offsets,
+P programs, U and T, then the ordinary B and Y. Zero atoms omit U and T.
+The reader checks framing, sample consistency, extents, atom frequencies
+and directory shape. The checksum is for accidental damage. Inputs from
+adversarial image authors remain unsupported. `TL_SUCCINCT_FOREST` accepts
+`direct` (only intern), `positive` (always strip a run), `strip` (always
+use the local signed choice), `cover` (solve the forest), and `auto` (take
+the cover only on a strict byte win). All require ordinary, unbanded,
+zero-leaf, no-quotient construction. Unknown and absent modes leave
+the baseline in place. The byte-only decision has no latency guarantee.
+
+### A37 evidence and limitations
+
+Revision `f4db01c9e2c4da3db5d6f86e31d91830c3391f07` passed 81 tests
+including 17,739 weighted small forests compared against all subsets,
+every nonempty subset of 13 positions under unsigned and signed
+contraction, six-order range checks, duplicate input, early termination,
+mixed intersections and malformed images. The independent 262-case
+checker from `b8429a0d` passed separately under all five modes with pair
+seek and lifted COUNT requested. The lift declines on forest images.
+
+[48 raw image receipts](../bench/vldb/unified/succinct/results/forest-a37.csv)
+include process RSS, CPU, build, write and reopen costs. The independent
+Python replay reconstructs X by stable inverse scatter and compares every
+logical PS row produced by each program to the ordinary support. It also
+checks a hash covering the role alphabets, B and Y and re-prices every
+support section. These are edge-image bytes. They exclude the external
+RDF dictionary, manifest and input. The two native dictionary charges
+are 219,531 and 155,204 bytes respectively.
+
+| Training input | Flat | Intern only | Positive | Signed strip | Cover | Auto |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology, 71,496 | 195624 | 201160 | 177720 | 177720 | 177720 | 177720 |
+| Citations, 352,807 | 805456 | 809032 | 801968 | 801968 | 801968 | 801968 |
+| Uniform, 1M | 2742528 | 2455368 | 2455192 | 2455192 | 2455192 | 2455192 |
+| Repeated, 1M | 1547200 | 1547384 | 1547096 | 1547096 | 1547096 | 1547096 |
+| Skew, 1M | 2820776 | 2841952 | 2700952 | 2700952 | 2700952 | 2700952 |
+| Tagged, 1M | 3515912 | 3375352 | 3234712 | 3234712 | 3234712 | 3234712 |
+| Sparse, 1M | 15899696 | 16048432 | 16047496 | 16047496 | 16047496 | 15899696 |
+| Split, 10M | 32695584 | 29340784 | 28274608 | 28274608 | 28274608 | 28274608 |
+
+On the split fixture the support charge falls from 4,500,032 to 79,056
+bytes. The forest uses two atoms totaling 19,999 incidences and 119 pure
+progressions. This 13.52% image reduction is highly order-dependent.
+Every row in the table ties positive stripping with the full solver.
+No negative progression was selected. In particular the extra machinery
+has no demonstrated incremental byte win on these eight inputs. The
+1M sparse input adds 147,800 bytes before the fallback. On split, first
+local builds were 1.38 s ordinary and 1.45 s cover. The recorded replay
+instead measured 1.52 s and 2.80 s with process CPU of 1.64 s and 1.82 s.
+Both measurements used uncontrolled local load. The process holds the
+input bytes and copied triples during loading, so its peak RSS around
+815 MB on split cannot isolate the builder. No external sorts or
+temporary construction files are used after supplying the sorted dump.
+
+[Raw pilot probes](../bench/vldb/unified/succinct/results/forest-a37/)
+preserve a major failure. With pair seek, 256 verified repeated probes
+and one verified full traversal of each order, ontology SP seek p50
+changed from 875 to 750 ns, while OPS full scan rose from 7.04 to
+100.02 ms. Citations SP seek changed from 916 to 959 ns and OPS rose
+from 46.44 to 531.46 ms. These diagnostic timings include answer checks,
+have uncontrolled caches, and are insufficient for a speed claim.
+
+```sh
+U=bench/vldb/unified/succinct
+rustc +1.100.0 --edition=2021 -O -Ccodegen-units=1 -Dwarnings "$U/main.rs" -o /tmp/forest37
+python3 "$U/forest_score.py"
+python3 "$U/forest_score.py" --driver /tmp/forest37 --data "$D" --output /tmp/new-forest.csv
+for mode in off cover; do
+  TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair TL_SUCCINCT_FOREST="$mode" \
+    /tmp/forest37 "@$D/l4-pilot-ontology/rows.bin" 71496 256
+done
+```
+
+The replay takes the training dump layout used by earlier sections and
+`l4-10m-adaptive/rows.bin`. Run it with the exact A37 executable to
+reproduce original digests. The script always verifies source hashes.
+
+### What came before
+
+[RDF-TR](https://research.wu.ac.at/ws/files/18758092/HDTpp_journal_Submission_2019%20%288%29.pdf)
+groups subject descriptions by predicate family. Its structural sharing
+is closely related to interning identical supports on the transposed
+incidence matrix. [WebGraph](https://vigna.di.unimi.it/ftp/papers/WebGraphI.pdf)
+uses reference lists and intervals. [Zuckerli](https://arxiv.org/abs/2009.01353)
+also optimizes references under bounded chain length. [Relative
+rank/select](https://users.dcc.uchile.cl/~gnavarro/ps/tcj18.pdf) and
+[compact binary relations](https://barbay.cl/Publications/2013-IC-CompactBinaryRelationRepresentationsWithRichFunctionality-BarbayClaudeNavarro.pdf)
+are directly relevant to the navigation primitives. Vertex cover on a
+tree, knapsack convolution, arithmetic progression compression and
+wavelet matrices are established techniques. The candidate contribution
+here is the restriction to one deterministic strict contraction, which
+turns common atom selection into an exact width-sensitive cover problem
+while bounding the number of runtime references by one. This is a
+hypothesis about a useful combination of invariants. The observed ties
+argue against centering a novelty claim on the optimizer alone.
+
+## A38. In-place expansion of shared supports
+
+A37 saved bytes but invalidated the ordinary bulk operator's assumption
+that every PS row had exactly one symbol in X. A38
+(`f6615db4beb9abc3ea76d6fb88396212d08a5861`) assigns each atom an
+ordinal on its **first use** by predicates in predicate order. The first
+predicate using an atom pays for it with some of its output slots.
+
+```mermaid
+flowchart LR
+    U[Unary markers] --> A[Atom owners in subject order]
+    A --> T[Stable LSD traversal of r atoms]
+    T --> M[First r positions of m-slot arena]
+    D[Programs in reverse predicate order] --> M
+    M --> E[All m logical PS owners in place]
+    E --> Y[Existing bulk B and Y]
+    E --> C[Stable SP order by permutation cycles]
+```
+
+**Prefix space invariant.** Let `a_p` be the starting PS position of p.
+Every atom consumed by a predicate before p has a distinct first user
+before p. A direct atom has size equal to that user's support. Either
+kind of residual has strictly smaller size. Thus these atoms occupy a
+prefix ending at or before `a_p`. The source of p's own program begins
+no later than `a_p` and ends no later than `a_(p+1)`. Processing programs
+backwards therefore protects all future reads. The implementation checks
+both inequalities for compatibility with earlier images and falls back
+to independent list extraction on failure.
+
+For a positive core, copy the residual suffix to its final position,
+write the progression, then copy the residual prefix. The two copies
+permit overlap. For a complement, evacuate its h holes to partition
+scratch. If the actual support has length d, then `h < d` by strict
+contraction. Those h subjects occur under other predicates since the
+subject alphabet contains only observed IDs. Therefore `h ≤ m−d` and
+`h ≤ floor(m/2)`. No additional arena is needed. The PS owner pass takes
+`O(P+S+m+r(1+w(k)))` time in m output slots plus at most `floor(m/2)`
+required scratch. Output positions with no atom source are written
+directly from arithmetic. A bound-predicate scan can bypass the whole
+pass and use at most one inverse atom walk per residual incidence.
+
+For subject-major traversal A38 counts PS owners by subject, assigns
+each a unique SP destination in predicate order, packs destination
+and predicate in one 32-bit slot and resolves the permutation by cycles.
+Each swap fixes at least one destination. This adds linear work and a
+subject directory. Admission requires `w(m)+w(P) ≤ 32` and enough room
+under the ordinary 64 MiB operator cap. The old tiled route assumes
+ordinary X, so this revision retains a scalar fallback when the global
+signed sweep cannot fit. Larger graphs remain an open problem.
+
+### Replay and counterexamples
+
+The [real pilot panel](../bench/vldb/unified/succinct/results/forest-a38-pilot.jsonl)
+rotates six options through all six slots, with one independent executable
+invocation per option in each rotation. Each invocation checks every
+ordered row, 256 probes of each pair orientation, and their intersections.
+The figures below are medians of the sum of six full-order scan times
+within each process, in milliseconds. The flat column module and the flat
+A31 sweep are both important controls.
+
+| Graph | Flat columns | Flat sweep | Intern sweep | Positive sweep | Cover scalar | Cover sweep |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 41.201 | 19.226 | 20.274 | 18.807 | 340.132 | 19.081 |
+| Citations | 252.107 | 145.131 | 139.543 | 138.379 | 1723.715 | 146.418 |
+
+The [split panel](../bench/vldb/unified/succinct/results/forest-a38-split.jsonl)
+uses the A28 externally verified SHA-256 and fold sink. Each of three
+images passed ten ordered proofs covering all six permutations and
+four predicate prefixes, 67,760,000 returned triples per arm. Timed
+processes rotate the three images over three slots. Slot IDs 305, 315,
+447, 189, 275 and 0 measure two bound predicates, followed by OPS, PSO,
+POS and SPO. Median CPU time includes process startup and reopen.
+
+| Split 10M | Edge image B | Process peak RSS B, median | CPU s | OPS ms | PSO ms | POS ms | SPO ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Flat sweep | 32695584 | 164151296 | 1.660 | 324 | 368 | 416 | 400 |
+| Positive | 28274608 | 148504576 | 1.817 | 335 | 319 | 347 | 574 |
+| Cover | 28274608 | 150028288 | 1.640 | 317 | 318 | 347 | 517 |
+
+This restores bulk access and reveals a 29% cover SPO regression. The
+cycle permutation is a likely cause. Equal positive and cover sizes
+produce different programs, and the runs have visible timing noise.
+Three local rounds, uncontrolled load and an in-memory relation cannot
+establish end-to-end speed or cold-cache effects. The experiment passed
+83 Rust tests, all five separate 262-case runs with sweep dispatch and
+the project structural check.
+
+For reproduction compile `main.rs` as in A37 and `transport_bench.rs`
+as in A28 from the A38 revision. The latter links only the verifier
+dependency. Supply the same immutable rows and three freshly built images.
+
+```sh
+python3 "$U/forest_panel.py"
+python3 "$U/forest_panel.py" --driver "$MAIN" --data "$D" --output /tmp/new-pilot.jsonl
+for mode in off positive cover; do
+  TL_SUCCINCT_BUILD=fused TL_SUCCINCT_FOREST="$mode" "$MAIN" \
+    "@$D/l4-10m-adaptive/rows.bin" 10000000 1 build "/tmp/new-$mode.image"
+done
+python3 "$U/forest_panel.py" --driver "$SWEEP" \
+  --split /tmp/new-off.image /tmp/new-positive.image /tmp/new-cover.image \
+  --output /tmp/new-split.jsonl
+```
+
+## A39. Subject order from the same signed programs
+
+The A38 source path pays for a permutation of all m PS owners. Its cost
+is easy to overlook when reporting only POS results. A39
+(`31dd10a6b81aacfdc6e322cfa37849f134090458`) instead uses the identity
+
+```text
+membership(p,s) = core(p,s) XOR atom(p,s).
+```
+
+For a positive core the two inputs are disjoint. For a negative one
+the atom is a subset of the core. These two invariants make the same
+Boolean circuit correct for both signs. Direct atoms have an empty core,
+and pure progressions read a constant zero atom.
+
+Restore T once to r incidence labels in subject order. Stream the unary
+markers and accumulate one 64-subject word per atom. For each predicate,
+a rolling progression cursor computes its next 64 bits using the current
+offset, a period mask and the number of remaining hits. Steps above 64
+have at most one hit per word. XOR the corresponding atom mask, then
+transpose every 64-by-64 square with six bit-exchange stages. Each
+stage exchanges one bit of the predicate and subject addresses. Thus
+after all stages, scanning the set bits in predicate-word order emits
+the exact predicates of each subject in ascending order. A per-predicate
+cursor in B now obtains its next nonempty row. SOP also sorts each
+subject's object–predicate pairs. The sum over predicates of their largest
+row sizes bounds every subject degree and is used to admit this scratch
+before any result.
+
+```mermaid
+flowchart LR
+    subgraph A38
+      R[Atom incidence owners] --> M[Expand m rows]
+      M --> C[Histogram and m-slot permutation]
+    end
+    subgraph A39
+      T[r subject-ordered incidences] --> A[64-subject atom masks]
+      P[Rolling progression masks] --> X[XOR]
+      A --> X
+      X --> Q[Transpose 64 by 64 blocks]
+    end
+    Q --> B[Next PS row of each predicate]
+    C --> B
+    B --> Y[Object stream]
+```
+
+Aside from restoring Y and visiting edges, the source work is
+`O(r(1+w(k)) + S + ceil(S/64) (k + 64 ceil(P/64) log₂ 64) + m)`.
+It uses `O(r+k+P)` slots apart from the Y array and the SOP pair buffer.
+The accounting includes a sort position per delivered membership,
+temporary mask writes and the one-time program loads. No PS row tape
+is needed. Very sparse inputs with many predicates can waste considerable
+work evaluating empty words. In particular A39 does not touch the root
+cause of the sparse image increase.
+
+[Four rotating 10M arms](../bench/vldb/unified/succinct/results/forest-a39-split.jsonl)
+passed ordered proofs separately on SPO and SOP, followed by four timed
+rotations of each arm. Median process CPU includes startup and reopen.
+Peak RSS is the median over timed invocations.
+
+| Arm | CPU s | Peak RSS B | SPO ms | SOP ms |
+|---|---:|---:|---:|---:|
+| Flat sweep | 1.155 | 147537920 | 538 | 664 |
+| Cover with cycles | 1.605 | 132579328 | 822 | 1054 |
+| Positive with XOR | 1.169 | 122929152 | 592 | 703 |
+| Cover with XOR | 1.158 | 121126912 | 589 | 644 |
+
+The XOR path brings the two-scan CPU total close to the flat sweep at
+17.9% lower peak RSS. SPO still trails that sweep. The nominal SOP
+read count falls from 94,134,136 to 58,058,216 bytes. This is the
+operator's logical counter and cannot establish a physical I/O reduction.
+The two traces have appreciable wall-clock jitter.
+
+[64 further checked processes](../bench/vldb/unified/succinct/results/forest-a39-pilot.jsonl)
+rotate the same arms on both real pilots, 1M uniform and 1M sparse.
+Median SPO times for flat versus cover-XOR were respectively 3.01 and
+3.47 ms on ontology, 14.25 and 15.49 ms on citations, 41.50 and
+41.45 ms on uniform, and 266.60 and 322.02 ms on sparse. Sparse was
+forced to expose the loss. The A37 byte guard declines this image.
+
+Replay both A38 commands with `--panel a39`, binaries rebuilt from A39
+and fresh output paths. Audit archived receipts with
+`python3 "$U/forest_panel.py" --panel a39`. Direct activation requires
+`TL_SUCCINCT_SOURCE=transpose` and a signed sweep. The 86-test suite
+checks every unit basis vector of the transpose, strides 1 to 131,
+partial words, exact scratch rejection, early termination and up to
+1,024 predicates. Five independent 262-case runs also passed. Boolean
+bitmap operations and bit matrix transposition are standard. The
+architectural observation here is that the same signed representation
+supporting weighted ordinal rank also permits this source-order circuit
+with no materialized inverse.
+
+## A40. Certified shared rank coordinates for reverse joins
+
+To intersect `(p,o,?s)` and `(q,t,?s)` the original search bisects
+subject ordinals and transforms each boundary through X, then B and Y.
+A40 (`7b13ad09616857302ff339cfc8579df35701d76f`) asks when it can
+retire X for the whole join. A certificate supplies two PS row intervals
+`[a,a+d)` and `[b,b+d)`. Corresponding rows must name identical subjects,
+and every possible common subject must occur inside these intervals.
+
+* The same predicate always supplies identical intervals.
+* Byte-identical support programs apart from PS base prove equal
+  supports. The retained atom and sign participate in this comparison.
+* Pure progressions with the same step and residue align on their
+  overlapping ranges. Disjoint bounds or incompatible residues modulo
+  the gcd prove emptiness for pure and subtractive envelopes. A positive
+  residual may lie outside its progression, so this last rule must decline
+  those programs. Tests include a witness of that failure mode.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    S[Subject midpoint] --> X[Two predicate ranks] --> B[PS boundaries]
+  end
+  subgraph After
+    P[Support certificate] --> A[Equal-length PS intervals]
+    A --> J[Shared relative midpoint] --> B2[One or two PS boundaries]
+  end
+  B --> Y[Two object ranks]
+  B2 --> Y
+  Y --> Z[Prune, count or split]
+```
+
+At offset j, the two weighted cuts are `Y_o(B(a+j))` and `Y_t(B(b+j))`.
+Distinct triples ensure each terminal interval has at most one match per
+position. An interval of length d is therefore full on its entire
+support, even when that support is sparse in subject space. Empty and
+full certificates recurse after the same relative split. When the shorter
+tail has at most eight occurrences, invert each occurrence only to its
+PS row and test the corresponding row on the other side. COUNT performs
+no subject translation after certification. Ordered output translates
+only accepted rows. Time is the cost of the certificate plus one or two
+B selects and two Y boundary walks per split, one inverse Y walk and one
+Y membership test per short-tail candidate, and output translations.
+The algorithm requires logarithmic stack space and no query array.
+
+The [native rotation](../bench/vldb/unified/succinct/results/forest-a40/)
+preserves the A25 native adapter, one-direction arrays and dense bitmap
+control. The working DB cache budget is 32 MiB. For each input, a
+32-query smoke cycle precedes the 512-query study. Each measured COUNT
+arm visits ten slots twice, each seek arm visits nine slots twice, and
+the recorded primer is excluded from medians. All queries check against
+ordered sets. Both image hashes equal the A37 receipts. The table shows
+medians of per-round p50s in microseconds for reverse COUNT.
+
+| Input and sampling | Matrix | Same P | Signed | Signed same P | Shared | Arithmetic | Native | Array | Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology heavy | 63.71 | 50.10 | 51.69 | 49.83 | 49.71 | 50.00 | 2.83 | 0.54 | 0.25 |
+| Ontology edge | 4.29 | 3.75 | 3.71 | 3.67 | 3.67 | 3.71 | 1.54 | 0.35 | 0.75 |
+| Citations heavy | 348.63 | 339.06 | 343.15 | 343.75 | 340.98 | 341.35 | 10.75 | 3.00 | 0.17 |
+| Citations edge | 21.56 | 21.04 | 20.98 | 20.92 | 20.94 | 20.63 | 6.10 | 0.71 | 0.67 |
+
+The shared and arithmetic variants have no demonstrated incremental win
+over the simple same-predicate control. Eliminating X alone is clearly
+insufficient. The best ontology heavy median remains over 17 times the
+native one. The specialized dense controls occupy 116,326,360 and
+73,263,912 bytes while providing only POS. Raw timings, reads, p95, p99,
+native dispatch and process costs remain in the linked panel.
+
+Use `TL_SUCCINCT_ALIGN=predicate|shared|arithmetic` for progressively
+stronger entry proofs. All are disabled by default. The 89-test suite
+and all five independent signed modes passed. Regenerate using the A40
+`main.rs` builder and the A40 `reverse_bench.rs` driver linked to the
+A25 adapter (`a0a97a7a`). Pass those binaries as `--builder` and `--driver`
+to `python3 "$U/alignment_panel.py" --data "$D" --output NEW_DIRECTORY`.
+Running the script without arguments audits the committed receipts.
+
+## A41. Changing the physical axis without an edge replica
+
+The A40 result motivates removing inverse Y select from the reverse
+join. Keep the same logical PS ranks r in a universe of size m. In
+`TLSUCC11` (`9db4586020f59c62cf977f9e444a23d8e26bd450`), replace B
+and Y by a delimiter D marking the first edge of each object and one MSD
+matrix T of PS ranks grouped by object. Use a stable counting scatter
+over O object labels from the PSO stream. Distinct triples imply strictly
+increasing PS ranks within each object. This is an ordinary binary
+relation transpose. [Barbay, Claude and Navarro](https://arxiv.org/abs/1201.3602)
+already discuss the asymmetric costs of interchanging labels and objects.
+The range intersection operation on wavelet trees also has
+[prior work](https://arxiv.org/abs/1011.4532).
+
+```mermaid
+flowchart LR
+  subgraph Before
+    R[PS rows] --> B[Edge delimiters B] --> Y[Object labels Y]
+  end
+  subgraph After
+    O[Object rows] --> D[Edge delimiters D] --> T[PS ordinal labels T]
+    C[Predicate rank bounds] --> H[Two rank cuts]
+    T --> H --> J[Shared PS interval intersection]
+    T --> V[Inverse selects for forward enumeration]
+  end
+```
+
+Let `I = D.group(o)`. The edges for PS rows `[a,b)` touching o are
+exactly the physical slice of I with offsets `T.less(I,a)` to
+`T.less(I,b)`. This follows from the strict order and gives reverse
+ranges in two rank walks. Two slices for the same predicate may be
+intersected directly on T because PS rank equality within that predicate
+is equivalent to subject equality. COUNT needs no inverse selects or X
+access after the cuts. Output visits accepted PS ranks in order and
+translates them to subjects. Different predicates still need A40 or the
+ordinary subject recursion. Forward seek maps the allowed object interval
+to occurrences of r, then uses one inverse T walk per returned object.
+A forward intersection visits the shorter list and tests the other row
+by rank membership. Full POS enumeration may inspect P times O distinct
+pairs even on a sparse graph. This prototype also declines A3 column
+expansion and A26–36 transports for the new framing.
+
+The extra construction pass costs `O(n + O)` work, a temporary n-bit
+row delimiter with rank samples, n ordinals and O counters, before T
+construction. Let `V(n) = 8(ceil(n/64) + ceil(n/512))` bytes and
+`w(x) = ceil(log2 x)` for positive x. Every delimiter has length n.
+Both encodings have the same alphabets and PS support bytes. The exact
+image difference in bytes is therefore `8 + V(n)(w(m) - w(O))`.
+The 8 bytes wrap either `TLSUCC03` or `TLSUCC10`. No PS delimiter,
+fallback edge sequence or reverse copy survives.
+
+[All 24 build receipts](../bench/vldb/unified/succinct/results/object-a41/costs.csv)
+include process RSS, builder time, image costs and hashes. The strict
+byte rule rejected transposition on all eight inputs. Its extra cost
+was 10,072 bytes for ontology, 8 for citations, 281,272 for uniform,
+421,904 for skew and 8 each for repeated, tagged and sparse. At 10M
+the change was 32,695,584 to 36,914,360 bytes. The single builds took
+1.35 and 1.47 s and peaked at 817.1 and 827.0 MB including driver
+inputs. The [all-order smoke runs](../bench/vldb/unified/succinct/results/object-a41/)
+expose severe synthesis penalties. On citations, SPO rose from 47.2
+to 554.6 ms and OPS rose from 48.6 to 142.7 ms. Every one of 24
+operation groups per pilot and orientation checked against independently
+sorted rows. Timings from these single scans are diagnostic.
+
+[Separate POS and SPO rotations](../bench/vldb/unified/succinct/results/forest-a41/)
+use the A40 native adapter and one cycle with 128 probes per cell after
+a recorded primer. The table gives median per-round p50 in microseconds.
+Rank uses the same-predicate A40 rule on T. Direct enables the common
+ordinal intersection. Signed uses the direct algorithm with A37 cover.
+
+| Input and COUNT sample | A1 | A40 same P | T | Rank | Direct | Signed | Native | Array | Dense |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology POS edge | 7.00 | 6.25 | 4.00 | 2.96 | 2.10 | 1.92 | 2.60 | 0.79 | 1.15 |
+| Ontology POS heavy | 103.69 | 79.46 | 55.35 | 32.04 | 6.17 | 6.38 | 4.81 | 0.96 | 0.38 |
+| Citations POS edge | 31.44 | 30.85 | 12.42 | 12.02 | 3.50 | 3.46 | 4.65 | 0.98 | 0.83 |
+| Citations POS heavy | 517.42 | 503.42 | 204.81 | 202.02 | 42.29 | 42.02 | 16.58 | 4.65 | 0.29 |
+| Ontology SPO heavy | 1.54 | 1.46 | 10.50 | 10.50 | 10.12 | 9.65 | 1.48 | 0.29 | 0.29 |
+| Citations SPO heavy | 15.38 | 15.44 | 251.38 | 251.73 | 253.19 | 251.12 | 6.88 | 1.79 | 0.29 |
+
+The narrow POS edge COUNT win over native does not extend to heavy
+COUNT, seek or the opposite direction. The single-direction array
+controls are also faster. Forced T with signed PS support used 187,792
+and 801,976 bytes on the two pilot inputs, compared to 195,624 and
+805,456 for flat A1. All T tape hashes are identical across support
+variants. The verifier independently reconstructed every transposed
+label and object cut. The 92 Rust tests and the five 262-case signed
+verification runs passed. All changes are opt-in via `TL_SUCCINCT_AXIS=object`
+or `price` and `TL_SUCCINCT_ALIGN=direct`. The two panels use separate
+processes on a shared local machine. No cross-panel speedup is inferred.
+
+```sh
+python3 "$U/object_score.py" --driver "$BUILDER" --data "$D" --output NEW_COSTS
+python3 "$U/object_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Build both binaries from A41 following A40. Each script without
+arguments checks the associated archive.
+
+## A42. Matching two short projections at rank cuts
+
+A42 (`c8cfa7d0689b954c94e45c5376529ffb4568ca4b`) asks whether two
+short rank paths can replace one long directional path. It exposes
+a measurable cost of maintaining opposing block counts. Results reject
+this design on the current training data.
+
+Let i enumerate PSO edges and j enumerate OPS edges. Let `K = 2^d`,
+`1 ≤ d ≤ 15`, `b = ceil(n/K)`, `h = w(b)`. Store both endpoint
+delimiters and two h-level MSD projections. Store `U[i] = floor(j/K)`
+and `V[j] = floor(i/K)`. No projection includes the opposite low bits.
+A tile `(a,c)` consists of all pairs with block numbers a and c.
+It forms a contiguous span of U terminals under label c and a
+contiguous span of V terminals under label a. This follows from
+stability and the contiguity of every input block. The spans have the
+same length q, at most K. Their two local orders are related by a
+permutation π. There is one physical matching per tile.
+
+```mermaid
+flowchart LR
+  subgraph A41
+    O[Object intervals] --> T[PS ordinal projection]
+    T --> PS[PS row labels]
+  end
+  subgraph A42
+    R[PS intervals] --> U[Object block labels]
+    J[Object intervals] --> V[PS block labels]
+    U --> A[PS ordered tile]
+    V --> B[Object ordered tile]
+    A <-->|Two reflections| B
+  end
+```
+
+**Matching proof.** Start each cycle at its least position. Write it
+as `v_0 ... v_(k-1)` with `π(v_t) = v_(t+1)`, subscripts modulo k.
+Reflections F and G map t to `1−t` and `2−t` respectively. Each
+reflection is an involution, `G(F(v_t)) = v_(t+1)`, and
+`F(G(v_t)) = v_(t−1)`. Store signed displacements only at positions
+of nontrivial cycles. Any such position stays in the marked set after
+either step, so a single mask names both streams. Group 64 marked
+positions per page with independently packed zigzag widths. Two rank
+probes and at most four packed words suffice. The factorization itself
+is [classical](https://arxiv.org/abs/1202.5319). Compressed permutation
+access in both directions also has substantial
+[prior art](https://arxiv.org/abs/0902.1038).
+
+**Cut proof.** Within one endpoint list the opposite edge positions
+are strictly increasing, including across block boundaries. For target
+cut z, split the list into smaller, equal and greater block labels by
+projecting `floor(z/K)`. Only equal labels need refinement. For the
+kth such occurrence, the source ordinal is the list start plus the
+number of smaller labels plus k. Hence its source block a is known
+even when the equal labels span several source blocks. Let x and y be
+the two tile starts computed as `U.boundary(aK,c)` and
+`V.boundary(cK,a)`. A U terminal t maps to `y + π(t−x)`. Its true
+opposing ordinal is below z exactly when that terminal is below
+`V.boundary(z,a)`. Stability proves this last equivalence. The
+condition is monotone in k because the original list was sorted.
+Binary search therefore recovers the exact cut even though π can be
+nonmonotone and a can change. The reverse proof swaps the projections
+and reverses the reflections. No inverse wavelet select is needed for
+the comparison. Endpoint delimiters still use select.
+
+A cut costs `O((h+1)(1+log(1+q')))` rank or word operations, where
+`q' ≤ K` is the matching block-label frequency in the endpoint list.
+Reporting an endpoint still pays one h-level inverse walk. The direct
+join scans the shorter side and uses rank cuts on the other side.
+Full POS synthesis can visit P times O pairs. Query scratch consists
+of scalar state apart from the existing SOP and OSP transpositions.
+Construction uses stable counts, one temporary within-block offset per
+edge, object and block counters and `O(K)` temporary cycle space.
+Counting and matching take `O(n+K+O)` work before matrix construction.
+The two temporary label arrays and matrix construction buffers scale
+with n. This remains an in-memory builder.
+
+**Physical accounting.** In `TLSUCC12` the increment over A1 is exactly
+`16 + (2 + 2h − w(O))V(n) + 8ceil(M/64) + L` bytes, with M moved
+positions and L packed page bytes including padding. Every tile count
+can be inferred from either projection. The common count table carries
+at most `log2 binomial(n+b²−1,b²−1)` bits by stars and bars, with
+row and column totals further constraining it. The image writer charges
+the entire second projection including its samples to replica bytes,
+a conservative upper bound on that overlap. Most of the second stream
+also carries essential information. Recovering the association from
+either projection alone is generally impossible. For example, with
+two PS positions in one block, two object blocks of size two and all
+positions distinct, assigning the other source block to different
+positions inside a destination block changes V while U and the
+singleton tile matchings can stay unchanged.
+
+The [32 builds and four panels](../bench/vldb/unified/succinct/results/paired-a42/)
+compare d equal to 6, 12, 15 and the balanced
+`min(15,ceil(w(n)/2))`. At 10M, balanced coincides with 12 and their
+images are byte-identical. Both took 2.31–2.32 user CPU seconds.
+Peak process RSS was 893–903 MB. All four choices lost on image size
+on every input. Balanced stored 51,204,240 bytes at 10M compared with
+32,695,584 for A1. Its replica upper bound was 16,875,072 bytes.
+
+| Input | A1 B | Best paired B | Balanced B | M balanced |
+|---|---:|---:|---:|---:|
+| Ontology | 195624 | 303272 | 308448 | 50285 |
+| Citations | 805456 | 1391136 | 1391136 | 255688 |
+| 1M repeated | 1547200 | 3234800 | 3234800 | 0 |
+| 1M sparse | 15899696 | 16526416 | 16526416 | 380514 |
+| 10M split | 32695584 | 51204240 | 51204240 | 6594427 |
+
+Even zero moved positions on repeated leaves a loss of over 2× because
+the endpoint universe is much smaller than the edge universe. Medians
+of round p50s on heavy COUNT, in microseconds, retain the same controls,
+primer and 128 probes per cell as A41. The machine was shared and the
+first rotation overlapped local checks. These are diagnostic results.
+
+| Input and order | A1 | A41 direct | d6 | Balanced | d12 | d15 | Native |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology POS | 97.08 | 5.71 | 153.73 | 144.69 | 175.00 | 137.19 | 4.71 |
+| Ontology SPO | 1.65 | 10.65 | 11.73 | 9.83 | 7.69 | 5.77 | 1.50 |
+| Citations POS | 524.92 | 42.17 | 902.13 | 943.33 | 1030.83 | 1010.04 | 17.13 |
+| Citations SPO | 16.67 | 260.69 | 332.65 | 301.60 | 312.13 | 304.69 | 7.06 |
+
+The two extra tile rank walks and repeated boundary refinement dominate.
+The balanced six scans on citations took 726–807 ms apiece. The
+independent Python parser recovered both delimiters and every projected
+label on both real inputs, checked both involution laws and sorted each
+tile by actual target position to verify the complete mapping. The
+96 Rust tests include every permutation up to eight positions, partial
+blocks, 32,768-element cycles and crossing endpoint cuts. All five
+262-case independent modes passed.
+
+Use `TL_SUCCINCT_AXIS=paired` or `paired-6` through `paired-15`
+(explicit widths 1 to 15 are supported). A42 keeps A41 direct as a
+control. Build the two binaries from A42 and run
+
+```sh
+python3 "$U/pair_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Running without arguments checks all stored totals and rotations.
+
+## A43. A priced boundary between row supports and edge labels
+
+The A42 matching duplicates coarse counts. A43 returns to a single
+incidence payload. The input is the same sorted list of object codes
+per logical PS row. Project rows through h binary splits before
+storing a conventional suffix. Both the full prefix and the ordinary
+matrix are important baselines. Binary child membership follows the
+[BRWT of Barbay, Claude and Navarro](https://arxiv.org/abs/1201.3602).
+[Quijada-Fuentes et al.](https://arxiv.org/abs/2002.09041) already give
+set operations directly on BRWTs. The questions here concern the exact
+switch depth for a row-ordered RDF relation, and what a join can certify
+before remapping endpoints. No priority claim attaches to binary
+membership vectors or the wavelet matrix.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    B[One PS delimiter per group] --> Y[All object digits in one matrix]
+  end
+  subgraph After
+    S[PS ordinal rows] --> F[Zero, one or two membership planes per level]
+    F --> C[Stable rows at depth h]
+    C -->|Remaining low digits| D[Packet delimiters] --> M[Low-digit matrix]
+    C -->|All digits resolved| T[One terminal per edge]
+    M --> T
+  end
+```
+
+Write `D = w(O)`. At depth i a live cell represents one PS row and
+one occupied i-bit object prefix. List all left children in parent
+order followed by all right children in parent order. A fork is a
+parent with both children. If a level has no forks, store just its
+right membership bitvector. If every active cell forks, use arithmetic
+on the parent ordinal with no planes at all. Otherwise store both
+membership vectors. Parent rank in the chosen plane gives the child
+coordinate, adding the left population for a right child. Select is
+the inverse. If `h < D` append a length-n packet delimiter and one
+`D−h` level matrix over low object digits in the stable packet order.
+If `h = D` there is exactly one edge per live cell. Omit that entire
+suffix. A43 (`60d51df436071adb79d433d354a574980afd4b6d`) uses outer
+`TLSUCC13` framing over ordinary or signed PS supports. The h=0
+candidate is the original unwrapped image.
+
+**Exact depth price.** Let `a_i` count live cells at depth i. Each
+fork has precisely one boundary between its last left and first right
+label in that PS row. Conversely, each adjacent pair in a row splits
+at precisely its first differing bit, so it names exactly one fork.
+The A18 adjacent-XOR histogram therefore gives every
+`f_i = a_(i+1) − a_i`. In particular, `sum f_i = n − m`. For level i,
+set `c_i` to 0 when `f_i = a_i`, 1 when `f_i = 0` and 2 otherwise.
+The ordinary edge price is `(1+D)V(n)`. For positive h add
+
+```text
+16 + sum_{0 <= i < h} (8 + c_i V(a_i))
+   + [h < D] (1 + D - h) V(n)
+```
+
+to the common support and alphabet cost. This includes the outer
+magic, depth word, one level tag per level, samples and padding.
+One histogram scan and D comparisons find the smallest image in the
+family. Ties select smaller h. The result optimizes bytes, with no
+query or build-time guarantee. The implemented stable scatter uses
+two ordinal buffers and two temporary delimiter arrays and costs
+`O(nD)` work. Compression of an all-fork level does not save that
+construction pass. A fully implicit rectangle can contain more than
+eight edges per serialized byte. Decoder checks now bound the logical
+cardinality by the maximum representable input slice and additionally
+verify the live-cell recurrence and suffix extents. Files remain
+trusted research artifacts.
+
+**Queries.** For a fixed prefix, a PS interval reaches an interval
+of active cells with the same increasing PS order. This holds at the
+root and persists by stable filtering. Expand at the final packet
+delimiter if present and route the low label by matrix rank. Therefore
+all occurrences of a given object within a predicate retain subject
+order. A cut takes at most D rank levels and one select for a packet
+boundary. An inverse takes the suffix inverse and packet ownership,
+then at most h parent selects. For an SP row, traverse active children
+left to right, then scan the sorted suffix within a packet. Two rows
+meet by descending only their common children and intersecting their
+suffixes on matching high prefixes. Branching alone says nothing
+about the intersection of low digits. Degree must sum the reached
+packet lengths. In the worst case this visits up to `2^h` packets.
+There is no independent degree index.
+
+[The 40 builds and four rotations](../bench/vldb/unified/succinct/results/fork-a43/)
+include an explicit two-plane full-depth control, full-depth with
+implicit levels, forced depth two, minimum-price prefix and the
+minimum-price prefix combined with A37 automatic support selection.
+Columns below are image bytes, excluding the common external dictionary.
+
+| Input | A1 | Two planes | Implicit | h=2 | Minimum | h | Combined |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 195624 | 312000 | 312000 | 204760 | 195624 | 0 | 177720 |
+| Citations | 805456 | 893912 | 893912 | 724240 | 630832 | 6 | 627344 |
+| 1M uniform | 2742528 | 4302264 | 4302264 | 2663504 | 2663504 | 2 | 2376168 |
+| 1M repeated | 1547200 | 281528 | 4248 | 1266528 | 4248 | 10 | 4144 |
+| 1M skew | 2820776 | 4378208 | 4378208 | 2783016 | 2783016 | 2 | 2663192 |
+| 1M tagged | 3515912 | 6188096 | 3375456 | 3515944 | 3375456 | 20 | 3094256 |
+| 1M sparse | 15899696 | 18571880 | 15759240 | 15899728 | 15759240 | 20 | 15759240 |
+| 10M split | 32695584 | 44250264 | 44250264 | 32390944 | 32390944 | 2 | 27969968 |
+
+Citations improves 21.7% over A1 before combining supports, and 6.2%
+over the A18 core optimum of 672,512 bytes. The repeated case is
+particularly regular. Its 976 complete rows and one partial row of
+576 objects need only three explicit two-plane levels. The figure is
+unsuitable as a general RDF byte estimate. At 10M the incremental
+gain over the A37 automatic image is only 304,640 bytes. The combined
+process peaked at 813,203,456 bytes and measured 1.60 s for construction
+of the identifier index alone. The single runs overlapped other local
+work, so they cannot establish a construction speedup.
+
+The price rule also incurs substantial costs. On citations, median
+per-round p50s for heavy SPO COUNT were 12.67 µs for A1, 20.71 for
+the minimum-price variant and 5.71 for native. For heavy POS COUNT
+they were 445.17, 432.88 and 15.00 µs respectively. A41 direct
+reached 37.60 µs for heavy POS in this same panel. Pricing does
+little to resolve inverse select overhead. The single citations SPO
+and OPS scans took 196 and 546 ms, versus 47 and 49 ms for A1 on
+the earlier A41 diagnostic. The A43 prefix is currently excluded from
+A3 column expansion and the later transports. On ontology the minimum
+matches the A1 image. The new reverse arms use the same-predicate
+alignment rule when direct intersection declines. Differences there
+can include policy effects and timing noise.
+
+The independent verifier reconstructed every PS row and object pair
+on both real pilots and every new layout, directly from the stored
+planes, packet delimiters and suffix. It checks all h prices, the
+separately measured A18 occupancy histograms, support-independent
+payload hashes and ordered-set answers for both query directions.
+The 100 Rust tests include complete and nearly complete rectangles,
+every truncation of the compressed rectangle, irregular duplicate
+runs and depth-by-depth price checks. Five independent 262-case
+configurations passed. `TL_SUCCINCT_AXIS=binary|branch|branch-2|branch-price`
+selects the four isolated variants. Add `TL_SUCCINCT_FOREST=auto` for
+the combined arm. Rebuild both drivers from A43 and run
+
+```sh
+python3 "$U/fork_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Running without arguments checks the archived accounting and answers.
+
+## A44. Local reverse intersection at the first fork
+
+The same `TLSUCC13` images support a different reverse COUNT operator.
+[A binary relation wavelet tree](https://arxiv.org/abs/1201.3602)
+already maintains two child-presence maps. [Multi-BRWT](https://doi.org/10.1089/cmb.2019.0324)
+also explores hierarchical projected bitmaps, and [Li et al. on selection pushdown](https://www.microsoft.com/en-us/research/wp-content/uploads/2023/06/parquet-select-sigmod23.pdf)
+describe deposit and extract operations for compressed selections.
+The specific hypothesis here is that both the fork count and local
+inverse order of A43 can replace the PS domain when intersecting
+tails. The experiment uses portable software deposition. It makes
+no priority claim for bitmap projection or for common-prefix pruning.
+
+```text
+A40    object a → rank or select → PS ordinal ← rank or select ← object b
+
+A44    PS slice for p → stable shared high digits → local U
+                                                 /       \
+                                    L-active rows         R-active rows
+                                    ↑ pull low a          ↑ pull low b
+                                        └── count on L ∩ R ──┘
+```
+
+Fix two distinct objects of one predicate and map its PS span through
+their common high digits. Each surviving row appears once in this
+local interval U, in increasing subject order. A subject containing
+both objects must survive. If an object has as many occurrences as
+U has cells, it occupies every cell and the answer is the other
+occurrence count. If the keys diverge in a binary level, let L and R
+be the positions with a child on the corresponding side. Since every
+cell has at least one child, the exact number of forks is
+`f = |L| + |R| − |U|`. A zero f certifies absence. If each tail fills
+its respective child, f is the answer. Both tests need only rank
+differences and the two tail lengths.
+
+Otherwise pull each leaf to its side of this split. At the suffix
+cut, A7 lifting marks an occurrence in its packet. Distinct RDF edges
+give at most one matching occurrence per packet for a fixed object.
+At an earlier level, filtered stable order gives child index
+`rank(side,i)` for every surviving parent position i, where rank
+counts strictly earlier positions. Deposit the child selection at the
+set positions of the side plane. Induction proves exact membership
+at every step. At divergence the answer is the popcount of the two
+deposits ANDed together. The fused version consumes child words
+in rank order, skips nonfork words and tests at most three sparse
+fork positions directly. No PS subject is decoded. If both objects
+reach the same suffix packet domain, simply AND those packet masks.
+Distinct predicates, enumeration and over-budget requests use the
+existing ordered path.
+
+For each descending path, order the lengths of the local bit domains
+as `u_i`, including expanded suffix spans. Source reads are bounded
+by rank and packet-boundary lookups plus `O(sum_i ceil(u_i/64))`
+words per path. Software deposit additionally visits up to one bit
+per selected position per level. Localizing at the shared prefix
+removes all word scans above the split. Each mask holds at most
+`2^23` logical bits and a guard word. At most three are simultaneously
+live, plus `O(D)` control state. `buffered` charges every temporary
+logical bit and the A7 path endpoints cumulatively, including failed
+requests. The dynamic gate requires at least eight occurrences on the
+shorter tail and at most 512 active cells per shorter occurrence
+after applying the constant-count certificates. These are exploratory
+parameters without a competitive guarantee.
+
+[Four warm training panels](../bench/vldb/unified/succinct/results/fork-join-a44/)
+use ten count strata, 128 probes per stratum, one primer and ten
+balanced rotations. Each arm opens the same file. Numbers below are
+median per-rotation p50 in µs. Full pulls back to the PS root, Local
+stops at the common prefix, Merge fuses the split and Plan adds the
+gate. Native used its fallback in the citations panel.
+
+| Dataset and h | Pair sample | Native | A1 | Rank | Full | Local | Merge | Plan |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Citations 6 | top 16 | 23.69 | 882.81 | 855.25 | 101.44 | 86.88 | 83.73 | 83.48 |
+| Citations 6 | heavy | 11.15 | 333.92 | 329.38 | 72.92 | 62.85 | 59.48 | 59.29 |
+| Citations 6 | edge | 3.38 | 20.60 | 21.21 | 28.79 | 24.71 | 22.90 | 19.52 |
+| Citations 6 | below rank 1024 | 4.42 | 4.96 | 5.25 | 17.48 | 14.81 | 13.73 | 5.56 |
+| Citations 15 | heavy | 10.85 | 333.21 | 297.88 | 63.94 | 53.81 | 50.92 | 50.67 |
+| Ontology 2 | heavy | 2.92 | 62.98 | 52.54 | 36.62 | 28.38 | 26.21 | 27.96 |
+| Ontology 15 | heavy | 2.92 | 62.77 | 46.83 | 31.04 | 22.48 | 19.65 | 20.71 |
+| Ontology 15 | edge | 1.33 | 4.25 | 3.60 | 16.60 | 8.33 | 7.56 | 3.62 |
+
+The minimum-price citations image occupies 630,832 bytes. On heavy
+pairs nominal bytes inspected per call drop from 466,683 with Rank
+to 46,132 with Merge. Full and Merge respectively buffer 248,286
+and 141,630 logical positions per call on average. Total measured
+COUNT time over 12,800 calls drops from 2,445 ms to 473 ms with Plan.
+The same panel gives native 130 ms. The POS-only raw array takes
+3.12 µs on heavy pairs and the dense bitmap takes 0.21 µs, at
+3,378,824 and 73,263,912 allocated bytes respectively. The full
+depth representation wins against h=6 on heavy pairs while increasing
+space to 893,912 bytes. On ontology the price rule declines both
+tested cuts. At h=15 Plan increases heavy p95 from 29.35 µs with
+Merge to 57.52. Masks can cost more than short ordinal walks and
+the gate itself can cost extra rank probes before fallback.
+
+Each timed query checks its answer against independent ordered sets.
+The archive audit also compares answer totals with A43 and checks
+all rotation slots and counters. Tests cover every pair in irregular
+intervals across seven layouts, suffix cap rejection, unaligned word
+boundaries, exact no-allocation certificates and nine independent
+262-case configurations. Select `TL_SUCCINCT_ALIGN=fork-full|fork-local|fork-merge|fork-plan`.
+The rank control uses `direct`. Rebuild the two drivers from
+`fc1bc4a5` and run
+
+```sh
+python3 "$U/fork_join_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Omit all arguments to audit the archived receipts.
+
+## A45. Bulk reconstruction with one pending owner per row
+
+A43 spent 546 ms reconstructing the citations OPS stream. A45 moves
+a single owner tag per active row through the two overlapping
+projections. The layout, disk bytes and rank path remain unchanged.
+
+```text
+Before   one terminal → packet select → inverse projections → PS label
+
+After    PS owners at head of arena
+          ├─ left owners at head    [free space]    pending right at end
+          │   └─ recursively emit left in the available region
+          └─ move right to head and reuse the entire arena
+                         ↓
+                expand suffix packets once and emit ordered runs
+```
+
+The useful invariant is a capacity bound requiring no stored or
+precomputed subtree edge counts. Suppose the current span represents
+e edges in a region of capacity at least e. Let the child projections
+have l and r live rows and represent L and R edges. Then
+`l + r ≤ L + R = e`. Buffer the smaller child in at most `floor(e/2)`
+slots. Compact the left child forwards or the right child backwards.
+Each input contributes at most one item per child, so these writes
+cannot overtake unread input. Place pending right owners at the end.
+The left recursion sees capacity at least `e − r ≥ L`. After it
+returns the whole region can hold the right child. This induction
+also works when all rows fork, with no depth factor in scratch.
+The same argument reserves one owner per pending PS row when walking
+the predicates for a full POS scan.
+
+At the cut, each owner is expanded to its packet length and passed
+to the existing low-digit traversal. Stable partitioning preserves
+subject order within equal-object runs of one predicate. For OPS the
+root tags already encode predicate and subject in PS order. OSP
+sorts each affected terminal run by subject and predicate, with its
+full work charged. Emission stops immediately on a rejecting sink.
+The radix-sort counter charges one initial position per PS row, one
+additional position per actual fork and the remaining packet extras.
+This telescopes to n on a complete scan, plus the separately charged
+SP-to-PS assignment and OSP tie sorts. Every transient movement,
+including spill and sibling relocation, is charged to `buffered`.
+For a full scan the extra traversal work is
+`O(sum_{i≤h} a_i + n(D−h))` plus rank and cut lookups at visited
+nodes and terminal tie sorting. The arena and smaller-side scratch
+use at most `n + floor(n/2)` required u32 slots. Extra slack up to
+the existing 64 MiB cap can be used for two-sided passes. A large
+predicate prefix separately measures its exact mass before admission.
+Wider packed tags and unsupported capacities retain the scalar path.
+
+[The panel](../bench/vldb/unified/succinct/results/fork-scan-a45/)
+archives a SHA-256 proof and timed ordered folds for every arm. The
+pilot oracle uses an independent Python sort in each order. The split
+oracle comes from the frozen common query packet. There are five
+rotations per pilot and three for split. These are local, warm or
+uncontrolled runs sharing the host, without cold-cache or HTTP claims.
+Times are median milliseconds per complete scan. The pilot rank and
+carry columns use identical images at h=2 for ontology and h=6 for
+citations. Implicit uses full depth h=15. Combined uses both byte
+rules and therefore declines the prefix on ontology. Matrix uses A1
+with the A31 route and compact POS settings.
+
+| Case | Matrix | Rank | Carry | Implicit | Combined |
+|---|---:|---:|---:|---:|---:|
+| Ontology POS | 2.72 | 83.11 | 5.01 | 6.88 | 2.57 |
+| Ontology OPS | 3.78 | 88.51 | 3.93 | 6.00 | 3.69 |
+| Citations POS | 35.04 | 477.19 | 39.00 | 49.39 | 37.43 |
+| Citations OSP | 39.01 | 479.53 | 37.94 | 45.77 | 37.77 |
+| Citations OPS | 36.46 | 475.70 | 37.63 | 45.51 | 35.55 |
+| Split 4M fixed P | 105.92 | — | 109.11 | — | 101.77 |
+| Split 10M POS | 386.63 | — | 742.02 | — | 800.31 |
+| Split 10M OPS | 315.25 | — | 370.82 | — | 330.50 |
+
+Citations OPS nominal reads fall from 432.7 MB to 16.8 MB, with
+4.90 million buffered positions. The split panel deliberately limits
+the 10M experiment to the A1 matrix and two h=2 arms. It exposes a
+major full-POS loss, with 337.9 MB of reads for Carry versus 29.2 MB
+for Matrix. Carry currently lacks A31's compact PS scatter and A27's
+object ID map. The split processes peaked at 174.5 MB, 148.6 MB and
+126.2 MB respectively for Matrix, Carry and Combined. The latter two
+use 32,390,944 and 27,969,968 serialized bytes. A45 does not accelerate
+the three source-oriented scans.
+
+The 107 Rust tests cover exact admission limits, both transfer
+directions, complete and one-child levels, all prefix shapes,
+arbitrary u64 domains and early rejection. Five independent 262-case
+configurations passed. Set `TL_SUCCINCT_SWEEP=all` and
+`TL_SUCCINCT_FORK_SCAN=carry`. Use the `fe88bd5c` builder and the
+standalone ordered hash driver, with a writable image cache.
+
+```sh
+nice -n 16 python3 "$U/fork_scan_panel.py" --data "$D" --builder "$BUILDER" \
+  --driver "$TRANSPORT" --cache CACHE --output NEW_ROTATIONS
+```
+
+Without arguments the script audits the receipts. With `--data`
+alone it also reconstructs every pilot oracle from the input tapes.
+
+## A46. Inverse projection of entire runs
+
+The complementary direction restores the PS row payload directly.
+A45 made this possible by exposing a sequential, reversible iterator
+over the logical pair of child-presence bits. No additional offsets
+are stored. Older images and the A1 control share one row consumer.
+
+```text
+Before   PS row → two-way rank descent → packet → individual labels
+
+After    low digits in packet order
+             → interleave child runs and mark parent cuts
+             → repeat to PS order
+             → PSO, SP transpose or compact POS scatter
+```
+
+At a reverse step let the left projection contain l active cells.
+The first l packet runs occupy a prefix of the current values by the
+stable L-then-R layout. A single delimiter select gives its total
+edge length x. The rest contain n−x edges. Evacuate the shorter part.
+If the left fits, replay parents forwards in source order, consuming
+the next indicated left packet then the next indicated right packet.
+Every right value receives the current high digit. At any step, the
+number of left values already emitted is at most x. The next
+destination therefore cannot overwrite a right value before it is
+read. The symmetric backward pass handles a shorter right part.
+Mark exactly one start per parent. All low digits in the left packet
+sort before all in the right, so induction restores increasing object
+order and the correct PS cuts. At h=D all initial packets are
+singletons. The last restoration step now directly supplies A31
+and A39's source and predicate operators.
+
+Work is `O(nD)`, including `O(n)` moves per restored prefix level
+in the worst case. Required allocation during packet merging is
+`4(n + floor(n/2)) + 2V(n)` bytes, with both delimiter streams
+charged. The old boundary plane is freed after each step and the
+half-plane is released before downstream admission. An optional
+object-ID map deducts a further four bytes per distinct object from
+the budget. The implementation retains the 64 MiB scratch ceiling
+and falls back before emission on a failed check. Buffered counts
+include writes of all n logical delimiter positions and the rank
+samples per step. The inverse charges stored boundary reads once,
+excluding internal passes over generated boundaries. Downstream
+consumers conservatively charge their ordinary cuts as nominal reads
+even when they are temporary.
+
+[Measured rotations and proofs](../bench/vldb/unified/succinct/results/fork-scan-a46/)
+reuse A45's checks and images. Map adds the object-ID mapping to
+Carry. Merge replaces the scalar or carry path with packet inversion
+and the compact PS scatter. All adds the map to Merge. Combined also
+uses the A37 support price rule. The citations prefix has h=6.
+Numbers are median milliseconds from seven pilot rotations and six
+split rotations. Slot assignments rotate across arms, with different
+query subsets as listed. The samples are local and uncontrolled.
+
+| Case | Matrix | Carry | Map | Merge | All | Combined |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology SPO | 2.85 | 42.79 | — | 9.40 | 3.94 | 3.18 |
+| Citations SPO | 10.93 | 173.73 | — | 47.13 | 19.43 | 20.04 |
+| Citations SOP | 12.75 | 190.10 | — | 47.94 | 20.87 | 20.82 |
+| Citations PSO | 11.54 | 179.54 | — | 47.41 | 19.79 | 19.58 |
+| Citations POS | 40.56 | 41.76 | 39.05 | 46.55 | 47.16 | 45.11 |
+| Split 10M POS | 538.23 | 1071.40 | 839.63 | 813.15 | 660.30 | 641.16 |
+| Split 10M PSO | 407.04 | — | — | 1535.96 | 604.63 | 528.61 |
+| Split 10M SPO | 444.55 | — | — | 1866.31 | 601.89 | 559.33 |
+
+On split POS the map and compact inverse each help independently.
+Their combination brings nominal reads from 337.9 MB to 32.3 MB
+while increasing cumulative buffered positions from 212.4M to 352.0M.
+Combined reduces the latter to 288.1M with 128.3 MB peak process RSS
+versus 171.1 MB for Matrix. Elapsed time still loses by 19%. Citations
+POS actually deteriorates with inversion. The fully implicit-capable
+h=15 arm takes 47.59 ms for citations SPO and 76.85 ms for POS.
+Inversion is a substantial improvement over individual PS lookups,
+but high h and repeated packet moves remain liabilities. Independent
+ordered hashes passed for all six split orders and the four-million
+edge fixed predicate on Matrix, Merge, All and Combined. The isolated
+Carry and Map split arms checked POS only. All 110 Rust tests and
+five 262-case signed configurations passed.
+
+Set `TL_SUCCINCT_FORK_SCAN=map|merge|all` with the A45 sweep flag.
+The compact POS path also requires `TL_SUCCINCT_POS=compact`.
+Use the A45 reconstruction command with `--study a46`, a fresh
+output path and the `4ebe77d9` binaries. The immutable cache can be
+shared. `python3 "$U/fork_scan_panel.py" --study a46` audits the
+rotations and the per-query charges.
+
+## A47. Conditional coding of mixed projections
+
+[Barbay, Claude and Navarro, Section 5](https://arxiv.org/pdf/1201.3602#page=23)
+explicitly consider the three-symbol representation of a nonempty
+parent row. Its information bound is prior art. The study here
+tests a way to cost all three conditional orders and all packet cuts
+in advance, with no stored directories for the absent child planes.
+It measures the resulting inverse-select penalty as well as storage.
+
+```text
+Before    a parents → L[0..a], R[0..a] → stable children
+After     a parents → exception mask E → residual mask Q on exceptions
+                                         → derive L and R by rank or word
+```
+
+Let l and r count the two children, f count shared parents and
+`a = l + r − f`. The outcome counts are `a−r, a−l, f` for left
+only, right only and both. With those totals fixed, the number of
+possible assignments is the multinomial of these three counts.
+Designating one state as the default with e exceptions and k of the
+second exceptional type gives the same number
+`binom(a,e) binom(e,k)`. E marks all exceptions in parent order.
+Q selects the second type among just the exceptions. Raw planes then
+cost `V(a) + V(e)`, so the most frequent state minimizes bytes
+and `e ≤ floor(2a/3)`. Use A43's dual plane if rounding erases the
+saving. For two observed states one plane suffices.
+
+The existing extensible `TLSUCC13` level field distinguishes these
+cases. Older readers reject unknown tags. With `u=rank(E,i)` and
+`v=rank(Q,u)` the two relative cuts for the first i rows are
+
+| Tag | Default | Exceptional types in Q order | Left | Right |
+|---|---|---|---:|---:|
+| 3 | left only | right only, both | i−u+v | u |
+| 4 | right only | left only, both | u | i−u+v |
+| 5 | both | left only, right only | i−v | i−u+v |
+| 6 | left only | both | i | u |
+| 7 | right only | both | u | i |
+
+Add the total left length to any right cut. For a word of E, deposit
+the corresponding Q bits at E's set positions. The resulting three
+disjoint masks reconstruct both child words for A44–46. An inverse
+on a directly stored side uses ordinary select. For an implied side,
+find the last word boundary with relative cut no greater than the
+target, reconstruct its word and select within it. This takes
+`O(log ceil(a/64))` cut probes plus one word selection. The cost
+is visible even though both child ranks need at most two bit ranks.
+
+**Planning without building the tree.** Process object codes in PS
+row order. If x begins a row, every digit position j admits a new
+prefix ending at j. Otherwise x differs from its predecessor y
+first at the most significant set bit b of `x XOR y`. Precisely the
+digits `0..b` inclusive now end new prefixes. Every row is sorted,
+so a previous prefix cannot recur after a change. Mask x to that
+suffix and add the result to bit-sliced counters with independent
+carries per digit. Their final values are exactly the right-child
+counts. The same scan's first-difference histogram gives a and f
+as in A43. For D object digits, the number of updates reaching
+counter plane k is at most `min(n,nD/2^k)`. Summing gives
+`O(n log(D+1) + D log(n+1))` word operations including extraction
+of the counters. Word size must cover a code or a count. This planning
+algorithm does not improve the stable scatter cost of construction.
+
+[Thirty-two builds and four directional panels](../bench/vldb/unified/succinct/results/ternary-a47/)
+compare A43, a same-depth substitution and minimum-price ternary,
+all without terminal masks or replicas. The fixed-depth column uses
+h=2 for ontology because A43 normally declines there. Joint adds A37
+automatic support coding.
+
+| Input | A43 minimum | Same depth | Ternary minimum | h | Joint |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 195624 | 193680 | 192968 | 1 | 175064 |
+| Citations | 630832 | 605440 | 598960 | 7 | 595472 |
+| 1M uniform | 2663504 | 2602560 | 2602560 | 2 | 2315224 |
+| 1M repeated | 4248 | 2296 | 2296 | 10 | 2192 |
+| 1M skew | 2783016 | 2731696 | 2725144 | 3 | 2605320 |
+| 1M tagged | 3375456 | 3375456 | 3375456 | 20 | 3094256 |
+| 1M sparse | 15759240 | 15759240 | 15759240 | 20 | 15759240 |
+| 10M split | 32390944 | 31654536 | 31298048 | 6 | 26877072 |
+
+The 10M joint image uses 2.69 bytes per triple for the identifier
+index. It took 1.77 s construction time and 810.1 MB process peak
+in one uncontrolled run with in-memory sorted input. This excludes
+all term dictionary costs. It saves 17.8% against A1's 32,695,584
+bytes. On citations it saves 26.1% against 805,456 bytes. Any
+comparison to a full RDF store must include the shared dictionary
+and the cost of assigning these identifiers.
+
+The speed losses persist even with all byte savings held fixed.
+Citations heavy POS COUNT per-round p50 medians were 470.17 µs for
+A43 rank and 82.90 for A44 Plan. With the same h=6 and ternary
+coding, Plan took 142.81 µs. At h=7 rank took 818.65 and Plan
+145.29. Native took 15.38. Reverse lower bounds went from 2.92 µs
+with A43 Plan to 4.67 at h=7. Heavy SPO COUNT rose from 22.69
+to 31.83. Ontology heavy POS COUNT also slowed from 39.94 µs at
+h=2 to 52.38 at the same depth, then 60.42 at the byte optimum.
+This is a size candidate with a measurable query penalty.
+
+The Python verifier reconstructs both child masks from tags and
+exception subsequences, then independently checks every PS pair on
+the real pilots. It recomputes all prices from the decoded full
+levels, checks A43 active counts and verifies that the signed and
+ordinary projections have identical bytes. The 112 tests include
+all five new mixed bases, every cut and all unaligned 64-bit windows
+of a 4,389-cell fixture, ordered-set answers and differential depth
+pricing. Five independent 262-case configurations passed. Use
+`TL_SUCCINCT_AXIS=ternary|ternary-2|ternary-price`, with A44–46
+traversals remaining separate opt-ins. Rebuild from `1073723a`.
+
+```sh
+python3 "$U/ternary_panel.py" --data "$D" --builder "$BUILDER" --driver "$REVERSE" --output NEW_ROTATIONS
+```
+
+Omit all flags to audit the archived results.
+
+## A48. Construct the projection from adjacent ancestor differences
+
+[Hui's color set size algorithm](https://doi.org/10.1007/3-540-56024-6_19)
+counts distinct colors below tree nodes using the shared ancestor
+of consecutive occurrences. [Dinklage et al.](https://doi.org/10.1145/3457197)
+describe wavelet construction by prefix counting, including
+one-scan writing of multiple levels. A48 asks how to apply these
+ideas when projection changes the number of rows at every level.
+It uses distinct row counts for internal destinations and ordinary
+edge counts only at the suffix frontier.
+
+```text
+Before   PSO → stable split of every edge × h → suffix matrix
+
+After    PSO → adjacent prefix differences → active counts → level cursors
+           └→ each new path writes projected rows, each fork adds a right bit
+           └→ one stable scatter of low digits → suffix matrix
+```
+
+After depth selection, let each h-bit bucket be a leaf. Within one
+PS row, each consecutive run of the same leaf is a packet. For
+each new packet, increment the parent of its leaf. Except for the
+first packet of the row, decrement the lowest common ancestor of
+this and the preceding leaf. Compute all internal subtree sums
+bottom-up. At any internal node, if k packets of a row lie below it,
+those packets are consecutive because the source is sorted. When
+`k>0` the subtree receives k increments and `k−1` decrements for
+that row. Empty rows contribute zero. Thus every sum equals the
+number of active rows. Intermediate signed differences are
+accumulated modulo `2^32`. The final counts are exact for the
+admitted `n ≤ 2^32−1`.
+
+At each level, form exclusive starts in bit-reversed prefix order,
+the order induced by A43 stable splits. During a second PSO scan,
+the first packet of each row allocates one cell at every explicit
+ancestor. Each later packet allocates only strictly below the shared
+ancestor. Its right bit at the shared ancestor belongs to the most
+recently allocated cell there, since all codes of one PS row arrive
+together. The earlier choice was left by strict ordering. The
+higher ancestors already contain this row and branch. Every
+explicit cell and fork is now represented in stable PS order.
+A separate cursor per leaf counts edges including repeated high
+prefixes, so each edge moves exactly once to the final packet
+sequence. At full depth that move is unnecessary.
+
+Let A be the sum of active counts on explicit prefix levels.
+Beyond planning and low-digit matrix construction the algorithm
+takes `O(n + 2^h + A)` work. Construction uses one array of `2^h`
+u32 counters and a second when a suffix remains. The prototype
+admits h up to 22, bounding the counters by 32 MiB. It also needs
+the source codes, raw output bitplanes and when applicable a
+suffix buffer and packet markers. It can write widely separated
+words as h grows. It provides no new external-memory bound for
+the whole ingestion pipeline.
+
+[All 120 builds](../bench/vldb/unified/succinct/results/projected-build-a48/)
+match the previous image hashes exactly. A paired ABBA or BAAB
+schedule runs twice per builder and policy. The table shows the
+midpoint of the two internal wall durations in milliseconds for
+the identifier index. Input term assignment remains excluded.
+
+| Graph and policy | Stable | Paths |
+|---|---:|---:|
+| Ontology ternary price | 11.91 | 14.03 |
+| Citations ternary price | 60.11 | 49.27 |
+| Citations full depth | 72.16 | 54.72 |
+| Repeated 1M branch price | 82.21 | 45.20 |
+| Uniform 1M joint | 132.93 | 142.48 |
+| Skew 1M branch price | 164.75 | 183.48 |
+| Tagged 1M full depth | 379.45 | 401.66 |
+| Sparse 1M joint | 529.86 | 532.25 |
+| Split 10M branch price | 2444.98 | 2047.08 |
+| Split 10M joint | 2219.88 | 2361.67 |
+
+Host contention makes the split wall ordering unreliable. Both
+branch-price processes used 1.80–1.84 s user CPU. For joint, Paths
+used 1.81 s versus 1.97–1.98 s for Stable, reversing the wall
+comparison. Peak joint RSS was 812.7 MB for Paths and 809.1 MB
+for Stable. The expected gains from fewer scatter passes do not
+consistently survive cursor and bit writes. The route stays opt-in.
+
+The 26,877,072-byte split Paths image also passed the ordered proof
+for all six orders and four fixed-P scans, totaling 67,760,000
+positions. SHA-256 time is included in the archived proof durations,
+so these cannot serve as query latencies. The verifier peaked at
+158,318,592 bytes. The 113 tests include differential cuts and
+packet-order checks for all nine depths in a mixed fixture, plus
+five additional independent 262-case configurations. Rebuild the
+two drivers at `f9bf5028` and run with `TL_SUCCINCT_BRANCH_BUILD=paths`
+or reproduce the paired schedule with
+
+```sh
+nice -n 16 python3 "$U/projection_build.py" --data "$D" --builder "$BUILDER" \
+  --driver "$TRANSPORT" --output NEW_BUILD_PANEL
+```
+
+Omit all flags for the archive audit.
+
+## A49. Choosing complete column moves by a closure cut
+
+A47 can spend much of a reverse intersection lifting two high-degree
+objects through the same PS hierarchy. A49 gives a selected object
+direct access to its PS ordinals. The challenge is to choose a set of
+moves accounting for every projected row they jointly eliminate.
+
+`TL_SUCCINCT_AXIS=closure-64` charges 64 extra bytes per selected object
+and admits the candidate only when its serialized size plus that charge
+beats `ternary-price`. `closure` sets the charge to zero. `detach-64`
+and `detach-0` expose the same proposals even when the guard rejects
+them. An empty proposal keeps A47. The policy additionally requires
+`n + O ≤ 2³² − 1`, where `O` counts distinct objects. Broader inputs
+decline this optimizer. The ordinary layout and prior tags do not change.
+
+```text
+A47    S → SP support → PS ranks → projected hierarchy                     → all terminals
+
+A49    S → SP support → PS ranks ┬→ live rows → residual hierarchy         → terminals [0,N)
+                                 └→ one of k complete object memberships  → terminals [N,n)
+          fixed object → lookup selected code → rank within one branch only
+          forward row  → stable merge by original object code
+```
+
+The `TLSUCC14` wrapper keeps the A1 or A37 support exactly, including
+its original PS row count `m`. A word after that support stores a
+32-bit column count, a residual hierarchy flag, and a retained row
+format. Each detached column in increasing object code order starts
+with a 32-bit code and 32-bit degree `t`. One RDF triple contributes
+one position in exactly one of two disjoint classes.
+
+* The direct column stores the `t` increasing PS ranks. The cheapest
+  representation wins among a bitmap and two Elias–Fano layouts.
+  For low width `b` equal to `floor(log₂(m/t))` or its successor, write
+  `t` low fields and high unary ones at `i + (r_i >> b)`, ending every
+  bucket with a zero. If `V(x) = 8(ceil(x/64) + ceil(x/512))`, charge
+  `c = 8 + min(V(m), min_b(V(t + ceil(m/2^b)) + 8 ceil(bt/64)))`.
+  Rank uses zero delimiters and lower bound on the bucket's offsets.
+  Select combines the corresponding high one and low field.
+* The other `N` edges retain their original object codes. Delete empty
+  PS rows, rank the survivors and apply A47, allowing the flat optimum.
+  The retained row map uses the cheaper of `V(m)` and eight bytes plus
+  two omitted ordinals per word. Empty and universal support are implicit.
+  With omitted ordinals `z_i`, the `q`-th live row is
+  `q + |{i : z_i − i ≤ q}|`. Indeed every preceding omission shifts the
+  candidate right once. Both sides of the map use the same ordered list.
+
+For any fixed object these branches preserve PS order. A contiguous PS
+interval therefore maps to the half-open interval between its two ranks.
+Inverse selection first finds the owning class by terminal range,
+then selects its PS owner and reuses the same PS-to-SP inverse as A47.
+A forward row interleaves disjoint ordered codes. Conditional on correct
+lower layers these identities prove completeness, no repeated edges,
+prefix order, and valid seek offsets. Identical RDF IDs in different
+roles retain their existing role maps.
+
+The per-object lookup costs `O(log k)` comparisons plus navigation in
+one branch. Two detached tails of the same predicate intersect directly
+by merging monotone PS cursors or applying wordwise AND on the common
+dense interval. Two retained tails can still use A44 after mapping the
+PS interval through retained ranks. Mixed tails take the ordinary
+subject-domain route. Forward degree, enumeration and intersection
+can visit all `k` masks, a serious cost when the chooser favors many
+sparse columns. Large scans use the scalar path. A45/A46 do not support
+the split image.
+
+### Exactly solvable pricing family
+
+Fix a projection depth `h ∈ [0,D]`, `D = ceil(log₂ O) ≥ 1`, and a
+charge `λ ≥ 0` in integer bytes. For a selected set `S` let `a_i(S)`
+count nonempty cells `(PS row, high i-bit object prefix)` after deletion.
+Let `N = n − Σ_{o∈S} t_o` and `q_h = D−h+1` for `h<D`, otherwise zero.
+First price a fixed layout with two raw membership planes per level,
+a dense retained-row map and no residual code renumbering.
+
+```text
+C_h(S) = 16 + V(m) + [h>0] · 8(h+1) + Σ_{o∈S}(c_o + λ)
+       + 2 Σ_{i<h} V(a_i(S)) + q_h V(N).
+```
+
+For the last two terms only, replace `V(x)` by `9x/64`. Compute gains
+in 1/64-byte units relative to no moves. Each selected label yields
+`9 q_h t_o − 64(c_o + λ)`. Each original cell yields 18 iff every
+distinct label in that cell was selected. There is no double credit
+for removing adjacent labels from one cell. Individual gains miss
+this effect. With `D=h=2`, 300 rows containing just codes 0 and 1 and
+52 containing just 2 and 3, either of 0 and 1 alone increases the
+price. Taking both reduces even the rounded price.
+
+**Claim.** For fixed depth, the smoothed optimum is a maximum closure
+of a directed graph of linear size. One solve per depth followed by
+rounded repricing returns a solution within `32D` bytes of the minimum
+rounded `C_h(S)` over every depth and subset.
+
+**Proof.** Each row forms a binary Patricia tree on its object codes.
+A node whose incoming run covers prefix lengths `[l,r)` gets the
+joint reward `18 max(0,min(h,r)−l)`. A leaf adds its reward directly
+to its shared object vertex. Each interior vertex requires its two
+children, including through zero-reward nodes. Closure of such a vertex
+requires all its labels. Conversely, assigning every supported vertex
+collects every applicable reward, since these rewards are nonnegative.
+Each row of size `d` needs at most `d−1` joint vertices and twice that
+many implications. Sorted labels permit recursive splits at the first
+differing bit of the endpoints, with stack depth at most `D`.
+
+Connect profits from the source, costs to the sink and implications
+at one above total profit. A minimum cut never violates an implication,
+as rejecting all profits costs less. The source side maximizes accepted
+weight and residual reachability gives the inclusion-minimal optimum.
+Dropping a label with nonpositive maximum possible marginal contribution
+preserves that optimum. A positive standalone label is mandatory. The
+implementation bounds a marginal by the sum of all ancestor rewards,
+then collapses implications already decided by these tests.
+
+The only rounded differences are nonnegative and below 16 bytes per
+variable stream. As `2h + q_h ≤ 2D`, the smoothed optimum's rounded
+cost is less than the rounded optimum plus `32D`. Taking the best
+rounded candidate across depths preserves the bound. Finally the
+actual writer may only lower the price through the cheaper live map,
+a new residual depth or A47's conditional encodings. The bound is
+relative to the stated raw family. It gives no approximation ratio
+against an optimum jointly selecting arbitrary conditional bases or
+against query time. ∎
+
+With fixed depth, optimal sets shrink as the charge increases. Let `F` be
+the smoothed gain in bytes before charges. It is supermodular by the
+positive conjunctions. If `X,Y` optimize charges `λ<μ` respectively,
+compare `X` to `X∪Y` and `Y` to `X∩Y`. Summing the two objective
+changes gives at least `(μ−λ)|Y∖X|`, while both changes are nonpositive.
+Thus `Y⊆X`. This assertion need not hold after changing depth or
+rounding. Construction uses at most `D+1` separate integral blocking-flow
+solves with the general `O(v²e)` time bound per solve on `v` vertices
+and `e` arcs, and `O(n + O·D)` working words prior to dictionary and
+input costs. This remains a research construction with no external-memory
+guarantee.
+
+[Picard's maximum closure reduction](https://doi.org/10.1287/mnsc.22.11.1268),
+[higher-order binary reductions](https://hfs.w.waseda.jp/HOCR.pdf),
+[parametric cuts](https://doi.org/10.1137/0218003), and
+[Multi-BRWT and column-oriented Elias–Fano storage](https://pmc.ncbi.nlm.nih.gov/articles/PMC7185347/)
+are established. The research question is whether sharing label vertices
+across PS prefix cells permits useful exact physical design decisions
+that a frequency cutoff misses. No claim is made to a new flow algorithm
+or to the first hybrid binary relation.
+
+### A49 data and failure cases
+
+Build the same two drivers at `2adb4a220` as for A47, then run
+
+```sh
+nice -n 16 python3 "$U/closure_panel.py" --data "$D" --builder "$BUILDER" \
+  --driver "$DRIVER" --output NEW_CLOSURE
+nice -n 16 python3 "$U/closure_prefix.py" --data "$D" \
+  --costs NEW_CLOSURE/costs.csv --output NEW_CLOSURE/frequency.csv
+```
+
+Omit flags on both scripts to check the [archived training pilot](../bench/vldb/unified/succinct/results/closure-a49/).
+The Python reader reconstructs every PS membership and every residual
+edge against the sorted source on replay. The counterfactual independently
+prices all 16,757 and 23,181 frequency-prefix choices by tracking the
+last removed label per row and prefix. A49 passed 121 tests and five
+additional independent 262-case runs. The tests include 1,100 arbitrary
+implication graphs, enumeration of all column subsets on 56 skewed
+relations at five charges and every depth, and direct intersection
+checks on dense and sparse membership sets.
+
+Two local precommit failures are retained in the archive. The first
+implementation treated the incoming delimiter locations as PS ordered.
+They arrive in SP scatter order. The explicit mixed-predicate fixture
+failed before image construction. Iterating the positions of the resulting
+delimiter bitmap restores PS order. The subsequent truncation test assumed
+that the storage guard always accepted a mixed fixture. It correctly chose
+A47. The test now forces the candidate to exercise its parser. Both
+failures are covered by the final suite.
+
+| Citations policy | k | Image B | Build ms | Peak MB | Heavy POS COUNT p50 µs | Edge SPO COUNT p50 µs |
+|---|---:|---:|---:|---:|---:|---:|
+| A47 | 0 | 598,960 | 38.2 | 30.2 | 105.15 | 3.04 |
+| Free | 810 | 573,240 | 946.5 | 86.3 | 6.65 | 56.00 |
+| 64 | 113 | 577,832 | 132.2 | 37.0 | 6.33 | 11.58 |
+| 512 | 11 | 589,784 | 54.3 | 29.7 | 125.29 | 4.04 |
+| Production adapter | | | | | 11.25 | 2.35 |
+
+These are forced proposals and in-process identifier queries. Table
+latencies take the median of per-rotation p50s over the same 128 probes.
+They are warm training screens and include neither HTTP nor a billion-scale
+claim. Incorporating the guard increases the 64-byte builder observation
+to 135.6 ms and 43.9 MB peak process RSS. A37 support plus this guard
+uses 574,344 bytes. The 64-byte proposal's heavy POS p95 and p99 were
+13.29 and 16.56 µs versus 24.15 and 35.85 µs for the production adapter.
+Specialized POS arrays still win at 3.08 µs p50. Predicate-ordinal search
+on the identical 64-byte image costs 49.69 µs p50. Ordinary edge-sampled
+POS COUNT remains slow at 31.52 µs versus 3.48 µs in production, with p95
+worsening from A47's 108.31 µs to 149.06 µs. The direct benefit is narrow.
+
+On citations 20 of the 113 selected codes fall outside the top 113.
+That frequency prefix would occupy 578,440 bytes. The best charged
+frequency prefix takes 77 columns at 580,208 bytes, losing just 72
+bytes after adding the same charge to both. At zero charge the best
+frequency prefix costs 573,424 bytes, a gap of only 184 bytes. Thus
+the pilot does not justify a general flow solver on storage grounds.
+Ontology rejects both proposals. Free would use 195,288 bytes against
+192,968 for A47 while improving heavy POS COUNT from 41.42 to 1.54 µs
+and worsening edge SPO COUNT from 0.83 to 11.27 µs. No policy becomes
+the default.
+
+## A50. Lower bounds for all projection depths in one pass
+
+The A49 builder spent 946 ms to move 810 columns on fewer than 353k
+edges. A50 keeps the same decisions and images. Set `TL_SUCCINCT_CUT`
+to `share`, `bound` or `both` to activate independent construction
+controls, leaving the prior direct solver at `off`.
+
+```text
+A49   per-row Patricia rewards → independent cuts at all D+1 depths → reprice
+A50   identical prerequisites → combined multiplicities
+                 ↓
+      last label per reward → one depth-difference array per candidate
+                 ↓
+      price lower bounds → undominated depths → exact witness or cut → reprice
+```
+
+**Sharing.** Identical child identities and prefix runs imply identical
+conditions for collecting a reward. Multiplying its weight by its
+occurrence count and decrementing the retained cell counts by that same
+multiplicity preserves every subset's value. A direct-mapped table of
+at most `2¹⁸` entries checks identity after hashing. Collisions affect
+compression only.
+
+**Depth bound.** Order eligible labels by nonincreasing frequency with
+ascending code as tie breaker. Assign each positive joint reward to
+its last label. Paying that label can only overestimate the true gain,
+since collecting the actual reward also requires every other label.
+The independent maximum of these relaxed gains gives a lower bound on
+the smoothed cost and hence on the rounded cost. On a frequency prefix
+every paid last label implies every earlier prerequisite. This is the
+usual greedy modular bound for submodular minimization, as in
+[Bach, Proposition 3.2](https://www.di.ens.fr/~fbach/submodular_fot.pdf).
+The scheduling opportunity comes from computing the bounds together
+for all depths. One reward with multiplicity `u` on levels `[l,r)`
+adds `u` and `−u` at its two endpoints in the last label's difference
+array. Two prefix sums recover the number of credited cells at every
+depth. Singleton runs enter the same count. This step costs
+`O(G + D·K)` for `G` distinct grant vertices and `K` eligible labels.
+
+Evaluate depths in increasing order of the pair (bound, depth). Stop
+when that pair cannot beat the current rounded price and its tie break.
+For a surviving depth take exactly the positive relaxed labels. If
+every credited reward is supported, this set attains the relaxed
+bound. Every optimum must contain its strict positives, certifying
+the same inclusion-minimal set as A49. Otherwise solve the cut.
+The number of required solves remains `D+1` in the worst case.
+
+[All 88 pilot builds](../bench/vldb/unified/succinct/results/cut-a50.csv)
+agreed on the selected depth, charged proposal, counts and complete
+image SHA-256 within each workload. A pair of opposite schedules
+gives two measurements per cell. Times below are the midpoint of
+internal wall observations in ms on a shared machine, excluding term
+assignment and serialization. The four columns compare only A49
+construction strategies.
+
+| Graph, charge in bytes | Direct | Sharing | Bound | Both |
+|---|---:|---:|---:|---:|
+| Ontology 0 | 22.20 | 19.77 | 19.22 | 22.77 |
+| Citations 0 | 1,357.05 | 1,080.38 | 111.70 | 98.25 |
+| Citations 64 | 171.59 | 147.66 | 76.60 | 73.68 |
+| Uniform 1M 0 | 3,750.45 | 3,716.98 | 144.26 | 155.36 |
+| Repeated 1M 0 | 675.17 | 79.60 | 604.38 | 80.95 |
+| Skew 1M 0 | 5,628.16 | 5,289.90 | 206.86 | 214.36 |
+| Tagged 1M 0 | 271.70 | 275.59 | 279.28 | 285.69 |
+
+At zero charge on citations the bound leaves one solve out of 16.
+On repeated data sharing collapses 999,023 rewards to 1,025, yet
+the ultimate guard keeps A47's 2,296-byte image. Uniform and skew
+need zero flows and one direct witness each. Uniform shares just 18
+rewards out of 658,072, paying extra table probes. The cut controls
+add overhead to an already expensive representation search. Against
+A47 without that search, a faster planner can still lose.
+
+The combined 122-test run includes 475 additional settings comparing
+each depth and full output decisions against sequential cuts.
+Five additional independent configurations passed 262 cases apiece.
+
+[Scale screen](../bench/vldb/unified/succinct/results/cut-scale-a50.csv)
+used the accelerated builder, then reopened each image in a fresh process,
+tested every input triple and compared every emitted POS position with a
+separate full sort. All 21 million memberships and 21 million ordered
+positions passed, including the 1M skew case. On the 10M split graph both
+plans used automatic signed support. Each required one positive-label
+certificate and zero cuts out of 20 depths.
+
+| Charge | Moved edges | Image B | Build s | Builder RSS MB | Membership proof s | Scalar POS proof s |
+|---|---:|---:|---:|---:|---:|---:|
+| 512 | 2,000,000 | 25,639,800 | 1.74 | 836.9 | 11.37 | 17.75 |
+| 2,048 | 0 | 26,877,072 | 1.54 | 837.9 | 14.67 | 35.88 |
+
+The 512-byte charge moves 1,560 whole columns. It saves 1,237,272
+bytes but adds 0.20 s in this one shared-machine observation. POS
+verification charges equality checks per row and excludes the oracle
+sort. Both scalar routes are much slower than the A46 packet sweep on
+supported representations. Forward scans of this many detached columns
+remain unmeasured. This covers neither all six large scans on the new
+layout nor the full dictionary. No end-to-end throughput conclusion
+follows from the identifier timings.
+
+At `5202b057e` build the standard `main.rs` driver and run the first
+command. At `596b8617b` rebuild it with the independent POS check for
+the second. The 10M source is the same split graph used in A26–A48.
+
+```sh
+nice -n 16 python3 "$U/cut_panel.py" --data "$D" --builder "$BUILDER" \
+  --output NEW_CUT.csv
+nice -n 16 python3 "$U/cut_scale.py" --data "$D" --builder "$BUILDER" \
+  --output NEW_SCALE.csv
+```
+
+Omit all flags to audit the two archived ledgers.
+
+## A51. Carry and restore across noncontiguous column moves
+
+A49 uses two ordered spaces with disjoint object domains. A PS lookup
+must consider every moved column. Repeating that scalar procedure
+across all `m` PS rows can cost `m k` probes on `k` moved labels.
+The A51 traversal keeps A49's exact bytes and uses A46 on the residual
+space. It is disabled along with the other bulk paths unless requested
+through `TL_SUCCINCT_SWEEP=all TL_SUCCINCT_FORK_SCAN=all`.
+The `carry` fork setting selects only the object-first and POS route.
+
+```text
+Before   enumerate PS rows → probe k masks for each row + navigate retained rows
+
+After    PS owner tags ┬→ live compaction → projection carry ┐
+                       └→ gather each mask once → direct tags ┴→ merge object runs
+         PS objects    ← merge row runs ← insert holes in A46 retained packets
+                                      ↑  count then scatter each mask
+```
+
+**Carry.** A query span of PS rows has `m'` owners and `t'` moved
+occurrences among `n'` edges. Keep the original tags in scratch if
+`m'` slots fit. Visit the selected object columns from high code to
+low, reserving each run from the right edge of the main arena. Populate
+each run from low PS ordinal to high by a sequential one-select stream.
+If scratch fits only `t'`, write the runs to scratch, compact retained
+owners in place, then copy the direct runs to the right. The i-th
+retained owner always comes from position at least i. This leaves
+at least `n'−t'` positions on the left, which suffice for A45 to
+carry the retained owners. Merge the two increasing streams of object
+codes. No code occurs in both. The merged runs inherit PS order and
+feed the existing OSP, OPS and POS consumers. A stopped sink halts
+both streams. A full POS scan performs this once per predicate, so
+there can still be `k|P|` direct interval probes even when most
+predicate slices are empty.
+
+**Restore.** Start with the `N` retained labels recovered in PS order
+at the front of an `n`-slot arena. Count direct degrees into `m`
+cursors and shift the retained stream right by `t=n−N`. At each
+retained row, reserve a direct prefix for it and every intervening
+direct-only row, then copy its retained run. Any prefix has added at
+most `t` labels, so the next copy can only move left or stay in place.
+A final prefix step consumes direct-only rows after the last retained
+one. The cursors now point to each direct gap. Visit the moved columns
+in increasing code order and scatter to those gaps. Each becomes a
+strictly increasing sequence, with the cursor at the start of the
+retained suffix. Evacuate the direct prefix of every overlapping row
+and merge forward. Set semantics bound this prefix by `k`. This proves
+the restored values and delimiter are precisely the PS runs required by
+A46, including the all-moved and one-retained-row cases.
+
+The carry plane requires `max(⌊n'/2⌋,min(m',t'))` auxiliary slots
+behind the `n'` payload. A bound for the complete PS axis suffices for
+every predicate slice. For restore let `M=V(n)/4` and let `C=V(N)/4`
+if inner delimiters must be reconstructed, zero for a flat residual.
+Before the output consumer's separate admission check the peak in
+32-bit slots is at most
+
+```text
+n + max(⌊N/2⌋ + 2C, m + M + max(C, k · [N>0])) .
+```
+
+The two phases reuse the same allocation. Each old temporary delimiter
+is dropped before the next phase's merge buffer. These are query-owned
+buffers under A46's 64 MiB limit. The image, allocator, stack, result
+sink and external dictionary are separate. Work includes repeated mask
+header reads, sequential mask words, direct scatter, copies, cursor and
+delimiter writes, and an additional sort charge for each row requiring
+a two-run merge. Temporary delimiter traversals within restore are
+excluded from nominal index reads. A rejected post-restore consumer
+still charges the work before the fallback. The procedure removes a
+multiplicative scalar probe factor from full row scans but does not
+provide a bound on time to the first result.
+
+## A52. A shared, conditional coordinate system for moved columns
+
+A49 gives each selected column the entire PS universe. The same `m`-row
+address can be expensive to repeat inside several sparse encodings. Let
+`L` be the live residual rows, `l=|L|`, and `U` the union of selected
+columns, `d=|U|`. The new hierarchy is available through
+`TL_SUCCINCT_AXIS=closure-local-λ` or the unguarded `detach-local-λ`,
+with decimal λ as in A49. Both compare exact per-column bytes at the
+old and the projected universe sizes before committing to a smaller
+representation. The global guard additionally requires the charged
+image to beat A47.
+
+```text
+A49 PS row r ┬→ rank_L → residual
+             └→ C₀(r), C₁(r), …, Cₖ₋₁(r)
+
+A52 PS row r ┬→ rank_L → residual
+             └→ rank_U → C'₀, C'₁, …, C'ₖ₋₁  on d coordinates
+                  ↑
+         when d=m-l, derive U as the complement of L
+```
+
+Every original PS row has positive degree. Hence `[0,m) − L ⊆ U`,
+and equality of their cardinalities is necessary and sufficient for
+`U` to be determined as that complement. In that case an A52 image
+pays zero additional words. Direct rank is `i−rank_L(i)` and select is
+zero-select on `L`, or lookup in its packed holes. At open, the first
+and last omissions suffice to detect and specialize a contiguous
+complement. For other intervals a packed 64-bit start and length
+suffice. Otherwise store `d` and one dense or monotone membership
+set on `m` positions. Each moved edge then uses its rank in `U` as
+its address. `TLSUCC15` uses header bits 35 onward for the support
+kind, preserving the A49 delimiter flags and all residual bytes.
+Global addresses retain `TLSUCC14` and its exact bytes. This is an
+immutable research format with a checksum and structural checks.
+The reader assumes trusted builder output. It does not reprove all
+semantic invariants at open.
+
+For a PS interval `[a,b)`, compose ranks at both boundaries to address
+all direct lists. Empty projected intervals exclude all moved columns
+in one test. Inverting a direct hit applies select in its own local
+mask, then select in `U`. These maps are strictly increasing on actual
+members. A pair of moved columns uses identical local addresses, so
+COUNT can intersect there, and enumeration lifts only emitted matches.
+The same identity carries the A51 owner tags and recovers its scatter
+positions. Full direct enumeration can therefore pay an additional
+support select per moved edge. On an active pair of PS rows the
+worst-case forward intersection still examines `k` columns. A uniform
+independent pair of PS rows reaches this loop with probability
+`(d/m)²`, while an arbitrary distribution can concentrate entirely in
+`U`. Hardware behavior still requires measurement.
+
+**Conditional entropy.** Given `L`, the selected labels, their positive
+cardinalities `t_i` and `d`, there are exactly
+
+```text
+binom(l, d−(m−l)) · Σ_{j=0}^d (−1)^j binom(d,j) Π_i binom(d−j,t_i)
+```
+
+possible direct relations. Choose the active live rows, then use
+inclusion–exclusion to require that the columns jointly cover every
+local coordinate. The log of this count is a worst-case conditional
+lower bound under fixed-length coding. In the complement case the
+first factor is one. The independently encoded local masks disregard
+the union constraint in the second factor. This leaves potential
+redundancy even before word rounding. The builder computes `U` on
+the chosen A49 cut, paying a temporary `V(m)` rank structure, up to
+`4d` bytes for the ordered active ordinals when a general mask is
+necessary, and linear work in the moved occurrences plus bitmap words
+under fixed rank sampling. The cut is still optimal only for A49's
+surrogate objective. The support discount can favor a different set.
+
+Coordinate projection and grouping have direct precedents in
+[BRWT](https://arxiv.org/abs/1201.3602) and
+[Multi-BRWT](https://doi.org/10.1089/cmb.2019.0324).
+The experiment tests whether the complement available from A49's
+arbitrary full-column split and a common intersection domain repay
+their extra navigation. These ingredients alone give no priority claim.
+
+## A53. Certified partitions into total functions
+
+A52 can reject all moved columns at once when a PS row is outside
+their common support. An active row can still probe every column.
+A53 asks whether the row carries an exact, much shorter witness of
+all its direct labels. The opt-in policies are `closure-lanes-λ` and
+`detach-lanes-λ`. The latter still requires the new encoding to cost
+strictly fewer bytes than A52 on the same column set.
+
+```text
+A52 moved coordinate i → k independent membership tests
+
+A53 moved coordinate i ┬→ F₀(i) → selected index g · F₀(i) + 0
+                       ├→ F₁(i) → selected index g · F₁(i) + 1
+                       └→ …     → selected index g · Fᵦ(i) + b
+       inverse lookup  ← one lane and one local symbol per selected index
+```
+
+Number the selected labels in increasing object order from 0 to `k−1`.
+Let `t` be their total cardinality, `d` the cardinality of their union
+and `g=t/d`. Require an integer `1≤g≤min(k,32)`. The cap
+bounds the candidate set for an active-row seek in this prototype.
+Assign column `j` to lane `j mod g`. For each lane check its exact
+sum of cardinalities against `d` and check that no coordinate appears
+twice, using one reusable bit per original PS row. The checks cost
+`O(t+g⌈m/64⌉+k)` word operations. If either check fails, retain A52.
+
+Price the support and lane representation together. A preliminary
+version priced support first on the assumption of independent masks.
+A regression fixture with 1,034 PS rows, 17 moved columns and three
+functions over 775 active rows defeated that sequence. The independent
+masks favored global coordinates, leaving a noninteger `t/m`. Evaluating
+the function certificate before ruling out local ranks recovered a
+cheaper joint image. Each direct comparison below charges the shared
+support itself, including when A52 would have declined it.
+
+**Certificate.** Each lane is a family of disjoint subsets of
+`[0,d)` whose cardinalities sum to `d`. Its union must therefore be
+all of `[0,d)`. There is exactly one label for each coordinate and
+lane. Write its quotient `⌊j/g⌋` in the corresponding function
+`F_{j mod g}` at that coordinate. Conversely any sequence of legal
+symbols in the functions determines unique labels by the displayed
+formula, and different lanes cannot duplicate a label. Recover the
+external PS ordinal through A52. The residual still excludes these
+whole columns. This is a lossless factorization of the moved relation
+and gives exact exclusion of any two distinct labels in one lane.
+Equal cardinalities alone do not certify the assignment.
+
+**Space.** For `q_b=⌈(k−b)/g⌉` the serialized direct section costs
+
+```text
+8⌈k/2⌉ + V(d) Σ_b ⌈log₂(q_b)⌉  bytes.
+```
+
+`TLSUCC16` places `g` above bit 36 of A52's tag. The direct section
+stores the sorted column codes as packed u32 pairs and one stable MSD
+matrix per lane in lane order. No per-edge occurrence address, color
+or secondary letter sequence is stored. Each matrix is built with one
+`d`-element source and one same-size partition scratch at a time.
+Opening reconstructs the column interval directory in
+`O(Σ_b q_b⌈log₂(q_b)⌉)` ranks after reading the bitvectors. It checks
+nonempty intervals and total coverage. In memory the per-column
+record includes a shared reference, quotient, run and column base.
+All columns in a lane reference one matrix. The image excludes those
+derived records, which contribute to open time and resident memory.
+
+Given the label set and assignments, ignoring the nonempty-column
+constraint gives `Π_b q_b^d` legal function tuples. Requiring all
+labels to occur replaces each factor by the number of surjections
+`Σ_i (−1)^i binom(q_b,i) (q_b−i)^d`. This describes the conditional
+encoding family. It gives no bound on compressibility of an arbitrary
+RDF relation. Sampling, byte alignment and whole-bit symbol widths add
+redundancy.
+
+**Queries.** Rank in one label is its matrix boundary minus the start
+of its terminal interval. Select inverts that matrix at the interval
+start plus the local occurrence number. Add the original column base
+to obtain the same logical terminal numbering as A52. For one active
+row, evaluate the `g` functions and sort at most `g` candidates before
+merging with the residual. This costs `O(Σ_b log q_b + g log g + g)`
+rank and comparison operations. Forward direct intersection COUNT
+only compares corresponding function values, with no candidate sort
+or list. For two active rows `i,j` the direct contribution is exactly
+`Σ_b [F_b(i)=F_b(j)]`. This is the Hamming agreement of their function
+vectors. An inactive endpoint contributes zero. Same-predicate reverse
+COUNT for two different labels in one lane is zero, and for the
+same label it is the interval length. For two different lanes A53
+uses the ordinary reverse search. A long direct posting now needs
+inverse matrix traversal per hit. The A51 scatter also inherits that
+cost unless accelerated separately.
+
+Grouping structurally disjoint columns has a substantial history,
+including [Curtis, Powell and Reid](https://doi.org/10.1093/imamat/13.1.117)
+and [Coleman and Moré](https://doi.org/10.1137/0720013) on sparse
+Jacobian estimation. Wavelet matrices and multiway support projection
+are established. Our hypothesis is that a cheaply certified quotient
+assignment inside an arbitrary RDF column cut can reduce storage *and*
+produce useful exact join certificates. A deterministic assignment
+may reject a colorable instance. An irregular domain can reject the
+entire family, and a synthetic generator can confer the relevant
+regularity by construction. Those limitations require explicit controls.
+
+### Matched pilot and equal-marginal controls
+
+[Directional audit](../bench/vldb/unified/succinct/dispatch-scope.md)
+records the rejected first A52 driver. The following A53 comparison
+uses its own one-image driver at `4fcd70e88`. Each query label comes
+from an external packet. Verify the [records](../bench/vldb/unified/succinct/results/lanes-a53/)
+with `python3 -B lanes_panel.py --graph regular` from the succinct
+directory. Repeat with `collision`, `ontology` and `citations`.
+Add `--data <pilot-root>` to independently regenerate the synthetic
+inputs, expected answers and all six order digests. Rebuilding uses
+the same argument plus `--builder <main> --sweep <transport_bench>
+--driver <lane_probe> --output <new-dir>`. Compile `lane_probe.rs`
+the same way as `main.rs`. See A51 for the transport driver.
+
+The regular generator builds 100,000 subjects each with four
+independent choices among 64 labels and six private edges across two
+predicates. The first two subjects have fixed label choices. Swapping
+two of their incidences preserves every label frequency and row
+degree, but violates one-hit coverage in two lanes. This is an
+adversarial test of the certificate. Both graphs have 1M distinct
+triples. All 400,000 moved regular incidences matched the independent
+decoder. The perturbed graph kept A52's exact SHA-256. The two
+real pilots also declined. GO had 3,773 hits over 3,603 coordinates,
+citations 45,911 over 11,715. Neither ratio was integral. Both real
+tests force the candidate columns before checking eligibility.
+There is no real-data win demonstrated by this test.
+
+| Regular 1M | A47 | A52 | A53 |
+|---|---:|---:|---:|
+| Core bytes excluding dictionary | 1,828,776 | 1,557,816 | 1,478,304 |
+| Build ms | 168.77 | 196.87 | 208.78 |
+| Open ms | 0.85 | 2.01 | 0.90 |
+| Builder max RSS, decimal MB | 72.45 | 82.49 | 82.53 |
+| Six full order scans, total ms | 1,076 | 867 | 2,086 |
+| Active SP COUNT, µs | 4.125 | 32.813 | 1.750 |
+| Active SP intersection output, µs | 4.209 | 33.063 | 1.667 |
+| Active SP seek, µs | 3.125 | 7.792 | 4.333 |
+| Same-lane PO COUNT, µs | 543.584 | 39.396 | 0.834 |
+| Different-lane PO COUNT, µs | 540.480 | 37.105 | 790.833 |
+| Different-lane PO intersection output, µs | 9,429.854 | 39.146 | 792.250 |
+| Frequent PO seek, µs | 14.166 | 0.667 | 1.041 |
+
+Probe medians pool three timed rotations of 128 calls per family after
+one primer. The independent Python oracle reads the original SPO rows,
+intersects sets and checks ordered output lengths and 64-bit folds.
+Full scans also check SHA-256 in separate processes before their timed
+pass. Tests include both interrupted and complete emission, duplicates,
+sparse support, signed and unsigned storage, and extreme IDs. A second
+preliminary test correctly caught six positions of temporary buffering
+across two ordered emissions with three lanes. COUNT still requires
+zero candidate buffering. Each direct output call has a limit of
+one candidate per lane. The failed runs remain in `check-a53*.log`
+with whitespace normalized.
+
+Time measurements are single-worker, low priority and uncontrolled for
+cache and other load. Each layout ran in a separate process with a
+fixed order. The equal-image collision results illustrate timing
+variation. The 5.1% storage reduction over A52 coincides with slower
+builds, weaker cross-lane joins and a 2.41× full-scan penalty. The
+initial design replaces cheap per-column successor walks with a
+separate inverse matrix traversal for every occurrence. This diagnoses
+the next two experiments.
+
+## A54. Stable traversal across co-covering functions
+
+A53 represents a direct occurrence by its lane, terminal run and
+within-run offset. A scalar inverse follows a select in every digit
+plane for each occurrence. The two optional A54 kernels operate on
+the entire lane. Neither changes the image. With the A51 controls,
+set `TL_SUCCINCT_LANE_SCAN=carry|restore|both`.
+
+```text
+A53  terminal index → invert every matrix level for each hit → PS owner
+
+A54  active PS owners → stable partitions per lane → global label run offsets
+     retained packets ← per-row merge ← scatter inverse functions to aligned holes
+```
+
+For carry, let the active part of a PS range have `h` local coordinates.
+The `g` lanes contribute exactly `gh` tags. Prefix sum the counts of
+each selected label over those coordinates to reserve its contiguous
+run. Build the active owner sequence in increasing PS order and carry
+it through each lane's stable partitions. Symbol `x` in lane `i` has
+global label slot `gx+i`. The destination runs do not overlap, and each
+run preserves PS order. The ordered merge with residual label runs can
+therefore use exactly A51's procedure. A directory of `k` offsets, `h`
+tags and `⌊h/2⌋` scratch positions must fit in the unused part of A51's
+temporary grant after staging either owner tags or direct hits. Failing
+that check leaves the original carry intact before any output.
+
+In the inverse traversal each active PS row reserves exactly `g` direct
+slots without counting hits by label. After inserting those gaps, invert
+one lane at a time with A46's stable merge. Write `gx+i`'s object code to
+that row's next direct slot. Sort only the direct portion of each active
+row before interleaving it with its sorted residual. This requires at
+most `O(gd log(g+1))` comparisons for the additional row sorts and
+`O(d Σ_b log(q_b+1))` operations for the digit planes, plus local rank
+translation, gap insertion and the existing residual route. The required
+grant in 32-bit cells is the maximum of A51's peak and
+`n + m + V(n)/4 + d + ⌊d/2⌋`. The old delimiter, inverse lane workspace
+and final row merge workspace have disjoint lifetimes. When this peak
+does not fit, the inverse still accepts A51's smaller grant.
+
+The tests cover a grant short by one slot in both directions. They also
+check nonaligned partial intervals, empty ranges, direct and remaining
+row overlap, the two owner staging strategies and interrupted output.
+Accounting charges sorted positions for each submitted carry and for
+every row portion requiring a second sort. Temporary writes charge each
+directory offset, repeated lane input, scatter and matrix scratch use.
+The limit refers to explicit scratch arrays. It excludes the immutable
+relation, stack, allocator metadata and external consumer.
+
+### Isolated sweep controls
+
+The [1M regular sweep](../bench/vldb/unified/succinct/results/lane-sweep-a54/)
+at `7a09da893` kept A53's image hash. The four independent combinations
+`off`, `carry`, `restore` and `both` passed six SHA-256 order checks
+each in separate processes. Timings rotate off, both, both, off.
+The checker also verifies which independent toggle changed work
+counters for each order. Accounting includes rescans. Nominal index
+bytes for SPO fell from 234,453,312 to 83,756,160 while transient
+position writes rose from 34,785,041 to 38,482,381. OSP nominal reads
+fell from 241,213,208 to 164,427,752 and temporary writes rose from
+10,045,684 to 12,845,940. Highest process RSS among all eight runs was
+16,809,984 bytes.
+
+| Median elapsed ms | SPO | SOP | PSO | POS | OSP | OPS |
+|---|---:|---:|---:|---:|---:|---:|
+| A53 | 341.05 | 344.75 | 334.66 | 315.61 | 235.12 | 233.84 |
+| A54 | 127.88 | 127.07 | 120.28 | 101.64 | 125.30 | 125.70 |
+
+A54 brings the sum from 1.805 s to 0.728 s on this control.
+All observations are shared-host diagnostics. A52's earlier 0.867 s
+came from a different process series and binary. A matched comparison
+is needed to claim a lead over that layout. Run `python3 -B lane_sweep.py
+--graph regular` to audit. Rebuild with `--data <pilot-root> --builder
+<main> --sweep <transport_bench> --output <new-dir>`. The supplied A53
+reference set can be replaced explicitly with `--reference <folder>`.
+
+## A55. Synchronize two pullbacks before materializing either posting
+
+A53 can reject two different columns in one lane using the certificate
+alone. For different lanes its fallback inverts terminal occurrences
+separately. Both functions actually have the same active row domain.
+Set `TL_SUCCINCT_LANE_MEET=stream` for the A55 experiment, `bytes`
+for a byte-table control. The switch is relevant under direct reverse
+alignment, including `fork-merge`, on functional images.
+
+```text
+A53    left terminal   → inverse selects → merge ← inverse selects ← right terminal
+A55    left digit planes → pull 64 owner flags ─┐
+                                                ∧ → popcount or ascending IDs
+       right digit planes → pull 64 owner flags ┘
+```
+
+Within each function's symbol interval the terminal occurrences
+correspond to strictly increasing active rows. For each requested
+terminal subinterval, including a partial predicate slice, invert only
+its first and last position. Intersect the two resulting closed row
+ranges. No candidate can occur outside that intersection and every
+matching digit inside is still in the requested subinterval.
+
+For a range of at most one word, a digit plane yields an eligibility
+word `B`. Its selected child gets exactly `popcount(B)` consecutive
+positions, in the same order by stable partitioning. Inductively the
+child returns the matches of all remaining digits on that subsequence.
+Deposit those bits into the corresponding ones of `B`. The result
+identifies exactly the original positions carrying the requested
+symbol. The base case with no planes is all ones. The two traversals
+consume the same root word unconditionally, including when one side
+returns zero. Their output AND now operates in a common coordinate
+system. COUNT sums populations. Ordered enumeration repeatedly emits
+the least set bit, applies the monotone PS owner map and stops as soon
+as requested. There are no query-time lists or decoded triples.
+
+For alphabet widths `a,b≤32` and clipped length `z` the extra storage
+is one bounded gate state per level and recursion depth at most the
+larger width. Work after the four endpoint inversions is
+`O((a+b+1)(1+⌈z/64⌉))` fixed-word operations with a bounded deposit
+primitive, plus output. The `stream` implementation iterates selected
+bits in the deposit and `bytes` uses A34's byte table. The word-size
+constant matters. Sparse postings with a wide joint envelope can still
+be cheaper to meet by selecting only their hits.
+
+### Matching the pullback arms
+
+The [same-image probes](../bench/vldb/unified/succinct/results/lane-meet-a55/)
+at `0a6df941f` rotate A52, A53, A55 stream and A55 byte table, then
+run the sequence in reverse. All 40,960 probes including primers passed.
+The two A55 implementations agreed on every nominal work counter.
+Only the 256 cross-lane requests per packet changed counters relative
+to A53. Median cross-lane COUNT per run was 33.10 and 29.88 µs on
+A52, 722.67 and 653.79 on A53, 241.00 and 220.35 for the stream, and
+277.02 and 276.56 for the table. The stream recovered a factor of
+about three, but remained over seven times slower than separate A52
+masks. Sparse few-bit deposits outperformed the byte tables. Reuse
+of common coordinates does not make inversion of separate partitions
+free. All 1M regular probes use shared-host timings.
+
+Run `python3 -B lane_meet.py --graph regular` to audit. Rebuild with
+`--data <pilot-root> --builder <main> --driver <lane_probe>
+--output <new-dir>`. The A53 packet and full image digests are
+required before running any arm.
+
+## A56. Store certified functions in owner order
+
+A55 recovered a common coordinate system by undoing two stable
+permutations. The same coverage certificate permits a representation
+that never moves the coordinates. A label test then takes a conjunction
+of bit planes at the same offsets in every lane. This is an application
+of established vertical bit-parallel storage. See [Li and Patel,
+BitWeaving, SIGMOD 2013](https://doi.org/10.1145/2463676.2465322)
+and [section 3.3](https://www.cs.albany.edu/~jhh/courses/readings/li.sigmod13.scan.pdf#page=5).
+The contribution under investigation is the choice of coordinate
+system for a relational cut, making both forward function evaluation
+and inverse RDF joins operate over one copy of each edge.
+
+```text
+A53    Fᵢ → stable radix levels → label terminal → inverse owner map
+A56    Fᵢ → 64-owner tiles of aligned bits ┬→ intersect two equality words
+                                          ├→ extract one owner's symbol
+                                          └→ checkpointed rank and select
+```
+
+Set `TL_SUCCINCT_AXIS=closure-planes-λ` or `detach-planes-λ`. A56 reuses
+the A53 coverage certificate. After the A53 function proposal qualifies
+against direct masks, A56 tests a second exact size comparison before
+the final storage guard. It keeps the smaller function representation,
+preferring A53 on ties. The candidate requires each lane alphabet
+`2≤q≤4096` and each label count at most 65,535. Ineligible proposals
+retain the previous encoding. The guard can still reject all moved
+columns.
+
+**Wire format.** In `TLSUCC17` the prefix after the magic and the packed
+keys retain A53's representation. For each lane define
+
+```text
+b = ⌈log₂ q⌉               T = ⌈d / 64⌉
+B = next power of 2 at least ⌈5q / (2b)⌉
+P = ⌈T / B⌉                lane bytes = 8 b T + 8 ⌈q P / 4⌉
+```
+
+For each tile store `b` little-endian words, least significant plane
+first. Bit `r mod 64` of plane `j` is bit `j` of `Fᵢ(r)`. After all
+tiles, store the cumulative count of symbol `x` through page `p` in
+u16 slot `xP+p`. Each page spans `B` tiles except the last. The formula
+for `B` targets a checkpoint cost at most 10% of full page payload.
+Rounding and the partial page are charged explicitly. Both arrays use
+zero padding. Validation reconstructs up to 64 symbols at a time,
+checks every digit, every cumulative count, nonempty labels and both
+padding regions. Opening costs `O(db+qP)` operations and `O(q+64)`
+temporary counters.
+
+**Queries.** For target `x`, complement each tile plane whose target bit
+is zero, AND all resulting words and clear the positions outside the
+requested range. An output bit is set if and only if every bit of
+the corresponding digit matches `x`. Thus two labels in distinct
+lanes require only AND and popcount of the two equality words or
+enumeration of their set bits. A full-column meet avoids all endpoint
+inversions. For partial occurrence ranges the same clipping proof as
+A55 applies. Evaluating a single digit takes `b` bit reads. Forward
+COUNT needs just two digit evaluations per lane and the residual
+contribution. Rank adds the preceding checkpoint to the population
+inside the current page in `O(bB)` operations. Select searches checkpoint
+counts before scanning one page, costing `O(log P+bB)`. Accessing a
+terminal occurrence address still needs a rank. For infrequent labels
+the cost of a whole page can dominate.
+
+**Traversal.** With the A54 options, carrying owners into globally sorted
+label runs needs only `k` temporary cursors. Scan the active positions
+in increasing order and scatter each tag to the next reserved slot for
+its label. Inversion writes each digit directly to the reserved gap for
+its row before the at-most-`g` local sort and residual merge. Neither
+direction needs another function-sized buffer. Ordinary rank and select
+remain the fallback for scalar callers.
+
+### Four layouts in one executable
+
+The [mirrored comparison](../bench/vldb/unified/succinct/results/vertical-a56/)
+uses `1b5dddc64` with the same data, executable and physical counters
+for every layout. The generator and comparison use A53's exact packet.
+A47, A52, A53 with A55's stream, and A56 each run once in that order
+and then once in reverse. Full-scan tests set both A54 flags. Each
+invocation rebuilds the image, checks all earlier hashes for the three
+controls, and issues one primer and three measured cycles of 1,280
+independently answered probes. All 40,960 results matched. A separate
+process verified the complete six-order SHA-256 sequence for each
+layout on its first appearance. The independent Python decoder inverted
+A53's stable levels, checked every one of the 400,000 A56 symbols and
+every page checkpoint, and verified the retained bytes.
+
+| Regular 1M | A47 | A52 | A53 + A55 | A56 |
+|---|---:|---:|---:|---:|
+| Core bytes excluding dictionary | 1,828,776 | 1,557,816 | 1,478,304 | 1,465,760 |
+| Build ms | 152.83 | 195.26 | 242.92 | 202.11 |
+| Write ms | 0.70 | 0.70 | 0.69 | 0.70 |
+| Open ms | 0.71 | 2.10 | 0.77 | 2.87 |
+| Builder max RSS, decimal MB | 73.52 | 83.19 | 83.17 | 83.62 |
+| Six order scans, total ms | 1,186 | 1,368 | 980 | 992 |
+| Active SP COUNT, µs | 4.270 | 34.542 | 2.084 | 0.458 |
+| Active SP intersection output, µs | 4.344 | 34.469 | 2.041 | 0.458 |
+| Active SP seek, µs | 3.323 | 8.406 | 4.584 | 2.688 |
+| Same-lane PO COUNT, µs | 498.313 | 40.646 | 1.021 | 0.458 |
+| Different-lane PO COUNT, µs | 501.510 | 40.500 | 297.833 | 16.479 |
+| Different-lane PO output, µs | 9,145.614 | 40.166 | 299.427 | 16.604 |
+| Frequent PO seek, µs | 13.854 | 0.708 | 1.229 | 0.708 |
+
+Cells are medians of two process observations. Probe cells summarize
+the two per-process medians after primers. The A52 six-scan observations
+differed by roughly a factor of two on this shared host. Treat timings
+as diagnostics. The A56 payload plus sample directory for the four
+functions was 300,096 + 25,088 bytes, saving 12,544 relative to A53.
+A56 repaired A55's cross-lane penalty while increasing open time, and
+its build still lost to A47 and A52. GO, citations and the equal-margin
+perturbation kept their previous images. There is no basis for enabling
+this automatically on arbitrary data.
+
+The [first verifier failure](../bench/vldb/unified/succinct/results/vertical-a56/first-validation.log)
+occurred after all eight processes had exited successfully. It required
+every physical work counter to be positive, even on the A47 PSO sweep
+whose physical PS row order needs no sort. The replay accepts a zero
+sort count specifically there and requires identical counter signatures
+across repeats. The original measurements are unchanged. Audit with
+`python3 -B vertical_panel.py --graph regular` and substitute the other
+graph names. A replay adds `--data <pilot-root> --builder <main>
+--driver <lane_probe> --sweep <transport_bench> --output <new-dir>`.
+The optional `--reference <a53-dir>` points to another A53 run.
+
+## A57. Certify the column plan before building the grant graph
+
+A50 builds a Patricia graph even when its depth bounds prove the
+answer without running a flow. Set `TL_SUCCINCT_CUT=stack` to try the
+same proof using only a stack, frequency table and histograms.
+The nearest-smaller problem is classical. See [Berkman, Schieber and
+Vishkin, Journal of Algorithms 1993](https://doi.org/10.1006/jagm.1993.1018).
+The reduction here computes the exact all-depth ownership relaxation
+of the complete-column projection cost.
+
+```text
+A50     row tries → shared grant DAG → relaxed depth prices → proof or cut
+A57     row codes → nearest-smaller stack → relaxed depth prices
+                                               ├─ upper set → exact rounded plan
+                                               └─ unproved → A50 with saved inventory
+```
+
+**Claim.** In one sorted PS row, give each eligible object code `x`
+the priority `(frequency(x), −x)`. Excluded codes have priority below
+all eligible codes. A nonempty prefix is released only by moving
+every code in that prefix. Its A50 owner is its lowest-priority code,
+provided no excluded code occurs. Let `s(x,y) = D − ⌊log₂(x xor y)⌋`
+for distinct codes of width `D`. This is the first prefix length at
+which those codes differ. For each eligible `x` take `l(x)` to be the
+maximum of zero and the `s` values for its nearest lower-priority
+neighbors on the two sides in the row. Then its occurrence owns
+exactly the prefix levels `[l(x),D)`, excluding the leaf itself.
+
+**Proof.** All codes with a fixed prefix are a contiguous interval.
+If a lower-priority code appears on one side inside that interval,
+the nearest one on that side is inside the interval too. The first
+length separating both neighbors therefore separates every lower
+priority. Increasing length can never bring them back. The suffix
+charge for a leaf already belongs to that column. This accounts
+for every releasable cell once. A stack with increasing priorities
+finds both neighbors in a single pass. A lower priority pops every
+larger top and supplies its right neighbor. The surviving top is the
+incoming item's left neighbor, since popped items have an intervening
+item of still lower priority. An excluded item empties the stack and
+becomes the next left barrier. Each push and pop costs constant time.
+
+Count occurrences by column and `l(x)`. Two prefix sums per column
+give all depth charges. Likewise a prefix sum of the splitting lengths
+of adjacent codes plus the number of rows gives all unmodified prefix
+counts. Compare depths in A50's order. At positive depth require the
+strictly profitable relaxed columns to form an upper set by priority.
+The set then moves every descendant of each paid prefix. It attains
+the relaxed optimum and includes exactly its mandatory columns.
+Consequently applying the owned charges also yields the same rounded
+physical proposal as A50. Depth zero has no shared prefixes. If the
+check fails before the remaining depths can be pruned, discard these
+histograms and run A50, retaining the original inventory. This
+sufficient condition can fail even if A50 needs no flow.
+
+For `n` incidences, alphabet `σ`, `K` eligible columns, largest PS row
+`r` and `D≤32`, computing the inventory and bounds takes
+`O(n + σ + KD)` work and `O(σ + KD + r)` auxiliary words. The current
+exact repricer visits at most `D+1` depths and costs `O(KD+D)` per
+visited depth, plus a single `O(D log D)` sort. Rejection adds the
+A50 work and space bounds. Output bytes, pricing assumptions and
+the A49 distinction between smoothed and rounded optima are unchanged.
+
+An exhaustive check compares the stack with explicit prefix owners
+for all 120 strict orders and one complete frequency tie, 32 choices
+of eligible codes and 31 nonempty row subsets of five irregularly
+spaced codes. Another 475 settings compare the bounds, relaxed sets,
+proved prices and final decisions with the grant graph and direct
+cuts. Both acceptance and fallback are exercised.
+
+### When the graph-free proof is cheaper
+
+The [A57 build panel](../bench/vldb/unified/succinct/results/stack-a57/)
+at `6a39997ae` compares A47's ternary hierarchy with the same A56
+policy under A50 `both` and A57 `stack`. Real pilots force movement at
+64 bytes. Regular and collision use the size guard at 64. The other
+five synthetic cases use the guard at zero. One instrumented primer
+per arm records grants, depth, price, selected columns and image hash.
+Three cyclic permutations followed individually by their reverses
+give six uninstrumented builds per arm. The replay checks arm identity
+and every hash, including prior A56 hashes on real and regular or
+collision graphs. The panel checks image equivalence only. It issues
+no SPARQL and uses no held-out data.
+
+| Graph | Stack result | Grants in A50 | A47 ms | A50 ms | A57 ms | RSS A50 / A57 MB |
+|---|---|---:|---:|---:|---:|---:|
+| Ontology | proved | 362 | 7.13 | 9.07 | 9.02 | 8.35 / 8.35 |
+| Citations | fallback | 79,735 | 34.94 | 47.48 | 50.62 | 31.24 / 31.24 |
+| Regular | proved | 234,111 | 114.65 | 124.14 | 113.72 | 80.40 / 79.59 |
+| Collision | proved | 234,111 | 115.62 | 124.35 | 113.73 | 81.36 / 81.18 |
+| Uniform | proved | 658,054 | 85.98 | 130.82 | 108.61 | 90.98 / 61.36 |
+| Skew | fallback | 501,008 | 114.22 | 166.75 | 181.10 | 92.08 / 91.28 |
+| Sparse | no candidate | 0 | 340.60 | 370.21 | 367.48 | 96.56 / 95.85 |
+| Repeated | fallback | 1,025 | 71.65 | 100.28 | 110.76 | 50.62 / 49.87 |
+| Tagged | proved | 0 | 247.62 | 268.04 | 267.41 | 70.36 / 69.95 |
+
+Values are medians of internal build time and process peak RSS in
+decimal MB on a shared machine. A57 saved planning time on regular
+and uniform. The differences from A47 on the regular graph are too
+small for a throughput claim. On skew A50 directly certifies a
+non-prefix set but A57 pays for a failed attempt first. Repeated
+already compresses nearly a million events into 1,025 vertices, so
+even a small linear pass costs extra. No control changes defaults.
+
+Audit with `python3 -B stack_panel.py --graph regular` and substitute
+the graph name. Replay with `--builder <main> --data <pilot-root>
+--output <new-dir>`. Supply `--reference <vertical-a56>` for a separate
+set of earlier receipts.
+
+## A58. Intersect near-functional lanes via piecewise translations
+
+Swapping two incidences can leave every row degree and every column
+frequency unchanged and still invalidate A53's whole assignment. A58
+stores the displacement caused by this swap in the affected lanes.
+It represents each column completely in a single stream. The ordinary
+ordered posting path, direct membership tests and bulk carries share
+this same representation.
+
+```text
+A56   all positions are owners             any collision → independent masks
+A58   concatenate sorted owner slices      owner ↔ slot via sparse breakpoints
+        left piece + displacement  ─┐
+                                     ∧ → common owners in ascending order
+        right piece + displacement ─┘    merge at changed owners separately
+```
+
+**Candidate and layout.** Set `TL_SUCCINCT_AXIS=closure-shift-λ` or
+`detach-shift-λ`. A58 first tries A56. When the prior planner leaves
+independent masks on a domain of size `d`, try `g = max(1,⌊t/d+½⌋)`
+for `t` direct occurrences. Keep the cyclic assignment of the `k`
+labels. In each lane concatenate the digits of each owner in ascending
+order. Let `f(r)` be the number of digits at owners below `r`. Store
+`(r,f(r+1))` only when `f(r+1)−f(r)≠1`. A shifted image requires a
+change, `g≤32`, each lane alphabet in `[2,4096]` and at most 65,535
+occurrences per label. Each candidate must beat the exact cost of the
+direct masks in that same coordinate space. The outer size guard,
+when requested, still compares the final proposal with A47. This
+search can reject a better regrouping of labels or a better support.
+
+`TLSUCC18` retains the packed keys and support of A56. Each lane now
+has a header with its symbol count and number of changes in two
+little-endian u32 fields. Next come the pairs above, two u32 fields
+per change, then A56's tiles and checkpoints with the lane's own
+symbol count replacing `d`. Thus the charged replacement is
+`8⌈k/2⌉ + 8g + 8E + Σᵢ vertical(mᵢ,qᵢ)` bytes for `E` total changes,
+lane lengths `mᵢ` and lane alphabets `qᵢ`. Building the displacement
+tables takes `O(gd + t)` work and `O(d + E)` auxiliary words beyond
+the existing column batches, then the usual vertical encoding cost.
+The builder rejects the proposal as soon as this overhead erases its
+saving. Opening checks ordered, nonredundant changes, valid lengths,
+strictly ordered digits within repeated rows and all vertical checks.
+A row absent in every lane requires a global domain and a live residual.
+
+**Address proof.** Use the virtual pair `(−1,0)` when no predecessor
+exists. Given `r` and the last pair `(s,e)` with `s<r`, all intervening
+rows have degree one, so `f(r)=e+r−s−1`. For physical slot `p` take
+the last pair with `e≤p`, including ties caused by consecutive holes.
+The owner is the smaller of `s+1+p−e` and the next changed row, or
+just the former when there is no next change. Before the next change
+the inverse has slope one. Overshoot must land in that next row's
+long slice, since its end exceeds `p`. Both directions use a single
+binary search. Rank composes `f` with lane rank, select composes lane
+select with this inverse. Strict digit order ensures no duplicate
+label within an owner.
+
+**Join proof.** Clip partial terminal intervals as in A55. Between two
+consecutive changed coordinates in the union of the lanes' breakpoints,
+each lane has exactly one digit per owner. Extract equality words of
+up to 64 consecutive slots from each lane, starting at that lane's own
+`f(r)`. At most two physical tiles per side are needed. Bit `j` on both
+sides now names owner `r+j`, so AND followed by popcount or ordered bit
+extraction is exact. At each changed owner test membership in the two
+sorted slices. For different labels in a single lane only the changed
+owners can match. Equal labels in one lane keep A53's intersection of
+terminal spans. For `z` clipped owners, `e` relevant changes, total
+alphabet width `b` and `a` digits inspected at changed owners, the work
+after clipping is `O(log(E+1) + b(⌈z/64⌉+e+a))` plus output. The
+intra-lane case skips all ordinary words. No posting list is decoded.
+
+An SP meet merges the two digit slices in each lane. A row range weighs
+`Σᵢ(fᵢ(end)−fᵢ(start))` direct edges. Bulk carry uses that exact weight
+and A56's cursor directory. Restoration starts with `g` reserved slots
+per active owner and corrects each changed degree, then reuses the
+newly built delimiter to locate the direct portions requiring sorting.
+The explicit scratch grant is unchanged.
+
+The 149-test run includes an exhaustive check over 87,380 degree vectors
+of lengths one to eight with degrees zero through three. Independent
+masked intersections cover partial words, mixed shifts, repeated and
+missing rows, same-lane witnesses and interrupted output. Tests also
+exercise truncation, corrupted counts and order below the outer checksum,
+every support format, exact scratch cutoffs, all six orders and both
+signed and unsigned envelopes. Five additional configurations each
+passed the external 262-case validator.
+
+## A59. Wide owner tags and an explicit scale refusal
+
+A full OPS or OSP traversal can exceed a 32-bit combined SP code long
+before the number of nonempty SP rows exceeds 32 bits. The older tile
+operator can already process wide codes in bounded tiles in flat
+indexes. It cannot consume overlapping projections and can reject an
+oversized OSP tie. A59 adds a wide route to full stable carries. The
+image is unchanged.
+
+```text
+flat or projected Y
+    PS ordinals → stable carries to object runs
+                     ├─ OPS → ordinal order
+                     └─ OSP → sort by (subject, ordinal) only within ties
+    pair dictionary (S:u32,P:u16) → resolve tags → translate RDF IDs
+SOP
+    restored object codes → subject-local (O:u32,P:u32) sort → translate
+```
+
+Enable `TL_SUCCINCT_WIDE=ordinal` with the existing sweep and projection
+controls. The number of predicates must be at most 65,536. For each of
+`m` nonempty PS rows store a u32 subject and a u16 predicate temporarily
+and carry the u32 row number. Each object occurs at most once in one PS
+row. Hence stable carries already give strictly increasing ordinals in
+each object run, which is OPS order. For OSP sort on subject and then
+ordinal. Ordinals of one subject increase with predicate. The original
+32-bit routes still serve narrow domains. SOP expands each local sort
+key to two u32 words only when required. It charges the largest subject
+before emitting anything, counting the admission pass even if declined.
+
+`TL_SUCCINCT_SWEEP_MIB` sets a process-wide per-operation scratch grant
+in MiB, default 64. As before 64 KiB is reserved for short paths and
+stack. Invalid, zero and overflowing declarations grant zero slots.
+This cap covers explicit temporary sweep arrays. It excludes the
+immutable index, result consumer, binary and allocator. A low cap can
+still cause the ordinary scalar fallback. Work charges each temporary
+owner and ordinal write, every sort submission and all immutable index
+accesses using the prior counter convention. Temporary array reads
+during sorting are outside the nominal index read counter.
+
+**Space proof.** Let `n` be distinct edges and `V(n)` the byte count of
+one rank vector with 512-bit samples. Units of the following inequalities
+are u32 words. A wide full carry reserves `n+m+⌈m/2⌉` words and reuses
+`t≤n` more between support expansion and the object pass. It requires
+`t≥⌊n/2⌋` plus the existing direct-column admission check if needed.
+The source-order route on unsigned supports occupies at most
+`n+m+P+2L` words for `P` predicates and maximum subject degree `L`,
+or the earlier peak for the initial inversions, whichever is larger.
+Restoring the projection has a separate peak of
+`n+⌊n/2⌋+2V(n)/4` words. One marker of size `V(n)/4` can remain live
+during source emission, plus an optional object map of at most `n/4`
+words. The dense POS optimization can use `n` words for the restored
+objects and at most `3n+⌈n/32⌉` more for support, offsets, live flags
+and the largest predicate, plus the same marker and map.
+
+**Scope.** [The preflight calculator](../bench/vldb/unified/succinct/scale_budget.py)
+models the ordinary fused A47 builder on a 64-bit host with the
+single-pass scatter and default stable projection construction.
+Leave forest, chain, terminal, quotient and cut-selection alternatives
+unset. Set `TL_SUCCINCT_BUILD=fused`, `TL_SUCCINCT_ASSEMBLY=emit` and
+`TL_SUCCINCT_AXIS=ternary-price`. The object projection is at most
+`(1+⌈log₂ n⌉)V(n)` bytes because the unprojected candidate participates.
+The SP section is at most `(1+⌈log₂ P⌉)V(n)`. An alphabet of length `u`
+can always use a list. Its Elias–Fano alternative has at most `2u`
+high bits and at most `u(64−⌊log₂ u⌋)` low bits. Maximize the latter
+at the domain bound and just below powers of two. The calculator
+includes rounding, smaller special encodings and header slack.
+Build estimates use the capacity of live large arrays under the
+tested Rust doubling convention, including overlap on reallocation,
+plus the 24-byte-per-row raw input. These are planning bounds on
+array contents. RSS, address-space reservation by the allocator and
+timings require actual measurements. They exclude the external RDF
+dictionary and other programs.
+
+For 100,000,000 rows, at most 92,498,623 subjects and 8,604 predicates,
+the [preflight](../bench/vldb/unified/succinct/results/scale-a59/admit.json)
+allows a 1,792 MiB sweep grant inside a 24 GiB process cap. The largest
+modeled sweep needs 1,726,628,040 bytes including the stack allowance.
+[At 1,253,567,798 rows](../bench/vldb/unified/succinct/results/scale-a59/refuse.json)
+the input vector alone requests 30,085,627,152 bytes, exceeding the
+25,769,803,776-byte cap before any index construction. This is a
+reproducible preflight refusal. No allocation failure was induced.
+
+Run `python3 -B scale_budget.py --rows 100000000` and repeat with
+`--rows 1253567798`, which exits 2. Audit with `python3 -B -m unittest
+test_scale_budget`. The 153 combined tests include exact-grant and
+one-word-short admission, interrupted output, 33-bit SP and OP
+domains, sparse IDs and both projected and flat carries. Repeat
+the `transport::scale` subset with `TL_SUCCINCT_SWEEP=all`,
+`TL_SUCCINCT_FORK_SCAN=all`, `TL_SUCCINCT_WIDE=ordinal` and
+`TL_SUCCINCT_SWEEP_MIB` set first to 0 and then to 1792. These
+checks use small data to force the same width transitions.
+
+## A60 · Stable scatter from two ordered feeds
+
+The [stream builder](../bench/vldb/unified/succinct/feed.rs) targets the
+same unsigned ternary-priced image as A47. It removes the raw triple tape,
+unpacked group offsets and concurrent SP and object matrices from
+construction. It requires two readings of the same graph in different
+orders. Charge both producer passes and any sort or staging needed to
+obtain them. A relation sorted only in SPO order does not provide free POS.
+
+```text
+A59  resident SPO triples -> sorted alphabets -> SP + PSO offsets -> both matrices -> bytes
+A60  POS -> predicate ends + O keys
+          + SPO -> packed SP stream + marked PSO codes -> quote projection
+                                                        -> write maps
+                                                        -> write SP, drop
+                                                        -> write object hierarchy
+```
+
+**Contract.** Every record is three little-endian u64 IDs. The first feed
+is physical `[P,O,S]` in POS order. The optional final `--canonical-pos`
+changes its record layout to `[S,P,O]` and preserves POS sort priority.
+The second is always `[S,P,O]` in SPO order. Each may contain repetitions
+of adjacent records, which collapse independently. Declare the exact number
+`n` of distinct triples after collapse and an upper bound `s` on distinct
+subjects. The supported envelope is a 64-bit host, `0 ≤ n ≤ 2³¹`, at most
+32,768 predicates and any u64 IDs including 0 and `u64::MAX`. A zero graph
+accepts empty feeds and a zero subject bound. Nonempty input requires a
+positive bound. A larger bound than `n` is tightened to `n`. Missing or
+partial rows, decreasing order, excess declarations, exhausted subject
+space and inconsistent term inventories are errors.
+
+**Correctness.** On the first pass, adjacent distinct objects within each
+predicate suffice to form the union of the object alphabet. Sorting and
+deduplicating that union gives the same ordinals as the in-memory builder.
+The cumulative edge counts partition `[0,n)` into disjoint intervals
+in predicate order. SPO visits all occurrences of a fixed predicate
+in increasing `(S,O)` order. Stable successive writes to the predicate
+interval therefore reconstruct PSO. The high bit of each object code
+marks the first edge in an SP group. A second stream in SPO order stores
+one 15-bit predicate per group, with its high bit marking a new subject.
+Extracting these two bitplanes yields the same PS and S boundaries as
+the old vector of offsets. The first matrix uses the same stable LSD
+partitions. Before emitting the first header, the priced object
+projection is determined from the marked PSO stream. Delaying the
+partitions until after the first matrix is dropped changes neither the
+decision nor the image.
+
+The builder checks that predicate counts match, every object is used
+and a commutative 64-bit sum agrees across orders. This sum can collide.
+The construction proof assumes the same distinct graph in both feeds.
+Use native producer SHA-256 receipts and independent answer verification.
+No checksum in this format authenticates untrusted inputs. Bind the sample
+before sorting. Independently sampling the two orders by position does
+not in general select the same graph.
+
+**Space bound.** Write `V(n) = 8(⌈n/64⌉ + ⌈n/512⌉)`. The implementation
+checks the maximum of three simultaneous bulk array bounds before opening
+either reader. Each includes another 8 MiB for predicate tables, framing,
+the fragmented tape reader and small metadata.
+
+| Phase | Bytes before allowance | Reason |
+|---|---:|---|
+| Scatter and map emission | `14n + 8s + 5V(n)` | Up to `n` u64 object keys, `s` subject keys, `n` u32 object codes and `n` u16 predicate codes. |
+| SP | `12n + 16V(n)` | Marked PSO and at most two u32 SP arrays, one PS boundary vector and at most 15 predicate layers. |
+| Object projection | `8n + 38V(n)` | Two u32 arrays, retained prefix planes and the active split. |
+
+The temporary rank maps split the ordered alphabet by its four high
+bits. Contiguous intervals need no bitmaps. For spans at most twice
+their population, the bitmaps collectively occupy at most `2V(n)`
+plus rounding per tag. Sparse parts search the sorted keys directly.
+A coverage bitmap fits `V(n)`. These arrays die before map emission,
+when the PS marks and at most one bitmap of span `4n` coexist. For
+Elias–Fano the high plane is built first and the low plane is packed
+into the original allocation. At width below 64 the writer cannot
+overwrite an unread symbol. In the final phase the unprojected image
+is a candidate of at most `32V(n)` bytes. Each retained level is part of
+the chosen image. Six further vectors cover both versions of the start
+plane and an active pair of child planes and their ternary replacement.
+Construction here fixes the ordinary split builder, excluding the
+optional path counters.
+
+These estimates address live array capacities. The writer, allocator,
+binary, producer and OS are separate. At `s = 92,498,623` the 100M and
+1,253,567,798-row planning peaks are 2,218,690,112 and 19,179,741,644
+bytes respectively. Both admit a 22,528 MiB array grant within a separate
+24 GiB process cap. A 16,384 MiB grant refuses the larger input before
+any FIFO is opened. These are preflight decisions, with no claim of
+observed full-scale completion, RSS or throughput.
+
+Run in `bench/vldb/unified/succinct`. Supply two paths, or use `-` for
+one stdin source. The first reader is drained and closed before opening
+the second. `build` requires a new image path and syncs the completed
+file. Keep partial files from failed attempts separate from valid images.
+`compare` checks bytes against an existing image including exact EOF.
+
+```sh
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 stream.rs -o stream
+./stream preflight 100000000 92498623 22528
+./stream preflight 1253567798 92498623 22528
+./stream preflight 1253567798 92498623 16384  # expected refusal
+./stream build "$N" "$S" 22528 "$POS" "$SPO" "$NEW_IMAGE"
+./stream compare "$N" "$S" 22528 "$POS" "$SPO" "$A47_IMAGE"
+```
+
+**Small independent controls.** Build the resident harness from
+`74f198b83`, then run the following command from this revision for
+each ascending distinct SPO dump. The
+[checker](../bench/vldb/unified/succinct/feed_check.py) materializes
+and sorts the two orders independently in Python. It uses two FIFOs with
+fragmented writes, then a second pass with canonical POS over stdin. It
+also checks cardinalities, accounting, image identity and both large
+preflight cases. This is a correctness experiment with no timing claim.
+
+```sh
+python3 -B feed_check.py --stream ./stream --builder "$A59_MAIN" --rows "$SPO"
+```
+
+| Input | Distinct | SP rows | Bytes | A59 identity |
+|---|---:|---:|---:|---|
+| [Ontology](../bench/vldb/unified/succinct/results/feed-a60/ontology.json) | 71,496 | 51,694 | 192,968 | Exact |
+| [Citations](../bench/vldb/unified/succinct/results/feed-a60/citations.json) | 352,807 | 25,059 | 598,960 | Exact |
+
+Both selected a projected image. The combined 158-test suite also checks
+empty and flat images, all six sorted orders, all 16 tag regions, rank
+holes, Elias–Fano boundaries, asymmetric duplicates, mismatched feeds
+with equal marginals, the exact 32,768-predicate limit, short reads and
+interrupted reads. Both readers remain unopened on grant refusal.
+
+## A61 · Single-pass reader for the bounded image
+
+A60 avoids the raw relation at build time. The ordinary `Index::open`
+caller still has the full encoded file in memory when the restored index
+is ready. The [bounded parser](../bench/vldb/unified/succinct/image/input.rs)
+reads one copy directly into the final arrays. The public entry point
+`Relation::open_reader(input: &mut dyn Read, bytes: usize, grant: u64)`
+requires the exact file length and a caller-selected byte grant. It
+supports the unsigned `TLSUCC03` and `TLSUCC13` variants within the A60
+dimensions. Other layouts continue to use the slice API. Both paths use
+the same field parsers and configuration.
+
+```text
+Before   file -> raw image -> validate checksum -> parse resident vectors
+A61      file -> bounded reader -> parse vectors and accumulate checksum
+                                  -> require exact trailer and EOF -> serve
+```
+
+The grant must cover file length plus 1 MiB before the first allocation
+or read. Length arithmetic is checked, and the reader compares vector
+sizes with the remaining payload before reserving. It preflights complete
+rank directories, matrices and Elias–Fano planes. Every resident payload
+word occupies one position in the source image. Sample directories are
+recomputed into the final vectors and compared word by word. Metadata
+uses a fixed number of structures per level, at most 15 predicate and
+31 object levels, one 64 KiB input buffer and an 8 KiB conversion buffer.
+The allowance is for these structures. As before, external resources,
+runtime and allocator costs need separate measurement. Verify trusted
+producer identities. Neither checksum nor structural checks establish
+that an adversarially regenerated image denotes the intended relation.
+
+Compile `stream.rs` as in A60. Run `./stream verify "$IMAGE" 22528` to
+check structural reopening, total bytes and cardinality. Add `--verify`
+to the A60 checker to exercise both exact fit and refusal at MiB
+granularity. The [ontology](../bench/vldb/unified/succinct/results/reader-a61/ontology.json)
+and [citations](../bench/vldb/unified/succinct/results/reader-a61/citations.json)
+controls both admit a 2 MiB grant and refuse 1 MiB. The 162 combined
+tests include exact-byte and one-byte-short grant checks, fragmented
+reads, invalid declared lengths, directory tampering with recomputed
+checksums, a terminal I/O error, every single-byte truncation, altered
+bytes and appended tails on a projected fixture. One [failed hand-built
+fixture](../bench/vldb/unified/succinct/results/reader-a61/fixture-correction.json)
+initially assumed zero rank subprefixes in a one-row image. The last
+three subprefixes all include its set bit. The corrected fixture also
+checks rejection of the original zero field. The reader did not change
+for that correction.
+
+## A62 · Owner pages for wide OPS and OSP
+
+The A59 ordinal carry solves over-wide pair keys. It retains a temporary
+PS dictionary of one u32 subject and one u16 predicate per SP row.
+`TL_SUCCINCT_WIDE=pages` enables a [page
+directory](../bench/vldb/unified/succinct/transport/scale/pages.rs)
+for this scratch data. It leaves the image unchanged. Trigger conditions
+remain a full object-first carry and joint SP width above 32. On the
+unsigned image the temporary routing plane is now limited to half
+the edge count. Use `ordinal` as the independent control.
+
+```text
+Before   carried PS rank -> subject[rank] + predicate[rank]
+A62      carried PS rank -> low16[rank] + header[rank / 64]
+                                            | direct high key
+                                            | mixed -> local change mask -> high key
+```
+
+**Bound and invariant.** Define the ordered high key of each PS row
+as `(P, S >> 16)` using dense role ordinals. Each predicate has strictly
+increasing subject codes. Thus for `m` SP rows, `P` predicates and `S`
+subjects there are at most `R = min(m, P⌈S/65536⌉)` distinct high runs.
+A header for each group of 64 rows stores the common high key directly
+if all rows agree. Otherwise it points to a 64-bit change mask, the first
+key and the key after each change. The population count through the
+requested slot identifies that row's key. Restoring the low half gives
+exactly the original subject and predicate. OPS already has the right
+order. OSP orders a tied run by `(S, PS rank)`, which also preserves
+predicate order at each subject.
+
+For `m>0` write `B=⌈m/64⌉` and `C=R−1`. There are at most `min(C,B)`
+mixed pages. The bound in u32 slots is
+`⌈m/2⌉ + B + C + 3 min(C,B)`. A plan with no saving, an unsupported
+key width or an oversized displacement retains the dense representation.
+Expansion allocates the u32 owner array first and releases it before
+allocating the carried tag array. Since `m≤n` it never increases the
+peak. The page writer charges the low fields, headers and every scratch
+word written, including overwrites of the reserved masks. Random reads
+of these temporary arrays remain outside the nominal immutable-index
+byte counter, as in the ordinal control.
+
+At the full WDBench bounds with unknown `m≤n=1,253,567,798`, the
+largest directory uses 694,966,284 u32 slots. Together with `n` tags,
+`⌊n/2⌋` routing slots and 64 KiB of metadata this gives 10,301,337,460
+bytes. The combined 164 tests exercise the exact grant and a one-word
+shortfall, all 63 changes in a page, a transition across a 16-bit
+subject boundary, real 33-bit joint domain widths, detached controls,
+prefix stops and unbounded output. These are capacity and correctness
+results. The extra lookup and tighter routing plane may add latency.
+
+## A63 · Bounded source scans and six-order envelope
+
+Under `TL_SUCCINCT_SOURCE=bounded`, the unsigned source scan inverts
+the predicate matrix directly into u16 labels. The [new
+traversal](../bench/vldb/unified/succinct/transport/source/bounded.rs)
+supports SPO, SOP and PSO. Pair it with A62 for the wide object orders.
+POS uses the direct carry and skips a speculative restoration of PSO.
+
+```text
+Before   restore objects + SP u32 labels -> gather an entire S star -> sort
+A63      restore objects + SP u16 labels -> advance one list per P -> merge
+                                         -> scatter S low halves + counts -> PSO
+```
+
+**Invariants.** Let `r` index the next ordered PSO run for each predicate.
+In SPO order, advancing `r[p]` once per SP row consumes each run once.
+SOP has the same row traversal. At a subject with multiple predicates
+it merges the sorted runs with a heap holding at most one candidate per
+predicate. The tuple `(object, predicate, end)` orders candidates by the
+two remaining keys. Each pop advances only the winning predicate. A
+large degree does not imply large scratch memory. The heap can add CPU
+cost on short runs and uses `O(log P)` work per emitted value.
+
+For PSO, scatter just the low u16 of the subject into the PS ordinal and
+increment a counter for `(predicate, high subject half)`. Within each
+predicate, strictly increasing subject ordinals visit each high half in
+one contiguous run, allowing reconstruction from counts alone. Missing
+high halves have zero counts. Ties on one PS row retain the existing
+sorted object stream.
+
+**Capacity.** In units of u32 slots let `D = V(n)/4`, `H = ⌈m/2⌉` and
+`K = ⌈S/65536⌉`. The projected restore uses at most
+`n + ⌈n/2⌉ + 2D` including both live delimiter arrays. The following
+source phase has `n+D` slots for objects and one delimiter. Add `2H`
+for the two short label planes, then drop the auxiliary plane. The final
+phase adds `H+P` for SPO, `H+4P` for SOP or `2H+P(K+1)` for PSO to the
+same `n+D`. The maximum of these phases is sufficient. A single predicate
+needs no heap. POS uses at most `2n` slots, as do narrow object orders.
+Use A62's bound for wider pairs. The bound grows monotonically in `m`.
+The [calculator](../bench/vldb/unified/succinct/stream_budget.py) uses
+`m=n` when no SP census is available and includes a 64 KiB allowance.
+
+Run the exact controls and install the runtime profile in a shell with
+no other `TL_SUCCINCT_*` settings. `carry` enables bulk scans above the
+existing 32,768-row threshold. `merge` enables projected source recovery
+without the optional object map. No fast-path guarantee is made for a
+bound prefix, an interrupted scan, or a graph outside these conditions.
+
+```sh
+python3 -B -m unittest test_scale_budget test_stream_budget
+python3 -B stream_budget.py --rows 100000000 --sweep-mib 1792
+python3 -B stream_budget.py --rows 1253567798
+python3 -B stream_budget.py --rows 1253567798 --sweep-mib 1792  # refusal
+export TL_SUCCINCT_SWEEP=carry TL_SUCCINCT_SWEEP_MIB=9984
+export TL_SUCCINCT_WIDE=pages TL_SUCCINCT_SOURCE=bounded
+export TL_SUCCINCT_FORK_SCAN=merge TL_SUCCINCT_ROUTE=fan
+export TL_SUCCINCT_SPILL=pair TL_SUCCINCT_SELECT=table
+export TL_SUCCINCT_SEEK=pair TL_SUCCINCT_ALIGN=fork-merge
+```
+
+[100M](../bench/vldb/unified/succinct/results/stream-a63/sample.json)
+admits the 1,792 MiB sweep grant. The [full
+graph](../bench/vldb/unified/succinct/results/stream-a63/full.json)
+requires at most 9,825 MiB of sweep arrays rounded up. A 9,984 MiB grant
+and the 14,430,974,168-byte image ceiling leave 869,846,824 bytes in
+the 24 GiB address space. The smaller [1,792 MiB
+grant](../bench/vldb/unified/succinct/results/stream-a63/reject.json)
+is insufficient for complete coverage. This is a planning exercise.
+It assumes no other concurrent query in the process. Allocator slack,
+runtime reservation, producer and dictionary memory, output materialization
+and throughput need measurement. Build via A60 and reopen via A61 to
+avoid the two larger raw copies in the resident control.
+
+## A58 experiment registration · degree-preserving exchanges
+
+Freeze the following near-function stress test before recording the
+A58 panel. Use the Rust drivers at `708487b3a` with the [exchange
+generator](../bench/vldb/unified/succinct/shift_packets.py) and
+[panel](../bench/vldb/unified/succinct/shift_panel.py). The two real
+training dumps repeat the forced A56 proposal `detach-planes-64` and
+`detach-shift-64`. The synthetic runs fix the automatic support and
+`closure-planes-64` versus `closure-shift-64`.
+
+Use the one-million-edge regular source of A53. Pair owner `i` with
+`i+50,000` in ascending order. Skip pairs having the same bucket.
+Exchange owner `i`'s lane-zero label and its partner's lane-one label
+for the first `e` eligible pairs. The two new incidences were absent
+because the buckets differ. Every row degree and every object frequency
+is unchanged. Exactly two lanes at two owners deviate per exchange.
+The doses are `0, 1, 8, 64, 512, 2048, 2875, 2876, 4096`. Relative to
+A56, assume A52 retains the same 256 labels and 100,000 live owners.
+For positive `e` the predicted saving is then
+`max(0, 92056−32−32e)` bytes. This predicts the last 24-byte gain at
+2,875 exchanges and a rejection at 2,876. Preserve an unexpected choice
+or a failed prediction. The zero dose must reproduce A56 exactly.
+
+Rebuild the four arms in ABBA order per dose. Retain all four probe
+traces, including first cycles, and use the last three cycles of each
+for descriptive latency. Independently generate point references and
+six full ordered digests in Python. Each candidate performs all six
+full proof scans once and timed scans twice. Compare every changed
+position directly against the old mask. The shared host is uncontrolled.
+No throughput inference follows from two repetitions. Check the pilot
+builds and every new source via `python3 -B shift_panel.py --replay`.
+
+```sh
+python3 -B -m unittest test_shift_packets
+python3 -B shift_panel.py --data "$DATA" --builder "$MAIN58" \
+  --driver "$PROBES58" --sweep "$SWEEP58" --output "$EMPTY"
+```
+
+## Delayed split replication for A51–A57
+
+The executable pins and SHA-256 values are in the [driver
+ledger](../bench/vldb/unified/succinct/results/split-drivers.json).
+The A52 runner receives the corrected reverse driver. Split runs
+only its construction and scan workloads. The directional executable
+is used on the two training dumps. This screen uses one low-priority
+worker, unpinned with uncontrolled cache on the same shared host.
+Timings are diagnostic. Do not pool observations across binaries.
+
+Use the exact split dump documented with A28. The ten-case ordered
+packet consists of six complete permutations and four POS scans
+restricted to predicates 500001, 500002, 500003 and 500008. They emit
+67,760,000 rows in total. The separately priced scalar prefix emits
+the first 16,384 rows of SPO. A prefix cost includes all setup work,
+so an algorithm that reconstructs the whole input may lose even
+when it wins on a complete output. Only the complete packet contributes
+to the ten-case totals in the [joined audit](../bench/vldb/unified/succinct/split_audit.py).
+
+
+### A51 full-order ablation
+
+[Reopened images](../bench/vldb/unified/succinct/results/moved-a51/)
+used exactly the earlier controls. The ontology comparison intentionally
+forces A49's rejected 64-byte proposal against unsigned A47. Citations
+uses the signed 64-byte choice, split the signed 512-byte choice.
+Separate SHA-256 proofs in fresh processes and two timed ABBA observations
+per cell use the same verifier. Every run is a low-priority, unpinned,
+single-worker diagnostic with uncontrolled cache state. The median of
+two samples here is only descriptive. The Python replay independently
+sorts the original pilot predicates. On split the full digests are
+the frozen ten-case transport packet. Its additional SPO prefix has
+16,384 positions, fixed before measurement, with a separate digest
+of the source prefix. It does not prove a complete scalar SPO scan.
+
+| Graph and order | A47 scalar | A49 scalar | A47 bulk | A49 bulk |
+|---|---:|---:|---:|---:|
+| Ontology SPO | 50.23 | 105.30 | 3.05 | 5.96 |
+| Ontology POS | 133.33 | 109.02 | 3.68 | 6.13 |
+| Ontology single-valued predicate POS | 4.32 | 5.47 | 0.56 | 0.63 |
+| Citations SPO | 221.67 | 427.29 | 22.72 | 29.74 |
+| Citations PSO | 204.36 | 422.65 | 23.25 | 30.56 |
+| Citations POS | 1,052.23 | 888.23 | 53.80 | 54.26 |
+| Citations OSP | 1,074.16 | 903.74 | 47.31 | 40.91 |
+| Citations OPS | 1,011.27 | 886.36 | 40.42 | 40.44 |
+
+Values are elapsed milliseconds including the ordered fold. Full POS
+with carry alone takes 44.20 and 40.61 ms on citations. The restored
+source wins neither case. In the 2,820-row ontology predicate each
+subject occurs exactly once. Citations has one predicate, so its
+nominal minimum-degree slot repeats the maximum-degree one and adds
+no independent evidence. The split 512-byte configuration's storage
+savings do not imply the same performance ratios on these real data.
+
+
+The split run overlapped a separate four-second low-priority build
+during the A51 window. In particular the two scalar A47 POS times
+were 44.40 s and 27.61 s. Retain both. The following medians are
+elapsed milliseconds over the two timed runs per condition.
+
+| Split order and setting | A47 | A49 |
+|---|---:|---:|
+| SPO first 16,384 scalar | 19.85 | 911.68 |
+| SPO first 16,384 bulk | 463.70 | 652.63 |
+| POS scalar | 36,004.85 | 18,407.34 |
+| POS carry | 804.74 | 929.17 |
+| POS bulk | 692.61 | 812.45 |
+| POS 500001 scalar | 14,217.38 | 3,923.17 |
+| POS 500001 bulk | 107.56 | 89.63 |
+| Ten complete bulk cases | 3,699.49 | 4,255.91 |
+
+Moving the columns shrinks the 26,877,072-byte signed hierarchy to
+25,639,800 bytes. It can save large amounts of scalar POS work.
+The cost of consulting 1,560 columns for subject-first output is
+severe, with a 45.9× scalar prefix slowdown. The A46 bulk route can
+avoid repeated column probes and still lose on a short prefix due to
+initial reconstruction. The A47 control's prefix itself is 23.4×
+slower with bulk. The predicate 500001 gain persists in bulk, whereas
+the full POS result reverses direction.
+
+### A52 coordinate reduction
+
+The [A52 ledger](../bench/vldb/unified/succinct/results/local-a52/split.jsonl)
+records a contiguous domain of 500,000 PS rows instead of 4,000,000,
+with eight new directory bytes and a net reduction of 750,776 bytes.
+The two timed ten-case packet medians within this executable are
+3,722.27 ms for moved and 4,032.84 ms for local, with full POS rising
+from 724.14 to 784.41 ms. This is a space result with a time loss.
+The scalar controls in A52 are proof executions only.
+
+### A53 to A55 single-copy lanes
+
+The [three-image A53
+panel](../bench/vldb/unified/succinct/results/lanes-a53/) accepted
+`g=4`, `k=1,560` on `d=500,000` active rows. Decoding the functions
+reproduces all 2,000,000 incidences. The moved encoding including its
+conditional support decreases from 2,742,568 to 2,537,768 bytes.
+The complete image saves only 204,800 bytes relative to A52. Its only
+timed ten-case packet took 22.20 s versus 3.35 s for A47 and 3.93 s
+for A52. Every ordered proof passed. The high scan cost prompted a
+separate comparison of bulk propagation of the same functions.
+
+[A54](../bench/vldb/unified/succinct/results/lane-sweep-a54/split.jsonl)
+uses A46 in all four arms. Both lane propagation directions together
+cut the ten-case median from 17.73 s to 4.97 s. Full SPO falls from
+3.21 s to 1.00 s and POS on 500001 from 1.30 s to 0.10 s. Work counters
+on the other three fixed predicates are identical, as expected where
+the selected columns do not participate. Each independent direction
+has a digest and counter check. Only jointly enabled and jointly
+disabled arms have timed observations.
+
+[A55](../bench/vldb/unified/succinct/results/lane-meet-a55/)
+measures reverse joins across two functions. Median elapsed microseconds
+of the two per-run medians over cycles 1–3 are shown below.
+
+| Representation and operator | Cross COUNT | Cross enumeration |
+|---|---:|---:|
+| A52 masks | 25.2 | 24.7 |
+| A53 ordinary inverse | 1,056.2 | 1,060.0 |
+| A55 stream | 1,331.3 | 1,329.3 |
+| A55 byte slices | 1,315.9 | 1,292.4 |
+
+Even the faster synchronization variant loses on both operations
+against the ordinary inverse. Per-call work remains in the traces.
+
+### A56 to A57 layout and construction
+
+[A56](../bench/vldb/unified/succinct/results/vertical-a56/) compares
+four independent physical choices within one executable. Use the same
+units as for A55 except for the last column, in seconds. The lanes
+arm uses the synchronized stream operator. A56's owner-aligned planes
+give up a factor of roughly three to A52 on cross-function enumeration.
+They win on active counts and within-function joins and save another
+87,936 bytes of navigation over A53's layout. Payload bytes are equal
+to A53. Neither change beats A47 on the whole ordered packet.
+
+| Layout | Image bytes | Active COUNT | Frequent seek | Within join | Cross join | Ten cases |
+|---|---:|---:|---:|---:|---:|---:|
+| Signed hierarchy | 26,877,072 | 3.17 | 12.27 | 5,131.37 | 5,097.70 | 4.30 |
+| Conditional masks | 24,889,024 | 197.95 | 0.87 | 30.39 | 30.42 | 4.80 |
+| Functions | 24,684,224 | 5.91 | 3.23 | 2.60 | 1,469.33 | 5.17 |
+| Owner-aligned planes | 24,596,288 | 0.52 | 1.69 | 0.65 | 90.50 | 4.64 |
+
+[A57](../bench/vldb/unified/succinct/results/stack-a57/split.jsonl)
+proved the same selected columns without materializing 1,410,945 grants
+or 1,487,616 events. Neither arm used a flow solve. Six fresh builds
+per arm gave medians of 2,249 ms with the A50 bounds, 2,190 ms with
+the stack and 1,993 ms with the signed A47 baseline. Corresponding peak
+RSS medians were 838.1, 837.9 and 809.6 decimal MB including input.
+The time saving over the graph procedure does not establish faster
+end-to-end ingestion. Repeating these choices on other distributions
+is essential given the rejections and overhead already seen on the
+smaller pilots.
+
+**Replay.** Compile the applicable drivers per release as in the preceding
+sections at the commits recorded by `results/split-drivers.json`. For
+a fresh trial use separate output directories. Pass `--graph split
+--data "$DATA"` on every command and supply the corresponding binaries.
+Use `--reference` pointing to the new A53 directory for A54, A55 and
+A56, and to A56 for A57. Run the scripts below without these extra
+arguments to audit the committed results without reading the dump.
+The joined audit checks image identity and byte components between
+releases as well as the individual proof and work signatures.
+
+```sh
+python3 -B moved_panel.py
+python3 -B local_panel.py --graph split
+python3 -B lanes_panel.py --graph split
+python3 -B lane_sweep.py --graph split
+python3 -B lane_meet.py --graph split
+python3 -B vertical_panel.py --graph split
+python3 -B stack_panel.py --graph split
+python3 -B split_audit.py
+```
+
+## A63 supplementary bound from the stored-role census
+
+A tighter ceiling applies to the immutable WD graph identified by the
+[Wave 48 manifest](../bench/results/vldb-wave48/import.json).
+The [second release check](../bench/results/vldb-wave49/release-check.json)
+confirms 825,288,511 source SP groups. The derivation changes only
+objects. Each distinct SP group after import has at least one source
+SP group, so `m ≤ 825,288,511`. Both the [HDT
+census](../bench/results/crj-closed/oversize-hdt.json) and [stored
+order census](../bench/results/crj-closed/oversize-rust.json)
+give `o = 305,877,616` objects and `s = 92,498,623` subjects. Their
+source, variant, mapping and manifest identities are checked by
+[the arithmetic replay](../bench/vldb/unified/succinct/stream_census.py).
+The 8,604 predicate source codes bound the number of distinct predicates.
+
+The prescribed A60 representation stores the subject boundary and
+fourteen predicate bits over at most `m` entries, costing `15V(m)`.
+The unprojected Y stream needs one boundary and at most 29 object
+bits over `n` edges. A47 prices the projected version against this
+candidate including level and prefix framing, so Y cannot exceed
+`30V(n)` plus the fixed image header. Applying the A59 alphabet
+bounds independently to each role gives the following byte envelope.
+
+| Part | Bytes at most |
+|---|---:|
+| Subject boundary and predicate matrix | 1,740,843,000 |
+| Object boundary and matrix or projected replacement | 5,288,489,280 |
+| Three maps including role framing | 1,927,918,464 |
+| Remaining framing allowance | 4,096 |
+| Complete immutable image | 8,957,254,840 |
+
+With only the object cap the image ceiling is 9,860,656,480 bytes.
+The recorded bound with both caps amounts to 7.145 bytes per triple.
+Adding the archived 3,086,177,252-byte lexical dictionary and allowing
+170 bytes for its old manifest gives 12,043,432,262 bytes, or 9.607
+bytes per triple. This arithmetic is 54.47% below the archived
+26,451,598,094-byte store. It assumes unchanged term IDs and metadata
+allowance. A new production manifest, optional query state, allocator
+slack, ingestion streams and temporary files are outside this comparison.
+There is no measured billion-row A60 result in this calculation.
+
+The A63 sweep bound becomes 9,565 MiB. Retaining the wider grant of
+9,984 MiB gives 6,343,566,152 bytes of planned address-space headroom.
+The original startup guard and unconditioned planning files remain
+unchanged. Check the selected feed's graph, row count, SP count and
+alphabet dimensions before applying this tighter bound to a run.
+
+```sh
+python3 -B stream_census.py
+python3 -B -m unittest test_stream_census
+```
+
+## A64 · Invert only a bound predicate's source rows
+
+A63 covers complete PSO. With P fixed it falls back to scalar source
+recovery. `TL_SUCCINCT_PREFIX=window` adds a separate opt-in PSO
+operator to the existing fork sweep. It accepts a single P value and
+an unbounded S interval. Use `TL_SUCCINCT_SWEEP=carry` and
+`TL_SUCCINCT_FORK_SCAN=merge` for the A63 controls. A missing predicate
+needs no allocation. A nonprojected or detached image, a smaller
+predicate than the sweep threshold, a role with over `2³¹` objects or
+an oversized workspace falls back before any output.
+
+```text
+Previous   P -> increasing owners -> repeated single-group searches
+Window     P -> contiguous PS interval -> overlapping projected subintervals
+                                          -> inverse low symbols, mark starts
+                              owners + ordered packet merge -> PSO
+```
+
+**Why two arrays suffice.** Child projections preserve the increasing
+order of their active PS rows. At a complete leaf, one marked code
+stands for each row. With a low suffix, expand only the selected packet
+interval and mark its first edge per active row. The object ordinal
+fits in 31 bits. Bit 31 marks packet starts in scratch, even when the
+RDF ID is `u64::MAX`. For a parent receiving both children, concatenate
+the left packet before the right packet and clear the second start.
+All left labels precede all right labels by the split bit. With only
+one child, retain its marks. This reconstructs each sorted PS packet
+and its boundary by induction. At the root, pairing with the increasing
+S owners gives exactly the fixed-P PSO stream. The fill index for each
+subtree advances by the actual number of reconstructed edges. A
+pending right subtree uses disjoint suffixes of both scratch planes.
+
+For `q` edges, `r` groups and support-selection cost `H` in u32 slots,
+admit `max(2q, q+r+H)` slots. The recursion uses two `q`-slot planes.
+After inversion the alternate plane is reused as owner storage or
+released before a masked support is expanded. Overlapping projected
+rows pay for both copies on their way down and for the parent copy
+on the way up. The work counters count all writes of decoded symbols,
+markers and merged positions, each immutable read and each emitted
+triple. No query-time sort is required. The upper time cost is
+`O(q·w(o))` plus owner selection and rank/select overhead. The
+initial edge-mass pass and full prefix reconstruction still precede
+the first callback. This leaves a potentially severe latency penalty
+for an interrupted prefix.
+
+The first refusal test used `Orientation::Binary` as a flat image.
+That layout is a valid two-plane projection and emitted rows as it
+should. The corrected test includes it in the positive set and uses
+`Orientation::Rows` for the flat decline. Tests cover exact and one
+word short budgets, early termination, sparse and extreme IDs, mixed
+trits, constant planes, full branches, residual labels and both
+signed and unsigned owners. These are correctness controls. A speed
+benefit requires separate measurements.
+
+One forced `closure-planes-0` run of the broader window test set
+also found a pre-existing test-only assumption. An older matrix test
+called `windowed` directly on a configured nonflat index. The preceding
+public dispatch returned the correct six ordered answers, then the
+private matrix kernel panicked at `columns/windows.rs:264`. The
+corrected fixture verifies public dispatch first and reconstructs a
+separate unsigned flat image for matrix-only calls. This changes no
+query routing. The two initial failures are preserved in the
+[diagnostic logs](../bench/vldb/unified/succinct/results/window-a64/).
+
+## Compatibility with the shared reader
+
+This branch restores the source and evidence of the independent
+succinct experiments to the shared reader. The previous release
+included A26–36 at `103f27da2` over the A17 reader. The first stage
+recovers A18–25 and keeps that later traversal work. Each source
+pin below identifies the isolated tree, including that stage's
+historical records. The delayed 10M
+panels use the separate evidence commit
+`bbe6216a8f464525766378e6f66f60488e2d5da7`. The timings in this document belong to those
+original drivers. Replaying an evidence check on the combined branch
+does not remeasure them. A successful combined conformance check
+does not by itself support a speed claim.
+
+```text
+Earlier  shared fibers -> flat edge labels, reverse positions
+                                ↑
+                         role maps with optional gap cuts
+
+Combined shared fibers -> position cursor when supported, else ordered seek
+                                   ↓
+                  single relation -> physical PS row projection
+                                   -> per-role maps with optional gap cuts
+```
+
+Forward cursors consume ordinary label positions only when each
+position denotes one edge. Other forward routes resume by ordered
+successor. Reverse terminal positions identify one edge even with
+a weighted high digit, so they can retain their direct inversion.
+If independent extracted postings can add answers, both directions
+use general successor. The exclusion mask of a ranked fiber build
+is borrowed throughout the core build.
+
+`TL_SUCCINCT_CUTS=span` still chooses a shorter role encoding after
+the selected physical plan. A20 prices the eligible terminal prefixes
+using uncut alphabets. For a reduced map, its two decoded endpoints
+recover the original span. Re-applying the original irregular map rule
+and subtracting the actual encoded bytes recovers the reduction in
+map bytes without expanding the map. The writer checks its original
+quote after adding back these savings. The combined plan has no claim
+of optimality over the joint space of gap choices and terminal prefixes.
+
+A first forced span test
+[expected the uncut 1,088-byte estimate](../bench/vldb/unified/succinct/results/compat-stages/a25-span-unadjusted.txt)
+to match the 992-byte image after gap removal. The 96-byte difference
+is exactly the saved map space. The test now uses the same adjustment
+as the writer and still requires byte equality. To verify the restored
+pricing evidence run `python3 -B band_score.py`, `python3 -B
+joint_check.py` and `python3 -B phase_score.py` from the succinct
+directory.
+
+Run `bash bench/vldb/unified/succinct/check.sh`. The hybrid adapter has
+a separate test and an independent answer verifier. From the
+`bench/vldb/unified` directory with Rust 1.100.0 run
+
+```sh
+rustc --edition=2021 -Dwarnings --cfg 'feature="fiber"' --test -Copt-level=1 hybrid/check.rs -o "$TMP/test"
+"$TMP/test" --test-threads=1
+TL_SUCCINCT_CUTS=span "$TMP/test" --test-threads=1 alphabet::cuts terminals::joint hybrid::
+rustc --edition=2021 -Dwarnings --cfg 'feature="fiber"' -Copt-level=1 hybrid/check.rs -o "$TMP/check"
+TL_SUCCINCT_CUTS=span "$TMP/check"
+```
+
+| Stage | Isolated tree | Scope |
+|---|---|---|
+| A18–25 | `de347149df8d531df6464129045ddc461bd24b8b` | Weighted transposition chain, extraction and quotient controls |
+| A37–40 | `0ead4d64858ed1278e29973c3233d8d458549eeb` | Signed support forest, owner expansion and common-rank matching |
+| A41–48 | `9f42408670539f0b5cfbf1ae5fa367e9513fe6b8` | Physical axes, overlapping projections, ordered carry and restoration |
+| A49–57 | `a7f6e1a51e18f93ffca4506bb65b7898eb46a1a7` | Closure, support alignment and independent construction controls |
+| A58–64 | `28dac956270fbb4260a2af13aa13eef199f34ba1` | Translated lanes, bounded construction and reopening, owner pages and fixed-P windows |
+
+### Replaying bounded and resident span builds
+
+In the combined release the opt-in `TL_SUCCINCT_CUTS=span` can also
+apply before writing an A60 alphabet. The same gap list is used on
+both writers. After removing gaps the feed reuses the ID allocation
+for any packed low plane. The 256-candidate limit bounds temporary
+gap bookkeeping within the existing metadata allowance. Encoding
+still compares the body plus every restoration field to an uncut
+irregular map, so the uncut size bound remains sufficient. The
+earlier A60 standalone experiments ran with cuts disabled.
+
+Run `feed_check.py` on a small sorted distinct SPO tape with `--rows
+"$TAPE" --builder "$MAIN" --stream "$STREAM" --verify`. Repeat
+with `--cuts span`. The checker sets the mode explicitly for both
+constructors and compares FIFO output to the corresponding resident
+image byte for byte. Every physical image remains self-describing.
+Selection of a new gap set at read time is unnecessary.
+
+For the six-order and pricing controls on the final branch
+run `python3 -B split_audit.py`, `python3 -B dispatch_audit.py` and
+`python3 -B -m unittest test_scale_budget test_stream_budget
+test_stream_census test_shift_packets`. The supplied data include
+original positive and negative observations. This compatibility
+step introduces no new performance sample.

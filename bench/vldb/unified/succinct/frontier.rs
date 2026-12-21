@@ -1,5 +1,7 @@
 //! Rank strata and specialized bitmap control for reverse_bench.
-use super::{Index, Order, Pair, Postings, Query, Relation, Strategy, Triple, Work};
+use super::{
+    Detachment, Index, Order, Pair, Postings, Projection, Query, Relation, Strategy, Triple, Work,
+};
 
 pub(super) fn strata(
     ranks: &[Pair],
@@ -119,7 +121,7 @@ impl Dense {
 
 pub(super) struct Study {
     dense: Dense,
-    indices: [Relation; 3],
+    indices: Vec<Relation>,
 }
 
 impl Study {
@@ -139,61 +141,155 @@ impl Study {
         });
         let dense = Dense::new(rows, postings);
         println!("# dense_pos_allocated={}", dense.bytes());
-        Self { dense, indices }
+        Self {
+            dense,
+            indices: indices.into(),
+        }
     }
 
-    pub(super) fn forward(
+    pub(super) fn images(
         rows: &[Triple],
         postings: &Postings,
         reference: &Relation,
         paths: &[String],
-        variants: [Strategy; 3],
+        variants: &[Strategy],
+        forward: bool,
     ) -> Self {
-        let indices = std::array::from_fn(|i| {
-            let bytes = std::fs::read(&paths[i]).unwrap();
+        assert!(paths.len() == 1 || paths.len() == variants.len());
+        let mut indices = Vec::with_capacity(variants.len());
+        for (i, &strategy) in variants.iter().enumerate() {
+            let bytes = std::fs::read(&paths[i % paths.len()]).unwrap();
             let index = Relation::open(&bytes).unwrap();
-            let index = match variants[i] {
+            let index = match strategy {
+                Strategy::Closure(policy) => index.with_alignment(match policy {
+                    Detachment::Ordinal64 => "predicate",
+                    _ => "fork-plan",
+                }),
+                Strategy::Prefix(policy) => index.with_alignment(match policy {
+                    Projection::OldRank | Projection::NewRank => "direct",
+                    _ => "fork-plan",
+                }),
                 Strategy::Shared => index.with_envelopes("shared"),
                 Strategy::All => index.with_envelopes("all"),
+                Strategy::Optimal => index.with_routing("off"),
+                Strategy::Near => index.with_routing("near"),
+                Strategy::Route => index.with_routing("route"),
+                Strategy::Fused => index.with_routing("fused"),
+                Strategy::Ordinal | Strategy::SignedOrdinal | Strategy::ObjectRanks => {
+                    index.with_alignment("predicate")
+                }
+                Strategy::Signed | Strategy::Objects => index.with_alignment("off"),
+                Strategy::ObjectDirect
+                | Strategy::SignedDirect
+                | Strategy::Pair6
+                | Strategy::PairBalanced
+                | Strategy::Pair12
+                | Strategy::Binary
+                | Strategy::Branch
+                | Strategy::BranchPrice
+                | Strategy::BranchCombined
+                | Strategy::Pair15 => index.with_alignment("direct"),
+                Strategy::ForkRank => index.with_alignment("direct"),
+                Strategy::ForkFull => index.with_alignment("fork-full"),
+                Strategy::ForkLocal => index.with_alignment("fork-local"),
+                Strategy::ForkMerge => index.with_alignment("fork-merge"),
+                Strategy::ForkPlan => index.with_alignment("fork-plan"),
+                Strategy::SharedRanks => index.with_alignment("shared"),
+                Strategy::Lattice => index.with_alignment("arithmetic"),
                 _ => index,
             };
-            assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
-            assert_eq!(index.size().payload, reference.size().payload);
+            if matches!(
+                strategy,
+                Strategy::Signed
+                    | Strategy::SignedOrdinal
+                    | Strategy::SharedRanks
+                    | Strategy::Lattice
+                    | Strategy::Objects
+                    | Strategy::ObjectRanks
+                    | Strategy::ObjectDirect
+                    | Strategy::SignedDirect
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(index.size().replicas, 0);
+                match strategy {
+                    Strategy::Objects | Strategy::ObjectRanks | Strategy::ObjectDirect => {
+                        assert_eq!(&bytes[..16], b"TLSUCC11TLSUCC03")
+                    }
+                    Strategy::SignedDirect => assert_eq!(&bytes[..16], b"TLSUCC11TLSUCC10"),
+                    _ => assert_eq!(&bytes[..8], b"TLSUCC10"),
+                }
+            } else if matches!(
+                strategy,
+                Strategy::Pair6 | Strategy::PairBalanced | Strategy::Pair12 | Strategy::Pair15
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(&bytes[..16], b"TLSUCC12TLSUCC03");
+                assert!(index.size().replicas > 0);
+            } else if matches!(
+                strategy,
+                Strategy::Binary
+                    | Strategy::Branch
+                    | Strategy::BranchPrice
+                    | Strategy::BranchCombined
+                    | Strategy::ForkRank
+                    | Strategy::ForkFull
+                    | Strategy::ForkLocal
+                    | Strategy::ForkMerge
+                    | Strategy::ForkPlan
+                    | Strategy::Closure(_)
+                    | Strategy::Prefix(_)
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(index.size().replicas, 0);
+                if paths.len() == 1 || matches!(strategy, Strategy::Binary | Strategy::Branch) {
+                    assert_eq!(&bytes[..16], b"TLSUCC13TLSUCC03");
+                } else if matches!(strategy, Strategy::BranchPrice) {
+                    assert!(&bytes[..16] == b"TLSUCC13TLSUCC03" || &bytes[..8] == b"TLSUCC03");
+                }
+            } else if !matches!(strategy, Strategy::Greedy) {
+                assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
+                if paths.len() == 1 {
+                    assert_eq!(reference.band_mask(), 0);
+                    assert_eq!(index.decomposition(), reference.decomposition());
+                    let size = reference.size();
+                    assert!(bytes.len() as u64 <= size.payload + size.navigation + size.framing);
+                } else {
+                    assert_eq!(index.size().payload, reference.size().payload);
+                }
+            }
             assert_eq!(
                 index.count(super::SPO, &[], &mut Work::default()) as usize,
                 rows.len()
             );
             let [masks, support, edges, .., envelope, exact, singletons] = index.decomposition();
             println!(
-                "# mode={i} image={} masks={masks} support={support} edges={edges} envelope={envelope} exact={exact} singletons={singletons}",
-                bytes.len()
+                "# mode={i} image={} masks={masks} support={support} edges={edges} envelope={envelope} exact={exact} singletons={singletons} band_mask={} replicas={}",
+                bytes.len(),index.band_mask(),index.size().replicas
             );
-            index
-        });
+            indices.push(index);
+        }
         let dense = Dense::new(rows, postings);
-        println!("# dense_spo_allocated={}", dense.bytes());
+        let axis = if forward { "spo" } else { "pos" };
+        println!("# dense_{axis}_allocated={}", dense.bytes());
         Self { dense, indices }
     }
 
     pub(super) fn answer(
         &self,
-        arm: Strategy,
+        image: Option<usize>,
         q: Query,
         order: Order,
         w: &mut Work,
     ) -> Option<u64> {
-        match arm {
-            Strategy::Dense => self.dense.answer(q),
-            Strategy::Leaves16 | Strategy::Degree | Strategy::Pruned => {
-                q.index(&self.indices[0], order, w)
-            }
-            Strategy::Leaves64 | Strategy::Uniform | Strategy::Shared => {
-                q.index(&self.indices[1], order, w)
-            }
-            Strategy::Leaves256 | Strategy::Adaptive | Strategy::All => {
-                q.index(&self.indices[2], order, w)
-            }
-            _ => unreachable!(),
+        match image {
+            Some(i) => q.index(&self.indices[i], order, w),
+            None => self.dense.answer(q),
         }
     }
 }

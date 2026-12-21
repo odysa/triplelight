@@ -20,9 +20,7 @@ impl Heads {
             return Self::Empty;
         };
         let db = &nav.db.core;
-        // Factored terminals can extend the same prefix. Only the general
-        // successor merges those sources in the correct order.
-        if !nav.positions || db.terminals.is_some() {
+        if !nav.positions || !db.has_positions(order[2]) {
             return Self::Seek(prefix, Some(0));
         }
         stats.seeks += 1;
@@ -48,9 +46,7 @@ impl Heads {
                 *lower = id.checked_add(1);
                 return Some(id);
             }
-            Self::Positions(Tail::Objects(edges)) => core.objects.route(edges.next()?, w).0,
-            Self::Positions(Tail::Subjects(rows)) => rows.next_subject(core, w)?,
-            Self::Positions(Tail::Predicates { .. }) => unreachable!("fixed predicate"),
+            Self::Positions(cursor) => core.next_position(cursor, w)?,
         };
         stats.positions += 1;
         w.decoded += 1;

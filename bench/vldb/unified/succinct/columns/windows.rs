@@ -74,7 +74,7 @@ impl Relation {
             0 => self.subject_windows(capacity, w, &mut out),
             1 => {
                 for p in 0..self.domain[1].len() {
-                    let span = self.edges.expand(self.p_rows(p, w), w);
+                    let span = self.bands.starts().expand(self.p_rows(p, w), w);
                     let more = if order[1] == 0 {
                         self.physical_windows(span, p, capacity, w, &mut out)
                     } else {
@@ -86,7 +86,7 @@ impl Relation {
                 }
             }
             2 => {
-                self.object_windows(0..self.edges.len(), capacity, w, &mut out);
+                self.object_windows(0..self.bands.starts().len(), capacity, w, &mut out);
             }
             _ => unreachable!(),
         }
@@ -103,15 +103,18 @@ impl Relation {
         let mut start = edges.start;
         while start < edges.end {
             let end = (start + capacity).min(edges.end);
-            let objects = self
-                .objects
-                .symbols(start..end, self.objects.remaining(), 0, w);
+            let objects = self.bands.flat().unwrap().symbols(
+                start..end,
+                self.bands.flat().unwrap().remaining(),
+                0,
+                w,
+            );
             let mut next = start;
             let mut s = 0;
             for (edge, object) in (start..end).zip(objects) {
                 if edge == next {
-                    let r = self.edges.owner(edge, w);
-                    next = self.edges.cut(r + 1, w);
+                    let r = self.bands.starts().owner(edge, w);
+                    next = self.bands.starts().cut(r + 1, w);
                     s = self.label(r, w).0;
                 }
                 w.decoded += 1;
@@ -126,19 +129,26 @@ impl Relation {
 
     fn object_windows(&self, edges: Span, capacity: usize, w: &mut Work, out: &mut Output) -> bool {
         let mut keys = Vec::with_capacity(capacity.min(edges.len()));
-        self.objects
-            .partitions(edges, capacity, w, &mut |positions, remaining, base, w| {
+        self.bands.flat().unwrap().partitions(
+            edges,
+            capacity,
+            w,
+            &mut |positions, remaining, base, w| {
                 if positions.len() > capacity {
                     debug_assert_eq!(remaining, 0);
                     return self.large_object(positions, base, w, out);
                 }
-                let objects = self.objects.symbols(positions.clone(), remaining, base, w);
+                let objects =
+                    self.bands
+                        .flat()
+                        .unwrap()
+                        .symbols(positions.clone(), remaining, base, w);
                 let mut last = None;
                 let mut label = (0, 0);
                 keys.clear();
                 for (i, o) in positions.zip(objects) {
-                    let edge = self.objects.source(i, remaining, w);
-                    let r = self.edges.owner(edge, w);
+                    let edge = self.bands.flat().unwrap().source(i, remaining, w);
+                    let r = self.bands.starts().owner(edge, w);
                     if last != Some(r) {
                         label = self.label(r, w);
                         last = Some(r);
@@ -147,7 +157,8 @@ impl Relation {
                     keys.push(out.order.map(|j| row[j]));
                 }
                 out.ordered(&mut keys, w)
-            })
+            },
+        )
     }
 
     fn large_object(&self, positions: Span, o: u32, w: &mut Work, out: &mut Output) -> bool {
@@ -156,8 +167,14 @@ impl Relation {
             // A forward membership pass trades repeated probes for space.
             for g in 0..self.subjects.len() {
                 let (p, r) = self.predicates.route(g, w);
-                let row = self.edges.group(r, w);
-                if !self.objects.map(row, o as usize, w).is_empty() {
+                let row = self.bands.starts().group(r, w);
+                if !self
+                    .bands
+                    .flat()
+                    .unwrap()
+                    .map(row, o as usize, w)
+                    .is_empty()
+                {
                     let s = self.subjects.owner(g, w);
                     w.decoded += 1;
                     if !out.send([s as u32, p as u32, o], w) {
@@ -186,7 +203,7 @@ impl Relation {
             pending.clear();
             for g in self.subjects.group(s, w) {
                 let (p, r) = self.predicates.route(g, w);
-                let edges = self.edges.group(r, w);
+                let edges = self.bands.starts().group(r, w);
                 degree += edges.len();
                 if degree > capacity {
                     break;
@@ -232,13 +249,19 @@ impl Relation {
         for batch in runs.chunk_by(|a, b| a.end == b.start) {
             let first = batch[0].start;
             let span = first as usize..batch.last().unwrap().end as usize;
-            let symbols = (span.len() >= 64)
-                .then(|| self.objects.symbols(span, self.objects.remaining(), 0, w));
+            let symbols = (span.len() >= 64).then(|| {
+                self.bands.flat().unwrap().symbols(
+                    span,
+                    self.bands.flat().unwrap().remaining(),
+                    0,
+                    w,
+                )
+            });
             for r in batch {
                 for e in r.start..r.end {
                     let o = match &symbols {
                         Some(ids) => ids[(e - first) as usize],
-                        None => self.objects.route(e as usize, w).0 as u32,
+                        None => self.bands.flat().unwrap().route(e as usize, w).0 as u32,
                     };
                     let row = [r.s, r.p, o];
                     keys.push(out.order.map(|i| row[i]));

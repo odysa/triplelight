@@ -30,7 +30,7 @@ const fn build_table() -> ([u16; 256], [u8; 6561]) {
 static TABLE: ([u16; 256], [u8; 6561]) = build_table();
 
 #[inline]
-fn lane_deposit(mut packed: u64, mut available: u64) -> u64 {
+pub(super) fn lane_deposit(mut packed: u64, mut available: u64) -> u64 {
     let mut word = 0;
     let mut shift = 0;
     while packed != 0 {
@@ -92,6 +92,55 @@ fn pull<const TABLES: bool>(planes: &[Bits], gates: &mut [Gate], n: usize, w: &m
     }
 }
 
+/// One fixed-size state vector per projected symbol. A constant
+/// function has zero digit planes and accepts every source position.
+struct Prefix<'a> {
+    planes: &'a [Bits],
+    gates: [Gate; 32],
+}
+
+impl<'a> Prefix<'a> {
+    fn new(
+        matrix: &'a Matrix,
+        mut interval: Span,
+        window: (usize, u32),
+        w: &mut Work,
+    ) -> Option<Self> {
+        let (remaining, base) = window;
+        let depth = matrix.layers.len() - remaining;
+        let mut gates = [Gate::default(); 32];
+        debug_assert!(!matrix.lsd || remaining == 0);
+        for (d, gate) in gates[..depth].iter_mut().enumerate() {
+            let plane = &matrix.layers[d];
+            gate.at = interval.start;
+            if !gate.at.is_multiple_of(64) {
+                gate.word = inspect(&plane.words, gate.at / 64, w);
+            }
+            let b = ((base >> matrix.shift(d)) & 1) as usize;
+            gate.flip = if b == 0 { u64::MAX } else { 0 };
+            interval = plane.split(interval, w)[b].clone();
+            if interval.is_empty() {
+                return None;
+            }
+            w.buffered += 1;
+        }
+        Some(Self {
+            planes: &matrix.layers[..depth],
+            gates,
+        })
+    }
+
+    #[inline]
+    fn take<const TABLES: bool>(&mut self, n: usize, w: &mut Work) -> u64 {
+        if self.planes.is_empty() {
+            return low(n);
+        }
+        pull::<TABLES>(self.planes, &mut self.gates[..self.planes.len()], n, w)
+    }
+}
+
+type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
+
 impl Matrix {
     pub(in super::super::super) fn project_prefix(
         &self,
@@ -101,37 +150,59 @@ impl Matrix {
         w: &mut Work,
         mut take: impl FnMut(usize, &mut Work),
     ) {
-        let (remaining, base) = window;
-        let depth = self.layers.len() - remaining;
-        let mut gates = [Gate::default(); 32];
-        let mut interval = region.clone();
-        debug_assert!(depth > 0 && (!self.lsd || remaining == 0));
-        for (d, gate) in gates[..depth].iter_mut().enumerate() {
-            let plane = &self.layers[d];
-            gate.at = interval.start;
-            if !gate.at.is_multiple_of(64) {
-                gate.word = inspect(&plane.words, gate.at / 64, w);
-            }
-            let b = ((base >> self.shift(d)) & 1) as usize;
-            gate.flip = if b == 0 { u64::MAX } else { 0 };
-            interval = plane.split(interval, w)[b].clone();
-            if interval.is_empty() {
-                return;
-            }
-            w.buffered += 1;
-        }
+        let Some(mut state) = Prefix::new(self, region.clone(), window, w) else {
+            return;
+        };
         for first in region.clone().step_by(64) {
             let n = (region.end - first).min(64);
             let mut mask = if tables {
-                pull::<true>(&self.layers, &mut gates[..depth], n, w)
+                state.take::<true>(n, w)
             } else {
-                pull::<false>(&self.layers, &mut gates[..depth], n, w)
+                state.take::<false>(n, w)
             };
             while mask != 0 {
                 take(first + mask.trailing_zeros() as usize, w);
                 mask &= mask - 1;
             }
         }
+    }
+
+    /// Synchronize two stable partitions over the same owner range.
+    /// Each pull consumes exactly n positions even when its partner
+    /// reports zero hits. Neither terminal list is materialized.
+    pub(in super::super::super) fn synchronized<const TABLES: bool>(
+        left: (&Self, usize),
+        right: (&Self, usize),
+        region: Span,
+        w: &mut Work,
+        mut emit: Option<&mut Sink>,
+    ) -> u64 {
+        if region.is_empty() {
+            return 0;
+        }
+        let Some(mut a) = Prefix::new(left.0, region.clone(), (0, left.1 as u32), w) else {
+            return 0;
+        };
+        let Some(mut b) = Prefix::new(right.0, region.clone(), (0, right.1 as u32), w) else {
+            return 0;
+        };
+        let mut count = 0;
+        for first in region.clone().step_by(64) {
+            let n = (region.end - first).min(64);
+            let mut joint = a.take::<TABLES>(n, w) & b.take::<TABLES>(n, w);
+            if let Some(f) = emit.as_mut() {
+                while joint != 0 {
+                    count += 1;
+                    if !f(first + joint.trailing_zeros() as usize, w) {
+                        return count;
+                    }
+                    joint &= joint - 1;
+                }
+            } else {
+                count += joint.count_ones() as u64;
+            }
+        }
+        count
     }
 }
 
@@ -174,6 +245,55 @@ mod tests {
                         );
                         assert_eq!(actual, expected, "{region:?} {rest} {high}");
                     }
+                }
+            }
+        }
+    }
+
+    fn compare<const TABLES: bool>(
+        a: (&Matrix, usize),
+        b: (&Matrix, usize),
+        range: Span,
+        expected: &[usize],
+    ) {
+        let mut w = Work::default();
+        assert_eq!(
+            Matrix::synchronized::<TABLES>(a, b, range.clone(), &mut w, None),
+            expected.len() as u64
+        );
+        assert_eq!((w.decoded, w.sorted), (0, 0));
+        assert!(w.buffered <= 64);
+        for limit in [1, 2, 17, usize::MAX] {
+            let mut actual = vec![];
+            let n = Matrix::synchronized::<TABLES>(
+                a,
+                b,
+                range.clone(),
+                &mut Work::default(),
+                Some(&mut |i, _| {
+                    actual.push(i);
+                    actual.len() < limit
+                }),
+            );
+            assert_eq!(n, actual.len() as u64);
+            assert_eq!(actual, expected[..limit.min(expected.len())]);
+        }
+    }
+
+    #[test]
+    fn synchronous_pullback_aligns_partial_words_constant_functions_and_empty_masks() {
+        let n = 2049;
+        for (x, y) in [(1, 1), (1, 17), (5, 8), (7, 6), (65, 257)] {
+            let u: Vec<_> = (0..n).map(|i| (i * 3 + i / 11) % x).collect();
+            let v: Vec<_> = (0..n).map(|i| (i * 17 + i / 13) % y).collect();
+            let a = Matrix::new(u.clone(), x, false);
+            let b = Matrix::new(v.clone(), y, false);
+            for (p, q) in [(0, 0), (x / 2, y / 3), (x - 1, y - 1), (u[971], v[971])] {
+                for range in [0..0, 0..n, 1..67, 63..64, 511..518, 61..2028, 971..n, n..n] {
+                    let expected: Vec<_> =
+                        range.clone().filter(|&i| u[i] == p && v[i] == q).collect();
+                    compare::<false>((&a, p), (&b, q), range.clone(), &expected);
+                    compare::<true>((&a, p), (&b, q), range, &expected);
                 }
             }
         }

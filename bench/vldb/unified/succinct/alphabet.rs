@@ -44,6 +44,69 @@ fn packed(values: &[u64], bit: usize, width: usize, w: &mut Work) -> u64 {
     value & ((1 << width) - 1)
 }
 
+#[derive(Clone, Copy)]
+enum Irregular {
+    List,
+    Holes(usize),
+    Bitmap(usize),
+    EliasFano {
+        width: usize,
+        n_high: usize,
+        low_words: usize,
+    },
+}
+
+impl Irregular {
+    fn choose(len: usize, last: u64) -> Self {
+        if len < 16 {
+            return Self::List;
+        }
+        let absent = last - (len as u64 - 1);
+        if absent <= len as u64 / 64 {
+            return Self::Holes(absent as usize);
+        }
+        if last < 4 * len as u64 {
+            return Self::Bitmap(last as usize + 1);
+        }
+        let width = (last / len as u64).ilog2() as usize + 1;
+        let n_high = len + (last >> width) as usize;
+        let low_words = (width * len).div_ceil(64);
+        if low_words + n_high.div_ceil(64) + n_high.div_ceil(512) + 3 >= len {
+            Self::List
+        } else {
+            Self::EliasFano {
+                width,
+                n_high,
+                low_words,
+            }
+        }
+    }
+}
+
+// With width < 64, at most one word becomes complete per input.
+// The destination never passes the most recently consumed source.
+fn recycle_words(mut ids: Vec<u64>, base: u64, width: usize, words: usize) -> Vec<u64> {
+    let mask = (1u64 << width) - 1;
+    let (mut pending, mut used, mut at) = (0u128, 0, 0);
+    for i in 0..ids.len() {
+        pending |= u128::from((ids[i] - base) & mask) << used;
+        used += width;
+        if used >= 64 {
+            ids[at] = pending as u64;
+            at += 1;
+            pending >>= 64;
+            used -= 64;
+        }
+    }
+    if used > 0 {
+        ids[at] = pending as u64;
+        at += 1;
+    }
+    debug_assert_eq!(at, words);
+    ids.truncate(words);
+    ids
+}
+
 impl Alphabet {
     /// During construction, rank against the full sorted keys to avoid
     /// paying for select during every pass. Drop them after compilation.
@@ -89,57 +152,99 @@ impl Alphabet {
             && lo + delta * (*n as u64 - 1) <= base + step * (*len as u64 - 1)
     }
 
-    pub fn compact(self) -> Self {
-        match self {
-            Self::List(ids) if std::env::var("TL_SUCCINCT_CUTS").as_deref() == Ok("span") => {
-                cuts::Map::collapse(ids)
-            }
-            a => a.plain(),
+    /// Exact serialized size of an ordered map from its role support.
+    pub(super) fn modeled_bytes(len: usize, last: u64, step: Option<u64>) -> u128 {
+        if let Some(step) = step {
+            return if step == 1 { 24 } else { 32 };
+        }
+        match Irregular::choose(len, last) {
+            Irregular::List => 16 + 8 * len as u128,
+            Irregular::Holes(n) => 32 + 8 * n as u128,
+            Irregular::Bitmap(n) => 32 + Bits::stream_bytes(n),
+            Irregular::EliasFano {
+                n_high, low_words, ..
+            } => 40 + Bits::stream_bytes(n_high) + 8 * low_words as u128,
         }
     }
 
-    fn plain(self) -> Self {
+    pub(super) fn span_savings(&self) -> u128 {
+        if !matches!(self, Self::Reduced(..)) {
+            return 0;
+        }
+        // Span cuts are only offered on a nonprogression list. The two
+        // decoded endpoints determine its uncut irregular encoding.
+        let mut w = Work::default();
+        let last = self.get(self.len() - 1, &mut w) - self.get(0, &mut w);
+        let before = Self::modeled_bytes(self.len(), last, None);
+        let mut meter = Encoder::begin(None);
+        self.encode(&mut meter).expect("size-only writer");
+        before - u128::from(meter.size.navigation + meter.size.framing)
+    }
+
+    pub fn compact(self) -> Self {
+        self.reduce(false)
+    }
+
+    /// Both constructors choose the same span cuts. FIFO construction
+    /// reuses the input ID array for packed low words after shifting.
+    pub(super) fn write_sorted(ids: Vec<u64>, writer: &mut Encoder) -> io::Result<()> {
+        Self::sorted(ids).reduce(true).encode(writer)
+    }
+
+    fn reduce(self, recycle: bool) -> Self {
+        match self {
+            Self::List(ids) if std::env::var("TL_SUCCINCT_CUTS").as_deref() == Ok("span") => {
+                cuts::Map::collapse(ids, recycle)
+            }
+            a => a.compress(recycle),
+        }
+    }
+
+    fn compress(self, recycle: bool) -> Self {
         let Self::List(ids) = self else {
             return self;
         };
         let len = ids.len();
-        if len < 16 {
+        if len == 0 {
             return Self::List(ids);
         }
         let base = ids[0];
-        let last = ids[len - 1] - base;
-        let absent = last - (len as u64 - 1);
-        if absent <= len as u64 / 64 {
-            let mut before = Vec::with_capacity(absent as usize);
-            for (i, pair) in ids.windows(2).enumerate() {
-                before.extend(std::iter::repeat_n(
-                    i as u64 + 1,
-                    (pair[1] - pair[0] - 1) as usize,
-                ));
+        let (width, n_high, low_words) = match Irregular::choose(len, ids[len - 1] - base) {
+            Irregular::List => return Self::List(ids),
+            Irregular::Holes(absent) => {
+                let mut before = Vec::with_capacity(absent);
+                for (i, pair) in ids.windows(2).enumerate() {
+                    before.extend(std::iter::repeat_n(
+                        i as u64 + 1,
+                        (pair[1] - pair[0] - 1) as usize,
+                    ));
+                }
+                return Self::Holes { base, len, before };
             }
-            return Self::Holes { base, len, before };
-        }
-        if last < 4 * len as u64 {
-            let bits = Bits::starts(
-                last as usize + 1,
-                ids.iter().map(|&id| (id - base) as usize),
-            );
-            return Self::Bitmap { base, bits };
-        }
-        // Upper length is < 2*len. Keep raw lists when the low plane,
-        // upper unary map, samples and its descriptors would cost more.
-        let width = (last / (len as u64)).ilog2() as usize + 1;
-        let n_high = len + (last >> width) as usize;
-        let low_words = (width * len).div_ceil(64);
-        if low_words + n_high.div_ceil(64) + n_high.div_ceil(512) + 3 >= len {
-            return Self::List(ids);
-        }
+            Irregular::Bitmap(n) => {
+                let bits = Bits::starts(n, ids.iter().map(|&id| (id - base) as usize));
+                return Self::Bitmap { base, bits };
+            }
+            Irregular::EliasFano {
+                width,
+                n_high,
+                low_words,
+            } => (width, n_high, low_words),
+        };
         let high = Bits::starts(
             n_high,
             ids.iter()
                 .enumerate()
                 .map(|(i, &x)| i + ((x - base) >> width) as usize),
         );
+        if recycle {
+            return Self::EliasFano {
+                base,
+                width,
+                high,
+                low: recycle_words(ids, base, width, low_words),
+            };
+        }
         let mut low = vec![0; low_words];
         for (i, id) in ids.into_iter().enumerate() {
             let x = (id - base) & ((1 << width) - 1);
@@ -367,8 +472,10 @@ impl Alphabet {
                 {
                     return Err(malformed());
                 }
+                let words = width.checked_mul(len).ok_or_else(malformed)?.div_ceil(64);
+                r.require(Bits::stream_bytes(n) + 8 * words as u128)?;
                 let high = Bits::decode(r, n)?;
-                let low = r.words(width.checked_mul(len).ok_or_else(malformed)?.div_ceil(64))?;
+                let low = r.words(words)?;
                 let last = packed(&low, width * (len - 1), width, &mut Work::default());
                 if !high.valid_starts(len)
                     || base

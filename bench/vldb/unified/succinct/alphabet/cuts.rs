@@ -68,10 +68,10 @@ fn choose(ids: &[u64]) -> Vec<Gap> {
 }
 
 impl Map {
-    pub(super) fn collapse(mut ids: Vec<u64>) -> Alphabet {
+    pub(super) fn collapse(mut ids: Vec<u64>, recycle: bool) -> Alphabet {
         let cuts = choose(&ids);
         if cuts.is_empty() {
-            return Alphabet::List(ids).plain();
+            return Alphabet::List(ids).compress(recycle);
         }
         let mut boundaries = Vec::with_capacity(cuts.len());
         let mut offset = 0;
@@ -83,7 +83,7 @@ impl Map {
             }
             *id -= offset;
         }
-        let base = Alphabet::List(ids).plain();
+        let base = Alphabet::List(ids).compress(recycle);
         Alphabet::Reduced(Box::new(base), Self { boundaries })
     }
 
@@ -158,7 +158,7 @@ mod tests {
     use super::*;
 
     fn verify(ids: Vec<u64>) {
-        let map = Map::collapse(ids.clone());
+        let map = Map::collapse(ids.clone(), false);
         let mut wire = Vec::new();
         let mut dst = Encoder::begin(Some(&mut wire));
         dst.header(&[77; 3]).unwrap();
@@ -167,6 +167,23 @@ mod tests {
         assert_eq!(
             size.navigation + size.payload + size.framing,
             wire.len() as u64
+        );
+        let mut recycled = Vec::new();
+        let mut stream = Encoder::begin(Some(&mut recycled));
+        stream.header(&[77; 3]).unwrap();
+        Map::collapse(ids.clone(), true)
+            .encode(&mut stream)
+            .unwrap();
+        assert_eq!(stream.finish().unwrap(), size);
+        assert_eq!(wire, recycled);
+        let mut plain = Encoder::begin(None);
+        Alphabet::List(ids.clone())
+            .compress(false)
+            .encode(&mut plain)
+            .unwrap();
+        assert_eq!(
+            wire.len() as u128 + map.span_savings(),
+            32 + u128::from(plain.size.navigation + plain.size.framing)
         );
         let cuts = choose(&ids);
         if ids.len() >= 16 {
@@ -234,5 +251,39 @@ mod tests {
             }
             verify(ids);
         }
+    }
+
+    #[test]
+    fn reject_recursive_or_impossible_cuts_with_valid_checksum() {
+        // One gap. The reduced body has 32 consecutive labels starting
+        // at 0. The first sixteen belong to the original first interval.
+        fn accepts(words: &[u64]) -> bool {
+            let mut wire = Vec::new();
+            let mut encoder = Encoder::begin(Some(&mut wire));
+            encoder.header(words).unwrap();
+            encoder.finish().unwrap();
+            let mut reader = Decoder::checked(&wire).unwrap();
+            Alphabet::decode(&mut reader, 32).is_ok() && reader.exhausted()
+        }
+        let good = [6, 32, 1, 16, 100, 1, 32, 0];
+        assert!(accepts(&good));
+        for (i, field) in [
+            (1, 31),
+            (2, 0),
+            (2, u64::MAX),
+            (3, 0),
+            (3, 32),
+            (4, 0),
+            (4, u64::MAX - 16),
+            (5, 6),
+            (6, 31),
+            (7, 17),
+        ] {
+            let mut bad = good;
+            bad[i] = field;
+            assert!(!accepts(&bad), "{bad:?}");
+        }
+        assert!(!accepts(&good[..7]));
+        assert!(!accepts(&[6, 32, 1, 16, 100, 6, 32, 1, 8, 50, 1, 32, 0]));
     }
 }

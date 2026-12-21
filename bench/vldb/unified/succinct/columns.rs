@@ -150,20 +150,22 @@ impl Relation {
         // Worst case: two u32 columns, two delimiter arrays, counters,
         // one u32 pair per group, and a growing vector of u32 pairs.
         // The bound includes capacity growth (2x) and guard space.
-        let n = self.edges.len();
-        (256..=u32::MAX as usize).contains(&n)
+        let n = self.bands.edges();
+        self.bands.rows_first()
+            && (256..=u32::MAX as usize).contains(&n)
+            && (n <= FULL || self.bands.flat().is_some())
     }
 
     pub(super) fn columns(&self, order: Order, w: &mut Work, out: &mut dyn FnMut(Triple) -> bool) {
-        let n = self.edges.len();
+        let n = self.bands.edges();
         if n > FULL {
             return self.windowed(order, 1 << 19, w, out);
         }
         let m = self.subjects.len();
-        let cols = Columns {
-            objects: self.objects.unpack(n, w),
-            cuts: self.edges.cuts(w),
-        };
+        let (objects, cuts) = self
+            .bands
+            .unpack(super::bits::width(self.domain[2].len()), w);
+        let cols = Columns { objects, cuts };
         let labels = self.predicates.unpack(m, w);
         let mut next = starts(&labels, self.domain[1].len(), w);
         let mut previous = [u32::MAX; 3];

@@ -11,7 +11,7 @@ fn image(rows: &[Triple]) -> Vec<u8> {
         bytes.len() as u64,
         size.payload + size.replicas + size.navigation + size.framing
     );
-    assert_eq!(size.replicas, 0);
+    assert_eq!(size.replicas != 0, index.quotients.is_some());
     bytes
 }
 
@@ -19,14 +19,14 @@ fn key(order: Order, t: Triple) -> Triple {
     order.map(|i| t[i])
 }
 
-fn sorted(rows: &[Triple], order: Order) -> Vec<Triple> {
+pub(super) fn sorted(rows: &[Triple], order: Order) -> Vec<Triple> {
     let mut all = rows.to_vec();
     all.sort_unstable_by_key(|&t| key(order, t));
     all.dedup();
     all
 }
 
-fn check_lookups(index: &Relation, rows: &[Triple], order: Order, query: Triple) {
+pub(super) fn check_lookups(index: &Relation, rows: &[Triple], order: Order, query: Triple) {
     let mut work = Work::default();
     let target = key(order, query);
     for n in 0..=3 {
@@ -101,6 +101,20 @@ fn all_binary_relations_and_bands() {
 }
 
 fn intersections(rows: &[Triple], queries: &[Triple]) {
+    let index = Relation::open(&image(rows)).unwrap();
+    check_intersections(&index, rows, queries);
+}
+
+pub(super) fn check_intersections(index: &Relation, rows: &[Triple], queries: &[Triple]) {
+    check_intersections_with_budget(index, rows, queries, 0);
+}
+
+pub(super) fn check_intersections_with_budget(
+    index: &Relation,
+    rows: &[Triple],
+    queries: &[Triple],
+    per_emit: u64,
+) {
     let mut prefixes = BTreeSet::new();
     for order in ORDERS {
         for &q in queries {
@@ -121,18 +135,24 @@ fn intersections(rows: &[Triple], queries: &[Triple]) {
             ((order, prefix), ids)
         })
         .collect();
-    let index = Relation::open(&image(rows)).unwrap();
     for &(a, ref l) in &streams {
         for &(b, ref r) in &streams {
             let expected: Vec<_> = l.intersection(r).copied().collect();
             let mut w = Work::default();
             assert_eq!(index.intersect_count(a, b, &mut w), expected.len() as u64);
+            if a.0[2] == 2 && b.0[2] == 2 {
+                assert_eq!((w.sorted, w.buffered), (0, 0));
+            }
             let mut values = Vec::new();
             index.intersect(a, b, &mut w, &mut |id| {
                 values.push(id);
                 true
             });
             assert_eq!(values, expected, "{a:?} {b:?}");
+            let first = w.buffered;
+            if a.0[2] == 2 && b.0[2] == 2 {
+                assert!(w.sorted <= first && first <= per_emit);
+            }
             values.clear();
             index.intersect(a, b, &mut w, &mut |id| {
                 values.push(id);
@@ -141,7 +161,7 @@ fn intersections(rows: &[Triple], queries: &[Triple]) {
             assert_eq!(values, expected[..expected.len().min(1)]);
             assert_eq!(w.decoded, 0);
             if a.0[2] == 2 && b.0[2] == 2 {
-                assert_eq!((w.sorted, w.buffered), (0, 0));
+                assert!(w.sorted <= w.buffered && w.buffered - first <= per_emit);
             }
         }
     }
@@ -458,6 +478,35 @@ fn directory_select_matches_expanded_bits_under_severe_skew() {
     }
 }
 
+// Exercise internal kernels only on their declared representation. Also
+// test configured public dispatch on the exact same data before narrowing.
+fn matrix_fixture(rows: &[Triple]) -> Relation {
+    let full = Relation::open(&image(rows)).unwrap();
+    for order in ORDERS {
+        let expected = sorted(rows, order);
+        let mut got = Vec::new();
+        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+            got.push(t);
+            true
+        });
+        assert_eq!(got, expected);
+    }
+    let flat = Relation::residual::<u32>(
+        rows,
+        None,
+        vec![],
+        None,
+        "off",
+        None,
+        super::Shape::default(),
+    );
+    let mut bytes = vec![];
+    flat.write(&mut bytes).unwrap();
+    let index = Relation::open(&bytes).unwrap();
+    assert!(index.bands.flat().is_some() && index.forest.is_none());
+    index
+}
+
 #[test]
 fn column_sweeps_are_ordered_and_charged_under_early_stop() {
     for n in [255, 256, 257, 6171] {
@@ -465,7 +514,7 @@ fn column_sweeps_are_ordered_and_charged_under_early_stop() {
             .map(|i| [u64::MAX - (i % 127) * 71, 11 + (i % 19), i * 3])
             .collect();
         rows.sort_unstable();
-        let index = Relation::open(&image(&rows)).unwrap();
+        let index = matrix_fixture(&rows);
         assert_eq!(index.use_columns(), n >= 256);
         for order in ORDERS {
             let expected = sorted(&rows, order);
@@ -500,19 +549,7 @@ fn arbitrary_window_cuts_and_oversized_leading_keys() {
     }
     rows.sort();
     rows.dedup();
-    // This test calls a matrix-internal operator directly. Exercise
-    // public dispatch with extracted leaves against the same rows too.
-    let full = Relation::open(&image(&rows)).unwrap();
-    for order in ORDERS {
-        let expected = sorted(&rows, order);
-        let mut got = Vec::new();
-        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
-            got.push(t);
-            true
-        });
-        assert_eq!(got, expected);
-    }
-    let index = Relation::construct(&rows, 0);
+    let index = matrix_fixture(&rows);
     for order in ORDERS {
         let expected = sorted(&rows, order);
         for cap in [1, 3, 13, 31, 64, 128, 193, 512, 1024] {
@@ -547,19 +584,7 @@ fn wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins() {
         }
     }
     rows.sort();
-    // This test calls a matrix-internal operator directly. Exercise
-    // public dispatch with extracted leaves against the same rows too.
-    let full = Relation::open(&image(&rows)).unwrap();
-    for order in ORDERS {
-        let expected = sorted(&rows, order);
-        let mut got = Vec::new();
-        full.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
-            got.push(t);
-            true
-        });
-        assert_eq!(got, expected);
-    }
-    let index = Relation::construct(&rows, 0);
+    let index = matrix_fixture(&rows);
     let mut w = Work::default();
     for i in 0..211 {
         let a = (i % 7, i % 41);
@@ -677,7 +702,7 @@ fn promoted_alphabet_can_leave_an_empty_matrix() {
         .collect();
     let index = Relation::construct(&rows, 1);
     assert!(index.terminals.is_some());
-    assert_eq!(index.edges.len(), 0);
+    assert_eq!(index.bands.edges(), 0);
     let mut bytes = Vec::new();
     index.write(&mut bytes).unwrap();
     let restored = Relation::open(&bytes).unwrap();
@@ -758,18 +783,18 @@ fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
             relation.write(&mut bytes).unwrap();
             (relation.decomposition()[..3].to_vec(), bytes)
         };
-        let control = compile(Relation::compile::<usize>(rows, budget, false));
+        let control = compile(Relation::compile::<usize>(rows, budget, false, "off", None));
         assert_eq!(
             control,
-            compile(Relation::compile::<usize>(rows, budget, true))
+            compile(Relation::compile::<usize>(rows, budget, true, "off", None))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, false))
+            compile(Relation::compile::<u32>(rows, budget, false, "off", None))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, true))
+            compile(Relation::compile::<u32>(rows, budget, true, "off", None))
         );
         control.0
     };
@@ -852,5 +877,60 @@ fn complete_regions_mixed_memberships_and_absent_boundaries() {
         assert_eq!(count(sp(0, 5), sp(32, 5)), 4);
         assert_eq!(count(sp(32, 5), sp(1024, 5)), 3);
         assert_eq!(count(sp(32, 5), sp(1024, 6)), 0);
+    }
+}
+
+#[cfg(feature = "fiber")]
+#[test]
+fn leader_cursor_declines_weighted_forward_but_inverts_every_reverse_occurrence() {
+    use super::{Orientation, Shape};
+    let rows: Vec<_> = (0..169)
+        .flat_map(|s| (0..7).flat_map(move |p| (0..3).map(move |i| [s, p, i * 13 + (s + p) % 13])))
+        .collect();
+    for axis in [
+        Orientation::Rows,
+        Orientation::BranchDepth(2),
+        Orientation::Branch,
+        Orientation::Objects,
+    ] {
+        let db = Relation::residual::<u32>(
+            &rows,
+            None,
+            vec![],
+            None,
+            "off",
+            None,
+            Shape { axis, forest: None },
+        );
+        assert_eq!(db.has_positions(2), matches!(axis, Orientation::Rows));
+        assert!(db.has_positions(0));
+        assert!(!db.has_positions(1));
+        for order in [[1, 0, 2], [1, 2, 0]] {
+            let mut w = Work::default();
+            let col = order[2];
+            for row in rows.iter().step_by(37) {
+                let [a, b, _] = order.map(|j| row[j]);
+                let expected: Vec<_> = rows
+                    .iter()
+                    .filter(|r| r[1] == a && r[order[1]] == b)
+                    .map(|r| r[col])
+                    .collect();
+                let mut got = vec![];
+                if db.has_positions(col) {
+                    let ids = db.fixed(order, &[a, b], &mut w).unwrap();
+                    let mut cursor = db.tail(col, ids, &mut w).unwrap();
+                    while let Some(code) = db.next_position(&mut cursor, &mut w) {
+                        got.push(db.domain[col].get(code, &mut w));
+                    }
+                } else {
+                    let mut next = Some(0);
+                    while let Some(r) = next.and_then(|lo| db.seek(order, &[a, b], lo, &mut w)) {
+                        got.push(r[col]);
+                        next = r[col].checked_add(1);
+                    }
+                }
+                assert_eq!(got, expected);
+            }
+        }
     }
 }

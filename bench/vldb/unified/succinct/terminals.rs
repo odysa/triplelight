@@ -3,6 +3,7 @@
 //! subject alphabet. Every edge belongs to exactly one representation.
 mod directory;
 mod join;
+mod joint;
 mod members;
 mod probe;
 mod selection;
@@ -44,6 +45,9 @@ pub(super) struct Terminals {
     // If nonzero, every support ordinal below this limit is incident to
     // every row and all rows have the same predicate.
     complete_until: usize,
+    // Number of extracted object labels still present as empty slots in
+    // the stable residual alphabet. Derived from its map at configuration.
+    gaps: usize,
     directory: Option<Directory>,
 }
 
@@ -68,6 +72,7 @@ impl Terminals {
             rows,
             signed,
             complete_until,
+            gaps: 0,
             directory,
         }
     }
@@ -79,6 +84,26 @@ impl Terminals {
             None if self.signed => Layout::Signed,
             None => Layout::Dense,
         }
+    }
+
+    pub(super) fn bind_objects(&mut self, alphabet: &Alphabet) {
+        self.gaps = self
+            .rows
+            .chunk_by(|x, y| x.key[0] == y.key[0])
+            .filter(|group| {
+                alphabet
+                    .lookup(group[0].key[0], &mut Work::default())
+                    .is_some()
+            })
+            .count();
+    }
+
+    pub(super) fn span_savings(&self) -> u128 {
+        self.subjects.span_savings()
+    }
+
+    pub(super) fn gaps(&self) -> usize {
+        self.gaps
     }
 
     pub(super) fn prepare_envelopes(&mut self, mode: &str) {
@@ -113,12 +138,27 @@ impl Terminals {
     pub(super) fn factor(
         input: &[Triple],
         budget: usize,
-        sorted: Option<&[u64]>,
-    ) -> (Option<Self>, Vec<u64>) {
-        if budget == 0 || input.len() < 64 {
-            return (None, Vec::new());
+        sorted: Option<&mut Vec<u64>>,
+        chain: &str,
+    ) -> (Option<Self>, Vec<u64>, Option<u128>) {
+        let policy = Policy::configured();
+        if let Some(mode) = joint::Mode::active(policy, chain, budget) {
+            if let Some(objects) = sorted {
+                return joint::build(input, objects, budget, mode);
+            }
         }
-        Self::select(input, budget, sorted, Policy::configured())
+        let (leaves, removed) = if budget == 0 || input.len() < 64 {
+            (None, Vec::new())
+        } else {
+            Self::select(input, budget, sorted.as_ref().map(|o| o.as_slice()), policy)
+        };
+        if let Some(objects) = sorted {
+            objects.dedup();
+            if let Some(terms) = &leaves {
+                terms.exclude_objects(objects);
+            }
+        }
+        (leaves, removed, None)
     }
 
     fn select(
@@ -129,6 +169,15 @@ impl Terminals {
     ) -> (Option<Self>, Vec<u64>) {
         let signed = policy.signed();
         let (keys, n) = policy.choose(input, budget, sorted);
+        Self::materialize(input, keys, n, signed)
+    }
+
+    fn materialize(
+        input: &[Triple],
+        keys: Vec<(Pair, usize)>,
+        n: usize,
+        signed: bool,
+    ) -> (Option<Self>, Vec<u64>) {
         if keys.is_empty() {
             return (None, Vec::new());
         }

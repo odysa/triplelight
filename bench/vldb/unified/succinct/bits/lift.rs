@@ -1,6 +1,7 @@
 //! Lift a selected wavelet leaf into a source mask. Distinct (S,P,O)
 //! implies at most one match per row. A borrow through the row's bits
 //! therefore transfers the mask to its end delimiter without select.
+mod fork;
 mod stream;
 use super::super::Relation;
 use super::{inspect, Bits, Matrix, Span};
@@ -54,6 +55,15 @@ fn deposit(mut src: u64, positions: u64) -> u64 {
 }
 
 #[inline]
+pub(in super::super) fn scatter(src: u64, positions: u64) -> u64 {
+    if src.count_ones() <= 3 {
+        deposit(src, positions)
+    } else {
+        stream::lane_deposit(src, positions)
+    }
+}
+
+#[inline]
 fn extract(mut src: u64, positions: u64) -> u64 {
     let mut out = 0;
     while src != 0 {
@@ -64,12 +74,42 @@ fn extract(mut src: u64, positions: u64) -> u64 {
     out
 }
 
-struct Mask {
+pub(in super::super) struct Mask {
     n: usize,
     words: Vec<u64>,
 }
 
 impl Mask {
+    pub(in super::super) fn pull(
+        &self,
+        parent: Span,
+        w: &mut Work,
+        mut plane: impl FnMut(usize, usize, &mut Work) -> u64,
+    ) -> Self {
+        let mut out = Mask::new(parent.len(), false, w);
+        let mut rank = 0;
+        for (i, start) in parent.clone().step_by(64).enumerate() {
+            let width = (parent.end - start).min(64);
+            let available = plane(start, width, w);
+            let n = available.count_ones() as usize;
+            if n == 0 {
+                continue;
+            }
+            let all = low(n);
+            let chosen = self.at(rank) & all;
+            if chosen != 0 {
+                out.words[i] = if chosen == all {
+                    available
+                } else {
+                    deposit(chosen, available)
+                };
+            }
+            rank += n;
+        }
+        debug_assert_eq!(rank, self.n);
+        out
+    }
+
     fn new(n: usize, full: bool, w: &mut Work) -> Self {
         // Charge a temporary position per logical bit, including zeros.
         w.buffered += n as u64;
@@ -98,7 +138,7 @@ impl Mask {
 }
 
 impl Bits {
-    fn slice(&self, start: usize, count: usize, w: &mut Work) -> u64 {
+    pub(in super::super) fn slice(&self, start: usize, count: usize, w: &mut Work) -> u64 {
         if count == 0 {
             return 0;
         }
@@ -110,31 +150,14 @@ impl Bits {
     }
 
     fn invert_mask(&self, parent: Span, one: bool, child: &Mask, w: &mut Work) -> Mask {
-        let mut out = Mask::new(parent.len(), false, w);
-        let mut rank = 0;
-        for (i, start) in parent.clone().step_by(64).enumerate() {
-            let width = (parent.end - start).min(64);
-            let mut available = self.slice(start, width, w);
-            if !one {
-                available ^= low(width);
+        child.pull(parent, w, |start, width, w| {
+            let bits = self.slice(start, width, w);
+            if one {
+                bits
+            } else {
+                bits ^ low(width)
             }
-            let n = available.count_ones() as usize;
-            if n == 0 {
-                continue;
-            }
-            let all = low(n);
-            let chosen = child.at(rank) & all;
-            if chosen != 0 {
-                out.words[i] = if chosen == all {
-                    available
-                } else {
-                    deposit(chosen, available)
-                };
-            }
-            rank += n;
-        }
-        debug_assert_eq!(rank, child.n);
-        out
+        })
     }
 
     /// A cut-aligned range contains complete groups. Mark each last
@@ -208,16 +231,21 @@ impl Relation {
     fn subject_mask(&self, (p, o): (usize, usize), w: &mut Work) -> Mask {
         let m = self.subjects.len();
         let groups = self.predicates.map(0..m, p, w);
-        let edges = self.edges.expand(groups.clone(), w);
-        let matching = self.objects.lift(edges.clone(), o, None, w);
-        let ps = self.edges.owners(edges, groups.len(), matching, w);
+        let edges = self.bands.starts().expand(groups.clone(), w);
+        let matching = self.bands.flat().unwrap().lift(edges.clone(), o, None, w);
+        let ps = self.bands.starts().owners(edges, groups.len(), matching, w);
         let sp = self.predicates.lift(0..m, p, Some(ps), w);
         self.subjects.owners(0..m, self.domain[0].len(), sp, w)
     }
 
     pub(in super::super) fn want_lift(&self, a: usize, b: usize) -> bool {
         // Do not displace either empty or dense-domain certificates.
-        if a.min(b) == 0 || a.max(b) == self.domain[0].len() || self.edges.len() > 1 << 24 {
+        if self.forest.is_some()
+            || self.bands.flat().is_none()
+            || a.min(b) == 0
+            || a.max(b) == self.domain[0].len()
+            || self.bands.starts().len() > 1 << 24
+        {
             return false;
         }
         static MODE: OnceLock<u8> = OnceLock::new();
@@ -226,7 +254,7 @@ impl Relation {
             Ok("auto") => 1,
             _ => 0,
         });
-        *mode == 2 || (*mode == 1 && a.min(b) >= self.edges.len().div_ceil(2048).max(128))
+        *mode == 2 || (*mode == 1 && a.min(b) >= self.bands.starts().len().div_ceil(2048).max(128))
     }
 
     pub(in super::super) fn lifted_count(

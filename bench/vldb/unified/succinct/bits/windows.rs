@@ -49,7 +49,24 @@ impl Matrix {
     }
 
     pub fn symbols(&self, r: Span, remaining: usize, base: u32, w: &mut Work) -> Vec<u32> {
+        let mut out = vec![0; r.len()];
+        let mut tmp = vec![0; r.len()];
+        self.decode_window(r, remaining, base, &mut out, &mut tmp, w);
+        out
+    }
+
+    pub(in super::super) fn decode_window(
+        &self,
+        r: Span,
+        remaining: usize,
+        base: u32,
+        out: &mut [u32],
+        tmp: &mut [u32],
+        w: &mut Work,
+    ) {
         debug_assert!(!self.lsd);
+        debug_assert_eq!(out.len(), r.len());
+        debug_assert_eq!(tmp.len(), r.len());
         fn decode(
             layers: &[Bits],
             r: Span,
@@ -105,16 +122,13 @@ impl Matrix {
                 }
             }
         }
-        let mut out = vec![0; r.len()];
-        let mut tmp = vec![0; r.len()];
         decode(
             &self.layers[self.layers.len() - remaining..],
             r,
             base,
-            &mut out,
-            &mut tmp,
+            out,
+            tmp,
             w,
         );
-        out
     }
 }

@@ -1,0 +1,19 @@
+choice rows=0 support=0 residual=1000000 mask=0 bytes=3515912 selected=1
+        1.45 real         1.42 user         0.01 sys
+            91586560  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+                6588  page reclaims
+                   1  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   0  signals received
+                   0  voluntary context switches
+                  78  involuntary context switches
+          9677408443  instructions retired
+          3277965786  cycles elapsed
+            90735096  peak memory footprint

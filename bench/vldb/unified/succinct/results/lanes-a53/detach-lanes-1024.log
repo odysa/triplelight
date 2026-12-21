@@ -1,0 +1,8 @@
+running 5 tests
+test compare_independent_orders ... ok
+test independent ... ok
+test succinct::bands::isolate::tests::colored_columns_preserve_both_axis_orders_and_same_lane_exclusion ... ok
+test succinct::bands::isolate::tests::local_row_ranks_reopen_and_restore_all_four_shapes ... ok
+test succinct::forest::tests::every_cut_and_inverse_match_independent_memberships ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 128 filtered out; finished in 2.72s

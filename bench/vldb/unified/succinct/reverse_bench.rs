@@ -3,7 +3,7 @@
 use production::{contract, Production};
 mod frontier;
 #[path = "mod.rs"]
-mod succinct;
+pub mod succinct;
 
 use contract::{Index, Order, Triple, Work};
 use std::collections::{BTreeMap, BTreeSet};
@@ -189,8 +189,30 @@ fn workload(rows: &[Triple], count: usize, ranked: bool, forward: bool) -> Vec<G
         .collect()
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Projection {
+    OldRank,
+    OldPlan,
+    FixedPlan,
+    NewRank,
+    NewPlan,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Detachment {
+    Ternary,
+    Ordinal64,
+    Free,
+    Toll64,
+    Toll512,
+    Local0,
+    Local64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Strategy {
+    Closure(Detachment),
+    Prefix(Projection),
     Native,
     Succinct,
     Array,
@@ -205,33 +227,77 @@ enum Strategy {
     Pruned,
     Shared,
     All,
+    Optimal,
+    Near,
+    Route,
+    Fused,
+    Greedy,
+    PackedOne,
+    LiftedOne,
+    LiftedThree,
+    Ordinal,
+    Signed,
+    SignedOrdinal,
+    SharedRanks,
+    Lattice,
+    Objects,
+    ObjectRanks,
+    ObjectDirect,
+    SignedDirect,
+    Pair6,
+    PairBalanced,
+    Pair12,
+    Pair15,
+    Binary,
+    Branch,
+    BranchPrice,
+    BranchCombined,
+    ForkRank,
+    ForkFull,
+    ForkLocal,
+    ForkMerge,
+    ForkPlan,
 }
 
 struct Panel {
     native: Production,
     order: Order,
-    variants: [Strategy; 3],
+    variants: &'static [Strategy],
     succinct: Relation,
     lists: Postings,
     expanded: Option<frontier::Study>,
 }
 
 impl Panel {
-    fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
+    fn answer(&self, arm: Strategy, image: Option<usize>, q: Query, w: &mut Work) -> Option<u64> {
         match arm {
             Strategy::Native => q.index(&self.native, self.order, w),
             Strategy::Succinct => q.index(&self.succinct, self.order, w),
             Strategy::Array => q.plain(&self.lists, false),
             Strategy::Gallop => q.plain(&self.lists, true),
-            other => self
+            _ => self
                 .expanded
                 .as_ref()
                 .unwrap()
-                .answer(other, q, self.order, w),
+                .answer(image, q, self.order, w),
         }
     }
 
     fn run(&self, arm: Strategy, group: &Group, round: usize, slot: usize) {
+        // The file order belongs to this study, independent of the order
+        // of enum declarations. Resolve it once outside every timer.
+        let image = self.variants.iter().position(|&variant| variant == arm);
+        assert_eq!(
+            image.is_none(),
+            matches!(
+                arm,
+                Strategy::Dense
+                    | Strategy::Native
+                    | Strategy::Succinct
+                    | Strategy::Array
+                    | Strategy::Gallop
+            )
+        );
         let n = group.probes.len();
         let mut samples = Vec::with_capacity(n);
         let mut work = Work::default();
@@ -242,7 +308,7 @@ impl Panel {
         for step in 0..n {
             let (q, expected) = group.probes[(step + offset) % n];
             let timer = Instant::now();
-            let actual = black_box(self.answer(arm, black_box(q), &mut work));
+            let actual = black_box(self.answer(arm, image, black_box(q), &mut work));
             samples.push(timer.elapsed().as_nanos());
             assert_eq!(actual, expected, "{arm:?} {q:?}");
             let hits = match q {
@@ -256,25 +322,17 @@ impl Panel {
         let total = samples.iter().sum::<u128>();
         samples.sort_unstable();
         let q = |p: usize| samples[(n * p).div_ceil(100) - 1];
-        let bytes = if matches!(
-            arm,
-            Strategy::Succinct
-                | Strategy::Leaves16
-                | Strategy::Leaves64
-                | Strategy::Leaves256
-                | Strategy::Degree
-                | Strategy::Uniform
-                | Strategy::Adaptive
-                | Strategy::Pruned
-                | Strategy::Shared
-                | Strategy::All
-        ) {
-            work.read_bytes.to_string()
-        } else {
-            String::new()
+        let metrics = match arm {
+            Strategy::Native | Strategy::Array | Strategy::Gallop | Strategy::Dense => {
+                String::from(",,,")
+            }
+            _ => format!(
+                "{},{},{},{}",
+                work.read_bytes, work.buffered, work.decoded, work.sorted
+            ),
         };
         println!(
-            "{round},{slot},{},{arm:?},{n},{nonempty},{matched},{total},{},{},{},{},{bytes},{},{}",
+            "{round},{slot},{},{arm:?},{n},{nonempty},{matched},{total},{},{},{},{},{metrics},{},{}",
             group.name,
             q(50),
             q(95),
@@ -285,12 +343,12 @@ impl Panel {
         );
     }
 
-    /// Round 0 is an explicitly reported primer. The four-arm intersection
-    /// order and three-arm seek order rotate through all starting slots.
+    /// Round 0 is an explicitly reported primer. Complete rotations are
+    /// counted per group because the galloping control only applies to COUNT.
     fn exercise(&self, groups: &[Group], rounds: usize) {
-        println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,native_direct,native_fallback");
+        println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,buffered,decoded,sorted,native_direct,native_fallback");
         let last = if self.expanded.is_some() {
-            8 * rounds
+            (5 + self.variants.len()) * rounds
         } else {
             rounds
         };
@@ -320,17 +378,55 @@ impl Panel {
 fn main() {
     let args: Vec<_> = std::env::args().collect();
     use Strategy::*;
-    let variants = match (args.len(), args.get(5).map(String::as_str)) {
-        (5, None) | (6, Some("frontier")) => [Leaves16, Leaves64, Leaves256],
-        (10, Some("forward")) => [Degree, Uniform, Adaptive],
-        (10, Some("pruned")) => [Pruned, Uniform, Adaptive],
-        (10, Some("envelope")) => [Pruned, Shared, All],
+    let variants: &[Strategy] = match (args.len(), args.get(5).map(String::as_str)) {
+        (5, None) | (6, Some("frontier")) => &[Leaves16, Leaves64, Leaves256],
+        (10, Some("forward")) => &[Degree, Uniform, Adaptive],
+        (10, Some("pruned")) => &[Pruned, Uniform, Adaptive],
+        (10, Some("envelope")) => &[Pruned, Shared, All],
+        (8, Some("chain-spo" | "chain-pos")) => &[Optimal, Near, Route, Fused],
+        (8, Some("forkjoin-pos")) => &[ForkRank, ForkFull, ForkLocal, ForkMerge, ForkPlan],
+        (12, Some("local-pos" | "local-spo")) => &[
+            Closure(Detachment::Ternary),
+            Closure(Detachment::Free),
+            Closure(Detachment::Local0),
+            Closure(Detachment::Toll64),
+            Closure(Detachment::Local64),
+        ],
+        (12, Some("closure-pos" | "closure-spo")) => &[
+            Closure(Detachment::Ternary),
+            Closure(Detachment::Ordinal64),
+            Closure(Detachment::Free),
+            Closure(Detachment::Toll64),
+            Closure(Detachment::Toll512),
+        ],
+        (12, Some("ternary-pos"|"ternary-spo"))=> &[
+            Prefix(Projection::OldRank),Prefix(Projection::OldPlan),Prefix(Projection::FixedPlan),
+            Prefix(Projection::NewRank),Prefix(Projection::NewPlan)],
+        (11, Some("quotient-pos")) => &[Greedy, PackedOne, LiftedOne, LiftedThree],
+        (12, Some("aligned-pos")) => &[Ordinal, Signed, SignedOrdinal, SharedRanks, Lattice],
+        (12, Some("objects-pos"|"objects-spo"))=>&[Ordinal,Objects,ObjectRanks,ObjectDirect,SignedDirect],
+        (12, Some("paired-pos" | "paired-spo")) => &[Pair6, PairBalanced, Pair12, ObjectDirect, Pair15],
+        (12, Some("fork-pos" | "fork-spo")) => &[Binary, Branch, BranchPrice, ObjectDirect, BranchCombined],
         _ => panic!(concat!(
             "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive",
-            " | pruned off pruned uniform adaptive | envelope off pruned shared all]"
-        ))
+            " | pruned off pruned uniform adaptive | envelope off pruned shared all",
+            " | chain-spo flat optimal | chain-pos flat optimal",
+            " | forkjoin-pos flat branch",
+            " | local-pos/local-spo flat ternary free local0 toll64 local64",
+            " | closure-pos/closure-spo flat ternary toll64 free toll64 toll512",
+            " | ternary-pos/ternary-spo flat branch branch fixed priced priced",
+            " | quotient-pos stable greedy packed1 lifted1 lifted3",
+            " | aligned-pos flat flat signed signed signed signed",
+            " | objects-pos/objects-spo flat flat objects objects objects signed-objects",
+            " | paired-pos/paired-spo flat shift6 balanced shift12 objects shift15",
+            " | fork-pos/fork-spo flat binary branch branch-price objects combined]"
+        )),
     };
-    let forward = args.len() == 10;
+    for (i, arm) in variants.iter().enumerate() {
+        assert!(!variants[..i].contains(arm), "duplicate study variant");
+    }
+    let from_images = args.len() >= 8;
+    let forward = from_images && !args[5].ends_with("-pos");
     let frontier = args.len() > 5;
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
@@ -361,7 +457,7 @@ fn main() {
         rows
     };
     let groups = workload(&rows, q, frontier, forward);
-    let image = if forward {
+    let image = if from_images {
         std::fs::read(&args[6]).unwrap()
     } else {
         let index = if frontier {
@@ -375,13 +471,14 @@ fn main() {
     };
     let lists = Postings::build(&rows);
     let succinct = Relation::open(&image).unwrap();
-    let expanded = if forward {
-        Some(frontier::Study::forward(
+    let expanded = if from_images {
+        Some(frontier::Study::images(
             &rows,
             &lists,
             &succinct,
             &args[7..],
             variants,
+            forward,
         ))
     } else {
         frontier.then(|| frontier::Study::new(&rows, &lists))

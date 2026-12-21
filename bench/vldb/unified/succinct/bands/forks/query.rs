@@ -1,0 +1,203 @@
+//! Projection carries an interval of currently active PS rows. A child
+//! sees at most one occurrence per parent row, never an edge multiplicity.
+//! At the cut, retain that coordinate or expand it to low-digit packets.
+use super::{Level, Projection, Span, Work};
+
+type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
+type Occurrences<'a> = dyn FnMut(usize, Span, &mut Work) -> bool + 'a;
+
+#[derive(Clone, Copy)]
+struct Node<'a> {
+    rest: &'a [Level],
+    base: usize,
+    bits: usize,
+}
+
+impl<'a> Node<'a> {
+    fn children(self) -> [Self; 2] {
+        let bits = self.bits - 1;
+        [self.base, self.base + (1 << bits)].map(|base| Self {
+            rest: &self.rest[1..],
+            base,
+            bits,
+        })
+    }
+
+    fn range(self, band: &Span) -> Span {
+        let lo = band.start.saturating_sub(self.base);
+        let hi = band.end.saturating_sub(self.base).min(1 << self.bits);
+        lo..hi
+    }
+}
+
+struct Match<'a, 'b> {
+    emit: Option<&'a mut Sink<'b>>,
+    count: u64,
+}
+
+impl Projection<'_> {
+    fn root(&self) -> Node<'_> {
+        Node {
+            rest: &self.tree.levels,
+            base: 0,
+            bits: self.tree.levels.len() + self.tree.suffix,
+        }
+    }
+
+    pub(in super::super) fn boundary(&self, mut i: usize, code: usize, w: &mut Work) -> usize {
+        let depth = self.tree.suffix + self.tree.levels.len();
+        for (step, level) in self.tree.levels.iter().enumerate() {
+            let bit = (code >> (depth - 1 - step)) & 1;
+            i = level.cut(i, bit != 0, w);
+        }
+        if self.tree.suffix == 0 {
+            i
+        } else {
+            self.suffix.boundary(self.packets.cut(i, w), code, w)
+        }
+    }
+
+    pub(in super::super) fn map(&self, rows: Span, code: usize, w: &mut Work) -> Span {
+        self.boundary(rows.start, code, w)..self.boundary(rows.end, code, w)
+    }
+
+    pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
+        let mut i = if self.tree.suffix == 0 {
+            terminal
+        } else {
+            self.packets.owner(self.suffix.back(terminal, w).1, w)
+        };
+        for level in self.tree.levels.iter().rev() {
+            i = level.parent(i, w);
+        }
+        i
+    }
+
+    pub(in super::super) fn weight(&self, rows: Span, w: &mut Work) -> usize {
+        if rows.len() == self.tree.rows {
+            self.tree.edges
+        } else {
+            self.mass(self.root(), rows, w)
+        }
+    }
+
+    fn mass(&self, node: Node, rows: Span, w: &mut Work) -> usize {
+        if rows.is_empty() {
+            return 0;
+        }
+        let Some(level) = node.rest.first() else {
+            return if node.bits == 0 {
+                rows.len()
+            } else {
+                self.packets.expand(rows, w).len()
+            };
+        };
+        let [a, b] = node.children();
+        self.mass(a, level.child(&rows, false, w), w) + self.mass(b, level.child(&rows, true, w), w)
+    }
+
+    pub(in super::super) fn row(&self, r: Span, band: Span, w: &mut Work, emit: &mut Sink) -> bool {
+        if band.is_empty() {
+            return true;
+        }
+        Self::visit(self.root(), r, &band, w, &mut |node, active, w| {
+            if node.bits == 0 {
+                return emit(node.base, w);
+            }
+            let items = self.packets.expand(active, w);
+            let range = node.range(&band);
+            let lo = items.start + self.suffix.less(items.clone(), range.start, w);
+            let hi = items.start + self.suffix.less(items, range.end, w);
+            (lo..hi).all(|i| emit(node.base + self.suffix.route(i, w).0, w))
+        })
+    }
+
+    pub(in super::super) fn leaves(
+        &self,
+        rows: Span,
+        band: &Span,
+        w: &mut Work,
+        emit: &mut Occurrences,
+    ) -> bool {
+        Self::visit(self.root(), rows, band, w, &mut |node, active, w| {
+            if node.bits == 0 {
+                return emit(node.base, active, w);
+            }
+            let items = self.packets.expand(active, w);
+            self.suffix
+                .leaves(items, &node.range(band), w, &mut |value, span, w| {
+                    emit(node.base + value, span, w)
+                })
+        })
+    }
+
+    fn visit(
+        node: Node,
+        rows: Span,
+        band: &Span,
+        w: &mut Work,
+        emit: &mut dyn FnMut(Node, Span, &mut Work) -> bool,
+    ) -> bool {
+        if rows.is_empty() || node.range(band).is_empty() {
+            return true;
+        }
+        let Some(level) = node.rest.first() else {
+            return emit(node, rows, w);
+        };
+        let [a, b] = node.children();
+        Self::visit(a, level.child(&rows, false, w), band, w, emit)
+            && Self::visit(b, level.child(&rows, true, w), band, w, emit)
+    }
+
+    pub(in super::super) fn intersect(
+        &self,
+        a: Span,
+        b: Span,
+        w: &mut Work,
+        emit: Option<&mut Sink>,
+    ) -> u64 {
+        if a == b && emit.is_none() {
+            return self.weight(a, w) as u64;
+        }
+        let mut matches = Match { emit, count: 0 };
+        self.meet(self.root(), a, b, w, &mut matches);
+        matches.count
+    }
+
+    fn meet(&self, node: Node, a: Span, b: Span, w: &mut Work, state: &mut Match) -> bool {
+        if a.is_empty() || b.is_empty() {
+            return true;
+        }
+        if let Some(level) = node.rest.first() {
+            for (side, child) in node.children().into_iter().enumerate() {
+                let left = level.child(&a, side != 0, w);
+                if !left.is_empty()
+                    && !self.meet(child, left, level.child(&b, side != 0, w), w, state)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if node.bits == 0 {
+            state.count += 1;
+            return state.emit.as_mut().is_none_or(|f| f(node.base, w));
+        }
+        let x = self.packets.expand(a, w);
+        let y = self.packets.expand(b, w);
+        let mut more = true;
+        state.count += match &mut state.emit {
+            Some(f) => self.suffix.intersect(
+                x,
+                y,
+                w,
+                Some(&mut |o, w| {
+                    more = f(node.base + o, w);
+                    more
+                }),
+            ),
+            None => self.suffix.intersect(x, y, w, None),
+        };
+        more
+    }
+}
