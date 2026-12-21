@@ -16,6 +16,7 @@ import contact_shapes
 import contact_rank_shapes
 import contact_mask_shapes
 import contact_rent_shapes
+import contact_admission_shapes
 
 # Run from the repository root. Both worker surfaces use the WDBench
 # supervision, timeout, complete-body and typed bag checks.
@@ -53,12 +54,15 @@ SHAPES = {**CASES,
           "billion-runs": ("runs", 32768, 32768)}
 ALL = {**SHAPES, **contact_shapes.EXTRA}
 DYNAMIC = {**ALL, **contact_shapes.DYNAMIC}
-REGISTERED = {**DYNAMIC, **contact_rank_shapes.CASES, **contact_mask_shapes.EXTRA, **contact_rent_shapes.EXTRA}
+REGISTERED = {**DYNAMIC, **contact_rank_shapes.CASES, **contact_mask_shapes.EXTRA, **contact_rent_shapes.EXTRA,
+              **contact_admission_shapes.EXTRA}
 SUCCESSORS = ("contact-frontier", "contact-pivot")
 RANKED = ("contact-double", "contact-prefix", "contact-universal", "contact-dense", "contact-runs", "contact-bits")
 MASKED = ("contact-cache", "contact-branch", "contact-fold", "contact-switch")
 ADAPTIVE = ("contact-forecast", "contact-rent")
-INDEXED = (*SUCCESSORS, *RANKED, *MASKED, *ADAPTIVE)
+HISTORY = ("contact-paid", "contact-replay", "contact-full", "contact-restore", "contact-recover")
+COMPACT = ("contact-sorted", "contact-window", "contact-compact")
+INDEXED = (*SUCCESSORS, *RANKED, *MASKED, *ADAPTIVE, *HISTORY, *COMPACT)
 LAYOUTS = ("v5", "v6", "v5-shared", "v6-shared")
 CONTACT = ("contact", "contact-live", "contact-groups")
 BASE = ("cells", "cover", "hub", "matching")
@@ -77,6 +81,8 @@ def weights(name):
     kind, n, m = REGISTERED[name]
     left = [1 + i % 3 for i in range(n)]
     right = [1 + j % 5 for j in range(m)]
+    if name in contact_admission_shapes.EXTRA:
+        return [1] * n, [1] * m
     if kind == "anchor":
         left[-1] = 3
     elif kind == "diagonal":
@@ -93,6 +99,8 @@ def expected(name):
     """Closed forms from the reachability relation of each generator."""
     left, right = weights(name)
     kind = REGISTERED[name][0]
+    if name in contact_admission_shapes.EXTRA:
+        return contact_admission_shapes.expected(kind, len(left))
     if name in contact_rent_shapes.EXTRA:
         return contact_rent_shapes.expected(kind, left, right)
     if kind == "forest":
@@ -113,6 +121,9 @@ def expected(name):
 def graph(name):
     kind, n, m = REGISTERED[name]
     left, right = weights(name)
+    if name in contact_admission_shapes.EXTRA:
+        yield from contact_admission_shapes.graph(kind, n)
+        return
     if name in contact_rent_shapes.EXTRA:
         for s, t in contact_rent_shapes.before(kind, m):
             yield f"<urn:{s}> <urn:edge> <urn:{t}> ."
@@ -314,6 +325,8 @@ def packed(private):
 def shape_bounds(name):
     """Exact meeting optima in the one-event-per-step private cursor model."""
     kind, n, m = REGISTERED[name]
+    if name in contact_admission_shapes.EXTRA:
+        return contact_admission_shapes.optimum(kind, n)
     if name in contact_rent_shapes.EXTRA:
         return contact_rent_shapes.optimum(kind, m)
     if kind in ("hub", "empty"):
