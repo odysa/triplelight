@@ -13,10 +13,10 @@ use std::time::Instant;
 fn run<const PROOF: bool>(index: &succinct::Relation, spec: &str) {
     // The optional /N requests exactly the first N rows of this order.
     // Bounded observations are kept distinct from complete order proofs.
-    let (spec, limit) = spec.split_once('/').map_or((spec, u64::MAX), |(q,n)| {
-        (q,n.parse().unwrap())
-    });
-    assert!(limit>0);
+    let (spec, limit) = spec
+        .split_once('/')
+        .map_or((spec, u64::MAX), |(q, n)| (q, n.parse().unwrap()));
+    assert!(limit > 0);
     let mut fields = spec.split(':');
     let slot = fields.next().unwrap();
     let order: usize = fields.next().unwrap().parse().unwrap();
@@ -35,7 +35,7 @@ fn run<const PROOF: bool>(index: &succinct::Relation, spec: &str) {
                 hash.update(v.to_le_bytes());
             }
         }
-        rows<limit
+        rows < limit
     });
     std::hint::black_box((&hash, fold, rows));
     let ns = start.elapsed().as_nanos();
@@ -49,8 +49,15 @@ fn run<const PROOF: bool>(index: &succinct::Relation, spec: &str) {
     } else {
         String::new()
     };
+    #[cfg(feature = "frontier_trace")]
+    let receipt = succinct::Relation::take_frontier()
+        .into_iter()
+        .map(|n| format!(",{n}"))
+        .collect::<String>();
+    #[cfg(not(feature = "frontier_trace"))]
+    let receipt = "";
     println!(
-        "{slot},{order},{rows},{fold},{sha},{ns},{},{},{},{}",
+        "{slot},{order},{rows},{fold},{sha},{ns},{},{},{},{}{receipt}",
         work.decoded, work.read_bytes, work.sorted, work.buffered
     );
 }
@@ -63,7 +70,11 @@ fn main() {
         Some("timed") => false,
         _ => panic!("proof or timed"),
     };
-    println!("slot,order,rows,fold,sha256,ns,decoded,read_bytes,sorted,buffered");
+    #[cfg(feature = "frontier_trace")]
+    let fields = ",touched,scalar_groups,started,probed,seeded,direct,declined,peak_bytes";
+    #[cfg(not(feature = "frontier_trace"))]
+    let fields = "";
+    println!("slot,order,rows,fold,sha256,ns,decoded,read_bytes,sorted,buffered{fields}");
     for spec in args {
         if proof {
             run::<true>(&index, &spec);

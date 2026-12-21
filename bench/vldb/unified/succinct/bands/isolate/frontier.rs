@@ -1,0 +1,248 @@
+//! Online merge of moved columns as each predicate first needs them.
+//! A slot receives strictly consecutive PS ordinals. Slots may interleave
+//! in any order. A declined slot immediately reuses ordinary row lookup.
+use super::{width, Bands, Detached, Sink, Span, Work};
+use std::cmp::Reverse;
+use std::collections::{binary_heap::PeekMut, BinaryHeap};
+use std::mem::size_of;
+
+// A column is sorted by PS owner. Column ordinals are in increasing O
+// order, so their tie order is the required tie order between heads.
+type Head = Reverse<[u32; 4]>; // PS owner, column, current rank, end
+type Merge = BinaryHeap<Head>;
+
+enum State {
+    Cold,
+    Next,
+    Declined,
+    Ready(Merge),
+}
+
+struct Space {
+    limit: usize,
+    used: usize,
+    peak: usize,
+}
+
+impl Space {
+    fn permit(&mut self, bytes: usize) -> bool {
+        if bytes > self.limit - self.used {
+            return false;
+        }
+        self.used += bytes;
+        self.peak = self.peak.max(self.used);
+        true
+    }
+
+    /// A sparse predicate buys only the active columns. During growth
+    /// the old and new arrays are simultaneously resident and charged.
+    fn append(&mut self, v: &mut Vec<Head>, head: Head, bound: usize, w: &mut Work) -> bool {
+        if v.len() == v.capacity() {
+            let slots = (v.len() * 2).max(1).min(bound);
+            if !self.permit(slots * size_of::<Head>()) {
+                return false;
+            }
+            let mut dst = Vec::with_capacity(slots);
+            dst.extend_from_slice(v);
+            w.buffered += v.len() as u64;
+            self.used -= v.capacity() * size_of::<Head>();
+            *v = dst;
+        }
+        v.push(head);
+        w.buffered += 1;
+        true
+    }
+
+    fn release(&mut self, heap: &mut Merge) {
+        self.used -= heap.capacity() * size_of::<Head>();
+        *heap = Merge::new();
+    }
+}
+
+#[derive(Default)]
+struct Meter {
+    touched: u64,
+    scalar: u64,
+    started: u64,
+    probes: u64,
+    seeded: u64,
+    direct: u64,
+    declined: u64,
+}
+
+pub(in super::super::super) struct Frontier<'a> {
+    split: &'a Detached,
+    slots: Vec<State>,
+    objects: Span,
+    space: Space,
+    meter: Meter,
+}
+
+impl Bands {
+    pub(in super::super::super) fn frontier(
+        &self,
+        slots: usize,
+        objects: usize,
+        words: usize,
+        w: &mut Work,
+    ) -> Option<Frontier<'_>> {
+        let split = self.detached()?;
+        if split.lanes.count() != 0 || split.edges > u32::MAX as usize || slots > 65536 {
+            return None;
+        }
+        let mut space = Space {
+            limit: words.saturating_mul(4),
+            used: 0,
+            peak: 0,
+        };
+        if !space.permit(slots * size_of::<State>()) {
+            return None;
+        }
+        w.buffered += slots as u64;
+        Some(Frontier {
+            split,
+            objects: 0..1 << width(objects),
+            slots: (0..slots).map(|_| State::Cold).collect(),
+            space,
+            meter: Meter::default(),
+        })
+    }
+}
+
+impl Detached {
+    fn prepare(&self, rows: Span, w: &mut Work, space: &mut Space, meter: &mut Meter) -> State {
+        meter.started += 1;
+        let local = self.direct(&rows, w);
+        if local.is_empty() {
+            return State::Ready(Merge::new());
+        }
+        let mut heads = Vec::new();
+        for (i, c) in self.columns.iter().enumerate() {
+            meter.probes += 1;
+            w.read_bytes += 8;
+            let ranks = c.hits.map(local.clone(), w);
+            if ranks.is_empty() {
+                continue;
+            }
+            let owner = self.logical(c.hits.owner(ranks.start, w), w);
+            debug_assert!(rows.contains(&owner));
+            let head = Reverse([owner as u32, i as u32, ranks.start as u32, ranks.end as u32]);
+            if !space.append(&mut heads, head, self.columns.len(), w) {
+                space.used -= heads.capacity() * size_of::<Head>();
+                meter.declined += 1;
+                return State::Declined;
+            }
+        }
+        meter.seeded += heads.len() as u64;
+        w.sorted += heads.len() as u64;
+        State::Ready(Merge::from(heads))
+    }
+
+    fn merge_row(
+        &self,
+        heap: &mut Merge,
+        current: (usize, &Span),
+        w: &mut Work,
+        meter: &mut Meter,
+        emit: &mut Sink,
+    ) -> bool {
+        let (row, objects) = current;
+        let mut advance = |limit: usize, w: &mut Work, emit: &mut Sink| {
+            while let Some(&Reverse([owner, index, at, end])) = heap.peek() {
+                debug_assert!(owner as usize >= row);
+                if owner as usize != row {
+                    break;
+                }
+                let c = &self.columns[index as usize];
+                w.read_bytes += 8;
+                if c.code >= limit {
+                    break;
+                }
+                meter.direct += 1;
+                if !emit(c.code, w) {
+                    return false;
+                }
+                let mut first = heap.peek_mut().unwrap();
+                if at + 1 == end {
+                    PeekMut::pop(first);
+                } else {
+                    let next = self.logical(c.hits.owner((at + 1) as usize, w), w);
+                    debug_assert!(next > row);
+                    *first = Reverse([next as u32, index, at + 1, end]);
+                    w.buffered += 1;
+                    w.sorted += 1;
+                }
+            }
+            true
+        };
+        let kept = self.internal(&(row..row + 1), w);
+        if !kept.is_empty()
+            && !self.inner.row(kept, objects.clone(), w, &mut |o, w| {
+                advance(o, w, emit) && emit(o, w)
+            })
+        {
+            return false;
+        }
+        advance(objects.end, w, emit)
+    }
+}
+
+impl Frontier<'_> {
+    pub(in super::super::super) fn counters(&self) -> [u64; 8] {
+        let m = &self.meter;
+        [
+            m.touched,
+            m.scalar,
+            m.started,
+            m.probes,
+            m.seeded,
+            m.direct,
+            m.declined,
+            self.space.peak as u64,
+        ]
+    }
+
+    /// PSO needs just one slot, reused when the outer predicate changes.
+    pub(in super::super::super) fn reset(&mut self) {
+        if let State::Ready(queue) = &mut self.slots[0] {
+            self.space.release(queue);
+        }
+        self.slots[0] = State::Cold;
+    }
+
+    pub(in super::super::super) fn row(
+        &mut self,
+        slot: usize,
+        row: usize,
+        end: impl FnOnce(&mut Work) -> usize,
+        delay: bool,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        let state = &mut self.slots[slot];
+        if matches!(state, State::Cold) {
+            self.meter.touched += 1;
+        }
+        if delay && matches!(state, State::Cold) {
+            *state = State::Next;
+        } else if matches!(state, State::Cold | State::Next) {
+            *state = self
+                .split
+                .prepare(row..end(w), w, &mut self.space, &mut self.meter);
+        }
+        if let State::Ready(heap) = state {
+            let more = self
+                .split
+                .merge_row(heap, (row, &self.objects), w, &mut self.meter, emit);
+            if heap.is_empty() && heap.capacity() != 0 {
+                self.space.release(heap);
+            }
+            return more;
+        }
+        self.meter.scalar += 1;
+        self.split
+            .leaves(row..row + 1, &self.objects, w, &mut |code, _, w| {
+                emit(code, w)
+            })
+    }
+}

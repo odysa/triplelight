@@ -538,6 +538,9 @@ impl Relation {
         work: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) {
+        if self.try_continuation(order, prefix, (lo, hi), work, emit) {
+            return;
+        }
         if lo == 0 && hi.is_none() && self.try_transport(order, prefix, work, emit) {
             return;
         }

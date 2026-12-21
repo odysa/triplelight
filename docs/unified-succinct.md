@@ -4203,3 +4203,115 @@ corrected fixture verifies public dispatch first and reconstructs a
 separate unsigned flat image for matrix-only calls. This changes no
 query routing. The two initial failures are preserved in the
 [diagnostic logs](../bench/vldb/unified/succinct/results/window-a64/).
+
+## A65 · Sparse continuation of single-copy object columns
+
+The A51 signed SPO first-page regression remains the motivating negative
+result. A49's stored object columns support fast membership, but an
+ordered PS row probes all `k` columns. For a short response, entire
+image inversion can waste work too. `TL_SUCCINCT_CONTINUATION=frontier`
+gives each active predicate its first PS group by ordinary lookup and
+opens a merge only if a second group is requested. `eager` buys the
+same merge on the first group. Both modes are opt-in. They precede
+the bulk sweep for SPO without a fixed subject and for PSO with zero
+or one fixed ID, including half-open ranges on the next coordinate.
+Both require A49 or A52 masks, at most `2³²−1` edges and no terminal
+extraction. Other cases retain their previous dispatch. There are no
+format, build or seek changes.
+
+```text
+A49 source    S,P -> row r -> each moved mask at r + residual row -> sorted O
+A65 source    S,P -> row r -> predicate state
+                                first row -> ordinary merge
+                                next row  -> rank remaining slice once
+                                            -> minimum (owner, column)
+                                            -> merge heads with residual O
+                                            -> advance accepted heads only
+```
+
+**Continuation invariant.** Restrict either order to a fixed predicate
+`p`. Its PS ordinals form a contiguous interval and arrive in increasing
+order even when SPO interleaves predicates. At initialization the direct
+support map sends the remaining interval `[r,end)` into local ordinals.
+Rank on each column gives exactly its incidence subrange, possibly empty.
+The minimum queue holds the next unreported owner and its column for
+every nonempty subrange. Owner inversion on local support is monotone.
+Within an owner the column index orders the original object codes.
+Merging those heads with the retained row therefore yields each distinct
+edge exactly once. Advancing a head only after an accepted callback
+restores the invariant. No state survives the visit. A refused queue
+switches to ordinary lookup before any output from its first row.
+Retained, excluded and mixed rows obey the same proof.
+
+**Costs.** For `t` started predicates, `a` maximum active columns for
+one predicate and `z` moved heads consumed after initialization,
+the additional merge takes at most `k·t` interval probes and
+`O(k·t + z log(a+1))` queue operations and comparisons, plus owner
+inversions, the initial scalar groups, retained-row traversal, source
+selection and output. A predicate with empty local support needs no
+mask probes. Refused slots can still pay scalar `O(k)` per group.
+Untouched predicates buy no moved-column rank or select. Signed SPO
+candidate discovery can still read a program for every predicate at
+each subject. The controls charge this separately from mask probes
+through total immutable bytes. Full traversals can lose against bulk
+inversion and a sparse response starting many predicates can pay
+substantial initial probe costs.
+
+PSO reuses a single slot. SPO reserves one slot per predicate, with
+a limit of 65,536. The same `TL_SUCCINCT_SWEEP_MIB` grant covers the
+directory, the 16-byte heads and both arrays during growth. The
+fixed stack allowance is unchanged. A heap starts empty and doubles
+up to `k` slots. Empty heaps release their backing array immediately.
+The receipt reports peak requested array bytes, excluding allocator
+metadata and stack. `buffered` charges one position per slot, head,
+growth copy or replacement. `sorted` charges every head submitted
+to heap construction or reordering. `decoded` charges each complete
+triple. No speculative full triples or replay are required.
+
+Compile `transport_bench.rs` with `--cfg 'feature="frontier_trace"'`
+to append counts for touched predicates, ordinary groups, starts,
+mask intervals probed, queue seeds, emitted direct heads, denied
+queues and peak requested bytes. Untaken paths produce zero counters.
+A delayed one-row stop has one touched predicate and zero starts.
+The counters accompany the original independent ordered digest and
+the cumulative work counters. No timing claim follows from the tests.
+
+The [A65 work receipts](../bench/vldb/unified/succinct/results/frontier-a65/)
+compare the original A49 images on both real training tapes. The independent
+reference sorts the canonical SPO ground truth, verifies the PSO result,
+and checks ordered digests and folds for every finite stop. For each graph
+the same driver binary serves all three modes. Times are intentionally
+discarded in this structural screen. These are logical bytes inspected,
+including repeated access to cached words.
+
+| Graph | Order and accepted rows | Ordinary | Eager | After first group |
+|---|---|---:|---:|---:|
+| Ontology | SPO 1 | 1,256 | 2,272 | 1,240 |
+| Ontology | SPO 31 | 43,448 | 21,992 | 26,136 |
+| Ontology | SPO 16,384 | 27,862,080 | 9,879,760 | 9,886,776 |
+| Ontology | PSO 16,384 | 27,215,536 | 9,645,632 | 9,646,960 |
+| Citations | SPO 1 | 1,456 | 10,504 | 1,456 |
+| Citations | SPO 31 | 20,224 | 21,448 | 31,608 |
+| Citations | SPO 16,384 | 16,738,344 | 8,386,648 | 8,396,808 |
+| Citations | PSO 16,384 | 16,738,368 | 8,386,672 | 8,396,832 |
+
+For citations the eager single result costs 7.21× ordinary reads. At
+31 rows both policies regress, particularly the delayed policy at 1.56×.
+The delayed policy caps the first-group penalty, yet repeats a scalar
+probe and the later interval probe when the next group arrives. The
+16,384-row SPO response saves 64.5% of nominal reads for ontology and
+49.8% for citations. Some savings come from reusing translated IDs.
+Both continuation paths share that translator. Peak charged queue and
+directory storage is 760 bytes on ontology and 2,856 bytes on citations.
+All outputs satisfy `decoded == accepted` and neither fixture exhausts
+the grant. There is no timing or full-query claim.
+
+```sh
+# From bench/vldb/unified/succinct. Supply sha2 as in the existing sweep driver.
+rustc +1.100.0 --edition=2021 -O -Ccodegen-units=1 main.rs -o "$OUT/build"
+rustc +1.100.0 --edition=2021 -O -Ccodegen-units=1 --cfg 'feature="frontier_trace"' \
+  -L dependency="$DEPS" --extern sha2="$SHA2" transport_bench.rs -o "$OUT/probe"
+python3 -B frontier_check.py
+python3 -B frontier_check.py --data "$DATA" --builder "$OUT/build" \
+  --driver "$OUT/probe" --output "$OUT/replayed"
+```
