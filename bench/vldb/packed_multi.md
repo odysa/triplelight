@@ -143,6 +143,9 @@ checks the coverage of each true match.
 | TL_PACKED_MULTI | off, window, feedback, carry, adaptive, progressive | Ordinary postings, bounded masks, feedback, boundary reuse, resident postings or checked rank coverage |
 | TL_PACKED_BORROW | 0, 1, split | Owner only, then a single peer, or also [split free balances](../../docs/packed-split.md) |
 | TL_PACKED_SCRATCH | fixed, roles | Keep the fixed debit or [bound the active readers and masks](../../docs/packed-roles.md) |
+| TL_PACKED_GUARD | off, owners | On missing PSO capacity, optionally check [every requested physical owner](../../docs/packed-payload-protocol.md) |
+| TL_PACKED_TARGET_LIMIT | off, span | Clip ordinary filtered readers to [their enclosing encoded extent](../../docs/packed-payload-protocol.md), including role prepayment |
+| TL_PACKED_BOUNDARY | off, partial, edges | Use [partial memoized blocks](../../docs/packed-boundaries.md) or [resident complete and clipped edges](../../docs/packed-payload-protocol.md) |
 | TL_PACKED_FILTER | off, sweep, fence, carry, target, adaptive, hybrid, progressive | Two-input strategy including a checked fallback when target admission fails |
 | TL_PACKED_BGP | off, plain, packed, adaptive | Disable a seed, use ordinary probes, require compressed admission, or retry the seed with ordinary probes |
 | TL_PACKED_ORDER | off, guarded, pair | Keep the existing start, guard a provably oversized intermediate, or also prioritize a same-variable pair |
