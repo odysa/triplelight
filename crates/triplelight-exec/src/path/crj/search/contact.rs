@@ -7,10 +7,11 @@
 //! that row, so that discovery cannot fund a second row event.
 mod exceptions;
 mod frontier;
+mod history;
 mod rent;
 mod retire;
 
-use super::{END, Meter, Pair, Proof, Searches, Space, TermId, UNBOUND};
+use super::{END, Meter, Pair, Proof, Searches, Side, Space, TermId, UNBOUND};
 use crate::id_hash::IdMap;
 use std::fmt::Write;
 
@@ -22,6 +23,10 @@ pub(in crate::path::crj) enum Plan {
     Retire,
     Forecast,
     Rent,
+    Paid,
+    Replay,
+    Full,
+    Restore,
     Frontier,
     Pivot,
     Double,
@@ -37,8 +42,19 @@ pub(in crate::path::crj) enum Plan {
 }
 
 impl Plan {
+    fn deferred(self) -> bool {
+        matches!(self, Self::Replay | Self::Restore)
+    }
+
+    fn adaptive(self) -> bool {
+        self.deferred() || matches!(self, Self::Forecast | Self::Rent)
+    }
+
     fn masked(self) -> bool {
-        matches!(self, Self::Cache | Self::Branch | Self::Fold | Self::Switch)
+        matches!(
+            self,
+            Self::Cache | Self::Branch | Self::Fold | Self::Switch | Self::Paid | Self::Full
+        )
     }
 
     fn packed(self) -> bool {
@@ -65,6 +81,10 @@ impl Plan {
             Self::Retire => "retire",
             Self::Forecast => "forecast",
             Self::Rent => "rent",
+            Self::Paid => "paid",
+            Self::Replay => "replay",
+            Self::Full => "full",
+            Self::Restore => "restore",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
             Self::Double => "double",
@@ -287,6 +307,7 @@ struct Trial {
     index_declined: bool,
     retired: retire::Totals,
     guard: rent::Decision,
+    history: history::Ledger,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -312,7 +333,10 @@ impl Trial {
             let [direct, meet, single] = self.incidence;
             let [buckets, live] = cardinalities;
             let [visits, retired] = self.candidate_work;
-            let adaptive=matches!(plan,Plan::Forecast|Plan::Rent);
+            let adaptive=plan.adaptive();
+            if plan.deferred() {
+                self.history.record(s);
+            }
             if adaptive {
                 self.guard.record(s);
             }
@@ -331,6 +355,110 @@ impl Trial {
                    buckets, live, self.included, self.skipped).unwrap();
             write!(s, r#","contact_direct":{direct},"contact_meet":{meet},"contact_single":{single},"contact_bulk":{bulk}"#).unwrap();
         });
+    }
+}
+
+/// Stable handle to a retained private traversal. The order uses
+/// these handles only to ask for proofs. It never owns a search.
+#[derive(Clone, Copy)]
+struct Role {
+    reverse: bool,
+    id: u32,
+}
+
+impl Side<'_> {
+    fn tape_checkpoint(&self, id: u32) -> u32 {
+        self.roots.get(id).tail
+    }
+    fn tape_usage(&self) -> (u32, u64) {
+        (self.seen.len() as u32, self.seen.next_growth())
+    }
+    fn after_checkpoint(&self, id: u32, mark: u32) -> Option<(u32, TermId)> {
+        let index = if mark == END {
+            self.roots.get(id).first
+        } else {
+            self.seen.get(mark).next
+        };
+        if index == END {
+            return None;
+        }
+        let node = self.seen.get(index);
+        debug_assert_eq!(node.origin, id);
+        Some((index, node.value))
+    }
+    fn arrival_ordinal(&self, root: u32, vertex: TermId) -> Option<u32> {
+        self.seen.find((root, vertex))
+    }
+    fn reaches_root(&self, root: u32, target: &Self, other: u32) -> bool {
+        self.has(root, target.roots.get(other).root)
+    }
+}
+
+impl Searches<'_> {
+    /// Retain both discovery marks and estimate the room for one
+    /// additional distinct discovery on each side of the next pivot.
+    fn checkpoint(&self, row: Role, column: Role) -> ([u32; 2], u64) {
+        let marks = [row, column].map(|role| self.side(role.reverse).tape_checkpoint(role.id));
+        (marks, self.contact_growth())
+    }
+    fn after(&self, role: Role, mark: u32) -> Option<(u32, TermId)> {
+        self.side(role.reverse).after_checkpoint(role.id, mark)
+    }
+    fn depth(&self, reverse: bool) -> u32 {
+        self.side(reverse).tape_usage().0
+    }
+
+    fn contact_growth(&self) -> u64 {
+        self.forward.tape_usage().1 + self.reverse.tape_usage().1
+    }
+
+    /// Ordinals are one based and global to a shore. The same
+    /// traversal contributes a strictly increasing subsequence.
+    fn chronology<'a>(
+        &'a self,
+        role: Role,
+        space: &'a Space<'_>,
+    ) -> impl Iterator<Item = (u32, TermId)> + 'a {
+        self.side(role.reverse)
+            .arrivals(Some(role.id), None, space)
+            .map(|(i, v)| (i.get(), v))
+    }
+
+    fn deep(&self, (row, first): (Role, TermId), (column, last): (Role, TermId)) -> bool {
+        !self.connected(row, column)
+            && self.arrived(row, last).is_none()
+            && self.arrived(column, first).is_none()
+    }
+
+    fn reverse_witness(&self, row: Role, column: Role, space: &Space<'_>) -> Option<TermId> {
+        self.side(column.reverse)
+            .arrivals(Some(column.id), None, space)
+            .map(|(_, v)| v)
+            .filter(|&v| self.arrived(row, v).is_some())
+            .min()
+    }
+    fn retained(&self, reverse: bool, key: TermId) -> Option<Role> {
+        Some(Role {
+            reverse,
+            id: self.side(reverse).lookup(key)?,
+        })
+    }
+    fn arrived(&self, role: Role, value: TermId) -> Option<u32> {
+        self.side(role.reverse).arrival_ordinal(role.id, value)
+    }
+    fn finished(&self, role: Role) -> bool {
+        self.side(role.reverse).exhausted(role.id)
+    }
+    fn connected(&self, a: Role, b: Role) -> bool {
+        let f = self.side(a.reverse);
+        let r = self.side(b.reverse);
+        f.reaches_root(a.id, r, b.id) || r.reaches_root(b.id, f, a.id)
+    }
+    fn first_witness(&self, a: Role, b: Role, space: &Space<'_>) -> Option<TermId> {
+        self.side(a.reverse)
+            .arrivals(Some(a.id), None, space)
+            .map(|(_, v)| v)
+            .find(|&v| self.arrived(b, v).is_some())
     }
 }
 
@@ -626,11 +754,26 @@ impl<'a> Product<'a> {
         column: usize,
         meter: &mut Meter,
         space: &mut Space<'_>,
+        mut protect: impl FnMut(&Searches<'_>, u64, &mut frontier::Stats, &mut Space<'_>),
     ) -> Option<Proof> {
         let mut recent = None;
         loop {
             if let Some(proof) = walks.contact_proof(pivot, recent, space) {
                 return Some(proof);
+            }
+            protect(
+                walks,
+                meter.contact_work()[0],
+                &mut self.trial.frontier,
+                space,
+            );
+            if self.trial.history.tracking()
+                && !self
+                    .trial
+                    .history
+                    .protect(walks, meter.contact_work()[0], space)
+            {
+                self.trial.guard.request(0);
             }
             meter.round(space);
             let anchor = walks.contact_step(pivot, true, meter, space)?;
@@ -652,12 +795,24 @@ impl<'a> Product<'a> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<u64> {
+        self.visit_with(walks, (i, j), calls, meter, space, |_, _, _, _| {})
+    }
+
+    fn visit_with(
+        &mut self,
+        walks: &mut Searches<'_>,
+        (i, j): (usize, usize),
+        calls: &mut usize,
+        meter: &mut Meter,
+        space: &mut Space<'_>,
+        protect: impl FnMut(&Searches<'_>, u64, &mut frontier::Stats, &mut Space<'_>),
+    ) -> Option<u64> {
         if calls.is_multiple_of(4096) {
             space.check()
         }
         let pivot = walks.contact_pivot(self.pair(i, j), self.reverse, space)?;
         meter.demand(pivot.pair);
-        let proof = self.decide(walks, pivot, j, meter, space)?;
+        let proof = self.decide(walks, pivot, j, meter, space, protect)?;
         meter.decide(pivot.pair, proof, space)?;
         *calls += 1;
         Some(if proof.yes() { self.columns.mass[j] } else { 0 })
@@ -705,6 +860,14 @@ impl<'a> Product<'a> {
         space: &mut Space<'_>,
     ) -> Option<u64> {
         let mut active = index.activate(space)?;
+        if let Some((policy, _)) = self.trial.guard.recall()
+            && !self
+                .trial
+                .history
+                .prepare(policy, self.columns.keys.len(), self.reverse, space)
+        {
+            self.trial.guard.request(0);
+        }
         let mut progress = self.account(walks, space)?;
         loop {
             match self.linked(&mut active, progress, walks, calls, meter, space)? {
@@ -790,7 +953,7 @@ impl Product<'_> {
                 Some([total, bulk, 0])
             }
             None => {
-                if matches!(plan, Plan::Forecast | Plan::Rent) {
+                if plan.adaptive() {
                     product.plan = product.trial.guard.start(
                         plan,
                         product.rows.keys.len(),

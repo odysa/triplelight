@@ -6,17 +6,26 @@ use super::{END, Space};
 pub(super) struct Maxima {
     values: Vec<u32>,
     minimum: Vec<u32>,
+    unowned: Vec<u64>,
     packed: bool,
     capacity: usize,
     n: usize,
 }
 
 impl Maxima {
-    pub(super) fn charge(n: usize, runs: bool) -> usize {
-        (1 + usize::from(runs)) * 2 * n.next_power_of_two() * size_of::<u32>()
+    pub(super) fn charge(n: usize, runs: bool, full: bool) -> usize {
+        let capacity = n.next_power_of_two();
+        (1 + usize::from(runs)) * 2 * capacity * size_of::<u32>()
+            + usize::from(full) * capacity.div_ceil(64) * size_of::<u64>()
     }
 
-    pub(super) fn new(n: usize, runs: bool, packed: bool, space: &Space<'_>) -> Option<Self> {
+    pub(super) fn new(
+        n: usize,
+        runs: bool,
+        packed: bool,
+        full: bool,
+        space: &Space<'_>,
+    ) -> Option<Self> {
         debug_assert!(!runs || !packed);
         let capacity = n.next_power_of_two();
         let mut values = Vec::new();
@@ -29,11 +38,22 @@ impl Maxima {
             space.check();
             batch.fill(END)
         }
+        // One extra bit per internal node. The packed overflow bit
+        // alone cannot distinguish an exact high rank from no owner.
+        let mut unowned = Vec::new();
+        if full {
+            let words = capacity.div_ceil(64);
+            unowned.try_reserve_exact(words).ok()?;
+            unowned.resize(words, 0u64)
+        }
         for k in (1..capacity).rev() {
             if k.is_multiple_of(4096) {
                 space.check()
             }
             let value = values[2 * k].max(values[2 * k + 1]);
+            if full && value != 0 {
+                unowned[k / 64] |= 1 << (k % 64)
+            }
             values[k] = if packed && value != 0 { 1 << 31 } else { value };
         }
         let mut minimum = Vec::new();
@@ -47,6 +67,7 @@ impl Maxima {
         Some(Self {
             values,
             minimum,
+            unowned,
             capacity,
             packed,
             n,
@@ -88,7 +109,18 @@ impl Maxima {
                 self.minimum[j] = min;
             }
         }
+        let assign = self.values[i] == END;
         self.values[i] = rank;
+        if assign && !self.unowned.is_empty() {
+            let mut j = i;
+            while j > 1 {
+                if self.pending(j ^ 1) {
+                    break;
+                }
+                j /= 2;
+                self.unowned[j / 64] &= !(1 << (j % 64));
+            }
+        }
         while i > 1 {
             i /= 2;
             let summary = if self.packed {
@@ -101,6 +133,30 @@ impl Maxima {
             }
             self.values[i] = summary;
         }
+    }
+
+    fn pending(&self, i: usize) -> bool {
+        if i >= self.capacity {
+            self.values[i] == END
+        } else {
+            self.unowned[i / 64] & (1 << (i % 64)) != 0
+        }
+    }
+
+    pub(super) fn settled(&self) -> bool {
+        self.unowned.is_empty() || !self.pending(1)
+    }
+
+    /// A dense or universal proof must stop at the next unowned
+    /// column in the complete nomination control. Other plans use the
+    /// original skip, with no extra allocation.
+    pub(super) fn cap(&self, start: u32, end: u32) -> Option<u32> {
+        let end = if self.unowned.is_empty() {
+            end
+        } else {
+            end.min(self.next_where(start, |i| self.pending(i)))
+        };
+        (end > start).then_some(end)
     }
 
     pub(super) fn outside(&self, start: u32, low: u32, high: u32) -> u32 {
@@ -147,7 +203,7 @@ mod tests {
     fn rank_thresholds_match_a_suffix_scan_across_padding_and_deletions() {
         let space = Space::new(None, 0, None).unwrap();
         for n in [0u32, 1, 2, 7, 8, 9, 31, 64, 127] {
-            let mut tree = Maxima::new(n as usize, true, false, &space).unwrap();
+            let mut tree = Maxima::new(n as usize, true, false, false, &space).unwrap();
             let mut list = vec![END; n as usize];
             for pass in 0..=2 * n {
                 if pass > 0 {
@@ -177,7 +233,7 @@ mod tests {
     fn packed_rank_summaries_never_skip_overflow_or_unassigned_columns() {
         let space = Space::new(None, 0, None).unwrap();
         for n in [0u32, 1, 2, 7, 32, 63, 127] {
-            let mut tree = Maxima::new(n as usize, false, true, &space).unwrap();
+            let mut tree = Maxima::new(n as usize, false, true, true, &space).unwrap();
             let mut list = vec![END; n as usize];
             for pass in 0..=2 * n {
                 if pass > 0 {
@@ -186,7 +242,10 @@ mod tests {
                     list[k as usize] = rank;
                     tree.lower(k, rank);
                 }
+                assert_eq!(tree.settled(), !list.contains(&END));
                 for start in 0..=n {
+                    let stop = (start..n).find(|&i| list[i as usize] == END).unwrap_or(n);
+                    assert_eq!(tree.cap(start, n), (stop > start).then_some(stop));
                     for mask in [0, 1, 7, 0x7fff_ffff, 0x5555_5555] {
                         let want = (start..n)
                             .find(|&i| {

@@ -2,6 +2,7 @@ mod activation;
 mod masks;
 mod rent;
 mod ranks;
+mod transfer;
 
 use super::*;
 use crate::opt::representation::Sweep;
@@ -280,6 +281,10 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactRetire,
                 Strategy::ContactForecast,
                 Strategy::ContactRent,
+                Strategy::ContactPaid,
+                Strategy::ContactReplay,
+                Strategy::ContactFull,
+                Strategy::ContactRestore,
                 Strategy::ContactFrontier,
                 Strategy::ContactPivot,
                 Strategy::ContactDouble,
