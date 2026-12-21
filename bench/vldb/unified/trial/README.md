@@ -43,7 +43,7 @@ reader. `RAYON_NUM_THREADS=1` limits Rayon. The Linux trial uses mimalloc.
 ```sh
 export RAYON_NUM_THREADS=1
 export CARGO_TARGET_DIR="$PWD/target"
-cargo build --locked --release
+cargo build --locked --release --features fiber
 cargo build --locked --release --manifest-path ../production/Cargo.toml --bin production-dump
 cargo build --locked --release --manifest-path ../../../../Cargo.toml --features server --bin triplelight
 bin="$CARGO_TARGET_DIR/release"
