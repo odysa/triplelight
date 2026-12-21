@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 pub(super) enum Delivery {
     Mask,
+    Gaps(usize, usize),
     Lane(TailSource),
     Rows,
 }
@@ -18,6 +19,9 @@ pub(super) struct Work {
     frame_rows: u64,
     decoded_rows: u64,
     mask_rows: u64,
+    gap_mask_rows: u64,
+    gap_widths: [u64; 4],
+    anchors: u64,
     lane_rows: u64,
     gap_frames: u64,
     shared_frames: u64,
@@ -51,6 +55,12 @@ impl Work {
         match path {
             Delivery::Rows => self.decoded_rows += n as u64,
             Delivery::Mask => self.mask_rows += n as u64,
+            Delivery::Gaps(width, anchors) => {
+                self.mask_rows += n as u64;
+                self.gap_mask_rows += n as u64;
+                self.gap_widths[width - 1] += 1;
+                self.anchors += anchors as u64;
+            }
             Delivery::Lane(kind) => {
                 self.lane_rows += n as u64;
                 self.shared_frames += u64::from(kind == TailSource::Shared);
@@ -72,6 +82,13 @@ impl Work {
     }
 
     pub(super) fn report(self) {
+        if self.gap_mask_rows != 0 {
+            let [w1, w2, w3, w4] = self.gap_widths;
+            eprintln!(
+                "packed_gap_mask rows={} anchors={} width1={w1} width2={w2} width3={w3} width4={w4}",
+                self.gap_mask_rows, self.anchors
+            );
+        }
         eprintln!(
             "packed_access frames={} payload_bytes={} matched_rows={} frame_rows={} decoded_rows={} mask_rows={} lane_rows={} gap_frames={} shared_frames={} references={} donor_retries={} donor_bytes={} donor_rows={} donor_decoded_rows={}",
             self.frames,

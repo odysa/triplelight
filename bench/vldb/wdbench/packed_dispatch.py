@@ -98,6 +98,18 @@ def events(raw):
         if access:
             add_access(counts, access)
             continue
+        masks = re.fullmatch(
+            rb"packed_gap_mask rows=(\d+) anchors=(\d+) width1=(\d+) width2=(\d+) width3=(\d+) width4=(\d+)", line)
+        if masks:
+            rows, anchors, *widths = map(int, masks.groups())
+            if not 0 < sum(widths) <= rows <= 256 * sum(widths) or anchors > rows - sum(widths):
+                raise ValueError("invalid gap mask counts")
+            counts["gap_mask.rows"] += rows
+            counts["gap_mask.anchors"] += anchors
+            for width, frames in enumerate(widths, start=1):
+                if frames:
+                    counts[f"gap_mask.width{width}"] += frames
+            continue
         unary = re.fullmatch(rb"packed_unary rows=(\d+) direct_frames=(\d+)", line)
         if unary:
             counts["unary.calls"] += 1
