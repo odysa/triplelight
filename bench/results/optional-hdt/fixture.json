@@ -1,0 +1,36 @@
+{
+  "arq_matches": 3077,
+  "controls": {
+    "beyond_u64": "55340232221128654848",
+    "empty": 0,
+    "oversized_bytes": 3,
+    "oversized_rows": 9,
+    "product": 9,
+    "refused": 9,
+    "typed_terms": 5
+  },
+  "explicit": {
+    "bags": "ce4221e1181061fed3f6bc3d9cdf7f93827f2d9c4b276f3d4010dc07b5cb3ad7",
+    "graphs": 512,
+    "requests": {
+      "group": 512,
+      "in": 512,
+      "independent": 512,
+      "loop": 512,
+      "out": 512,
+      "same": 512
+    }
+  },
+  "graph": "39d614890a04d68f8e81cf2c77d2bd4c54b7a68b7dc59cf2e8f5f3fadaf60861",
+  "mapping": {
+    "checked_objects": 55,
+    "exposed_alias": 2,
+    "hidden_source": 0,
+    "mapped_triples": 56
+  },
+  "roles": {
+    "bags": "554a507ce06e914662e65eac4e5b629fda70e533de1849ba7c8459a6fe869085",
+    "requests": 5
+  },
+  "triples": 5399
+}

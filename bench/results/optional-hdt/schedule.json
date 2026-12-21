@@ -1,0 +1,44 @@
+{
+  "artifacts": "1609ae0596eb4bf3fe5661c92c7ff8334aef242c3cde413b6ff1b8363a013bd4",
+  "java": {
+    "factor_hdt/HdtBag.java": "893cdec8d07784e3b8216633c1aa897b9be865cc47e7d3a2e0909f3167cc853f",
+    "factor_hdt/MappingFixture.java": "7316cf501a43b59eb84f4bf7a5f6fb60a8c3c43ed3f8c182a6c948a99e689ec0",
+    "factor_hdt/OptionalReference.java": "62369241102fa7945c4071d991b64746a76456addc8076d2210bee7766a4bf95",
+    "factor_hdt/QueryShape.java": "7b953ef73153f3e72181ae6de79583dd92a1994faade53d53d490308d44eb999",
+    "jena/HdtIndex.java": "75ec4d35e3b5e6d8089fec3bc26f435389ed45866df90479c5f04696a268c1c5",
+    "jena/HdtReference.java": "0b8ae862f0d5bf0fcec4452dd8c26727680bf26074b848356fbc42e026f848cb",
+    "jena/HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+    "jena/TinyHdt.java": "421a9deed88576dc618a02dfa0371156c97eefe04177afbf421e779e0c00d9dd"
+  },
+  "limits": {
+    "bytes": 33554432,
+    "free": 16106127360,
+    "grace": 5,
+    "headroom": 100663296,
+    "heap_mb": 768,
+    "rows": 100000,
+    "startup": 90,
+    "stop_margin": 90,
+    "timeout": 60
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "previous": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "schedule": "ed137813b423a4d4a178fc3975814588814616b8a88890e51574b06184bed24d",
+  "scope": "061f6f7ab6d5f077c58a4f583fb987c6e82ee8db0bd7b9bbe8c468ba2032dd62",
+  "source": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "tiers": {
+    "blank": 3,
+    "native": 11,
+    "open": 7,
+    "typed": 26
+  }
+}
