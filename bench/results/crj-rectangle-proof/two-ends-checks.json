@@ -1,0 +1,1992 @@
+{
+  "examples": [
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        2
+      ],
+      "new": 64,
+      "old": 48
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        2
+      ],
+      "new": 48,
+      "old": 64
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        3
+      ],
+      "new": 80,
+      "old": 64
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        3
+      ],
+      "new": 64,
+      "old": 80
+    },
+    {
+      "case": "loss",
+      "guard": [
+        2,
+        3
+      ],
+      "new": 112,
+      "old": 80
+    },
+    {
+      "case": "win",
+      "guard": [
+        2,
+        3
+      ],
+      "new": 80,
+      "old": 112
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        4
+      ],
+      "new": 96,
+      "old": 80
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        4
+      ],
+      "new": 80,
+      "old": 96
+    },
+    {
+      "case": "loss",
+      "guard": [
+        3,
+        4
+      ],
+      "new": 160,
+      "old": 112
+    },
+    {
+      "case": "win",
+      "guard": [
+        3,
+        4
+      ],
+      "new": 112,
+      "old": 160
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        5
+      ],
+      "new": 112,
+      "old": 96
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        5
+      ],
+      "new": 96,
+      "old": 112
+    },
+    {
+      "case": "loss",
+      "guard": [
+        2,
+        5
+      ],
+      "new": 144,
+      "old": 112
+    },
+    {
+      "case": "win",
+      "guard": [
+        2,
+        5
+      ],
+      "new": 112,
+      "old": 144
+    },
+    {
+      "case": "loss",
+      "guard": [
+        3,
+        5
+      ],
+      "new": 176,
+      "old": 128
+    },
+    {
+      "case": "win",
+      "guard": [
+        3,
+        5
+      ],
+      "new": 128,
+      "old": 176
+    },
+    {
+      "case": "loss",
+      "guard": [
+        4,
+        5
+      ],
+      "new": 208,
+      "old": 144
+    },
+    {
+      "case": "win",
+      "guard": [
+        4,
+        5
+      ],
+      "new": 144,
+      "old": 208
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        6
+      ],
+      "new": 128,
+      "old": 112
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        6
+      ],
+      "new": 112,
+      "old": 128
+    },
+    {
+      "case": "loss",
+      "guard": [
+        5,
+        6
+      ],
+      "new": 256,
+      "old": 176
+    },
+    {
+      "case": "win",
+      "guard": [
+        5,
+        6
+      ],
+      "new": 176,
+      "old": 256
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        7
+      ],
+      "new": 144,
+      "old": 128
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        7
+      ],
+      "new": 128,
+      "old": 144
+    },
+    {
+      "case": "loss",
+      "guard": [
+        2,
+        7
+      ],
+      "new": 176,
+      "old": 144
+    },
+    {
+      "case": "win",
+      "guard": [
+        2,
+        7
+      ],
+      "new": 144,
+      "old": 176
+    },
+    {
+      "case": "loss",
+      "guard": [
+        3,
+        7
+      ],
+      "new": 208,
+      "old": 160
+    },
+    {
+      "case": "win",
+      "guard": [
+        3,
+        7
+      ],
+      "new": 160,
+      "old": 208
+    },
+    {
+      "case": "loss",
+      "guard": [
+        4,
+        7
+      ],
+      "new": 240,
+      "old": 176
+    },
+    {
+      "case": "win",
+      "guard": [
+        4,
+        7
+      ],
+      "new": 176,
+      "old": 240
+    },
+    {
+      "case": "loss",
+      "guard": [
+        5,
+        7
+      ],
+      "new": 272,
+      "old": 192
+    },
+    {
+      "case": "win",
+      "guard": [
+        5,
+        7
+      ],
+      "new": 192,
+      "old": 272
+    },
+    {
+      "case": "loss",
+      "guard": [
+        6,
+        7
+      ],
+      "new": 304,
+      "old": 208
+    },
+    {
+      "case": "win",
+      "guard": [
+        6,
+        7
+      ],
+      "new": 208,
+      "old": 304
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        8
+      ],
+      "new": 160,
+      "old": 144
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        8
+      ],
+      "new": 144,
+      "old": 160
+    },
+    {
+      "case": "loss",
+      "guard": [
+        3,
+        8
+      ],
+      "new": 224,
+      "old": 176
+    },
+    {
+      "case": "win",
+      "guard": [
+        3,
+        8
+      ],
+      "new": 176,
+      "old": 224
+    },
+    {
+      "case": "loss",
+      "guard": [
+        5,
+        8
+      ],
+      "new": 288,
+      "old": 208
+    },
+    {
+      "case": "win",
+      "guard": [
+        5,
+        8
+      ],
+      "new": 208,
+      "old": 288
+    },
+    {
+      "case": "loss",
+      "guard": [
+        7,
+        8
+      ],
+      "new": 352,
+      "old": 240
+    },
+    {
+      "case": "win",
+      "guard": [
+        7,
+        8
+      ],
+      "new": 240,
+      "old": 352
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        9
+      ],
+      "new": 176,
+      "old": 160
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        9
+      ],
+      "new": 160,
+      "old": 176
+    },
+    {
+      "case": "loss",
+      "guard": [
+        2,
+        9
+      ],
+      "new": 208,
+      "old": 176
+    },
+    {
+      "case": "win",
+      "guard": [
+        2,
+        9
+      ],
+      "new": 176,
+      "old": 208
+    },
+    {
+      "case": "loss",
+      "guard": [
+        4,
+        9
+      ],
+      "new": 272,
+      "old": 208
+    },
+    {
+      "case": "win",
+      "guard": [
+        4,
+        9
+      ],
+      "new": 208,
+      "old": 272
+    },
+    {
+      "case": "loss",
+      "guard": [
+        5,
+        9
+      ],
+      "new": 304,
+      "old": 224
+    },
+    {
+      "case": "win",
+      "guard": [
+        5,
+        9
+      ],
+      "new": 224,
+      "old": 304
+    },
+    {
+      "case": "loss",
+      "guard": [
+        7,
+        9
+      ],
+      "new": 368,
+      "old": 256
+    },
+    {
+      "case": "win",
+      "guard": [
+        7,
+        9
+      ],
+      "new": 256,
+      "old": 368
+    },
+    {
+      "case": "loss",
+      "guard": [
+        8,
+        9
+      ],
+      "new": 400,
+      "old": 272
+    },
+    {
+      "case": "win",
+      "guard": [
+        8,
+        9
+      ],
+      "new": 272,
+      "old": 400
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        10
+      ],
+      "new": 192,
+      "old": 176
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        10
+      ],
+      "new": 176,
+      "old": 192
+    },
+    {
+      "case": "loss",
+      "guard": [
+        3,
+        10
+      ],
+      "new": 256,
+      "old": 208
+    },
+    {
+      "case": "win",
+      "guard": [
+        3,
+        10
+      ],
+      "new": 208,
+      "old": 256
+    },
+    {
+      "case": "loss",
+      "guard": [
+        7,
+        10
+      ],
+      "new": 384,
+      "old": 272
+    },
+    {
+      "case": "win",
+      "guard": [
+        7,
+        10
+      ],
+      "new": 272,
+      "old": 384
+    },
+    {
+      "case": "loss",
+      "guard": [
+        9,
+        10
+      ],
+      "new": 448,
+      "old": 304
+    },
+    {
+      "case": "win",
+      "guard": [
+        9,
+        10
+      ],
+      "new": 304,
+      "old": 448
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        11
+      ],
+      "new": 208,
+      "old": 192
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        11
+      ],
+      "new": 192,
+      "old": 208
+    },
+    {
+      "case": "loss",
+      "guard": [
+        2,
+        11
+      ],
+      "new": 240,
+      "old": 208
+    },
+    {
+      "case": "win",
+      "guard": [
+        2,
+        11
+      ],
+      "new": 208,
+      "old": 240
+    },
+    {
+      "case": "loss",
+      "guard": [
+        3,
+        11
+      ],
+      "new": 272,
+      "old": 224
+    },
+    {
+      "case": "win",
+      "guard": [
+        3,
+        11
+      ],
+      "new": 224,
+      "old": 272
+    },
+    {
+      "case": "loss",
+      "guard": [
+        4,
+        11
+      ],
+      "new": 304,
+      "old": 240
+    },
+    {
+      "case": "win",
+      "guard": [
+        4,
+        11
+      ],
+      "new": 240,
+      "old": 304
+    },
+    {
+      "case": "loss",
+      "guard": [
+        5,
+        11
+      ],
+      "new": 336,
+      "old": 256
+    },
+    {
+      "case": "win",
+      "guard": [
+        5,
+        11
+      ],
+      "new": 256,
+      "old": 336
+    },
+    {
+      "case": "loss",
+      "guard": [
+        6,
+        11
+      ],
+      "new": 368,
+      "old": 272
+    },
+    {
+      "case": "win",
+      "guard": [
+        6,
+        11
+      ],
+      "new": 272,
+      "old": 368
+    },
+    {
+      "case": "loss",
+      "guard": [
+        7,
+        11
+      ],
+      "new": 400,
+      "old": 288
+    },
+    {
+      "case": "win",
+      "guard": [
+        7,
+        11
+      ],
+      "new": 288,
+      "old": 400
+    },
+    {
+      "case": "loss",
+      "guard": [
+        8,
+        11
+      ],
+      "new": 432,
+      "old": 304
+    },
+    {
+      "case": "win",
+      "guard": [
+        8,
+        11
+      ],
+      "new": 304,
+      "old": 432
+    },
+    {
+      "case": "loss",
+      "guard": [
+        9,
+        11
+      ],
+      "new": 464,
+      "old": 320
+    },
+    {
+      "case": "win",
+      "guard": [
+        9,
+        11
+      ],
+      "new": 320,
+      "old": 464
+    },
+    {
+      "case": "loss",
+      "guard": [
+        10,
+        11
+      ],
+      "new": 496,
+      "old": 336
+    },
+    {
+      "case": "win",
+      "guard": [
+        10,
+        11
+      ],
+      "new": 336,
+      "old": 496
+    },
+    {
+      "case": "loss",
+      "guard": [
+        1,
+        12
+      ],
+      "new": 224,
+      "old": 208
+    },
+    {
+      "case": "win",
+      "guard": [
+        1,
+        12
+      ],
+      "new": 208,
+      "old": 224
+    },
+    {
+      "case": "loss",
+      "guard": [
+        5,
+        12
+      ],
+      "new": 352,
+      "old": 272
+    },
+    {
+      "case": "win",
+      "guard": [
+        5,
+        12
+      ],
+      "new": 272,
+      "old": 352
+    },
+    {
+      "case": "loss",
+      "guard": [
+        7,
+        12
+      ],
+      "new": 416,
+      "old": 304
+    },
+    {
+      "case": "win",
+      "guard": [
+        7,
+        12
+      ],
+      "new": 304,
+      "old": 416
+    },
+    {
+      "case": "loss",
+      "guard": [
+        11,
+        12
+      ],
+      "new": 544,
+      "old": 368
+    },
+    {
+      "case": "win",
+      "guard": [
+        11,
+        12
+      ],
+      "new": 368,
+      "old": 544
+    }
+  ],
+  "exhaustive": {
+    "losses": [
+      {
+        "case": [
+          53,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          55,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          117,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          119,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          181,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          183,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          245,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          247,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          309,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          311,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          353,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          353,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          355,
+          3
+        ],
+        "common": 10,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          355,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 6,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          361,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          363,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          368,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          368,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          371,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 10,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          371,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 10,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          373,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          375,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          376,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          379,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          389,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          389,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          391,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          397,
+          3
+        ],
+        "common": 10,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          397,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 6,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          399,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          404,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          404,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 8,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          406,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          413,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 10,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          413,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 10,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          415,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          429,
+          3
+        ],
+        "common": 10,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          429,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 4,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          431,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          437,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          439,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 5,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          445,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 9,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          445,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 9,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          447,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          483,
+          3
+        ],
+        "common": 10,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          483,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 4,
+        "new": 14,
+        "optimum": 9,
+        "ordinary": 12
+      },
+      {
+        "case": [
+          491,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          499,
+          3
+        ],
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 9,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          499,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 12,
+        "optimum": 9,
+        "ordinary": 10
+      },
+      {
+        "case": [
+          501,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          503,
+          2
+        ],
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 6,
+        "ordinary": 8
+      },
+      {
+        "case": [
+          507,
+          3
+        ],
+        "common": 6,
+        "cut": 1,
+        "guard": [
+          1,
+          1
+        ],
+        "inserted": 2,
+        "new": 10,
+        "optimum": 7,
+        "ordinary": 8
+      }
+    ],
+    "stats": {
+      "active_suffix": 27110,
+      "closed": 79754,
+      "higher": 52,
+      "lower": 4,
+      "orders": 3072,
+      "overflow": 1116,
+      "paused": 242,
+      "quarter_higher": 12,
+      "quarter_lower": 0,
+      "runs": 67584,
+      "suffix": 1070,
+      "tight_lower": 0,
+      "tight_upper": 8,
+      "warm": 16079
+    }
+  },
+  "limits": {
+    "complete": 33,
+    "invalid": 4,
+    "overflow": 1,
+    "refusals": 2904
+  },
+  "random": {
+    "losses": [
+      {
+        "case": 0,
+        "common": 16,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 8,
+        "new": 56,
+        "optimum": 41,
+        "ordinary": 52
+      },
+      {
+        "case": 60,
+        "common": 18,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 4,
+        "new": 78,
+        "optimum": 50,
+        "ordinary": 76
+      },
+      {
+        "case": 60,
+        "common": 12,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 4,
+        "new": 78,
+        "optimum": 50,
+        "ordinary": 76
+      },
+      {
+        "case": 64,
+        "common": 24,
+        "cut": 2,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 14,
+        "new": 50,
+        "optimum": 39,
+        "ordinary": 48
+      },
+      {
+        "case": 65,
+        "common": 16,
+        "cut": 3,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 4,
+        "new": 42,
+        "optimum": 26,
+        "ordinary": 40
+      },
+      {
+        "case": 65,
+        "common": 14,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 8,
+        "new": 44,
+        "optimum": 26,
+        "ordinary": 40
+      },
+      {
+        "case": 101,
+        "common": 34,
+        "cut": 4,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 18,
+        "new": 124,
+        "optimum": 74,
+        "ordinary": 118
+      },
+      {
+        "case": 116,
+        "common": 26,
+        "cut": 2,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 16,
+        "new": 84,
+        "optimum": 57,
+        "ordinary": 82
+      },
+      {
+        "case": 151,
+        "common": 26,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 4,
+        "new": 54,
+        "optimum": 30,
+        "ordinary": 50
+      },
+      {
+        "case": 151,
+        "common": 26,
+        "cut": 2,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 4,
+        "new": 54,
+        "optimum": 30,
+        "ordinary": 50
+      },
+      {
+        "case": 161,
+        "common": 32,
+        "cut": 3,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 14,
+        "new": 80,
+        "optimum": 49,
+        "ordinary": 78
+      },
+      {
+        "case": 178,
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 54,
+        "optimum": 36,
+        "ordinary": 52
+      },
+      {
+        "case": 178,
+        "common": 8,
+        "cut": 2,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 4,
+        "new": 56,
+        "optimum": 36,
+        "ordinary": 52
+      },
+      {
+        "case": 248,
+        "common": 12,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 8,
+        "new": 46,
+        "optimum": 23,
+        "ordinary": 44
+      },
+      {
+        "case": 275,
+        "common": 18,
+        "cut": 1,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 4,
+        "new": 88,
+        "optimum": 54,
+        "ordinary": 86
+      },
+      {
+        "case": 275,
+        "common": 18,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 4,
+        "new": 88,
+        "optimum": 54,
+        "ordinary": 86
+      },
+      {
+        "case": 312,
+        "common": 12,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 8,
+        "new": 70,
+        "optimum": 49,
+        "ordinary": 68
+      },
+      {
+        "case": 324,
+        "common": 12,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 2,
+        "new": 26,
+        "optimum": 20,
+        "ordinary": 24
+      },
+      {
+        "case": 324,
+        "common": 10,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 4,
+        "new": 28,
+        "optimum": 20,
+        "ordinary": 24
+      },
+      {
+        "case": 351,
+        "common": 4,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 2,
+        "new": 40,
+        "optimum": 23,
+        "ordinary": 38
+      },
+      {
+        "case": 357,
+        "common": 18,
+        "cut": 2,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 4,
+        "new": 30,
+        "optimum": 23,
+        "ordinary": 28
+      },
+      {
+        "case": 393,
+        "common": 8,
+        "cut": 1,
+        "guard": [
+          2,
+          3
+        ],
+        "inserted": 4,
+        "new": 34,
+        "optimum": 23,
+        "ordinary": 32
+      },
+      {
+        "case": 443,
+        "common": 20,
+        "cut": 4,
+        "guard": [
+          1,
+          4
+        ],
+        "inserted": 4,
+        "new": 40,
+        "optimum": 29,
+        "ordinary": 38
+      }
+    ],
+    "seed": 15083,
+    "stats": {
+      "active_suffix": 9567,
+      "closed": 144609,
+      "higher": 23,
+      "lower": 245,
+      "orders": 1024,
+      "overflow": 1294,
+      "paused": 6380,
+      "quarter_higher": 8,
+      "quarter_lower": 113,
+      "runs": 22528,
+      "suffix": 5280,
+      "tight_lower": 0,
+      "tight_upper": 0,
+      "warm": 34485
+    }
+  }
+}
