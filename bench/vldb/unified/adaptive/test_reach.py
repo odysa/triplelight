@@ -186,3 +186,24 @@ class Certificates(TestCase):
         self.assertTrue(trial.visit(7,{0},{high},1,34,0))
         self.assertEqual(trial.work["considered"],2)
         self.assertEqual(trial.work["allowance"],160)
+
+    def test_selective_registration_is_paid_by_local_index_reads(self):
+        from pathlib import Path
+        import reach_panel, route_model
+        for mode in ("auto","online"):
+            log=Path(__file__).parent/"evidence"/("select-"+mode+"-v30.jsonl")
+            rows=list(reach_panel.replay(log))
+            self.assertEqual(len(rows),54)
+            for local,slots,links,light,full,strict in zip(*(rows[i::6] for i in range(6)),strict=True):
+                self.assertEqual(links["slots"],slots["slots"])
+                self.assertTrue(links["slots"]>=light["slots"]>=full["slots"]>=strict["slots"])
+                for paid in (light,full,strict):
+                    self.assertEqual(paid["positions"],local["positions"])
+                    self.assertEqual(paid["bytes"],local["bytes"])
+                    self.assertEqual(paid["ranks"]+paid["decoded"],local["decoded"])
+                    self.assertLessEqual(paid["local_read_bytes"]+paid["slots"]*route_model.RATES[paid["plan"]],
+                                         local["local_read_bytes"])
+                if local["case"]=="ontology":
+                    self.assertLess(50*full["slots"],slots["slots"])
+                if local["case"]=="citations":
+                    self.assertLess(2*full["local_read_bytes"],local["local_read_bytes"])

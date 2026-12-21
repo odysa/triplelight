@@ -4529,3 +4529,136 @@ a blanket switch.
 python3 -B "$d/reach_panel.py" "$new_known" --route --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/reach_panel.py" "$new_online" --route --mode online --binary /tmp/tl-panel --input "$registered_dumps"
 ```
+
+## Revision 30. The current layer can pay for selective links
+
+Eager registration in revision 29 spent more memory than the
+compressed reader on both training traces. Could we decide on
+each loaded strip **after** observing its actual probes, with no
+assumption about later layers? The new
+[admission rule](../bench/vldb/unified/adaptive/query/reach/registry/admit.rs)
+uses the same immutable file, query and layer scheduler.
+
+```text
+Before     read strip → register every matching axis → follow handles
+After      read strip → keep compressed → inspect current frontier ranges
+                               ↑                ├─ insufficient → ordinary probes
+                               └────────────────┘
+                                                └─ enough → transfer matrix once
+                                                           → follow links
+Both paths merge into one frontier before advancing the search.
+```
+
+### Local index reads
+
+The comparison fixes revision 28's plan at eight units per frontier
+position. One eligible strip is one independent relation with one
+matching part. Skip all other predicates. If presented with an
+internally fragmented relation, expand it by the original method
+without registering it. For either axis let n be its number of
+distinct IDs and b the bit width of its packed gaps. Evaluate these
+charges after identifying the part and reading the same endpoint
+bounds as ordinary probes.
+
+* A complete sweep costs 13 + 8⌈nb/64⌉ nominal bytes.
+  Add the two sweep charges and eight bytes per predicate header
+  rescanned while moving the part. Call this setup cost C.
+* For each active ID in the closed axis interval, a contiguous
+  axis costs at least 22 bytes in the ordinary rank operation.
+  On a gapped axis the minimum ID costs at least 30 bytes.
+  Each other candidate costs at least
+  13 + 17(⌊log₂(n+1)⌋ + 1). Binary search takes at least
+  ⌊log₂(n+1)⌋ comparisons and an in-range candidate always
+  has a successor or exact match to check, including on a miss.
+* Subtract 12 from each of those probe bounds, reserving four
+  bytes for a linked head and eight for an incidence. Sum the
+  remainder over both axes to obtain D. Two binary searches
+  per axis on sorted frontier keys suffice. Extracting these
+  temporary key vectors costs linear work and storage per step.
+
+With H slots, register once when D ≥ C + λH. Previously declined
+steps proceed unchanged and earn no credit. Accepted groups
+participate immediately. A role bit prevents even a head read
+for an ID with no occurrence on that side. For each active
+role, charge the head to any one matching incidence. All other
+links cost eight bytes. Every incidence was a candidate in a
+selected strip by the completed-layer property in revision 29.
+This covers link traversals even when some strips remain local.
+
+Every matrix probe remains identical. An output rank needs
+four bytes to fetch its destination handle instead of at least
+nine to recover its ID. In later layers the linked group incurs
+no more setup and its direct probes would each have covered the
+same 12-byte reserve. Summing over the entire trace gives
+
+```text
+selective local reads + Σ(D − C) ≤ ordinary local reads
+                              Σ(D − C) ≥ λ ΣH
+```
+
+Sums are over first admissions. The inequality is for nominal
+index field reads. Hash lookups, list pushes, masks, temporary
+frontier searches, memory allocator behavior and processor cache
+misses do not enter it. Every call still contributes to measured
+time and process peak. λ = 12 charges just the slot and link.
+λ = 80 also provides an allowance for distinct terms, heads and
+map entries. λ = 256 tests a higher threshold. These are prices,
+without any hard limit on resident bytes. The method cannot
+charge a long series of individually small probes toward an
+investment. On a 96-edge chain all three declined every time,
+using 61,804 local bytes against 41,072 with eager links.
+
+### Verification and diagnostics
+
+[Known length](../bench/vldb/unified/adaptive/evidence/select-auto-v30.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/select-online-v30.jsonl)
+come from `fa61153393b58320c776647025571b5af1240283`.
+The [independent model](../bench/vldb/unified/adaptive/route_model.py)
+repartitions raw triples and derives the two axis ranges and
+widths from their distinct ID sets. It checks each policy's
+admission totals, setup, allowance, unique labels, visited
+incidences, neighbors, emitted IDs and remaining decoded work.
+All 216 child queries agreed. Replay also checks both local
+inequalities against the ordinary reader and the complete
+physical and layer certificates. The packet and comparator
+remain those of revisions 25 and 28. There is no claim about
+competition against arbitrary event schedules.
+
+| Input | Method | Slots | Local bytes | Mean ms | Peak bytes |
+|---|---|---:|---:|---:|---:|
+| Ontology, known | Ordinary | 0 | 1,768,128 | 3.31 | 3,719,168 |
+| | Eager links | 76,479 | 294,413 | 6.36 | 9,879,552 |
+| | λ = 12 | 10,677 | 1,329,708 | 3.78 | 5,472,256 |
+| | λ = 80 | 0 | 1,768,128 | 3.22 | 3,784,704 |
+| Ontology, online | Ordinary | 0 | 1,469,251 | 3.28 | 3,899,392 |
+| | λ = 80 | 915 | 1,375,418 | 3.46 | 4,030,464 |
+| Citations, known | Ordinary | 0 | 204,894,264 | 114.17 | 9,093,120 |
+| | Eager handles | 375,610 | 57,942,490 | 76.34 | 11,190,272 |
+| | Eager links | 375,610 | 46,575,354 | 72.86 | 16,580,608 |
+| | λ = 12 | 302,272 | 53,810,999 | 74.56 | 19,415,040 |
+| | λ = 80 | 102,948 | 87,981,829 | 87.91 | 13,778,944 |
+| | λ = 256 | 22,532 | 133,855,064 | 100.96 | 11,255,808 |
+| Citations, online | Ordinary | 0 | 322,822,690 | 124.39 | 9,240,576 |
+| | Eager links | 367,130 | 53,538,857 | 71.33 | 17,186,816 |
+| | λ = 80 | 201,770 | 94,283,277 | 80.16 | 16,154,624 |
+
+On known citations λ = 12 registered fewer slots than eager
+links but had higher RSS. Waiting strips and vector growth
+coexist with the transferred groups. On online ontology λ = 80
+admitted 915 slots for one true hit. Many holes made ordinary
+probes expensive enough to pay the nominal fee. These cases
+explain why a guaranteed local read reduction still leaves
+both memory and time uncertain. The table uses two reversed
+local runs per cell and is diagnostic only.
+
+The optimized Rust suites passed 38 relation and 43 panel tests,
+including all directed graphs on three labeled vertices, mixed
+predicate holes, disappearing roles and extreme IDs. All 48
+Python tests, the standalone structure audit and the repository
+structure check passed.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --selective --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --selective --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$d/evidence/select-auto-v30.jsonl" --replay
+```
