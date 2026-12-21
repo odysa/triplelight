@@ -1,0 +1,52 @@
+{
+  "graphs": {
+    "random": {
+      "coalesced": 473,
+      "deferred": 42624,
+      "extra_suffix_calls": 0,
+      "fewer_suffix_calls": 4864,
+      "jumps": 3155,
+      "partial": 1188,
+      "paused": 2568,
+      "popped": 3461,
+      "pushed": 4917,
+      "queued": 22695,
+      "replacements": 87,
+      "runs": 9216,
+      "saved_calls": 2437,
+      "strips": 35304,
+      "tests": 52023,
+      "tight": 1028,
+      "timelines": 768
+    },
+    "seed": 58184,
+    "tiny": {
+      "coalesced": 0,
+      "deferred": 17232,
+      "extra_suffix_calls": 0,
+      "fewer_suffix_calls": 11022,
+      "jumps": 84,
+      "partial": 0,
+      "paused": 480,
+      "popped": 52,
+      "pushed": 156,
+      "queued": 4419,
+      "replacements": 0,
+      "runs": 24576,
+      "saved_calls": 84,
+      "strips": 28832,
+      "tests": 30536,
+      "tight": 24,
+      "timelines": 2048
+    }
+  },
+  "intervals": 35280,
+  "limits": {
+    "refused": 576,
+    "runs": 580
+  },
+  "padded": {
+    "checks": 40,
+    "runs": 320
+  }
+}

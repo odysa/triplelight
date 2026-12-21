@@ -18,7 +18,7 @@ class Stamps(Registry):
         self.mode = mode
         self.front, self.price = 0, price
         self.old = {}, {}
-        self.marks = tuple([-1]*n for n in lengths) if mode != "raw" else ((), ())
+        self.marks = tuple([-1]*n for n in lengths) if self.mode != "raw" else ((), ())
         self.stats["stamp_words"] = sum(map(len, self.marks))
         self.prices, self.spent = Counter(), Counter()
         self.end_strip()
@@ -98,7 +98,20 @@ class Stamps(Registry):
             self._offer(opposite, v)
         self.pending.clear()
 
-    def _race(self, marks, candidate, small, large):
+    def _hit(self, opposite, candidate):
+        return self.marks[opposite][candidate] == self.front
+
+    def _consume(self, opposite, candidate):
+        partners, stop = self.queue[0]
+        rank = partners[self.offset]
+        self._stamp(self.marks[opposite], rank)
+        self.offset += 1
+        if self.offset == stop:
+            self.queue.popleft()
+            self.offset = 0
+        return rank == candidate
+
+    def _race(self, opposite, candidate, small, large):
         if self.mode == "reset":
             self.stats["lost_credit"] += self.credit
             self.credit = 0
@@ -110,16 +123,10 @@ class Stamps(Registry):
                 self.stats["clock"] += delay
                 self.credit = 0
                 due -= delay
-                partners, stop = self.queue[0]
-                rank = partners[self.offset]
-                self._stamp(marks, rank)
-                self.offset += 1
-                if self.offset == stop:
-                    self.queue.popleft()
-                    self.offset = 0
-                if rank == candidate or not self.queue:
+                hit = self._consume(opposite, candidate)
+                if hit or not self.queue:
                     self.stats["first_stops"] += 1
-                    return rank == candidate
+                    return hit
             else:
                 self.stats["clock"] += due
                 self.credit += due
@@ -140,11 +147,10 @@ class Stamps(Registry):
                     return True
             return False
         self._prepare(opposite, seen)
-        marks = self.marks[opposite]
-        if marks[candidate] == self.front:
+        if self._hit(opposite, candidate):
             self.stats["hits"] += 1
             return True
-        return self.mode != "eager" and self._race(marks, candidate, small, large)
+        return self.mode != "eager" and self._race(opposite, candidate, small, large)
 
     def report(self):
         super().report()
