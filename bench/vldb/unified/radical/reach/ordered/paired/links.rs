@@ -1,6 +1,6 @@
 //! The transpose of the head graph on demand. A predecessor is any
 //! head that owns (p,x) for a subject x of the expanded head.
-use super::super::Exploration;
+use super::super::{steps::Stream, Exploration};
 use super::Relation;
 use crate::contract::Work;
 
@@ -16,6 +16,23 @@ impl<'a> Graph<'a> {
     }
     pub fn len(&self) -> usize {
         self.db.heads()
+    }
+    pub fn resumable(&self) -> bool {
+        self.db.interruptible()
+    }
+    pub fn step(
+        &self,
+        st: &mut Stream,
+        head: usize,
+        backward: bool,
+        seen: &mut Exploration,
+        w: &mut Work,
+    ) -> Option<(usize, u64)> {
+        if backward {
+            self.db.reverse_step(st, head, &self.terms, seen, w)
+        } else {
+            self.db.forward_step(st, head, &self.terms, seen, w)
+        }
     }
     pub fn expand(
         &self,

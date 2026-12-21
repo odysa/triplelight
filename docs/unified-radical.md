@@ -3952,3 +3952,17 @@ Before   signature → forward head traversal → selected target hits
 After    two signatures → reusable forward and reverse head queues
                         → distance certificate → weighted rectangles
 ```
+
+## Charging the two-ended search without cardinality estimates
+
+[Measured service](../bench/vldb/unified/radical/study/fixtures/head_pairs/credit.md)
+retains the unused packed-byte charge of a physical expansion across
+subsequent requests. The shortest-path proof still applies if the
+reader pauses before finishing a head. The complete expansion remains
+an available baseline on the same image.
+
+```text
+Before    two whole heads → one shortest-path check
+After     one paid step → check → retain unused charge on that cursor
+                    ↳ full head or restartable part of a head
+```

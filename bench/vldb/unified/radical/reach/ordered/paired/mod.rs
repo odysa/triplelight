@@ -6,7 +6,7 @@ mod positions;
 
 use super::{support::Demand, Budget, Endpoint, Exploration, Failure, Relation};
 use crate::contract::Work;
-use cursor::{Cursor, Meeting, Search, Trace};
+use cursor::{Cursor, Meeting, Schedule, Search, Trace};
 use links::Graph;
 use std::{mem::size_of, ops::Range};
 
@@ -15,6 +15,11 @@ pub enum Policy {
     Forward,
     Reverse,
     Paired,
+    /// Reuse paid service across requests, balancing packed bytes.
+    Credit,
+    /// Also pause within individual heads when the immutable layout
+    /// supports deterministic packed-read slices.
+    Sliced,
 }
 
 #[derive(Debug, Default)]
@@ -27,6 +32,16 @@ pub struct Stats {
     pub setup_bytes: [u64; 3],
     /// Packed reads during successive forward and reverse expansions.
     pub expansion_bytes: [u64; 2],
+    /// Number of executed units and the largest one on each side.
+    pub sliced: bool,
+    pub completed: [u64; 2],
+    pub units: [u64; 2],
+    pub maximum: [u64; 2],
+    /// Each service byte consumes one residual byte on both sides.
+    pub service: u64,
+    pub residual: [u64; 2],
+    /// Sum per side of each visited cursor's largest atom in bytes.
+    pub allowance: [u64; 2],
     pub expanded: [u64; 2],
     pub reached: [u64; 2],
     pub explored: [Exploration; 2],
@@ -150,7 +165,7 @@ struct Request<'a> {
     predicate: u64,
     left: &'a [Endpoint],
     right: &'a [Endpoint],
-    lanes: [bool; 2],
+    schedule: Schedule,
     trace: bool,
 }
 impl Request<'_> {
@@ -196,6 +211,8 @@ impl Request<'_> {
         )?;
         product.stats.setup_bytes[2] = w.read_bytes - before;
         let graph = Graph::new(db, terms);
+        product.stats.sliced =
+            matches!(self.schedule, Schedule::Charge { sliced: true }) && graph.resumable();
         product.stats.classes = [left.len(), right.len()];
         if (0..left.len()).any(|i| !left.heads(i).is_empty())
             && (0..right.len()).any(|j| !right.heads(j).is_empty())
@@ -207,7 +224,8 @@ impl Request<'_> {
             for (a, x) in forward.iter_mut().enumerate() {
                 let (l, source) = left.block(a);
                 for (b, y) in reverse.iter_mut().enumerate() {
-                    let mut search = Search::new(&graph, self.lanes, &mut product.stats, budget, w);
+                    let mut search =
+                        Search::new(&graph, self.schedule, &mut product.stats, budget, w);
                     let Some(meeting) = search.meet(x, y)? else {
                         continue;
                     };
@@ -231,6 +249,11 @@ impl Request<'_> {
             }
             product.stats.reached =
                 [&forward, &reverse].map(|side| side.iter().map(Cursor::visits).sum());
+            for (side, cursors) in [&forward, &reverse].into_iter().enumerate() {
+                for c in cursors {
+                    c.account(side, &mut product.stats);
+                }
+            }
             if self.trace {
                 for cursor in forward {
                     budget.push(&mut product.forward, cursor.trace())?;
@@ -258,8 +281,12 @@ impl Request<'_> {
 }
 
 impl Policy {
-    fn lanes(self) -> [bool; 2] {
-        [self != Self::Reverse, self != Self::Forward]
+    fn schedule(self) -> Schedule {
+        match self {
+            Self::Credit => Schedule::Charge { sliced: false },
+            Self::Sliced => Schedule::Charge { sliced: true },
+            _ => Schedule::Fixed([self != Self::Reverse, self != Self::Forward]),
+        }
     }
     /// Compute the checked count and one shortest chain per positive
     /// rectangle. The limit charges requested capacities, including
@@ -277,7 +304,7 @@ impl Policy {
             predicate,
             left,
             right,
-            lanes: self.lanes(),
+            schedule: self.schedule(),
             trace: true,
         }
         .run(db, limit, w)
@@ -298,7 +325,7 @@ impl Policy {
             predicate,
             left,
             right,
-            lanes: self.lanes(),
+            schedule: self.schedule(),
             trace: false,
         }
         .run(db, limit, w)?;

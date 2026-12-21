@@ -112,7 +112,20 @@ fn work(w: &Work) {
 fn summary(n: u128, stats: &Stats, w: &Work) {
     work(w);
     println!("result total={n} reserved={} rectangles={} prior={} fresh={} improved={} reused={} predicate={}",stats.reserved,stats.rectangles,stats.contacts[0],stats.contacts[1],stats.improved,stats.reused,stats.setup_bytes[0]);
+    println!(
+        "meter service={} sliced={}",
+        stats.service,
+        u8::from(stats.sliced)
+    );
     for (i, key) in ["left", "right"].into_iter().enumerate() {
+        println!(
+            "{key}_units count={} completed={} largest={} allowance={} residual={}",
+            stats.units[i],
+            stats.completed[i],
+            stats.maximum[i],
+            stats.allowance[i],
+            stats.residual[i]
+        );
         let o = &stats.explored[i];
         println!("{key} distinct={} classes={} seeded={} expanded={} reached={} probes={} transitions={} jumps={} signatures={} expansion={}",stats.distinct[i],stats.classes[i],stats.seeded[i],stats.expanded[i],stats.reached[i],o.probes,o.transitions,o.jumps,stats.setup_bytes[i+1],stats.expansion_bytes[i]);
     }
@@ -175,13 +188,15 @@ fn main() -> io::Result<()> {
     }
     let [kind, schedule, path, cap, p, l, r] = args.as_slice() else {
         return Err(invalid(
-            "build SPO IMAGE | total|product|cache forward|reverse|paired IMAGE LIMIT P LEFT RIGHT",
+            "build SPO IMAGE | total|product|cache forward|reverse|paired|credit|sliced IMAGE LIMIT P LEFT RIGHT",
         ));
     };
     let plan = match schedule.as_str() {
         "forward" => Policy::Forward,
         "reverse" => Policy::Reverse,
         "paired" => Policy::Paired,
+        "credit" => Policy::Credit,
+        "sliced" => Policy::Sliced,
         _ => return Err(invalid("unknown schedule")),
     };
     let (cap, p) = (

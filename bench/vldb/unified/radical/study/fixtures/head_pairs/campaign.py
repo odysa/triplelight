@@ -118,14 +118,14 @@ def assemble(args, name, root, event, rows):
     return image, packet
 
 
-def trial(args, name):
+def trial(args, name, schedules):
     event = dict(name=name, start=now(), cases={})
     rows = physical(args.sources, name)
     try:
         with tempfile.TemporaryDirectory(dir=args.out.parent) as directory:
             root = Path(directory)
             image, packet = assemble(args, name, root, event, rows)
-            for schedule in audit.SCHEDULES:
+            for schedule in schedules:
                 for mode in ("cache", "product"):
                     check_space(root)
                     key = f"{schedule}_{mode}"
@@ -135,7 +135,7 @@ def trial(args, name):
                         )
                     except ValueError as error:
                         event["cases"][key] = dict(error=str(error))
-            edges = checks(event, packet)
+            edges = checks(event, packet, schedules)
             audit.validate_rows(rows, packet, edges)
             if (
                 audit.digest(rows) != event["source"]
@@ -150,12 +150,12 @@ def trial(args, name):
     return event
 
 
-def checks(record, packet):
+def checks(record, packet, schedules):
     edges = set()
     baseline = None
-    if len(record["cases"]) != 2 * len(audit.SCHEDULES):
+    if len(record["cases"]) != 2 * len(schedules):
         raise ValueError("missing schedule")
-    for schedule in audit.SCHEDULES:
+    for schedule in schedules:
         pair = []
         for mode in ("cache", "product"):
             report = record["cases"][f"{schedule}_{mode}"]
@@ -173,12 +173,12 @@ def checks(record, packet):
     return edges
 
 
-def verify(path, sources=None):
+def verify(path, sources=None, schedules=audit.SCHEDULES):
     meta, *events, end = map(json.loads, path.read_text().splitlines())
     if (
         meta["schema"] != SCHEMA
         or meta["limit"] != audit.LIMIT
-        or meta["schedules"] != list(audit.SCHEDULES)
+        or meta["schedules"] != list(schedules)
         or end["failed"]
         or not end["unchanged"]
     ):
@@ -204,7 +204,7 @@ def verify(path, sources=None):
                 rows=packet["rows"], input=packet["rows"] * 24, bytes=event["bytes"]
             ):
                 raise ValueError("changed small build")
-        edges = checks(event, packet)
+        edges = checks(event, packet, schedules)
         if event["edges"] != dict(verified=len(edges), sha256=audit.edge_digest(edges)):
             raise ValueError("coverage ledger mismatch")
         if sources is not None:
@@ -215,7 +215,7 @@ def verify(path, sources=None):
     return events
 
 
-def run(args):
+def run(args, schedules=audit.SCHEDULES, supplemental=None):
     sources = [HERE / f for f in ("audit.py", "campaign.py")]
     sources += [HERE.parent / "registry.rs", HERE.parent.parent / "paired.rs"]
     meta = dict(
@@ -234,10 +234,12 @@ def run(args):
         reserve=audit.RESERVE,
         limit=audit.LIMIT,
         rss_less=audit.RSS,
-        schedules=audit.SCHEDULES,
+        schedules=schedules,
         timeout=TIMEOUT,
         conditions="one low-priority worker, shared host, structural diagnostics only",
     )
+    if supplemental is not None:
+        meta["supplemental"] = supplemental
     with args.out.open("x") as ledger:
 
         def save(item):
@@ -246,7 +248,7 @@ def run(args):
         save(meta)
         failed = 0
         for name in audit.PANELS:
-            event = trial(args, name)
+            event = trial(args, name, schedules)
             failed += int("error" in event)
             save(event)
             print(name, event.get("error", "pass"), flush=True)

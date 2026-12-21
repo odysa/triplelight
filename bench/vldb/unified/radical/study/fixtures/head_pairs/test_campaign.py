@@ -10,6 +10,7 @@ from unittest import TestCase
 
 import audit
 import campaign
+import credit
 
 
 class TestAudit(TestCase):
@@ -43,7 +44,7 @@ class TestAudit(TestCase):
         )["counters"]
         cls.cases = {
             (s, k): campaign.query(cls.exe, cls.image, cls.packet, k, s)["counters"]
-            for s in audit.SCHEDULES
+            for s in audit.SCHEDULES + credit.SCHEDULES
             for k in ("cache", "product")
         }
 
@@ -114,3 +115,37 @@ class TestAudit(TestCase):
         self.assertEqual(r["refusal"], {"overflow": 1})
         self.assertNotIn("result", r)
         self.assertNotIn("path", r)
+
+    def test_no_uncounted_credit(self):
+        for schedule in credit.SCHEDULES:
+            audit.validate_rows(self.rows, self.packet, self.compare(schedule))
+            r = deepcopy(self.cases[schedule, "cache"])
+            charged = credit.measure(schedule, r)
+            self.assertLessEqual(2 * charged["lower"], charged["paid"])
+            r["meter"]["service"] += 1
+            with self.assertRaises(ValueError):
+                credit.measure(schedule, r)
+
+    def test_same_frozen_inputs_are_required(self):
+        def row(schedules):
+            calls = {
+                f"{s}_{m}": dict(counters=self.cases[s, m])
+                for s in schedules
+                for m in ["cache", "product"]
+            }
+            return dict(
+                name="test",
+                packet=self.packet,
+                source="test",
+                image="demo",
+                bytes=self.image.stat().st_size,
+                cases=calls,
+            )
+
+        prior = row(audit.SCHEDULES)
+        current = row(credit.SCHEDULES)
+        record = credit.compare(prior, current)
+        self.assertLessEqual(record["sliced"]["upper"], record["credit"]["upper"])
+        current["image"] = "changed"
+        with self.assertRaises(ValueError):
+            credit.compare(prior, current)
