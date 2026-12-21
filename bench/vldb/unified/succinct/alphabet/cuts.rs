@@ -225,7 +225,7 @@ mod tests {
             let mut x = 2;
             for _ in 0..(16 + run * 3) {
                 state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
-                x += 1 + if state % 43 == 0 {
+                x += 1 + if state.is_multiple_of(43) {
                     (state >> 18) & ((1 << 44) - 1)
                 } else {
                     (state >> 16) % (1 + (run as u64 % 16))

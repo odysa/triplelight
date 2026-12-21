@@ -39,6 +39,7 @@ jobs:
             cargo clippy --locked --manifest-path "$crate/Cargo.toml" --all-targets -- -D warnings
             cargo test --locked --manifest-path "$crate/Cargo.toml" --all-targets
           done
+          cargo clippy --locked --manifest-path trial/Cargo.toml --features fiber --all-targets -- -D warnings
           TL_SHARED_POS=share TL_ADAPTIVE=all TL_CRJ=paired cargo test --locked --manifest-path bridge/Cargo.toml --test sparql
           cargo build --locked --manifest-path trial/Cargo.toml
           RELATION_TRIAL="$CARGO_TARGET_DIR/debug/relation-trial" python3 -B -m unittest discover -s trial -p 'test_matrix.py'
@@ -52,6 +53,6 @@ jobs:
       - name: Rebuild each available standalone relation and replay its checks
         working-directory: bench/vldb/unified
         run: |
-          for arm in succinct adaptive radical; do
+          for arm in succinct adaptive radical hybrid; do
             if [[ -d "$arm" ]]; then bash "$arm/check.sh"; fi
           done
