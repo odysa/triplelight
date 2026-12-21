@@ -142,6 +142,23 @@ class _Flow:
                     cursor[u] += 1
 
 
+def minimum_cut(nodes, arcs):
+    """Return the integral 0-to-1 cut cost and source-side vertex set for a finite directed graph."""
+    if type(nodes) is not int or nodes < 2:
+        raise ValueError("missing source or sink")
+    flow = _Flow()
+    for _ in range(nodes):
+        flow.node()
+    for u, v, capacity in arcs:
+        if (type(u) is not int or type(v) is not int or type(capacity) is not int
+                or not 0 <= u < nodes or not 0 <= v < nodes or capacity < 0):
+            raise ValueError("invalid cut arc")
+        if u != v and capacity:
+            flow.arc(u, v, capacity)
+    price, side = flow.cut(0, 1)
+    return price, frozenset(i for i, active in enumerate(side) if active)
+
+
 class PrefixCut:
     """Keep only lengths appearing in clauses, charging each gap in full."""
 
