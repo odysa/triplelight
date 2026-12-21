@@ -1,0 +1,127 @@
+# Bounded replay for nonunit path weights
+
+The [first unary factor panel](unary_factors.md) shows an expensive
+case of output growth. In one wide diagnosis the difference between
+1,187,285 surviving mappings and 1,193,507 copies led to two live
+output allocations. This follow-up was designed after seeing those
+measurements. The old panel remains frozen and all earlier settings
+are available.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Weight each BGP candidate] --> B[Retain positive bindings]
+    B --> C[Reserve one row per survivor]
+    C --> D[Probe weights again and grow on excess]
+    D --> E[Complete answer]
+  end
+  subgraph After
+    F[Weight each BGP candidate] --> G[Retain positive bindings]
+    F --> H[Save only weights above one]
+    G --> I[Exact checked total]
+    H -->|All entries admitted| J[Sort and deduplicate keys]
+    J --> I
+    H -->|Refusal| K[Discard all exceptions]
+    K --> C
+    I --> L[Reserve final rows once]
+    L --> M[Replay every complete binding]
+  end
+```
+
+## Admission and correctness
+
+`TL_FACTOR_PATH=compact` admits the same shapes as `both`. The sparse
+inverse access and scalar Boolean tests retain their previous paths.
+Only the point evaluator of a bag expression can construct an
+exception table. The program still uses a single active snapshot.
+Existing open and returning path operators make their choices first.
+
+Fix a key $x$ and its path multiplicity $w(x)$. All accesses to that
+key in one evaluation produce the same multiplicity. Record a pair
+$(x,w(x))$ whenever $w(x)>1$. An immediately repeated saved key can
+be skipped. At the end of BGP evaluation, sort the records by key
+and deduplicate. Repeated probes must never be added into the
+recorded weight. Further occurrences arise from independent BGP
+witnesses.
+
+Each surviving mapping has a key which passed the producer's positive
+test. This is true also when the producer tested a prefix once on
+behalf of several later matches. In a complete exception table the
+key is present with its exact weight or absent with weight one.
+Indeed, a missing positive key with larger weight would have caused
+an insertion during its successful test. Entries for prefixes with
+no surviving extension are harmless. The subsequent scan sums the
+weights over complete bindings with checked addition. A second scan
+emits each binding consecutively at its own weight. The table is
+independent of producer order. Projection, hidden sequence witnesses
+and duplicates keep their original positions.
+
+## Space and refusal
+
+Let $B$ be the remaining query allowance when the table opens, or
+infinite without a budget. Admit at most
+$E=\min(131072,\lfloor B/256\rfloor)$ saved records before sorting.
+Adjacent repetitions of the last saved key do not consume records.
+An admitted pair on this 64-bit build is 16 bytes. Growing the vector
+charges both capacities, and the final capacity stays charged even
+when deduplication reduces the length. The proof table and point
+memo are dropped before reserving the expanded answer.
+
+If the next insertion exceeds the cap, growth is refused or a count
+exceeds the host index range, discard every recorded pair and
+continue with ordinary point replay. A partial table cannot prove
+that a missing weight is one. A checked total or answer reservation
+failure abandons the speculative route and returns the original
+input to the ordinary evaluator. Interrupts and storage errors
+propagate. No partially constructed answer is exposed.
+
+For $R$ survivors and $e$ saved records, the complete index costs
+$O(e\log(e+1)+R\log(e+1))$ comparisons in addition to output
+copies. The worst input has many distinct nonunit keys, or a small
+set of nonunit keys separated by one another. It can fill and discard
+the table, spend extra space during selection and still recompute
+every weight. No process-memory or latency guarantee follows from
+the saved allocations.
+
+## Follow-up design
+
+Eight additional attempts on `c2rpqs/526` use the [original
+protocol](unary_factors.md) with its wide 2,000,000-row, 256 MiB
+result limits. The 96 MiB query allowance covers executor reservations.
+The separate serialization buffer, checker and storage cache remain
+outside it. Use fresh workers from one new binary and set
+`TL_CRJ_SELECT=bound` for every query. At 1,024 MiB, run `both`,
+`compact`, `compact`, `both`. Repeat at 96 MiB. The latter budget
+lies between the prior double-allocation peak and the expected
+single-allocation peak. This is a training test of a known failure
+mechanism. Keep timeouts and memory failures. Check successful
+outputs against both the independent single-blank HDT reference and
+the complete original physical order hash. Use the same build command
+as in the first panel and add `--compact` to its capture command.
+The verifier detects the prior receipt checksum in the metadata.
+
+## Adversarial and composition checks
+
+* A 128-source fixture has one extra copy. The compact arm succeeds
+  at 7,272 bytes, with 2,048 flat ID bytes, a 64-byte exception
+  allocation and 129 rows of 40 bytes. At 7,271 bytes the attempt
+  declines. Every delivered answer is compared in full order.
+* Giving every source two witnesses fills the 127-entry allowance
+  at 32 KiB. The next insertion invalidates the complete prefix.
+  Point replay then produces all 256 rows. This case checks both
+  settings of guarded BGP selection.
+* A separate reservation consumes all but 127 available bytes after
+  four entries. Growing to eight needs 128 further bytes while the
+  old allocation remains live. Refusal releases the four entries.
+  Another test checks a nonunit count larger than the host index
+  range, overflowing totals and the output-byte product.
+* Interrupts inside index construction and after 4,096 scanned
+  survivors release every staged reservation. The existing one-shot
+  storage faults remain fatal. A prior failure cannot be hidden by
+  falling back and repeating the probe.
+* One UNION query combines a returning walk with
+  `TL_CRJ_CLOSED=packed`, an open repeated path with
+  `TL_CRJ_OPEN=compact`, and a unary alternative with two nonunit
+  keys. Its three branch counts are 1, 11 and 11. The test checks
+  all three operator traces and the multiplicities of every projected
+  subject in the 23-row bag.
