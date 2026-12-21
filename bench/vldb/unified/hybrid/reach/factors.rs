@@ -114,10 +114,15 @@ impl<const J: bool> Navigator<'_, J> {
             used: 0,
             limit: max_records,
         };
+        if self.reuse.ordered()
+            && (matches!(self.guard, None | Some(Guard::Fallback)) || schedule != Schedule::Meeting)
+        {
+            return Err(Failure::Incompatible);
+        }
         if self.guard.is_some()
             && (self.defer
                 || self.support != Support::All
-                || self.reuse != Reuse::Separate
+                || (!self.reuse.ordered() && self.reuse != Reuse::Separate)
                 || schedule == Schedule::Early)
         {
             return Err(Failure::Incompatible);

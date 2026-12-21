@@ -9,7 +9,7 @@ pub use guard::{Guard, Selection};
 mod support;
 mod witness;
 pub use support::Support;
-pub use witness::{Reuse, Seed, Tables};
+pub use witness::{History, Reuse, Seed, Tables};
 mod heads;
 mod marks;
 mod row;
@@ -90,6 +90,7 @@ pub struct Stats {
     pub diagonal: u128,
     pub peak_records: usize,
     pub tables: Tables,
+    pub history: History,
     pub selection: Selection,
     pub expired_hits: u64,
     pub skipped_hits: u64,
@@ -184,11 +185,11 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
         self
     }
 
-    /// Reuse only with pending support. Retain explicit terminal keys when
-    /// prepayment cannot be justified by existing discovery records.
+    /// Shared discovery tables require pending support. Ordered probes
+    /// retain separate literal evidence and change only the scan order.
     pub fn reuse(mut self, mode: Reuse) -> Self {
         self.reuse = mode;
-        if mode != Reuse::Separate {
+        if !mode.ordered() && mode != Reuse::Separate {
             self.retire = true;
             if self.support == Support::All {
                 self.support = Support::Pending;

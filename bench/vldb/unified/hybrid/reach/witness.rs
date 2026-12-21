@@ -1,8 +1,11 @@
 //! Merging the least positive arrival per expansion class into discovery.
 //! A seeded root is present in the FIFO before it is a meeting witness.
 use super::{row::Hit, Budget, Failure, Key, Stats};
+mod history;
 mod leaf;
 mod least;
+pub use history::History;
+use history::Literals;
 use least::Least;
 pub use least::Seed;
 use std::collections::HashSet;
@@ -12,6 +15,8 @@ use std::mem::size_of;
 pub enum Reuse {
     #[default]
     Separate,
+    Oldest,
+    Newest,
     Leader,
     Minimum,
     Raw,
@@ -30,9 +35,13 @@ impl Reuse {
         }
     }
 
+    pub(super) fn ordered(self) -> bool {
+        matches!(self, Self::Oldest | Self::Newest)
+    }
+
     fn seed(self, unit_classes: bool) -> Option<Seed> {
         match self {
-            Self::Separate | Self::Leader => None,
+            Self::Separate | Self::Leader | Self::Oldest | Self::Newest => None,
             Self::Refined(k) | Self::Stamped(k) => Some(if k == Seed::Unit && !unit_classes {
                 Seed::Implicit
             } else {
@@ -105,7 +114,7 @@ impl Witness {
 enum Store {
     Full {
         seen: HashSet<Key>,
-        literals: HashSet<u64>,
+        literals: Literals,
     },
     Least(Least),
 }
@@ -133,7 +142,7 @@ impl Discovery {
         } else {
             Store::Full {
                 seen: HashSet::from([root]),
-                literals: HashSet::new(),
+                literals: Literals::open(meeting, &mut stats.history),
             }
         };
         Ok(Self {
@@ -143,9 +152,15 @@ impl Discovery {
         })
     }
 
+    pub(super) fn release(&self, stats: &mut Stats) {
+        if let Store::Full { literals, .. } = &self.store {
+            literals.release(&mut stats.history);
+        }
+    }
+
     pub(super) fn records(&self) -> usize {
         match &self.store {
-            Store::Full { seen, literals } => seen.len() + literals.len(),
+            Store::Full { seen, literals } => seen.len() + literals.records(),
             Store::Least(index) => index.records(self.root.is_some() && !self.returned),
         }
     }
@@ -154,8 +169,8 @@ impl Discovery {
         let n = size_of::<Key>();
         let [used, capacity] = match &self.store {
             Store::Full { seen, literals } => [
-                seen.len() * n + literals.len() * size_of::<u64>(),
-                seen.capacity() * n + literals.capacity() * size_of::<u64>(),
+                seen.len() * n + literals.records() * size_of::<u64>(),
+                seen.capacity() * n + literals.capacity_bytes(),
             ],
             Store::Least(index) => index.bytes(),
         };
@@ -180,7 +195,7 @@ impl Discovery {
 
     pub(super) fn literal(&self, key: Key) -> bool {
         match &self.store {
-            Store::Full { literals, .. } => key.is_some_and(|k| literals.contains(&k)),
+            Store::Full { literals, .. } => key.is_some_and(|k| literals.contains(k)),
             Store::Least(_) => unreachable!("minimum mode stores direct credit separately"),
         }
     }
@@ -203,9 +218,7 @@ impl Discovery {
         let mut update = None;
         match &mut self.store {
             Store::Full { seen, literals } => {
-                if meet && !literals.contains(&hit.id) {
-                    budget.add(1, stats)?;
-                    literals.insert(hit.id);
+                if meet && literals.insert(hit.id, budget, stats)? {
                     update = Some(arrival);
                 }
                 if fresh {
@@ -224,7 +237,7 @@ impl Discovery {
     pub(super) fn matches(&self, value: Witness, stats: &mut Stats) -> bool {
         stats.tables.probes += 1;
         match &self.store {
-            Store::Full { literals, .. } => literals.contains(&value.id),
+            Store::Full { literals, .. } => literals.contains(value.id),
             Store::Least(index) => {
                 (self.returned || self.root != Some(value.opposite)) && index.matches(value)
             }
@@ -234,11 +247,7 @@ impl Discovery {
     pub(super) fn overlaps(&self, other: &Self, stats: &mut Stats) -> bool {
         match (&self.store, &other.store) {
             (Store::Full { literals: a, .. }, Store::Full { literals: b, .. }) => {
-                let (small, large) = if a.len() <= b.len() { (a, b) } else { (b, a) };
-                small.iter().any(|k| {
-                    stats.tables.probes += 1;
-                    large.contains(k)
-                })
+                a.overlaps(b, stats)
             }
             (Store::Least(a), Store::Least(b)) => {
                 let (small, base, large) = if a.smaller_than(b) {

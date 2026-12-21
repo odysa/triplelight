@@ -152,6 +152,43 @@ class GuardTrials(unittest.TestCase):
         with self.assertRaises(ValueError):
             roles.check_mask(row, "mask")
 
+    def test_history_prices(self):
+        h = dict(
+            pushes=10,
+            grows=4,
+            copy_bound_words=8,
+            peak_bytes=80,
+            peak_capacity_bytes=128,
+            transient_bytes=160,
+            peak_header_bytes=48,
+            restarts=2,
+            probes=4,
+            hits=1,
+            table_transient_bytes=512,
+        )
+        row = dict(
+            history=h,
+            search=dict(events=[6, 6], ends=2, starts=[1, 1], meetings=1, pairs=3),
+            tables=dict(meeting_probes=8, peak_bytes=160, peak_capacity_bytes=272),
+        )
+        for direction in ("oldest", "newest"):
+            roles.check_history(row, direction)
+            for bad in (
+                dict(pushes=11),
+                dict(hits=2),
+                dict(grows=-1),
+                dict(peak_header_bytes=0),
+                dict(probes=9),
+                dict(transient_bytes=127),
+                dict(table_transient_bytes=271),
+                dict(restarts=4),
+                dict(copy_bound_words=True),
+            ):
+                with self.assertRaises(ValueError):
+                    roles.check_history(dict(row, history=dict(h, **bad)), direction)
+        with self.assertRaises(ValueError):
+            roles.check_history(row, None)
+
     def test_selection(self):
         request = dict(star=True, guard="fallback")
         roles.check_selection(selection(True), request, 2)
