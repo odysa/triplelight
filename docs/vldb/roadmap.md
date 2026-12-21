@@ -34,7 +34,33 @@ of each mechanism and its regressions must precede any default change.
 | Experiments | Frozen controls, same-boot mirrored trials, full workload, separate concurrency and comparator runs. |
 | Synthesis | One manuscript, claim-specific prior art, limitations and independent replay links. |
 
+### Evidence available on 21 December 2026
+
+The following are development results. They narrow the questions in
+the registration below without changing its comparators or promoting
+an inspected fixture to a held-out test.
+
+| Completed check | Remaining test |
+|---|---|
+| [Five POS choices](attribution.md) hold the other three indexes and dictionary fixed. On BSBM-like, filtering saves space and raises first HTTP time in both mirrored passes. | Capture dispatched references and byte ranges on the same requests. A [separate trace](https://github.com/odysa/triplelight/blob/151475bde5b78cebd4bbd275b4a405e680f42c8c/docs/packed-gap-results.md) found a cold regression even with zero donor reads. Include the count and physical separation of local frames. |
+| [Native readers](https://github.com/odysa/triplelight/blob/a3a0aa9308cd59fe0849cca5f1d2e7b24c0f3ce7/bench/vldb/unified/production/README.md) expose actual four-order, six-order and shared controls. [Adaptive strips](https://github.com/odysa/triplelight/blob/36c5312c6440bf9d7d14c88726c1491b5e4d47bb/docs/unified-adaptive.md) lower two-key traffic and raise exact-hit traffic on the skew fixture. | Use common input streams, measure seeks at each prefix length, record the actual reference count and charge for synthesized orders. |
+| [Class grouping](role-components.md) and term packing pass the twelve-byte target on expanded YAGO and miss it on compact. Forty sorted-input builds reproduce their expected images. | Include parsing, dictionary construction, spills, reopen, resident state and peak scratch. Keep the native dictionary control when attributing savings to class grouping. |
+| [Weighted products](role-refinement.md) have independently checked positive distances and exact prefix prices. [Retirement](role-retirement.md) admits twelve previously refused reverse configurations. | Form the actual weights from the registered query and record operator selection. Vary alias locality and degree independently. Compare with a row-producing plan and charge the entire response. |
+| [Embedded native snapshots](https://github.com/odysa/triplelight/blob/71e1a41d1e7567f2569d7a20c9f98ba5ddb75388/bench/results/system-yago-v7/README.md) give opposite time ratios for IDs and owned terms on expanded YAGO. No packed intersection was logged on that graph. | Repeat with single changes, matched clocks and actual dispatch. Count a rejected plan as a separate outcome and price planning before fallback. |
+| [OPTIONAL mass](https://github.com/odysa/triplelight/blob/478c4ab91697eb95afcd7853bd8549a4c2b663b1/bench/vldb/wdbench/optional_mass.md) covers a restricted family of COUNT rewrites. [Wide path replay](https://github.com/odysa/triplelight/blob/6178647dce6993ab8e6a47678ee02f2952796d75/bench/vldb/crj/bounded_replay.md) restores duplicate rows in `c2rpqs/526`. | Validate typed SELECT bags and COUNT mirrors independently, preserving the original full-sweep outcomes and caps. Keep blank-node scope explicit. |
+
 ## Registration for the integrated comparison
+
+The [native count trials](example/README.md) have now measured
+the exact weighted fixture and its reductions from SPARQL text
+to a verified scalar. The [mirrored campaigns](attribution.md#the-integrated-held-out-comparison)
+also cross layout, access and traversal on eleven generated
+inputs. Within the candidate release the primary weighted count
+responds most strongly to cell versus product execution on
+both held-out graphs. The direct packed contrast changes sign.
+The [class controls](role-worker.md) and [forecast](role-vector.md)
+test search state with weights supplied. Joining the same SPARQL
+producer to that reader still needs fresh evidence.
 
 Use the [running example](architecture.md), its unweighted reduction,
 fixed-object intersection, independent star count and explicit SELECT.
@@ -160,6 +186,24 @@ minima, 18 versus 36 reachable pairs and six versus four loops.
 Check independent witnesses and ordered output under unequal
 weights. Compare the same underlying navigation with and without
 the maps to isolate any gain from sharing.
+
+### Interpreting partial deployment
+
+For each graph and query population, count syntactically eligible
+texts, plans entering the dispatch hook, accepted operators and
+completed verified answers separately. Keep the denominator fixed
+when a producer runs out of memory before the hook. Record the
+coverage of timed and diagnostic passes independently. A call count
+can exceed a query count, and a first-pass decision may change on
+repeat. Do not infer activation from a change in latency.
+
+For a fixed job, report the elapsed fraction spent on the relevant
+requests, with and without unsuccessful attempts. The [existing
+WDBench comparison](attribution.md) illustrates the limit of reducing
+only those intervals while keeping every other clock fixed.
+Changing the producer or freeing a worker earlier can alter
+reachability of the hook and cache history. Such a change requires
+a fresh end-to-end trial.
 
 ### Sequence of experiments
 

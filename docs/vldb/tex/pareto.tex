@@ -1,0 +1,60 @@
+% The plotting coordinates and every pairwise frontier come from pareto.py.
+\begin{tikzpicture}[x=1mm,y=1mm,font=\sffamily\scriptsize,text=ink,
+  gridline/.style={draw=ink!19,line width=.32pt},
+  series/.style={line width=.76pt,line join=round},
+  frontRead/.style={series,draw=ink},
+  frontFirst/.style={series,draw=data},
+  frontRepeat/.style={series,draw=reuse,densely dashed},
+  marker/.style={inner sep=0,minimum size=1.75mm,line width=.64pt},
+  offRead/.style={marker,circle,draw=ink,fill=white},
+  onRead/.style={offRead,fill=ink},
+  offFirst/.style={marker,circle,draw=data,fill=white},
+  onFirst/.style={offFirst,fill=data},
+  offRepeat/.style={marker,rectangle,draw=reuse,fill=white},
+  onRepeat/.style={offRepeat,fill=reuse}]
+  \def\readY#1{37+(#1-65)*.62}
+  \def\timeY#1{(#1-.97)*185}
+  \def\xval#1{(#1-5.5)*5.95}
+  \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (-1,62.3)
+    {First-request reads including startup (MiB)};
+  \foreach \x in {6,8,10,12,14,16} {
+    \draw[gridline] ({\xval{\x}},37) -- ({\xval{\x}},59.8);
+    \draw[gridline] ({\xval{\x}},0) -- ({\xval{\x}},27.75);
+    \node[below] at ({\xval{\x}},0) {\x};
+  }
+  \foreach \y in {70,80,90,100} {
+    \draw[gridline] (0,{\readY{\y}}) -- (72,{\readY{\y}});
+    \node[left] at (0,{\readY{\y}}) {\y};
+  }
+  \foreach \y in {1.00,1.05,1.10} {
+    \draw[gridline] (0,{\timeY{\y}}) -- (72,{\timeY{\y}});
+    \node[left] at (0,{\timeY{\y}}) {\y};
+  }
+  \node[anchor=west,font=\sffamily\scriptsize\bfseries] at (-1,32.3)
+     {HTTP time relative to local};
+  \draw[frontFirst] (38,32.3) -- (44,32.3);
+  \node[onFirst] at (41,32.3) {};
+  \node[right] at (44,32.3) {First};
+  \draw[frontRepeat] (55,32.3) -- (61,32.3);
+  \node[onRepeat] at (58,32.3) {};
+  \node[right] at (61,32.3) {Repeat};
+  \node at (36,-7.3) {POS file (MB)};
+
+  \def\ReadY#1{\readY{#1}}
+  \def\FirstY#1{\timeY{#1}}
+  \def\RepeatY#1{\timeY{#1}}
+  \newcommand{\frontierpoint}[4]{%
+    \coordinate (#1#2) at ({\xval{#3}},{\csname #1Y\endcsname{#4}});}
+  \input{pareto-data}
+  % The two local ratios both equal one. Keep both symbols visible.
+  \node[offRepeat,minimum size=2.65mm] at (RepeatLocal) {};
+  \node[onFirst,minimum size=1.35mm] at (FirstLocal) {};
+  \node[above=1mm] at (ReadFiltered) {Filtered};
+  \node[below=1mm] at (ReadShared) {Shared};
+  \node[above=1mm,fill=white] at (ReadPartial) {Partial};
+  \node[above left=.2mm] at (ReadPriced) {Priced};
+  \node[below left=.2mm] at (ReadLocal) {Local};
+\end{tikzpicture}
+\Description{The smallest POS takes 6.4 MB against 16.5 MB for
+the local layout. It raises first-pass reads 27 percent and HTTP
+time 10 percent. Repeat times differ from local by at most 2.1 percent.}

@@ -1,33 +1,37 @@
 \begin{tikzpicture}[scheme,x=1mm,y=1mm]
-  \node[font=\sffamily\scriptsize\bfseries, text=muted, anchor=west] at (-1,49)
+  \node[font=\sffamily\scriptsize\bfseries, text=muted, anchor=west] at (-1,47)
       {EXPLICIT PLAN};
-  \node[cell] (index) at (8,41) {Local\\frames};
-  \node[cell] (decode) at (28,41) {Decode\\IDs};
-  \node[cell] (rows) at (49,41) {Binding\\rows};
-  \node[cell] (filter) at (72,41) {Filter and\\aggregate};
+  \node[cell] (index) at (8,39) {Local\\frames};
+  \node[cell] (decode) at (28,39) {Decode\\IDs};
+  \node[cell] (rows) at (49,39) {Binding\\rows};
+  \node[cell] (filter) at (72,39) {Filter and\\aggregate};
   \draw[handoff] (index) -- (decode);
   \draw[handoff] (decode) -- (rows);
   \draw[handoff] (rows) -- (filter);
-  \node[font=\sffamily\scriptsize\bfseries, text=reuse, anchor=west] at (-1,30)
-      {REUSE IN ONE SNAPSHOT};
-  \node[factor] (shared) at (12,21) {Local POS or\\OSP interval};
-  \node[factor] (access) at (40,21) {Ordered access\\POS and PSO};
-  \node[paid] (lists) at (70,21) {Packed\\projections};
-  \node[paid] (weight) at (70,5) {Weighted\\local joins};
-  \node[paid] (unary) at (12,5) {Two unary\\factors};
-  \node[paid] (crj) at (40,5) {Competitive\\reachability};
-  \node[cell] (pairs) at (12,-11) {Explicit\\pairs};
-  \node[factor] (count) at (54,-11) {Replay rows or return a count};
-  \draw[handoff] (shared) -- (access);
-  \draw[handoff] (access) -- (lists);
-  \draw[handoff] (access) -- (crj);
-  \draw[handoff] (access.south west) -- (unary.north east);
-  \draw[handoff] (unary) -- (crj);
-  \draw[handoff] (pairs.east) -| (crj.south west);
-  \draw[handoff] (crj.south) -- (40,-5) -- (count.north);
-  \draw[future] (lists) -- (weight);
-  \draw[future] (weight) -- (crj);
+
+  \node[font=\sffamily\scriptsize\bfseries, text=data, anchor=west] at (-1,28)
+      {NATIVE SPARQL COUNT};
+  \node[factor] (frames) at (8,20) {Ordered\\frames};
+  \node[factor] (lists) at (29,20) {Endpoint\\lists};
+  \node[factor] (weight) at (51,20) {Weighted\\factors};
+  \node[factor] (crj) at (73,20) {CRJ\\count};
+  \draw[handoff] (frames) -- (lists);
+  \draw[handoff] (lists) -- (weight);
+  \draw[handoff] (weight) -- (crj);
+  \draw[handoff] (frames.south) -- (8,11) -- node[midway,fill=white,font=\sffamily\scriptsize]
+      {Ordered neighbors} (73,11) -- (crj.south);
+
+  \node[font=\sffamily\scriptsize\bfseries, text=reuse, anchor=west] at (-1,5)
+      {CLASS READER WITH SUPPLIED FACTORS};
+  \node[paid] (roles) at (10,-3) {Class\\relation};
+  \node[paid] (cursor) at (33,-3) {Ordered\\members};
+  \node[paid] (compressed) at (60,-3) {Class CRJ\\count};
+  \node[paid] (external) at (33,-15) {Input weights};
+  \draw[handoff] (roles) -- (cursor);
+  \draw[handoff] (cursor) -- (compressed);
+  \draw[handoff] (external.east) -| (compressed.south);
 \end{tikzpicture}
-\Description{The upper plan decodes independent frames into rows
-before filtering. The lower plan shares ordered access for traversal
-and factors. Dashed arrows mark an integrated measurement still open.}
+\Description{The explicit plan processes bindings. The native
+SPARQL plan computes both sets of weights and searches a disk
+snapshot. A separate compressed reader takes endpoint weights
+as input and processes ordered class members.}

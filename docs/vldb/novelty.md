@@ -7,11 +7,12 @@ The claim under test is that **one ordered RDF relation can support three kinds
 of reuse without losing SPARQL multiplicities**. A POS scan may borrow rows
 from OSP. A consumer may shrink repeated joins into endpoint weights. A
 reachability join may decide a group of endpoint pairs once and apply the
-weights. Each transition must save more work than it introduces. Neither
-coexistence in one repository nor a sum of gains from separate binaries
-demonstrates this claim.
+weights. Which costs each transition removes is an empirical question.
+The [running example](example/README.md) records actual native execution.
+The supplied-factor class measurements still require a common upstream
+producer before making a full-query comparison with that reader.
 
-This matrix uses source revision `897c25df` and the later study
+This matrix uses source revision `e2057861` and the later study
 archives linked below. The
 [earlier demonstration](../paper/main.tex) describes a different configuration
 and supplies no measurements for this argument. Papers below are primary
@@ -78,8 +79,8 @@ the competing prototypes.
 | [HDT predicate families in RDF-TR](https://research.wu.ac.at/ws/files/18758092/HDTpp_journal_Submission_2019%20%288%29.pdf#page=18), [Tentris](https://link.springer.com/chapter/10.1007/978-3-030-62419-4_4) and [Hashing the Hypertrie, §§3–4](https://link.springer.com/chapter/10.1007/978-3-031-19433-7_4) | Shared subject signatures, type-enriched predicate families, tensor slices and deduplication of equal nodes have direct RDF precedents. | Disentangle repeated predicate sets, equal neighborhoods, repeated subrelations and identical query answers. Test collision-safe reconstruction, ordering, updates where claimed, and the irregular case with almost no sharing. |
 | [Qdags, §3.2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol155-icdt2020/LIPIcs.ICDT.2020.21/LIPIcs.ICDT.2020.21.pdf#page=6), [Maneth and Peternek](https://doi.org/10.1016/j.is.2018.03.002) and [gRDF, §3](https://www.mdpi.com/1424-8220/22/7/2545) | Quadtree completion supports compact joins. Graph grammars compress repeated substructures and can directly answer reachability. RDF compression combining grammar replacement and K² structures exists. | Show what is shared across repeated blocks and what must expand for six sorted views. Measure the cost of an exact weighted path count, a bag-producing query, negative endpoints and certificate reuse. A grammar-size reduction alone cannot establish a query gain. |
 
-**Endpoint classes.** The proposed [role-class quotient](role-classes.md)
-can replace both endpoint alphabets by classes. Separate equal-row
+**Endpoint classes.** The [experimental class reader](https://github.com/odysa/triplelight/blob/25713c313c421dc709da0d4cd40041a4547f4b97/bench/vldb/unified/hybrid/README.md)
+replaces both endpoint alphabets by classes. Separate equal-row
 and equal-column partitions are established in
 [two-mode blockmodeling](https://www.analytictech.com/borgatti/papers/2modeconcepts.pdf#page=17).
 [Equivalent data vertices](https://www.vldb.org/pvldb/vol8/p617-ren.pdf#page=5)
@@ -91,6 +92,30 @@ the costs of ordered expansion and exact shared-term joins against
 one-sided and joint classes. Even with a diagonal quotient and fixed
 class sizes, [the assignment of labels](role-classes.md#exact-original-id-lookup)
 can cost nearly as much as both unindexed class streams.
+
+For a fixed seek bound $l$ the gap-repair test uses the
+**minimum** member of each [class](role-classes.md). If a
+qualifying alias precedes the next admissible representative, its
+owner must be below $l$. Check the gap by aliases or earlier
+owners. The member directory, gather cost and startup checks
+must all count. An arbitrary representative would invalidate
+the seek argument. When partitioning the other endpoint,
+[retaining just the first side's minima](role-components.md)
+still distinguishes every different tagged neighborhood.
+The 40 matched builds establish stability of these controls.
+The 32-bit rank method already reduces peak memory without this
+second filtering step.
+
+**Attribution test.** On expanded YAGO, at ordinary term encoding,
+moving from native to a plain succinct relation saved 8,255,690
+bytes. Alphabet gap cuts saved a further 4,477,856, separate
+roles 756,656 and the dictionary change 1,348,239. This ordering
+explains the reported component sum. In compact YAGO, joint
+classes without cuts increased the plain relation by 325,696
+bytes. Comparing only native to a final package would obscure
+the loss. A complementary [ten-million-row experiment](https://github.com/odysa/triplelight/blob/36c5312c6440bf9d7d14c88726c1491b5e4d47bb/docs/unified-adaptive.md)
+found far fewer bytes on two-key probes but more on exact hits
+after strip reordering. That experiment excludes term storage.
 
 **Lower bounds.** [Golynski, SODA 2009](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
 studies succinct cell-probe bounds including access to a permutation
@@ -161,7 +186,76 @@ search fixed across seven arms. Retaining decoded positions improved
 both geometric means. Forcing packed access lost at both interfaces.
 Any claim for adaptive or shared frames needs evidence on those formats.
 
+The [integrated study](attribution.md#the-integrated-held-out-comparison)
+includes a negative control for the attribution. The candidate
+default with compact storage has a warm HTTP ratio of 0.996 against
+main on the larger held-out weighted count. On the same input the
+product with cursor access already gives 679.785. The candidate
+factorial contrast for packed access changes sign with size.
+These results support the specific end-to-end composition on this
+family. They do not establish the same effect for an arbitrary
+path join, a different activated plan or a new graph distribution.
+
 ## 3. Competitive reachability joins
+
+### From a graph quotient to an interrupted proof
+
+| Precedent | What the comparison must preserve | Falsifying control |
+|---|---|---|
+| [Fan et al., SIGMOD 2012](https://doi.org/10.1145/2213836.2213855), [DAG reduction](https://gwern.net/doc/cs/algorithm/2017-zhou.pdf#page=3) and [modular decomposition](https://link.springer.com/article/10.1007/s41019-019-00099-9) compress for reachability. | Compare all ordered search prefixes, including interrupted lists, preserving direct arrivals, genuine positive self-return and the existence of an actual-ID meeting at each pair of mapped cuts. The [transfer](role-prefixes.md) permits a role in only one direction to be shared. | A quotient preserving all completed reachability answers can still reorder an early witness. Even exact twins lose their first literal meeting when the two lists enumerate them in opposite orders. |
+| [Cluster BFS](https://www.cs.ucr.edu/~ygu/papers/ALENEX25/cbfs.pdf#page=2) exploits source proximity and [Orionet](https://www.cs.ucr.edu/~xdong038/files/papers/2025/ppsp.pdf) shares pairwise shortest-path searches. | A raw-to-class transfer uses exact tagged lists, independently of distances among roots. Under a common order, the least common neighbor survives the [two role marks](role-masks.md). The objective counts retained event prefixes. | An exterior-only proof needs extra marks. Missing one eligible ID can cost an unbounded factor. A lower offline minimum can coexist with almost doubled paired work in [the same pivot order](role-refinement.md). |
+| [Volcano](https://15799.courses.cs.cmu.edu/spring2025/papers/04-volcano/graefe-icde1994.pdf#page=5) already closes iterator state. [Heap merging](https://people.mpi-inf.mpg.de/~mehlhorn/ftp/Mehlhorn-Sanders-Toolbox.pdf#page=130) already keeps one next candidate per stream. | Predict the [instantaneous alias charge](role-exposure.md), including suppression and one transient refill. Under [retirement](role-retirement.md) a retained row profile determines all four combinations of early checks and release. | Fewer starts need not lower a peak. If each source has an outgoing edge on the tested predicate, checking reverse before opening forward gives no additional peak improvement after retirement. Without that promise it can save one record. Record counts exclude map capacity, mask preparation, RSS and wall time. |
+
+The reachability proofs concern an ordered scalar product or
+fixed demands. They do not validate arbitrary repeated-variable
+joins by class counts alone. The [worked graph](example/aliases.py)
+keeps 23 positive bindings over four class demands despite only
+24 representative triples in a 39-triple input. Running its
+supplied factors on a compressed trial reader bypasses factor
+production, term resolution and optimizer choice.
+
+**Ordered service.** A lower prefix optimum cannot guarantee that the
+next paired schedule uses fewer events. On the
+[registered product](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md),
+immediate class evidence saves work at the first pivot but deprives
+both later pivots of useful prefixes. Delaying direct credit to the
+[selected literal cut](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard.md)
+restores the schedule guarantee. Its proof requires an exact lift of
+the decision at either cursor's pause. The fixed-order and
+merged-clock debt argument is shared work within this project.
+The contribution to test is the concrete lift for compressed lists
+and the choice of a product subsequence that pays every weighted
+cell once, including collisions on the star diagonal. A role class
+need not be a contiguous interval of IDs.
+
+The [reverse-order correction](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-order.md)
+supplies a separate falsifier. Grouping by selected target term
+instead of reverse class can change which request starts a cursor.
+Final answers and aggregate advances alone missed the discrepancy.
+Require per-cursor order and count tests answered without any
+advance. A delay guarantee on resumable logical work gives no
+guarantee on an atomic compressed read.
+
+The [minimum-witness result](role-reuse.md) is stronger than
+final answer equivalence. Independent monotone lists can pause
+after different numbers of events. Each search can keep only the
+smallest arrival per expansion class across its entire prefix.
+If the two prefixes meet, the smallest common ID survives in both
+maps. This requires updating minima after expansion. The
+[positive-return controls](role-seed-alias.md) also require a
+positive arrival in the seed class even when it arrives through
+a different member. A class already enqueued is insufficient.
+These claims rely on common original-ID order. Arbitrary local
+permutations invalidate them.
+
+The [table organization](role-vector.md) uses standard sorted
+insertion and geometric growth. Its comparison is the exact
+accounting of variable entry widths, fixed direct credits and
+simultaneous table lifetimes on the same traversal. A reduction in
+the number of records does not establish a reduction in occupied
+bytes, allocation pressure or dynamic lookup cost.
+
+### Scheduling and charging
 
 | Closest precedent | Overlap a reviewer should credit | Distinction to test in TripleLight | What would weaken the claim |
 |---|---|---|---|

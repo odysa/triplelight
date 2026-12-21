@@ -2,29 +2,29 @@
 
 ## Abstract
 
-An RDF engine may store the same subject twice, construct many bindings
-with the same endpoints, and search the same adjacency lists for each
-binding. Removing one copy can make the next operation more expensive.
-TripleLight studies these tradeoffs in a Rust SPARQL engine with ordered
-disk indexes. A logical index can refer to checked regions of another
-index. We bound how many directory states are necessary when some
-reverse lists must finish after a bounded read. A join can operate on
-packed projections and pass endpoint
-multiplicities to a competitive reachability join (CRJ). CRJ shares
-resumable searches and can count a set of certified pairs without listing
-them. We give an exact offline comparator, specialize a known covering
-guarantee to cursor events and analyze how to preserve multiplicity under
-overlapping certificates. On a generated graph, sharing saved 7.97 MB
-over an adaptive local layout while increasing first-request HTTP read
-volume. On a 1.25-billion-triple graph, just ten of 2,658 WDBench
-queries reached the observed bound-pair operator. For those ten, meeting
-search used 666,578 events against an exact minimum of 409,593 for the
-same searches. In each of four full sweeps, 1,211 answers matched
-independent typed references and 1,447 requests were incomplete.
-A separate intervention on
-the producer recovered four of fifteen selected queries. These results
-isolate several ways to reduce work and show why fewer stored bytes,
-fewer events and faster completion can diverge.
+Plans that save space can read more data or hold more search
+state. TripleLight shares ordered lists across RDF indexes,
+counts bindings by endpoint and passes these weights to a
+competitive reachability join. We prove that grouping equal
+neighborhoods by direction preserves a common witness at any
+pair of search pauses. Immediate class credit can almost double the
+number of paired rounds. Delaying a direct proof until its
+selected ID is covered guarantees that grouping never increases
+that count on the same ordered product.
+On a controlled weighted count, sharing shrank four index files
+by 66%. A cursor on the smaller store read the fewest bytes.
+Materializing packed lists increased those reads by 88% even
+though both plans served the repeat from cache. On a held-out
+synthetic graph, the geometric mean speedup over nine warm HTTP
+queries was 10.34. One intersection slowed slightly. On an
+expanded YAGO projection, an
+experimental class index and packed dictionary reduced component
+size from 26.52 to 11.68 MB. In twelve timed WDBench sweeps
+on 1.25 billion triples, the same 1,211 of 2,658 answers
+matched independent typed references. Ten queries reached the
+bound-pair operator in a diagnostic run. On the nine verified
+ones the geometric mean HTTP ratio favored meeting search by
+4.01. Across all verified queries the ratio was 1.004.
 
 ## 1. Introduction
 
@@ -47,19 +47,18 @@ per triple would still require removing 6,685,530,580 bytes elsewhere.
 Likewise, a faster search alone cannot rescue a query that exhausts
 memory producing the search requests.
 
-We examine three connected choices.
+We study three connected choices.
 
-1. **Ordered access.** Stable scatter derives POS ranks. Checked
-   references reuse ordered intervals from another index. We bound
-   the directory information needed for fast reverse access.
-2. **Factorization.** Packed intersections and per-endpoint weights
-   preserve independent witness counts without constructing rows.
-3. **Competitive reachability joins.** Shared cursor prefixes certify
-   whole products. Group updates avoid counting overlapping witnesses
-   twice. Independent replay prices work against exact certificates.
-
-We measure adjacent stages together where possible. A full-pipeline
-comparison on the billion-triple graph remains open.
+1. **Ordered access.** We compare sharing sorted intervals across
+   indexes with storing one relation of equal neighborhoods. In
+   either case a seek must return the first qualifying original ID.
+2. **Factorization.** Packed intersections and endpoint weights
+   avoid constructing independent witness products. A change of
+   role at a shared variable requires actual term identity.
+3. **Competitive reachability joins.** We transfer certificates
+   between term and class searches. This bounds the offline
+   optimum. We then show how to preserve the work bound of
+   the actual paired schedule as well.
 
 ## 2. A query and its representations
 
@@ -114,45 +113,44 @@ predicate and object IDs within one dictionary and snapshot. POS
 serves both the filters and reverse lookups. PSO serves forward
 lookups. Subject and predicate also form a prefix of SPO.
 
-**Figure 2. Paths through the engine.** The upper path describes the
-work under study in an explicit plan. Other existing plans already fuse
-some joins and aggregates. In the lower path the dashed links identify
-the general composition still to measure. Solid links identify implemented
-interfaces, including opt-in prototypes detailed below.
+**Figure 2. Three paths through the engine.** The middle plan runs
+the query above from text to integer. The lower plan takes weights
+as input and uses a different physical representation.
 
 ```mermaid
 flowchart TB
     subgraph Before["Explicit plan"]
-      A["Independent index frames"] --> B["Decode ordered IDs"]
-      B --> C["Binding rows"] --> D["Closure filter"] --> E["Count or project"]
+      A["Local frames"] --> B["Decode IDs"]
+      B --> C["Binding rows"] --> D["Filter and aggregate"]
     end
-    subgraph After["Plans sharing an ordered snapshot"]
-      F["Local POS or checked OSP interval"] --> G["POS and PSO access"]
-      G --> H["Packed projections"]
-      G --> I["Two unary factors"]
-      H -.-> J["Weighted local joins"]
-      I --> K["Competitive reachability join"]
-      J -.-> K
-      G --> K
-      L["Explicit demands"] --> K
-      K --> M["Stable row replay or weighted count"]
+    subgraph Native["Native SPARQL count"]
+      F["Ordered frames"] --> G["Endpoint lists"]
+      G --> H["Weighted factors"] --> I["CRJ count"]
+      F -->|Ordered neighbors| I
+    end
+    subgraph Grouped["Class reader with supplied factors"]
+      J["Class relation"] --> K["Ordered members"]
+      K --> L["Class CRJ count"]
+      M["Input weights"] --> L
     end
 ```
 
 The [builder](../../crates/triplelight-storage/src/external_build/mod.rs)
 and [reader](../../crates/triplelight-storage/src/disk_index/mod.rs)
-interpret bytes. The [count dispatch](../../crates/triplelight-exec/src/agg/count.rs)
-chooses a producer. The [path operator](../../crates/triplelight-exec/src/path/crj.rs)
-accepts pairs or [two factors](../../crates/triplelight-exec/src/path/crj/rectangle.rs).
-At `897c25df` the
-[rectangle recognizer](../../crates/triplelight-exec/src/path/source/factors.rs)
-requires two unary triple patterns, two distinct endpoint slots, a known
-single-predicate positive closure, one empty seed and an ungrouped
-non-distinct `COUNT(*)`. It recognizes the final simplified example.
-The richer example exercises the weighted reference algorithm.
-Its full fused route is outside that revision.
-The [packed join prototype](../packed-joint-gcp.md) has its own measured
-revision. Operator dispatch must be checked separately.
+interpret bytes. At `e2057861`, an opt-in
+[count plan](../../crates/triplelight-exec/src/agg/count.rs)
+starts with one empty mapping and one ungrouped,
+non-distinct `COUNT(*)`. The
+[recognizer](../../crates/triplelight-exec/src/path/source/factors.rs)
+matches a basic graph pattern followed by a path between two
+distinct variables. The [weight producer](../../crates/triplelight-exec/src/agg/count/weighted.rs)
+counts each endpoint's independent extensions. For the example the
+[path operator](../../crates/triplelight-exec/src/path/crj.rs)
+tests a single-predicate positive closure on the resulting
+[product](../../crates/triplelight-exec/src/path/crj/rectangle.rs).
+When a shared witness couples the endpoints, the tested plan
+falls back to explicit pairs. We measure this split in §6.3.
+The class reader in §6.8 bypasses the SPARQL optimizer.
 
 ## 3. Sharing an ordered relation
 
@@ -180,22 +178,14 @@ follows a second reference. Other frames remain local. A staging estimate
 can force a return to ordinary sorting before POS construction starts.
 Graph-first quad indexes keep their existing construction.
 
-Consecutive storage is sufficient, but a different predicate can
-interrupt a useful interval. For a single-predicate output block, retain
-the first and last source ranks and filter the interval by predicate.
-All required rows and only those rows survive by the same order argument.
-A second [layout experiment](../shared-layout-study.md) studies this
-and partial references. A price model for a candidate of size $s$ with
-$d$ additional donor bytes per miss and $r$ modeled misses per thousand
-frames is $1000s+r(s+d)$. Comparing with a local frame of size $L$
-at $r=1000$ implies $s+d\le 2L-s$. This inequality bounds modeled
-requests. Read-ahead, an already-resident donor or several accesses to
-the same frame can change device traffic.
-
-The [capped writer](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md) minimizes the sum of
-$2s+d$ under a donor call limit for one uncached pass. Each frame
-may borrow one or two intervals. Merging them saves a call but reads
-the intervening gap.
+If other predicates interrupt a single-predicate frame, keep
+the first and last ranks and filter its interval by predicate.
+The same order argument proves exactness. A [layout study](../shared-layout-study.md)
+prices $s$ descriptor bytes and $d$ donor bytes at $2s+d$
+for one modeled miss, counting stored and read bytes. The
+[capped writer](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md) also limits calls.
+Merging two reads saves one call but reads the gap. Neither
+model predicts device traffic under read-ahead or reuse.
 
 ### 3.2 Adaptive frame encoding
 
@@ -208,105 +198,33 @@ new run. For $d$ local symbols the dictionary payload costs
 $2+P(d,w)+P(n,\lceil\log_2 d\rceil)$. A large alphabet can make that
 more expensive than plain packed offsets.
 
-The [adaptive writer](../../bench/vldb/adaptive_frames.md) uses a small
-sample to skip unlikely candidates, then prices the admitted encodings
-exactly. The old lane remains available. For a fixed row order, frame
-partition, unchanged directory and local encoding, this bounds the
-chosen payload by the old one. Skipping a good candidate can forgo a
-saving. Testing a losing candidate can still use CPU. A byte-compatible
-packing change consequently needs a separate control. The storage
-argument says nothing about the cost of recovering one particular ID.
+The [adaptive writer](../../bench/vldb/adaptive_frames.md)
+samples candidates and prices the survivors exactly. Including
+the old encoding bounds payload growth at fixed frame boundaries
+and directory layout. A losing candidate can still use CPU.
 
 ### 3.3 How much can a reverse directory answer?
 
-Consider replacing all four orders by one payload and navigation
-data. A reverse lookup for the example returns the sources of an
-edge into a fixed target. If a directory can answer every such
-lookup without a payload read, it already encodes the relation.
-What if only some answers need to be cheap?
+Assume a deterministic reader starts each lookup with all
+degrees and the same directory state, including any warm cache.
+At a fixed predicate, let each target independently choose one
+of $C$ possible predecessor lists. Answering at least $t$ of
+$m$ lists without a probe requires $C^t$ states. Each state
+fixes $t$ answers and covers at most $C^{m-t}$ graphs.
+Storing the same $t$ lists attains the bound.
 
-Fix one predicate and $m$ targets. Give target $j$ exactly $a_j$
-neighbors from a public universe of $u$ sources. Allow all choices
-independently, with unused IDs permitted. The full sorted list has
-$C_j=\binom{u}{a_j}$ possible values. Give a deterministic reader
-the degrees and a state from a directory with $D$ possible states.
-Include all graph-dependent information available before reading
-the payload, including a warm cache if present. Start each query
-in that state. Count all bits returned by payload probes, allowing
-adaptive addresses and unlimited local computation. Each probe
-specifies its length before the reply. Charge any graph-dependent
-metadata or termination signal as state or reply bits.
-
-With no payload reads, a set $S$ of queries is answerable from
-the state alone. Those lists are fixed across its compatible graphs.
-For public nonnegative weights $w_j$ summing to one, requiring at
-least mass $q\in[0,1]$ on every graph gives the exact minimum
-
-$$
-D_0=\min_{S:\,\sum_{j\in S}w_j\ge q}\prod_{j\in S}C_j .
-$$
-
-Indeed each state covers at most $\prod_j C_j/D_0$ graphs. Storing
-the list ranks of a minimizing subset attains this bound on states.
-A forward store can separately supply the remaining answers.
-
-Once a read is allowed, even the identity of a fast query can
-depend on its result. Take twelve targets with one neighbor apiece
-among three sources. Two directory bits identify the most frequent
-source. Store each edge in a three-bit column and test the bit for
-that source. At least four lists finish with one bit. Conversely, if
-the directory must name four fast columns in advance, each admits at
-most two possible answers per state. Covering all graphs then needs
-at least $(3/2)^4>4$ states.
-
-**Adaptive access bound.** Let $C_j=C>B=2^b$ for $b\ge1$ and
-require at least $t$ fast columns on every graph, each reading at
-most $b$ bits. Set $L=C-B+1$ and define
-
-$$
-A_f=B^f\!\sum_{i=\max(0,t-f)}^{m-f}
-\binom{m-f}{i}(B-1)^i L^{m-f-i}.
-$$
-
-For $A=\max_{0\le f\le m} A_f$ the minimum number of states lies
-between $C^m/A$ and $\lceil(C^m/A)(1+m\ln C)\rceil$.
-
-**Proof.** In one state suppose $f$ columns always finish fast.
-Their decision trees each admit at most $B$ answers. For every
-other column at least one depth-$b$ string continues, leaving at
-most $B-1$ fast answers. Enlarge each set of fast values to its
-limit. All $f$ forced values and at least $t-f$ others must lie in
-their sets. This counts at most $A_f$ graphs.
-
-Conversely take the first $f$ columns as forced for a maximizing
-$f$. Use initial intervals of ranks for the sets. Independently
-rotating each interval modulo $C$ produces translates of a region
-of size $A$. By averaging, a [greedy translate](https://arxiv.org/pdf/0910.3815#page=4)
-covers at least fraction $A/C^m$ of the remainder per step, proving
-the upper bound. Store the translate index in the directory.
-Relative to that translate, a $b$-bit field holds each literal or,
-on a flexible column, one reserved miss code. A miss reads earlier
-tags to locate its digit in a sequence of $m-t$ base-$L$ residuals.
-
-The payload can depend on the directory. At fixed $C,b$ and
-$t/m\ge1-1/B$, [both together](directory-rate.md) take
-$m\log_2 C+O(\log m)$ bits, excluding public tables. Lower fast
-fractions can cost more when the directory must be minimal.
-With three possible ranks and one-third fast on one bit, every
-sublinear directory forces total space of at least $5m/3-o(m)$
-bits, above $m\log_2 3$. The [proof](directory-joint.md) groups
-queries by the first address. If $k$ queries finish on the same
-bit value, that bit can trigger only when all $k$ ranks agree with
-their specified answers. Sharing an address can therefore make
-the bit less informative. An equality mask for a most frequent
-rank and a bit per exception attain the bound up to rounding.
-
-For 82 ternary answers and 28 required fast, a two-bit directory
-and full mode mask need 135 payload bits. A [finite code](directory-modal.md)
-uses three directory states and hides some matches to reuse smaller
-masks' spare codes. Its 134-bit payload is optimal even with
-[all four states](directory-four.md). The lower bound counts words
-assigned to each state subject to its first-bit decisions.
+With one bit per probe, cheap answers can depend on the graph.
+Give twelve targets one predecessor each among three sources.
+Two directory bits name the modal source. For each target
+store an equality bit and one residual bit. At least four
+queries finish on the first bit. A directory required to name
+four cheap columns would need $(3/2)^4>4$ states since each of
+those columns has at most two answers per state. Counting
+query-dependent hits gives a [volume bound](directory-rate.md)
+with a [greedy covering](https://arxiv.org/pdf/0910.3815#page=4)
+upper bound. These estimates price directory states. An
+[exact joint bound](directory-four.md) also charges payload.
+Actual RDF lists can be correlated.
 
 ### 3.4 What survives when both endpoints are shared?
 
@@ -317,22 +235,55 @@ before expanding their lengths into one object stream. A second
 to forward or reverse access. A third [factors common stars](https://github.com/odysa/triplelight/blob/6928fbdac350fb2d3e1463b3f5fa1c407eff1048/docs/unified-radical.md)
 and bridges incoming and outgoing roles on shared term IDs.
 
-Consider a [fourth design](role-classes.md) that groups equal rows
-and equal columns of the matrix of predicate sets. Each class
-rectangle is constant, since replacing either endpoint preserves
-the entry. To count two-edge joins, use the number of terms in the
-intersection of the middle classes. For positive reachability,
-nonemptiness suffices.
+Our [class reader](https://github.com/odysa/triplelight/blob/25713c313c421dc709da0d4cd40041a4547f4b97/bench/vldb/unified/hybrid/README.md)
+groups terms by their full sets of original $(p,o)$ pairs, giving
+subject classes $S(x)$. Grouping by $(p,s)$ gives object classes
+$O(x)$. Store one triple of class minima whenever the corresponding
+rectangle is nonempty. Replacing either endpoint within its class
+preserves the triple, so each rectangle is complete. The core and
+maps reconstruct the relation exactly. After keeping just subject
+minima, equality of object signatures still suffices. Every removed
+subject has the same incidence at its representative. This also
+justifies partitioning objects first during construction.
 
-Even all these counts can leave a large representation cost.
-Fix $k$ anchors, each naming its own row and column class, and one
-predicate linking equal class numbers. Place one extra ID in each
-of the $k^2$ row–column intersections. Permuting those IDs preserves
-all class sizes, overlaps and reachability answers. But probing
-each ID against the anchors in both directions identifies its cell.
-Exact lookup at fixed IDs distinguishes $(k^2)!$ graphs. With 256
-class triples, this requires 119,255 whole bytes somewhere in the
-store, even before charging for fast access.
+The core uses the first prototype's six logical orders. Each map
+stores ascending nonminima, their distinct owners and a wavelet
+matrix of owner codes. A joint map instead refines both partitions.
+It can save one directory but lose shared triples. Each map with
+$a$ aliases and $h$ owners pays for the two alphabets plus about
+$a\lceil\log_2 h\rceil$ bits, before padding and navigation.
+
+**Seeking an original term.** Translate fixed endpoints to minima.
+For a free endpoint with lower bound $l$, let $h$ be the first
+qualifying core coordinate at least $l$, or infinity. A better
+answer in $[l,h)$ must be an alias whose owner precedes $l$.
+Otherwise that owner is an earlier admissible core coordinate.
+Check ascending aliases in the gap, or visit eligible earlier
+owners and select their least member in the gap. The reader may
+start with the former and finish with the latter. With two fixed
+coordinates it heap-merges successive owners with unseen tails
+of earlier classes. Emitting $k$ IDs with at most $b$ open
+intervals takes $O(k\log(2+b))$ heap work plus navigation and
+inverse selects. Broader scans may expand and sort a whole prefix.
+
+**The cost of preserving IDs.** Fix $k$ anchors naming their
+own subject and object classes. Use one predicate linking equal
+class numbers. Place one extra ID in each of the $k^2$ class
+intersections. Permuting these IDs preserves class sizes,
+overlaps and positive reachability. But probing each ID against
+anchors in both directions identifies its cell. Exact lookup
+[distinguishes](role-classes.md) $(k^2)!$ graphs, requiring at
+least 119,255 whole bytes somewhere in the store when $k=256$.
+
+**Example.** Make one new copy each of $s_1,h,t_2$ in Figure 1,
+expanding all combinations of incident triples once, including
+their private properties. In this [39-triple variant](example/aliases.py),
+the core holds 24 triples. The two endpoint lists with witnesses
+yield 25 candidate bindings for nine pairs. The two source class
+weights are 4 and 1, the two target weights 3 and 2. The original
+reachability pattern on four class pairs now gives
+$4(3+2)+1\cdot3=23$ answers. Copying only the internal witness
+$h$ would add none.
 
 ## 4. Executing on projections and factors
 
@@ -390,18 +341,12 @@ grouping or duplicate elimination require a separate proof. Replacing
 `?r` by `?l` in the example would create an equality across factors and
 invalidate the product.
 
-The same principle applies without paths. For independent star branches
-the count at a center is the product of their degrees. In a tree, sum a
-child's surviving multiplicities over its join keys, then multiply
-independent child totals at the parent. A cycle can break that
-independence. For instance, two identical arms sharing their endpoints
-with $k$ possible middle vertices contribute $k^2$ ordered choices,
-including the diagonal, only if their remaining constraints are
-independent. The [cyclic-join study](../perf-vldb-wave80.md) tests this
-case and replay of an independent suffix. Explicit projection must
-still emit every requested occurrence. Counts use checked arithmetic.
-A speculative shortcut may decline before publication. The ordinary
-plan can subsequently hit its own limits.
+A star multiplies independent degrees. A tree first sums each
+child's weights over join keys. A [cycle](../perf-vldb-wave80.md)
+can break independence. Two arms with $k$ possible middle
+vertices each contribute $k^2$ ordered choices including the
+diagonal only when no other constraint couples them. Projection
+still emits every requested occurrence.
 
 ### 4.3 Physical policy and resource limits
 
@@ -524,6 +469,115 @@ discover the opposite endpoint. Eight is therefore optimal. Under
 direct discovery and exhaustion alone, the paired schedule uses 22 and
 the optimum is eleven. A change of proof rule changes both quantities.
 
+**Theorem 1 (interrupted class searches).** Use the classes of
+§3.4, one common order of original IDs in both directions and
+FIFO expansion. In a forward list keep the first ID of each
+object class and the first ID of each live subject class. A class
+is live if its members have any outgoing edge, including under
+another predicate. Reverse swaps roles. Expand the seed even
+when dead, suppress other dead expansions and charge one end
+per expanded list. Treat queue membership and positive arrival
+separately. Then every feasible allocation of raw prefixes gives
+a feasible class allocation costing at most as many events, for
+direct proofs or unrestricted meetings of actual IDs. At
+corresponding interruption points the existence of a literal
+meeting agrees in both directions.
+
+**Proof.** Project the raw queue to subject classes. Keep the first
+expansion of each live class. A later expansion sees a list already
+completed. Within a kept list a deleted neighbor has made both
+its direct arrival class and any live continuation available
+earlier. Dead expansions have only an end. By induction on steps
+the surviving tape is the class cursor. The number $\phi(i)$
+of retained events by raw cut $i$ increases by at most one at
+each step. It carries exhaustion to exhaustion and direct hits
+to class hits. A return to the seed's class can supply a positive
+arrival even when it enqueues nothing.
+
+For a raw meeting, take the forward list out of $v$ and reverse
+list into $u$ that supplied it. Let $x$ be the least common ID
+of these two lists. Both prefixes have reached $x$. The edges
+$v\to x\to u$ make it live in both directions. Any earlier
+forward neighbor with $S(x)$ would also lead to $u$, contradicting
+minimality. Similarly no earlier reverse neighbor shares $O(x)$.
+Both lists therefore keep $x$. If either expansion was omitted,
+its earlier copy already delivered $x$. Conversely every retained
+literal occurred in the corresponding raw prefix.
+
+In fact each cursor can [store a minimum](role-reuse.md) per
+live continuation class across *all* lists visited so far.
+If a prior forward list had delivered $y<x$ with $S(y)=S(x)$,
+the reverse list that supplied $x$ would contain $y$ earlier
+too. That contradicts minimality in the raw prefixes. The same
+holds for reverse lists and $O$. Update minima even after the
+class has expanded, and count only positive arrivals. A seed
+can have a first positive return through a different class member.
+
+For roots sharing a class take the maximum of their mapped
+lengths, at most their sum. Every previously certified pair
+remains certified and the class has exactly the same neighbors
+for each member. This proves the claim. The [same construction](role-prefixes.md)
+applies at every state of a stream. An increase in a class
+maximum is bounded by the sum of positive raw increases, so
+the offline cost cannot rise at a fixed live-event capacity.
+
+The paired policy is thus within twice the raw optimum even
+on the filtered tapes. It can nevertheless cost almost twice its
+own raw run. [Three ordered pivots](role-refinement.md) suffice
+for this reversal. With different list orders even the literal
+claim fails. Two lists can enumerate twins in opposite orders
+and retain disjoint first IDs. With the first $\ell$ exterior
+labels below, additionally keep the first $\ell$ eligible IDs
+of every list. A global first $\ell$ arrival must occur among
+the first $\ell$ eligible IDs of its list.
+
+In the 39-triple example the meeting optimum and paired cost
+fall from 17 and 30 to 8 and 14 with empty expansions charged,
+then to 7 and 12 after skipping them. These changes preserve all
+23 qualifying bindings. They price delivered events. An index
+might still read every alias to discover which ones to keep.
+
+**Theorem 2 (ordered products).** Under Theorem 1, process
+the weighted product in source-major order, retaining each
+cursor to its last use. The following direct-hit test and
+selection rule never use more paired rounds than raw search
+through any prefix of this order.
+
+Record the first list that reaches each opposite class. Accept
+a direct proof for term $z$ only when that list is finished
+or its last returned ID is at least $z$. The list contains
+every member of the class. Hence this test agrees with raw
+discovery at the earliest raw cut mapping to each retained
+depth. At final depth use raw exhaustion to include trailing
+deleted events. Call this strictly increasing lift $\lambda_i$
+for raw cursor $i$. Literal meetings agree by Theorem 1.
+
+Take the first positive-weight ID of each class. On star, pay
+active identities separately and subtract all original diagonal
+weight from each class product. If the two chosen IDs coincide
+and positive weight remains, add another distinct target of
+that class, or another source if necessary. Each class can have
+only one such collision. Visit all selected pairs in their
+original order, skipping star identities. Credit the whole
+remaining cell weight on its first true test. Up to four tests
+may share a cell. Even after payment, later tests matter.
+
+**Proof.** For class $c$ at depth $a_c$ let
+$L_c=\max_{i\in c}(x_i-\lambda_i(a_c))_+$ over selected
+raw cursors of depth $x_i$. If raw uses $d$ rounds and the
+guarded query uses $k$, then $k+\Delta\sum_c L_c\le d$.
+For equal advances no lag grows. If $k<d$, at least one lifted
+final depth reaches its raw final depth, or the preceding raw
+pair of cuts would already decide the request. Only the other
+lag can grow, by at most $d-k$. If $k>d$, before the last
+guarded round one lifted depth must still trail its raw final
+depth. Its initial lag was at least $k-d$. That lag falls by
+at least $k-d$, and each inactive lag in that class drops by
+$k$ or more down to zero. An omitted nonfree pair can advance
+at most one selected cursor. Summing from zero proves the
+[claim](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard.md).
+The proof prices no work for constructing the selections.
+
 ### 5.3 Counting through overlapping witnesses
 
 For each role keep its first $\ell$ distinct arrivals outside the
@@ -597,36 +651,41 @@ unrestricted meeting optimum.
 
 ### 5.4 The costs of sharing and replay
 
-An event delivered to a root and a lookup of an adjacency entry are
-different units. Fix a cache scoped to one graph, predicate and query.
-An oriented vertex and its previous neighbor, or a start marker, identify
-an immutable next neighbor or list end. With no eviction, several
-cursors can use this cell. Write $P_v(z_v)$ for the cells needed by
-root $v$ up to length $z_v$. Replacing the sum of prefix lengths in
-the comparator by $|\bigcup_v P_v(z_v)|$ defines $U^*$.
+An oriented vertex and its previous neighbor or start marker identify
+one immutable neighbor or end within a query. Let $U^*$ minimize
+the union of these cells across feasible prefixes. A
+[cache-aware schedule](../crj-posting-oracle.md) delivers cached
+events until a verdict or two misses. Buying both missing cells
+then costs at most $2U^*$ overall. Every feasible solution must
+extend at least one of the two prefixes and use its next cell.
+Without eviction these pairs are disjoint. One cell may still
+supply many deliveries.
 
-A [cache-aware schedule](../crj-posting-oracle.md) first delivers
-available cached events, checking proofs after each step. Only when
-both fronts miss does it buy both cells. At each purchase, any feasible
-allocation needs at least one longer prefix at the selected roots,
-hence at least one of these two cells. The two roles have separate
-namespaces. The purchased pairs are disjoint, so the policy buys at
-most $2U^*$ cells. This proof allows the same cell to be delivered
-many times. It assumes no stale purchases or eviction. We measure
-lookup count and delivery count separately.
+**Live searches.** With $K\ge2$ cursors, split the smaller factor
+into $q$ [strips](../crj-strips.md) of at most $K-1$ columns and
+stream one row at a time. Keep exterior exclusions fixed. If the
+global optimum spends $U_c$ on columns and $U_r$ on rows, apply
+Proposition 1 to its restriction in each strip. This costs at most
+$2(U_c+qU_r)$ events. A single cursor can visit the whole graph.
 
-A second resource is the number of live searches. For an independent
-product, keep $K-1$ columns and stream one row at a time, where $K\ge2$.
-Choose the smaller distinct factor as columns and transpose directions
-if needed. Split it into $q$ strips, each of width at most $K-1$.
-Use the original endpoint union for exterior labels in every strip.
-If a global optimum spends $U_c$ on columns and $U_r$ on rows, the
-[strip policy](../crj-strips.md) spends at most $2(U_c+qU_r)$ events.
-Restrict that optimum to each strip and apply Proposition 1. Each
-column is charged once and each row at most $q$ times. A cursor cap
-alone cannot prevent one traversal from visiting the whole graph.
+**Query records.** Charge factors, cursors, queues, reached and
+discovered keys, meeting IDs, row marks and pending aliases, including
+[transient exposure](role-exposure.md) on resumption. Finish each
+one-way root separately for minimum peak. Every order must reach
+its last required direct threshold. In paired row order let $P_i$
+be peak records in row $i$ and $F_i$ its final forward records.
+[Retiring](role-retirement.md) each forward cursor after its last
+use gives peak $\max_i(P_i-\sum_{j<i}F_j)$ on a positive-length
+product with one occurrence per source class.
 
-A third resource is the number of retained **events**. For this model,
+Direct hits need only cover [unserved endpoints](role-support.md).
+An exhausted reverse cursor identifies every remaining success.
+So does one that hit every remaining source. Credit those weights
+once and close the column. Retain discovery keys and witnesses
+until closing. A [seed](role-seed.md) in the cursor header needs
+no map entry until a positive arrival, including an alias return.
+
+**Retained events.** In a separate replay model,
 every request in a fixed stream must have a live certificate when
 served. Prior verdicts cannot replace current evidence. Truncating a
 prefix is free and reloading each discarded event costs one. From an
@@ -641,189 +700,100 @@ $$
 where $z^i$ certifies request $i$. Between states, truncate before
 growing. This attains the transition charge without excess capacity.
 
-**Proposition 3 (replay with extra capacity).** Let $p=\lfloor K/2\rfloor$
-with $K$ live event slots. If $D_h$ is finite and $1\le h\le p$, a
-paired scheduler that clears state after $p$ resident rounds upon the
-next failed test has $W\le 2pD_h/(p+1-h)$.
+**Proposition 3 (replay).** Put $p=\lfloor K/2\rfloor$.
+A paired scheduler that clears state after $p$ resident rounds
+on the next failed test buys at most $2pD_h/(p+1-h)$ events
+for finite $D_h$, $1\le h\le p$.
 
-**Proof.** A failure at lengths $i,j$ implies that any certificate
-needs the next event of at least one of the two prefixes. Within a
-phase the charged pairs involve distinct such tokens. The failure
-triggering a reset adds another disjoint pair. Thus offline service
-through that boundary has required $p+1$ distinct tokens in this
-phase. A fresh phase cannot fail again on the same request under
-the feasibility promise. After the first boundary, count only new
-purchases strictly after the preceding boundary's service. At most
-$h$ tokens were live then. For $m$ resets and $d$ final paired rounds,
-$D_h\ge m(p+1-h)+d$ by charging the first boundary $p+1$, later
-boundaries $p+1-h$ and the last phase at least $(d-h)_+$. With no
-reset use $D_h\ge d$. The online cost $2mp+2d$ gives the result.
-
-The [bounded reference algorithms](../crj-eviction.md) also maintain
-a sparse matching and an alternating forest of necessary token pairs
-to handle equal event capacities. Their unit estimates exclude the
-metadata, output, input relation, cache and CPU time for undoing
-events. They are simulations. They supply no native process-memory bound.
+**Proof.** Each failure forces one of two next tokens. A full
+phase plus its triggering failure gives $p+1$ disjoint pairs.
+Offline must load at least $p+1$ tokens through the first
+boundary and $p+1-h$ more through each subsequent boundary.
+The fresh phase suffices for the triggering request by feasibility.
+For $m$ resets and $d$ final rounds, the last phase adds at least
+$(d-h)_+$, so $D_h\ge m(p+1-h)+d$. With no reset use
+$D_h\ge d$. The cost $2(mp+d)$ gives the result. These
+[simulations](../crj-eviction.md) price neither metadata nor
+CPU for restoring cursors.
 
 ### 5.5 Trading a small capacity increase for less replay
 
-Proposition 3 requires at least twice the comparison capacity. We next give a
-direct integer controller for $h<K$. A token names a role, root and
-event position. Give every token a height $z_i$, initially zero,
-and write
+**Proposition 4 (threshold sweep).** For $h<K$ set
+$m=1+\lfloor 2h/(K+1-h)\rfloor$, $L=m+2$, $B=hL$,
+$b=1+\lfloor B/m\rfloor$. An [integer controller](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-heights.md)
+uses $O(hL)$ additional words and buys at most
 
 $$
-  m=1+\left\lfloor\frac{2h}{K+1-h}\right\rfloor,\quad
-  L=m+2,\quad B=hL,\quad b=1+\lfloor B/m\rfloor .
+ W\le\left(1+\frac{2(K-2)}{b+2}\right)m(m+2)D_h .
 $$
 
-A threshold $t\in\{1,\ldots,m\}$ selects forward tokens of height at
-least $t$ and reverse tokens of height at least $m+1-t$. These sets
-are prefixes. Each token belongs to $z_i$ thresholds. When the total
-height $M$ is at most $B$, average occupancy is at most $B/m<K+1$,
-so some threshold fits.
+**Proof sketch.** Each token has a height $z_i$, initially zero.
+Threshold $t$ from 1 to $m$ selects forward heights at least
+$t$ and reverse heights at least $m+1-t$. Each token belongs
+to $z_i$ thresholds. Total height at most $B$ guarantees a
+fitting threshold since $B/m<K+1$. On failure increment both
+next heights. If this exceeds $B$, lower all positive heights
+by one and reverse the scan, restarting at the new extreme.
+Otherwise continue to the next fitting threshold including the
+current one. Truncate before extending.
 
-Start at $t=1$ and scan upward. On failure, raise the two next tokens
-by one. Their old heights sum to at most $m-1$. Since each is the
-first excluded token of its root, the increase preserves prefix
-order. If $M>B$, lower every positive height by one and reverse the
-scan, restarting at the new extreme. Since each height is at most
-$m$, at least $b$ tokens must be positive then. The decrease therefore
-covers the overflow of at most two. Otherwise continue from the same
-threshold. Between lowerings every rejected threshold stays too
-large. Move to the first fitting set, truncating before extending.
-Only this set is materialized.
+For offline indicators $a_i$ held fixed across retries, the
+potential $\sum_i[z_i(z_i+1)-2La_i z_i+L(L-1)a_i]$ drops at
+least two on every repair and lowering. The selected old heights
+sum to at most $m-1$ and offline has at least one token in the
+pair. At total height $M>B$, lowering changes potential by at
+most $-2M+2Lh\le-2$.
 
-**Proposition 4 (threshold sweep).** If $D_h$ is finite, the controller
-uses $O(hL)$ additional words excluding output and buys at most
+Each final live token contributes at least two. For $T$
+repairs, $F$ lowerings and $Q$ final live tokens, charging
+offline insertions and deletions gives
+$T+F+Q\le A=m(m+2)D_h$. Each lowering removes at least $b$
+height units, hence $bF\le2T$. In each sweep the side with
+rising cutoff buys at most one token per nonterminal repair.
+The other accumulates at most $K$ per complete sweep, or $Q$
+on the unfinished one. Thus $W\le T-F+KF+Q\le A+(K-2)F$.
 
-$$
-  W\le\left(1+\frac{2(K-2)}{b+2}\right)m(m+2)D_h .
-$$
-
-**Proof.** Let $a_i$ indicate the offline tokens live for this request.
-Hold them fixed across all retries. Use the nonnegative potential
-
-$$
-  \Phi=\sum_i[z_i(z_i+1)-2La_i z_i+L(L-1)a_i].
-$$
-
-For $a_i=1$ the summand is $(L-z_i)(L-1-z_i)$. Raising the two tokens
-changes $\Phi$ by at most $2(m+1)-2L=-2$ since offline holds at least
-one. A lowering changes it by at most $-2M+2Lh\le-2$ using pre-lowering
-mass. Thus no feasible request can fail forever. Offline insertion
-costs at most $L(L-1)$ potential and deletion adds at most $L(L-3)$.
-There are at most as many deletions as insertions. Each final live
-token contributes at least two. For $T$ repairs, $F$ lowerings and
-$Q$ final live tokens,
-
-$$
-  T+F+Q\le A=m(m+2)D_h,\qquad bF\le2T .
-$$
-
-During an upward scan the forward cutoff never falls. At most
-one forward event enters per repair, zero on a lowering. Reverse
-tokens accumulate. At a lowering the old threshold still fits.
-The new largest fitting threshold either equals it, adding no
-reverse tokens, or rises by at least one, retaining all old reverse
-tokens despite the height decrease. Therefore at most $K$ reverse
-purchases occur in a completed scan and at most $Q$ in the last
-unfinished one. Reverse the roles on downward scans. It follows that
-$W\le T-F+KF+Q\le A+(K-2)F$. Since $(b+2)F\le 2A$, the stated
-bound follows. At most $B+2$ positive heights exist even during a
-repair.
-
-Against a fixed feasible service vector for one request, the initial
-potential is at most $(m+1)B+hL(L-1)=2hL(L-1)$. A test still failing
-after $hL(L-1)$ repairs would allow another drop of two below zero.
-At that point the controller may refuse and discard its speculative
-output. This proves infeasibility at $h$ even if $K$ slots would have
-sufficed.
-
-For $K=\lceil(1+\epsilon)h\rceil$ and $0<\epsilon\le1$, this gives
-$O(\epsilon^{-2})D_h$ events and $O(h/\epsilon)$ words. The direct
-integer controller avoids the additional logarithm in the fractional
-comparison in §7. Its updates can still cost more CPU than replay.
-For the [classical paging lower bound](https://doi.org/10.1145/2786.2793),
-repeatedly request one of $K+1$ disjoint arcs with neither first
-event live. Deterministic policies must pay. Offline keep the last
-arc's first forward event plus a uniform subset of $h-1$ others.
-On a miss evict the last request. Exchangeability preserves uniformity,
-so after initialization the expected cost is at most $(K-h+1)/K$
-per request. Thus a lower bound of $K/(K-h+1)$ on long streams
-leaves a linear factor in $1/\epsilon$ open.
-
-**Proposition 5 (cost of this sweep).** Proposition 4 is tight in its
-dependence on $\epsilon$ for this controller. Take even $n\ge4$,
-$h=2n$ and $K=m=2n+1$. All requested lists are empty. Either list
-end proves a negative. A triangular sequence of requests sets up
-exactly one token of each height $0,\ldots,m-1$ in each role. Every
-threshold now selects $m-1$ tokens. Request a pair sitting one below
-the two cutoffs. Both increments would make the load $m+1$, forcing
-the scan onward. Successive thresholds force a lowering and
-reversal after $m$ repairs. A carefully chosen root can advance again
-at the next threshold. This rotates the assignment of heights to
-roots without changing their distribution after a pass.
-
-The [fixed rotations](sweep.md) force $n^2$ passes at $m-1$ purchases
-each while the same $2n$ offline tokens cover every request after
-setup. Requests with fresh endpoints extend a matching to the
-offline schedule's cost $m+n$. Thus $W/D_h\ge n^2(m-1)/(m+n)$ with
-$\epsilon=1/(2n)$. This obstruction exploits the sweep's update order.
-The gap for other deterministic policies remains open.
-
-Can the machine avoid this cost by delaying loads and consulting
-discarded suffixes until eviction? For a physical adapter with
-forward-first ties and FIFO eviction of surplus events, a
-[second fixed stream](bypass.md) again forces quadratic dependence
-on inverse slack. It interleaves copies of the rotations so that
-needed surplus events have already left the queue. Extra requests
-force the missing reverse purchases. For $K=19{,}598$ and
-$h=19{,}319$, replay of 3,878,083 requests costs 3,858,617 physical
-purchases against an exact 29,184. Changing the eviction order
-invalidates this construction.
+**Proposition 5 (limit of this controller).** With
+$K=\lceil(1+\epsilon)h\rceil$, $0<\epsilon\le1$, the
+$O(\epsilon^{-2})$ dependence is tight for this sweep.
+For even $n\ge4$, $h=2n$, $K=2n+1$, a [fixed stream](sweep.md)
+on empty lists rotates heights around the cutoffs for $n^2$
+passes costing $2n$ events each. A matching and a schedule
+certify offline cost $3n+1$. A [second stream](bypass.md)
+forces quadratic dependence even with delayed purchases and FIFO
+retention of evicted suffixes. For other deterministic policies
+the [paging lower bound](https://doi.org/10.1145/2786.2793)
+$K/(K-h+1)$ leaves a linear factor in inverse slack open.
 
 ### 5.6 Independent oracle
 
-Each monotone decision predicate has finitely many maximal false
-cells. The cell $(i,j)$ excludes all allocations with
-$x_s\le i$ and $y_t\le j$. Thus a feasible vector must satisfy
-$x_s\ge i+1$ or $y_t\ge j+1$ for every such cell. Conversely every
-false cell lies below a maximal one. It suffices to keep only named
-thresholds on each root and charge successive differences.
+Feasibility excludes the down-set of each maximal false cell
+$(i,j)$ by requiring $x_s\ge i+1$ or $y_t\ge j+1$. Keep the
+named thresholds and charge successive differences. In a
+[closure cut](https://pubsonline.informs.org/doi/10.1287/mnsc.22.11.1268)
+place purchased forward thresholds on the sink side and reverse
+thresholds on the source side. Charge each forward threshold from
+the source and each reverse threshold to the sink. Force each
+disjunction by an arc from forward to reverse and prefix closure
+by arcs from lower to higher forward thresholds and higher to
+lower reverse thresholds. Forced capacity exceeds all finite
+charges combined. Thus cuts avoiding forced arcs and feasible
+rounded vectors have identical attainable costs.
 
-Create a directed cut network with forward purchases on the sink side,
-reverse purchases on the source side. Put each forward charge on an arc
-from the network source and each reverse charge on an arc to the sink.
-Force prefix closure by arcs from lower to higher forward thresholds and
-higher to lower reverse thresholds. Each disjunction forces an arc from
-its forward threshold to its reverse threshold. A forced arc receives
-capacity one greater than all finite charges combined. Assigning all
-thresholds is cheaper than cutting such an arc. Thus finite optimal cuts
-encode feasible prefixes and each feasible rounded vector induces a cut
-with the same cost. This is an instance of
-[graph closure](https://pubsonline.informs.org/doi/10.1287/mnsc.22.11.1268).
-
-An independent [reader and replay](../crj-prefix-inspection.md)
-can inspect selected prefixes rather than exhaust every search.
-For a replayed trace of cost $W$ with inspected length $p_v$ on
-coordinate $v$, an unknown direct threshold is at least $p_v+1$.
-Place it there for an optimistic cut and at $W+1$ for an observed
-cut. Include observed joint witnesses in both. Any unobserved meeting
-extends at least one inspected prefix. The optimistic axis covers
-that extension, while the measured allocation already proves all
-demands for the observed cut at cost $W$. A minimum observed cut can
-therefore use only real evidence. The two costs enclose the optimum.
-Refine unseen lengths purchased by the optimistic cut. Equality proves
-the exact optimum. A budget stop with unequal costs yields an interval.
-These checks occur outside timing. The reader reuses the stored relation.
-Independent answers check the graph and result separately.
+An [independent replay](../crj-prefix-inspection.md) of cost $W$
+inspects $p_v$ events on root $v$. Place unknown direct thresholds
+at $p_v+1$ for an optimistic cut and $W+1$ for an observed cut.
+Include observed joint witnesses in both. Every unseen witness
+extends an inspected prefix, so the optimistic axis covers it.
+The observed cut needs no unknown evidence since replay is feasible
+at $W$. Refine prefixes extended by the optimistic cut until
+costs agree or report an interval. This audit reuses the stored
+relation. Separate answer checks validate the graph.
 
 ## 6. Evaluation
 
-We distinguish changes to storage, intermediate bindings and search
-from their effect on complete answers. A control-to-treatment time
-ratio above one favors the treatment.
+In §6.2 ratios below one favor the smaller layout. Thereafter
+a control-to-treatment time ratio above one favors the treatment.
 
 ### 6.1 Inputs, clocks and validation
 
@@ -862,108 +832,124 @@ empty results. This is an untimed check of the reference data.
 ### 6.2 Space versus access
 
 The [billion-triple import](../perf-vldb-wave48.md) at `093305c9`
-used 2,169.78 s (577,740 triples/s), 2,065.23 CPU seconds and
-7.154 GiB peak RSS on coded input. Scratch peak is unknown.
-The four orders, dictionary and manifest occupy 21.101 bytes per
-triple. Sampling [1,024 full frames per order](../adaptive-frames-v1/README.md)
-locally reduced estimated index bytes per triple from 18.714 to
-15.107 with adaptive lanes but increased decoding work.
+processed 577,740 coded triples/s at 7.154 GiB peak RSS. Scratch
+peak is unknown. SPO, dictionary and manifest alone cost
+8.617 bytes per triple. We therefore measured what sharing
+another order saves and what the reader pays to recover it.
 
-SPO, dictionary and manifest use 10,802,506,248 bytes together,
-or 8.617 per triple. With these [files fixed](experiments.md),
-a 12-byte target leaves 4,240,307,328 bytes for other structures.
-An 8-byte target is already short 773,963,864 bytes.
+The [layout experiment](../shared-layout-study.md) used three
+synthetic fixtures, 17 choices and two mirrored builds apiece.
+All 2,856 responses matched generator equations. Before each
+launch, `mincore` reported no resident pages for the six store
+files. Each worker served one first request and five repeats.
+Startup could load pages. Device caches were uncontrolled.
 
-The [17-layout experiment](../shared-layout-study.md) used three
-synthetic fixtures with 4.29, 9.21 and 9.72 million triples. The 102
-builds are two mirrored passes over each fixture and layout. The
-stopped first attempt retains twelve other builds separately. The
-completed study verified all 2,856 query responses against independent
-generator equations. Before each of 476 launches, `mincore` reported
-no resident pages for the six store files. Startup may have loaded
-pages before the first request. Each process supplied one first request
-and five repeats. Device caches were uncontrolled.
+**Table 1. Filtered references relative to local POS.** Each
+column divides the filtered value by the local value. Reads
+include startup. HTTP times sum per-query medians. Peak is
+the largest HTTP worker RSS observation, separate from disk.
 
-**Table 1. Sharing at fixed adaptive encoding.** For `a3355c41`,
-local, shared and filtered denote local POS, consecutive references
-and predicate-filtered references. Throughput is in millions of triples/s.
-HTTP columns sum per-query medians in ms. Temporary space is the
-sampled peak divided by final store size.
+| Fixture | Store | Reads | First | Repeat | Peak |
+|---|---:|---:|---:|---:|---:|
+| WatDiv-like | 0.851 | 1.000 | 1.002 | 1.044 | 0.998 |
+| BSBM-like | 0.895 | 1.271 | 1.100 | 1.008 | 1.015 |
+| LUBM-like | 0.935 | 1.034 | 1.012 | 1.008 | 1.005 |
 
-| Synthetic fixture | POS | B/triple | M/s | Temp/store | First | Repeat |
-|---|---|---:|---:|---:|---:|---:|
-| WatDiv-like | Local | 9.581 | 1.545 | 5.40 | 187.4 | 127.9 |
-| WatDiv-like | Shared | 8.157 | 1.526 | 6.35 | 191.9 | 129.9 |
-| WatDiv-like | Filtered | 8.157 | 1.524 | 6.35 | 187.8 | 133.5 |
-| BSBM-like | Local | 10.482 | 1.587 | 5.72 | 335.4 | 180.0 |
-| BSBM-like | Shared | 9.616 | 1.561 | 4.99 | 360.0 | 182.3 |
-| BSBM-like | Filtered | 9.380 | 1.570 | 5.12 | 369.0 | 181.4 |
-| LUBM-like | Local | 9.953 | 1.250 | 6.03 | 890.8 | 621.3 |
-| LUBM-like | Shared | 9.669 | 1.224 | 5.89 | 870.8 | 613.1 |
-| LUBM-like | Filtered | 9.305 | 1.231 | 6.12 | 901.2 | 626.5 |
+**Figure 3. Five POS layouts on the BSBM-like fixture.**
+Each connected set shows a separate Pareto frontier over file size
+and one cost. Open points are dominated. Lower and left are better.
+HTTP ratios use the local time at the same cache stage.
 
-On the BSBM-like graph, consecutive borrowing saved 7,969,786 bytes
-yet cold HTTP worker reads over both passes rose from 70.15 to
-84.29 MiB. Filtering saved another 2,169,414 bytes and raised reads
-to 89.14 MiB. The read counters include startup and read-ahead.
-They cannot identify the donor's contribution alone. On the LUBM-like
-graph, sharing lowered the first HTTP total while increasing the
-corresponding ID total from 370.1 to 397.8 ms. No layout dominated
-the frozen `198e5420` control in both orders on size, build rate and
-all four latency totals across the three fixtures.
+| Layout | POS MB | Reads MiB | First | Repeat |
+|---|---:|---:|---:|---:|
+| Filtered | 6.399 | 89.14 | 1.100 | 1.008 |
+| Shared | 8.568 | 84.29 | 1.073 | 1.013 |
+| Partial | 11.673 | 95.44 | 1.072 | 0.991 |
+| Priced | 16.447 | 83.61 | 1.077 | 1.020 |
+| Local | 16.538 | 70.15 | 1.000 | 1.000 |
 
-At `633d9747`, [halving the donor cap](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-call-study.md)
-increased all three sizes but improved both LUBM-like first HTTP
-totals (36 builds, 1,008 verified answers). A [modeled replay](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-regret.md)
-priced eight extra misses on up to 32 or 128 of 1,024 frames.
-Over 36 panel-budget pairs, full-pass bytes fell 1.00–10.01% as
-POS payloads grew 3.42–41.10% relative to pricing one miss per frame.
+Figure 3 isolates POS under `a3355c41` on 9.21 million triples.
+The other three indexes occupy 66.26 MB, the dictionary and
+manifest 13.71 MB. Shared borrows consecutive intervals. Filtered
+allows intervening predicates. Priced limits reference reads,
+and Partial also prices partial endpoints.
 
-[Exact length prediction](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/pos-profile-study.md)
-preserved bytes and raised median throughput 1.2–1.7% over trial
-encoding (24 paired wins, 60 builds and 840 answers verified).
-This remained 3.8–5.5% slower than V5. In the [codec ablation](https://github.com/odysa/triplelight/blob/30d35014708f367a066fbeed1bfe5ff7d19f16fa/docs/paired-lane-savings.md)
-(84 builds, 1,176 verified answers), dictionaries added only 102
-bytes of savings over gaps on WatDiv-like data. On LUBM-like
-data the two saved 46,283,731 bytes together. Sharing saved another
-2,753,336 but raised both first-request totals.
+Filtered removed 10.14 MB but increased first HTTP time in
+both passes, from 335 to 369 ms on pooled medians. Repeats
+added no worker reads. Their ordering depends on aggregation.
+Filtered was faster on repeat sums in both passes separately,
+yet 0.8% slower after pooling the ten repeats per query.
+The other fixtures did not reproduce the large read penalty.
+The [frontiers](attribution.md) describe observations.
+Read counters include read-ahead and startup. The logs cannot
+attribute them to a particular donor.
 
-For §3.3 we [tested small shift tables](directory-shifts.md)
-on blocks of 64 singletons. With three source IDs and 32 fast
-one-bit queries, a constant shift and prefix corrections use
-17 directory bits, below the 19 required for promised positions.
-The total was 113 bits against 109 when the directory names a
-missing source for each pair of promised columns. On one uniform
-input a 64-center table saved 247 bytes before bit packing and lost
-372 after packing. With two further controls chosen after inspecting
-results, no tested table won on any of 15 generated inputs.
-All 29,097,984 reverse queries were exact. The test excludes forward
-access and timing.
-
-On [SP²Bench](https://arxiv.org/abs/0806.4627)
-an [independent panel](https://github.com/odysa/triplelight/blob/e0e2d4098b5511db57ba9f94057676599452c35b/bench/results/system-sp2-v1/README.md)
-compared `3264a034` with `55fd50c1`. At 1,000,206 triples the
-store shrank from 20.472 to 17.230 bytes per triple. Of 3,242,638
-saved bytes, 2,687,520 came from adaptive coding, 482,487 from term
-packing and 72,631 from the interaction of adaptation and sharing.
-Sharing alone saved zero. On a shared M1 Max the median of two
-builds took 6.4% longer. Across all three scales, 944 of 1,224
-primary attempts verified. The rest hit memory, time or embedded
-Boolean-result limits. Separate expression tests exposed discrepancies
-in both releases. This workload has no variable-length paths.
+A [four-order SP²Bench study](https://github.com/odysa/triplelight/blob/e0e2d4098b5511db57ba9f94057676599452c35b/bench/results/system-sp2-v1/README.md)
+separates another interaction. At one million triples, adaptive
+coding accounted for 83% of saved bytes. Sharing alone saved zero.
+The combination saved an additional 73 kB. At all three scales
+together, 944 of 1,224 primary attempts verified. Separate
+expression tests found discrepancies in both releases.
+[SP²Bench](https://arxiv.org/abs/0806.4627) has no variable-length paths.
 
 ### 6.3 Do packed sources and reused joins reinforce each other?
 
-The [joint experiment](../packed-joint-gcp.md) on 700,997 generated
-triples crossed storage layouts with alternative join strategies.
-Control `2f8e0620` and candidate `a3355c41` ran on one N2 boot with
-statistics enabled. Each arm had two process starts in mirrored order,
-two warmups and seven measured calls per query per start. Layouts ran
-sequentially with uncontrolled page residency. The
-[archive](../../bench/results/vldb-packed-campaigns/) across both
-prototype studies covers 402 completed arm attempts and 38,010 timed
-calls. A generator checked typed bags. A separate decoder checked
-14,019,940 rows over four orders against V5.
+We first ran the [example](example/README.md) from SPARQL on
+two disk layouts. All 48 calls on two graphs, four texts and
+three policies returned the enumerated counts. With the path
+policy enabled, all 24 independent cases used the product.
+All eight coupled cases used explicit pairs. Packed intersection
+declined all eight three-list requests on these tiny graphs.
+We then added subjects private to one restriction. They lengthen
+the lists without changing a single contributing binding. At the
+default floor of 512 the reader accepted eight of 20 padded
+images, against 16 at a floor of 32.
+
+**Figure 4. The running query at the admission boundary.**
+All quantities are bytes. Index covers four files. First and
+repeat measure application index reads after opening one snapshot.
+Reserved is peak operator memory excluding shared caches.
+Cursor, Stream and Retain all use weights. The latter two build
+packed postings and only Retain keeps them for reuse.
+
+| Layout | Policy | Index | First | Repeat | Reserved |
+|---|---|---:|---:|---:|---:|
+| Ordinary | Default | 9,360 | 2,259 | 0 | 2,176 |
+| Ordinary | Cursor | 9,360 | 2,394 | 0 | 11,728 |
+| Ordinary | Stream | 9,360 | 4,493 | 3,140 | 11,728 |
+| Ordinary | Retain | 9,360 | 4,493 | 0 | 11,728 |
+| Shared | Default | 3,184 | 832 | 0 | 2,176 |
+| Shared | Cursor | 3,184 | 805 | 0 | 7,168 |
+| Shared | Stream | 3,184 | 1,511 | 979 | 7,168 |
+| Shared | Retain | 3,184 | 1,511 | 0 | 7,168 |
+
+Figure 4 shows the preregistered primary case, 1,555 triples
+with 512 terms on the shortest list. Both layouts add an
+8,701-byte dictionary and a 170-byte manifest. Each plan read
+1,453 dictionary bytes at first and zero on repetition. Sharing
+made the weighted cursor the sole undominated plan on index
+space and both read counts. It cut rows crossing operator
+boundaries from 37 to three relative to Default, but more than
+tripled peak reservations. Retain fetched 711 donor bytes and
+hit three postings on repetition. Cursor already needed no
+repeat reads.
+
+Across 24 images and eight policies with a 32 MiB cache,
+all 384 owned results agreed over two passes. A second collection
+reproduced all non-clock fields. With weights and path strategy
+fixed, automatic list access chose cursors on 12 first passes and
+attempted packed intersection on 12. Four attempts declined.
+Every accepted one read more index bytes than the cursor.
+This diagnostic tests admission and reuse, without assuming a
+cold device or inferring a latency change.
+
+A separate [joint experiment](../packed-joint-gcp.md) tested
+layout and join choices on 700,997 generated triples.
+Revisions `2f8e0620` and `a3355c41` shared one N2 boot with statistics enabled,
+two process starts in mirrored order, two warmups and seven timed
+calls per query per start. Layouts ran sequentially with uncontrolled
+page residency. A generator checked typed bags. A separate decoder
+checked 14,019,940 rows over four orders against V5.
 
 **Table 2. Joint study on 19 queries.** Each time in ms sums the
 per-query medians of two pass medians. The control reads V5. The last
@@ -979,64 +965,44 @@ four rows use the same full join policy. Each interface contributes
 | Gap, full | 5.805 | 19.669 | 9.594 | 5.685 |
 | Combined, full | 3.795 | 19.976 | 9.711 | 5.776 |
 
-The combined layout saved 54.8% over V5. Sharing alone saved 3.6%.
-The combined policy also admitted more codecs. At fixed V5, turning
-off the new joins, then using decoded lists, streaming, reuse and the
-full policy yielded HTTP sums of 47.56, 36.93, 26.16, 19.33 and
-19.20 ms. The combined arm won over control on all 19 HTTP medians
-and 18 in each embedded interface. On `15-tiny` its ratios were
-0.792 for IDs and 0.989 for owned results. Against V5 with the full
-join it lost in aggregate for HTTP and IDs.
+The combined store and full join beat the frozen control on
+all 19 HTTP medians and 18 of 19 per embedded interface. The
+ablation changes the interpretation. Holding the join fixed,
+combining storage options saved 55% over V5 but increased the
+HTTP and ID sums. The large HTTP reduction already appeared
+when only the join policy changed on V5.
 
-On the six source-sensitive cases with combined storage, enabling all
-packed sources reduced the streaming HTTP sum from 9.85 to 5.95 ms
-and the ID sum from 7.03 to 2.94 ms. With reuse enabled it increased
-those sums from 2.79 to 2.82 ms and from 0.212 to 0.303 ms. Repeated
-work that a direct reader would avoid had already disappeared.
-Extrapolating the separate gains would predict the wrong sign.
+Why did the storage saving buy so little query time? In a separate
+diagnostic pass the full policy logged packed tail actions on
+18 of 19 texts for every layout. Of 114 actions per layout, 103
+hit resident tails. On six source-sensitive queries with combined
+storage, direct packed reads cut streaming HTTP time from 9.85 to
+5.95 ms. With reuse enabled, the same switch moved 2.79 to 2.82 ms.
+Once reuse removes repeated decoding, less work remains for a
+direct reader to save. The diagnostic counts establish activation
+on their own pass only.
 
-A [follow-up](https://github.com/odysa/triplelight/blob/4939def5997bf3db930beb86cb5df1ffe1f3b568/docs/packed-followups.md)
-on 1,402,467 generated triples exposed the importance of prior
-demand. Adaptive multi-input filtering cut the sum of eleven ID
-medians from 8.290 to 6.531 ms while losing seven paired comparisons.
-After seven other queries could populate the postings, the analogous
-sums were 9.796 and 1.036 ms with no losses. Those seven queries cost
-13.048 and 0.358 ms in the respective warm runs. Reuse changes the
-workload and requires pricing its history.
+**Do the gains survive complete responses?** A
+[registered study](attribution.md) crossed storage and search on
+eleven synthetic graphs. All 42,395 assigned requests succeeded,
+including 1,373 diagnostics. On the two held-out graphs, the
+compact layout and packed product gave warm HTTP ratios of
+6.38 and 10.34 against the main release. These are geometric
+means over nine texts, each priced by paired medians from two
+process starts. The larger graph has 18,105 triples and just
+four warm calls per arm per text. Its intersection SELECT
+ratio was 0.98.
 
-Two additional studies separate intermediate work from search work.
-In a [cyclic join](../perf-vldb-wave80.md), reusing the independent
-suffix of a triangle and a leaf reduced four-thread ID time from
-174.700 to 3.204 ms for the same 16,384 bindings under 8 MiB. Across
-27 synthetic queries, 2,184 of 2,296 attempts including warmups
-matched the typed generator and 112 returned the expected memory
-refusal. In a [mask experiment](../crj-endpoint-domains.md),
-18 active large cases required 2,172 endpoint tests instead of
-655,360. Both arms spent 1,300 traversal events. Across the study
-8,268 results matched the independent evaluator and 72 attempts
-exhausted the budget.
-
-A [fan experiment](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-fan-gcp.md) at `0aa977a4` stored the
-Boolean results of small ordered products. On 14 targeted cases,
-exact reuse skipped 732,332 of 1,142,592 checks. Allowing a subset
-to reuse a larger mask saved 100 more. All policies still delivered
-67,876 events. None of 54 held-out inputs hit a mask. The complete
-study verified 24,560 answers across ten policies.
-
-We can also hold the search fixed and change its physical access.
-At `f036c2c3` the [frame study](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/crj-frames-gcp.md) used one V5
-store with 177,152 triples. At 32 MiB seven arms produced matching
-demand, event and proof digests on 36 cases. Reusing resident positions
-replaced 366,495 of 577,608 general seeks. Combined with direct arrival
-and range checks, decoded reuse yielded paired geometric mean ratios
-of 1.127 for IDs and 1.068 for HTTP relative to the frame control.
-Forcing packed access where eligible yielded 0.691 and 0.764. Even
-restricting it to confirmed continuations gave only 1.003 and 0.995.
-Each ratio uses two mirrored rotations with 432 timed requests per arm
-and interface. Decoded reuse raised the pooled HTTP p99 from 7.009 to
-7.273 ms. The sign reversed when one of four launch positions was
-omitted. Across both budgets, including diagnostics and warmups,
-12,872 requests matched the generator and 88 hit the 1 MiB limit.
+On that graph the weighted count went from about 4.4 s to 6 ms.
+The 720-fold ratio compares releases. Within the candidate, a
+factorial comparison against a control already computing weights
+gave a ratio of 8.84 across all three changes. Averaging matched
+ratios geometrically across the other two choices gave 1.04 for
+storage, 1.05 for packed access and 8.27 for product scheduling.
+Separate probes help explain the last effect. Product scheduling
+examined 9,674 of 235,800 pairs with the same 48,100 traversal
+events as the plan testing every cell. Only two of the nine
+candidate probes used weights.
 
 ### 6.4 How much can a group certificate pay?
 
@@ -1061,34 +1027,14 @@ change.
 | Add matching, one label | 1.53, 1.60, 1.69 | 1.47, 1.48, 1.48 |
 | Add matching, two labels | 2.08, 2.04, 2.03 | 1.58, 1.65, 1.65 |
 
-With ordinary pivots the second label yielded HTTP ratios of
-0.65–0.70 on the 128 common hub and 67.43–70.81 on the 512 decoy.
-On a separate 128 MiB scale panel with seven families, the control
-completed 6 of 42 assignments per interface. Paired search completed
-16, retirement 24, either one-label policy 34 and either two-label
-policy 38. Both two-label policies ran out of memory on the two
-largest split graphs. Only three queries completed under every policy.
-The full study including diagnostics and warmups preserves 9,830
-verified answers, 484 memory refusals and 202 timeouts in 10,516 attempts.
-
-On 54 held-out inputs
-including six ineligible controls, the [posting study](../crj-posting-experiment.md)
-compared eager meeting to the cache-aware schedule of §5.4.
-Seeks fell from 149,682 to 11,022. Deliveries barely moved, from
-149,682 to 149,679. The geometric mean ratios were 0.981 in Rust and
-0.995 over HTTP. All 19,104 attempts across the tiny, training,
-held-out and separate targeted suites matched independent typed answers.
-The scheduler still paid for delivery and directory maintenance.
-
-A [helper experiment](https://github.com/odysa/triplelight/blob/ef1bd121da583c842f5b76f4558b07c363c1c4bf/docs/crj-frontier-helpers.md)
-checked pending exits against earlier proofs and sometimes advanced
-a search from a pending vertex. The combined policy reduced events
-from 355,506 to 9,672 on twelve targeted residual cases. A hindsight
-choice between the separate techniques used 8,418. On 54 held-out
-cases the combined count instead rose from 149,682 to 153,345.
-The two embedded timing blocks gave opposite signs. All 36,366
-requests including diagnostics and warmups matched the generated
-answers. Arbitrary helper roots expand the proof family beyond §5.1.
+Adding a witness label rescued the two large decoys, yet
+slowed HTTP on the smallest common hub in all three blocks.
+On 54 held-out inputs including six ineligible controls, the
+[cache-aware schedule](../crj-posting-experiment.md) of §5.4
+cut seeks from 149,682 to 11,022 but saved only three event
+deliveries. Geometric mean ratios were 0.981 in Rust and 0.995
+over HTTP. The scheduler still paid for delivery and directory
+maintenance.
 
 ### 6.5 Can the work comparator be trusted?
 
@@ -1100,18 +1046,14 @@ cover uses all forward roots. Each must exhaust, costing $n^3$ in
 total. Paired meeting takes $2n+4$ with identical neighbor order.
 The diagonal searches meet on their first edges and two rounds
 exhaust $z$ once. At $n=256$ both [engine interfaces](https://github.com/odysa/triplelight/blob/503eb525fe9353748fd944963ac4947a74a6c5a1/docs/crj-native-cover.md)
-confirmed 16,777,216 versus 516 events. Across 48 eligible synthetic
-replays at 32 MiB the cover beat meeting 24 times but paid
-17,191,371 versus 149,682 events per interface. Running a matching
-first paid 151,152. All 3,840 attempts across splits, budgets and
-policies returned the generated bag.
+confirmed 16,777,216 versus 516 events. Across 48 eligible
+synthetic replays at 32 MiB the cover beat meeting half the
+time, yet spent over a hundred times as many events in total.
 
 A [sparse product oracle](https://github.com/odysa/triplelight/blob/4764b3e2d78d277f9cbc7d94305312da65908223/docs/crj-rectangle-proof.md#exact-offline-cuts-for-products-with-exceptions)
 agreed with the Cartesian cut and independent branching on 17,360
-cases. On a $32{,}768$-by-$32{,}768$ synthetic product with one
-exception it used 196,609 directed arcs. The exact optimum was
-131,069 events, compared with 196,604 online. The product counts
-potential demand pairs, independently of stored triple count.
+cases. With one exception on a product of over a billion pairs,
+it needed fewer than 200,000 directed arcs.
 
 The [cut matched enumeration](../../bench/results/crj-theory/exhaustive.json)
 on 160,000 two-by-two monotone instances. Across 3,530,026 states
@@ -1119,41 +1061,35 @@ and all pivot orders the worst ratio reached two. Separate
 [graph checks](../crj-theory.md) cover all 512 three-node digraphs
 for both path forms.
 
-On [299,694 YAGO triples](https://github.com/odysa/triplelight/blob/41722375733cd0c1528ffb6fc520643b3a00ad0b/bench/results/system-yago-v2/README.md),
+Does a mixed choice ever help on real data?
+On [compact YAGO](https://github.com/odysa/triplelight/blob/41722375733cd0c1528ffb6fc520643b3a00ad0b/bench/results/system-yago-v2/README.md),
 mixing directions beat both pure optima on none of 32 initial
-shapes. Seeking shared ancestors then found three such cases
-among 20, or 18 allowing interior meetings. On sibling 07 the
-costs in IRI order were 8,058 forward, 2,285 reverse, 1,375
-mixed and 652 with meetings. This tests existence only. Across
-54 query texts, 107/108 external and 901/918 native attempts
-matched. One timeout and 17 memory refusals concerned the same
-ordering.
+shapes. Seeking shared ancestors then produced three such cases
+among 20, or 18 allowing interior meetings. These are examples
+selected to expose the mechanism.
 
-[Dynamic enumeration](../crj-eviction.md) agreed on 16,176 checks.
-The [integer sweep](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-heights.md)
-faced 32,352 assignments
-including 22,846 feasible offline. On 3,866 graph streams with
-finite $D_4$, five slots cost 76,378 events against 30,978 offline
-and 81,550 for the matching policy `near`. The worst sweep ratio
-was 4.3 against 61.25 proved. Across all 4,096 graph streams, 76
-refusals discarded 12,002 purchases. On 2,076 streams with finite
-$D_2$, four slots cost 32,940 events against 29,030 for `near`.
-
-For Proposition 5 with 65 online slots and 64 offline, the sweep
-bought 67,824 events on 68,769 requests. The exact offline cost
-was 97. The [checker](sweep.py) verifies all purchases, service
-decisions and matching endpoints on eight instances, including
-replicated streams with up to 727 slots.
+[Dynamic enumeration](../crj-eviction.md) also agreed on 16,176
+checks. With four offline slots and five online the worst
+observed ratio among 3,866 feasible streams was 4.3. The much
+larger [adversarial gap](sweep.py) in Proposition 5 shows why
+small examples alone cannot validate replay under a cap.
 
 ### 6.6 What reaches the operator on WDBench?
 
-An [instrumented sweep](../crj-corpus.md) at `25b1457a` observed ten
-bound-pair batches in 2,658 queries. Nine completed within the standard
-limits. Their share of successful control time was 13.90% for IDs and
-13.12% for HTTP. The observed fraction depends on the producer and
-query budget. An eligible syntactic pattern can run out of memory before
-dispatch. Capturing the ten cases before comparing policies protects
-this diagnostic comparison against selecting only the later wins.
+An [instrumented sweep](../crj-corpus.md) at `25b1457a` recorded
+280 path decisions in 240 of 2,658 queries. Ten qualified
+for bound-pair search. All came from the 539 conjunctive
+path queries. Nine completed under standard limits.
+These nine took 13.90% of successful control time for IDs and
+13.12% for HTTP.
+
+The denominator matters. Wall time for **all ten** requests,
+including the timeout, accounted for 3.80% and 1.92% of the
+respective control jobs. Even erasing those intervals entirely
+would speed up the HTTP job by only $1/(1-0.0192)\approx1.02$
+if the rest stayed fixed. This calculation holds the query
+producer, coverage and restart history fixed. An earlier
+failure can hide a potential dispatch.
 
 **Table 4. Full [coverage census](../crj-corpus-meeting.md).**
 Each row accounts for 2,658 requests. The control `8627e703` and
@@ -1197,10 +1133,28 @@ The ID jobs each used a single worker and reached the 12 GiB
 cgroup limit. HTTP required 532 and 533 starts. Process order, page
 history and the timing of failures differed between jobs. In
 `c2rpqs/143` the timeout became a cap on 709,993 rows. That change
-accelerates the job without adding a completed answer. One sweep per
-arm cannot attribute the observed quantile shifts to CRJ. Full sweeps
-for forward, reverse, degree, independent and shared paired policies
-remain pending in this archive.
+accelerates the job without adding a completed answer.
+
+[Eight more sweeps](attribution.md) used forward, reverse,
+degree-based and shared paired search on each interface.
+All verified the same 1,211 answers. The five HTTP policies
+improved the geometric mean on the nine observed completions
+by factors of 1.89 to 4.01. With the other 1,202 clocks fixed,
+even 4.01 contributes only $4.01^{9/1211}=1.010$ overall.
+All five lost on those other queries. The largest overall ID
+ratio, 1.319 for the degree heuristic, included a ratio of
+1.308 outside the nine. The separate observer and one sweep
+per policy cannot attribute these changes to CRJ.
+
+A [wide replay](https://github.com/odysa/triplelight/blob/6178647dce6993ab8e6a47678ee02f2952796d75/bench/vldb/crj/bounded_replay.md)
+outside these caps exposes why counts alone are unsafe. For
+`/526`, 1,187,285 mappings become 1,193,507 rows. Recording
+4,715 keys of weight above one restores 6,222 extra copies.
+Every other surviving key passed a positive test, so a complete
+exception list implies unit weight there. The reservation peak
+fell from 176,159,704 to 81,425,784 bytes. The typed comparison
+normalized a single blank-node label. The full sweeps above
+remain incomplete on this case.
 
 ### 6.7 What accounts for traversal and query time?
 
@@ -1256,46 +1210,142 @@ savings and 99.1% of the HTTP savings reported for the main comparison.
 On these completions the simpler forward policy already captured
 most of the savings and had the lowest total of the three.
 
-Can the producer reduce work even on `/143`? The two arms of its
-fan enumerate pairs from each center's ordered neighbor list.
-[Sharing list prefixes](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
-reduced 15,207,731 positions to 2,815,825 path calls. All 413,014
-distinct pairs kept their order of first occurrence. Meeting still
-used 647,158 events. Local checks of `6201600b` completed 21 of
-32 attempts with eleven memory refusals. These work counts exclude
-timing and leave 709,993 answer rows to return.
+For `/143`, [sharing fan prefixes](https://github.com/odysa/triplelight/blob/44e509f319fba01cfd56dd35ea0681dfe647f6f9/docs/crj-fan-prefix-proof.md)
+reduced 15,207,731 positions to 2,815,825 calls at the same
+413,014 distinct pairs and 647,158 meeting events. Eleven of
+32 attempts still exhausted memory.
 
-A [producer change](../crj-corpus-extensions-results.md) from
-`198e5420` to `ec899a32` raised completions from nine to thirteen on
-fifteen selected queries in each of four passes per interface.
-Larger budgets recovered `/143` but left `/217` out of memory.
-Empty `/124` slowed by 138.096 ms for HTTP and 6.593 ms for IDs
-(paired medians), with a preceding worker replacement only on HTTP.
-Of 850 assignments, 486 matched, 332 exhausted memory, sixteen
-timed out and sixteen exceeded output limits. Another interruption
-left 195 observed and 45 unknown.
-
-At `8b631bad` a [follow-up](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-corpus-v3-results.md)
-allowed one million rows, 512 MiB of output and 180 seconds.
-Joining two closures one seed at a time returned all 183 rows on
-`/217` in four timed attempts per interface where the earlier plan
-always exhausted 1 GiB. Batching 64 seeds left HTTP ratios of 1.094
-and 0.988. On three other queries, meeting gave ratios of 10.24–10.93
-over disabled execution. Masking repeats cut decision probes from
-8,963,348 to 1,509 at the same 10,234 events, giving 1.06–1.09 over
-scalar execution. Across eleven selected queries, 627 of 660 attempts
+A [producer change](../crj-corpus-extensions-results.md)
+raised completions from nine to thirteen on fifteen selected
+queries in each of four passes per interface. Empty `/124`
+slowed by 138 ms for HTTP. Of 850 assignments, 486 matched,
+332 exhausted memory, sixteen timed out and sixteen exceeded
+output limits. Another interruption left 45 unknown. A
+[follow-up](https://github.com/odysa/triplelight/blob/9e5647aee386466bc6247fbe7cf02ddaac60a4e3/docs/crj-corpus-v3-results.md)
+with larger caps streamed seeds on `/217` and recovered all
+183 rows. Across eleven selected queries, 627 of 660 attempts
 matched HDT, 30 exhausted memory and three timed out.
 
-A [training study](https://github.com/odysa/triplelight/blob/f0200c22a29888e8962f972d724ef52e66ce9f47/bench/vldb/crj/bound_selection.md)
-moved a unary path test to the key producer. A bounded preview
-first established the original greedy order from unfiltered rows.
-On four selected cases at 1 GiB, join-step outputs fell from
-50,971,628 to 340,418 while inferred predicate tests rose 3.00%.
-Compaction alone raised all four reservation peaks. Across 396
-untimed attempts including controls and lower budgets, 176 verified,
-218 hit memory limits and two timed out.
+### 6.8 Do class compression and traversal compose?
 
-### 6.8 External controls
+On a ten-million-triple skew graph, the [adaptive strip study](https://github.com/odysa/triplelight/blob/36c5312c6440bf9d7d14c88726c1491b5e4d47bb/docs/unified-adaptive.md)
+reduced index bytes per triple from 17.22 to 5.88 by switching
+from chronological to online placement. The change cut requested
+bytes on 24 two-key probes by over two orders of magnitude
+but increased them on 24 exact hits. All scanned and probed
+counts and rolling digests matched.
+
+The [next encoding](attribution.md) reduced the online image
+from 58.76 to 51.58 MB. Its maximum queued rows rose from
+263,512 to 406,431. Smaller indexes can require larger scan
+buffers even for the same ordered results.
+
+The [separate-role builder](role-components.md) groups 32-bit ranks
+and marks removed rows with one bit each. In 40 builds over
+five graphs, four methods in mirrored order reproduced the
+same respective images. The ten-million-triple image occupied
+28,682,776 bytes without a dictionary. Reference process peaks
+were 1,088–1,090 MB versus 487–488 MB using ranks. Both
+measurements begin with coded input on a shared host.
+
+Where does the space go on [YAGO](https://doi.org/10.1145/3626772.3657876)?
+On the expanded projection, replacing the native indexes with a
+succinct relation using alphabet cuts reduced 26.52 MB to 13.79 MB
+including terms. Separate roles then saved 0.76 MB. Packing the
+dictionary saved another 1.35 MB. Of the final 11.68 MB, 9.08 MB
+are dictionary, 2.60 MB index and 170 bytes manifest. This is
+**11.66 bytes per triple**, compared with **12.30** on compact
+YAGO. These are experimental component sums. The corresponding
+reader passed 148 of 152 primary requests on each view, including
+diagnostics. One request accounted for all four memory refusals
+per view.
+
+**Table 7. Search after grouping.** Each pair of columns gives
+the exact minimum and paired cost with literal meetings.
+R means raw, J joint and S separate roles with the live marks of
+Theorem 1. The last six rows cover both YAGO views. They coincide
+for four predicates. Labels differ on compact C and expanded E.
+
+| Panel | R min | R run | J min | J run | S min | S run |
+|---|---:|---:|---:|---:|---:|---:|
+| Skew | 30156 | 49602 | 30156 | 49602 | 30093 | 49602 |
+| Citations | 326490 | 599162 | 320504 | 587662 | 318670 | 584048 |
+| GO | 416 | 832 | 400 | 800 | 384 | 768 |
+| Type | 127 | 254 | 121 | 242 | 119 | 238 |
+| Label C | 118 | 236 | 33 | 66 | 33 | 66 |
+| Label E | 48 | 96 | 32 | 64 | 32 | 64 |
+| Subclass | 348 | 696 | 348 | 696 | 322 | 644 |
+| Location | 91 | 182 | 57 | 114 | 57 | 114 |
+| Neighbors | 209 | 418 | 196 | 392 | 172 | 344 |
+
+For each of [thirteen panels](role-refinement.md), select sixteen
+equally spaced edges of the tested predicate, repeat the first
+and form the weighted $17\times17$ product. Reverse BFS on
+original IDs supplies positive distances. A separate profiler
+reproduces all answers and supplies independently verifiable
+prefix allocations and matching lower bounds. Moving from
+joint to separate classes strictly lowered the minimum on
+nine panels and paired work on eight. On all ten YAGO panels
+direct proofs alone gave the same separate-role minimum and
+paired cost as meetings. Expanded label even switched the
+better one-way direction. Forward and reverse took 2,252 and
+48 raw events, then 32 and 34 filtered events.
+
+The [first reader](role-refinement.md) completed 240 of 250
+attempts, the [positional reader](role-exposure.md) 1,056 of
+1,068. Every completed count and logical trace total matched
+the independent replay. All 22 refusals were reverse scans on
+the skew graph at 4,194,304 query records. Streaming aliases
+and filtering them at the cursor returned exactly the same
+events as using prepared marks. Across 176 completed pairs it
+needed more alias reads in 90 and a higher peak in 44. With
+[one root at a time](role-retirement.md), all 312 one-way
+attempts completed at their predicted maxima. The twelve
+previously refused configurations needed at most 1,256,563
+records. These tests use supplied endpoint weights.
+
+Retiring the forward cursor after each row lowered all 468
+paired peaks against measured baselines, 96 of which ran later.
+In [2,652 further trials](role-support.md), filtering direct
+keys lowered 754 of 780 peaks. Closing columns at exhaustion
+or complete coverage lowered 346 of 468 paired peaks further.
+
+**Can a smaller proof use more memory?** On all 156 meeting
+configurations, storing minima lowered logical peaks. Wider
+entries raised occupied bytes on 35. Delaying insertion of
+the seed until a positive return lowered occupancy on all
+156 against the eager minimum. Separate tables for one-word
+keys and three-word exceptions still raised usable capacity
+on eight YAGO subclass cases. A [shared vector](role-vector.md)
+for at most eight entries lowered steady capacity on 132 and
+tied on 24, but accounting for conversion exposed 16 higher
+peaks. These [charges](role-worker.md) exclude allocator and
+process overhead.
+
+**Does delayed direct evidence matter?** On a weighted
+two-by-two [stress case](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md)
+raw search took 130 paired rounds. The class model predicted
+257 with immediate credit. Theorem 2 restored 130 in the reader.
+On a second star product, nine class cells needed 17 tests
+and nine meeting rounds. Falling back to raw on any collision
+needed 8,536 rounds for the same count of 113,476. A first
+release changed five reuse counts by processing targets before
+sources in reverse-only search. Preserving each shared cursor's
+order corrected all five in a [48-job replay](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-order.md).
+No event total or answer changed.
+
+An [embedded experiment](https://github.com/odysa/triplelight/blob/71e1a41d1e7567f2569d7a20c9f98ba5ddb75388/bench/results/system-yago-v7/README.md)
+instead varies query options on fixed native snapshots.
+All 27,956 requests passed typed verification. But in separate
+first-pass ID diagnostics, packed intersections ran on only two
+of 106 compact queries and none of 106 expanded queries. Neither
+graph logged a CRJ or weighted count. On expanded YAGO the
+geometric mean control-to-bundle time ratio was 1.121 for IDs and
+0.939 for owned terms. Owned terms lost on 93 pooled medians.
+The change in a bundle of flags cannot establish an operator
+effect, particularly on a shared host.
+
+### 6.9 External controls
 
 At `b1ee041a` an [earlier study](../perf-vldb-wave50.md) ran
 54 generated requests on one N2 boot. Each arm had a 24 GiB
@@ -1304,7 +1354,7 @@ one warm and one timed pass. Containerized QLever cleared its
 result cache per request. Other engines ran natively. HTTP drained
 SELECT JSON and the owned interface built RDF terms.
 
-**Table 7. Historical warm controls.** Median over six blocks of
+**Table 8. Historical warm controls.** Median over six blocks of
 within-block geometric mean peer time divided by TripleLight time.
 BSBM pc28500 and WatDiv SF100 had twenty distinct requests each.
 LUBM 100 had fourteen labels and twelve distinct texts.
@@ -1356,8 +1406,14 @@ offer alternatives to independent ordered files.
 already group equivalent vertices for exact matching. Hashing the
 Hypertrie shares equal tensor slices under different keys.
 Section 3.4 prices information left in the endpoint maps.
-[Graph grammars](https://doi.org/10.1016/j.is.2018.03.002) even
-support reachability directly. Our directory question is related
+[Graph grammars](https://doi.org/10.1016/j.is.2018.03.002) support
+reachability directly. [Fan et al.](https://doi.org/10.1145/2213836.2213855)
+compress relative to a query class. Theorem 1 asks whether two
+searches interrupted during adjacency scans can still certify an
+answer at their corresponding cuts. This is stronger than preserving
+the answer at exhaustion and requires a common ID order.
+
+Our directory question is related
 to [succinct cell probes](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
 and [queries with a sketch](https://doi.org/10.4230/LIPIcs.CCC.2026.41).
 Section 3.3 guarantees a minimum fraction of fast reverse lists
@@ -1399,39 +1455,41 @@ Proposition 1 uses known sparse monotone covering. Our algorithmic
 question is how to discover and charge a still-unresolved pivot
 without enumerating the weighted product.
 
-Under eviction a failed test reveals two necessary alternatives, as
-in [paging with request sets](https://cs.idc.ac.il/~tami/Papers/tocsReqSet.pdf#page=12).
-Further alternatives emerge as prefixes extend. Comparisons with
-[positive body chasing](https://arxiv.org/pdf/2304.01889) require care.
-Fractional covering with slack can move mass among constraints. A
-cursor state must be integral, prefix closed and resident when the
-request is served. A [separate reduction](chasing.md) exposes all
-predecessor clauses on a failed test, sorts the fractional values along
-each chain and rounds them with opposite thresholds on the two sides.
-For $h\le K<2h$ it yields
-$O(\delta^{-2}\log(8/\delta))D_h$ purchases with
-$\delta=(K+1-h)/h$. Thus one can already obtain a constant for fixed
-positive augmentation by combining that fractional theorem with a
-rounding argument. The [novelty matrix](novelty.md) records further
-precedents, comparison requirements and counterexamples.
+Each failed test reveals two alternatives, as in [paging with
+request sets](https://cs.idc.ac.il/~tami/Papers/tocsReqSet.pdf#page=12).
+[Positive body chasing](https://arxiv.org/pdf/2304.01889) permits
+fractional moves. To restore integral prefixes, a
+[reduction](chasing.md) exposes predecessor clauses, sorts along
+each chain and rounds with opposite thresholds on the two sides.
+For $h\le K<2h$ it gives $O(\delta^{-2}\log(8/\delta))D_h$
+purchases, $\delta=(K+1-h)/h$. Thus prior work plus rounding
+already gives a constant for fixed positive augmentation. The
+[comparison matrix](novelty.md) records further precedents.
 
 ## 8. Limitations and conclusion
 
-Packing helped less once queries reused postings. A second witness
-helped an adversarial product and cost time on a small hub. In
-the selected WDBench cohort the largest change in completion
-preceded traversal. Table 4 covers fewer than half the requests
-with verified completions and lacks owned results, repeated cold
-trials and concurrent throughput. An integrated comparison should
-vary [bidirectional storage](architecture.md), weighted producers
-and CRJ on independent workloads while fixing codecs, dictionary
-and budgets and recording changes in demand.
+Equal directed neighborhoods let a search suppress repeated
+arrivals without losing a meeting at the next pause. This
+preserves the offline bound. Delaying a direct proof until its
+chosen ID is covered also protects the paired schedule. Neither
+bound pays for finding the next compressed entry or for keeping
+enough cursors resident.
+
+A storage reduction, a search saving and an end-to-end gain
+need three distinct checks. On expanded YAGO most savings came
+before role grouping. On the synthetic products the main latency
+gain survived with the original layout. On WDBench only ten queries
+reached the measured search, and fewer than half of all requests
+produced verified answers. Native SPARQL now computes both
+weights and consumes them in the search on two ordered layouts.
+The class reader still takes weights as input. Its savings require
+a [joint test](architecture.md) with the same query producer,
+term decoding, memory limits and cache state.
 
 ## Artifact guide
 
-Run `python3 -B -m docs.vldb.evidence` to check the seven tables.
-Replace `evidence` by `example.check` for the query, `navigation`
-for reverse access, `chasing` for fractional bounds, `sweep` for
-fixed streams or `rescore_full` for typed references. Recreating
-private traces needs the [mapped graph](../../bench/vldb/wdbench/README.md)
-and pinned binaries.
+Run `python3 -B -m docs.vldb.evidence` for the eight tables
+and Figures 3 and 4. See [the example](example/README.md) for
+the native workers, original inputs and registration sequence.
+Reproducing the [WDBench audit](rescore_full.py) also needs the
+[mapped graph](../../bench/vldb/wdbench/README.md) and pinned binaries.
