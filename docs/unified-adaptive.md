@@ -3941,3 +3941,214 @@ rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o /tmp/tl-panel
 python3 -B "$d/reach_panel.py" "$new_receipts" --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/reach_panel.py" "$d/evidence/reach-v25.jsonl" --replay
 ```
+
+## Revision 26. A physical byte comparator for shared searches
+
+### The problem changes when a block can serve both directions
+
+Revision 25 charged a whole layer as one unit and reopened blocks
+across rounds. Here the [reader](../bench/vldb/unified/adaptive/paged/read/reach/cache.rs)
+keeps every opened directory and parsed strip for this query.
+The footer costs 28 bytes once. Remaining block prices are their
+exact serialized lengths. A node ends after all its children in
+the file, so the exclusive end offset identifies its directory
+or leaf image uniquely. A directory can be priced from the row
+count and tree height before it is fetched. Each child becomes
+visible when its parent has been paid for and checked. No
+persistent index fields are added.
+
+```text
+Before
+  choose root matching → union of two axis covers → fetch → advance
+                             ↑                             |
+                             └────── next round ────────────┘
+After
+  unresolved pairs → needed blocks by root and direction
+                   ↙                                   ↘
+      fully resident layers                    missing directory or strip
+                  ↓                                     ↓
+          simultaneous products ← retained nodes ← block credits
+                  ↓
+       meetings and exhaustion → remaining requests
+```
+
+For every root r let P(r,k) be the union of all directory and
+leaf blocks required by the first k deterministic layers. Use
+exactly the revision 25 descriptor rule, including false hits and
+the unconditionally consulted root. Set P(r,0)=∅. A layer remains
+atomic for discovery. A partial layer cannot publish meetings.
+Define B* as the minimum weight of the union of all P(r,k) over
+feasible prefix allocations. A page used by a thousand roots
+in both directions has one price. Both the reader and this oracle
+may retain every block without eviction.
+
+The Boolean feasibility problem has a useful exact reduction.
+Each forbidden cell (i,j) of a demand yields a clause
+
+```text
+P(s,i+1) ⊆ purchased   OR   P(t,j+1) ⊆ purchased.
+```
+
+The maximal forbidden cells suffice by monotonicity. For shortest
+positive distance d they have i+j=d−1. For absence use the two
+exhaustion depths minus one. Distribute the two conjunctions in
+this clause. For every a in the first set and b in the second,
+the reader must buy a or b. Conversely if all those pairwise
+constraints hold, a missing a implies every b was bought.
+With prefix closure, the maximum supported depth per root then
+certifies every demand. Thus B* is exactly a weighted vertex
+cover cost on **physical archive blocks**. When a=b the block is
+mandatory. The same physical identifier can occur on either
+side and must be charged once. Duplicating it into two vertices
+would change the objective.
+
+The general weighted-cover method is established.
+[Bar-Yehuda and Even](https://csaws.cs.technion.ac.il/~reuven/PDF/vc_lr.pdf#page=2)
+give a two-approximation using local ratio, and the
+[primal-dual formulation](https://csaws.cs.technion.ac.il/~reuven/PDF/Bar98a.pdf#page=10)
+raises prices against vertex capacities.
+[Chen et al.](https://www.cs.du.edu/~sturtevant/papers/chen2017nbs.pdf#page=3)
+use a vertex cover of necessary state expansions in heuristic
+bidirectional search. The issue here is how to expose valid
+weighted constraints on demand when directories, frontier layers
+and the answer distances are still unknown. The physical
+identification of blocks across directions, the rule for revealing
+their conflicts and their consequences for this archive are the
+specific hypotheses.
+
+### Online rule and proof
+
+A survey passes two masks of root lanes down each already
+available directory. For a child, intersect the parent mask with
+the set of roots whose pending labels meet the corresponding
+axis interval. Stop at the first missing node on each branch.
+A missing directory counts as its own block, with no speculation
+about its children. If any unresolved root's whole next layer
+is available, execute all such layers together and publish the
+new certificates. Otherwise each unresolved endpoint has at
+least one visible miss.
+
+Take any unresolved pair at its present depths i,j. Any feasible
+optimum must advance at least one of the two prefixes beyond
+these depths. Thus **any** currently missing block of the next
+source layer and **any** currently missing block of the next target
+layer form a valid weighted-cover edge. This conclusion uses
+neither endpoint's future discoveries. It stays true after the
+reader changes its depths. Multiple conflicts can therefore be
+priced before publishing another layer.
+
+The [credit rule](../bench/vldb/unified/adaptive/paged/read/reach/cache/cover.rs)
+uses residual block capacities. Increase the price of a conflict
+by the lesser residual and charge both endpoints that amount.
+On a self-loop, charge just once. Open every newly saturated
+block. Keep partially paid credits even if their paying root
+has since finished. One control visits pairs in packet order and
+misses in file order. The shared variant first saturates every
+currently visible self-loop, identified by intersecting the
+missing block's masks with the unresolved demand relation. Each
+positive price increase saturates at least one block. Each
+advance finishes a finite layer. Therefore the process
+terminates and preserves the same acceptance semantics.
+
+Let D be cumulative increases, F the portion on self-loops,
+R the unspent credits and B the bytes read after the footer.
+Each dual constraint must be covered by some block of an
+optimum, and no block is charged above its price. Thus D≤B*.
+Conservation gives B+R=2D−F, so B≤2B*. The footer, when
+included on both sides, preserves that factor. No claim about
+the number of layers, CRJ cursor events, physical device
+transfers, or a different reachability index follows from this
+byte guarantee. Query-wide retention is necessary for this
+proof. A cache cap, eviction or partial publication would need
+a new analysis.
+
+The survey stores one temporary record per visited leaf hit or
+visible miss. With at most 64 roots per side, filtering a child
+costs two ordered-map range lookups plus scanning pending IDs
+until all requested lanes have been found or the interval ends.
+The simple implementation scans up to all visible offers for
+each unresolved pair in a payment round. The self-loop pass
+uses up to 64 mask tests per offer. A block may be inspected in
+many surveys but read only once. Memory includes the retained
+parsed block objects, ordered cache and residual-credit maps,
+root search state and receipts. Parsed structures and allocator
+overheads can far exceed serialized size.
+
+### Checks and results
+
+The independent [oracle](../bench/vldb/unified/adaptive/block_model.py)
+rebuilds the postorder layout from raw membership, forms complete
+layer sets by direct interval tests and simulates only the visible
+subset for each epoch. It checks the order-sensitive digest of
+every credit update, every ready and active mask, total credits,
+file bytes, counts of visited and executed nodes and neighbor
+or coordinate work. For the exact optimum, first buy the union
+of all self-loops across all maximal false cells. Recursively
+try both entire sides of each remaining unsatisfied clause,
+discarding branches no cheaper than a known feasible union.
+This is exponential in general and runs outside the reader.
+The [Rust tests](../bench/vldb/unified/adaptive/paged/tests/paths/blocks.rs)
+also enumerate every block subset directly on 512 three-node
+graphs under both path closures and four different request
+lists. They check answers, nonzero residuals on some inputs,
+strict suboptimality on others and the dual inequality against
+the true optimum.
+
+[Known length](../bench/vldb/unified/adaptive/evidence/blocks-auto-v26.jsonl)
+and [online construction](../bench/vldb/unified/adaptive/evidence/blocks-online-v26.jsonl)
+use source `c999fa2e8ca813522906e75e9e39938d110136f4`.
+All 144 fresh query processes agreed with the oracle. The
+revision 25 packets are unchanged. Three extra adversarial
+graphs have 16 disjoint groups of 4,096 edges each. One source
+reaches m targets and 4,096−m additional sources reach its first
+target. Subject and object IDs are disjoint. Take m=2,048,
+m=3,584 or m=256 times the group number cycling from 1 to 15.
+These groups expose disjoint alternatives that survive after
+forcing common pages.
+
+Each cell lists the exact optimum, the revision 25 matching
+with cache retention alone, paired credit, then self-loop
+priority. All numbers include the 28-byte footer. Ledgers store
+B* without the footer. The compressed-product control shared
+all file charges with self-loop priority.
+
+| Input | Known length bytes | Online bytes |
+|---|---:|---:|
+| Chain | 380 / 380 / 380 / 380 | 380 / 380 / 380 / 380 |
+| Complete | 6,116 / 8,300 / 8,300 / 6,116 | 8,468 / 8,468 / 11,596 / 9,412 |
+| Four fifths | 13,772 / 20,620 / 17,900 / 13,772 | 15,340 / 20,812 / 18,092 / 16,716 |
+| Hub | 15,588 / 15,588 / 15,588 / 15,588 | 17,164 / 17,164 / 17,164 / 17,164 |
+| Ontology | 267,916 / 277,884 / 277,884 / 267,916 | 291,156 / 300,956 / 300,956 / 300,956 |
+| Citations | 1,318,804 / 1,329,300 / 1,329,300 / 1,320,492 | 1,370,796 / 1,372,468 / 1,372,468 / 1,372,468 |
+| Equal | 62,884 / 123,812 / 108,580 / 96,612 | 62,564 / 123,492 / 109,892 / 99,012 |
+| Unequal | 33,700 / 146,852 / 51,108 / 38,052 | 33,380 / 146,532 / 51,332 / 40,452 |
+| Varying | 65,012 / 122,132 / 97,652 / 100,916 | 64,932 / 122,052 / 99,204 / 101,380 |
+
+On known-length citations, caching alone cuts revision 25's
+15,011,036 bytes to 1,329,300. The forced lower bound already
+requires 1,318,804 bytes. This leaves little opportunity to
+improve the physical read set through scheduling. Self-loop
+priority reads 8,808 fewer bytes than caching alone, but
+performs 341 layers versus 180. The revision 25 layer optimum
+is 132. The byte policy therefore exceeds twice the layer
+optimum. Mean time rises from 223.52 to 278.91 ms in this
+pair of diagnostic runs. Keeping the archive raises peak RSS
+to 9,879,552 bytes for cached matching versus 5,308,416 in the
+earlier nonretaining run. Online construction changes self-loop
+priority to 165 layers and 201.96 ms versus 180 layers and
+290.09 ms for cached matching, with identical file bytes.
+
+On the unequal groups caching alone exceeds four times the
+physical optimum. Self-loop priority cuts known-length peak RSS
+from 8,011,776 to 3,522,560 bytes and mean time from 19.23 to
+2.56 ms. The varying groups show a failure of that priority
+relative to ordinary paired credit. Even when the lower bound
+is exact the reader may buy too much. On the equal groups the
+dual reaches B*=62,856 but 96,584 bytes are read after the
+footer. Saturation permits a purchase without guaranteeing it
+will be necessary.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --blocks --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --blocks --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```

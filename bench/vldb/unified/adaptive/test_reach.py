@@ -65,3 +65,20 @@ class Certificates(TestCase):
             self.assertLessEqual(row["layers"],2*row["optimum"])
             if row["case"] in ("ontology","citations"):
                 self.assertEqual(row["mass"],{"ontology":97,"citations":1306}[row["case"]])
+
+    def test_physical_competition_and_negative_layer_control(self):
+        from pathlib import Path
+        import reach_panel
+        for mode in ("auto","online"):
+            ledger = Path(__file__).parent/"evidence"/("blocks-"+mode+"-v26.jsonl")
+            rows = list(reach_panel.replay(ledger))
+            self.assertEqual(len(rows),36)
+            for cache,pair,shared,packed in zip(*(rows[i::4] for i in range(4)),strict=True):
+                self.assertEqual(shared["bytes"],packed["bytes"])
+                for result in (pair,shared,packed):
+                    self.assertLessEqual(result["bytes"]-28,2*result["optimum"])
+                if cache["case"]=="unequal":
+                    self.assertGreater(cache["bytes"]-28,4*cache["optimum"])
+                if cache["case"]=="citations" and mode=="auto":
+                    self.assertGreater(shared["layers"],2*132)
+                    self.assertLess(shared["bytes"],cache["bytes"])
