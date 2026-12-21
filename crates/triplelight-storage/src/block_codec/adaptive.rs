@@ -6,8 +6,8 @@ use super::{Packing, ROTATED, TAG_BITS, bit_width, header_len, invalid, pack, ta
 use crate::model::TermId;
 use std::io;
 
-const GAP: u8 = 65; // 65..=127 encode widths 0..=62
-const DICTIONARY: u8 = 193;
+pub(super) const GAP: u8 = 65; // 65..=127 encode widths 0..=62
+pub(super) const DICTIONARY: u8 = 193;
 const MAX_SYMBOLS: usize = 128;
 const RESTART: usize = 9; // row ordinal and absolute ID
 const ROWS: usize = 256;
@@ -287,10 +287,11 @@ pub(super) fn decode_lane<const N: usize>(
     col: usize,
     base: u64,
     flag: u8,
+    leading: bool,
 ) -> io::Result<()> {
     match flag {
         GAP..=127 => read_gaps(body, rows, col, base, flag - GAP),
-        DICTIONARY if col != 0 => read_dictionary(body, rows, col, base),
+        DICTIONARY if !leading => read_dictionary(body, rows, col, base),
         _ => Err(invalid("invalid adaptive column flag")),
     }
 }

@@ -105,6 +105,135 @@ fn all_widths_and_extreme_ids_roundtrip_and_reject_corruption() {
 }
 
 #[test]
+fn ordered_projection_checks_each_version_and_both_fences() {
+    use crate::disk_index::reader::TailSource;
+    let data = rows(1, (0..580u64).map(|i| 1 + 2 * i + (i / 43) * 20_000_000))
+        .chain(rows(2, 1..16))
+        .collect::<Vec<_>>();
+    for (version, want) in [
+        (None, None),
+        (Some(IndexVersion::V3), None),
+        (Some(IndexVersion::V4), None),
+        (Some(V5), None),
+        (
+            Some(IndexVersion::V6(block_codec::Policy::Gap)),
+            Some(TailSource::Gap),
+        ),
+        (
+            Some(IndexVersion::V6(block_codec::Policy::Dictionary)),
+            Some(TailSource::Plain),
+        ),
+        (
+            Some(IndexVersion::V6(block_codec::Policy::All)),
+            Some(TailSource::Gap),
+        ),
+    ] {
+        let (mut idx, file) = index(&data, version, Mode::Full, 1 << 20);
+        assert_eq!(idx.supports_projected_tail(), want.is_some());
+        let mut tail = [TermId(0); 256];
+        for i in [0, 1, 2] {
+            let meta = idx.blocks[i];
+            let mut bytes = vec![0; meta.length as usize];
+            file.read_exact_at(&mut bytes, meta.offset).unwrap();
+            let result = idx.project_tail(i, &bytes, key(1), &mut tail).unwrap();
+            assert_eq!(result, if i == 2 { None } else { want });
+            if result.is_some() {
+                assert!(
+                    tail.iter()
+                        .eq(data[i * 256..(i + 1) * 256].iter().map(|row| &row[2]))
+                );
+                assert_eq!(
+                    idx.project_tail(i, &bytes, key(3), &mut tail).unwrap(),
+                    None
+                );
+                assert!(
+                    idx.project_tail(i, &bytes[..bytes.len() - 1], key(1), &mut tail)
+                        .is_err()
+                );
+                let last = idx.last_keys[i][2];
+                idx.last_keys[i][2].0 += 1;
+                assert!(idx.project_tail(i, &bytes, key(1), &mut tail).is_err());
+                idx.last_keys[i][2] = last;
+                if i == 1 {
+                    idx.last_keys[0] = data[256];
+                    assert!(idx.project_tail(1, &bytes, key(1), &mut tail).is_err());
+                    idx.last_keys[0] = data[255];
+                }
+                bytes[0] ^= 1;
+                assert!(idx.project_tail(i, &bytes, key(1), &mut tail).is_err());
+            }
+        }
+    }
+}
+
+#[test]
+fn ordered_lanes_preserve_rotation_nonminimal_width_and_final_padding_checks() {
+    use crate::block_codec::{Format, Packing, Policy};
+    for n in [1, 2, 17, 57, 63, 64, 97, 199, 255, 256] {
+        let mut data = rows(1, (0..n as u64).map(|i| i + 1 + ((i / 19) << 60))).collect::<Vec<_>>();
+        for order in [2, 1] {
+            if order == 1 {
+                for [a, b, c] in &mut data {
+                    (*a, *b, *c) = (*b, *c, *a);
+                }
+            }
+            let key = if order == 1 {
+                [data[0][2], data[0][0]]
+            } else {
+                [data[0][0], data[0][1]]
+            };
+            for (codec, bytes) in [
+                (Format::Adaptive, Policy::All.encode(&data).unwrap()),
+                (Format::Adaptive, Policy::Gap.encode(&data).unwrap()),
+                (
+                    Format::Rotated(Packing::Fast),
+                    block_codec::encode(&data, true, Packing::Fast).unwrap(),
+                ),
+                (
+                    Format::Rotated(Packing::Standard),
+                    block_codec::encode(&data, true, Packing::Standard).unwrap(),
+                ),
+            ] {
+                let mut ids = vec![TermId(0); n];
+                let mut project = |bytes: &[u8]| {
+                    if order == 1 {
+                        codec.ordered_lane::<1>(bytes, key, &mut ids)
+                    } else {
+                        codec.ordered_lane::<2>(bytes, key, &mut ids)
+                    }
+                };
+                assert!(project(&bytes[..bytes.len() - 1]).is_err());
+                let mut long = bytes.clone();
+                long.push(0);
+                assert!(project(&long).is_err());
+                assert!(project(&bytes).unwrap().is_some());
+                assert!(ids.iter().eq(data.iter().map(|row| &row[order])));
+            }
+        }
+    }
+    let codec = Format::Adaptive;
+    let mut out = [TermId(0); 3];
+    let mut bytes = block_codec::encode(
+        &rows(1, 5..=7).collect::<Vec<_>>(),
+        false,
+        Packing::Standard,
+    )
+    .unwrap();
+    // Same values relative to a smaller base with a wider valid lane.
+    bytes[16] = 1;
+    bytes[26] = 3;
+    bytes[27] = 4 | 5 << 3 | 2 << 6;
+    bytes.push(1);
+    assert_eq!(
+        codec.ordered_lane::<2>(&bytes, key(1), &mut out).unwrap(),
+        Some(false)
+    );
+    assert_eq!(out, [TermId(5), TermId(6), TermId(7)]);
+    bytes[28] |= 2;
+    assert!(codec.ordered_lane::<2>(&bytes, key(1), &mut out).is_err());
+}
+
+#[test]
 fn direct_masks_require_unshared_v5_even_when_the_lane_bytes_would_fit() {
     // Include a V6 frame whose fallback encoding is also a plain FOR
     // lane. A width check alone cannot establish the file version.
@@ -523,7 +652,7 @@ fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
 }
 
 #[test]
-fn shared_pos_uses_checked_fallback_across_two_source_frames() {
+fn shared_pos_handles_mixed_and_constant_two_source_frames() {
     use crate::disk_index::{shared, transpose_pos};
     let dir = std::env::temp_dir().join(format!("packed-osp-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
@@ -536,8 +665,7 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
     }
     let mut pso = osp.iter().map(|&[o, s, p]| [p, s, o]).collect::<Vec<_>>();
     pso.sort_unstable();
-    {
-        let version = V5;
+    for version in [V5, IndexVersion::V6(block_codec::Policy::All)] {
         for (name, data) in [("osp", &osp), ("pso", &pso)] {
             write_index_format(
                 fs::File::create(dir.join(name)).unwrap(),
@@ -550,6 +678,18 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
         transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
         let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
+        let mut ids = [TermId(0); 256];
+        let project = |block: usize, ids: &mut [TermId; 256]| {
+            let mut raw = [0; shared::REFERENCE];
+            idx.file.read_exact_at(&mut raw, idx.blocks[block].offset)?;
+            idx.project_tail(block, &raw, key(2), ids)
+        };
+        assert_eq!(project(0, &mut ids).unwrap(), None);
+        assert_eq!(
+            project(3, &mut ids).unwrap(),
+            Some(crate::disk_index::reader::TailSource::Shared)
+        );
+        assert!(ids.iter().copied().eq((769..=1024).map(|i| TermId(3 * i))));
         let direct = idx
             .fold_tail(key(2), 0..n, true, &|| {}, |frame| {
                 frame.words(|_, _| Ok(()))
@@ -584,6 +724,20 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
         file.read_exact_at(&mut b, at).unwrap();
         file.write_all_at(&[b[0] ^ 1], at).unwrap();
         idx.clear_cache().unwrap();
+        // Rank 20 uses donor 21 only for its final row. An unused part
+        // of that donor is still protected by the complete donor CRC.
+        for block in [20, 21] {
+            let mut raw = [0; shared::REFERENCE];
+            idx.file
+                .read_exact_at(&mut raw, idx.blocks[block].offset)
+                .unwrap();
+            assert!(
+                idx.project_tail(block, &raw, key(2), &mut ids)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("checksum")
+            );
+        }
         let result = intersect_tails(&[], arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
             .unwrap_err();
         assert_eq!(result.kind(), ErrorKind::InvalidData);

@@ -457,35 +457,85 @@ impl Format {
         data: &[u8],
         out: &mut [[TermId; N]],
     ) -> io::Result<()> {
-        let packing = match self {
-            Self::Plain => Packing::Standard,
-            Self::Rotated(packing) => packing,
-            Self::Adaptive => Packing::Fast,
-        };
         let mut body = &data[header_len(N)..];
         for col in 0..N {
             let base = u64::from_le_bytes(data[col * 8..col * 8 + 8].try_into().unwrap());
-            let flag = data[N * 8 + col];
-            let width = flag & !ROTATED;
-            if width > 64 && self == Self::Adaptive {
-                adaptive::decode_lane(&mut body, out, col, base, flag)?;
-                continue;
-            }
-            let rotated = flag & ROTATED != 0;
-            if width > 64 || (rotated && (self == Self::Plain || col == 0)) {
-                return Err(invalid("invalid column bit width"));
-            }
-            unpack(&mut body, out, col, base, width, col == 0, packing)?;
-            if rotated {
-                for row in &mut *out {
-                    row[col] = TermId(row[col].0.rotate_right(TAG_BITS));
-                }
-            }
+            self.decode_one(&mut body, out, col, base, data[N * 8 + col], col == 0)?;
         }
         if !body.is_empty() {
             return Err(invalid("compressed block trailing bytes"));
         }
         Ok(())
+    }
+
+    // The destination can be a single contiguous lane. Delta coding and
+    // allowed flags follow the physical column, not its output position.
+    #[inline]
+    fn decode_one<const N: usize>(
+        self,
+        body: &mut &[u8],
+        out: &mut [[TermId; N]],
+        dest: usize,
+        base: u64,
+        flag: u8,
+        leading: bool,
+    ) -> io::Result<()> {
+        let width = flag & !ROTATED;
+        if width > 64 && self == Self::Adaptive {
+            return adaptive::decode_lane(body, out, dest, base, flag, leading);
+        }
+        let rotated = flag & ROTATED != 0;
+        if width > 64 || (rotated && (self == Self::Plain || leading)) {
+            return Err(invalid("invalid column bit width"));
+        }
+        let packing = match self {
+            Self::Plain => Packing::Standard,
+            Self::Rotated(packing) => packing,
+            Self::Adaptive => Packing::Fast,
+        };
+        unpack(body, out, dest, base, width, leading, packing)?;
+        if rotated {
+            for row in out {
+                row[dest] = TermId(row[dest].0.rotate_right(TAG_BITS));
+            }
+        }
+        Ok(())
+    }
+
+    /// Project a sorted triple lane only when both other columns are
+    /// constant over the entire frame. OSP donor rows [o,s,p] project the
+    /// middle lane with the logical POS key [p,o]. Mixed frames decline.
+    /// On success report whether the selected lane used gap coding.
+    pub(super) fn ordered_lane<const LANE: usize>(
+        self,
+        data: &[u8],
+        key: [TermId; 2],
+        out: &mut [TermId],
+    ) -> io::Result<Option<bool>> {
+        const { assert!(LANE == 1 || LANE == 2) }
+        let (first, second) = if LANE == 2 { (0, 1) } else { (2, 0) };
+        if out.is_empty() || out.len() > 256 || data.len() < header_len(3) {
+            return Err(invalid("invalid compressed lane"));
+        }
+        let base = |i: usize| u64::from_le_bytes(data[i*8..i*8+8].try_into().unwrap());
+        if data[24 + first] != 0 || data[24 + second] != 0
+            || [TermId(base(first)), TermId(base(second))] != key
+        {
+            return Ok(None);
+        }
+        if key.iter().any(|x| x.0 == 0) {
+            return Err(invalid("zero projected prefix"));
+        }
+        let mut body = &data[header_len(3)..];
+        let flag = data[24 + LANE];
+        // A dictionary has strictly fewer symbols than rows. A valid
+        // constant-prefix lane cannot encode distinct IDs that way.
+        if flag == adaptive::DICTIONARY { return Ok(None); }
+        self.decode_one(&mut body, out.as_chunks_mut::<1>().0, 0, base(LANE), flag, false)?;
+        if !body.is_empty() || out[0].0 == 0 || out.array_windows().any(|[a, b]| a >= b) {
+            return Err(invalid("invalid ordered lane"));
+        }
+        Ok(Some((adaptive::GAP..ROTATED).contains(&flag)))
     }
 }
 
