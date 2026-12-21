@@ -1,4 +1,5 @@
 //! Blocked execution under query limits. Each suite tests spill cleanup and error behavior.
+mod component;
 mod join;
 mod packed;
 mod retained;
