@@ -1,0 +1,6851 @@
+{
+  "attempts": 352,
+  "cells": {
+    "depth-16/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 16
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 66,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 34,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 44,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 166
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 16
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 66,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 34,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 44,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 166
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 16
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 66,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 34,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 44,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 166
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 16
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 66,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 34,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 44,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 166
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-16/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 17
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 70,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 36,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 50,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 178
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 17
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 70,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 36,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 50,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 178
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 17
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 70,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 36,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 50,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 178
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 384,
+        "peak": 384,
+        "vertices": 17
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 850,
+        "closure": 70,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 36,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 50,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 178
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-17/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/ids/aligned": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/ids/scalar": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/owned/aligned": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/owned/scalar": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4096/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/ids/aligned": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/ids/scalar": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/owned/aligned": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/owned/scalar": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 98280,
+        "peak": 98280,
+        "vertices": 3924
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 198242,
+        "closure": 15696,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 260,
+        "leading": 7848,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 107252,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "depth-4097/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 360,
+        "peak": 800,
+        "vertices": 13
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2402,
+        "closure": 50,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 4,
+        "leading": 26,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 32,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 18875136,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 75499008,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/ids/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 18875136,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 75499008,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-large/owned/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1920,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/ids/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1920,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "direct-small/owned/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 72,
+        "closure": 4,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 14,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 20
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/ids/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182418,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182336,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/ids/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182418,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/ids/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182418,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/owned/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182418,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182336,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/owned/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182418,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-large/owned/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 65536,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 182418,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 8192,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/ids/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2770,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/ids/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2770,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/ids/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2770,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/owned/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2770,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/owned/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2770,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "duplicate-small/owned/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 1088,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2770,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 32,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/ids/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116352,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/ids/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/ids/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/owned/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116352,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/owned/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-large/owned/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/ids/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1984,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/ids/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/ids/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/owned/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1984,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/owned/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 6,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "first-small/owned/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 2,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 4,
+        "unwound": 0,
+        "work": 24
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 512,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50770,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 56,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 512,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-large/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50770,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 56,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 512,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 56,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 512,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "fragmented-small/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 56,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 1024,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 1536,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50770,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 1024,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 1536,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-large/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50770,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 1024,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 1536,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 1024,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 1536,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 2070
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "free-small/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/ids/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-large/owned/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/ids/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "gap-small/owned/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/ids/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116352,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/ids/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 516,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 512,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1044
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/ids/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/owned/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116352,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/owned/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 516,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 512,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1044
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-large/owned/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 32768,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 116434,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 4096,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/ids/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1984,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/ids/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 516,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 512,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1044
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/ids/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/owned/aligned": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1984,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/owned/scalar": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 516,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 512,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1044
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "last-small/owned/tiny": {
+      "decisions": {
+        "witness": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 864,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 2066,
+        "closure": 0,
+        "counts": 2,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 16,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 6,
+        "unwound": 0,
+        "work": 28
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/ids/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 25344,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 50688,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-large/owned/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/ids/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 512,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 514,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 1046
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "reversed-small/owned/tiny": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 4,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 2,
+        "unwound": 0,
+        "work": 26
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/ids/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 32760,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32762,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 65520,
+        "unwound": 0,
+        "work": 131062
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/ids/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 98280,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32762,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131062
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/owned/aligned": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 32760,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32762,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 65520,
+        "unwound": 0,
+        "work": 131062
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/owned/scalar": {
+      "decisions": {
+        "empty": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 6,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 82,
+        "closure": 4,
+        "counts": 98280,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32762,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131062
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16380/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/ids/aligned": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 32764,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32764,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 65528,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/ids/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/ids/scalar": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 98292,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32764,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/ids/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/owned/aligned": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 32764,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32764,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 65528,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/owned/off": {
+      "decisions": {
+        "none": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 0
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1600,
+        "closure": 0,
+        "counts": 0,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 0,
+        "lookups": 0,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 0
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/owned/scalar": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 98292,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 32764,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 0,
+        "unwound": 0,
+        "work": 131072
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    },
+    "work-16384/owned/tiny": {
+      "decisions": {
+        "work_limit": 2
+      },
+      "frames": 2,
+      "maxima": {
+        "frontier": 0,
+        "peak": 800,
+        "vertices": 1
+      },
+      "statuses": {
+        "ok": 2
+      },
+      "tickets": 2,
+      "totals": {
+        "admitted": 1682,
+        "closure": 0,
+        "counts": 28,
+        "flat": 0,
+        "initialization": 0,
+        "leading": 28,
+        "lookups": 16,
+        "materialized": 0,
+        "probes": 0,
+        "refusals": 0,
+        "refused": 0,
+        "spill": 0,
+        "spoke": 56,
+        "unwound": 0,
+        "work": 128
+      },
+      "typed": 2,
+      "validation": {
+        "ok": 2
+      }
+    }
+  },
+  "commitments": [],
+  "comparisons": {
+    "depth-16/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "depth-16/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "depth-17/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "depth-17/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "depth-4096/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "scalar_incomplete": 2
+      }
+    },
+    "depth-4096/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "scalar_incomplete": 2
+      }
+    },
+    "depth-4097/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "scalar_incomplete": 2
+      }
+    },
+    "depth-4097/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "scalar_incomplete": 2
+      }
+    },
+    "direct-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "direct-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "direct-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "direct-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "duplicate-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "duplicate-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "duplicate-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "duplicate-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "first-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "first-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "first-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "first-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "fragmented-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "fragmented-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "fragmented-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "fragmented-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "free-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "free-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "free-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "free-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "gap-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "gap-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "gap-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "gap-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "last-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "last-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "last-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "last-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "reversed-large/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "reversed-large/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "reversed-small/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "reversed-small/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "aligned_lower": 2
+      }
+    },
+    "work-16380/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "work-16380/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "equal": 2
+      }
+    },
+    "work-16384/ids": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "scalar_incomplete": 2
+      }
+    },
+    "work-16384/owned": {
+      "empty_after_memory": {},
+      "status_pairs": {
+        "aligned/typed/typed": 2,
+        "scalar/typed/typed": 2,
+        "tiny/typed/typed": 2
+      },
+      "work": {
+        "scalar_incomplete": 2
+      }
+    }
+  },
+  "errors": {},
+  "format": "component-results-v1",
+  "metadata": {
+    "binary": "7fd843bd09f43832c2c585f06d5ac7270be1dde289e222144c5dd8c2e79087bb",
+    "host": "shared",
+    "machine": "arm64",
+    "plan": "3100717d1ae005ca82c6d585656eb5afae12285467e194d16537b400fc64cb5a",
+    "rss_unit": "bytes",
+    "runner": "379c1e3e17d53a8d5b894cc3c9511d9e0f5fa287",
+    "system": "Darwin",
+    "worker": "379c1e3e17d53a8d5b894cc3c9511d9e0f5fa287"
+  },
+  "processes": {
+    "clean": 22,
+    "count": 22,
+    "exits": {
+      "0": 22
+    },
+    "faults_major": 0,
+    "faults_minor": 16023,
+    "maxrss": 25296896,
+    "ready": 22
+  }
+}
