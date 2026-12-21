@@ -105,7 +105,7 @@ impl Directory {
         debug_assert!(label.count as usize <= self.n);
         if label.layer != END {
             self.layers[label.layer as usize].erase(k, space);
-        } else if matches!(self.plan, Plan::Dense | Plan::Runs | Plan::Bits)
+        } else if (self.plan.packed() || matches!(self.plan, Plan::Dense | Plan::Runs))
             && label.count as usize == self.n.div_ceil(2)
             && self.n > 1
         {

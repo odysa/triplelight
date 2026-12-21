@@ -27,27 +27,31 @@ pub(in crate::path::crj) enum Plan {
     Dense,
     Runs,
     Bits,
+    Cache,
+    Branch,
+    Fold,
+    Switch,
 }
 
 impl Plan {
-    fn ranked(self) -> bool {
-        matches!(
-            self,
-            Self::Prefix | Self::Universal | Self::Dense | Self::Runs | Self::Bits
-        )
+    fn masked(self) -> bool {
+        matches!(self, Self::Cache | Self::Branch | Self::Fold | Self::Switch)
     }
+
+    fn packed(self) -> bool {
+        self == Self::Bits || self.masked()
+    }
+
+    fn ranked(self) -> bool {
+        self.packed()
+            || matches!(
+                self,
+                Self::Prefix | Self::Universal | Self::Dense | Self::Runs
+            )
+    }
+
     fn dynamic(self) -> bool {
-        matches!(
-            self,
-            Self::Frontier
-                | Self::Pivot
-                | Self::Double
-                | Self::Prefix
-                | Self::Universal
-                | Self::Dense
-                | Self::Runs
-                | Self::Bits
-        )
+        self.ranked() || matches!(self, Self::Frontier | Self::Pivot | Self::Double)
     }
 
     fn name(self) -> &'static str {
@@ -64,6 +68,10 @@ impl Plan {
             Self::Dense => "dense",
             Self::Runs => "runs",
             Self::Bits => "bits",
+            Self::Cache => "cache",
+            Self::Branch => "branch",
+            Self::Fold => "fold",
+            Self::Switch => "switch",
         }
     }
 }

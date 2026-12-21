@@ -53,6 +53,10 @@ impl Maxima {
         })
     }
 
+    pub(super) fn width(&self) -> usize {
+        self.capacity
+    }
+
     pub(super) fn at(&self, k: u32) -> u32 {
         self.values[self.capacity + k as usize]
     }
@@ -60,7 +64,7 @@ impl Maxima {
     /// Leaves retain exact ranks even in packed mode. Internal nodes
     /// summarize ranks 1..=31. Bit 31 must always remain visible,
     /// representing both unassigned columns and larger ranks.
-    fn mask(&self, i: usize) -> u32 {
+    pub(super) fn mask(&self, i: usize) -> u32 {
         let value = self.values[i];
         if i < self.capacity || value == 0 {
             value

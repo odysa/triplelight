@@ -277,7 +277,16 @@ impl Order {
             .unwrap_or(&mut self.live);
         let hit = |k: u32| walks.arrived(self.slots.get(k as usize)?.cursor, row.first);
         while (start as usize) < self.slots.len() {
-            let k = layer.successor(start, hit, stats, space);
+            let masked = self.rank.as_mut().and_then(|rank| {
+                rank.candidate(
+                    start,
+                    row.first,
+                    |i| hit(i).is_some(),
+                    &mut stats.rank,
+                    space,
+                )
+            });
+            let k = masked.unwrap_or_else(|| layer.successor(start, hit, stats, space));
             let slot = *self.slots.get(k as usize)?;
             if stats.checks.is_multiple_of(4096) {
                 space.check()
@@ -326,6 +335,7 @@ impl Order {
         &mut self,
         row: Role,
         column: Role,
+        checkpoint: [u64; 2],
         walks: &Searches<'_>,
         stats: &mut Stats,
         space: &mut Space<'_>,
@@ -334,7 +344,7 @@ impl Order {
             return [END; 2];
         }
         let (tips, pages) = walks.checkpoint(row, column);
-        Ranked::protect(&mut self.rank, pages, &mut stats.rank, space);
+        Ranked::protect(&mut self.rank, pages, checkpoint, &mut stats.rank, space);
         tips
     }
 
@@ -419,6 +429,7 @@ impl Product<'_> {
                 let prior = order.prepare(
                     row.cursor,
                     slot.cursor,
+                    [before, *calls as u64],
                     walks,
                     &mut self.trial.frontier,
                     space,

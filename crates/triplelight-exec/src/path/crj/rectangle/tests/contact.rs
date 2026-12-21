@@ -1,4 +1,5 @@
 mod activation;
+mod masks;
 mod ranks;
 
 use super::*;
@@ -12,6 +13,18 @@ fn run(
     limit: u64,
     expected: Option<u64>,
 ) -> String {
+    let (answer, line) = diagnostic(plan, graph, axes, sweep, limit);
+    assert_eq!(answer, expected, "{line}");
+    line
+}
+
+fn diagnostic(
+    plan: Strategy,
+    graph: &impl crate::storage::Snapshot,
+    axes: [&[(TermId, u64)]; 2],
+    sweep: Sweep,
+    limit: u64,
+) -> (Option<u64>, String) {
     let name = format!(
         "tl-contact-{}-{:?}",
         std::process::id(),
@@ -31,10 +44,9 @@ fn run(
         .count(graph, batch, sweep, plan, None, None);
     let line = std::fs::read_to_string(&log).unwrap();
     std::fs::remove_file(log).unwrap();
-    assert_eq!(answer, expected, "{line}");
     assert_eq!(budget.used(), 0);
     assert_eq!(line.lines().count(), 1);
-    line
+    (answer, line)
 }
 
 fn field(line: &str, name: &str) -> u64 {
@@ -273,6 +285,10 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactDense,
                 Strategy::ContactRuns,
                 Strategy::ContactBits,
+                Strategy::ContactCache,
+                Strategy::ContactBranch,
+                Strategy::ContactFold,
+                Strategy::ContactSwitch,
             ] {
                 let denied = attempt(plan, upper);
                 assert!(denied.contains(r#""contact_index_declined":true"#));
