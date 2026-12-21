@@ -22,6 +22,8 @@ use words::Words;
 
 const LISTS: usize = 8;
 const SLOTS: usize = 32;
+// The selective filter and progressive coverage retain their own
+// 512-row threshold. Only full posting construction is tunable.
 const MIN_ROWS: u64 = 512;
 type Key = [TermId; 2];
 
@@ -238,10 +240,18 @@ impl Residents {
 pub(super) struct Pool {
     mode: Mode,
     shape: Shape,
+    posting_floor: u16,
     limit: usize,
     available: Arc<AtomicUsize>,
     residents: Mutex<Residents>,
     keys: AtomicU64,
+}
+
+fn posting_floor(value: Option<&str>) -> u16 {
+    value
+        .and_then(|text| text.parse().ok())
+        .filter(|rows| (32..=MIN_ROWS as u16).contains(rows))
+        .unwrap_or(MIN_ROWS as u16)
 }
 
 impl Pool {
@@ -271,13 +281,16 @@ impl Pool {
                 size_of::<Posting>() + 64
             );
         }
-        Some(Box::new(Self::new(mode, shape, limit)))
+        let mut pool = Self::new(mode, shape, limit);
+        pool.posting_floor = posting_floor(std::env::var("TL_PACKED_MIN_ROWS").ok().as_deref());
+        Some(Box::new(pool))
     }
 
     fn new(mode: Mode, shape: Shape, limit: usize) -> Self {
         Self {
             mode,
             shape,
+            posting_floor: MIN_ROWS as u16,
             limit,
             available: Arc::new(AtomicUsize::new(limit)),
             residents: Mutex::default(),
@@ -474,7 +487,7 @@ impl DiskIndex<3> {
         }
         let range = self.range(&key)?;
         let n = range.end - range.start;
-        if n < MIN_ROWS {
+        if n < u64::from(pool.posting_floor) {
             return Ok(None);
         }
         let (lo, hi) = (self.get(range.start)?[2], self.get(range.end - 1)?[2]);
@@ -588,11 +601,11 @@ fn intersect_postings<'a>(
         };
         pinned.push(posting);
     }
-    Ok(Some(Tail::common(
-        pinned.iter().map(|p| &p.tail),
-        check,
-        emit,
-    )))
+    let rows = Tail::common(pinned.iter().map(|p| &p.tail), check, emit);
+    if tracing() {
+        eprintln!("packed_intersection inputs={} rows={rows}", pinned.len());
+    }
+    Ok(Some(rows))
 }
 
 // A resident posting accelerates any cursor. The adapter has no access
