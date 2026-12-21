@@ -6,6 +6,7 @@ mod bands;
 mod bits;
 mod codes;
 mod columns;
+mod forest;
 mod image;
 mod quotient;
 mod reverse;
@@ -19,6 +20,7 @@ use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
 use bands::Bands;
 use bits::{Bits, Code, Matrix};
+use forest::Forest;
 use quotient::Quotients;
 use scan::Tail;
 use std::io;
@@ -29,6 +31,7 @@ pub struct Relation {
     subjects: Bits,
     predicates: Matrix,
     bands: Bands,
+    forest: Option<Forest>,
     terminals: Option<Terminals>,
     quotients: Option<Quotients>,
 }
@@ -74,7 +77,20 @@ impl Relation {
         let (terminals, removed, expected) =
             Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
         let initial = preordered.then_some(objects);
-        let relation = Self::residual::<C>(input, terminals, removed, initial, chain, quotient);
+        let forest = if budget == 0 && quotient.is_none() && chain == "off" {
+            std::env::var("TL_SUCCINCT_FOREST").ok()
+        } else {
+            None
+        };
+        let relation = Self::residual::<C>(
+            input,
+            terminals,
+            removed,
+            initial,
+            chain,
+            quotient,
+            forest.as_deref(),
+        );
         if let Some(price) = expected {
             let size = relation.size();
             assert_eq!(
@@ -95,6 +111,7 @@ impl Relation {
         initial: Option<Vec<u64>>,
         chain: &str,
         quotient: Option<usize>,
+        forest_mode: Option<&str>,
     ) -> Self {
         let preordered = initial.is_some();
         let mut objects = initial.unwrap_or_default();
@@ -126,7 +143,9 @@ impl Relation {
                 Alphabet::distinct(objects)
             },
         ];
-        let subjects = Bits::starts(m, starts.into_iter());
+        let ordinary = forest_mode
+            .is_none()
+            .then(|| Bits::starts(m, std::mem::take(&mut starts).into_iter()));
         let direct = if codes::Direct::enabled("emit") {
             [
                 None,
@@ -150,14 +169,23 @@ impl Relation {
             *cursor = offset;
             offset += len;
         }
-        let predicates = C::finish(
-            labels
-                .into_iter()
-                .map(|p| C::ordinal(by_id(1, p)))
-                .collect(),
-            domain[1].len(),
-            true,
-        );
+        let labels: Vec<_> = labels
+            .into_iter()
+            .map(|p| C::ordinal(by_id(1, p)))
+            .collect();
+        let sigma = domain[1].len();
+        let compiled = forest_mode.and_then(|mode| Forest::build(&starts, &labels, sigma, mode));
+        let (subjects, predicates, forest) = if let Some((a, x, f)) = compiled {
+            drop(starts);
+            drop(labels);
+            (a, x, Some(f))
+        } else {
+            (
+                ordinary.unwrap_or_else(|| Bits::starts(m, starts.into_iter())),
+                C::finish(labels, sigma, true),
+                None,
+            )
+        };
         let mut positions = Vec::with_capacity(m);
         let mut stream = vec![C::default(); n];
         let mut previous = None;
@@ -180,6 +208,7 @@ impl Relation {
             subjects,
             predicates,
             bands,
+            forest,
             terminals,
             quotients,
         }
@@ -478,10 +507,19 @@ impl Relation {
         work: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) {
-        if lo == 0 && hi.is_none() && self.try_transport(order, prefix, work, emit) {
+        if self.forest.is_none()
+            && lo == 0
+            && hi.is_none()
+            && self.try_transport(order, prefix, work, emit)
+        {
             return;
         }
-        if prefix.is_empty() && lo == 0 && hi.is_none() && self.use_columns() {
+        if self.forest.is_none()
+            && prefix.is_empty()
+            && lo == 0
+            && hi.is_none()
+            && self.use_columns()
+        {
             self.columns(order, work, emit);
         } else {
             self.scalar(order, prefix, lo, hi, work, emit);

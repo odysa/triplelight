@@ -23,8 +23,7 @@ impl Reverse {
     /// X_p maps SP group cuts to PS group cuts. The expansion B must
     /// occur between X_p and Y_o. Ranks count groups before B, edges after.
     fn boundary(&self, index: &Relation, s: usize, w: &mut Work) -> usize {
-        let group = index.subjects.cut(s, w);
-        let row = index.predicates.boundary(group, self.p, w);
+        let row = index.p_cut(self.p, s, w);
         let edge = index.bands.starts().cut(row, w);
         index.bands.boundary(edge, self.o, w)
     }
