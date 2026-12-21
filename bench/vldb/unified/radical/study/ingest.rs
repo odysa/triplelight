@@ -8,7 +8,7 @@ pub mod radical;
 use contract::{Index, Triple, Work, ORDERS};
 use radical::{Relation, Routing, Shape};
 use std::fs::{File, OpenOptions};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::time::Instant;
 
 #[derive(Clone, Copy)]
@@ -75,20 +75,24 @@ fn number(s: &str) -> io::Result<u64> {
 
 fn input(kind: &str, source: &str) -> io::Result<Box<dyn Iterator<Item = io::Result<Triple>>>> {
     if kind == "file" {
-        let file = File::open(source)?;
-        let bytes = file.metadata()?.len();
-        if bytes % 24 != 0 {
-            return Err(io::Error::other("truncated SPO record"));
-        }
-        let mut file = BufReader::new(file);
-        Ok(Box::new((0..bytes / 24).map(move |_| {
-            let mut row = [0; 3];
-            for id in &mut row {
-                let mut v = [0; 8];
-                file.read_exact(&mut v)?;
-                *id = u64::from_le_bytes(v);
+        let source: Box<dyn Read> = if source == "-" {
+            Box::new(io::stdin().lock())
+        } else {
+            Box::new(File::open(source)?)
+        };
+        let mut input = BufReader::with_capacity(24 * 4096, source);
+        Ok(Box::new(std::iter::from_fn(move || {
+            match input.fill_buf() {
+                Err(e) => return Some(Err(e)),
+                Ok([]) => return None,
+                Ok(_) => {}
             }
-            Ok(row)
+            let mut bytes = [0u8; 24];
+            Some(input.read_exact(&mut bytes).map(|()| {
+                std::array::from_fn(|i| {
+                    u64::from_le_bytes(bytes[8 * i..8 * (i + 1)].try_into().unwrap())
+                })
+            }))
         })))
     } else {
         let graph = Pattern::parse(kind)?;
@@ -134,20 +138,98 @@ fn verify(kind: &str, source: &str, path: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Explicit, separately charged fixture preparation. Existing POS sources
+/// skip this stage. The converter itself has no access to this allocation.
+fn prepare(kind: &str, source: &str, path: &str) -> io::Result<()> {
+    let mut rows = input(kind, source)?.collect::<io::Result<Vec<_>>>()?;
+    assert!(rows.is_sorted());
+    for row in &mut rows {
+        row.rotate_left(1);
+    }
+    rows.sort_unstable();
+    let mut file = BufWriter::new(File::create_new(path)?);
+    for id in rows.iter().flatten() {
+        file.write_all(&id.to_le_bytes())?;
+    }
+    file.flush()?;
+    file.get_ref().sync_data()?;
+    println!(
+        "sorted_rows={} ordered_bytes={}",
+        rows.len(),
+        file.get_ref().metadata()?.len()
+    );
+    Ok(())
+}
+
+/// Compare the reconstructed graph to an independent canonical stream
+/// without retaining all source rows or relying on a hash collision bound.
+fn verify_spo(kind: &str, source: &str, path: &str) -> io::Result<()> {
+    let db = Relation::open(&std::fs::read(path)?)?;
+    let mut last = None;
+    let mut rows = input(kind, source)?.filter(|item| {
+        let Ok(row) = item else {
+            return true;
+        };
+        if last == Some(*row) {
+            return false;
+        }
+        last = Some(*row);
+        true
+    });
+    let mut verdict = Ok(());
+    let mut w = Work::default();
+    db.visit(ORDERS[0], &[], 0, None, &mut w, &mut |row| {
+        verdict = match rows.next() {
+            Some(Err(e)) => Err(e),
+            Some(Ok(expected)) if expected == row => Ok(()),
+            _ => Err(io::Error::other("SPO disagreement")),
+        };
+        verdict.is_ok()
+    });
+    verdict?;
+    if rows.next().transpose()?.is_some() {
+        return Err(io::Error::other("trailing SPO records"));
+    }
+    println!(
+        "verified=1 distinct={} read_bytes={}",
+        w.decoded, w.read_bytes
+    );
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let [mode, kind, source, block, scratch, output] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|cut|whole|verify GRAPH|file N|SPO.bin BLOCK SPILL IMAGE",
+            "carry|grid|cut|whole|pair|native|prepare|verify|verify-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE",
         ));
     };
-    if mode == "verify" {
-        return verify(kind, source, output);
+    match mode.as_str() {
+        "verify" => return verify(kind, source, output),
+        "verify-spo" => return verify_spo(kind, source, output),
+        "prepare" => return prepare(kind, source, output),
+        _ => {}
     }
     let block = block.parse::<usize>().map_err(io::Error::other)?;
     let begin = Instant::now();
     let rows = input(kind, source)?;
     let (db, work) = match mode.as_str() {
+        "native" | "pair" => {
+            if source == "-" && scratch == "-" {
+                return Err(io::Error::other("two streams need separate inputs"));
+            }
+            let pos = input("file", scratch)?.map(|item| {
+                item.map(|mut row| {
+                    if mode == "native" {
+                        row.rotate_right(1);
+                    }
+                    row
+                })
+            });
+            let (db, w) = Relation::migrate(rows, pos, block)?;
+            println!("pos_source={} rank_bytes={} lookup_bytes={} label_mask_bytes={} largest_star={} largest_bucket={}",w.pos_source,w.rank_bytes,w.lookup_bytes,w.label_mask_bytes,w.largest_star,w.largest_bucket);
+            (db, Some(w.counts))
+        }
         "whole" => {
             let rows = rows.collect::<io::Result<Vec<_>>>()?;
             (Relation::routed(&rows, Shape::Runs, Routing::Reverse), None)

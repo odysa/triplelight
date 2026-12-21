@@ -2,7 +2,7 @@
 //! parent. Otherwise an implicit interval tree prunes by largest end.
 mod directory;
 mod fold;
-use super::packed::{invalid, Body, Column};
+use super::packed::{invalid, Body, Column, Scatter};
 use crate::contract::Work;
 use directory::Directory;
 pub use directory::SpanIndex;
@@ -21,23 +21,26 @@ pub(super) struct Spans {
 fn maxima(
     block: Range<usize>,
     range: &mut impl FnMut(usize) -> Range<usize>,
-    links: &mut [u64],
+    emit: &mut impl FnMut(usize, u64),
 ) -> usize {
     if block.is_empty() {
         return 0;
     }
     let mid = block.start + block.len() / 2;
     let end = range(mid).end;
-    let left = maxima(block.start..mid, range, links);
-    let right = maxima(mid + 1..block.end, range, links);
+    let left = maxima(block.start..mid, range, emit);
+    let right = maxima(mid + 1..block.end, range, emit);
     let furthest = end.max(left).max(right);
-    links[mid] = (furthest - end) as u64;
+    emit(mid, (furthest - end) as u64);
     furthest
 }
 
-fn navigation(n: usize, mut range: impl FnMut(usize) -> Range<usize>) -> (bool, Vec<u64>) {
+fn laminar(
+    n: usize,
+    range: &mut impl FnMut(usize) -> Range<usize>,
+    mut emit: impl FnMut(usize, u64),
+) -> bool {
     let mut path: Vec<(usize, usize)> = Vec::new();
-    let mut links = vec![0; n];
     for i in 0..n {
         let span = range(i);
         while path.last().is_some_and(|&(_, e)| e <= span.start) {
@@ -45,15 +48,25 @@ fn navigation(n: usize, mut range: impl FnMut(usize) -> Range<usize>) -> (bool, 
         }
         if let Some(&(parent, end)) = path.last() {
             if span.end > end {
-                drop(path);
-                maxima(0..n, &mut range, &mut links);
-                return (true, links);
+                return false;
             }
-            links[i] = (i - parent) as u64;
+            emit(i, (i - parent) as u64);
+        } else {
+            emit(i, 0);
         }
         path.push((i, span.end));
     }
-    (false, links)
+    true
+}
+
+fn navigation(n: usize, mut range: impl FnMut(usize) -> Range<usize>) -> (bool, Vec<u64>) {
+    let mut links = vec![0; n];
+    let mut set = |i: usize, v| links[i] = v;
+    let crossing = !laminar(n, &mut range, &mut set);
+    if crossing {
+        maxima(0..n, &mut range, &mut set);
+    }
+    (crossing, links)
 }
 
 impl Spans {
@@ -72,6 +85,32 @@ impl Spans {
             Column::new(&links),
             crossing,
         )
+    }
+
+    /// Assemble navigation from already packed nonimplicit intervals.
+    /// Determine the exact width before writing links. Both navigators
+    /// produce at least one zero on a nonempty input.
+    pub fn indexed(starts: Column, lengths: Column) -> Self {
+        let n = starts.len();
+        let mut w = Work::default();
+        let mut range = |i| {
+            let start = starts.get(i, &mut w) as usize;
+            start..start + lengths.get(i, &mut w) as usize
+        };
+        let mut high = 0;
+        let crossing = !laminar(n, &mut range, |_, v| high = high.max(v));
+        if crossing {
+            high = 0;
+            maxima(0..n, &mut range, &mut |_, v| high = high.max(v));
+        }
+        let mut links = Scatter::new(n, high);
+        let mut place = |i, v| links.place(i, v);
+        if crossing {
+            maxima(0..n, &mut range, &mut place);
+        } else {
+            assert!(laminar(n, &mut range, place));
+        }
+        Self::open(starts, lengths, links.finish(), crossing)
     }
 
     pub fn open(starts: Column, lengths: Column, links: Column, crossing: bool) -> Self {
