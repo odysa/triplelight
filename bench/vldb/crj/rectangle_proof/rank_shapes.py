@@ -42,6 +42,7 @@ def hubs(n, k, *, name="split", holes=0):
         edges.append((g, y))
         sizes[g] += 1
     exact = None
-    if n - holes >= 3 and sizes[-1] >= k + 2:
+    many = omitted is None and k >= 2 and min(sizes) >= 2
+    if n - holes >= 3 and (sizes[-1] >= k + 2 or many):
         exact = (k + 5) * n + holes * (n - k - 1)
     return (Snapshot(range(k + 4 * n), edges), left, right), exact

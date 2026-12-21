@@ -224,6 +224,14 @@ events beyond depth $q+3$. Across those columns this pays the
 $(k+2)b$ possibly missing forward events. All these charges are
 disjoint.
 
+For $k\ge2$, two targets per hub suffice instead of $k+2$ at
+the last hub. If an ordinary forward row is short by $d$ events
+it misses at least $\min(k,d)$ of the hubs. Each target using any
+of those hubs must discover that row's private $x_i$. These are
+distinct events beyond depth $q+3$, and
+$2\min(k,d)\ge d$ for $1\le d\le k+2$. This includes the
+33-hub rank overflow check at size 127.
+
 **Trap.** For $k\ge3$ make $H_0$ the only hub of $y_0$. Every
 $x_i$ except $x_0$ replaces its edge to $H_0$ by an edge to $y_0$.
 Distribute $y_j$ for $j>0$ among the remaining hubs in consecutive
@@ -551,3 +559,118 @@ The first two rows show opposite decisions after rotating one
 shore. These counts give no evidence for a default change. The
 probability model concerns cached calls only. The private event
 bound still holds on every individual draw sequence.
+
+## Independent native rank replay
+
+Native source `2191524584c6622c162de1ccf47075c71956e3a9` implements
+six plus-only controls. They share preclosing, negative retirement
+and weighted direct/group checks. The native rank implementation
+uses local successors followed by a rank search and, where enabled,
+a dense jump. Any movement restarts the local search. Thus native
+ordinal checks can exceed the simultaneous histogram lookups
+described above. The direct checker expands every ordinal, tests
+the retained evidence for each skip and reconstructs the charged
+arrays. Native unit counters, the exhaustive Python sweep and the
+implicit solver agree on all checked calls. Cell-level native
+traces are available for the smaller weighted tests.
+
+* **Double** reserves four successor layers for two promoted
+  vertices, allowing a column to be hidden by either one.
+* **Prefix**, **Universal** and **Dense** use the initial interval
+  of ranks and a maximum segment tree. Universal adds the complete
+  reverse proof. Dense adds the half-support lock.
+* **Runs** combines the dense guard with a minimum and maximum
+  segment tree. When a rank is hidden, skip to the first ordinal
+  outside the current consecutive interval containing it.
+* **Bits** uses the same guard with a 32-bit summary. Bits zero
+  through 30 represent ranks one through 31. The high bit covers
+  both unassigned and higher ranks. It stays exposed in the tree.
+  At a leaf a higher rank gets an exact membership check against
+  the row. A hit can skip that column and following covered low
+  ranks, with a new test needed at the next high bit.
+
+The [64-bit unit ledger](../bench/results/crj-rectangle-proof/rank-units.json)
+includes 120 positive profiles and six separate pressure cases.
+There are 127 sources and 127 targets on the positive controls,
+ten shapes in both orientations for each policy. The cases include
+33 promoted ranks. Every policy consumes the same 56,384 private
+events over its 20 profiles. The last column is the largest sum
+within a profile of the three index, rank and jump charges.
+
+| Policy | Explicit | Ordinal checks | Local hops | Rank jumps | Largest charged sum, bytes |
+|---|---:|---:|---:|---:|---:|
+| Double | 170,790 | 171,074 | 284 | — | 21,408 |
+| Prefix | 161,301 | 173,961 | 284 | 12,376 | 33,212 |
+| Universal | 70,612 | 83,049 | 284 | 12,153 | 33,212 |
+| Dense | 50,522 | 63,123 | 284 | 12,153 | 79,408 |
+| Runs | 24,834 | 42,979 | 284 | 17,697 | 82,464 |
+| Bits | 24,834 | 33,343 | 284 | 8,061 | 79,408 |
+
+On Alternating in row order, Runs and Bits both made 661 explicit
+visits. Their rank jumps were 10,236 and 225 respectively. On
+Split with 33 hubs, both made 4,469 explicit visits, but Bits rose
+to 4,512 rank jumps against 4,137 for Runs. None of these fixtures
+forced alternating local and rank eliminations. That remains a
+separate cost from alternating between two rank intervals.
+
+**Memory reconstruction.** Let $g$ be the number of first-label
+groups, $l$ their total number of columns and $p$ the next power
+of two at least $l$. For these indexed policies on the tested
+64-bit layout, start with $1024+16m+8g+36l$ bytes. Add $36l$
+for Double. For Prefix, Universal, Dense or Bits add $8l+8p$,
+and for Runs add $24l+16p$. Reverse arrival ordinals price the
+local jump vectors as in the earlier proof. The rank directory
+charges 24 bytes per label record, four per hash slot at a maximum
+three-quarter load, eight per waiting posting, 48 per allocated
+dense-layer header and $12l$ per initialized dense layer. Vectors
+grow to powers of two, at least four entries on first use, or
+eight for hash slots. These are internal charges. Process resident
+memory requires a separate measurement.
+
+The pressure graph has 64 sources of mass two and 64 targets
+of mass three. The first 63 rows reach one common hub, and the
+last reaches a disconnected sink. Dense, Runs and Bits each
+returned 24,192 using 132 events and one explicit negative.
+The native test repeats each with a cap one byte below the peak
+observed in its first run. The rank directory then releases its
+reservation before the next mandatory allocation. Its last report
+contains one label, 64 postings and 1,600 charged bytes, versus
+two labels, 65 postings and 2,112 bytes on the full run. The
+checker verifies the lower observed peak, both internal charges
+and the retained schedule. These specific thresholds are build
+dependent.
+
+**Weighted checks.** The 168 captures comprise 28 controls apiece
+for [Double](../bench/results/crj-rectangle-proof/contact-double.json),
+[Prefix](../bench/results/crj-rectangle-proof/contact-prefix.json),
+[Universal](../bench/results/crj-rectangle-proof/contact-universal.json),
+[Dense](../bench/results/crj-rectangle-proof/contact-dense.json),
+[Runs](../bench/results/crj-rectangle-proof/contact-runs.json)
+and [Bits](../bench/results/crj-rectangle-proof/contact-bits.json).
+Each policy consumed 316 events and 40 explicit visits. Universal
+and its extensions drop from 64 to 56 ordinal checks but incur
+additional index work. No weighted sample showed a rank jump.
+The test-only [ordinal replay](../bench/vldb/crj/rectangle_proof/rank_dispatch.py)
+also checks 2,116 mixed-sign and unbalanced fixtures in all six
+reference policies. Native unit and weighted captures each
+reproduced in a second run.
+
+Use the [weighted setup](crj-rectangle-proof.md) for the paths
+to the corresponding unit and query workers, matching Rust library and
+private output folder. The captures here used debug test workers.
+
+```sh
+for policy in double prefix universal dense runs bits
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+"$unit" path::crj::rectangle::tests::contact::ranks:: \
+    exchanging_a_histogram_keeps_room_for_the_next_arrival_page \
+    --test-threads 1 --nocapture > "$private/rank.log"
+python3 -B -m "$proof.rank_units" "$private/rank.log" \
+    | cmp - "$out/rank-units.json"
+```
