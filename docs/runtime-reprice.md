@@ -255,6 +255,10 @@ engine. These are controlled logical charges on a shared host.
 The experiment provides no allocator, RSS, device I/O or latency
 claim.
 
+The [observed policy](runtime-observed.md) uses those same intervals
+to price actual probe offsets. Its unit-price savings on the added
+fixtures depend entirely on the placement of internal gaps.
+
 ## Reproduction
 
 Measured worker `b8d044fb114ad5022676f27b01a8c44caf88b00f` on the 64-bit host. Run the Python
