@@ -2,7 +2,7 @@
 //! The graph can contain a full relation. Augment on a heap stack.
 use std::collections::VecDeque;
 
-pub(super) const HARD: u64 = 1 << 61;
+pub(crate) const HARD: u64 = 1 << 61;
 
 #[derive(Clone, Copy)]
 struct Arc {
@@ -18,19 +18,19 @@ struct Vertex {
     distance: usize,
 }
 
-pub(super) struct Network(Vec<Vertex>);
+pub(crate) struct Network(Vec<Vertex>);
 
 impl Network {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Network(vec![Vertex::default(), Vertex::default()])
     }
 
-    pub(super) fn node(&mut self) -> usize {
+    pub(crate) fn node(&mut self) -> usize {
         self.0.push(Vertex::default());
         self.0.len() - 1
     }
 
-    pub(super) fn arc(&mut self, from: usize, to: usize, price: u64) {
+    pub(crate) fn arc(&mut self, from: usize, to: usize, price: u64) {
         if price == 0 {
             return;
         }
@@ -49,7 +49,7 @@ impl Network {
     }
 
     /// Unit of cost for an event. Positive events are on the source side.
-    pub(super) fn fee(&mut self, event: usize, positive: bool, price: u64) {
+    pub(crate) fn fee(&mut self, event: usize, positive: bool, price: u64) {
         if positive {
             self.arc(event, 1, price);
         } else {
@@ -119,7 +119,7 @@ impl Network {
         }
     }
 
-    pub(super) fn solve(mut self) -> (u64, Vec<bool>) {
+    pub(crate) fn solve(mut self) -> (u64, Vec<bool>) {
         let mut price = 0;
         let mut path = vec![];
         while self.levels() {

@@ -3,11 +3,28 @@ from pathlib import Path
 import unittest
 
 import batch_panel
+import signature_model
 
 ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Batch(unittest.TestCase):
+    def test_dual_charges_cover_every_owner_activation(self):
+        groups = [tuple(i for i in range(3) if mask >> i & 1) for mask in range(1,8)]
+        for bits in range(128):
+            demand = {g:2+j%5 for j,g in enumerate(groups) if bits >> j & 1}
+            fees = [3,5,8]
+            target = min(sum(fees[i] for i in active) +
+                         sum(value for g,value in demand.items() if not set(g)<=active)
+                         for active in map(set,[(),*groups]))
+            self.assertEqual(signature_model.packing(demand,fees.copy()),target)
+
+    def test_overlaps_preserve_the_option_to_mix(self):
+        tasks = [([*range(64),64+i//2,96+i],[y for y in range(16) if (y+i)%3])
+                 for i in range(8)]
+        direct,share,cut = signature_model.objective(tasks)
+        self.assertLess(cut,min(direct,share))
+
     def test_joint_covers_and_cross_query_witnesses(self):
         records = list(batch_panel.replay(ROOT / "shared-v20.jsonl"))
         self.assertEqual(len(records),18)
