@@ -12,10 +12,18 @@ const MAX_FRAMES: usize = 2_048;
 const MAX_PRICE: u64 = 4096;
 
 #[derive(Clone, Copy)]
+enum Storage {
+    Original,
+    Bounded,
+    Stream,
+    Compact,
+}
+
+#[derive(Clone, Copy)]
 pub(super) struct Policy {
     multiple: u64,
     trace: bool,
-    bounded: bool,
+    storage: Storage,
 }
 
 pub(super) fn configured() -> Option<Policy> {
@@ -27,14 +35,16 @@ pub(super) fn configured() -> Option<Policy> {
             Ok("quad") => 4,
             _ => return None,
         };
-        let bounded = match std::env::var("TL_PACKED_FETCH_FRONTIER").as_deref() {
-            Err(std::env::VarError::NotPresent) => false,
-            Ok("bounded") => true,
+        let storage = match std::env::var("TL_PACKED_FETCH_FRONTIER").as_deref() {
+            Err(std::env::VarError::NotPresent) => Storage::Original,
+            Ok("bounded") => Storage::Bounded,
+            Ok("stream") => Storage::Stream,
+            Ok("compact") => Storage::Compact,
             _ => return None,
         };
         Some(Policy {
             multiple,
-            bounded,
+            storage,
             trace: std::env::var_os("TL_PACKED_TRACE").is_some(),
         })
     })
@@ -46,17 +56,125 @@ struct Frame {
     last: bool,
 }
 
+impl Frame {
+    fn at(rank: usize) -> Self {
+        Self {
+            rank,
+            start: 0,
+            last: false,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Run {
+    start: u64,
+    end: u64,
+    count: usize,
+}
+
+impl Run {
+    // Admission and streaming must split at exactly the same boundaries.
+    fn append(&mut self, offset: u64, end: u64, limit: u64) -> Option<Self> {
+        if self.count > 0 && offset == self.end && end - self.start <= limit {
+            self.end = end;
+            self.count += 1;
+            return None;
+        }
+        let previous = std::mem::replace(
+            self,
+            Self {
+                start: offset,
+                end,
+                count: 1,
+            },
+        );
+        (previous.count > 0).then_some(previous)
+    }
+}
+
+// The input was completely validated before issuing the first call.
+// At price zero an optimal plan never buys a positive gap. Within each
+// contiguous span the longest feasible prefixes also give the *latest*
+// starts on lexicographic ties, matching the full predecessor trace.
+fn exact_runs<'a>(
+    blocks: &'a [BlockMeta],
+    windows: &'a [Range<usize>],
+    limit: u64,
+) -> impl Iterator<Item = Run> + 'a {
+    let mut pending = Run::default();
+    let mut requests = windows.iter().cloned().flatten();
+    std::iter::from_fn(move || {
+        for rank in requests.by_ref() {
+            let meta = blocks[rank];
+            let end = meta.offset + u64::from(meta.length);
+            if let Some(complete) = pending.append(meta.offset, end, limit) {
+                return Some(complete);
+            }
+        }
+        (pending.count != 0).then(|| std::mem::take(&mut pending))
+    })
+}
+
 type Candidate = ((i128, usize), usize);
 const _: () = assert!(size_of::<Frame>() + size_of::<Candidate>() <= 72);
 
+// A queued predecessor stores a prefix score, prior calls and its
+// ordinal *within this batch*. File offsets remain full width. Expanding
+// a compact slot consults the immutable request, so order and ties use
+// precisely the same signed subtraction in either representation.
+trait Slot: Copy {
+    fn store(score: i128, calls: usize, ordinal: usize, offset: u64) -> Option<Self>;
+    fn expand(self, offset: impl Fn(usize) -> u64) -> Candidate;
+}
+
+impl Slot for Candidate {
+    fn store(score: i128, calls: usize, ordinal: usize, offset: u64) -> Option<Self> {
+        Some(((score - i128::from(offset), calls), ordinal))
+    }
+
+    fn expand(self, _: impl Fn(usize) -> u64) -> Candidate {
+        self
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Compact {
+    score: u32,
+    calls: u16,
+    ordinal: u16,
+}
+
+const _: () = assert!(
+    size_of::<Compact>() == 8
+        && MAX_FRAMES <= u16::MAX as usize
+        && MAX_FRAMES as u64 * (READ_BYTES as u64 + MAX_PRICE) <= u32::MAX as u64
+);
+
+impl Slot for Compact {
+    fn store(score: i128, calls: usize, ordinal: usize, _: u64) -> Option<Self> {
+        Some(Self {
+            score: u32::try_from(score).ok()?,
+            calls: u16::try_from(calls).ok()?,
+            ordinal: u16::try_from(ordinal).ok()?,
+        })
+    }
+
+    fn expand(self, offset: impl Fn(usize) -> u64) -> Candidate {
+        let ordinal = usize::from(self.ordinal);
+        let key = i128::from(self.score) - i128::from(offset(ordinal));
+        ((key, usize::from(self.calls)), ordinal)
+    }
+}
+
 // The reservation and monotone order are one invariant. In particular,
 // pushing a live start must never trigger an unbudgeted reallocation.
-struct Frontier {
-    entries: VecDeque<Candidate>,
+struct Frontier<T> {
+    entries: VecDeque<T>,
     slots: usize,
 }
 
-impl Frontier {
+impl<T: Slot> Frontier<T> {
     /// The live keys span at most price + 1 integer scores. Across the
     /// deque the prior call count increases at most once, allowing one
     /// extra key on a tie, including the append before expiry.
@@ -75,16 +193,27 @@ impl Frontier {
 
     /// Discard older dominated keys, then return the cheapest start
     /// whose requested byte range still fits the caller's read cap.
-    fn choose(&mut self, next: Candidate, fits: impl Fn(usize) -> bool) -> Option<Candidate> {
-        while self.entries.back().is_some_and(|&(key, _)| key >= next.0) {
+    fn choose(
+        &mut self,
+        next: T,
+        offset: impl Fn(usize) -> u64 + Copy,
+        minimum: u64,
+    ) -> Option<Candidate> {
+        let key = next.expand(offset).0;
+        while self
+            .entries
+            .back()
+            .is_some_and(|v| v.expand(offset).0 >= key)
+        {
             self.entries.pop_back();
         }
         if self.entries.len() == self.slots {
             return None;
         }
         self.entries.push_back(next);
-        while let Some(&best) = self.entries.front() {
-            if fits(best.1) {
+        while let Some(&first) = self.entries.front() {
+            let best = first.expand(offset);
+            if offset(best.1) >= minimum {
                 return Some(best);
             }
             self.entries.pop_front();
@@ -95,6 +224,7 @@ impl Frontier {
 
 struct Plan {
     frames: Vec<Frame>,
+    requested: usize,
     payload: u64,
     exact_reads: usize,
 }
@@ -102,39 +232,74 @@ struct Plan {
 impl Plan {
     /// Exclude projected and nonmonotonic orders. If omitted the caller
     /// retains the ordinary per-window path and its checks.
-    fn collect(blocks: &[BlockMeta], windows: &[Range<usize>], limit: u64) -> Option<Self> {
+    fn collect(
+        blocks: &[BlockMeta],
+        windows: &[Range<usize>],
+        limit: u64,
+        deferred: bool,
+    ) -> Option<Self> {
         let count = windows
             .iter()
             .try_fold(0usize, |sum, r| sum.checked_add(r.len()))?;
         if count == 0 || count > MAX_FRAMES {
             return None;
         }
-        let mut frames = Vec::with_capacity(count);
-        let (mut payload, mut exact_reads, mut start, mut end) = (0, 0, 0, 0);
+        let mut frames = Vec::with_capacity(if deferred { 0 } else { count });
+        let mut pending = Run::default();
+        let (mut payload, mut exact_reads) = (0, 1);
         for rank in windows.iter().cloned().flatten() {
             let meta = blocks.get(rank)?;
             let len = u64::from(meta.length);
-            if meta.offset < end || len > limit {
+            if meta.offset < pending.end || len > limit || (deferred && len == 0) {
                 return None;
             }
             let next = meta.offset.checked_add(len)?;
-            if frames.is_empty() || meta.offset != end || next - start > limit {
+            if pending.append(meta.offset, next, limit).is_some() {
                 exact_reads += 1;
-                start = meta.offset;
             }
-            end = next;
             payload += len;
-            frames.push(Frame {
-                rank,
-                start: 0,
-                last: false,
-            });
+            if !deferred {
+                frames.push(Frame::at(rank));
+            }
         }
         Some(Self {
             frames,
+            requested: count,
             payload,
             exact_reads,
         })
+    }
+
+    /// Validate every rank before allocation of a deferred plan. A zero
+    /// price in stream mode requires neither frames nor predecessors.
+    fn prepare(
+        blocks: &[BlockMeta],
+        windows: &[Range<usize>],
+        limit: u64,
+        policy: Policy,
+    ) -> Option<(Self, u64, usize)> {
+        let deferred = matches!(policy.storage, Storage::Stream | Storage::Compact);
+        if deferred && limit > READ_BYTES as u64 {
+            return None;
+        }
+        let mut plan = Self::collect(blocks, windows, limit, deferred)?;
+        let price = plan.price(policy.multiple);
+        if deferred {
+            if price == 0 {
+                return Some((plan, price, 0));
+            }
+            plan.frames.try_reserve_exact(plan.requested).ok()?;
+            plan.frames
+                .extend(windows.iter().cloned().flatten().map(Frame::at));
+        }
+        let slots = match policy.storage {
+            Storage::Compact => plan.partition::<Compact>(blocks, limit, price, true)?,
+            Storage::Original => plan.partition::<Candidate>(blocks, limit, price, false)?,
+            Storage::Bounded | Storage::Stream => {
+                plan.partition::<Candidate>(blocks, limit, price, true)?
+            }
+        };
+        Some((plan, price, slots))
     }
 
     fn price(&self, multiple: u64) -> u64 {
@@ -147,23 +312,25 @@ impl Plan {
 
     /// Minimize bytes + price * reads, breaking ties toward fewer reads.
     /// Each possible left endpoint enters and leaves the deque once.
-    fn partition(
+    fn partition<T: Slot>(
         &mut self,
         blocks: &[BlockMeta],
         limit: u64,
         price: u64,
         bounded: bool,
     ) -> Option<usize> {
-        let mut frontier = Frontier::reserve(self.frames.len(), price, bounded)?;
+        let mut frontier = Frontier::<T>::reserve(self.frames.len(), price, bounded)?;
         let mut score = 0i128;
         let mut calls = 0usize;
         for i in 0..self.frames.len() {
             let meta = blocks[self.frames[i].rank];
             let end = meta.offset + u64::from(meta.length);
-            let candidate = (score - i128::from(meta.offset), calls);
-            let ((best, previous), start) = frontier.choose((candidate, i), |j| {
-                end - blocks[self.frames[j].rank].offset <= limit
-            })?;
+            let candidate = T::store(score, calls, i, meta.offset)?;
+            let ((best, previous), start) = frontier.choose(
+                candidate,
+                |j| blocks[self.frames[j].rank].offset,
+                end.saturating_sub(limit),
+            )?;
             self.frames[i].start = start;
             score = best + i128::from(end) + i128::from(price);
             calls = previous + 1;
@@ -182,56 +349,100 @@ impl Plan {
     }
 }
 
+// Both grouping algorithms feed the very same checked callbacks. The
+// cursor supplies only explicitly requested ranks, never overread gaps.
+struct Reads<'a, L, V> {
+    blocks: &'a [BlockMeta],
+    buffer: Vec<u8>,
+    load: L,
+    visit: V,
+    calls: usize,
+    fetched: u64,
+}
+
+impl<L, V> Reads<'_, L, V>
+where
+    L: FnMut(u64, &mut [u8]) -> io::Result<()>,
+    V: FnMut(usize, &[u8]) -> io::Result<()>,
+{
+    fn issue(
+        &mut self,
+        start: u64,
+        end: u64,
+        ranks: impl Iterator<Item = usize>,
+    ) -> io::Result<()> {
+        let len = (end - start) as usize;
+        if len > self.buffer.len() {
+            self.buffer.resize(len, 0);
+        }
+        (self.load)(start, &mut self.buffer[..len])?;
+        self.calls += 1;
+        self.fetched += len as u64;
+        for rank in ranks {
+            let meta = self.blocks[rank];
+            let delta = (meta.offset - start) as usize;
+            (self.visit)(rank, &self.buffer[delta..delta + meta.length as usize])?;
+        }
+        Ok(())
+    }
+}
+
 /// Return false before the first callback when this batch should
 /// follow the ordinary reader. The caller owns files and integrity.
 pub(super) fn read(
     blocks: &[BlockMeta],
     windows: &[Range<usize>],
     policy: Option<Policy>,
-    mut load: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
-    mut visit: impl FnMut(usize, &[u8]) -> io::Result<()>,
+    load: impl FnMut(u64, &mut [u8]) -> io::Result<()>,
+    visit: impl FnMut(usize, &[u8]) -> io::Result<()>,
 ) -> io::Result<bool> {
     let Some(policy) = policy.filter(|_| windows.len() > 1) else {
         return Ok(false);
     };
-    let Some(mut plan) = Plan::collect(blocks, windows, READ_BYTES as u64) else {
+    let Some((plan, price, slots)) = Plan::prepare(blocks, windows, READ_BYTES as u64, policy)
+    else {
         return Ok(false);
     };
-    let price = plan.price(policy.multiple);
-    let Some(slots) = plan.partition(blocks, READ_BYTES as u64, price, policy.bounded) else {
-        return Ok(false);
+    let mut reads = Reads {
+        blocks,
+        load,
+        visit,
+        calls: 0,
+        fetched: 0,
+        buffer: Vec::with_capacity(READ_BYTES),
     };
-    let mut buffer = Vec::with_capacity(READ_BYTES);
-    let (mut fetched, mut calls) = (0, 0usize);
-    for group in plan.groups() {
-        let first = blocks[group[0].rank];
-        let last = blocks[group.last().unwrap().rank];
-        let len = (last.offset + u64::from(last.length) - first.offset) as usize;
-        if len > buffer.len() {
-            buffer.resize(len, 0);
+    if slots == 0 {
+        let mut ranks = windows.iter().cloned().flatten();
+        for run in exact_runs(blocks, windows, READ_BYTES as u64) {
+            reads.issue(run.start, run.end, ranks.by_ref().take(run.count))?;
         }
-        load(first.offset, &mut buffer[..len])?;
-        calls += 1;
-        fetched += len as u64;
-        for f in group {
-            let meta = blocks[f.rank];
-            let start = (meta.offset - first.offset) as usize;
-            visit(f.rank, &buffer[start..start + meta.length as usize])?;
+        debug_assert!(ranks.next().is_none());
+    } else {
+        for group in plan.groups() {
+            let first = blocks[group[0].rank];
+            let last = blocks[group.last().unwrap().rank];
+            reads.issue(
+                first.offset,
+                last.offset + u64::from(last.length),
+                group.iter().map(|f| f.rank),
+            )?;
         }
     }
+    let Reads { calls, fetched, .. } = reads;
     if policy.trace {
-        if policy.bounded {
+        if !matches!(policy.storage, Storage::Original) {
+            let width = match policy.storage {
+                Storage::Compact => size_of::<Compact>(),
+                _ => size_of::<Candidate>(),
+            };
             eprintln!(
                 "fetch_frontier slots={slots} candidate_bytes={}",
-                slots * size_of::<Candidate>()
+                slots * width
             );
         }
         eprintln!(
             "packed_fetch multiple={} requested={} payload={} contiguous={} calls={calls} fetched={fetched} price={price}",
-            policy.multiple,
-            plan.frames.len(),
-            plan.payload,
-            plan.exact_reads
+            policy.multiple, plan.requested, plan.payload, plan.exact_reads
         );
     }
     Ok(true)
@@ -245,6 +456,50 @@ mod tests {
         model::TermId,
     };
     use std::{fs, io::ErrorKind, os::unix::fs::FileExt};
+
+    const MODES: [Storage; 4] = [
+        Storage::Original,
+        Storage::Bounded,
+        Storage::Stream,
+        Storage::Compact,
+    ];
+
+    fn compare_schedule(
+        blocks: &[BlockMeta],
+        windows: &[Range<usize>],
+        limit: u64,
+        multiple: u64,
+        original: &Plan,
+        storage: Storage,
+    ) {
+        let policy = Policy {
+            multiple,
+            storage,
+            trace: false,
+        };
+        let (candidate, price, slots) = Plan::prepare(blocks, windows, limit, policy).unwrap();
+        assert_eq!(price, original.price(multiple));
+        assert_eq!(candidate.requested, original.frames.len());
+        if price == 0 {
+            assert_eq!((candidate.frames.capacity(), slots), (0, 0));
+            let groups = exact_runs(blocks, windows, limit).map(|r| (r.start, r.end, r.count));
+            let previous = original.groups().map(|g| {
+                let first = blocks[g[0].rank];
+                let last = blocks[g.last().unwrap().rank];
+                (first.offset, last.offset + u64::from(last.length), g.len())
+            });
+            assert!(groups.eq(previous));
+        } else {
+            let step = |f: &Frame| (f.rank, f.start, f.last);
+            assert!(
+                candidate
+                    .frames
+                    .iter()
+                    .map(step)
+                    .eq(original.frames.iter().map(step))
+            );
+        }
+    }
 
     fn score(blocks: &[BlockMeta], plan: &Plan, price: u64, limit: u64) -> (u64, usize) {
         let mut cost = 0;
@@ -282,16 +537,16 @@ mod tests {
                     .collect::<Vec<_>>();
                 for limit in [5, 8, 13, 64] {
                     for factor in [1, 2, 4] {
-                        let mut plan = Plan::collect(&blocks, &windows, limit).unwrap();
+                        let mut plan = Plan::collect(&blocks, &windows, limit, false).unwrap();
                         let price = plan.price(factor);
                         assert_eq!(
-                            plan.partition(&blocks, limit, price, false),
+                            plan.partition::<Candidate>(&blocks, limit, price, false),
                             Some(windows.len())
                         );
-                        let mut bounded = Plan::collect(&blocks, &windows, limit).unwrap();
+                        let mut bounded = Plan::collect(&blocks, &windows, limit, false).unwrap();
                         let expected = windows.len().min(price as usize + 2);
                         assert_eq!(
-                            bounded.partition(&blocks, limit, price, true),
+                            bounded.partition::<Candidate>(&blocks, limit, price, true),
                             Some(expected)
                         );
                         let step = |f: &Frame| (f.rank, f.start, f.last);
@@ -302,6 +557,9 @@ mod tests {
                                 .map(step)
                                 .eq(plan.frames.iter().map(step))
                         );
+                        for storage in [Storage::Stream, Storage::Compact] {
+                            compare_schedule(&blocks, &windows, limit, factor, &plan, storage);
+                        }
                         let actual = score(&blocks, &plan, price, limit);
                         let (weighted, calls) = actual;
                         assert!(calls <= plan.exact_reads);
@@ -354,10 +612,10 @@ mod tests {
             .map(|i| i..i + 2)
             .collect::<Vec<_>>();
         for multiple in [1, 2, 4] {
-            let [ordinary, limited] = [false, true].map(|bounded| {
+            let [ordinary, limited, streamed, compact] = MODES.map(|storage| {
                 let policy = Some(Policy {
                     multiple,
-                    bounded,
+                    storage,
                     trace: true,
                 });
                 let mut reads = Vec::new();
@@ -386,6 +644,8 @@ mod tests {
                 reads
             });
             assert_eq!(ordinary, limited);
+            assert_eq!(ordinary, streamed);
+            assert_eq!(ordinary, compact);
         }
     }
 
@@ -393,10 +653,10 @@ mod tests {
     fn bounded_planning_handles_price_ties_and_declines_overflow() {
         // Exercise a deliberately inconsistent admission directly. Even
         // when the caller promises one frame but offers two, no growth.
-        let mut one = Frontier::reserve(1, 0, true).unwrap();
+        let mut one = Frontier::<Candidate>::reserve(1, 0, true).unwrap();
         let first = ((0, 0), 0);
-        assert_eq!(one.choose(first, |_| true), Some(first));
-        assert_eq!(one.choose(((0, 1), 1), |_| true), None);
+        assert_eq!(one.choose(first, |_| 0, 0), Some(first));
+        assert_eq!(one.choose(((0, 1), 1), |_| 0, 0), None);
         for price in [0u64, 1, 2, 64, 256] {
             let mut offset = 24;
             let mut blocks = Vec::new();
@@ -409,10 +669,13 @@ mod tests {
                 offset += 1 + gap.saturating_sub(1);
             }
             let windows = (0..blocks.len()).map(|i| i..i + 1).collect::<Vec<_>>();
-            let mut plan = Plan::collect(&blocks, &windows, offset).unwrap();
-            assert_eq!(plan.partition(&blocks, offset, u64::MAX, true), None);
+            let mut plan = Plan::collect(&blocks, &windows, offset, false).unwrap();
             assert_eq!(
-                plan.partition(&blocks, offset, price, true),
+                plan.partition::<Candidate>(&blocks, offset, u64::MAX, true),
+                None
+            );
+            assert_eq!(
+                plan.partition::<Candidate>(&blocks, offset, price, true),
                 Some(blocks.len())
             );
             assert_eq!(plan.groups().count(), 1);
@@ -420,13 +683,50 @@ mod tests {
             // The complete span exceeds the cap by one. The first start
             // expires only *after* inserting the last tied candidate.
             let limit = offset - 25;
-            let mut plan = Plan::collect(&blocks, &windows, limit).unwrap();
+            let mut plan = Plan::collect(&blocks, &windows, limit, false).unwrap();
             assert_eq!(
-                plan.partition(&blocks, limit, price, true),
+                plan.partition::<Candidate>(&blocks, limit, price, true),
                 Some(blocks.len())
             );
             assert_eq!(plan.groups().count(), 2);
         }
+    }
+
+    #[test]
+    fn compact_slots_keep_file_offsets_and_global_ranks_wide() {
+        assert!(Compact::store(-1, 0, 0, 0).is_none());
+        assert!(Compact::store(i128::from(u32::MAX) + 1, 0, 0, 0).is_none());
+        assert!(Compact::store(0, 65536, 0, 0).is_none());
+        assert!(Compact::store(0, 0, 65536, 0).is_none());
+        let first = 65536;
+        let cap = READ_BYTES as u64;
+        let count = first + MAX_FRAMES;
+        let blocks = (0..count)
+            .map(|i| BlockMeta {
+                offset: u64::MAX - (count - i) as u64 * cap,
+                length: READ_BYTES as u32,
+                checksum: 0,
+            })
+            .collect::<Vec<_>>();
+        let windows = [first..first + 1, first + 1..first + 1, first + 1..count];
+        let policy = Policy {
+            multiple: 4,
+            storage: Storage::Compact,
+            trace: false,
+        };
+        assert!(Plan::prepare(&blocks, &windows, cap + 1, policy).is_none());
+        let (plan, price, slots) = Plan::prepare(&blocks, &windows, cap, policy).unwrap();
+        assert_eq!((price, slots), (MAX_PRICE, MAX_FRAMES));
+        assert_eq!(
+            score(&blocks, &plan, price, cap),
+            ((cap + MAX_PRICE) * MAX_FRAMES as u64, MAX_FRAMES)
+        );
+        assert!(
+            plan.frames
+                .iter()
+                .zip(first..count)
+                .all(|(f, rank)| f.rank == rank && f.last)
+        );
     }
 
     #[test]
@@ -450,7 +750,17 @@ mod tests {
             [0..1, 0..1],
             [0..0, 2..2],
         ] {
-            assert!(Plan::collect(&blocks, &requests, 256).is_none());
+            assert!(Plan::collect(&blocks, &requests, 256, false).is_none());
+            for storage in MODES {
+                let policy = Some(Policy {
+                    multiple: 1,
+                    trace: false,
+                    storage,
+                });
+                assert!(
+                    !read(&blocks, &requests, policy, |_, _| panic!(), |_, _| panic!()).unwrap()
+                );
+            }
         }
     }
 
@@ -470,10 +780,10 @@ mod tests {
         fs::write(&path, &original).unwrap();
         let index = DiskIndex::<3>::open(&path).unwrap();
         let load = |offset, buf: &mut [u8]| index.file.read_exact_at(buf, offset);
-        for (multiple, bounded) in [1, 2, 4].into_iter().flat_map(|m| [(m, false), (m, true)]) {
+        for (multiple, storage) in [1, 2, 4].into_iter().flat_map(|m| MODES.map(|s| (m, s))) {
             let policy = Some(Policy {
                 multiple,
-                bounded,
+                storage,
                 trace: false,
             });
             for bad in 0..5 {
