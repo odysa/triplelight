@@ -22,13 +22,32 @@ impl DiskIndex<3> {
     /// The first physical frame starts at a byte offset. Store each frame's
     /// encoded length and CRC, plus the index in the first and the row count
     /// in the last (both fit in one byte when counting the last from one).
-    pub(super) fn reference(&self, start: u64, n: usize) -> [u8; REFERENCE] {
+    /// With an explicit debit, charge the entire read, including unused
+    /// ends of both donor frames. The current reader issues one request.
+    pub(super) fn reference(
+        &self,
+        start: u64,
+        rows: &[[TermId; 3]],
+        debit: Option<u32>,
+    ) -> io::Result<Option<[u8; REFERENCE]>> {
         let block = (start / BLOCK_ROWS) as usize;
         let skip = (start % BLOCK_ROWS) as usize;
         let mut data = [0; REFERENCE];
         data[..8].copy_from_slice(&self.blocks[block].offset.to_le_bytes());
         data[8] = skip as u8;
-        let more = usize::from(skip + n > ROWS);
+        let more = usize::from(skip + rows.len() > ROWS);
+        if let Some(call) = debit {
+            let requested = self.blocks[block..=block + more]
+                .iter()
+                .fold(REFERENCE as u64 + u64::from(call), |sum, meta| {
+                    sum + u64::from(meta.length)
+                });
+            if requested > (27 + 24 * rows.len()) as u64
+                || requested > block_codec::v5_len(rows)? as u64
+            {
+                return Ok(None);
+            }
+        }
         data[9] = ((self.rows - (block + more) as u64 * BLOCK_ROWS).min(BLOCK_ROWS) - 1) as u8;
         for i in 0..=more {
             let meta = self.blocks[block + i];
@@ -36,7 +55,7 @@ impl DiskIndex<3> {
             data[at..at + 2].copy_from_slice(&(meta.length as u16).to_le_bytes());
             data[at + 2..at + 6].copy_from_slice(&meta.checksum.to_le_bytes());
         }
-        data
+        Ok(Some(data))
     }
 }
 

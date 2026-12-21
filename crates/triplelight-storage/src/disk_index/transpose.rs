@@ -6,7 +6,9 @@
 //! If every row of a logical POS block is a contiguous OSP interval, the
 //! block can instead name that interval. A reference checksums both source
 //! frames, including any unprojected rows. No references to references.
-use super::{BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared};
+use super::{
+    BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared,
+};
 use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
 type HashMap<K, V> = std::collections::HashMap<K, V, BlockIdBuildHasher>;
@@ -79,11 +81,41 @@ impl Partial {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Sharing {
+    Disabled,
+    Contiguous { debit: Option<u32> },
+}
+
+impl Sharing {
+    fn configured(enabled: bool, price: Option<std::ffi::OsString>) -> io::Result<Self> {
+        if !enabled {
+            return Ok(Self::Disabled);
+        }
+        let debit = price
+            .map(|s| {
+                s.to_str().and_then(|v| v.parse().ok()).ok_or_else(|| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "TL_POS_CALL_BYTES expects a nonnegative u32",
+                    )
+                })
+            })
+            .transpose()?;
+        Ok(Self::Contiguous { debit })
+    }
+}
+
 pub(crate) fn transpose_pos(
     dir: &Path,
     share: bool,
     budget: usize,
 ) -> io::Result<Option<[u8; 32]>> {
+    let policy = Sharing::configured(share, std::env::var_os("TL_POS_CALL_BYTES"))?;
+    transpose(dir, policy, budget)
+}
+
+fn transpose(dir: &Path, policy: Sharing, budget: usize) -> io::Result<Option<[u8; 32]>> {
     let pso = DiskIndex::open(dir.join("pso"))?;
     if pso.block_count() > u32::MAX as usize {
         return Ok(None);
@@ -134,10 +166,14 @@ pub(crate) fn transpose_pos(
             if b.filled == n {
                 let rows = &b.rows[..n];
                 let local;
-                let borrowed;
-                let bytes: &[u8] = if b.contiguous && share {
-                    borrowed = osp.reference(b.first, n);
-                    &borrowed
+                let borrowed = match policy {
+                    Sharing::Contiguous { debit } if b.contiguous => {
+                        osp.reference(b.first, rows, debit)?
+                    }
+                    _ => None,
+                };
+                let bytes: &[u8] = if let Some(ref data) = borrowed {
+                    data
                 } else {
                     local = version.encode(rows)?;
                     &local
@@ -239,7 +275,7 @@ mod tests {
         let mut osp: Vec<_> = (1..=1039u64)
             .map(|i| [1, i, if i == 1 { 2 } else { 1 }].map(TermId))
             .collect();
-        let mut pso: Vec<_> = osp.iter().map(|&[o,s,p]| [p,s,o]).collect();
+        let mut pso: Vec<_> = osp.iter().map(|&[o, s, p]| [p, s, o]).collect();
         pso.sort_unstable();
         for (name, rows) in [("osp", &osp), ("pso", &pso)] {
             crate::disk_index::write_index_format(
@@ -247,7 +283,8 @@ mod tests {
                 rows.len() as u64,
                 rows.iter().copied().map(Ok),
                 IndexVersion::V6(block_codec::Policy::All),
-            ).unwrap();
+            )
+            .unwrap();
         }
         let bytes = fs::read(dir.join("osp")).unwrap();
         assert_eq!(&bytes[..8], b"RDFIDX06");
@@ -257,7 +294,10 @@ mod tests {
         assert_eq!(&bytes[..8], b"RDFPOS02");
         let index = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(index.blocks[0].length as usize, shared::REFERENCE);
-        assert_ne!(index.blocks.last().unwrap().length as usize, shared::REFERENCE);
+        assert_ne!(
+            index.blocks.last().unwrap().length as usize,
+            shared::REFERENCE
+        );
         for row in &mut osp {
             *row = [row[2], row[0], row[1]];
         }
@@ -266,11 +306,89 @@ mod tests {
         for (i, row) in osp.iter().enumerate() {
             assert_eq!(index.get(i as u64).unwrap(), *row);
         }
-        let source = OpenOptions::new().write(true).open(dir.join("osp")).unwrap();
+        let source = OpenOptions::new()
+            .write(true)
+            .open(dir.join("osp"))
+            .unwrap();
         let offset = HEADER + 27;
         source.write_all_at(&[0xff], offset).unwrap();
         assert!(index.validate().is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn donor_debit_is_an_independent_build_only_switch() {
+        assert!(matches!(
+            Sharing::configured(false, Some("bad".into())).unwrap(),
+            Sharing::Disabled
+        ));
+        assert!(matches!(
+            Sharing::configured(true, None).unwrap(),
+            Sharing::Contiguous { debit: None }
+        ));
+        assert!(matches!(
+            Sharing::configured(true, Some("0".into())).unwrap(),
+            Sharing::Contiguous { debit: Some(0) }
+        ));
+        for invalid in ["", "1.5", "-1", "4294967296"] {
+            assert!(Sharing::configured(true, Some(invalid.into())).is_err());
+        }
+    }
+
+    #[test]
+    fn bound_charges_both_donors_once_and_keeps_unshared_tail() -> io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("tl-priced-pos-{}", std::process::id()));
+        fs::create_dir(&dir)?;
+        let osp: Vec<_> = (1..=515)
+            .map(|i| [1, i, if i == 1 { 2 } else { 1 }].map(TermId))
+            .collect();
+        let mut pso: Vec<_> = osp.iter().map(|&[o, s, p]| [p, s, o]).collect();
+        pso.sort_unstable();
+        let expected: Vec<_> = pso.iter().map(|&[p, s, o]| [p, o, s]).collect();
+        let v5 = IndexVersion::V5(block_codec::Packing::Standard);
+        for version in [v5, IndexVersion::V6(block_codec::Policy::All)] {
+            for (name, rows) in [("osp", &osp), ("pso", &pso)] {
+                crate::disk_index::write_index_format(
+                    File::create(dir.join(name))?,
+                    rows.len() as u64,
+                    rows.iter().copied().map(Ok),
+                    version,
+                )?;
+            }
+            let donor = DiskIndex::<3>::open(dir.join("osp"))?;
+            let borrowed = |i: usize| {
+                shared::REFERENCE as u64
+                    + u64::from(donor.blocks[i].length)
+                    + u64::from(donor.blocks[i + 1].length)
+            };
+            let price = (v5.encode(&expected[..ROWS])?.len() as u64).checked_sub(borrowed(0));
+            assert_eq!(price.is_some(), matches!(version, IndexVersion::V6(_)));
+            let mut prices = vec![0, 64, u32::MAX];
+            if let Some(p) = price {
+                prices.extend([p as u32, p as u32 + 1]);
+            }
+            for debit in prices {
+                let policy = Sharing::Contiguous { debit: Some(debit) };
+                transpose(&dir, policy, 1 << 20)?.unwrap();
+                let pos = DiskIndex::<3>::open(dir.join("pos"))?;
+                pos.validate()?;
+                for (i, rows) in expected.chunks(ROWS).enumerate() {
+                    let baseline = v5.encode(rows)?.len();
+                    let length = pos.blocks[i].length as usize;
+                    assert!(length <= baseline);
+                    assert_eq!(
+                        length == shared::REFERENCE,
+                        i < 2 && borrowed(i) + u64::from(debit) <= baseline as u64
+                    );
+                    assert_eq!(pos.read_block(i as u64)?, rows);
+                    for row in rows {
+                        assert_eq!(pos.seek_value(&row[..2], row[2])?, Some(row[2]));
+                    }
+                }
+                fs::remove_file(dir.join("pos"))?;
+            }
+        }
+        fs::remove_dir_all(dir)
     }
 
     #[test]
