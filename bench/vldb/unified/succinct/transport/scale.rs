@@ -3,6 +3,7 @@
 //! predicate ties by S. A charged dictionary resolves the two codes.
 use super::{Bits, Matrix, Relation, Sink, Work, SLOTS};
 use std::sync::OnceLock;
+mod pages;
 
 fn slots(raw: Option<&str>) -> usize {
     let Some(text) = raw else { return SLOTS };
@@ -23,8 +24,31 @@ pub(super) fn grant() -> usize {
 }
 
 pub(super) fn allow() -> bool {
-    static WIDE: OnceLock<bool> = OnceLock::new();
-    *WIDE.get_or_init(|| std::env::var("TL_SUCCINCT_WIDE").as_deref() == Ok("ordinal"))
+    policy().is_some()
+}
+
+fn policy() -> Option<bool> {
+    static WIDE: OnceLock<Option<bool>> = OnceLock::new();
+    *WIDE.get_or_init(|| match std::env::var("TL_SUCCINCT_WIDE").as_deref() {
+        Ok("ordinal") => Some(false),
+        Ok("pages") => Some(true),
+        _ => None,
+    })
+}
+
+enum Owners {
+    Full { values: Vec<u32>, axes: Vec<u16> },
+    Pages(pages::Directory),
+}
+
+impl Owners {
+    #[inline]
+    fn pair(&self, i: usize) -> [u32; 2] {
+        match self {
+            Self::Full { values, axes } => [values[i], u32::from(axes[i])],
+            Self::Pages(d) => d.get(i),
+        }
+    }
 }
 
 fn occupancy(n: usize, m: usize) -> usize {
@@ -32,11 +56,23 @@ fn occupancy(n: usize, m: usize) -> usize {
 }
 
 impl Relation {
-    /// The independent owner arrays occupy 6m bytes. The temporary
-    /// plane is shared between SP support expansion and label routing.
+    /// The temporary plane is shared between SP support expansion and
+    /// label routing. An optional compact owner directory replaces 6m bytes.
     /// Test every budget and width constraint before touching the sink.
     pub(super) fn ordinal_objects(
         &self,
+        flat: Option<(&Bits, &Matrix)>,
+        osp: bool,
+        budget: usize,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        self.wide_scan(policy().unwrap_or(false), flat, osp, budget, w, emit)
+    }
+
+    fn wide_scan(
+        &self,
+        compress: bool,
         flat: Option<(&Bits, &Matrix)>,
         osp: bool,
         budget: usize,
@@ -49,31 +85,48 @@ impl Relation {
         if n == 0 || n > u32::MAX as usize || predicates > 1 << 16 {
             return false;
         }
-        let resident = occupancy(n, m);
+        let plan = compress
+            .then(|| pages::Plan::price(m, self.domain[0].len(), predicates))
+            .flatten();
+        let resident = plan
+            .as_ref()
+            .map_or_else(|| occupancy(n, m), |p| n + p.words(m));
         if resident + n / 2 > budget {
             return false;
         }
-        let tmp = n.min(budget - resident);
+        let tmp = if compress && !self.bands.is_detached() {
+            n / 2
+        } else {
+            n.min(budget - resident)
+        };
         if flat.is_none() && !self.bands.carry_admitted(&(0..m), n, tmp, w) {
             return false;
         }
         let mut scratch = vec![0u32; tmp];
         let mut owners = vec![0u32; m];
         self.owner_tags(&mut owners, &mut scratch, w);
-        let mut axes = vec![0u16; m];
-        for p in 0..predicates {
-            axes[self.p_rows(p, w)].fill(p as u16);
-        }
-        w.buffered += m as u64;
+        let owners = if let Some(plan) = plan {
+            Owners::Pages(plan.compile(self, owners, w))
+        } else {
+            let mut axes = vec![0u16; m];
+            for p in 0..predicates {
+                axes[self.p_rows(p, w)].fill(p as u16);
+            }
+            w.buffered += m as u64;
+            Owners::Full {
+                values: owners,
+                axes,
+            }
+        };
         let mut flush = |o: u32, run: &mut [u32], w: &mut Work| {
-            let order = |&r: &u32| (owners[r as usize], r);
+            let order = |&r: &u32| (owners.pair(r as usize)[0], r);
             if osp && !run.is_sorted_by_key(order) {
                 run.sort_unstable_by_key(order);
                 w.sorted += run.len() as u64;
             }
             run.iter().all(|&r| {
-                let r = r as usize;
-                emit([owners[r], u32::from(axes[r]), o], w)
+                let [s, p] = owners.pair(r as usize);
+                emit([s, p, o], w)
             })
         };
         let mut tags = vec![0u32; n];

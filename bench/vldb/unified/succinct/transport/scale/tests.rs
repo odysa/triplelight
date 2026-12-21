@@ -33,6 +33,12 @@ fn build(rows: &[Triple], axis: Orientation, forest: Option<&str>) -> Relation {
 }
 
 fn verify_ordinal(index: &Relation, rows: &[Triple], stops: &[usize]) {
+    for compress in [false, true] {
+        verify_directory(index, rows, stops, compress);
+    }
+}
+
+fn verify_directory(index: &Relation, rows: &[Triple], stops: &[usize], compress: bool) {
     let n = index.bands.edges();
     let m = index.bands.axis().ones();
     let flat = index
@@ -47,15 +53,23 @@ fn verify_ordinal(index: &Relation, rows: &[Triple], stops: &[usize]) {
             tmp += 1;
         }
     }
-    let exact = occupancy(n, m) + tmp;
+    let size = if compress {
+        pages::Plan::price(m, index.domain[0].len(), index.domain[1].len()).map(|p| p.words(m))
+    } else {
+        None
+    };
+    let exact = size.map_or_else(|| occupancy(n, m), |words| n + words) + tmp;
     for order in &ORDERS[4..] {
         let osp = order[1] == 0;
         let mut refuse = Work::default();
-        assert!(
-            !index.ordinal_objects(flat, osp, exact - 1, &mut refuse, &mut |_, _| panic!(
-                "admission"
-            ))
-        );
+        assert!(!index.wide_scan(
+            compress,
+            flat,
+            osp,
+            exact - 1,
+            &mut refuse,
+            &mut |_, _| panic!("admission")
+        ));
         assert_eq!(refuse, Work::default());
         let mut expected = rows.to_vec();
         expected.sort_unstable_by_key(|row| order.map(|i| row[i]));
@@ -64,7 +78,7 @@ fn verify_ordinal(index: &Relation, rows: &[Triple], stops: &[usize]) {
             let mut got = vec![];
             let mut w = Work::default();
             assert!(
-                index.ordinal_objects(flat, osp, exact, &mut w, &mut |codes, w| {
+                index.wide_scan(compress, flat, osp, exact, &mut w, &mut |codes, w| {
                     got.push(std::array::from_fn(|i| {
                         index.domain[i].get(codes[i] as usize, w)
                     }));
@@ -204,4 +218,35 @@ fn wide_dispatch_runs_all_orders_when_selected() {
             }
         }
     }
+}
+
+#[test]
+fn mixed_pages_cross_predicate_and_subject_boundaries_at_full_width() {
+    let mut rows: Vec<_> = (0..=131072u64).map(|s| [s, u64::MAX, s % 5]).collect();
+    // Consecutive singleton predicates produce pages with 63 changes.
+    // The last singleton starts the dense run off the page boundary.
+    rows.extend((0..=16384).map(|p| [91, p, 3]));
+    rows.sort_unstable();
+    for axis in [Orientation::Rows, Orientation::Ternary(Some(2))] {
+        let index = build(&rows, axis, None);
+        let [s, p, _] = index.domain.each_ref().map(|d| d.len());
+        assert_eq!(width(s) + width(p), 33);
+        let plan = pages::Plan::price(rows.len(), s, p).unwrap();
+        assert!(plan.words(rows.len()) < occupancy(0, rows.len()));
+        verify_directory(&index, &rows, &[1, usize::MAX], true);
+    }
+}
+
+#[test]
+fn page_bounds_charge_uniform_mixed_and_declined_cases() {
+    let n = 1_253_567_798usize;
+    let plan = pages::Plan::price(n, 92_498_623, 8604).unwrap();
+    assert_eq!(plan.words(n), 694_966_284);
+    assert_eq!(4 * (n + n / 2 + plan.words(n)) + 65536, 10_301_337_460);
+    assert!(pages::Plan::price(1024, 1024, 1024).is_none());
+    assert!(pages::Plan::price(1_000_000, 1000, 32769).is_none());
+    assert!(pages::Plan::price(1_000_000, 1000, 32768).is_some());
+    assert!(pages::Plan::price(1_000_000, 1usize << 32, 5).is_none());
+    assert!(pages::Plan::price(0, 0, 0).is_none());
+    assert_eq!(pages::Plan::price(513, 513, 1).unwrap().words(513), 257 + 9);
 }

@@ -3751,3 +3751,53 @@ initially assumed zero rank subprefixes in a one-row image. The last
 three subprefixes all include its set bit. The corrected fixture also
 checks rejection of the original zero field. The reader did not change
 for that correction.
+
+## A62 · Owner pages for wide OPS and OSP
+
+The A59 ordinal carry solves over-wide pair keys. It retains a temporary
+PS dictionary of one u32 subject and one u16 predicate per SP row.
+`TL_SUCCINCT_WIDE=pages` enables a [page
+directory](../bench/vldb/unified/succinct/transport/scale/pages.rs)
+for this scratch data. It leaves the image unchanged. Trigger conditions
+remain a full object-first carry and joint SP width above 32. On the
+unsigned image the temporary routing plane is now limited to half
+the edge count. Use `ordinal` as the independent control.
+
+```text
+Before   carried PS rank -> subject[rank] + predicate[rank]
+A62      carried PS rank -> low16[rank] + header[rank / 64]
+                                            | direct high key
+                                            | mixed -> local change mask -> high key
+```
+
+**Bound and invariant.** Define the ordered high key of each PS row
+as `(P, S >> 16)` using dense role ordinals. Each predicate has strictly
+increasing subject codes. Thus for `m` SP rows, `P` predicates and `S`
+subjects there are at most `R = min(m, P⌈S/65536⌉)` distinct high runs.
+A header for each group of 64 rows stores the common high key directly
+if all rows agree. Otherwise it points to a 64-bit change mask, the first
+key and the key after each change. The population count through the
+requested slot identifies that row's key. Restoring the low half gives
+exactly the original subject and predicate. OPS already has the right
+order. OSP orders a tied run by `(S, PS rank)`, which also preserves
+predicate order at each subject.
+
+For `m>0` write `B=⌈m/64⌉` and `C=R−1`. There are at most `min(C,B)`
+mixed pages. The bound in u32 slots is
+`⌈m/2⌉ + B + C + 3 min(C,B)`. A plan with no saving, an unsupported
+key width or an oversized displacement retains the dense representation.
+Expansion allocates the u32 owner array first and releases it before
+allocating the carried tag array. Since `m≤n` it never increases the
+peak. The page writer charges the low fields, headers and every scratch
+word written, including overwrites of the reserved masks. Random reads
+of these temporary arrays remain outside the nominal immutable-index
+byte counter, as in the ordinal control.
+
+At the full WDBench bounds with unknown `m≤n=1,253,567,798`, the
+largest directory uses 694,966,284 u32 slots. Together with `n` tags,
+`⌊n/2⌋` routing slots and 64 KiB of metadata this gives 10,301,337,460
+bytes. The combined 164 tests exercise the exact grant and a one-word
+shortfall, all 63 changes in a page, a transition across a 16-bit
+subject boundary, real 33-bit joint domain widths, detached controls,
+prefix stops and unbounded output. These are capacity and correctness
+results. The extra lookup and tighter routing plane may add latency.
