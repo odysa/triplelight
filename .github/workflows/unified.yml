@@ -1,0 +1,42 @@
+name: Unified relations
+
+on:
+  pull_request:
+    paths:
+      - "bench/vldb/unified/**"
+      - ".github/workflows/unified.yml"
+  push:
+    branches: [main]
+    paths:
+      - "bench/vldb/unified/**"
+      - ".github/workflows/unified.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  relations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_TEST_DEBUG: 0
+      RAYON_NUM_THREADS: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Check the production controls and attached SPARQL snapshot
+        working-directory: bench/vldb/unified
+        run: |
+          export CARGO_TARGET_DIR="$RUNNER_TEMP/relation-target"
+          for crate in production bridge; do
+            cargo clippy --locked --manifest-path "$crate/Cargo.toml" --all-targets -- -D warnings
+            cargo test --locked --manifest-path "$crate/Cargo.toml" --all-targets
+          done
+          TL_SHARED_POS=share TL_ADAPTIVE=all TL_CRJ=paired cargo test --locked --manifest-path bridge/Cargo.toml --test sparql
