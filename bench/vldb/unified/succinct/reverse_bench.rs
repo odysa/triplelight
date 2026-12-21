@@ -190,7 +190,17 @@ fn workload(rows: &[Triple], count: usize, ranked: bool, forward: bool) -> Vec<G
 }
 
 #[derive(Clone, Copy, Debug)]
+enum Projection {
+    OldRank,
+    OldPlan,
+    FixedPlan,
+    NewRank,
+    NewPlan,
+}
+
+#[derive(Clone, Copy, Debug)]
 enum Strategy {
+    Prefix(Projection),
     Native,
     Succinct,
     Array,
@@ -218,6 +228,23 @@ enum Strategy {
     SignedOrdinal,
     SharedRanks,
     Lattice,
+    Objects,
+    ObjectRanks,
+    ObjectDirect,
+    SignedDirect,
+    Pair6,
+    PairBalanced,
+    Pair12,
+    Pair15,
+    Binary,
+    Branch,
+    BranchPrice,
+    BranchCombined,
+    ForkRank,
+    ForkFull,
+    ForkLocal,
+    ForkMerge,
+    ForkPlan,
 }
 
 struct Panel {
@@ -269,14 +296,17 @@ impl Panel {
         let total = samples.iter().sum::<u128>();
         samples.sort_unstable();
         let q = |p: usize| samples[(n * p).div_ceil(100) - 1];
-        let bytes = match arm {
+        let metrics = match arm {
             Strategy::Native | Strategy::Array | Strategy::Gallop | Strategy::Dense => {
-                String::new()
+                String::from(",,,")
             }
-            _ => work.read_bytes.to_string(),
+            _ => format!(
+                "{},{},{},{}",
+                work.read_bytes, work.buffered, work.decoded, work.sorted
+            ),
         };
         println!(
-            "{round},{slot},{},{arm:?},{n},{nonempty},{matched},{total},{},{},{},{},{bytes},{},{}",
+            "{round},{slot},{},{arm:?},{n},{nonempty},{matched},{total},{},{},{},{},{metrics},{},{}",
             group.name,
             q(50),
             q(95),
@@ -290,7 +320,7 @@ impl Panel {
     /// Round 0 is an explicitly reported primer. Complete rotations are
     /// counted per group because the galloping control only applies to COUNT.
     fn exercise(&self, groups: &[Group], rounds: usize) {
-        println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,native_direct,native_fallback");
+        println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,buffered,decoded,sorted,native_direct,native_fallback");
         let last = if self.expanded.is_some() {
             (5 + self.variants.len()) * rounds
         } else {
@@ -328,14 +358,26 @@ fn main() {
         (10, Some("pruned")) => &[Pruned, Uniform, Adaptive],
         (10, Some("envelope")) => &[Pruned, Shared, All],
         (8, Some("chain-spo" | "chain-pos")) => &[Optimal, Near, Route, Fused],
+        (8, Some("forkjoin-pos")) => &[ForkRank, ForkFull, ForkLocal, ForkMerge, ForkPlan],
+        (12, Some("ternary-pos"|"ternary-spo"))=> &[
+            Prefix(Projection::OldRank),Prefix(Projection::OldPlan),Prefix(Projection::FixedPlan),
+            Prefix(Projection::NewRank),Prefix(Projection::NewPlan)],
         (11, Some("quotient-pos")) => &[Greedy, PackedOne, LiftedOne, LiftedThree],
         (12, Some("aligned-pos")) => &[Ordinal, Signed, SignedOrdinal, SharedRanks, Lattice],
+        (12, Some("objects-pos"|"objects-spo"))=>&[Ordinal,Objects,ObjectRanks,ObjectDirect,SignedDirect],
+        (12, Some("paired-pos" | "paired-spo")) => &[Pair6, PairBalanced, Pair12, ObjectDirect, Pair15],
+        (12, Some("fork-pos" | "fork-spo")) => &[Binary, Branch, BranchPrice, ObjectDirect, BranchCombined],
         _ => panic!(concat!(
             "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive",
             " | pruned off pruned uniform adaptive | envelope off pruned shared all",
             " | chain-spo flat optimal | chain-pos flat optimal",
+            " | forkjoin-pos flat branch",
+            " | ternary-pos/ternary-spo flat branch branch fixed priced priced",
             " | quotient-pos stable greedy packed1 lifted1 lifted3",
-            " | aligned-pos flat flat signed signed signed signed]"
+            " | aligned-pos flat flat signed signed signed signed",
+            " | objects-pos/objects-spo flat flat objects objects objects signed-objects",
+            " | paired-pos/paired-spo flat shift6 balanced shift12 objects shift15",
+            " | fork-pos/fork-spo flat binary branch branch-price objects combined]"
         )),
     };
     let from_images = args.len() >= 8;

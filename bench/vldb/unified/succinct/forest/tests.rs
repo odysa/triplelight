@@ -3,7 +3,7 @@ use super::*;
 use crate::contract::{Index, Triple, ORDERS};
 
 fn compile(rows: &[Triple], mode: &str) -> Relation {
-    Relation::residual::<u32>(rows, None, Vec::new(), None, "off", None, Some(mode))
+    Relation::residual::<u32>(rows, None, Vec::new(), None, "off", None, Some(mode).into())
 }
 
 fn bytes(index: &Relation) -> Vec<u8> {

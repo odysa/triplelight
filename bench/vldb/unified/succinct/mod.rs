@@ -1,6 +1,6 @@
-//! Single-copy relation with an order-preserving contraction of SP groups.
-//! An LSD matrix induces the physical order of the object matrix. No edge
-//! permutation, reverse adjacency payload, or expanded SP row is retained.
+//! Succinct relation with an order-preserving contraction of SP groups.
+//! The default uses a single object matrix. Opt-in physical alternatives
+//! include object-major ranking and paired projections with local matchings.
 mod alphabet;
 mod bands;
 mod bits;
@@ -21,13 +21,29 @@ mod transport;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
-use bands::Bands;
+use bands::{Bands, Orientation};
 use bits::{Bits, Code, Matrix};
 use forest::Forest;
 use quotient::Quotients;
 use scan::Tail;
 use std::io;
 use terminals::Terminals;
+
+#[derive(Default)]
+struct Shape<'a> {
+    forest: Option<&'a str>,
+    axis: Orientation,
+}
+
+#[cfg(test)]
+impl<'a> From<Option<&'a str>> for Shape<'a> {
+    fn from(forest: Option<&'a str>) -> Self {
+        Self {
+            forest,
+            ..Default::default()
+        }
+    }
+}
 
 pub struct Relation {
     domain: [Alphabet; 3],
@@ -81,20 +97,17 @@ impl Relation {
         let (terminals, removed, expected) =
             Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
         let initial = preordered.then_some(objects);
-        let forest = if budget == 0 && quotient.is_none() && chain == "off" {
-            std::env::var("TL_SUCCINCT_FOREST").ok()
+        let forest = std::env::var("TL_SUCCINCT_FOREST").ok();
+        let shape = if budget == 0 && quotient.is_none() && chain == "off" {
+            Shape {
+                forest: forest.as_deref(),
+                axis: Orientation::requested(),
+            }
         } else {
-            None
+            Shape::default()
         };
-        let relation = Self::residual::<C>(
-            input,
-            terminals,
-            removed,
-            initial,
-            chain,
-            quotient,
-            forest.as_deref(),
-        );
+        let relation =
+            Self::residual::<C>(input, terminals, removed, initial, chain, quotient, shape);
         if let Some(price) = expected {
             let size = relation.size();
             assert_eq!(
@@ -115,7 +128,7 @@ impl Relation {
     fn selected(input: &[Triple], removed: &[u64]) -> Self {
         assert_eq!(removed.len(), input.len().div_ceil(64));
         assert!(u32::try_from(input.len()).is_ok());
-        Self::residual::<u32>(input, None, removed, None, "off", None, None)
+        Self::residual::<u32>(input, None, removed, None, "off", None, Shape::default())
     }
 
     /// The A20 planner prices before optional role span cuts. This
@@ -132,7 +145,7 @@ impl Relation {
         initial: Option<Vec<u64>>,
         chain: &str,
         quotient: Option<usize>,
-        forest_mode: Option<&str>,
+        shape: Shape,
     ) -> Self {
         let removed = removed.as_ref();
         let preordered = initial.is_some();
@@ -165,6 +178,7 @@ impl Relation {
                 Alphabet::distinct(objects)
             },
         ];
+        let forest_mode = shape.forest;
         let ordinary = forest_mode
             .is_none()
             .then(|| Bits::starts(m, std::mem::take(&mut starts).into_iter()));
@@ -224,7 +238,7 @@ impl Relation {
         let quotients = quotient.and_then(|shift| {
             Quotients::build(shift, &stream, &positions, &subjects, domain[2].len())
         });
-        let bands = Bands::build(stream, positions, domain[2].len(), chain);
+        let bands = shape.axis.build(stream, positions, domain[2].len(), chain);
         Self {
             domain: domain.map(Alphabet::compact),
             subjects,

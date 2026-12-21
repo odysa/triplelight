@@ -1,5 +1,5 @@
 //! Rank strata and specialized bitmap control for reverse_bench.
-use super::{Index, Order, Pair, Postings, Query, Relation, Strategy, Triple, Work};
+use super::{Index, Order, Pair, Postings, Projection, Query, Relation, Strategy, Triple, Work};
 
 pub(super) fn strata(
     ranks: &[Pair],
@@ -159,14 +159,35 @@ impl Study {
             let bytes = std::fs::read(&paths[i % paths.len()]).unwrap();
             let index = Relation::open(&bytes).unwrap();
             let index = match strategy {
+                Strategy::Prefix(policy) => index.with_alignment(match policy {
+                    Projection::OldRank | Projection::NewRank => "direct",
+                    _ => "fork-plan",
+                }),
                 Strategy::Shared => index.with_envelopes("shared"),
                 Strategy::All => index.with_envelopes("all"),
                 Strategy::Optimal => index.with_routing("off"),
                 Strategy::Near => index.with_routing("near"),
                 Strategy::Route => index.with_routing("route"),
                 Strategy::Fused => index.with_routing("fused"),
-                Strategy::Ordinal | Strategy::SignedOrdinal => index.with_alignment("predicate"),
-                Strategy::Signed => index.with_alignment("off"),
+                Strategy::Ordinal | Strategy::SignedOrdinal | Strategy::ObjectRanks => {
+                    index.with_alignment("predicate")
+                }
+                Strategy::Signed | Strategy::Objects => index.with_alignment("off"),
+                Strategy::ObjectDirect
+                | Strategy::SignedDirect
+                | Strategy::Pair6
+                | Strategy::PairBalanced
+                | Strategy::Pair12
+                | Strategy::Binary
+                | Strategy::Branch
+                | Strategy::BranchPrice
+                | Strategy::BranchCombined
+                | Strategy::Pair15 => index.with_alignment("direct"),
+                Strategy::ForkRank => index.with_alignment("direct"),
+                Strategy::ForkFull => index.with_alignment("fork-full"),
+                Strategy::ForkLocal => index.with_alignment("fork-local"),
+                Strategy::ForkMerge => index.with_alignment("fork-merge"),
+                Strategy::ForkPlan => index.with_alignment("fork-plan"),
                 Strategy::SharedRanks => index.with_alignment("shared"),
                 Strategy::Lattice => index.with_alignment("arithmetic"),
                 _ => index,
@@ -177,12 +198,53 @@ impl Study {
                     | Strategy::SignedOrdinal
                     | Strategy::SharedRanks
                     | Strategy::Lattice
+                    | Strategy::Objects
+                    | Strategy::ObjectRanks
+                    | Strategy::ObjectDirect
+                    | Strategy::SignedDirect
             ) {
                 assert_eq!(reference.band_mask(), 0);
                 assert_eq!(index.band_mask(), 0);
                 assert_eq!(index.decomposition(), reference.decomposition());
                 assert_eq!(index.size().replicas, 0);
-                assert_eq!(&bytes[..8], b"TLSUCC10");
+                match strategy {
+                    Strategy::Objects | Strategy::ObjectRanks | Strategy::ObjectDirect => {
+                        assert_eq!(&bytes[..16], b"TLSUCC11TLSUCC03")
+                    }
+                    Strategy::SignedDirect => assert_eq!(&bytes[..16], b"TLSUCC11TLSUCC10"),
+                    _ => assert_eq!(&bytes[..8], b"TLSUCC10"),
+                }
+            } else if matches!(
+                strategy,
+                Strategy::Pair6 | Strategy::PairBalanced | Strategy::Pair12 | Strategy::Pair15
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(&bytes[..16], b"TLSUCC12TLSUCC03");
+                assert!(index.size().replicas > 0);
+            } else if matches!(
+                strategy,
+                Strategy::Binary
+                    | Strategy::Branch
+                    | Strategy::BranchPrice
+                    | Strategy::BranchCombined
+                    | Strategy::ForkRank
+                    | Strategy::ForkFull
+                    | Strategy::ForkLocal
+                    | Strategy::ForkMerge
+                    | Strategy::ForkPlan
+                    | Strategy::Prefix(_)
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(index.size().replicas, 0);
+                if paths.len() == 1 || matches!(strategy, Strategy::Binary | Strategy::Branch) {
+                    assert_eq!(&bytes[..16], b"TLSUCC13TLSUCC03");
+                } else if matches!(strategy, Strategy::BranchPrice) {
+                    assert!(&bytes[..16] == b"TLSUCC13TLSUCC03" || &bytes[..8] == b"TLSUCC03");
+                }
             } else if !matches!(strategy, Strategy::Greedy) {
                 assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
                 if paths.len() == 1 {
@@ -219,29 +281,47 @@ impl Study {
         w: &mut Work,
     ) -> Option<u64> {
         match arm {
+            Strategy::Prefix(policy) => q.index(&self.indices[policy as usize], order, w),
             Strategy::Dense => self.dense.answer(q),
             Strategy::Leaves16
             | Strategy::Degree
             | Strategy::Pruned
             | Strategy::Optimal
             | Strategy::Ordinal
+            | Strategy::Binary
+            | Strategy::Pair6
+            | Strategy::ForkRank
             | Strategy::Greedy => q.index(&self.indices[0], order, w),
             Strategy::Leaves64
             | Strategy::Uniform
             | Strategy::Shared
             | Strategy::Near
             | Strategy::Signed
+            | Strategy::Objects
+            | Strategy::Branch
+            | Strategy::PairBalanced
+            | Strategy::ForkFull
             | Strategy::PackedOne => q.index(&self.indices[1], order, w),
             Strategy::Leaves256
             | Strategy::Adaptive
             | Strategy::All
             | Strategy::Route
             | Strategy::SignedOrdinal
+            | Strategy::ObjectRanks
+            | Strategy::BranchPrice
+            | Strategy::Pair12
+            | Strategy::ForkLocal
             | Strategy::LiftedOne => q.index(&self.indices[2], order, w),
-            Strategy::Fused | Strategy::LiftedThree | Strategy::SharedRanks => {
-                q.index(&self.indices[3], order, w)
-            }
-            Strategy::Lattice => q.index(&self.indices[4], order, w),
+            Strategy::Fused
+            | Strategy::LiftedThree
+            | Strategy::SharedRanks
+            | Strategy::ForkMerge
+            | Strategy::ObjectDirect => q.index(&self.indices[3], order, w),
+            Strategy::Lattice
+            | Strategy::SignedDirect
+            | Strategy::Pair15
+            | Strategy::ForkPlan
+            | Strategy::BranchCombined => q.index(&self.indices[4], order, w),
             _ => unreachable!(),
         }
     }

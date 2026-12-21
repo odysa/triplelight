@@ -13,6 +13,15 @@ impl Bands {
     }
 
     pub(in super::super) fn boundary(&self, source: usize, code: usize, w: &mut Work) -> usize {
+        if let Some(tree) = self.branch() {
+            return tree.boundary(source, code, w);
+        }
+        if let Some(reverse) = self.reverse_pair() {
+            return reverse.boundary(source, code, w);
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.boundary(source, code, w);
+        }
         let q = self.labels.boundary(source, code >> self.shift, w);
         match &self.child {
             Some(child) => child.boundary(child.starts.cut(q, w), self.low(code), w),
@@ -21,6 +30,15 @@ impl Bands {
     }
 
     pub(in super::super) fn map(&self, source: Span, code: usize, w: &mut Work) -> Span {
+        if let Some(tree) = self.branch() {
+            return tree.map(source, code, w);
+        }
+        if let Some(reverse) = self.reverse_pair() {
+            return reverse.map(source, code, w);
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.map(source, code, w);
+        }
         let terminal = self.labels.map(source, code >> self.shift, w);
         match &self.child {
             Some(child) => child.map(child.expand(terminal, w), self.low(code), w),
@@ -29,6 +47,15 @@ impl Bands {
     }
 
     pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
+        if let Some(tree) = self.branch() {
+            return tree.owner(terminal, w);
+        }
+        if let Some(reverse) = self.reverse_pair() {
+            return reverse.owner(terminal, w);
+        }
+        if self.is_transposed() {
+            return self.labels.route(terminal, w).0;
+        }
         let pos = match &self.child {
             Some(child) => child.owner(terminal, w),
             None => terminal,
@@ -40,6 +67,12 @@ impl Bands {
     /// Root callers provide entire adjacent PS groups. Account only for
     /// excess over the number of stored high digits in those groups.
     pub(in super::super) fn weight(&self, source: Span, w: &mut Work) -> usize {
+        if let Some(tree) = self.branch() {
+            return tree.weight(source, w);
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.weight(source, w);
+        }
         let Some(excess) = &self.excess else {
             return source.len();
         };
@@ -58,6 +91,25 @@ impl Bands {
         sigma: usize,
         w: &mut Work,
     ) -> Option<usize> {
+        if let Some(tree) = self.branch() {
+            let mut first = None;
+            tree.row(row, code..sigma, w, &mut |o, _| {
+                first = Some(o);
+                false
+            });
+            return first;
+        }
+        if let Some(forward) = self.forward_pair() {
+            let mut result = None;
+            forward.row(row, code..sigma, w, &mut |o, _| {
+                result = Some(o);
+                false
+            });
+            return result;
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.successor(row, code, w);
+        }
         if self.child.is_some() {
             if self.navigation.route {
                 return self.seek_down(row, code, w);
@@ -82,8 +134,17 @@ impl Bands {
     }
 
     pub(in super::super) fn row(&self, r: Span, band: Span, w: &mut Work, emit: &mut Sink) -> bool {
+        if let Some(tree) = self.branch() {
+            return tree.row(r, band, w, emit);
+        }
         if band.is_empty() {
             return true;
+        }
+        if let Some(forward) = self.forward_pair() {
+            return forward.row(r, band, w, emit);
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.row(r, band, w, emit);
         }
         self.row_from(r, &band, 0, w, emit)
     }
@@ -120,8 +181,20 @@ impl Bands {
         w: &mut Work,
         emit: &mut Occurrences,
     ) -> bool {
+        if let Some(tree) = self.branch() {
+            return tree.leaves(r, band, w, emit);
+        }
         if band.is_empty() {
             return true;
+        }
+        if let Some(reverse) = self.reverse_pair() {
+            return reverse.leaves(r, band, w, emit);
+        }
+        if let Some(axis) = self.transposed() {
+            return band.clone().all(|o| {
+                let positions = axis.map(r.clone(), o, w);
+                positions.is_empty() || emit(o, positions, w)
+            });
         }
         self.leaves_from(r, band, 0, w, emit)
     }
@@ -145,6 +218,20 @@ impl Bands {
         })
     }
 
+    pub(in super::super) fn intersect_reverse(
+        &self,
+        a: Span,
+        b: Span,
+        w: &mut Work,
+        emit: Option<&mut Sink>,
+    ) -> Option<u64> {
+        if let Some(reverse) = self.reverse_pair() {
+            return Some(reverse.intersect(a, b, w, emit));
+        }
+        self.is_transposed()
+            .then(|| self.labels.intersect(a, b, w, emit))
+    }
+
     pub(in super::super) fn intersect(
         &self,
         a: Span,
@@ -153,6 +240,15 @@ impl Bands {
         emit: Option<&mut Sink>,
         coverage: Option<usize>,
     ) -> u64 {
+        if let Some(tree) = self.branch() {
+            return tree.intersect(a, b, w, emit);
+        }
+        if let Some(forward) = self.forward_pair() {
+            return forward.intersect(a, b, w, emit);
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.intersect(a, b, w, emit);
+        }
         if let (None, Some(sigma)) = (&emit, coverage) {
             if a == b {
                 return self.weight(a, w) as u64;

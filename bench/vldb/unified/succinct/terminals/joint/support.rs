@@ -83,8 +83,15 @@ mod tests {
                         rows.push([id, 0, id]);
                     }
                     let unique = Set::residual(parts)[0];
-                    let relation =
-                        Relation::residual::<u32>(&rows, None, vec![], None, "off", None, None);
+                    let relation = Relation::residual::<u32>(
+                        &rows,
+                        None,
+                        vec![],
+                        None,
+                        "off",
+                        None,
+                        None.into(),
+                    );
                     let mut image = Vec::new();
                     relation.write(&mut image).unwrap();
                     assert_eq!(

@@ -4,6 +4,7 @@ use super::image::{malformed, Decoder, Encoder};
 mod build;
 pub(super) use build::Code;
 mod lift;
+pub(super) use lift::{scatter, Mask};
 mod transport;
 mod windows;
 use crate::contract::Work;
@@ -543,13 +544,20 @@ impl Matrix {
 
     pub(super) fn lower_terminal(
         &self,
-        mut r: Span,
+        r: Span,
         code: usize,
         w: &mut Work,
     ) -> (usize, Option<usize>) {
+        let (n, hits) = self.lower_span(r, code, w);
+        (n, (!hits.is_empty()).then_some(hits.start))
+    }
+
+    /// Both monotone rank cuts of a repeated label. The terminal interval
+    /// retains exactly the source order of the matching occurrences.
+    pub(super) fn lower_span(&self, mut r: Span, code: usize, w: &mut Work) -> (usize, Span) {
         debug_assert!(!self.lsd);
         if code >= 1usize << self.layers.len() {
-            return (r.len(), None);
+            return (r.len(), 0..0);
         }
         let mut n = 0;
         for (d, bits) in self.layers.iter().enumerate() {
@@ -564,7 +572,7 @@ impl Matrix {
                 break;
             }
         }
-        (n, (!r.is_empty()).then_some(r.start))
+        (n, r)
     }
 
     /// Enumerate present symbols in numeric order with their terminal spans.
@@ -672,6 +680,13 @@ impl Matrix {
         let mut n = 0;
         descend(&self.layers, a, b, 0, w, &mut emit, &mut n);
         n
+    }
+
+    pub(super) fn replica(&self, out: &mut Encoder) -> io::Result<()> {
+        for layer in &self.layers {
+            layer.replica(out)?;
+        }
+        Ok(())
     }
 
     pub fn encode(&self, out: &mut Encoder) -> io::Result<()> {

@@ -3,6 +3,11 @@
 //! into single digits. The corresponding suffix rows are stored in the
 //! stable terminal order of those digits, not their source order.
 mod excess;
+mod forks;
+pub(super) use forks::Pull;
+mod object;
+mod paired;
+pub(super) use object::Orientation;
 mod plan;
 use excess::Excess;
 mod query;
@@ -15,9 +20,17 @@ use super::image::{malformed, Decoder, Encoder};
 use crate::contract::Work;
 use std::io;
 
+enum Head {
+    Rows,
+    Objects(usize),
+    Paired(Box<paired::Paired>),
+    Forks(Box<forks::Tree>),
+}
+
 pub(super) struct Bands {
     starts: Bits,
     labels: Matrix,
+    head: Head,
     shift: usize,
     child: Option<Box<Bands>>,
     excess: Option<Box<Excess>>,
@@ -80,6 +93,7 @@ impl Bands {
                 shift,
                 child: None,
                 excess: None,
+                head: Head::Rows,
                 navigation: Default::default(),
             };
         }
@@ -139,6 +153,7 @@ impl Bands {
             shift,
             child: Some(Box::new(child)),
             excess,
+            head: Head::Rows,
             navigation: Default::default(),
         }
     }
@@ -147,11 +162,18 @@ impl Bands {
         &self.starts
     }
 
+    pub(super) fn rows_first(&self) -> bool {
+        matches!(self.head, Head::Rows)
+    }
+
     pub(super) fn flat(&self) -> Option<&Matrix> {
-        self.child.is_none().then_some(&self.labels)
+        (self.child.is_none() && self.rows_first()).then_some(&self.labels)
     }
 
     pub(super) fn edges(&self) -> usize {
+        if let Some(tree) = self.tree() {
+            return tree.edges();
+        }
         self.child
             .as_ref()
             .map_or_else(|| self.starts.len(), |next| next.edges())
@@ -166,6 +188,12 @@ impl Bands {
     /// A child has exactly one group per parent digit. Reading its
     /// delimiter first reveals the length of the parent without a header.
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        if self.is_forked() {
+            return self.encode_tree(out);
+        }
+        if self.is_paired() {
+            return self.encode_pair(out);
+        }
         if let Some(next) = &self.child {
             next.encode(out)?;
         }
@@ -215,6 +243,7 @@ impl Bands {
             shift,
             child,
             excess: None,
+            head: Head::Rows,
             navigation: Default::default(),
         })
     }

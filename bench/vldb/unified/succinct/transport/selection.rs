@@ -1,7 +1,7 @@
 //! Choose a subject support traversal before admitting a fixed-P sweep.
 //! A complete support needs no traversal. Other choices differ only in
 //! how they map an increasing interval of PS groups back to SP positions.
-use super::{Span, Sweep, Work};
+use super::{Relation, Span, Work};
 use std::sync::OnceLock;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -22,11 +22,11 @@ pub(super) struct Selection {
 }
 
 impl Selection {
-    pub(super) fn new(index: &Sweep<'_>, p: usize, rows: Span) -> Self {
+    pub(super) fn new(index: &Relation, p: usize, rows: Span) -> Self {
         static METHOD: OnceLock<Method> = OnceLock::new();
-        let method = if rows.len() == index.index.domain[0].len() {
+        let method = if rows.len() == index.domain[0].len() {
             Method::Identity
-        } else if index.index.forest.is_some() {
+        } else if index.forest.is_some() {
             Method::Program
         } else {
             *METHOD.get_or_init(|| match std::env::var("TL_SUCCINCT_SELECT").as_deref() {
@@ -55,7 +55,7 @@ impl Selection {
         }
     }
 
-    pub(super) fn fill(self, index: &Sweep<'_>, tags: &mut [u32], w: &mut Work) {
+    pub(super) fn fill(self, index: &Relation, tags: &mut [u32], w: &mut Work) {
         debug_assert_eq!(tags.len(), self.rows.len());
         w.buffered += tags.len() as u64;
         if self.method == Method::Identity {
@@ -66,15 +66,14 @@ impl Selection {
         }
         if self.method == Method::Program {
             index
-                .index
                 .forest
                 .as_ref()
                 .unwrap()
-                .support(index.index, self.p, tags, w);
+                .support(index, self.p, tags, w);
             return;
         }
-        let subjects = &index.index.subjects;
-        let labels = &index.index.predicates;
+        let subjects = &index.subjects;
+        let labels = &index.predicates;
         let m = subjects.len();
         let mut cursor = (self.method != Method::Mask).then(|| subjects.owner_cursor(w));
         let mut next = 0;
@@ -113,7 +112,6 @@ impl Selection {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Relation, SLOTS};
     use super::*;
 
     #[test]
@@ -130,7 +128,6 @@ mod tests {
         }
         source.sort_unstable();
         let index = Relation::construct(&source, 0);
-        let sweep = index.sweep(SLOTS).unwrap();
         // The builder excludes isolated S, so compare owner ordinals.
         for (p, ids) in expected.into_iter().enumerate() {
             for method in [
@@ -144,7 +141,7 @@ mod tests {
                 let rows = index.p_rows(p, &mut w);
                 let selected = Selection { p, rows, method };
                 let mut tags = vec![0; ids.len()];
-                selected.fill(&sweep, &mut tags, &mut w);
+                selected.fill(&index, &mut tags, &mut w);
                 for (code, &id) in tags.iter().zip(&ids) {
                     assert_eq!(index.domain[0].get(*code as usize, &mut w), id as u64);
                 }

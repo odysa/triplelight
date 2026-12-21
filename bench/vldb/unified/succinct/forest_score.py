@@ -24,18 +24,20 @@ FIELDS = ("fixture", "mode", "n", "subjects", "predicates", "groups", "magic", "
           "fixed_sha256", *TIMES, "real_s", "user_s", "sys_s", "rss_bytes")
 
 
-def symbols(blob, start, n, sigma):
-    """Recover LSD input labels by stable inverse scatter, independently of Rust."""
-    labels = array("H", [0]) * n
+def symbols(blob, start, n, sigma, *, lsd=True):
+    """Recover input labels by stable inverse scatter, independently of Rust."""
+    item = "H" if sigma <= 65536 else "I"
+    labels = array(item, [0]) * n
     for level in reversed(range(width(sigma))):
         pos = start + 8 * level * words(n)
         bits = blob[pos:pos + ceiling(n, 8)]
         one = n - int.from_bytes(bits, "little").bit_count()
-        out = array("H", [0]) * n
+        out = array(item, [0]) * n
+        bit = 1 << (level if lsd else width(sigma) - level - 1)
         zero = 0
         for i in range(n):
             if bits[i // 8] >> (i % 8) & 1:
-                out[i] = labels[one] | (1 << level)
+                out[i] = labels[one] | bit
                 one += 1
             else:
                 out[i] = labels[zero]

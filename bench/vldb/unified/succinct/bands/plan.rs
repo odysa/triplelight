@@ -6,7 +6,7 @@ use super::{Bits, Code, Excess};
 const MAX_SCATTER_BITS: usize = 20;
 pub(super) const EXTRA_BYTES: u128 = 16;
 
-fn sizes<C: Code>(input: &[C], starts: &Bits, width: usize) -> Vec<usize> {
+pub(super) fn sizes<C: Code>(input: &[C], starts: &Bits, width: usize) -> Vec<usize> {
     let mut changed = vec![0; width + 1];
     for (i, pair) in input.windows(2).enumerate() {
         if !starts.test(i + 1, &mut Default::default()) {

@@ -61,7 +61,7 @@ DICTIONARIES = {
 
 
 def plan(cycles, study):
-    forward = study in FORWARD or study in CHAINS and study.endswith('-spo')
+    forward = study in FORWARD or study in CHAINS and study.endswith('-spo') or study in ('objects-spo', 'paired-spo', 'fork-spo', 'ternary-spo')
     count = {"edge", "overlap", "skew", "heavy"}
     seek = {"hit", "bound", "heavy"}
     arms = {"Native", "Succinct", "Array"}
@@ -70,7 +70,17 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if study == "aligned-pos":
+        if study in ("ternary-pos", "ternary-spo"):
+            arms.update(f"Prefix({k})" for k in ("OldRank", "OldPlan", "FixedPlan", "NewRank", "NewPlan"))
+        elif study == "forkjoin-pos":
+            arms.update({"ForkRank", "ForkFull", "ForkLocal", "ForkMerge", "ForkPlan"})
+        elif study in ("fork-pos", "fork-spo"):
+            arms.update({"Binary", "Branch", "BranchPrice", "ObjectDirect", "BranchCombined"})
+        elif study in ("paired-pos", "paired-spo"):
+            arms.update({"Pair6", "PairBalanced", "Pair12", "ObjectDirect", "Pair15"})
+        elif study in ("objects-pos", "objects-spo"):
+            arms.update({"Ordinal", "Objects", "ObjectRanks", "ObjectDirect", "SignedDirect"})
+        elif study == "aligned-pos":
             arms.update({"Ordinal", "Signed", "SignedOrdinal", "SharedRanks", "Lattice"})
         elif study == QUOTIENT:
             arms.update(GUIDES)

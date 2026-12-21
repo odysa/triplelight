@@ -1,0 +1,231 @@
+//! A prefix of binary-relation wavelet levels. Nonempty projected
+//! PS rows stay ordered. A row present on both sides of a split
+//! contributes one fork. At a chosen cut, the remaining low digits
+//! use the ordinary wavelet matrix over the surviving row packets.
+use super::super::bits::Span;
+use super::{malformed, width, Bands, Bits, Decoder, Encoder, Head, Matrix, Work};
+use std::io;
+mod carry;
+mod compile;
+mod join;
+pub(in super::super) use join::Pull;
+mod query;
+mod restore;
+mod ternary;
+use ternary::Ternary;
+#[cfg(test)]
+mod tests;
+
+pub(super) struct Tree {
+    rows: usize,
+    edges: usize,
+    suffix: usize,
+    levels: Vec<Level>,
+}
+
+enum Level {
+    Both(usize),
+    Choice(Bits),
+    Branch(Bits, Bits),
+    Ternary(Box<Ternary>),
+}
+
+impl Level {
+    fn cut(&self, i: usize, right: bool, w: &mut Work) -> usize {
+        match self {
+            Self::Ternary(t) => t.cut(i, right, w),
+            Self::Both(n) => i + if right { *n } else { 0 },
+            Self::Choice(bits) => {
+                let r = bits.rank(i, w);
+                if right {
+                    bits.len() - bits.ones() + r
+                } else {
+                    i - r
+                }
+            }
+            Self::Branch(l, r) => {
+                if right {
+                    l.ones() + r.rank(i, w)
+                } else {
+                    l.rank(i, w)
+                }
+            }
+        }
+    }
+
+    fn child(&self, span: &Span, right: bool, w: &mut Work) -> Span {
+        self.cut(span.start, right, w)..self.cut(span.end, right, w)
+    }
+
+    fn parent(&self, slot: usize, w: &mut Work) -> usize {
+        match self {
+            Self::Ternary(t) => t.parent(slot, w),
+            Self::Both(n) => {
+                if slot >= *n {
+                    slot - n
+                } else {
+                    slot
+                }
+            }
+            Self::Choice(bits) => {
+                let left = bits.len() - bits.ones();
+                if slot >= left {
+                    bits.select(true, slot - left, w)
+                } else {
+                    bits.select(false, slot, w)
+                }
+            }
+            Self::Branch(l, r) => {
+                if slot >= l.ones() {
+                    r.select(true, slot - l.ones(), w)
+                } else {
+                    l.select(true, slot, w)
+                }
+            }
+        }
+    }
+
+    fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        match self {
+            Self::Ternary(t) => t.encode(out),
+            Self::Both(_) => out.header(&[0]),
+            Self::Choice(r) => {
+                out.header(&[1])?;
+                r.encode(out)
+            }
+            Self::Branch(l, r) => {
+                out.header(&[2])?;
+                l.encode(out)?;
+                r.encode(out)
+            }
+        }
+    }
+
+    fn decode(input: &mut Decoder, count: usize) -> io::Result<(Self, usize)> {
+        match input.word()? {
+            0 => Ok((
+                Self::Both(count),
+                count.checked_mul(2).ok_or_else(malformed)?,
+            )),
+            1 => Ok((Self::Choice(Bits::decode(input, count)?), count)),
+            2 => {
+                let l = Bits::decode(input, count)?;
+                let r = Bits::decode(input, count)?;
+                if l.ones() + r.ones() - l.common(&r, &mut Work::default()) as usize != count {
+                    return Err(malformed());
+                }
+                let live = l.ones() + r.ones();
+                Ok((Self::Branch(l, r), live))
+            }
+            tag @ 3..=7 => Ternary::decode(input, count, tag),
+            _ => Err(malformed()),
+        }
+    }
+}
+
+impl Tree {
+    pub(super) fn edges(&self) -> usize {
+        self.edges
+    }
+    pub(super) fn rows(&self) -> usize {
+        self.rows
+    }
+}
+
+impl Bands {
+    fn forked(tree: Tree, starts: Bits, labels: Matrix) -> Self {
+        Self {
+            starts,
+            labels,
+            head: Head::Forks(Box::new(tree)),
+            shift: 0,
+            child: None,
+            excess: None,
+            navigation: Default::default(),
+        }
+    }
+
+    pub(super) fn tree(&self) -> Option<&Tree> {
+        match &self.head {
+            Head::Forks(tree) => Some(tree),
+            _ => None,
+        }
+    }
+
+    pub(super) fn branch(&self) -> Option<Projection<'_>> {
+        self.tree().map(|tree| Projection {
+            tree,
+            packets: &self.starts,
+            suffix: &self.labels,
+        })
+    }
+
+    pub(in super::super) fn is_forked(&self) -> bool {
+        self.tree().is_some()
+    }
+
+    pub(super) fn encode_tree(&self, out: &mut Encoder) -> io::Result<()> {
+        let tree = self.tree().unwrap();
+        out.header(&[tree.levels.len() as u64])?;
+        for level in &tree.levels {
+            level.encode(out)?;
+        }
+        if tree.suffix > 0 {
+            self.starts.encode(out)?;
+            self.labels.encode(out)?;
+        }
+        Ok(())
+    }
+
+    pub(in super::super) fn decode_tree(
+        input: &mut Decoder,
+        n: usize,
+        m: usize,
+        objects: usize,
+    ) -> io::Result<Self> {
+        let depth = input.number()?;
+        let bits = width(objects);
+        if n == 0 || depth == 0 || depth > bits || bits >= usize::BITS as usize {
+            return Err(malformed());
+        }
+        let mut count = m;
+        let mut levels = Vec::with_capacity(depth);
+        for _ in 0..depth {
+            let (level, live) = Level::decode(input, count)?;
+            if live > n {
+                return Err(malformed());
+            }
+            levels.push(level);
+            count = live;
+        }
+        let suffix = bits - depth;
+        let tree = Tree {
+            rows: m,
+            edges: n,
+            suffix,
+            levels,
+        };
+        if suffix == 0 {
+            if count != n {
+                return Err(malformed());
+            }
+            return Ok(Self::forked(
+                tree,
+                Bits::starts(0, std::iter::empty()),
+                Matrix::new(vec![], 1, false),
+            ));
+        }
+        let starts = Bits::decode(input, n)?;
+        if !starts.valid_starts(count) {
+            return Err(malformed());
+        }
+        let labels = Matrix::decode(input, n, 1 << suffix, false)?;
+        Ok(Self::forked(tree, starts, labels))
+    }
+}
+
+pub(super) struct Projection<'a> {
+    tree: &'a Tree,
+    packets: &'a Bits,
+    suffix: &'a Matrix,
+}
