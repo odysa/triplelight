@@ -3282,3 +3282,127 @@ file access. The three resource dimensions need separate accounting.
 python3 -B "$d/batch_panel.py" "$new_batch" --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/batch_panel.py" --replay "$d/evidence/shared-v20.jsonl"
 ```
+
+## Revision 21. Choose shared witnesses per strip
+
+[Matrix common subexpression elimination](https://www.sciencedirect.com/science/article/pii/S0021999113002209)
+and [closure optimization by a cut](https://publications.polymtl.ca/6083/1/EP-R-75-60_Picard.pdf#page=7)
+have direct precedent. This experiment concerns a narrower choice
+that follows from the residual rows of revision 20. Which disjoint
+row sets of a compressed predicate strip should be projected once
+for multiple requests, when each separate request only has to
+submit its target vector once? The design changes no stored bytes.
+
+```text
+Before    strip -> clipped per-request (X,Y) -> counts
+
+After     strip -> clipped requests -> row owners and column owners
+                  -> select complete groups or independent leftovers
+                  -> one compressed projection per selected group
+                      -> scatter by intersecting the two owner sets
+                  -> one residual projection per activated request
+                  -> add into the same per-request endpoint counters
+```
+
+### A restricted optimum
+
+Fix a predicate and a strip. Let Xᵢ and Yᵢ be the clipped lists for
+each request, omitting empty pairs. Group the distinct x by the
+nonempty set m of requests whose Xᵢ contains x. For group Gₘ let
+Uₘ be the union of Yᵢ for i in m. Sharing the entire group computes
+the count of rows of Gₘ reaching y for each y in Uₘ. A contribution
+goes to precisely the intersection of m with the requests selecting
+y. Group membership is constant for every x of the group, so no
+edge from a different request can enter that count. Each unshared
+group contributes via its own requests. The source groups partition
+the remaining rows, and revision 20 already removed all witnesses
+counted directly at the anchors. These disjoint contributions add
+to the requested endpoint frequencies.
+
+Let J equal the number of projection calls plus the number of
+submitted row and target labels. Sharing costs Sₘ = 1 + |Gₘ| + |Uₘ|.
+Rejecting a group costs Rₘ = |m| |Gₘ| in submitted rows. Each
+request i incident to any rejected group costs Dᵢ = 1 + |Yᵢ|
+once, since all its residual rows can be submitted together in
+sorted order. The [selector](../bench/vldb/unified/adaptive/paged/read/batch/signatures.rs)
+places a rejected group and every activated request on the source
+side of a cut. Source-to-group capacity Sₘ charges for sharing,
+group-to-sink Rₘ charges for rejection, request-to-sink Dᵢ charges
+for activation. Hard group-to-owner arcs enforce the incidence
+condition. With the independent cost below 2⁶¹ the hard capacity
+2⁶¹ exceeds a feasible cut. Above or at that bound the code uses
+the independent plan. A single request can also go directly to
+the rectangle operator.
+
+Every plan induces a cut with the same J. Conversely an optimal
+cut has exactly the required activated requests, as extraneous
+ones would cost a positive Dᵢ. Thus the computed optimum is at
+most either endpoint policy's J under this model. Equal cost to
+the independent plan takes the independent path. This result
+excludes partial group sharing and more general factorizations.
+J omits the cost of the selector, result scatter, compressed
+rank operations and cache behavior.
+
+The [independent checker](../bench/vldb/unified/adaptive/signature_model.py)
+rebuilds the clipped requests from raw input and the strip
+schedule. It starts with ∑ min(Sₘ,Rₘ), then allocates each
+positive Sₘ − Rₘ across the group's owners subject to each Dᵢ.
+Any feasible allocation lower-bounds the extra cost. A shared
+group pays the full difference, while the allocations of all
+rejected groups fit within the activated owner charges. The
+checker reroutes allocations on alternating paths. Attaining
+the resulting lower bound with the recorded projection counts
+certifies optimality independently of the Rust graph code.
+
+With B ≤ 64 requests, H submitted labels before sharing, A
+distinct rows, Z distinct targets, C row groups and T different
+target owner sets, ordered maps require O(H log(1+H)) setup.
+Group widths take O(CT) mask checks. The cut uses V = C+B+2
+vertices and E = B+2C+∑|m| arcs before residual edges, with the
+general O(V²E) blocking-flow bound. Sharing can scan Z targets
+per selected group. Each routed positive count uses a binary
+search in the destination vector. The workspace is O(H+V+E)
+beyond the retained strips and counters. Graph counters charge
+both residual directions in buffered positions. These counters
+omit allocator metadata and internal graph search stacks.
+Separate process RSS measurements include them.
+
+
+### Small fixtures and failures
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/signatures-v21.jsonl)
+at `897dc43b79a0c6692dd990985a0e14d5a036e277` checks 126 requests.
+Each plan ran twice in opposite order against the same images.
+All ordered digests and multiplicities matched. The independently
+derived file bytes and seeks stayed unchanged for every plan.
+The three entries in each cell correspond to direct submission,
+sharing every class and the cut, respectively. Local bytes are
+nominal index inspections including repeated accesses within an
+opened strip. The final column reports means of the two process
+starts on a contended workstation for diagnosis only.
+
+| Fixture | J | Local bytes | Mean ms |
+|---|---:|---:|---:|
+| Ontology | 110 / 110 / 110 | 87,121 / 87,121 / 87,121 | 1.28 / 2.68 / 1.30 |
+| Citations | 23,232 / 24,965 / 23,232 | 3,767,191 / 3,878,672 / 3,767,191 | 10.40 / 14.02 / 26.51 |
+| Seeded 1M | 637 / 601 / 601 | 159,791 / 155,560 / 155,560 | 2.70 / 3.69 / 3.03 |
+| Complete | 16,768 / 4,192 / 4,192 | 669,152 / 200,480 / 200,480 | 1.23 / 1.20 / 1.28 |
+| Hub | 17,995 / 12,550 / 10,706 | 1,178,749 / 666,404 / 642,122 | 1.04 / 2.24 / 1.32 |
+| Overlapping roots | 117,184 / 23,787 / 23,770 | 6,539,770 / 2,078,983 / 2,092,524 | 6.63 / 6.55 / 6.63 |
+| Mixed groups | 1,146 / 351 / 283 | 121,142 / 53,488 / 48,064 | 0.16 / 0.18 / 0.21 |
+
+The new mixed fixture uses eight requests, a common set of 64
+middle rows, one pairwise row and one private row per request.
+All 702 witnesses agreed. Two local optima strictly improved on
+both endpoint policies. This is evidence that mixed plans exist.
+On the overlapping roots, J decreased further than sharing every
+class yet local bytes rose by 13,541. On citations the cut built
+5,581 vertices and 8,390 arcs and shared zero classes. Buffered
+positions increased from 20,614 to 79,050, with peak RSS of
+4,521,984 and 4,751,360 bytes respectively. The cost model misses
+real expenses even when it predicts its own objective exactly.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_cut" --binary /tmp/tl-panel --input "$registered_dumps" --cut
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/signatures-v21.jsonl"
+```

@@ -25,6 +25,23 @@ class Batch(unittest.TestCase):
         direct,share,cut = signature_model.objective(tasks)
         self.assertLess(cut,min(direct,share))
 
+    def test_cut_certificates_and_counterexamples(self):
+        rows = list(batch_panel.replay(ROOT / "signatures-v21.jsonl"))
+        self.assertEqual(len(rows),21)
+        self.assertEqual(sum(r["queries"] for r in rows),378)
+        for direct,share,cut in zip(rows[::3],rows[1::3],rows[2::3],strict=True):
+            self.assertLessEqual(cut["price"],min(share["price"],direct["price"]))
+            self.assertEqual(cut["bytes"],direct["bytes"])
+            self.assertEqual(cut["bytes"],share["bytes"])
+            if cut["case"]=="fan":
+                self.assertLess(cut["price"],share["price"])
+                self.assertGreater(cut["local_read_bytes"],share["local_read_bytes"])
+            if cut["case"]=="patch":
+                self.assertEqual((cut["price"],cut["mixed"],cut["witnesses"]),(283,2,702))
+            if cut["case"]=="citations":
+                self.assertEqual(cut["shared_classes"],0)
+                self.assertGreater(cut["vertices"],0)
+
     def test_joint_covers_and_cross_query_witnesses(self):
         records = list(batch_panel.replay(ROOT / "shared-v20.jsonl"))
         self.assertEqual(len(records),18)
