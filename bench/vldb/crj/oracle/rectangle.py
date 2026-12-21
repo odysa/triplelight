@@ -72,13 +72,17 @@ def _reached(cursor, graph, plus):
 
 
 def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False, labels=False,
-              matching=False):
+              matching=False, anchor=None):
     """Pair distinct keys online and retain multiplicities separately.
 
-    With labels, each root remembers its first arrival outside the factors.
+    Ordinary labels remember the first arrival outside the factors. An
+    explicit anchor selects a single term instead, after an actual arrival.
     Only equal labels can certify a group. This restricts meetings so that
     the live target groups are disjoint even when walks overlap elsewhere.
     """
+    if anchor is not None:
+        identifier(anchor)
+        labels = True
     if labels and not count_only:
         raise ValueError("labelled bulk discharge requires a count")
     if matching and not labels:
@@ -91,7 +95,9 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
                 output.point(s, s)
         return output.finish(left, right)
 
-    def exterior(v):
+    def marks(v):
+        if anchor is not None:
+            return v == anchor
         return v is not None and v not in output.left and v not in output.right
 
     forward, reverse = graph.orient(inverse)
@@ -109,8 +115,8 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
                 continue
             f = Cursor(s, forward)
             a, b = f.step(), columns[t].step()
-            warm[s] = f, a if exterior(a) else None
-            if exterior(b):
+            warm[s] = f, a if marks(a) else None
+            if marks(b):
                 initial[t] = b
             result.work += 2
             result.probes += 1
@@ -153,9 +159,9 @@ def rectangle(graph, left, right, *, plus=True, inverse=False, count_only=False,
                         a, b = f.step(), r.step()
                         result.work += 2
                         if labels:
-                            if label is None and exterior(a):
+                            if label is None and marks(a):
                                 label = a
-                            if target_label is None and exterior(b):
+                            if target_label is None and marks(b):
                                 target_label = b
 
                 if r.done:
