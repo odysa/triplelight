@@ -14,7 +14,7 @@ from output_schedule import SLOTS
 from pos_stream import CONTROLS, digest, host, inventory
 from stream_certificate import require
 
-REVISION = "3a771d97afb5c57d3b8fc5618d9e86a938ba68d1"
+REVISION = "7089b339db8e7ff73c6514383270344372c74eb8"
 VERSION = "pos-buffers-v1"
 ENTRY = "disk_index::transpose::stream::schedule::tests::physical_control"
 SETTINGS = {"local-ordered": ("transpose", None), "ordered": ("share", None),
