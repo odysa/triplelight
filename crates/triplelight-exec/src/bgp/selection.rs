@@ -1,11 +1,76 @@
-//! A selection on one BGP variable. Apply it in the producer when that
-//! order is fixed. Otherwise compact the flat rows at the end of the BGP.
+//! A unary selection belongs to the producer as soon as its order is
+//! fixed. A key bound by a previous pattern can filter an entire group
+//! of future extensions. The final flat buffer is always a fallback.
 use super::{Bgp, CHECK_ROWS, Perm, Slot, Snapshot, TermId, storage_failure};
 use std::collections::HashSet;
 
 pub(super) type Selection<'a> = (usize, Box<dyn FnMut(TermId) -> bool + 'a>);
 
-impl<S: Snapshot + ?Sized> Bgp<'_, S> {
+fn bound_enabled() -> bool {
+    static ENABLED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ENABLED.get_or_init(|| std::env::var("TL_CRJ_SELECT").as_deref() == Ok("bound"))
+}
+
+/// Stable in-place compaction preserves each successful witness and its
+/// position relative to all other survivors. The test owns its proof state
+/// until this function returns, including on interruption.
+pub(super) fn retain_selected(
+    rows: &mut Vec<TermId>,
+    width: usize,
+    (slot, mut test): Selection<'_>,
+    check: impl Fn(),
+) {
+    let mut end = 0;
+    for (i, at) in (0..rows.len()).step_by(width).enumerate() {
+        if i.is_multiple_of(CHECK_ROWS) {
+            check();
+        }
+        if test(rows[at + slot]) {
+            if end != at {
+                rows.copy_within(at..at + width, end);
+            }
+            end += width;
+        }
+    }
+    rows.truncate(end);
+}
+
+impl<'a, S: Snapshot + ?Sized> Bgp<'a, S> {
+    /// The caller has fixed the suffix order. A later join cannot change
+    /// a bound column, so a rejected prefix loses exactly its own group of
+    /// extensions. A refusal before the first test leaves the late route
+    /// untouched. Test failures and cancellation propagate normally.
+    pub(super) fn select_bound(
+        &self,
+        rows: &mut Vec<TermId>,
+        bound: &HashSet<usize>,
+        selection: &mut Option<Selection<'_>>,
+        trace: Option<&mut super::Trace>,
+    ) -> Option<crate::Reservation<'a>> {
+        let key = selection.as_ref()?.0;
+        if !bound.contains(&key) || !bound_enabled() || self.ranges.is_some() {
+            return None;
+        }
+        let bytes = (rows.capacity() as u64).saturating_mul(size_of::<TermId>() as u64);
+        let mut held = self.budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
+        let before = rows.len();
+        retain_selected(rows, self.w, selection.take().unwrap(), || self.check());
+        self.check();
+        if let Some(tr) = trace {
+            tr.note("path_selection", "bound");
+            tr.note("selection_in", before / self.w);
+            tr.note("selection_kept", rows.len() / self.w);
+            tr.note("selection_bytes", bytes);
+        }
+        // Expansion counts the live input length. Keep the unused capacity
+        // charged through that step too, without counting any ID twice.
+        if let Some(r) = &mut held {
+            r.try_resize(bytes - std::mem::size_of_val(rows.as_slice()) as u64)
+                .expect("shrinking an existing reservation");
+        }
+        held
+    }
+
     /// Stream a fixed-predicate producer through a unary selection. A
     /// disconnected pattern needs a single filtered template, no matter
     /// how many rows are already bound. The caller starts with one empty

@@ -18,10 +18,10 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         bound: &mut HashSet<usize>,
         post: &mut Consumer<'_>,
         selection: &mut Option<Selection<'_>>,
-        trace: Option<&mut Trace>,
+        mut trace: Option<&mut Trace>,
     ) -> Vec<TermId> {
         let t = trace.is_some().then(std::time::Instant::now);
-        let input = rows.len();
+        let mut input = rows.len();
         let union = post
             .distinct
             .as_mut()
@@ -30,6 +30,19 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         let (mut out, access) = if !fused && self.retain_members(pat, &mut rows) {
             (rows, "member-merge")
         } else {
+            // Greedy execution withholds the test while an earlier
+            // rejection could still change a subsequent order choice.
+            // Keep in-place member merges and other consumers untouched.
+            let _slack = if selection.is_some() && post.filter.is_none() && post.distinct.is_none() {
+                let held = self.select_bound(&mut rows, bound, selection, trace.as_deref_mut());
+                if rows.is_empty() {
+                    return Vec::new();
+                }
+                input = rows.len();
+                held
+            } else {
+                None
+            };
             let result = if let Some(out) = union {
                 (out, "witness-union")
             } else if selection.is_some()
