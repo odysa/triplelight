@@ -1,0 +1,1 @@
+`serve` needs the HTTP server, which this build does not include. Rebuild with `cargo build --release --features server`.

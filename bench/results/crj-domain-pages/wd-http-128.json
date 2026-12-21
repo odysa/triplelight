@@ -1,0 +1,764 @@
+{
+  "dataset": {
+    "dataset": "10.5281/zenodo.13741626",
+    "graph_variant": "derived-55-v1",
+    "source_hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "binary": "d956d1c4122a6274c4344d4955d522469a2328e12e85bd5266b3b122a08ea871",
+  "mode": "http",
+  "query_sha256": {
+    "c2rpqs/133": "865517c4c3a3ddd946b5290a578a93c793297c90d47c96b8552727da34e54532",
+    "c2rpqs/132": "abb7c7be8c44ea1b4b56323d700ee60b0cb979c33217fef2bae9ccba0d2c8848",
+    "c2rpqs/129": "bcdb5e2bebdc594dffa89308b20e289ffe262c84d26c0f58f12073cd8e2a5570"
+  },
+  "memory_mib": 128,
+  "cache_mib": 128,
+  "threads": 1,
+  "max_rows": 512,
+  "max_bytes": 1048576,
+  "timeout": 30,
+  "rows": {
+    "bits": [
+      {
+        "id": "c2rpqs/133",
+        "status": "ok",
+        "typed": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "ordered": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3438,
+            "seeks": 3438,
+            "edges": 1925,
+            "rounds": 1719,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "bits",
+            "complete": true,
+            "rows": 3090498,
+            "width": 114,
+            "reserved": 36078522,
+            "subjects": 3082430,
+            "groups": 3089597,
+            "pivots": 532,
+            "emitted": 234,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 36078522,
+            "span_pages": 0,
+            "span_seeks": 0,
+            "code_width": 2,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "0383148766101f2303d336ba87e8b4225702bb8928419f121508d43927a98d15",
+        "demand_sha256": "71a4d3745de77731945e5f1cf489eecd95e22d168a601a65a89fdb6ab314342b"
+      },
+      {
+        "id": "c2rpqs/132",
+        "status": "ok",
+        "typed": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "ordered": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3400,
+            "seeks": 3400,
+            "edges": 1908,
+            "rounds": 1700,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "bits",
+            "complete": true,
+            "rows": 2969038,
+            "width": 114,
+            "reserved": 36078522,
+            "subjects": 3082430,
+            "groups": 2968364,
+            "pivots": 494,
+            "emitted": 198,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 36078522,
+            "span_pages": 0,
+            "span_seeks": 0,
+            "code_width": 2,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661",
+        "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032"
+      },
+      {
+        "id": "c2rpqs/129",
+        "status": "ok",
+        "typed": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "ordered": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3396,
+            "seeks": 3396,
+            "edges": 1907,
+            "rounds": 1698,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "bits",
+            "complete": true,
+            "rows": 2903812,
+            "width": 114,
+            "reserved": 36078522,
+            "subjects": 3082430,
+            "groups": 2903156,
+            "pivots": 483,
+            "emitted": 189,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 36078522,
+            "span_pages": 0,
+            "span_seeks": 0,
+            "code_width": 2,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "fd81eae466fce5ffcdc922b9b95226bc5af8fb5d99f57713d00341038299e3b7",
+        "demand_sha256": "58e2fe82b77bc8d73a09a46b46b276930f8d9d1086eb52fb162c6777fef307ae"
+      }
+    ],
+    "span": [
+      {
+        "id": "c2rpqs/133",
+        "status": "ok",
+        "typed": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "ordered": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3438,
+            "seeks": 3438,
+            "edges": 1925,
+            "rounds": 1719,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "span",
+            "complete": true,
+            "rows": 3090498,
+            "width": 114,
+            "reserved": 19497186,
+            "subjects": 3082430,
+            "groups": 3089597,
+            "pivots": 532,
+            "emitted": 234,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 19497186,
+            "span_pages": 180669,
+            "span_seeks": 20,
+            "code_width": 2,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "0383148766101f2303d336ba87e8b4225702bb8928419f121508d43927a98d15",
+        "demand_sha256": "71a4d3745de77731945e5f1cf489eecd95e22d168a601a65a89fdb6ab314342b"
+      },
+      {
+        "id": "c2rpqs/132",
+        "status": "ok",
+        "typed": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "ordered": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3400,
+            "seeks": 3400,
+            "edges": 1908,
+            "rounds": 1700,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "span",
+            "complete": true,
+            "rows": 2969038,
+            "width": 114,
+            "reserved": 19497186,
+            "subjects": 3082430,
+            "groups": 2968364,
+            "pivots": 494,
+            "emitted": 198,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 19497186,
+            "span_pages": 180669,
+            "span_seeks": 20,
+            "code_width": 2,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661",
+        "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032"
+      },
+      {
+        "id": "c2rpqs/129",
+        "status": "ok",
+        "typed": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "ordered": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3396,
+            "seeks": 3396,
+            "edges": 1907,
+            "rounds": 1698,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "span",
+            "complete": true,
+            "rows": 2903812,
+            "width": 114,
+            "reserved": 19497186,
+            "subjects": 3082430,
+            "groups": 2903156,
+            "pivots": 483,
+            "emitted": 189,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 19497186,
+            "span_pages": 180669,
+            "span_seeks": 20,
+            "code_width": 2,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "fd81eae466fce5ffcdc922b9b95226bc5af8fb5d99f57713d00341038299e3b7",
+        "demand_sha256": "58e2fe82b77bc8d73a09a46b46b276930f8d9d1086eb52fb162c6777fef307ae"
+      }
+    ],
+    "byte": [
+      {
+        "id": "c2rpqs/133",
+        "status": "ok",
+        "typed": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "ordered": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3438,
+            "seeks": 3438,
+            "edges": 1925,
+            "rounds": 1719,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "byte",
+            "complete": true,
+            "rows": 3090498,
+            "width": 114,
+            "reserved": 33092327,
+            "subjects": 3082430,
+            "groups": 3089597,
+            "pivots": 532,
+            "emitted": 234,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 33092327,
+            "span_pages": 0,
+            "span_seeks": 0,
+            "code_width": 1,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "0383148766101f2303d336ba87e8b4225702bb8928419f121508d43927a98d15",
+        "demand_sha256": "71a4d3745de77731945e5f1cf489eecd95e22d168a601a65a89fdb6ab314342b"
+      },
+      {
+        "id": "c2rpqs/132",
+        "status": "ok",
+        "typed": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "ordered": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3400,
+            "seeks": 3400,
+            "edges": 1908,
+            "rounds": 1700,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "byte",
+            "complete": true,
+            "rows": 2969038,
+            "width": 114,
+            "reserved": 33092327,
+            "subjects": 3082430,
+            "groups": 2968364,
+            "pivots": 494,
+            "emitted": 198,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 33092327,
+            "span_pages": 0,
+            "span_seeks": 0,
+            "code_width": 1,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661",
+        "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032"
+      },
+      {
+        "id": "c2rpqs/129",
+        "status": "ok",
+        "typed": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "ordered": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3396,
+            "seeks": 3396,
+            "edges": 1907,
+            "rounds": 1698,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "byte",
+            "complete": true,
+            "rows": 2903812,
+            "width": 114,
+            "reserved": 33092327,
+            "subjects": 3082430,
+            "groups": 2903156,
+            "pivots": 483,
+            "emitted": 189,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 33092327,
+            "span_pages": 0,
+            "span_seeks": 0,
+            "code_width": 1,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "fd81eae466fce5ffcdc922b9b95226bc5af8fb5d99f57713d00341038299e3b7",
+        "demand_sha256": "58e2fe82b77bc8d73a09a46b46b276930f8d9d1086eb52fb162c6777fef307ae"
+      }
+    ],
+    "packed": [
+      {
+        "id": "c2rpqs/133",
+        "status": "ok",
+        "typed": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "ordered": [
+          234,
+          "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 3090498,
+            "sources": 69,
+            "targets": 107,
+            "pairs": 532,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3438,
+            "seeks": 3438,
+            "edges": 1925,
+            "rounds": 1719,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "packed",
+            "complete": true,
+            "rows": 3090498,
+            "width": 114,
+            "reserved": 16510991,
+            "subjects": 3082430,
+            "groups": 3089597,
+            "pivots": 532,
+            "emitted": 234,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 16510991,
+            "span_pages": 180669,
+            "span_seeks": 20,
+            "code_width": 1,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "0383148766101f2303d336ba87e8b4225702bb8928419f121508d43927a98d15",
+        "demand_sha256": "71a4d3745de77731945e5f1cf489eecd95e22d168a601a65a89fdb6ab314342b"
+      },
+      {
+        "id": "c2rpqs/132",
+        "status": "ok",
+        "typed": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "ordered": [
+          198,
+          "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2969038,
+            "sources": 65,
+            "targets": 99,
+            "pairs": 494,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3400,
+            "seeks": 3400,
+            "edges": 1908,
+            "rounds": 1700,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "packed",
+            "complete": true,
+            "rows": 2969038,
+            "width": 114,
+            "reserved": 16510991,
+            "subjects": 3082430,
+            "groups": 2968364,
+            "pivots": 494,
+            "emitted": 198,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 16510991,
+            "span_pages": 180669,
+            "span_seeks": 20,
+            "code_width": 1,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661",
+        "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032"
+      },
+      {
+        "id": "c2rpqs/129",
+        "status": "ok",
+        "typed": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "ordered": [
+          189,
+          "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+        ],
+        "batches": [
+          {
+            "v": 1,
+            "strategy": "meeting",
+            "eligible": true,
+            "reason": "eligible",
+            "rows": 2903812,
+            "sources": 63,
+            "targets": 98,
+            "pairs": 483,
+            "plus": true,
+            "inverse": false,
+            "predicate_known": true,
+            "events": 3396,
+            "seeks": 3396,
+            "edges": 1907,
+            "rounds": 1698,
+            "fallback": false,
+            "counts": 0,
+            "peak_bytes": 383488,
+            "pruned_edges": 0,
+            "gap_hits": 0,
+            "walk_hits": 0,
+            "trace_omitted": false
+          }
+        ],
+        "domain": [
+          {
+            "strategy": "packed",
+            "complete": true,
+            "rows": 2903812,
+            "width": 114,
+            "reserved": 16510991,
+            "subjects": 3082430,
+            "groups": 2903156,
+            "pivots": 483,
+            "emitted": 189,
+            "label_edges": 3082525,
+            "link_edges": 3092764,
+            "row_bytes": 56,
+            "requested": 16510991,
+            "span_pages": 180669,
+            "span_seeks": 20,
+            "code_width": 1,
+            "multi": 90
+          }
+        ],
+        "trace_sha256": "fd81eae466fce5ffcdc922b9b95226bc5af8fb5d99f57713d00341038299e3b7",
+        "demand_sha256": "58e2fe82b77bc8d73a09a46b46b276930f8d9d1086eb52fb162c6777fef307ae"
+      }
+    ]
+  }
+}

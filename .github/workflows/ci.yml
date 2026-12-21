@@ -121,6 +121,10 @@ jobs:
           python3 -B bench/vldb/crj/domain_effects.py bench/results/crj-domains-pilot --pilot > "$RUNNER_TEMP/pilot-effects.json"
           cmp bench/results/crj-domains-pilot/effects.json "$RUNNER_TEMP/pilot-effects.json"
           python3 -B bench/vldb/crj/domain_wd.py bench/results/crj-domains/wd.json
+          python3 -B bench/vldb/crj/domain_page_ledger.py bench/results/crj-domain-pages > "$RUNNER_TEMP/domain-pages.json"
+          cmp bench/results/crj-domain-pages/review.json "$RUNNER_TEMP/domain-pages.json"
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_domain_pages.py
+          TL_CRJ=meeting TL_CRJ_FACTOR=1 TL_CRJ_DOMAIN=packed cargo test --locked --features server,async --test query reachability::endpoint_sets
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-deferred > "$RUNNER_TEMP/crj-deferred.json"
           cmp bench/results/crj-deferred/summary.json "$RUNNER_TEMP/crj-deferred.json"
           python3 -B bench/vldb/crj/deferred_effects.py bench/results/crj-deferred > "$RUNNER_TEMP/deferred-effects.json"

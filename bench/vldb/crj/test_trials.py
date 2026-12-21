@@ -98,8 +98,9 @@ class CheckTrials(unittest.TestCase):
         self.assertEqual(controls("closed-vertices")["crj"], "meeting")
         for arm in ("packed", "grouped", "interval", "regular", "compressed"):
             self.assertEqual(controls("closed-" + arm), dict(controls("meeting"), closed=arm))
-        self.assertEqual(controls("domain-bits"), dict(controls("meeting_filter"), domain="bits"))
-        self.assertEqual(controls("domain-scalar"), dict(controls("meeting_filter"), domain="scalar"))
+        self.assertEqual(controls("main-domain-bits"), controls("domain-bits"))
+        for arm in ("scalar", "bits", "span", "byte", "packed"):
+            self.assertEqual(controls("domain-" + arm), dict(controls("meeting_filter"), domain=arm))
         for arm in ("domain-all", "support-unknown", "closed-invalid", "support-", "bridge-off"):
             with self.assertRaises(ValueError):
                 controls(arm)

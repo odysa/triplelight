@@ -1,0 +1,184 @@
+{
+  "local-ids-32": {
+    "status": {
+      "ok": 210
+    },
+    "failed": [],
+    "receipt_sha256": "541fdc623f9860509d2eb6354bacde275698718a3b6d5b100ad30d84431b6d8b"
+  },
+  "local-http-32": {
+    "status": {
+      "ok": 210
+    },
+    "failed": [],
+    "receipt_sha256": "e2deb18742ae83727f2ea3c2b765676e2ca9c4fce55b79d703b1c5f9dc3aba84"
+  },
+  "local-ids-1": {
+    "status": {
+      "ok": 207,
+      "memory_limit": 3
+    },
+    "failed": [
+      [
+        "main",
+        "multi-512"
+      ],
+      [
+        "main",
+        "inverse-512"
+      ],
+      [
+        "main",
+        "empty-512"
+      ]
+    ],
+    "receipt_sha256": "4f572105c630c69f69b52d09fc704fcd9d34257f280e768aecf02c57ac648205"
+  },
+  "local-http-1": {
+    "status": {
+      "ok": 207,
+      "memory_limit": 3
+    },
+    "failed": [
+      [
+        "main",
+        "multi-512"
+      ],
+      [
+        "main",
+        "inverse-512"
+      ],
+      [
+        "main",
+        "empty-512"
+      ]
+    ],
+    "receipt_sha256": "153f1fe4aa72cf2361b089f0902118ecf3bce63245d56866fabc7cac65e97d8d"
+  },
+  "interrupted_http": {
+    "complete_controls": 60,
+    "startup_failures": 1,
+    "binary": "fba1419869041de5de7321f5ffccb85d575f73760064bff00eb0715b7ce946d1",
+    "diagnostic_sha256": "a1a01c49bd7e7ed8c0198ec58a776e83185c8a29f13a0ce05901e16271c00378",
+    "samples_sha256": "88ce61298e631e827b05d046e9d94e4d657c04cdfafdbb4a2344a31502176241"
+  },
+  "wd-128": {
+    "bits": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 36078522,
+      "peak_crj_bytes": 383488
+    },
+    "span": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 19497186,
+      "peak_crj_bytes": 383488
+    },
+    "byte": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 33092327,
+      "peak_crj_bytes": 383488
+    },
+    "packed": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 16510991,
+      "peak_crj_bytes": 383488
+    }
+  },
+  "wd-http-128": {
+    "bits": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 36078522,
+      "peak_crj_bytes": 383488
+    },
+    "span": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 19497186,
+      "peak_crj_bytes": 383488
+    },
+    "byte": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 33092327,
+      "peak_crj_bytes": 383488
+    },
+    "packed": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 16510991,
+      "peak_crj_bytes": 383488
+    }
+  },
+  "ordered_traces": {
+    "c2rpqs/133": "0383148766101f2303d336ba87e8b4225702bb8928419f121508d43927a98d15",
+    "c2rpqs/132": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661",
+    "c2rpqs/129": "fd81eae466fce5ffcdc922b9b95226bc5af8fb5d99f57713d00341038299e3b7"
+  },
+  "wd-16": {
+    "bits": {
+      "status": {
+        "memory_limit": 3
+      },
+      "requested_bytes": 36078522
+    },
+    "span": {
+      "status": {
+        "memory_limit": 3
+      },
+      "requested_bytes": 19497186
+    },
+    "byte": {
+      "status": {
+        "memory_limit": 3
+      },
+      "requested_bytes": 33092327
+    },
+    "packed": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 16510991,
+      "peak_crj_bytes": 95744
+    }
+  },
+  "wd-http-16": {
+    "bits": {
+      "status": {
+        "memory_limit": 3
+      },
+      "requested_bytes": 36078522
+    },
+    "span": {
+      "status": {
+        "memory_limit": 3
+      },
+      "requested_bytes": 19497186
+    },
+    "byte": {
+      "status": {
+        "memory_limit": 3
+      },
+      "requested_bytes": 33092327
+    },
+    "packed": {
+      "status": {
+        "ok": 3
+      },
+      "requested_bytes": 16510991,
+      "peak_crj_bytes": 95744
+    }
+  }
+}

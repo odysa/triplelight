@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from check_trials import inspect, summarize
 import frame_metrics
 from open_metrics import check_sample
-from trials import checksum, require
+from trials import DOMAINS, checksum, require
 
 WORKLOADS = Path(__file__).resolve().parent / "workloads"
 sys.path.insert(0, str(WORKLOADS))
@@ -85,7 +85,8 @@ def check_fixture(run, rows, reference, digest):
                     require(result["width"] == case["width"] and result["rows"] == case["demands"],
                             "wrong endpoint domain")
                     require(result["emitted"] == case["typed"][0], "changed multiplicity")
-                    pivots = case["pairs"] if result["strategy"] == "bits" else case["demands"]
+                    require(result["strategy"] in DOMAINS, "unknown endpoint strategy")
+                    pivots = case["demands"] if result["strategy"] == "scalar" else case["pairs"]
                     require(result["pivots"] == pivots, "wrong demand count")
             for result in sample.get("factor_stats", []):
                 case = cases[sample["id"]]

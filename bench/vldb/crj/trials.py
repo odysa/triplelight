@@ -35,6 +35,7 @@ def require(ok, name):
 
 
 DIAGONALS = ("base", "walk", "cut", "both", "prune")
+DOMAINS = ("scalar", "bits", "span", "byte", "packed")
 
 
 def controls(arm):
@@ -48,6 +49,8 @@ def controls(arm):
                     "unknown frontier consumer")
             settings.update(frontier=frontier)
         return settings
+    if arm == "main-domain-bits":
+        return controls("domain-bits")
     strip = re.fullmatch(r"(retire|hub|two)(\+)?@([1-9][0-9]{0,8})", arm)
     diagonal = arm.removeprefix("diagonal-") if arm.startswith("diagonal-") else None
     support = arm.removeprefix("support-") if arm.startswith("support-") else None
@@ -66,7 +69,7 @@ def controls(arm):
     if support is not None:
         require(support in ("bits", "scalar"), "unknown support policy")
     elif domain is not None:
-        require(domain in ("bits", "scalar"), "unknown endpoint domain policy")
+        require(domain in DOMAINS, "unknown endpoint domain policy")
         factor = "1"
     elif bridge is not None:
         require(bridge in ("bits", "scalar"), "unknown bridge policy")
@@ -196,7 +199,7 @@ def run(args):
             if boot:
                 require(boot == BOOT.read_bytes(), "boot changed")
             print(start, block, arm, flush=True)
-            exe = variants["main" if arm == "main" else "release"]
+            exe = variants["main" if arm in ("main", "main-domain-bits") else "release"]
             args.disjoint = None
             # Optional controls are absent from pre-frame manifests.
             args.frame = settings[arm].get("frame")
@@ -258,7 +261,7 @@ def main(argv=None):
     p.add_argument("--wd", type=Path, help="WDBench checkout when suite contains frozen IDs")
     p.add_argument("--mode", choices=FILES, required=True)
     p.add_argument("--policies", nargs="+", default=list(DEFAULT_POLICIES),
-                   help="Standard policies, guard-star, guard-shared, frame-{control,advance,range,direct,meeting,packed,carry}, frame-{meeting,carry}+{ordered,bracket,both,limited,rank,adaptive}, auto, integrated, extended, domain-{scalar,bits}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
+                   help="Standard policies, guard-star, guard-shared, frame-{control,advance,range,direct,meeting,packed,carry}, frame-{meeting,carry}+{ordered,bracket,both,limited,rank,adaptive}, auto, integrated, extended, main-domain-bits, domain-{scalar,bits,span,byte,packed}, bridge-{scalar,bits}, support-{scalar,bits}, closed-{domain,vertices,components,count,packed,grouped,interval,regular,compressed}, meeting_filter, diagonal-{base,walk,cut,both,prune}, or "
                         "retire, hub or two followed by @K for K slots, +@K for row retirement. "
                         "Open-star ablations open-{witness,overlap,count,pivot,lazy,compact,chain,cover,recover,reciprocal,orbit}.")
     for field, default in (("blocks", 2), ("warmups", 2), ("runs", 7), ("cache-mb", 6144), ("memory-mb", 1024),

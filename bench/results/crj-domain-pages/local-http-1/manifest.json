@@ -1,0 +1,187 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "domains",
+    "workload_sha256": "a89c8c8bc6829ac327d4c38e5bb360033f5f5606beae54fccf0c1b1e02e7e1a8",
+    "graph_sha256": "6d2456b4ad8c988fcbdfff6cb02427ee8d8b63157e526adcfa5cd8542a094bd5"
+  },
+  "expected_triples": 41332,
+  "query_sha256": {
+    "skew-16": "016c636734732b5fadbeaab0f2f82933c817756b3cf7c56f39e94415b12fb726",
+    "guard-16": "bab337aedae6c6a1c2c6866919f654c63b3dd42fef041ea09267a4f775edb6df",
+    "both-16": "acb4a93e9f3ef51404113f61ac62a24ede91ff38498d8e2cacefbc2257992ace",
+    "multi-16": "fb523d68fe3b6ef6a53be980cd7fbfb992584f14398847246fce4a54544527f0",
+    "inverse-16": "a3fd9a043645aeb0843bb3125162b8f6dd4ecc565770013cd4be4da3d28a3eae",
+    "star-16": "9d9d803ed6b7fe8c2e7ba52a74a1a85a4ceb286e8c0f22d39934f81730bb755e",
+    "empty-16": "7b01494084b10b56f50c7e72e1fe8ae8ea9303e8aa73ec358c6c91a8ad5ff2ca",
+    "cycle-16": "86361400b80acf15cf1a6ddae0d122bd902e598680b248ac4715ccbe971d4ac1",
+    "boundary-16": "b73f81e66fd092ebbf913723d2a342d0a665f0a934b3fae39953a51997be1c50",
+    "overflow-16": "9ccf544ff5c814da484f2a59bf014cd67680b0e801b2c64f9cbafbdbac2cc628",
+    "skew-129": "e90a9cb5775bfc32a8c330681789813ac3b549a7a3262113fd0af34f2abeb27b",
+    "guard-129": "f26896951d43c402f520db1a65fa3a03e619f8877d3cbfb3cc9606b1e159cef5",
+    "both-129": "faa2bd4dd6716a2930631fc1b212b4367f61ea8489e75fbc35dc95a4ffdcf4d4",
+    "multi-129": "ad8f4cbcec9376f718e84cc9cfc0edbc4656b2b4014a0956defcfc6d938dc133",
+    "inverse-129": "bae46e3d46847d232ff37bb3c0318bc725e2242033818c06ecb56d0d48a8af48",
+    "star-129": "dd8c3149de5d2888bbf26d7d517f4b2b9ec7983d5fc4d6faea0867777b1f82c8",
+    "empty-129": "b9bc9ebef7df39f15d0d4f6a1074259b96fee98515662d1976c02915376c5e92",
+    "cycle-129": "63dd4fdb7524ad4e0bd85c39a4e6a37522429efee9f1513f88283cea0ede0f58",
+    "boundary-129": "282c49fbaee883951f59afdd8f6b88971e4f77e5c1983823b055fd72e8d33fb7",
+    "overflow-129": "3065fa270a44564658a763d1c0aed66b8a9466b433b55f6dc63c712feb67ea42",
+    "skew-512": "e651466f576360ebb32ec890ad339e5094091b53156bdc0b5b59572eba5612b5",
+    "guard-512": "02302740f385401b4f7baf7704cfa68766771d7c58e08ed5bde0518f5f278187",
+    "both-512": "1d15cf0c65675fdde6104d7004da7c6b91eb33c444e8fc734631e1522e74974f",
+    "multi-512": "fc7262eecea5cd4ef0b8aeec066124a34e1f238a105bcfd4e50bff565396e83e",
+    "inverse-512": "6431ba0512725f5f13434dc4a06a9f5b25574db48220bdd2e96d6ded50ad8030",
+    "star-512": "83ac513a49c600f3350f48c40d867208613704fc256b74506a021aa06ffdb9a6",
+    "empty-512": "14b9a1042c98a245554db1c6d5feab1702de2a9af62845fe87dd6b7095de14d6",
+    "cycle-512": "cbc93a4b38be730d8b439932e40ffbfa2ce5882e7a21f0f17fc8ebb94d594e16",
+    "boundary-512": "98545ac89bb102f2ea93cb6a03804282cb493ee883c46249c787b59132c923c9",
+    "overflow-512": "5c2456c744ab7e6a6103e0395c7ccb978bf04b0a54ec2988d14fd181b1ae847b"
+  },
+  "boot_sha256": null,
+  "kernel": "27.0.0",
+  "mode": "http",
+  "binaries": {
+    "main": "09319c641f04d23dd23667b0d375534c8e4bb7de61482e1fce55ab9e1cbcd144",
+    "release": "d956d1c4122a6274c4344d4955d522469a2328e12e85bd5266b3b122a08ea871"
+  },
+  "store": "e9d5bc32088a1cd10c8744072b31d49015876bc889b6d64906fc940f46f01e49",
+  "cache_mib": 32,
+  "memory_mib": 1,
+  "stats": false,
+  "threads": 1,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-20T21:04:50Z",
+  "runs": 1,
+  "warmups": 0,
+  "diagnostics": true,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "main-domain-bits"
+    ],
+    [
+      0,
+      "domain-scalar"
+    ],
+    [
+      0,
+      "domain-bits"
+    ],
+    [
+      0,
+      "domain-span"
+    ],
+    [
+      0,
+      "domain-byte"
+    ],
+    [
+      0,
+      "domain-packed"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "main-domain-bits": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "bits"
+    },
+    "domain-scalar": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "scalar"
+    },
+    "domain-bits": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "bits"
+    },
+    "domain-span": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "span"
+    },
+    "domain-byte": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "byte"
+    },
+    "domain-packed": {
+      "crj": "meeting",
+      "factor": "1",
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": "packed"
+    }
+  },
+  "factor_policy": {
+    "main-domain-bits": "1",
+    "domain-scalar": "1",
+    "domain-bits": "1",
+    "domain-span": "1",
+    "domain-byte": "1",
+    "domain-packed": "1"
+  }
+}
