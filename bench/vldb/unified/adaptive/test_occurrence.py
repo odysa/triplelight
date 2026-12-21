@@ -63,5 +63,41 @@ class Occurrences(unittest.TestCase):
             occurrence.verify({**direct,"rank_reads":127})
 
 
+    def test_registered_archives_and_exposed_aggregate_cost(self):
+        from pathlib import Path
+        import axis_panel
+        import degree_panel
+        root=Path(__file__).resolve().parent/"evidence"
+        rows={}
+        for path in sorted(root.glob("occurrence-*-v39.jsonl")):
+            if "degrees" in path.name:
+                continue
+            for record in axis_panel.replay(path):
+                key=(record["case"],record["k"],record["layout"])
+                self.assertNotIn(key,rows)
+                rows[key]=record
+        self.assertEqual(len(rows),48)
+        for case,k in {(case,k) for case,k,_ in rows}:
+            base=rows[case,k,"repaired"]
+            trial=rows[case,k,"occurrences"]
+            self.assertLessEqual(trial["bytes"],base["bytes"])
+            self.assertEqual(trial["queued"],base["queued"])
+            self.assertEqual(trial["bytes"]<base["bytes"],trial["generated_slots"]>0)
+        self.assertEqual(rows["wide",128,"occurrences"]["generated_slots"],1_000_000)
+        self.assertEqual(rows["skew",256,"occurrences"]["bytes"],3_230_255)
+        for case in ["wide","citations"]:
+            self.assertGreater(rows[case,256,"occurrences"]["bytes"],rows[case,256,"fixstrict"]["bytes"])
+        count=decoded=0
+        for path in root.glob("occurrence-degrees-*-v39.jsonl"):
+            for record in degree_panel.replay(path):
+                if record["task"]!="rows":
+                    self.assertEqual(record["decoded"],0)
+                if record["task"]=="infer" and record["case"]=="wide" and record["layout"]=="occurrences":
+                    self.assertGreater(record["local_read_bytes"],1_000_000_000)
+                count+=record["queries"]
+                decoded+=record["decoded"]
+        self.assertEqual((count,decoded),(720,59_324_496))
+
+
 if __name__=="__main__":
     unittest.main()
