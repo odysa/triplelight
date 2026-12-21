@@ -135,3 +135,10 @@ counts are 19,293 and 15,548. On 10M sliced incurs 1,785,312 and
 640,161, below paired's 2,290,309 and 950,637. These traces include
 setup, omit query workspace access and start empty. Neither byte
 ordering nor modeled miss ordering implies a wall-time ranking.
+
+
+## Paged replay
+
+[The 256 MiB follow-up](paged.md) verified all ten 10M calls against the
+higher allowance and the raw source. The reverse proof admitted under
+the query cap, with a slightly larger physical process peak.
