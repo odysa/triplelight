@@ -29,9 +29,8 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     let expansion = match method {
         "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" | "reach_prune"
         | "reach_choose" | "reach_forced" | "joint_cache" | "joint_delay" | "joint_layer"
-        | "joint_label" | "joint_line" | "route_local" | "route_handles" | "route_links" => {
-            Expansion::Neighbors
-        }
+        | "joint_label" | "joint_line" | "route_local" | "route_handles" | "route_links"
+        | "route_light" | "route_full" | "route_strict" => Expansion::Neighbors,
         "reach_split" => Expansion::Split,
         "reach_exact" | "reach_packed" | "reach_fold" | "joint_exact" | "route_packed" => {
             Expansion::Exact
@@ -42,6 +41,9 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     let access = match method {
         "route_handles" | "route_packed" => Access::Handles,
         "route_links" => Access::Links,
+        "route_light" => Access::Paid(12),
+        "route_full" => Access::Paid(80),
+        "route_strict" => Access::Paid(256),
         _ => Access::Local,
     };
     let search = Search {
@@ -68,7 +70,8 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         "reach_choose" | "reach_fold" | "joint_delay" => Some(Billing::Choose),
         "reach_forced" => Some(Billing::Forced),
         "joint_layer" => Some(Billing::Combined(Tariff::Layer(4096))),
-        "joint_label" | "route_local" | "route_handles" | "route_links" | "route_packed" => {
+        "joint_label" | "route_local" | "route_handles" | "route_links" | "route_packed"
+        | "route_light" | "route_full" | "route_strict" => {
             Some(Billing::Combined(Tariff::Position(8)))
         }
         "joint_line" | "joint_exact" => Some(Billing::Combined(Tariff::Position(64))),
@@ -142,9 +145,13 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
             hits,
             ranks,
             emitted,
+            considered,
+            floor,
+            setup,
+            allowance,
         } = residency;
         format!(
-            r#","vertices":{vertices},"slots":{slots},"links":{links},"groups":{groups},"retained":{retained},"lookups":{lookups},"probes":{probes},"hits":{hits},"ranks":{ranks},"emitted":{emitted}"#
+            r#","vertices":{vertices},"slots":{slots},"links":{links},"groups":{groups},"retained":{retained},"lookups":{lookups},"probes":{probes},"hits":{hits},"ranks":{ranks},"emitted":{emitted},"considered":{considered},"floor":{floor},"setup":{setup},"allowance":{allowance}"#
         )
     } else {
         String::new()

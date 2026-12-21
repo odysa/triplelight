@@ -524,6 +524,9 @@ fn main() {
             | "route_handles"
             | "route_links"
             | "route_packed"
+            | "route_light"
+            | "route_full"
+            | "route_strict"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());

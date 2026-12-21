@@ -226,7 +226,7 @@ impl Survey<'_> {
         flow: &mut Flow,
         registry: &mut Registry,
         epoch: &mut Epoch,
-    ) {
+    ) -> io::Result<()> {
         let mut round = Round::default();
         let mut layer = demands.take(search, epoch.advance, &mut round, &mut t.local);
         epoch.positions = round.positions.iter().sum();
@@ -240,8 +240,9 @@ impl Survey<'_> {
             &mut t.local,
             flow,
             &mut layer.output,
-        );
+        )?;
         demands.commit(epoch.advance, layer.output, &mut round, &mut t.local);
+        Ok(())
     }
 }
 
@@ -292,7 +293,7 @@ pub(crate) fn retained<R: Read + Seek>(
                 &mut result.flow,
                 &mut registry,
                 &mut epoch,
-            );
+            )?;
         } else {
             cache.open(archive, spans, &mut registry, t, &mut epoch)?;
         }

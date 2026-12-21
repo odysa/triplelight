@@ -78,6 +78,7 @@ fn main() {
         adaptive::Access::Local,
         adaptive::Access::Handles,
         adaptive::Access::Links,
+        adaptive::Access::Paid(80),
     ] {
         let mut registry = adaptive::Registry::new(0, adaptive::Expansion::Neighbors, access);
         let leaf: adaptive::Stored = registry
@@ -85,18 +86,20 @@ fn main() {
             .unwrap();
         let mut out = Default::default();
         let mut cost = adaptive::Flow::default();
-        registry.expand(
-            std::iter::once(&leaf),
-            &frontier,
-            &mut work,
-            &mut cost,
-            &mut out,
-        );
+        registry
+            .expand(
+                std::iter::once(&leaf),
+                &frontier,
+                &mut work,
+                &mut cost,
+                &mut out,
+            )
+            .unwrap();
         assert_eq!(out, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
         let receipt: adaptive::Residency = registry.receipt();
         assert_eq!(
             receipt.retained,
-            if access == adaptive::Access::Local {
+            if matches!(access, adaptive::Access::Local | adaptive::Access::Paid(_)) {
                 0
             } else {
                 2

@@ -218,6 +218,7 @@ fn combined_prefix_charges_bound_files_and_root_actions() {
                     (crate::adaptive::Access::Handles, Expansion::Neighbors),
                     (crate::adaptive::Access::Links, Expansion::Neighbors),
                     (crate::adaptive::Access::Handles, Expansion::Exact),
+                    (crate::adaptive::Access::Paid(12), Expansion::Neighbors),
                 ] {
                     for (tariff, opt) in [
                         Tariff::Layer(4096),

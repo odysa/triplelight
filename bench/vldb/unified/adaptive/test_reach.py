@@ -172,3 +172,17 @@ class Certificates(TestCase):
                 self.assertEqual(links["probes"],slots["hits"])
                 if native["case"]=="ontology":
                     self.assertGreater(links["slots"],100*links["hits"])
+
+    def test_paid_axis_limits_count_holes_and_the_absolute_minimum(self):
+        from route_model import axis_price, Decisions
+        high=(1<<64)-1
+        self.assertEqual(axis_price({0,1,2},[0,1,2,3]),(13,30))
+        self.assertEqual(axis_price({0,high},[0,5,high]),(29,18+2*35))
+        self.assertEqual(axis_price({5,6,8},[6,7]),(21,2*52))
+        self.assertEqual(axis_price({5,6,8},[0,9]),(21,0))
+        trial=Decisions(80)
+        self.assertFalse(trial.visit(7,{0},{high},1,34,193))
+        self.assertTrue(trial.visit(7,{0},{high},1,34,194))
+        self.assertTrue(trial.visit(7,{0},{high},1,34,0))
+        self.assertEqual(trial.work["considered"],2)
+        self.assertEqual(trial.work["allowance"],160)
