@@ -1,5 +1,6 @@
 """Paired primary and one-owner controls with physical reconstruction."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import platform
@@ -20,7 +21,25 @@ ROOT=Path(__file__).resolve().parent
 VERSION="tl-axis-placement-1"
 LAYOUTS={"auto":("auto",0),"solo":("auto",1),"pooled":("auto",64),
          "online":("online",0),"streamed":("online",64)}
+DELAY="tl-axis-placement-2"
+FEES={"late":None,"strict":0,"priced":64}
+LATE=[*list(LAYOUTS)[:3],*FEES]
 CASES=("ontology","citations","skew","cube","braid","wide","thin")
+
+
+def context(layout):
+    return ("auto",64) if layout in FEES else LAYOUTS[layout]
+
+
+def covered(arm,trial,base,physical=""):
+    if arm not in FEES:
+        return
+    require(trial["peak_pending_rows"]==base["peak_pending_rows"],"uncoupled queue")
+    if FEES[arm] is not None:
+        for price in (0,FEES[arm]):
+            def charge(e):
+                return e[physical+"bytes"]+price*e[physical+"seeks"]
+            require(charge(trial)<=charge(base),"per-request cost")
 
 
 def trace(name,source,n):
@@ -79,12 +98,12 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        head=dict(format=VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
+                  arms=LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,queries=(temp/name for name in ("image","spill","queries"))
@@ -101,12 +120,15 @@ def measure(args):
                     print(case,k,arm,flush=True)
                     row.update(attempt(url,"stream",f"{arm}{k}",spill,image))
                     require(row["status"]==0,"build failed")
-                    parent,limit=LAYOUTS[arm]
+                    parent,limit=context(arm)
                     row.update(image_sha256=disk.sha(image),length=image.stat().st_size,
                                scratch_length=spill.stat().st_size)
                     if not limit:
                         row["baseline"]=page_check.validate(url,image,n,k,mode=parent)
-                    row["audit"],row["plans"]=axis_check.audit(image,n,k,limit,samples)
+                    if args.deferred:
+                        row["body_sha256"]=hashlib.sha256(image.read_bytes()[:-28]).hexdigest()
+                    row["audit"],row["plans"]=axis_check.audit(image,n,k,limit,samples,
+                                                                arm in FEES,FEES.get(arm))
                 elif task=="scan":
                     row.update(attempt(image,"disk",rank,str(k)))
                 else:
@@ -129,11 +151,12 @@ def verify_build(header,row,builds):
     n=header["data"][row["case"]]["rows"]
     k=row["k"]
     info=row["audit"]
-    parent,h=LAYOUTS[row["layout"]]
+    parent,h=context(row["layout"])
+    lazy=row["layout"] in FEES
     base=builds[parent]
     require(n==e["rows"]==e["checked"] and n*24==e["input_bytes"],"SPO rows")
     require(e["mode"]==row["layout"] and e["limit"]==k and e["windows"]==(n+k-1)//k,"plan")
-    require(e["magic"]==("TLAXIS01" if h else "TLGRID01"),"format")
+    require(e["magic"]==("TLAXIS02" if lazy else "TLAXIS01" if h else "TLGRID01"),"format")
     require(row["length"]==e["image_bytes"]==e["directory_bytes"]+e["window_bytes"]==
             sum(e[k] for k in ("navigation","framing","replicas","payload")),"image accounting")
     require(e["replicas"]==row["scratch_length"]==e["scratch_bytes"]==0,"extra state")
@@ -145,7 +168,13 @@ def verify_build(header,row,builds):
     if h==1:
         require(info["pooled"]==0 and info["single_saving"]==info["saved"],"single control")
     if h:
-        require(info["saved"]>=info["single_saving"],"feasible control")
+        if row["layout"]!="priced":
+            require(info["saved"]>=info["single_saving"],"feasible control")
+        if row["layout"]=="late":
+            require(row["body_sha256"]==builds["pooled"]["body_sha256"],"changed eager body")
+        if row["layout"] in ("strict","priced"):
+            lower="late" if row["layout"]=="strict" else "strict"
+            require(builds[lower]["length"]<=row["length"]<=base["length"],"nested policies")
     else:
         require(row["baseline"]["nodes"]==info["directories"] and info["groups"]==0,"old tree")
     require(info["groups"]==e["axis_pages"] and info["axis_ids"]==e["axis_ids"] and
@@ -159,8 +188,8 @@ def verify_build(header,row,builds):
 
 def replay(path):
     head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    require(head["format"]==VERSION and footer["complete"] and
-            head["arms"] in [list(LAYOUTS),list(LAYOUTS)[:3]],"panel")
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE]}
+    require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
     for row,expected in zip(rows,packet(head),strict=True):
@@ -176,6 +205,7 @@ def replay(path):
         if task=="build":
             if arm=="auto":
                 builds={}
+                full=[]
             builds[arm]=row
             verify_build(head,row,builds)
             build=row
@@ -192,6 +222,9 @@ def replay(path):
                     "seeks")
             require(all(e[x]==event[x] for x in ("axis_pages","axis_bytes","axis_ids",
                                                  "window_bytes","directory_bytes")),"coverage")
+            if arm=="auto":
+                full.append(e)
+            covered(arm,e,full[rank],"file_")
             peak=max(peak,e["peak_queue_bytes"])
             peak_axis=max(peak_axis,e["peak_axis_bytes"])
             queued=max(queued,e["peak_pending_rows"])
@@ -199,7 +232,10 @@ def replay(path):
         if task!="peek":
             continue
         require(row["image_sha256"]==build["image_sha256"],"file changed")
-        for answer,expected,plan in zip(row["events"],oracle,build["plans"],strict=True):
+        if arm=="auto":
+            baseline=row["events"]
+        for answer,old,expected,plan in zip(row["events"],baseline,oracle,build["plans"],strict=True):
+            covered(arm,answer,old)
             require(scale_panel.identity(answer)==scale_panel.identity(expected),"prefix mismatch")
             for field,bound in plan.items():
                 require((answer[field]<=bound if answer["kind"]=="seek" else answer[field]==bound),
@@ -223,7 +259,9 @@ def main():
     p.add_argument("--replay",action="store_true")
     p.add_argument("--input",type=Path)
     p.add_argument("--binary",type=Path)
-    p.add_argument("--online",action="store_true")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--online",action="store_true")
+    mode.add_argument("--deferred",action="store_true")
     p.add_argument("--cases",nargs="+",choices=CASES,default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)

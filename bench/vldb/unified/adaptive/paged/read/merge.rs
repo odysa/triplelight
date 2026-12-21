@@ -150,8 +150,13 @@ impl<R: Read + Seek> Archive<R> {
         frontier.push(Head::new([0; 3], self.root, None), t);
         while let Some((mut item, limit)) = frontier.take() {
             let span = item.span;
-            if span.height > 0 {
-                for (key, child, view) in self.candidates(span, q, t)? {
+            let children = if span.height > 0 {
+                Some(self.candidates(span, q, t)?)
+            } else {
+                self.wake(&item.view, q, t)?
+            };
+            if let Some(children) = children {
+                for (key, child, view) in children {
                     frontier.push(Head::new(key, child, view), t);
                 }
                 continue;

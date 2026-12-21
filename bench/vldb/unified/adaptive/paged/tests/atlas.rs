@@ -189,3 +189,74 @@ fn one_owner_control_mixed_pages_doubling_and_short_final_leaf() {
         .is_err());
     }
 }
+
+fn later(rows: &[Triple], k: usize, plan: Plan, price: Option<usize>) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    let size = deferred(rows.iter().copied().map(Ok), &mut bytes, k, plan, price).unwrap();
+    assert_eq!(
+        size.payload + size.framing + size.navigation,
+        bytes.len() as u64
+    );
+    bytes
+}
+
+fn cost(t: &Traffic, fee: u64) -> u64 {
+    t.directory + t.images + fee * (t.schedule.directory_calls + t.leaves)
+}
+
+#[test]
+fn first_demand_is_the_first_baseline_open_including_early_stops_and_reopens() {
+    let rows: Vec<_> = (0..256u64)
+        .flat_map(|i| (0..8).map(move |j| [if i == 255 { u64::MAX } else { i * 3 }, 0, j]))
+        .collect();
+    let plan = Plan::Known(rows.len() as u64);
+    // At K=128 the per-owner credit cannot cover the extra call.
+    let (small, _) = packed(&rows, 128, Some(plan));
+    assert_eq!(later(&rows, 128, plan, Some(64)).len(), small.len());
+    let k = 256;
+    let (direct, _) = packed(&rows, k, Some(plan));
+    let eager = coded(&rows, k, plan, 64);
+    let late = later(&rows, k, plan, None);
+    assert_eq!(&eager[..eager.len() - FOOTER], &late[..late.len() - FOOTER]);
+    let strict = later(&rows, k, plan, Some(0));
+    let priced = later(&rows, k, plan, Some(64));
+    assert!(
+        late.len() <= strict.len() && strict.len() <= priced.len() && priced.len() < direct.len()
+    );
+    for order in ORDERS {
+        for anchor in [[0, 0, 0], [3, 0, 4], [5, 0, 3], [u64::MAX, 0, 7]] {
+            let key = order.map(|i| anchor[i]);
+            for n in 0..=3 {
+                let q = Query::new(order, &key[..n], 0, None).unwrap();
+                for (batch, stop) in [(7, 1), (7, 133), (17, usize::MAX), (k, usize::MAX)] {
+                    let (expected, base) = read(&direct, q, batch, stop).unwrap();
+                    for (data, fee) in [(&late, None), (&strict, Some(0)), (&priced, Some(64))] {
+                        let (got, t) = read(data, q, batch, stop).unwrap();
+                        assert_eq!(got, expected);
+                        assert_eq!(t.schedule.reopened, base.schedule.reopened);
+                        assert_eq!(t.schedule.peak_rows, base.schedule.peak_rows);
+                        if let Some(fee) = fee {
+                            assert!(cost(&t, fee) <= cost(&base, fee));
+                            assert!(cost(&t, 0) <= cost(&base, 0));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn first_result_skips_later_axis_pages_before_abort() {
+    let rows: Vec<_> = (0..1024u64).map(|i| [0, 0, i * 997]).collect();
+    let plan = Plan::Known(rows.len() as u64);
+    let eager = coded(&rows, 128, plan, 64);
+    let late = later(&rows, 128, plan, None);
+    let q = Query::new(ORDERS[0], &[], 0, None).unwrap();
+    let (a, all) = read(&eager, q, 128, 1).unwrap();
+    let (b, one) = read(&late, q, 128, 1).unwrap();
+    assert_eq!(a, b);
+    assert_eq!(one.schedule.projection.pages, 1);
+    assert!(all.schedule.projection.pages > one.schedule.projection.pages);
+    assert!(one.directory < all.directory);
+}

@@ -6,7 +6,7 @@ use crate::{
     contract::{Size, Triple},
     paged::{
         atlas::{Envelope, Header},
-        guard, ARITY, ATLAS,
+        guard, ARITY, ATLAS, LAZY,
     },
 };
 use std::io::{self, Write};
@@ -102,7 +102,7 @@ struct Choice {
 /// Find disjoint groups within one radix page. Every interval can
 /// lend S or O, never both. No assumption on predicate equality
 /// between strips, only within one strip.
-fn cuts(strips: &[Strip], limit: usize) -> Vec<Option<Choice>> {
+fn cuts(strips: &[Strip], limit: usize, charge: Option<usize>) -> Vec<Option<Choice>> {
     let n = strips.len();
     let mut best = vec![0; n + 1];
     let mut chosen = vec![None; n];
@@ -111,15 +111,22 @@ fn cuts(strips: &[Strip], limit: usize) -> Vec<Option<Choice>> {
         for axis in [0, 2] {
             let mut domain = Envelope::default();
             let (mut q, mut raw) = (0, 0);
+            let mut smallest = usize::MAX;
             for (j, s) in strips.iter().enumerate().skip(i).take(limit) {
                 let Some((count, old)) = s.include(&mut domain, axis) else {
                     break;
                 };
                 q += count;
                 raw += old;
+                smallest = smallest.min(old);
                 let Some(bytes) = domain.bytes(q) else {
                     continue;
                 };
+                // An arbitrary owner can trigger the first page read.
+                // Every one must cover the entire page and its extra call.
+                if charge.is_some_and(|fee| bytes as u128 + fee as u128 > smallest as u128) {
+                    continue;
+                }
                 if raw > bytes && raw - bytes + best[j + 1] > best[i] {
                     best[i] = raw - bytes + best[j + 1];
                     chosen[i] = Some(Choice {
@@ -137,8 +144,13 @@ fn cuts(strips: &[Strip], limit: usize) -> Vec<Option<Choice>> {
     chosen
 }
 
-fn flush(writer: &mut Writer, strips: &mut Vec<Strip>, limit: usize) -> io::Result<()> {
-    let choices = cuts(strips, limit);
+fn flush(
+    writer: &mut Writer,
+    strips: &mut Vec<Strip>,
+    limit: usize,
+    charge: Option<usize>,
+) -> io::Result<()> {
+    let choices = cuts(strips, limit, charge);
     let mut i = 0;
     while i < strips.len() {
         let Some(Choice { domain, header }) = choices[i] else {
@@ -164,18 +176,40 @@ pub(crate) fn grouped(
     plan: Plan,
     limit: usize,
 ) -> io::Result<Size> {
+    transfer(input, out, cap, plan, limit, ATLAS, None)
+}
+
+pub(crate) fn deferred(
+    input: impl IntoIterator<Item = io::Result<Triple>>,
+    out: &mut dyn Write,
+    cap: usize,
+    plan: Plan,
+    fee: Option<usize>,
+) -> io::Result<Size> {
+    transfer(input, out, cap, plan, ARITY, LAZY, fee)
+}
+
+fn transfer(
+    input: impl IntoIterator<Item = io::Result<Triple>>,
+    out: &mut dyn Write,
+    cap: usize,
+    plan: Plan,
+    limit: usize,
+    magic: &'static [u8; 8],
+    fee: Option<usize>,
+) -> io::Result<Size> {
     guard((1..=ARITY).contains(&limit))?;
-    let mut writer = Writer::new(out, cap, Policy::default(), ATLAS)?;
+    let mut writer = Writer::new(out, cap, Policy::default(), magic)?;
     let mut pending = Vec::with_capacity(ARITY);
     let count = partition::partition(input, cap, plan, |strip| {
         pending.push(Strip::new(strip));
         if pending.len() == ARITY {
-            flush(&mut writer, &mut pending, limit)?
+            flush(&mut writer, &mut pending, limit, fee)?
         }
         Ok(())
     })?;
     // An image with just one leaf has no parent descriptor.
     let allowed = if count <= cap as u64 { 0 } else { limit };
-    flush(&mut writer, &mut pending, allowed)?;
+    flush(&mut writer, &mut pending, allowed, fee)?;
     writer.finish(count, cap as u32)
 }

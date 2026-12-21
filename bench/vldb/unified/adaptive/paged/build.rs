@@ -5,7 +5,7 @@ use crate::{
     adaptive::{Policy, Relation},
     contract::{Index, Size, Triple},
 };
-pub(crate) use group::grouped;
+pub(crate) use group::{deferred, grouped};
 pub(crate) use partition::Plan;
 use std::io::{self, Write};
 
@@ -44,11 +44,12 @@ impl<'a> Writer<'a> {
         for child in entries.drain(..) {
             parent.extend(child.low);
             parent.extend(child.high);
-            let physical = if self.magic == super::ATLAS && depth == 0 {
-                super::atlas::Header::physical(child.bytes)?
-            } else {
-                child.bytes
-            };
+            let physical =
+                if (self.magic == super::ATLAS || self.magic == super::LAZY) && depth == 0 {
+                    super::atlas::Header::physical(child.bytes)?
+                } else {
+                    child.bytes
+                };
             parent.bytes = parent
                 .bytes
                 .checked_add(physical)

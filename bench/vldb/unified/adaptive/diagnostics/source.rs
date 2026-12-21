@@ -47,7 +47,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let full = cap == "loaded";
     let schedule = [
         "auto", "online", "monge", "rolling", "elastic", "dynamic", "overlap", "sliding", "solo",
-        "pooled", "streamed",
+        "pooled", "streamed", "late", "strict", "priced",
     ]
     .into_iter()
     .find_map(|name| cap.strip_prefix(name).map(|k| (name, k)));
@@ -75,7 +75,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let mode = schedule.map_or("fixed", |(name, _)| name);
     let n = bytes / 24;
     let plan = match mode {
-        "auto" | "solo" | "pooled" => Some(Plan::Known(n)),
+        "auto" | "solo" | "pooled" | "late" | "strict" | "priced" => Some(Plan::Known(n)),
         "online" | "streamed" => Some(Plan::Online),
         "monge" => Some(Plan::Bounded(Some(n))),
         "rolling" => Some(Plan::Bounded(None)),
@@ -90,12 +90,20 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         "pooled" | "streamed" => Some(64),
         _ => None,
     };
+    let deferred = match mode {
+        "late" => Some(None),
+        "strict" => Some(Some(0)),
+        "priced" => Some(Some(64)),
+        _ => None,
+    };
     let mut count = 0u64;
     let source = rows(BufReader::with_capacity(BUFFER, file)).inspect(|_| count += 1);
     let (index, size, build, write) = if plan.is_some() || cap.starts_with("pages") {
         let mut sink = BufWriter::with_capacity(BUFFER, File::create_new(output)?);
         let size = if let Some(r) = plan {
-            if let Some(h) = group {
+            if let Some(fee) = deferred {
+                paged::deferred(source, &mut sink, limit, r, fee)?
+            } else if let Some(h) = group {
                 paged::grouped(source, &mut sink, limit, r, h)?
             } else {
                 paged::grid(source, &mut sink, limit, r, policy, |_, _, _| 1)?
@@ -150,7 +158,9 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         let q = Query::new(ORDERS[0], &[], 0, None)?;
         let format = if plan.is_some() {
             file.buffered(q, limit, &mut charge, &mut compare)?;
-            if group.is_some() {
+            if deferred.is_some() {
+                "TLAXIS02"
+            } else if group.is_some() {
                 "TLAXIS01"
             } else {
                 "TLGRID01"
