@@ -687,3 +687,196 @@ fn query_weight_can_exchange_more_rectangles_for_fewer_touched_slots() {
         }
     }
 }
+
+#[test]
+fn opposing_probes_share_the_same_checked_rectangle_partition() {
+    let ids = [0, 3, 7, u64::MAX];
+    let keys = [[0, 0], [0, 3], [5, 7], [u64::MAX, u64::MAX]];
+    let mut forward = ids
+        .map(|key| Probe {
+            key,
+            low: [0, 0],
+            high: None,
+            weight: 1,
+        })
+        .to_vec();
+    let mut reverse = keys
+        .map(|key| Probe {
+            key,
+            low: 0,
+            high: None,
+            weight: 1,
+        })
+        .to_vec();
+    for clipped in [false, true] {
+        if clipped {
+            for (s, o, low, high, weight) in [
+                (0, [0, 0], 1, Some(10), 3),
+                (0, [0, 0], 1, Some(10), 3),
+                (7, [0, 3], u64::MAX, None, u32::MAX),
+                (6, [7, 5], 0, None, 8),
+                (3, [5, 7], 7, Some(2), 9),
+                (u64::MAX, [u64::MAX; 2], 0, None, 0),
+            ] {
+                forward.push(Probe {
+                    key: s,
+                    low: [0, low],
+                    high: high.map(|value| [5, value]),
+                    weight,
+                });
+                reverse.push(Probe {
+                    key: o,
+                    low,
+                    high,
+                    weight,
+                });
+            }
+        }
+        for mask in [0u16, 1, 4415, 32766, 0x9ff9, 0xf99f, 0x8421, 0xffff] {
+            let mut rows = Vec::new();
+            for (i, &s) in ids.iter().enumerate() {
+                for (j, &[p, o]) in keys.iter().enumerate() {
+                    if mask >> (4 * j + i) & 1 != 0 {
+                        rows.extend([[s, p, o]; 2]);
+                    }
+                }
+            }
+            for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+                let mut prior = None;
+                for budget in [0, 1_000_000] {
+                    let unit = if clipped { 0 } else { 1 };
+                    let goal = JointGoal {
+                        coefficient: unit,
+                        subjects: &forward,
+                        labels: &reverse,
+                        transfer_limit: budget,
+                        reuse_limit: 0,
+                    };
+                    let (db, report) = Relation::joint_rectangles(&rows, route, goal).unwrap();
+                    let db = roundtrip(db);
+                    assert_eq!(report.tiles, db.mapping.len());
+                    let mut work = Work::default();
+                    let f = db
+                        .weighted_touches(Workload::Subjects(&forward), &mut work)
+                        .unwrap();
+                    let r = db
+                        .weighted_touches(Workload::Labels(&reverse), &mut work)
+                        .unwrap();
+                    assert_eq!(work.decoded, 0);
+                    assert_eq!(
+                        f + r + u128::from(unit) * report.tiles as u128,
+                        report.objective
+                    );
+                    assert!(report.certificate <= report.lower && report.lower <= report.objective);
+                    assert!(report.work <= budget);
+                    assert_eq!(report.deferred + report.expanded, report.irregular);
+                    if budget == 0 {
+                        assert_eq!(report.lower, report.certificate);
+                        assert_eq!(report.deferred, report.irregular);
+                        prior = Some(report.objective);
+                    } else {
+                        assert_eq!(report.deferred, 0);
+                        assert_eq!(report.lower, report.objective);
+                        assert!(report.objective <= prior.unwrap());
+                        if !clipped {
+                            if mask == 4415 {
+                                assert_eq!(
+                                    (report.fixed, report.certificate, report.objective),
+                                    (8, 13, 13)
+                                );
+                                assert_eq!(prior, Some(14));
+                            }
+                            if mask == 32766 {
+                                assert_eq!(report.certificate + 3, report.objective);
+                            }
+                        }
+                    }
+                    check_index(&rows, false, db);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn too_many_internal_seams_declines_even_the_largest_allowance() {
+    let rows: Vec<_> = (0..133)
+        .flat_map(|s| (0..132).map(move |o| [s, 1, o]))
+        .skip(1)
+        .collect();
+    let goal = JointGoal {
+        coefficient: 1,
+        subjects: &[],
+        labels: &[],
+        transfer_limit: u64::MAX,
+        reuse_limit: 0,
+    };
+    let (db, report) = Relation::joint_rectangles(&rows, Routing::Reverse, goal).unwrap();
+    assert_eq!((report.components, report.deferred, report.work), (1, 1, 0));
+    assert!(report.max_width >= 128);
+    assert_eq!((report.lower, report.objective), (2, 2));
+    assert_eq!(visit(&roundtrip(db), ORDERS[0], &[], 0, None), rows);
+}
+
+#[test]
+fn repeated_patches_require_both_equal_geometry_and_equal_seam_prices() {
+    let rows: Vec<_> = (0..10)
+        .flat_map(|k| {
+            let mut part = vec![];
+            for s in 0..4 {
+                for x in 0..4 {
+                    if 4415u16 >> (4 * x + s) & 1 != 0 {
+                        part.push([k * 4 + s, 1, k * 4 + x]);
+                    }
+                }
+            }
+            part
+        })
+        .collect();
+    let f: Vec<_> = (0..40)
+        .map(|key| Probe {
+            key,
+            low: [0, 0],
+            high: None,
+            weight: 1,
+        })
+        .collect();
+    let r: Vec<_> = (0..40)
+        .map(|x| Probe {
+            key: [1, x],
+            low: 0,
+            high: None,
+            weight: 1 + u32::from(x == 20),
+        })
+        .collect();
+    let build = |limit, reuse| {
+        let goal = JointGoal {
+            subjects: &f,
+            labels: &r,
+            coefficient: 1,
+            transfer_limit: limit,
+            reuse_limit: reuse,
+        };
+        let (db, report) = Relation::joint_rectangles(&rows, Routing::Reverse, goal).unwrap();
+        let db = roundtrip(db);
+        let mut w = Work::default();
+        let f = db.weighted_touches(Workload::Subjects(&f), &mut w).unwrap();
+        let r = db.weighted_touches(Workload::Labels(&r), &mut w).unwrap();
+        assert_eq!(report.objective, f + r + report.tiles as u128);
+        assert_eq!(visit(&db, ORDERS[0], &[], 0, None), rows);
+        report
+    };
+    let full = build(1_000_000, 0);
+    assert_eq!(full.expanded, 10);
+    let two = full.work / 5;
+    let partial = build(two, 7);
+    assert_eq!(
+        (partial.expanded, partial.reused, partial.deferred),
+        (2, 0, 8)
+    );
+    let shared = build(two, 16);
+    assert_eq!((shared.expanded, shared.reused, shared.deferred), (2, 8, 0));
+    assert_eq!(shared.cached_cells, 16);
+    assert_eq!(shared.objective, full.objective);
+    assert!(partial.objective > shared.objective);
+}

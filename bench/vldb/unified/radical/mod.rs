@@ -10,7 +10,7 @@ pub use incidence::Routing;
 mod packed;
 pub mod reach;
 mod rect;
-pub use rect::{Cover, GeometryWork, Probe, Workload};
+pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
 mod spans;
 pub mod stream;
 

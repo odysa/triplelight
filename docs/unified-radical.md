@@ -1514,8 +1514,9 @@ the improvement is maximum-weight independent set on the bipartite
 conflict graph. Its complement is a minimum-weight vertex cover.
 Connect a source to the vertical chords using their weights and the
 horizontal chords to a sink using theirs. Direct conflict paths from
-vertical to horizontal with capacity greater than the total finite
-weight. No minimum cut can sever such a path. The reachable vertical
+vertical to horizontal with capacity one greater than the smaller
+total weight on either side. Deleting that whole side already gives a
+cheaper cut. No minimum cut can sever such a path. The reachable vertical
 chords after maximum flow give an optimal K. A chord with zero remaining
 benefit receives zero source capacity and is omitted. Choosing α = 1
 with no query penalty recovers the minimum incidence count.
@@ -1697,4 +1698,232 @@ rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
 python3 -B study/tilings.py "$OUT/small.jsonl" --exe "$OUT/tilings" --n 1600
 python3 -B study/tilings.py "$OUT/structural.jsonl" --exe "$OUT/tilings" --sources "$SOURCE"
 python3 -B study/tilings.py "$OUT/structural.jsonl"
+```
+
+## Pricing both directions on the same image
+
+The one-direction result motivates a harder question. If both subjects
+and PO pairs receive demands, can a **single** image achieve the best
+combined cost? For a partition T and nonnegative incidence cost α,
+charge α|T| once and add the weighted matching visits from **both**
+workloads. The earlier four-row witness already rules out restricting
+the search to vertical or horizontal barriers. Unit weights on all full
+keys and α = 0 give the number of internal unit seams, plus a fixed
+constant. This relates the objective to the classical
+[minimum ink problem](https://people.csail.mit.edu/rivest/pubs/LPRS82.pdf).
+That paper distinguishes rectilinear polygons without holes from those
+with holes. Its complexity result does not by itself establish hardness
+for a particular succinct RDF input model. The solver here makes an
+explicit width-dependent guarantee.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    F[Subject probes] --> H[Optimal horizontal tiling with vertical cuts]
+    R[Label probes] --> V[Optimal vertical tiling with horizontal cuts]
+    H --> IH[Image A]
+    V --> IV[Image B]
+  end
+  subgraph After
+    Both[Both demands] --> E[Price occupied adjacencies]
+    E --> C[Edge-connected regions]
+    C --> S[One rectangle for a solid region]
+    C --> P[Translate and check solved patches]
+    P --> L[Geometric lower bound on a miss]
+    L --> D[Row partition transfer if admitted]
+    L --> B[Better strip orientation otherwise]
+    P --> I[One ordinary rectangle image]
+    D --> I
+    B --> I
+    S --> I
+  end
+```
+
+### Sparse price compilation
+
+`Relation::joint_rectangles` uses the physical subject and PO catalogs.
+Read the distinct, already SPO-sorted triples as occupied rank pairs.
+Only present cells and two occupied-rank orders are needed. The left
+edge of a cell records the separating price from the preceding label.
+Its top edge records the separating price from the preceding subject.
+Absence of an adjacent cell is distinct from a zero price. Map each
+range probe by two binary searches to a half-open slice [i,j) of
+occupied positions with the same fixed key. Add its weight w times
+j−i for a nonempty slice. Add a difference event of +w at i+1 and
+−w at j. On sweeping successive positions, charge each physically
+adjacent pair its active price and subtract this price from the fixed
+sum. This computes the two clipped-run constants together. The
+remaining variable loss is α|T| plus the price of every severed
+adjacency. Exact duplicates in the input add no charge. Exact
+duplicates in the demand have additive effect.
+
+Join physically adjacent occupied pairs into components during those
+sweeps. Every rectangle is edge-connected and every variable seam
+cost lies inside one component. Component optima therefore sum even
+with corner contacts, holes and disconnected inputs. A component
+whose cells fill its bounding box has a single-rectangle optimum by
+nonnegativity. These prices and the fixed cost use O(N) auxiliary
+space and O((N+Q) log(N+1)) comparison work after reading the input,
+for N occupied cells and Q probes. The implementation also reserves
+the original input length before deduplication. Each emitted image
+uses the existing interval catalogs, disjointness checks and incidence
+routing.
+
+### A lower bound for simultaneous prices
+
+Write δ(r) for the smaller of the two unit seam prices incident to
+reflex vertex r. Exactly one or both of those internal seam units
+must be present. Let β(d) be the sum of unit prices along chord d
+in either orientation. Give d weight
+
+```text
+w(d) = max(0, α + δ(r) + δ(s) − β(d))
+```
+
+where r and s are its reflex endpoints. Take I to be the maximum
+weight of a compatible set of chords, again counting shared endpoints
+as conflicts. Omitting the fixed cost, a lower bound is
+
+```text
+L = α(χ + R) + Σᵣ δ(r) − I.
+```
+
+For a proof, use the earlier seam decomposition of any competing tiling
+with D double-ended seams, B doubly split reflex vertices, F seams with
+no reflex endpoint and X crossing vertices. Its count is
+χ + R − D + B + F + X. Charge every single-reflex seam at least the
+δ of its endpoint. For a double-reflex seam charge both endpoint
+obligations and replace their sum by the true β. This charges each
+doubly split vertex an extra δ. After adding the count term the
+result is at least
+
+```text
+α(χ + R) + Σᵣ δ(r) − Σ over the D chords of w(d)
+  + Σ over the B vertices of (α + δ(r)) + αF + αX.
+```
+
+At an interior crossing each of the two chords includes distinct units
+at its endpoints. Those units already pay at least the endpoint debts,
+so deleting either chord loses at most α. At a shared endpoint r,
+the unit at the other endpoint pays at least the other debt, even on
+a chord of length one. Deleting either chord loses at most α + δ(r).
+Delete at most one chord per conflict, using the corresponding X or B
+allowance. The surviving weight is bounded by I. Dropping unused
+nonnegative allowances proves the claim. With one free orientation all
+δ vanish and the one-direction optimum attains the bound. For uniform
+unit prices and α = 1 the four-row example attains the bound at 13.
+On mask 32,766 the variable part has optimum eight and bound five.
+
+Enumerate maximal consecutive occupied adjacency segments in both
+directions. Their endpoint sets intersect precisely at reflex vertices,
+since a common endpoint requires three occupied quadrants. This
+also supplies both incident prices. Use the number of horizontal
+runs minus the number of maximal common segments between adjacent
+rows for χ. Segment prices and both endpoint costs then determine
+all chord weights. The same implicit network accepts independent
+capacities on both sides. This certificate needs O(N log(N+1)) space
+in the worst case and the previous maximum-flow time bound. It
+does not certify wall time, bytes or complete query execution cost.
+
+### Exact transfer, reuse and refusal
+
+In each row mark every adjacent occupied pair as either split or
+joined. These choices partition the row into intervals. For a fixed
+choice in two successive rows, every identical interval may continue
+through the boundary, contributing zero. Any other lower interval
+must start a new rectangle and pay α plus the prices of all top
+adjacencies across that interval. It cannot continue through only
+part of an upper interval. Continuing every possible equal interval
+dominates restarting it, since joining equal adjacent rectangles
+can only save nonnegative seam and opening charges. These joins
+also have no effect on feasible interval matches with the next row.
+The cost within each row is the sum of its chosen vertical cut prices.
+
+A dynamic program stores the best accumulated cost for each partition
+of the current row and a predecessor mask. Start with a single empty
+partition. The local charges above represent every tiling after merging
+equal consecutive intervals. Conversely, any sequence of partitions
+produces a valid tiling by these vertical extensions. Minimum predecessor
+selection and backtracking therefore give the optimum. Reconstruct
+intervals sorted by start, end and row, then coalesce equal intervals
+on consecutive rows. The implementation may transpose an entire
+component and swap seam-price orientations without changing its loss.
+
+Let nᵢ be row length in occupied cells, bᵢ the count of adjacent pairs
+and sᵢ = 2^bᵢ. Set n₀ = 0 and s₀ = 1. The reconstruction sort is
+O(N log(N+1)). The transition scan uses two sorted lists with at most
+nᵢ and nᵢ₋₁ intervals. Its total work is bounded up to a constant by
+
+```text
+W = Σᵢ (nᵢ + nᵢ₋₁) sᵢ sᵢ₋₁.
+```
+
+The dynamic program uses O(Σ sᵢ + maxᵢ nᵢ sᵢ) memory, plus output
+and input arrays. Estimate W in both directions with saturating
+arithmetic. Choose the lesser, keeping subject rows on a tie. Reject
+unrepresentable mask widths and charge W against a shared caller
+allowance in component order, sorted by the deterministic union-find
+representatives. The allowance bounds this transition work only.
+It does not limit precomputation, allocation failures, reconstruction
+or the flow network. Setting it very high can exhaust memory.
+
+A component over budget retains the lower bound and chooses the cheaper
+of the two ordinary strip solutions. Other components remain eligible.
+A translation cache may store exact solved patches up to a total count
+of occupied cells. The ordered key contains every local cell offset
+from the component's bounding box and both adjacency prices, including
+adjacency absence. The same α applies across a single call. Equal keys
+give identical feasible tilings, losses and certificates after
+translation, regardless of physical IDs. The fixed clipped-run term
+was already included separately. Cache hits consume no additional
+transfer work. Comparisons use complete ordered keys. Each cached
+solution has at most one tile per occupied cell, so storage is linear
+in the cache allowance. Exact misses that fit are inserted without
+eviction. Budget left by an earlier hit can be spent on a different
+component, so the two greedy admission sequences need separate scores.
+
+The report gives a geometric certificate for the full input, a
+tightened lower bound using the exact costs of solved components,
+and a feasible cost recovered through the reopened image. An exact
+claim requires equality of the tightened bound and the achieved cost.
+The image is usable even if a gap remains. No additional per-query
+index bits are charged for a discarded construction cache.
+
+### Independent checks and fixed protocol for joint pricing
+
+[The Python oracle](../bench/vldb/unified/radical/study/certificate.py)
+compares the bound from explicit chord subsets against all first-cell
+rectangle removals, charging seams on each removed rectangle's boundary
+against the remaining occupied cells. For grid coordinates (x,y) with
+x the label and y the subject, store bit 4x+y. Use all 65,536 masks.
+In the unequal case the vertical unit price is (x+2y) mod 6, and the
+horizontal price is (5x+3y+2) mod 8. Check unit prices with α = 1,
+unequal prices with α = 3 and α = 0, and vertical prices only with α = 3.
+A Rust test compares all four transfer costs, tile partitions and
+implicit-flow bounds against its own rectangle removal oracle. Separate
+reader tests check duplicate rows, duplicate demands, extreme IDs,
+clipping, holes, corner contacts, refusal and translated shapes with
+different prices.
+
+Retain the five existing fixed-price controls and their exact ledger
+hashes. Keep their source generators, one-million-row sizes, real
+training dumps, α = 3, demands, reverse routing and verification.
+Compare the combined score of each control with two additional
+images for each graph. Limit transfer work to one million units
+per image, first with zero cache and then with 65,536 cache cells.
+Neither mode changes the shape or price of the probes. Verify that
+the geometric bound is unchanged by reuse and that neither lower
+bound exceeds **any** observed feasible cost. Reopen each image,
+recover its claimed objective with zero emitted triples in both
+probe passes, verify six independent sorted scans and keep every
+process record. One worker on a shared machine remains subject to
+the 2 GiB study ceiling. No elapsed-time selector is used.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
+python3 -B study/certificate.py > "$OUT/certificate.json"
+python3 -B study/tilings.py "$OUT/small-joint.jsonl" --exe "$OUT/tilings" --controls results/rect/small.jsonl --n 1600
+python3 -B study/tilings.py "$OUT/joint.jsonl" --exe "$OUT/tilings" --controls results/rect/structural.jsonl --sources "$SOURCE"
+python3 -B study/tilings.py "$OUT/joint.jsonl" --controls results/rect/structural.jsonl
 ```
