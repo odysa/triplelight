@@ -1,20 +1,22 @@
 //! Share validated frame masks across queries without publishing an incomplete
 //! posting. Every live ID has exactly one possible owner frame. Mask bits are
 //! meaningful only after that frame's release bit has been acquired.
+mod source;
 use super::{
-    BATCH_WORDS, Charge, DiskIndex, Key, MIN_ROWS, Mode, Reservation, Residents, Shape, scratch,
-    tracing, words,
+    BATCH_WORDS, Charge, DiskIndex, Key, MIN_ROWS, Mode, Reservation, Residents, Shape, TermId,
+    scratch, tracing, words,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
     reader::{TailFrame, TailRange},
 };
+pub(super) use source::{Source, spare_enabled};
 use std::{
     io,
     ops::Range,
     sync::{
         Arc, OnceLock,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
 };
 
@@ -31,6 +33,27 @@ enum Policy {
     Immediate,
     Second,
     Rank,
+}
+
+/// Capture uses the endpoints already proved by overlap discovery.
+/// It cannot perform an extra read or count as a target demand.
+#[derive(Clone, Copy)]
+enum Demand<'a> {
+    Target(Policy, &'a [Range<usize>]),
+    Capture([TermId; 2]),
+}
+
+impl Demand<'_> {
+    fn spare(self) -> bool {
+        matches!(self, Self::Capture(_))
+    }
+
+    fn trace(self, state: &str, bytes: usize) {
+        match self {
+            Self::Target(policy, _) => policy.trace(state, bytes),
+            Self::Capture(_) => source::trace(state, bytes),
+        }
+    }
 }
 
 impl Policy {
@@ -88,33 +111,59 @@ impl History {
 }
 
 impl Residents {
-    fn coverage(&self, key: Key) -> Space {
-        if let Some(hit) = self.partial.iter().flatten().find(|p| p.key == key) {
-            Space::Cached(hit.clone())
-        } else if self.partial.iter().any(Option::is_none) {
-            Space::Available
-        } else {
-            Space::Full
+    fn pin(&self, key: Key, rows: &Range<u64>, spare: bool) -> io::Result<Option<Arc<Coverage>>> {
+        let Some(hit) = self.partial.iter().flatten().find(|p| p.key == key) else {
+            return Ok(None);
+        };
+        if hit.rows != *rows {
+            return Err(invalid("changed coverage identity"));
         }
+        if !spare && hit.spare.load(Ordering::Relaxed) {
+            // Promotion and revocation both require this directory lock.
+            hit.spare.store(false, Ordering::Relaxed);
+            source::trace("promoted", hit.charge.bytes);
+        }
+        Ok(Some(hit.clone()))
     }
 
-    fn request(&mut self, key: Key, end: u64, mode: Policy, windows: &[Range<usize>]) -> Space {
-        match self.coverage(key) {
-            Space::Available if !self.history.ready(mode, end, windows) => Space::Wait,
-            result => result,
+    fn request(&mut self, key: Key, rows: &Range<u64>, demand: Demand<'_>) -> io::Result<Space> {
+        if let Some(hit) = self.pin(key, rows, demand.spare())? {
+            return Ok(Space::Cached(hit));
         }
+        if self.partial.iter().all(Option::is_some)
+            && (demand.spare() || !self.partial.iter().any(Self::idle_source))
+        {
+            return Ok(Space::Full);
+        }
+        if let Demand::Target(mode, windows) = demand
+            && !self.history.ready(mode, rows.end, windows)
+        {
+            return Ok(Space::Wait);
+        }
+        Ok(Space::Available)
     }
 
-    fn admit(&mut self, fresh: Arc<Coverage>, generation: u64) -> Option<Arc<Coverage>> {
+    fn admit(
+        &mut self,
+        fresh: Arc<Coverage>,
+        generation: u64,
+    ) -> io::Result<Option<Arc<Coverage>>> {
         if self.generation() != generation {
-            return None;
+            return Ok(None);
         }
-        if let Space::Cached(hit) = self.coverage(fresh.key) {
-            return Some(hit);
+        let spare = fresh.spare.load(Ordering::Relaxed);
+        if let Some(hit) = self.pin(fresh.key, &fresh.rows, spare)? {
+            return Ok(Some(hit));
         }
-        let slot = self.partial.iter_mut().find(|p| p.is_none())?;
-        *slot = Some(fresh.clone());
-        Some(fresh)
+        let slot = if let Some(empty) = self.partial.iter().position(Option::is_none) {
+            empty
+        } else if !spare && let Some((idle, _)) = self.retire_source() {
+            idle
+        } else {
+            return Ok(None);
+        };
+        self.partial[slot] = Some(fresh.clone());
+        Ok(Some(fresh))
     }
 }
 
@@ -123,11 +172,11 @@ impl Residents {
 pub(super) struct Coverage {
     key: Key,
     rows: Range<u64>,
-    first: usize,
+    spare: AtomicBool,
     base: u64,
     covered: Vec<AtomicU64>,
     masks: Vec<AtomicU64>,
-    _charge: Charge,
+    charge: Charge,
 }
 
 fn zeros(words: usize) -> Option<Vec<AtomicU64>> {
@@ -165,7 +214,7 @@ impl Coverage {
     }
 
     fn flag(&self, rank: usize) -> (&AtomicU64, u64) {
-        let id = rank - self.first;
+        let id = rank - (self.rows.start / BLOCK_ROWS) as usize;
         (&self.covered[id / 64], 1 << (id % 64))
     }
 
@@ -217,37 +266,38 @@ impl DiskIndex<3> {
         &self,
         key: Key,
         rows: &Range<u64>,
-        windows: &[Range<usize>],
-        mode: Policy,
+        demand: Demand<'_>,
     ) -> io::Result<Option<Arc<Coverage>>> {
         let Some(pool) = &self.packed else {
             return Ok(None);
         };
         let count = rows.end - rows.start;
         if count < MIN_ROWS
-            || !(self.supports_lanes() || (mode != Policy::V5 && self.supports_projected_tail()))
+            || !(self.supports_lanes()
+                || (!matches!(demand, Demand::Target(Policy::V5, _))
+                    && self.supports_projected_tail()))
             || matches!(pool.shape, Shape::Sparse)
             || !matches!(pool.mode, Mode::Reuse | Mode::Full)
         {
             return Ok(None);
         }
-        let space = pool.resident()?.request(key, rows.end, mode, windows);
+        let space = pool.resident()?.request(key, rows, demand)?;
         match space {
             Space::Cached(coverage) => {
-                if coverage.rows != *rows {
-                    return Err(invalid("changed coverage identity"));
-                }
-                mode.trace("hit", 0);
+                demand.trace("hit", 0);
                 return Ok(Some(coverage));
             }
             Space::Wait => {
-                mode.trace("deferred", 0);
+                demand.trace("deferred", 0);
                 return Ok(None);
             }
             Space::Full => return Ok(None),
             Space::Available => {}
         }
-        let (lo, hi) = (self.get(rows.start)?[2], self.get(rows.end - 1)?[2]);
+        let [lo, hi] = match demand {
+            Demand::Capture(bounds) => bounds,
+            Demand::Target(_, _) => [self.get(rows.start)?[2], self.get(rows.end - 1)?[2]],
+        };
         let Some((base, words)) = words::dense_span(lo, hi, count) else {
             return Ok(None);
         };
@@ -260,7 +310,12 @@ impl DiskIndex<3> {
         else {
             return Ok(None);
         };
-        let Some((charge, generation)) = pool.reserve(bytes, Reservation::Coverage)? else {
+        let purpose = if demand.spare() {
+            Reservation::Spare
+        } else {
+            Reservation::Coverage
+        };
+        let Some((charge, generation)) = pool.reserve(bytes, purpose)? else {
             return Ok(None);
         };
         let (Some(covered), Some(masks)) = (zeros(flags), zeros(words)) else {
@@ -269,18 +324,18 @@ impl DiskIndex<3> {
         let fresh = Arc::new(Coverage {
             key,
             rows: rows.clone(),
-            first,
+            spare: AtomicBool::new(demand.spare()),
             base,
             covered,
             masks,
-            _charge: charge,
+            charge,
         });
-        let selected = pool.resident()?.admit(fresh.clone(), generation);
+        let selected = pool.resident()?.admit(fresh.clone(), generation)?;
         if let Some(chosen) = &selected {
             if Arc::ptr_eq(chosen, &fresh) {
-                mode.trace("created", bytes);
+                demand.trace("created", bytes);
             } else {
-                mode.trace("raced", 0);
+                demand.trace("raced", 0);
             }
         }
         Ok(selected)
@@ -295,7 +350,7 @@ impl<'a> Target<'a> {
         rows: &Range<u64>,
     ) -> io::Result<Option<Self>> {
         Ok(index
-            .admit_coverage(key, rows, &[], Policy::Immediate)?
+            .admit_coverage(key, rows, Demand::Target(Policy::Immediate, &[]))?
             .map(|coverage| Self { index, coverage }))
     }
 
@@ -306,7 +361,7 @@ impl<'a> Target<'a> {
         windows: &[Range<usize>],
     ) -> io::Result<Option<Self>> {
         Ok(index
-            .admit_coverage(key, rows, windows, Policy::configured())?
+            .admit_coverage(key, rows, Demand::Target(Policy::configured(), windows))?
             .map(|coverage| Self { index, coverage }))
     }
 

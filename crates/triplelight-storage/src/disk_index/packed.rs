@@ -117,6 +117,7 @@ impl Tail {
 enum Reservation {
     Posting(usize),
     Coverage,
+    Spare,
     Scratch,
     PartialScratch,
 }
@@ -329,11 +330,14 @@ impl Pool {
         Ok(self.resident()?.get(key))
     }
 
-    /// Only a complete posting may displace an unpinned allocation.
+    /// Source-only masks are revocable. Only a complete posting may
+    /// displace ordinary retained data.
     /// Retained data must leave room for at least one peer request.
     fn reserve(&self, bytes: usize, purpose: Reservation) -> io::Result<Option<(Charge, u64)>> {
-        if matches!(purpose, Reservation::Posting(_) | Reservation::Coverage)
-            && bytes > self.limit / 2
+        if matches!(
+            purpose,
+            Reservation::Posting(_) | Reservation::Coverage | Reservation::Spare
+        ) && bytes > self.limit / 2
         {
             return Ok(None);
         }
@@ -350,8 +354,13 @@ impl Pool {
         let mut entries = self.resident()?;
         // All admissions take this lock. Concurrent charge drops can only
         // increase the balance between this snapshot and our debit.
+        let mut free = self.available.load(Ordering::Relaxed);
+        if bytes > free && purpose != Reservation::Spare && progressive::spare_enabled() {
+            entries.reclaim(bytes - free, &purpose);
+            free = self.available.load(Ordering::Relaxed);
+        }
         let bytes = if purpose == Reservation::PartialScratch {
-            let part = bytes.min(self.available.load(Ordering::Relaxed));
+            let part = bytes.min(free);
             if part == 0 {
                 return Ok(None);
             }
@@ -359,10 +368,11 @@ impl Pool {
         } else {
             bytes
         };
-        while self.available.load(Ordering::Relaxed) < bytes {
+        while free < bytes {
             if !matches!(purpose, Reservation::Posting(_)) || !entries.evict() {
                 return Ok(None);
             }
+            free = self.available.load(Ordering::Relaxed);
         }
         self.available.fetch_sub(bytes, Ordering::Relaxed);
         Ok(Some((
