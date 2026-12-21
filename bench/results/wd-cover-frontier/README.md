@@ -3,6 +3,7 @@
 [Mathematical model, proof and architecture](../../../docs/pos-call-cover.md)
 · [Physical baseline](../wd-native-routing/README.md)
 · [Aggregate replay](deques.json)
+· [Synthetic V5 and V6 controls](stress.md)
 
 This is a read-cost study over the **same 723 distinct postings** as
 the earlier two-order experiment on 1,253,567,798 triples. It asks if
