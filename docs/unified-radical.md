@@ -1,0 +1,242 @@
+# Shared stars over ordered subjects
+
+This isolated experiment asks whether the logical union of repeating RDF
+stars can serve as both an index and a factorized intermediate. It handles
+an immutable set of triples represented by opaque unsigned 64-bit IDs.
+All six permutations use the same grammar. The [prototype](../bench/vldb/unified/radical/)
+is separate from the production storage format. The image has one canonical
+incidence stream and a separately charged transpose of rule memberships.
+That transpose is redundant information. A strict single-copy claim would
+require eliminating or reducing it.
+
+## Closest work and the question left open
+
+| Primary work | Established technique relevant to this experiment |
+|---|---|
+| [RDF-3X](https://www.vldb.org/pvldb/vol1/1453927.pdf) and [Hexastore](https://people.csail.mit.edu/tdanford/6830papers/weiss-hexastore.pdf) | Six ordered access paths, with compressed keys in RDF-3X and shared value lists between paired indexes in Hexastore. |
+| [HDT](https://aic.ai.wu.ac.at/~polleres/publications/fern-etal-2013-HDT-JWS.pdf) and [HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf) | Separate dictionary and adjacency components, with additional predicate and object navigation for queries. |
+| [BitMat](https://cse.iitk.ac.in/users/atrem/papers/www10_medha.pdf), [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf) and [BMatrix](https://arxiv.org/abs/2002.11622) | Direct matrix filtering, compact triple incidence and hierarchical bitmap encodings. |
+| [Compact binary relations](https://arxiv.org/abs/1201.3602) and [compressed RDF tries](https://pages.di.unipi.it/pibiri/papers/RDF19.pdf) | Rich navigation over one relation, and compressed monotone sequences for trie levels. |
+| [RDFCSA](https://arxiv.org/abs/2009.10045), [The Ring](https://aidanhogan.com/docs/ring-graph-wco.pdf) and [New Compressed Indices for Multijoins](https://arxiv.org/abs/2408.00558) | Circular suffix search, FM-style reordering via wavelet trees and bidirectional extensions for worst-case-optimal joins. |
+| [CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5) and [joins on compressed quadtrees](https://arxiv.org/abs/1908.01812) | Partial trie switching and direct multiway query processing over compact representations. Our index has no worst-case-optimal join theorem. |
+| [Compacting Frequent Star Patterns in RDF Graphs](https://arxiv.org/abs/2003.05238) and [virtual nodes for compressed graphs](https://www.internetmathematicsjournal.com/article/1489-speeding-up-algorithms-on-compressed-web-graphs/attachment/4433.pdf) | Factor common sets of neighbors, including repeated RDF predicate–object stars, through surrogate structures. |
+| [Grammar-Based Graph Compression](https://arxiv.org/abs/1704.05254) and [Incidence-Type-RePair](https://arxiv.org/abs/2306.01028) | Replace frequent subgraphs or incidence pairs by grammar rules and answer some queries without expansion. |
+| [Segment trees](https://www.itseng.org/research/papers/topics/VLSI_Physical_Design_Automation/Physical_Verification/DRC/Geometric_Intersection_Problems/1980-Bentley.pdf) | Canonical interval decomposition and point stabbing along a root-to-leaf path. |
+
+Each ingredient has close precedents. The question here is whether a
+single ordered hierarchy optimized for *all* predicates can reduce both
+token count and work for intersections and bag aggregates enough to pay
+for ordered navigation. The experiments do not establish priority for
+the grammar, recurrence or aggregate identity.
+
+## Representation
+
+Let N be the number of distinct triples, S the number of distinct subjects,
+and D the number of distinct pairs (p,o). Input is in SPO order, possibly
+with adjacent duplicate triples. Collapse duplicates and assign each
+distinct subject its zero-based rank in unsigned ID order. Subjects need
+not have consecutive IDs. A leaf i has the set A_i of all its (p,o)
+labels, including every value of a multivalued predicate.
+
+Choose any full binary tree whose leaves in order are these S ranks.
+Every node v spans a half-open interval I_v of ranks. Define
+
+    common(v) = intersection of A_i over i in I_v
+    owned(v)  = common(v) minus common(parent(v))
+
+with the parent's set empty at the root. Store a production only if
+owned(v) is nonempty. It denotes I_v times owned(v). A production
+identifier is internal and never becomes an RDF term. Active productions
+are sorted by first rank ascending and end rank descending. Every active
+production records its nearest active ancestor.
+
+**Unique ownership.** Fix one subject rank and one label. Following the
+path from the root to this leaf, the common sets only gain labels. Each
+present label has exactly one first occurrence and an absent label has
+none. Thus the productions partition the distinct input triples. For each
+label its owners form an antichain, so their rank intervals are disjoint
+and ordered by production ID. A subject query uses precisely the owners
+on one active ancestor chain. An empty graph has no production or label.
+
+**Construction.** At an internal node merge two sorted lists, return
+their intersection upward and finalize the two sorted residuals as child
+productions. The root finalizes the last intersection. This construction
+never introduces a blank node or orders subjects by popularity.
+Let H be the number of active productions and C the total number of
+production–label incidences. Each shared label replaces two entries by
+one. It saves one entry independently of whether a later merge absorbs
+it again. Therefore
+
+    C = N − sum over internal v of |common(v)|.
+
+The final residuals and the promotions account for exactly N labels.
+The merge phase touches O(N) entries since the total size of all internal
+common sets is N−C. D ≤ C ≤ N, and H ≤ min(C,2S−1) for S positive.
+The balanced version splits each interval at its midpoint. It sorts
+H productions, C incidence records and D label IDs. Total comparison
+work is O(N + H log H + C log C + D log D) after input ordering, with
+O(N) worst-case auxiliary words. The implementation is in memory.
+A streaming stack could finalize residuals after each sibling merge,
+but external sorting and inversion of C incidences remain necessary
+for this encoder. These costs can approach a second full edge sort.
+
+**Lower bounds.** In a fixed subject order a label with r separated runs
+of present subjects needs at least r interval tokens in any such grammar.
+If adjacent stars are disjoint, C = N for every ordered tree, even if
+there are just two distinct stars alternating through the whole data.
+Changing the tree cannot fix this adversary. For a fixed known universe
+of S by D possible incidences, a representation covering all N-element
+relations needs at least log₂ binomial(S D,N) bits in the worst case.
+The bound concerns arbitrary incidence sets on known catalogs. It does
+not constrain an individual highly structured instance. Catalogs and
+RDF term dictionaries are additional costs.
+
+## Physical image and layers
+
+The production baseline uses compressed triple orders and can derive
+some orders at access time. In early prototype a2b46c6d the grammar
+constructor also assembled the packed image. A separate structure check
+found a cycle between the grammar and index. The revised emitter supplies
+an ordered stream of productions without seeing the query layout.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    Raw[Sorted triples] --> Orders[Compressed triple orders]
+    Orders --> Probe[Stored or derived access]
+    First[First experimental index] --> Mix[Factor and encode]
+    Mix --> First
+  end
+  subgraph After
+    Input[Sorted triples] --> Merge[Sorted sibling intersections]
+    Merge --> Rules[Ordered interval productions]
+    Rules --> Encode[Packed image builder]
+    Encode --> Grammar[Subject ranks and owner intervals]
+    Encode --> Labels[Label catalog and canonical owners]
+    Encode --> Aux[Ancestor and OP navigation]
+    Encode --> Replica[Charged owner to label transpose]
+    Grammar --> Query[Ordered relation interface]
+    Labels --> Query
+    Aux --> Query
+    Replica --> Query
+    Query --> Fold[Interval intersection and weighted COUNT]
+  end
+```
+
+Image version TLRAD001 begins with eight magic bytes and N as a
+little-endian u64. Each of eleven columns stores a u64 length, u64 base,
+one-byte bit width and tightly packed low bits of offsets from the base
+in little-endian u64 words. Constant columns have no data words.
+Strictly increasing subject IDs and CSR boundaries first subtract the
+element ordinal. Decoding adds it back. Every array is restored from
+the image. No access path is reconstructed from a hidden copy of the
+input. Opening validates ordering, offsets, nesting, parent links,
+disjoint label runs, matching incidences and expanded mass. These are
+experimental same-version files from trusted builders. There is no
+corruption checksum, hostile-input hardening or transaction support.
+
+| Class | Column contents in wire order |
+|---|---|
+| Payload | S subject IDs, H interval starts, H lengths, D predicates, D objects, D+1 label boundaries, C owner IDs |
+| Navigation | H parent distances, D label ordinals in OP order |
+| Replicas | H+1 production boundaries and C label ordinals in production order |
+
+When every active interval is a singleton, starts, lengths and parent
+distances are implicit and these three columns have length zero.
+For column j with encoded width w_j and length n_j the exact image
+length is
+
+    203 + sum_j 8 ceil(n_j w_j / 64) bytes.
+
+All eleven column headers are charged as framing, including their bases.
+The transpose duplicates the compressed incidence relation by address.
+Counting it separately prevents conflating shared term payload with
+elimination of information redundancy. The external RDF term dictionary
+is not present in ID-only experiments.
+
+## Access and operation costs
+
+Let h be tree height including the leaf and d_s the degree of subject s.
+Binary searches on empty ranges use constant time. Write c_t for a
+label's number of owners.
+
+| Operation | Implementation and cost |
+|---|---|
+| Membership | Find subject rank and label, then the first owner ending after the rank. O(log S + log D + log c_t). |
+| Reverse neighbors and reverse seek | Concatenate disjoint intervals for one (p,o) and expand through the subject map. A lower bound additionally searches subject ranks and interval ends. Reporting k answers costs O(log D + log S + log c_t + k). |
+| Forward neighbors | Locate the subject by rank. Stab its innermost active production by predecessor and parent links. For each ancestor search the PO label interval in its ordered transpose. With k matches the bound is O(log S + log H + h log D + k log(k+1)), including the local sort when needed. |
+| Predicates at a fixed pair | Filter the active chain by object, costing O(log S + log H + h + d_s + k log(k+1)). There is no per-production OP replica. |
+| SPO and SOP | Visit subjects in rank order. With several active productions sort the gathered label positions per subject. SOP also reorders a single production. Worst transient buffer O(max d_s). |
+| POS and OPS | PO catalog order or one OP permutation followed by interval expansion. A full scan costs O(D+C+N). |
+| PSO and OSP | For each outer key, merge one subject stream per matching label. For g such labels and k results the group costs O(log D + g log(g+1) + k log(g+1)) plus interval searches for nonzero subject lower bounds. The heap can require Θ(g) positions even for the first result. |
+| Counts | Empty prefix uses N. Subject-only sums the active chain lengths. Predicate-only or object-only sums owner lengths in matching groups. Two-key subject-last counts sum interval lengths, object-last counts use local rank differences and predicate-last counts filter labels. |
+
+Every range applies to the first unfixed coordinate. An exact three-key
+prefix has no free coordinate. A false callback ends emission immediately.
+Local sorting and heap preparation already done to find the first row
+are charged to that request.
+
+The logical meter charges eight bytes for each loaded column base and
+eight per packed word touched, including rereads and straddles. Scalar
+lengths, widths and the resident total are metadata outside this traffic
+counter. Full output triples count as decoded. Counts and intersections
+can project only keys and positions. A buffered element is a transient
+position, label, degree or heap entry. Sorted elements include every heap
+insertion and every element submitted to a local comparison sort. These
+are logical work units. They do not measure CPU cache misses or physical
+device I/O.
+
+## Direct execution
+
+For two reverse-neighbor probes, merge their two disjoint interval lists.
+Advance whichever ends first, advancing both on ties. Every rank in the
+intersection belongs to exactly one overlapping pair. Count the overlap
+lengths without expanding subjects, or report matching IDs in rank order.
+Work after label lookup is O(c_a+c_b) plus output cost, with constant
+auxiliary memory. Other orientations buffer one sorted ID stream and
+merge it with the other, charging all local sorting and projection.
+
+For star aggregation take k mandatory predicate arms sharing a subject
+variable and with distinct private object variables. Repeated predicates
+are allowed. Let d_j(v) be the number of labels of predicate j along the
+active ancestor path through v, and F(v) the product of these k degrees.
+Set F above a root to zero. The exact bag cardinality is
+
+    sum over active v of |I_v| ( F(v) − F(parent(v)) ).
+
+Each subject belongs to a chain. Its summands telescope to its product
+of final degrees, which counts every combination of private witnesses.
+Summing across subjects gives the formula. The implementation obtains
+local degrees by bisection, keeps a depth-first stack of inherited
+degrees and checks u128 arithmetic. Cost is O(k log D + H k log D)
+with O(k h) live scratch. This can skip all N logical rows. Overflow
+and an empty specification yield no result. No claim is made for
+DISTINCT, shared variables, OPTIONAL, filters, named graphs, entailment
+or datatype semantics. Those depend on the rest of the engine.
+
+The interval intersection can restrict candidate endpoint sets for CRJ.
+A shared one-hop adjacency fact alone does not certify reachability at
+arbitrary depth. This experiment gives no new CRJ competitive ratio.
+
+## Verification and reproduction
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -D warnings -O --test main.rs -o "$OUT/tests"
+"$OUT/tests"
+rustc +1.100.0 --edition=2021 -D warnings -O main.rs -o "$OUT/grammar"
+"$OUT/grammar" build "$INPUT" "$IMAGE"
+"$OUT/grammar" verify "$INPUT" "$IMAGE"
+"$OUT/grammar" count "$IMAGE" 1 2
+```
+
+Input consists of consecutive little-endian u64 triples sorted SPO.
+The local oracle checks all 256 relations on two IDs including zero and
+the largest u64, repeated triples, mixed-width sparse IDs, callback stop,
+range boundaries, all six orders, intersections, join counts, bad framing
+and arithmetic overflow. It compares reconstructed answers to independent
+row sets. The shared verifier at b8429a0d additionally ran 262 cases.
+The repository structure gate indexes the Cargo workspace. For a separate
+structure check, copy contract.rs and the radical folder into a temporary
+Cargo package with binary path radical/main.rs, then run deslop-please
+without an allow file.
