@@ -92,8 +92,10 @@ def verify(meta, rows):
             samples = clocks[key, arm]
             metrics = (*CLOCKS, "ids_ns") if arm == "linked" else (*CLOCKS, "ids_ns", "sign_prefix_ns")
             timing[key][arm] = {k: median(s[k] for s in samples) for k in metrics}
+    totals = {arm: {unit: sum(cells[arm][unit] for cells in structure.values())
+                    for unit in ("inspected", "marked", "units", "delta")} for arm in POLICIES}
     return dict(**summary, audit_attempts=len(audit_orders)*len(POLICIES), diagnostics_per_cell=len(samples),
-                structure=structure, diagnostic_medians=timing)
+                structure=structure, once_per_shape=totals, diagnostic_medians=timing)
 
 
 if __name__ == "__main__":
