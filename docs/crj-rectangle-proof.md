@@ -1222,3 +1222,253 @@ python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
 python3 -B -m bench.vldb.crj.rectangle_proof.sparse_checks \
     | cmp - bench/results/crj-rectangle-proof/sparse.json
 ```
+
+## Pricing the paired prefixes before invoking flow
+
+A useful alternative to filling every capped tape is to certify an
+explicit feasible allocation at the **paired frontier**. The
+[price solver](../bench/vldb/crj/rectangle_proof/sparse_price.py)
+first reads one event at every active role and runs ordinary paired
+steps over the exceptions. Its work $B$ is a feasible upper bound.
+The charges below can certify a smaller optimum directly. On a gap
+the solver resumes the deletion-capped oracle, retaining all probes.
+A gap never substitutes an approximate answer for an exact one.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Paired prefixes] --> B[Probe to deletion caps] --> C[Minimum cut]
+  end
+  subgraph After
+    D[Paired prefixes] --> E[Trimmed feasible vector]
+    D --> F[Disjoint charges and omission costs]
+    F --> G{Equal costs}
+    E --> G
+    G -->|yes| T[Exact work and proof vector]
+    G -->|no| H[Check whole-shore alternatives]
+    H -->|tight| T
+    H -->|gap| R[Resume capped cut]
+    R --> T
+  end
+```
+
+### Feasible trimming
+
+Start again from the known first tokens, without buying another copy.
+For each hard pair, choose an exposed staircase point with least extra
+cost, resolving ties lexicographically, and extend the logical vector
+to include it. The paired snapshot contains at least one such point.
+For every active role test whether all its opposite prefixes already
+settle their incident requests without it. This is the earlier
+unfinished-tape test applied at the new levels. Drop the entire
+droppable subset on one side, or one free equal-ID pair under star,
+whichever saves most. No loss of proof is possible since no non-free
+cell loses both endpoints and every dropped endpoint had an opposite
+proof. This is a feasible upper bound. The local choices can be
+suboptimal.
+
+### Extra charges for direct discoveries and exhaustion
+
+Start with the mark and residual matching bound $L$. Prefer mark
+witnesses outside the exception set, breaking ties in favor of
+opposites with no negative hard incidences. Each marked charge has
+two possible paying roles. Count an incidence at **both**, even
+when two reciprocal marks choose the same pair. Do the same for
+residual matching charges.
+
+If a positive hard pair has no useful meeting, its direct discovery
+in one direction is mandatory. This is established either by the
+direct model or by exposing both direct hits and finding no meeting
+strictly earlier in both coordinates. Skip any pair chosen as a
+mark witness. Each remaining such pair gives one fresh token, since
+the event names both the private root and the opposite goal and
+cannot be a first contact. Let $D$ count these extra charges and
+include their two incidences as well.
+
+For each role $i$ let $z_i$ lower-bound its full length. If complete,
+use its actual length. Otherwise at least one further event is due.
+Also count the $r$ distinct vertices in the union of observed arrivals
+and non-free positive opposite goals. A complete tape needs at least
+$r$ discoveries and one list end per vertex in the union enlarged
+with its seed. Thus use the maximum of the current length plus one
+and $2r$ plus one if the seed is outside the union. The union size
+uses the number of positive incidences plus observed distinct arrivals
+outside those incidences. No dense positive matrix is constructed.
+
+At a full role at least $w_i=\max(0,z_i-c_i)$ further tokens are
+available, where $c_i$ counts the above incidences. Assign nonnegative
+prices to negative cells so that their sum at each role is at most
+$w_i$. The implementation greedily spends the smaller residual budget
+on each negative hard pair. It also pairs available empty roles,
+whose capacity is at most one, with available non-free counterparts
+in a linear scan. Leaving a possible sale unused only weakens the
+bound. Every negative needs a full endpoint. Assign each price to
+one such endpoint. The capacities prove
+
+$$
+ \mathrm{OPT}\ge L+D+\sum_{e\ \mathrm{negative}}\mathrm{price}(e).
+$$
+
+This last step is ordinary fractional matching weak duality.
+The extra information here is the capacity left after accounting
+for every possible collision with a marked or direct token.
+
+### An independent omission bound
+
+Write $a_i$ for the count of positive incident requests where the
+opposite first event does not already reach $i$. If $i$ is omitted,
+each such request requires a later direct arrival. These are
+distinct across all omitted roles. At most one arrival per role
+can be used for its mark. For each negative hard pair incident
+to $i$ whose opposite has **no other negative hard pair**, also
+charge that opposite's final list end if $i$ is omitted. Both
+endpoints of a hard negative are live. Such an end is strictly
+later than the first token, unique to the assigned omission,
+and never an arrival. Write $h_i$ for the sum of these end charges
+and $\max(0,a_i-1)$. Use zero for an empty role.
+
+If an allocation omits $y$ out of $N$ roles it therefore costs at
+least $L$ plus the $y$ smallest $h_i$. Independently, the paired
+frontier took $(B-N)/2$ paired steps after its initial purchases.
+Immediately before each such step the request was still unresolved.
+Any feasible allocation must contain at least one of those two
+next tokens. The pairs are disjoint and use no first token.
+Every non-omitted role also needs its own first token. Thus, sorting
+the $h_i$ in increasing order, a second lower bound is
+
+$$
+ \min_{0\le y\le N}
+ \max\left\{L+\sum_{i=1}^y h_i,\quad
+             N-y+(B-N)/2\right\}.
+$$
+
+Compute the penalties from opposite first-label frequencies, free
+diagonals and the negative exception lists. Their values are
+bounded by $N$, so a histogram suffices. Take the maximum of
+the independent lower bounds. Their charged sets can overlap.
+
+### Whole-shore alternatives
+
+If the bounds still leave a gap, write $Z_F,Z_R$ for the two
+shore sums of $z_i$, and $d_i$ for the sum of $z_j$ over negative
+neighbors of $i$. Either all forward roles exhaust, all reverse
+roles exhaust, or each side has a non-full role. In the last
+case the two negative neighborhoods must exhaust on opposite
+shores. Hence another independent bound is
+
+$$
+ \min\left\{Z_F,Z_R,
+   \min_{s\in F}d_s+\min_{t\in R}d_t\right\}.
+$$
+
+When a shore sum attains this bound and is at least as good as
+the previous lower bounds, check whether every tape on that shore
+really ends at $z_i$. Respect every deletion cap. Exact exhaustion
+exhibits a vector attaining the bound. Failure leaves the probes
+available to the final cut. Negative degrees and incident masses
+are obtained from hard negatives and totals over empty roles with
+free identities excluded.
+
+After reading the factors and building the paired staircases, these
+checks require expected $O(N+P+U+J)$ dictionary and integer operations.
+This cost can be wasted when the bounds leave a gap. A tight lower
+bound alone neither answers the count nor supplies an optimal vector.
+
+### Coverage and ablations
+
+The [finite checks](../bench/vldb/crj/rectangle_proof/price_checks.py)
+compare the returned vector with all explicit staircases, the scalar
+with relational closure, and the interval and final optimum with
+both the full Cartesian cut and the deletion control. The extended
+sample adds 10,000 seeded cases with missing predicates, absent IDs,
+empty factors and self-loops. All 27,360 results agree.
+
+| Cases | Mark and matching tight | Add direct | Add exhaustion | Max with omissions | Add whole shore | Upper tight | No cut |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Grid | 6,254 | 6,428 | 9,755 | 9,788 | 9,830 | 14,737 | 9,754 |
+| Seeded | 468 | 472 | 783 | 797 | 831 | 1,418 | 820 |
+| Extended | 5,593 | 5,594 | 6,831 | 6,836 | 6,956 | 8,539 | 6,893 |
+
+Greedy vectors alone were optimal in 3,624 cases. Dropping roles
+raised this to 24,004. Whole-shore checks added another 690.
+Across the finite corpus the price solver reduced probes from
+715,873 to 682,076 and cut arcs from 802,617 to 514,266, with
+no increase observed on either metric. It avoided flow in
+17,467 cases overall but only 4,178 of the 12,896 cases containing
+exceptions. The [ledger](../bench/results/crj-rectangle-proof/prices.json)
+retains all 9,893 gaps as family, zero-based local case number,
+lower bound, exact cost and upper bound. The solver still completed
+every one. This workload gives no basis for claiming that most
+general products with exceptions skip the cut.
+
+### Synthetic cost controls
+
+The [fixture definitions](../bench/vldb/crj/rectangle_proof/price_shapes.py)
+use sorted integer IDs and independent cost and weighted-count
+formulas. In addition to hubs and the preceding four shapes, two
+examples check the negative arguments.
+
+* **Interleaved.** All $n=32{,}768$ sources point to a common hub.
+  Every target except seven is reached from it. At zero-based target
+  positions $4096j$ for $j=1,\ldots,7$, replace that edge by one from
+  a new private predecessor. The ordinary marks cost $2n-7$ and the
+  exceptional reverse exhaustions cost 21. Failing to exhaust any
+  of the seven requires every forward tape to exhaust. The optimum
+  is 65,550. There are 229,376 exceptions and 1,073,512,448 positives.
+* **Blocks.** There are 16 sources at each of three disjoint hubs.
+  Eight six-target blocks have labels $2,1,2,0,2,3,1,3$ where zero
+  means no incoming edge. Forward exhaustions cost 27, 39 or 27
+  according to hub. Nonempty reverse exhaustions cost 35. The whole
+  shores cost 1,488 and 1,476. The two least negative-neighborhood
+  sums are 846 and 864. Together they exceed 1,476, so all reverse
+  tapes give the optimum. With the fixture weights the scalar is
+  7,753 over 672 true cells. There are 1,344 exceptions.
+
+The [solver benchmark](../bench/vldb/crj/rectangle_proof/price_profile.py)
+launches a fresh Python process per trial. It rotates the starting
+method across four rounds and two orientations, reversing the path
+when swapping factors. It times the solver after graph construction
+and garbage collection. Peak RSS includes construction and interpreter
+state. The [344 raw trials](../bench/results/crj-rectangle-proof/price-profile.jsonl)
+record CPU and wall time, high-water memory, status, counts, probes,
+cut size and module hashes. All answers and costs matched the
+independent formulas. Each of the 18 shapes in both orientations
+closed without flow. The table gives canonical orientation medians.
+The baseline is the exact deletion-capped solver.
+
+| Shape | Baseline probes | Price probes | Baseline CPU ms | Price CPU ms | Baseline peak MiB | Price peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Negative 32,768 | 229,378 | 65,540 | 1,275.8 | 549.5 | 399.1 | 248.6 |
+| Overlap 32,768 | 196,604 | 196,604 | 748.0 | 444.6 | 305.9 | 242.2 |
+| Outlier 32,768 | 131,070 | 131,070 | 986.6 | 571.3 | 333.1 | 259.5 |
+| Detour 32,768 | 196,612 | 65,540 | 1,269.6 | 555.8 | 362.6 | 252.2 |
+| Interleaved | 1,212,430 | 65,564 | 8,379.0 | 1,510.2 | 1,183.1 | 399.7 |
+| Blocks | 2,964 | 2,848 | 58.6 | 6.1 | 27.9 | 26.7 |
+
+The price solver used less CPU in 142 of 144 paired trials, less
+wall time in 141 and lower peak RSS in 118 with two RSS ties.
+Median peak RSS rose on five panels. CPU losses occurred on reversed
+`tall` and canonical `wide` in round 2, with zero-based numbering.
+On inputs eligible for the earlier first-contact formula, that
+specialized scalar-and-cost method won 54 of 56 CPU pairs against
+pricing. It does not reconstruct optimal prefix vectors. The
+[sequential development pilot](../bench/results/crj-rectangle-proof/price-pilot.txt)
+also contains a small outlier regression. Its rounded CPU seconds
+and cumulative process peak use a different protocol and are
+excluded from the panel estimates.
+
+These short offline Python trials ran at low priority on a shared
+arm64 Darwin host, without CPU pinning or machine isolation.
+They characterize these synthetic solver inputs. They say nothing
+about HTTP, embedded Rust, cold I/O or actual store latency. The
+shapes were used during development, so the timings should be read
+as mechanism checks with no held-out generalization claim.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+python3 -B -m "$proof.price_checks" | cmp - "$out/prices.json"
+python3 -B -m "$proof.price_checks" --profile "$out/price-profile.jsonl"
+nice -n 12 python3 -B -m "$proof.price_profile" --rounds 4 > price.local.jsonl
+python3 -B -m "$proof.price_checks" --profile price.local.jsonl
+```

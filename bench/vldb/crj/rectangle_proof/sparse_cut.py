@@ -123,7 +123,7 @@ def _hard(left, right, plus, model):
 
 
 def _paired(a, b, s, t, model):
-    if model == "meeting" and not a.arrival.keys().isdisjoint(b.arrival):
+    if model == "meeting" and not a.arrival.keys().isdisjoint(b.arrival.keys()):
         return True
     while True:
         if t in a.arrival or s in b.arrival:
@@ -137,7 +137,7 @@ def _paired(a, b, s, t, model):
             return True
 
 
-def _caps(left, right, pairs, plus, model, delete):
+def _service(left, right, pairs, plus, model):
     for s, t in pairs:
         if not _paired(left.tapes[s], right.tapes[t], s, t, model):
             left.miss[s].add(t)
@@ -150,6 +150,11 @@ def _caps(left, right, pairs, plus, model, delete):
         left.credits[s] += 1
         right.credits[t] += 1
     lower = len(left.marked) + len(right.marked) + len(residual)
+    return lower, upper
+
+
+def _caps(left, right, pairs, plus, model, delete):
+    lower, upper = _service(left, right, pairs, plus, model)
     left.bound(right, upper, lower, plus, delete)
     right.bound(left, upper, lower, plus, delete)
     return lower, upper
@@ -172,16 +177,17 @@ def _proof(a, b, s, t, model, positive):
     return Certificate.witnesses(x, y, meetings)
 
 
-def _forced(side, opposite, plus):
+def _forced(side, opposite, plus, levels=None):
     # A non-exhausted role cannot serve an omitted partner unless it
     # has reached that partner. Count only observed exceptions.
     open_roles = set()
     hit = Counter()
     for s, tape in side.tapes.items():
-        if not tape.done:
+        size = tape.length if levels is None else levels[s]
+        if not tape.done or size < tape.length:
             open_roles.add(s)
-            for t in tape.arrival:
-                if t in opposite.tapes and (plus or t != s):
+            for t, depth in tape.arrival.items():
+                if depth <= size and t in opposite.tapes and (plus or t != s):
                     hit[t] += 1
     return {t for t in opposite.tapes
             if hit[t] < len(open_roles) - (not plus and t in open_roles)}
@@ -319,25 +325,16 @@ class Report:
     arcs: int
 
 
-def solve(graph, sources, targets, *, plus=True, inverse=False, model="meeting",
-          method="axis", compressed=True):
-    """Return exact work, scalar and both proof vectors. Only hard pairs get staircases."""
+def _start(graph, sources, targets, plus, inverse, model):
     if model not in ("direct", "first", "meeting"):
         raise ValueError("unknown proof model")
-    if method not in ("axis", "packing", "delete"):
-        raise ValueError("unknown probing policy")
-    adaptive = method != "axis"
     a, b = _factor(sources), _factor(targets)
     left = _Axis(graph, a, b, plus, inverse)
     right = _Axis(graph, b, a, plus, not inverse)
-    pairs = _hard(left, right, plus, model)
-    if adaptive:
-        lower, baseline = _caps(left, right, pairs, plus, model, method == "delete")
-        left.settle()
-        right.settle()
-    else:
-        lower = 0
-        baseline = left.settle() + right.settle()
+    return left, right, _hard(left, right, plus, model)
+
+
+def _labels(graph, left, right, pairs, plus, model, adaptive):
     certs = {}
     excluded = Counter()
     clauses = 0
@@ -347,8 +344,20 @@ def solve(graph, sources, targets, *, plus=True, inverse=False, model="meeting",
         cell = certs[s, t] = _proof(x, y, s, t, model, positive)
         clauses += len(cell.points) - 1
         if not positive:
-            excluded[s] += b[t]
-    count = contacts.scalar(graph, a, b, left.live, right.live, plus, excluded)
+            excluded[s] += right.keys[t]
+    count = contacts.scalar(graph, left.keys, right.keys, left.live, right.live, plus, excluded)
+    return certs, count, clauses
+
+
+def _finish(graph, left, right, pairs, plus, model, compressed, bounds):
+    if bounds is None:
+        lower = 0
+        baseline = left.settle() + right.settle()
+    else:
+        lower, baseline = bounds
+        left.settle()
+        right.settle()
+    certs, count, clauses = _labels(graph, left, right, pairs, plus, model, bounds is not None)
     left.extend(right, baseline)
     right.extend(left, baseline)
     network = _Network(left, right, plus, baseline, certs, compressed)
@@ -357,8 +366,18 @@ def solve(graph, sources, targets, *, plus=True, inverse=False, model="meeting",
     capped = sum(not z.done and z.length == side.caps.get(v) for side in (left, right)
                  for v, z in side.tapes.items())
     amount = left.lengths() + right.lengths()
-    if result.cost < lower or adaptive and amount > 2 * lower + roles * (baseline - lower):
+    if result.cost < lower or bounds is not None and amount > 2 * lower + roles * (baseline - lower):
         raise ArithmeticError("packing or horizon bound failed")
-    report = Report(roles, len(a) * len(b), len(certs), clauses, count, result.cost,
+    report = Report(roles, len(left.keys) * len(right.keys), len(certs), clauses, count, result.cost,
                     baseline, lower, capped, amount, len(network.net.edges), len(network.net.to) // 2)
     return report, result
+
+
+def solve(graph, sources, targets, *, plus=True, inverse=False, model="meeting",
+          method="axis", compressed=True):
+    """Return exact work, scalar and both proof vectors. Only hard pairs get staircases."""
+    if method not in ("axis", "packing", "delete"):
+        raise ValueError("unknown probing policy")
+    problem = _start(graph, sources, targets, plus, inverse, model)
+    bounds = None if method == "axis" else _caps(*problem, plus, model, method == "delete")
+    return _finish(graph, *problem, plus, model, compressed, bounds)
