@@ -1,0 +1,88 @@
+{
+  "all": {
+    "categories": {
+      "accepted": 4,
+      "floor+skew": 4,
+      "floor+skew+space": 2,
+      "inactive": 3,
+      "skew": 20,
+      "skew+space": 5,
+      "space": 3,
+      "unresolved": 6
+    },
+    "cursor": {
+      "floor+skew": 3,
+      "floor+skew+space": 2,
+      "skew+space": 2
+    },
+    "limits": [
+      294424
+    ],
+    "n": 47
+  },
+  "groups": {
+    "blank": {
+      "categories": {
+        "skew": 1,
+        "skew+space": 1,
+        "unresolved": 1
+      },
+      "cursor": {},
+      "limits": [
+        294424
+      ],
+      "n": 3
+    },
+    "native": {
+      "categories": {
+        "skew": 5,
+        "skew+space": 2,
+        "space": 3,
+        "unresolved": 1
+      },
+      "cursor": {},
+      "limits": [
+        294424
+      ],
+      "n": 11
+    },
+    "open": {
+      "categories": {
+        "floor+skew": 1,
+        "floor+skew+space": 1,
+        "skew": 3,
+        "skew+space": 1,
+        "unresolved": 1
+      },
+      "cursor": {
+        "floor+skew+space": 1,
+        "skew+space": 1
+      },
+      "limits": [
+        294424
+      ],
+      "n": 7
+    },
+    "typed": {
+      "categories": {
+        "accepted": 4,
+        "floor+skew": 3,
+        "floor+skew+space": 1,
+        "inactive": 3,
+        "skew": 11,
+        "skew+space": 1,
+        "unresolved": 3
+      },
+      "cursor": {
+        "floor+skew": 3,
+        "floor+skew+space": 1,
+        "skew+space": 1
+      },
+      "limits": [
+        294424
+      ],
+      "n": 26
+    }
+  },
+  "report": "81d0c1796269a9ec904744cb4ce268bac527e706e5d846a68df85d6e1c944369"
+}

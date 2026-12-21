@@ -1,0 +1,54 @@
+{
+  "attempts": 94,
+  "controls": [
+    "hybrid64_split",
+    "fence64_split"
+  ],
+  "fresh_process": true,
+  "limits": {
+    "grace": 2,
+    "max_bytes": 67108864,
+    "max_rows": 500000,
+    "memory_mb": 128,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "stop_margin": 90,
+    "timeout": 3
+  },
+  "parameters": {
+    "fence64_split": {
+      "cache": 64,
+      "policy": "fence",
+      "split": true,
+      "switches": {
+        "TL_PACKED_BORROW": "split",
+        "TL_PACKED_FILTER": "fence",
+        "TL_PACKED_MULTI": "window",
+        "TL_PACKED_TAIL": "stream"
+      }
+    },
+    "hybrid64_split": {
+      "cache": 64,
+      "policy": "hybrid",
+      "split": true,
+      "switches": {
+        "TL_PACKED_BORROW": "split",
+        "TL_PACKED_FILTER": "hybrid",
+        "TL_PACKED_MULTI": "adaptive"
+      }
+    }
+  },
+  "route": "joined/packed",
+  "schedule": "720442757fc028440408add99e7714abf260aa10dc9f2efb56da170f0fd00051",
+  "scope": "061f6f7ab6d5f077c58a4f583fb987c6e82ee8db0bd7b9bbe8c468ba2032dd62",
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "tiers": {
+    "blank": 3,
+    "native": 11,
+    "open": 7,
+    "typed": 26
+  },
+  "triples": 1253567798,
+  "worker": "de2e669a73a813d9850237d33f84e4fdd2108fd9"
+}

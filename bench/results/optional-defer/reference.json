@@ -1,0 +1,50 @@
+{
+  "1": {
+    "assignments": 65536,
+    "bits": 8,
+    "empty": 256,
+    "equal": 21003,
+    "higher": 42363,
+    "hits": 49216,
+    "lower": 2170,
+    "misses": 49216,
+    "one": 2048,
+    "order_one_less": 7553
+  },
+  "2": {
+    "assignments": 32768,
+    "bits": 5,
+    "empty": 1024,
+    "equal": 8811,
+    "higher": 21975,
+    "hits": 40960,
+    "lower": 1982,
+    "misses": 40960,
+    "one": 5120,
+    "order_one_less": 2424
+  },
+  "3": {
+    "assignments": 65536,
+    "bits": 4,
+    "empty": 4096,
+    "equal": 16167,
+    "higher": 45780,
+    "hits": 82944,
+    "lower": 3589,
+    "misses": 82944,
+    "one": 16384,
+    "order_one_less": 3315
+  },
+  "4": {
+    "assignments": 32768,
+    "bits": 3,
+    "empty": 4096,
+    "equal": 10198,
+    "higher": 21322,
+    "hits": 49152,
+    "lower": 1248,
+    "misses": 49152,
+    "one": 12288,
+    "order_one_less": 1088
+  }
+}

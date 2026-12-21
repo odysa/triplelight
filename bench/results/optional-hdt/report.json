@@ -1,0 +1,259 @@
+{
+  "groups": {
+    "blank": {
+      "assigned": 3,
+      "checks": {
+        "blank_responses": 3,
+        "complete_scalars": 3,
+        "length_match": 3,
+        "ok": 3,
+        "over_u64": 0,
+        "two_components": 0
+      },
+      "outcomes": {
+        "ok": 3
+      },
+      "work": {
+        "alias_constants": 0,
+        "components": 3,
+        "leaves": 72963,
+        "mapped_hits": 0,
+        "raw_constants": 0,
+        "searches": 559812,
+        "visits": 573442
+      },
+      "workers": {
+        "direct/scalar": {
+          "match": 3
+        },
+        "follow/auto": {
+          "match": 3
+        },
+        "follow/cursor": {
+          "match": 3
+        },
+        "follow/packed": {
+          "match": 3
+        },
+        "follow/scalar": {
+          "match": 3
+        },
+        "joined/auto": {
+          "match": 3
+        },
+        "joined/cursor": {
+          "match": 3
+        },
+        "joined/packed": {
+          "match": 3
+        },
+        "joined/scalar": {
+          "match": 3
+        }
+      }
+    },
+    "native": {
+      "assigned": 11,
+      "checks": {
+        "complete_scalars": 11,
+        "length_match": 11,
+        "over_u64": 0,
+        "oversized_rows": 11,
+        "two_components": 0
+      },
+      "outcomes": {
+        "ok": 11
+      },
+      "work": {
+        "alias_constants": 0,
+        "components": 11,
+        "leaves": 12814868,
+        "mapped_hits": 0,
+        "raw_constants": 0,
+        "searches": 32646344,
+        "visits": 33452690
+      },
+      "workers": {
+        "direct/scalar": {
+          "match": 11
+        },
+        "follow/auto": {
+          "match": 11
+        },
+        "follow/cursor": {
+          "match": 11
+        },
+        "follow/packed": {
+          "match": 11
+        },
+        "follow/scalar": {
+          "match": 11
+        },
+        "joined/auto": {
+          "match": 11
+        },
+        "joined/cursor": {
+          "match": 11
+        },
+        "joined/packed": {
+          "match": 11
+        },
+        "joined/scalar": {
+          "match": 11
+        }
+      }
+    },
+    "open": {
+      "assigned": 7,
+      "checks": {
+        "complete_scalars": 7,
+        "over_u64": 0,
+        "oversized_rows": 7,
+        "two_components": 7
+      },
+      "outcomes": {
+        "ok": 7
+      },
+      "work": {
+        "alias_constants": 0,
+        "components": 14,
+        "leaves": 82508043,
+        "mapped_hits": 0,
+        "raw_constants": 0,
+        "searches": 2915236,
+        "visits": 85406227
+      },
+      "workers": {
+        "direct/scalar": {
+          "match": 7
+        },
+        "follow/auto": {
+          "match": 7
+        },
+        "follow/cursor": {
+          "match": 7
+        },
+        "follow/packed": {
+          "match": 7
+        },
+        "follow/scalar": {
+          "match": 7
+        },
+        "joined/auto": {
+          "match": 7
+        },
+        "joined/cursor": {
+          "match": 7
+        },
+        "joined/packed": {
+          "match": 7
+        },
+        "joined/scalar": {
+          "match": 7
+        }
+      }
+    },
+    "typed": {
+      "assigned": 26,
+      "checks": {
+        "bag_match": 26,
+        "complete_scalars": 26,
+        "length_match": 26,
+        "ok": 26,
+        "over_u64": 0,
+        "two_components": 0
+      },
+      "outcomes": {
+        "ok": 26
+      },
+      "work": {
+        "alias_constants": 0,
+        "components": 26,
+        "leaves": 49330,
+        "mapped_hits": 0,
+        "raw_constants": 0,
+        "searches": 595213,
+        "visits": 501720
+      },
+      "workers": {
+        "direct/scalar": {
+          "match": 26
+        },
+        "follow/auto": {
+          "match": 26
+        },
+        "follow/cursor": {
+          "match": 26
+        },
+        "follow/packed": {
+          "match": 26
+        },
+        "follow/scalar": {
+          "match": 26
+        },
+        "joined/auto": {
+          "match": 26
+        },
+        "joined/cursor": {
+          "match": 26
+        },
+        "joined/packed": {
+          "match": 26
+        },
+        "joined/scalar": {
+          "match": 26
+        }
+      }
+    }
+  },
+  "private": {
+    "classes": "4a562831677addde08b110f1fc5678b317cda262b0f0c59aa4488d6df0ed0e4d",
+    "receipts": "860bd1f7ae2fac04041d8a757f42fb2bf89d0f707c5f5427e9e481ef7c146ce8",
+    "version": "openjdk version \"21.0.1\" 2023-10-17"
+  },
+  "schedule": {
+    "artifacts": "1609ae0596eb4bf3fe5661c92c7ff8334aef242c3cde413b6ff1b8363a013bd4",
+    "java": {
+      "factor_hdt/HdtBag.java": "893cdec8d07784e3b8216633c1aa897b9be865cc47e7d3a2e0909f3167cc853f",
+      "factor_hdt/MappingFixture.java": "7316cf501a43b59eb84f4bf7a5f6fb60a8c3c43ed3f8c182a6c948a99e689ec0",
+      "factor_hdt/OptionalReference.java": "62369241102fa7945c4071d991b64746a76456addc8076d2210bee7766a4bf95",
+      "factor_hdt/QueryShape.java": "7b953ef73153f3e72181ae6de79583dd92a1994faade53d53d490308d44eb999",
+      "jena/HdtIndex.java": "75ec4d35e3b5e6d8089fec3bc26f435389ed45866df90479c5f04696a268c1c5",
+      "jena/HdtReference.java": "0b8ae862f0d5bf0fcec4452dd8c26727680bf26074b848356fbc42e026f848cb",
+      "jena/HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+      "jena/TinyHdt.java": "421a9deed88576dc618a02dfa0371156c97eefe04177afbf421e779e0c00d9dd"
+    },
+    "limits": {
+      "bytes": 33554432,
+      "free": 16106127360,
+      "grace": 5,
+      "headroom": 100663296,
+      "heap_mb": 768,
+      "rows": 100000,
+      "startup": 90,
+      "stop_margin": 90,
+      "timeout": 60
+    },
+    "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+    "previous": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+    "schedule": "ed137813b423a4d4a178fc3975814588814616b8a88890e51574b06184bed24d",
+    "scope": "061f6f7ab6d5f077c58a4f583fb987c6e82ee8db0bd7b9bbe8c468ba2032dd62",
+    "source": {
+      "dataset": "10.5281/zenodo.13741626",
+      "expected_subjects": 92498623,
+      "expected_triples": 1253567798,
+      "graph_variant": "derived-55-v1",
+      "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+      "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+      "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+      "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+    },
+    "tiers": {
+      "blank": 3,
+      "native": 11,
+      "open": 7,
+      "typed": 26
+    }
+  },
+  "worker_receipts": "41cddc46edfffcf825951a8d7bd0612005e5222182b1e6271c1fad5008285f33"
+}

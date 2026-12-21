@@ -45,7 +45,7 @@ def release(folder, name, expected):
 
 
 def environment(mode, memory=None):
-    require(mode in MODES + ("race", "joined"))
+    require(mode in MODES + ("race", "joined", "follow"))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("TL_", "TRIPLELIGHT_"))}
     env["RAYON_NUM_THREADS"] = "1"
     if memory:
@@ -96,6 +96,9 @@ def work(raw):
 
 class Trial(Worker):
     """Each restart re-applies the same controls and gets its own ledger."""
+    def controls(self):
+        return environment(self.args.arm, self.log)
+
     def start(self):
         self.request = 0
         self.scratch = self.args.folder / f"scratch-{self.starts + 1}"
@@ -103,13 +106,15 @@ class Trial(Worker):
         self.log = self.args.folder / f"budget-{self.starts + 1}"
         self.log.touch(exist_ok=False)
         with self.args.trace.open("ab", buffering=0) as handle:
-            super().start(environment=environment(self.args.arm, self.log), stderr=handle)
+            super().start(environment=self.controls(), stderr=handle)
 
-    def monitored(self, query, pool):
+    def monitored(self, query, pool, observe=None):
         done = threading.Event()
 
         def guard():
             while not done.wait(0.01):
+                if observe:
+                    observe(self.proc)
                 if allocated_bytes(self.scratch) > SCRATCH:
                     proc = self.proc
                     if proc:
@@ -123,12 +128,17 @@ class Trial(Worker):
             except RuntimeError as error:
                 state = "startup_timeout" if "startup_timeout" in str(error) else "startup_failure"
                 return dict(status=state, aborted=True), None
+        if observe:
+            observe(self.proc)
         watcher = pool.submit(guard)
         try:
             reply = self.ask(query)
         finally:
             done.set()
-        if watcher.result():
+        limited = watcher.result()
+        if observe:
+            observe(self.proc)
+        if limited:
             self.stop("scratch_limit")
             return dict(status="scratch_limit", aborted=True), None
         return reply

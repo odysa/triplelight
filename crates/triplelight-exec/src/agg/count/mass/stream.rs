@@ -37,6 +37,13 @@ impl Spoke {
         matches!(self.prefix, Prefix::Binary(..))
     }
 
+    pub(super) fn unary(&self) -> Option<super::super::ordered::Tail> {
+        match self.prefix {
+            Prefix::Unary(perm, keys) => Some((perm, keys)),
+            _ => None,
+        }
+    }
+
     pub(super) fn same_posting(self, other: Self) -> bool {
         self.can_repeat() && self.prefix == other.prefix
     }

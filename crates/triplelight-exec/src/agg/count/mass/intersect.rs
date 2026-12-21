@@ -1,10 +1,12 @@
 //! The mandatory posting total already includes one copy of every
 //! witness. An excess copy requires a mandatory and an optional root.
 mod heads;
+mod lookahead;
 
-use super::{Mass, Star, TermId, Work, stream::Roots};
+use super::{Mass, Mode, Star, TermId, Work, stream::Roots};
 use crate::storage::Snapshot;
 use heads::Heads;
+use lookahead::{Lookahead, Read};
 
 pub(super) fn workspace(width: usize) -> u64 {
     Heads::bytes(width)
@@ -20,7 +22,7 @@ enum Support<'a> {
 pub(super) fn try_count<S: Snapshot + ?Sized>(
     star: &Star<'_, S>,
     rows: u64,
-    combine: bool,
+    mode: Mode,
     work: &mut Work,
     check: &dyn Fn(),
 ) -> Option<Mass> {
@@ -35,14 +37,15 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
     let (owner, source) = sources.next()?;
     let mut right = if sources.next().is_none() {
         Support::Single(owner, source.roots(star.graph))
-    } else if combine {
-        Support::Union(Heads::new(star, work))
+    } else if mode.merges() {
+        Support::Union(Heads::new(star, work, false))
     } else {
         return None;
     };
     work.intersections += 1;
     work.exceptions += 1;
     let mut left = base.roots(star.graph);
+    let mut next = Lookahead::new(mode, false);
     let mut total = Mass::from(rows);
     let mut target = TermId(1);
     let mut held = false;
@@ -50,10 +53,25 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
     loop {
         // Alternate even after equality. Each side is strictly ahead
         // of its own preceding result. The other side covers the gap.
+        let mut degree = None;
         let hit = if optional {
             match &mut right {
-                Support::Single(_, cursor) => cursor.seek(target, work, check),
-                Support::Union(heads) => heads.seek(star, target, work, check),
+                Support::Single(_, cursor) => {
+                    if held
+                        && let Read::Degree(n) = next.point(false, work, |work| {
+                            check();
+                            source.degree(star.graph, target, work)
+                        })
+                    {
+                        degree = Some(n);
+                    }
+                    if degree.is_some() {
+                        Some(target)
+                    } else {
+                        cursor.seek(target, work, check)
+                    }
+                }
+                Support::Union(heads) => heads.seek(star, target, held, &mut next, work, check),
             }
         } else {
             left.seek(target, work, check)
@@ -66,11 +84,14 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
             let unit = !base.can_repeat();
             let delta = match &mut right {
                 Support::Single(index, cursor) => {
-                    let n = cursor.degree(key, work);
+                    let n = degree.unwrap_or_else(|| cursor.degree(key, work));
+                    if unit && n > 1 {
+                        next.grant(1, work);
+                    }
                     star.correction(key, *index, n, unit.then_some((0, 1)), work)
                 }
                 Support::Union(heads) => {
-                    heads.correction(star, key, unit.then_some(Mass::ONE), work)
+                    heads.correction(star, key, unit.then_some(Mass::ONE), &mut next, work)
                 }
             };
             total = total.plus(delta);
@@ -91,6 +112,10 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
             total = total.plus(star.correction(key, *index, degree, None, work));
             break;
         } else {
+            if held && !optional && matches!(right, Support::Single(..)) {
+                // The mandatory posting skipped a known optional key.
+                next.grant(1, work);
+            }
             target = key;
             held = true;
         }
@@ -99,42 +124,29 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
     Some(total)
 }
 
-/// With several mandatory postings their join weight is unavailable
-/// from prefix totals. Visit every source key as in the forced routes,
-/// retaining optional heads only across roots that survived the join.
+/// Reuse the mandatory join weight at the same ascending key. OPTIONAL
+/// heads can be shared regardless of the chosen mandatory source.
 pub(super) fn joined<S: Snapshot + ?Sized>(
     star: &Star<'_, S>,
-    first: usize,
+    source: super::live::Source<'_>,
+    mode: Mode,
     work: &mut Work,
     check: &dyn Fn(),
 ) -> Mass {
-    let mut left = star.mandatory[first].roots(star.graph);
-    let mut heads = Heads::new(star, work);
+    let mut heads = Heads::new(star, work, mode.defers());
+    let mut next = Lookahead::new(mode, true);
     let mut pending = Some(crate::UNBOUND);
-    let mut total = Mass::ZERO;
-    work.joined += 1;
     work.intersections += 1;
     work.exceptions += 1;
-    // Every mandatory total was resolved and positive on entry.
-    work.base_probes += star.mandatory.len() as u128;
-    let mut start = work.probes();
-    while let Some((key, n)) = left.next(work, check) {
-        let weight = star.weight(key, Some((first, n)), work);
-        if weight == Mass::ZERO {
-            continue;
-        }
-        work.base_probes += work.probes() - start;
-        work.live += 1;
-        total = total.plus(weight);
+    source.sum(star, work, check, |key, weight, work| {
         if pending.is_some_and(|k| k < key) {
-            pending = heads.seek(star, key, work, check);
+            pending = heads.seek(star, key, true, &mut next, work, check);
         }
         if pending == Some(key) {
             work.meetings += 1;
-            total = total.plus(heads.correction(star, key, Some(weight), work));
+            weight.plus(heads.correction(star, key, Some(weight), &mut next, work))
+        } else {
+            weight
         }
-        start = work.probes();
-    }
-    work.base_probes += work.probes() - start;
-    total
+    })
 }
