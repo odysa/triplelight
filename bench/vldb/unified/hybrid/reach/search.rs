@@ -172,6 +172,15 @@ impl<D: Evidence> Searches<D> {
         }
     }
 
+    /// Once the queue and the active row are empty no suffix pivot
+    /// can open or update a reverse cursor under a forward-first schedule.
+    pub(super) fn closed_row(&self, key: Key) -> Option<&D> {
+        self.forward
+            .get(&key)
+            .filter(|f| f.exhausted())
+            .map(|f| &f.reached)
+    }
+
     /// Call only on the last occurrence of the selected root.
     pub(super) fn retire(&mut self, root: Key, budget: &mut Budget, stats: &mut Stats) {
         let map = if self.schedule == Schedule::Reverse {

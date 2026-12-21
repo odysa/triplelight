@@ -1,4 +1,5 @@
 use super::*;
+mod fold;
 
 const POLICIES: [Schedule; 4] = [
     Schedule::Forward,
@@ -38,6 +39,15 @@ pub(super) fn exhaustive<const J: bool>(rows: &[Triple], expected: [u128; 2]) {
                     nav.count(bags, 7, star, policy, usize::MAX, &mut stats),
                     result
                 );
+                for arm in [Guard::Narrow, Guard::Fold, Guard::Combined] {
+                    let trial = select(&db, mode).guard(arm);
+                    let mut next = Stats::default();
+                    assert_eq!(
+                        trial.count(bags, 7, star, policy, usize::MAX, &mut next),
+                        result
+                    );
+                    fold::same_steps(&stats, &next);
+                }
                 let c = &stats.selection;
                 assert!(c.cells <= stats.class_pairs && stats.class_pairs <= 4 * c.cells);
                 assert!(c.occupied <= c.capacity && c.capacity <= c.extra_peak);
