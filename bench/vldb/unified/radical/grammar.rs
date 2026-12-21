@@ -1,6 +1,7 @@
 //! Bottom-up factoring in subject order. A parent takes just the labels
 //! shared by both children. Residuals belong to their respective children.
 mod plan;
+mod runs;
 use crate::contract::Triple;
 use plan::Partition;
 
@@ -12,6 +13,8 @@ pub enum Shape {
     Balanced,
     /// Optimize ordered subtrees of at most 32 subjects exactly.
     Local,
+    /// Exact maximal consecutive label runs. Their spans may cross.
+    Runs,
 }
 
 type Label = [u64; 2];
@@ -94,7 +97,7 @@ fn factor(
 }
 
 /// A production owns a sorted set of labels on one half-open subject range.
-/// The emitter guarantees parent-before-child interval order. It has no
+/// The emitter guarantees start order, longest span first at ties. It has no
 /// knowledge of the eventual packed image or either navigation direction.
 pub(super) type Production = (std::ops::Range<usize>, Vec<[u64; 2]>);
 pub(super) fn factorize(
@@ -111,7 +114,9 @@ pub(super) fn factorize(
     }
     bounds.push(rows.len());
     let mut rules = Vec::new();
-    if shape == Shape::Flat {
+    if shape == Shape::Runs {
+        rules = runs::maximal(rows, &bounds);
+    } else if shape == Shape::Flat {
         for i in 0..subjects.len() {
             factor(rows, &bounds, i, i + 1, &mut rules, false, None).save(&mut rules);
         }
@@ -127,7 +132,9 @@ pub(super) fn factorize(
         )
         .save(&mut rules);
     }
-    rules.sort_unstable_by_key(|r| (r.from, std::cmp::Reverse(r.end)));
+    if shape != Shape::Runs {
+        rules.sort_unstable_by_key(|r| (r.from, std::cmp::Reverse(r.end)));
+    }
     (
         subjects,
         rules
@@ -217,8 +224,44 @@ mod tests {
         let rows: Vec<_> = (0..4097)
             .flat_map(|s| (0..7).map(move |p| [s, p, s % 2]))
             .collect();
-        for shape in [Shape::Flat, Shape::Balanced, Shape::Local] {
+        for shape in [Shape::Flat, Shape::Balanced, Shape::Local, Shape::Runs] {
             assert_eq!(score(&rows, shape), (rows.len(), 4097, 4097))
+        }
+    }
+
+    #[test]
+    fn all_prefixes_and_suffixes_have_logarithmic_gap() {
+        for m in 1..=10 {
+            let n = 1usize << m;
+            let rows: Vec<_> = (0..n)
+                .flat_map(|s| (1..n).map(move |k| [s as u64, k as u64, u64::from(s >= k)]))
+                .collect();
+            assert_eq!(score(&rows, Shape::Runs).0, 2 * (n - 1));
+            for shape in [Shape::Balanced, Shape::Local] {
+                assert_eq!(score(&rows, shape).0, n * m);
+            }
+        }
+    }
+
+    #[test]
+    fn minimum_interval_counts_from_independent_transition_oracle() {
+        for graph in 0..7usize.pow(4) {
+            let stars = [0, 1, 2, 3].map(|i| ((graph / 7usize.pow(i)) % 7 + 1) as u8);
+            let mut rows = Vec::new();
+            let mut previous = 0u8;
+            let mut transitions = 0;
+            for (i, &set) in stars.iter().enumerate() {
+                transitions += (set & !previous).count_ones() as usize;
+                previous = set;
+                for k in 0..3 {
+                    if set & (1 << k) != 0 {
+                        let row = [i as u64, k, u64::MAX];
+                        rows.extend([row, row]);
+                    }
+                }
+            }
+            assert_eq!(score(&rows, Shape::Runs).0, transitions);
+            assert!(transitions <= brute(&stars, 0).0);
         }
     }
 }

@@ -20,6 +20,19 @@ const NAMES: [&str; 6] = ["spo", "sop", "pso", "pos", "osp", "ops"];
 
 fn synthetic(shape: &str, n: u64) -> Vec<Triple> {
     assert!(n > 0 && n % 16 == 0 && n <= 1 << 20);
+    if shape == "cuts" {
+        let m = n.isqrt();
+        assert_eq!(m * m, n);
+        let mut rows = Vec::with_capacity(n as usize);
+        for s in 0..m {
+            let begin = rows.len();
+            for k in 0..m {
+                rows.push([s, 1 + k % 4, 2 * k + u64::from(s >= k)]);
+            }
+            rows[begin..].sort_unstable();
+        }
+        return rows;
+    }
     let m = n / 16;
     let mut rows = Vec::with_capacity(n as usize);
     for s in 0..m {
@@ -33,6 +46,7 @@ fn synthetic(shape: &str, n: u64) -> Vec<Triple> {
                 "stripe" if j < 14 => 16 * (s % m.div_ceil(250)) + j,
                 "cluster" | "stripe" => private,
                 "five" => 16 * (s / 5) + j,
+                "shift" => 16 * ((s + j) / 17) + j,
                 "hub" if j < 2 => j,
                 "hub" if j < 4 => 16 * (s % 128) + j,
                 "hub" | "random" => mixed + 2048,
@@ -218,7 +232,7 @@ fn run<T: Index>(
         let mut at = 16;
         let mut columns = vec![
             0u64;
-            if image.starts_with(b"TLRAD001") {
+            if matches!(image[7], b'1' | b'4') {
                 11
             } else {
                 13
@@ -231,11 +245,12 @@ fn run<T: Index>(
         }
         assert_eq!(at, image.len());
         println!(
-            "subjects={} labels={} rules={} tokens={}",
+            "subjects={} labels={} rules={} tokens={} version={}",
             columns[0],
             columns[3],
             columns[9] - 1,
-            columns[6]
+            columns[6],
+            image[7] - b'0'
         );
     }
     drop(model);

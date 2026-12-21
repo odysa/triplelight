@@ -7,6 +7,7 @@ pub fn parse(name: &str) -> Option<(Shape, Routing)> {
         "balanced" | "build" => Shape::Balanced,
         "local" => Shape::Local,
         "flat" => Shape::Flat,
+        "runs" => Shape::Runs,
         _ => return None,
     };
     let mode = match mode {

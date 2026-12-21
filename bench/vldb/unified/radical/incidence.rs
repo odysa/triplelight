@@ -12,22 +12,6 @@ pub enum Routing {
     Reverse,
 }
 
-impl Routing {
-    pub(super) fn identify(image: &[u8]) -> io::Result<Self> {
-        [Self::Mirrored, Self::Forward, Self::Reverse]
-            .into_iter()
-            .find(|mode| image.starts_with(mode.magic()))
-            .ok_or_else(invalid)
-    }
-    fn magic(self) -> &'static [u8; 8] {
-        match self {
-            Self::Mirrored => b"TLRAD001",
-            Self::Forward => b"TLRAD002",
-            Self::Reverse => b"TLRAD003",
-        }
-    }
-}
-
 pub(super) struct Builder {
     route: Routing,
     direct: Vec<u64>,
@@ -119,13 +103,12 @@ impl Map {
         self.direct.len()
     }
 
-    pub fn magic(&self) -> &'static [u8; 8] {
+    pub fn routing(&self) -> Routing {
         match self.lookup {
             Lookup::Mirrored(_) => Routing::Mirrored,
             Lookup::Forward(_) => Routing::Forward,
             Lookup::Reverse(_) => Routing::Reverse,
         }
-        .magic()
     }
 
     pub fn direct(&self) -> &Column {

@@ -16,7 +16,7 @@ import sys
 
 CASES = ("identical", "cluster", "stripe", "five", "hub", "random", "wide")
 DEFAULT = ("balanced", "three", "six", "flat", "local")
-LAYOUTS = DEFAULT + tuple(f"{shape}-{mode}" for shape in ("balanced", "flat", "local")
+LAYOUTS = DEFAULT + ("runs",) + tuple(f"{shape}-{mode}" for shape in ("balanced", "flat", "local","runs")
                           for mode in ("forward", "reverse"))
 REAL = ("ontology", "citations")
 OPS = ("member", "forward", "prefix_count", "reverse", "predicates", "common",
@@ -100,7 +100,7 @@ def campaign(args):
             if digest(folder/"rows.bin")!=meta["dump_sha256"]:
                 raise ValueError("external dump changed")
             sources[name]=meta
-    manifest=dict(schema="grammar-study-1",graphs=[*CASES,*sources],sources=sources,
+    manifest=dict(schema="grammar-study-1",graphs=[*args.graphs,*sources],sources=sources,
                   layouts=args.layouts,turns=args.turns,rows=args.rows,exe_sha256=digest(args.exe),
                   harness_sha256=digest(Path(__file__)),compiler=args.compiler,
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=here,text=True).strip(),
@@ -179,12 +179,15 @@ def main():
     parser.add_argument("out",type=Path)
     parser.add_argument("--exe",type=Path)
     parser.add_argument("--layouts",nargs="+",choices=LAYOUTS,default=DEFAULT)
+    parser.add_argument("--graphs",nargs="+",choices=CASES+("shift","cuts"),default=CASES)
     parser.add_argument("--turns",type=int,default=2)
     parser.add_argument("--rows",type=int,default=1_000_000)
     parser.add_argument("--sources",type=Path)
     parser.add_argument("--compiler",default="rustc 1.100.0 --edition=2021 -O")
     args=parser.parse_args()
     if args.exe:
+        if len(set(args.graphs))!=len(args.graphs):
+            parser.error("distinct graphs required")
         if args.turns<2 or args.turns%2 or len(set(args.layouts))!=len(args.layouts):
             parser.error("mirrored pairs and distinct variants required")
         return campaign(args)

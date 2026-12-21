@@ -103,7 +103,7 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "(build|flat|local)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P...",
+                "(build|flat|local|runs)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P...",
             ))
         }
     }

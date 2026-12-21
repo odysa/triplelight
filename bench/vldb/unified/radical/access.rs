@@ -1,4 +1,4 @@
-//! Subject-first order reads the active ancestor chain. Label-first
+//! Subject-first order visits all productions containing the rank. Label-first
 //! order reads the grammar intervals. Interleaved orders merge streams.
 use super::{partition, run, Relation, Tail};
 use crate::contract::{Order, Triple, Work};
@@ -103,11 +103,9 @@ impl Relation {
         if label.is_empty() {
             return true;
         }
-        let h = self.rule_at(rank, w);
-        let direct = self.parent(h, w).is_none() && (axis == 1 || fixed.is_some());
-        let mut rule = Some(h);
         let mut buffer = Vec::new();
-        while let Some(id) = rule {
+        let complete = self.ranges.covering(rank, w, |id, single, w| {
+            let direct = single && (axis == 1 || fixed.is_some());
             for at in self.local(id, &label, w) {
                 let t = self.local_label(at, w);
                 let [p, o] = self.pair(t, w);
@@ -123,7 +121,10 @@ impl Relation {
                     buffer.push(if axis == 1 { [p, o] } else { [o, p] });
                 }
             }
-            rule = self.parent(id, w);
+            true
+        });
+        if !complete {
+            return false;
         }
         if buffer.len() > 1 {
             w.sorted += buffer.len() as u64;
@@ -198,12 +199,11 @@ impl Relation {
                 let Some(r) = self.subject(s, w) else {
                     return 0;
                 };
-                let mut h = Some(self.rule_at(r, w));
                 let mut n = 0;
-                while let Some(id) = h {
+                self.ranges.covering(r, w, |id, _, w| {
                     n += run(&self.by_subject, id, w).len() as u64;
-                    h = self.parent(id, w);
-                }
+                    true
+                });
                 n
             }
             &[x] => {
@@ -226,12 +226,11 @@ impl Relation {
                     return 0;
                 };
                 let t = self.label_range(1, Some(p), Window::ALL, w);
-                let mut h = Some(self.rule_at(r, w));
                 let mut n = 0;
-                while let Some(id) = h {
+                self.ranges.covering(r, w, |id, _, w| {
                     n += self.local(id, &t, w).len() as u64;
-                    h = self.parent(id, w)
-                }
+                    true
+                });
                 n
             }
             &[x, y] => {
@@ -480,10 +479,13 @@ impl Relation {
             .map(|&p| self.label_range(1, Some(p), Window::ALL, w))
             .collect();
         w.buffered += keys.len() as u64;
+        if self.ranges.crossing() {
+            return self.sweep(&keys, w);
+        }
         let mut stack: Vec<(usize, Vec<u64>, u128)> = Vec::new();
         let mut sum = 0u128;
         for h in 0..self.heads() {
-            let span = self.span(h, w);
+            let span = self.ranges.span(h, w);
             while stack.last().is_some_and(|(end, _, _)| *end <= span.start) {
                 stack.pop();
             }
@@ -492,18 +494,64 @@ impl Relation {
                 let inherited = stack.last().map_or(0, |(_, v, _)| v[i]);
                 degrees.push(inherited + self.local(h, key, w).len() as u64);
             }
-            let product = if degrees.contains(&0) {
-                0
-            } else {
-                degrees
-                    .iter()
-                    .try_fold(1u128, |n, &d| n.checked_mul(u128::from(d)))?
-            };
+            let product = nonnegative_product(&degrees)?;
             let added = product - stack.last().map_or(0, |x| x.2);
             sum = sum.checked_add(added.checked_mul(span.len() as u128)?)?;
             w.buffered += keys.len() as u64 + 1;
             stack.push((span.end, degrees, product));
         }
         Some(sum)
+    }
+
+    /// A rule enters once in start order and expires once by end rank.
+    /// Keep only (end, head) in the heap. The outgoing weights are looked
+    /// up again on expiration, so both accesses are charged.
+    fn sweep(&self, keys: &[Range<usize>], w: &mut Work) -> Option<u128> {
+        let mut pending: BinaryHeap<Reverse<(usize, usize)>> = BinaryHeap::new();
+        let mut active = vec![0u64; keys.len()];
+        w.buffered += keys.len() as u64;
+        let mut last = 0;
+        let mut total = 0u128;
+        let mut advance = |to: usize, degrees: &[u64]| -> Option<()> {
+            if to > last {
+                let value = nonnegative_product(degrees)?.checked_mul((to - last) as u128)?;
+                total = total.checked_add(value)?;
+                last = to;
+            }
+            Some(())
+        };
+        for id in 0..=self.heads() {
+            let start = (id < self.heads()).then(|| self.ranges.span(id, w));
+            while pending
+                .peek()
+                .is_some_and(|Reverse((end, _))| start.as_ref().is_none_or(|s| *end <= s.start))
+            {
+                let Reverse((end, expired)) = pending.pop().unwrap();
+                advance(end, &active)?;
+                for (a, key) in active.iter_mut().zip(keys) {
+                    *a -= self.local(expired, key, w).len() as u64;
+                }
+            }
+            if let Some(span) = start {
+                advance(span.start, &active)?;
+                for (a, key) in active.iter_mut().zip(keys) {
+                    *a += self.local(id, key, w).len() as u64;
+                }
+                pending.push(Reverse((span.end, id)));
+                w.buffered += 1;
+                w.sorted += 1;
+            }
+        }
+        Some(total)
+    }
+}
+
+fn nonnegative_product(degrees: &[u64]) -> Option<u128> {
+    if degrees.contains(&0) {
+        Some(0)
+    } else {
+        degrees
+            .iter()
+            .try_fold(1u128, |n, &d| n.checked_mul(u128::from(d)))
     }
 }

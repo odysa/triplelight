@@ -8,9 +8,11 @@ mod incidence;
 pub use grammar::Shape;
 pub use incidence::Routing;
 mod packed;
+mod spans;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use packed::{invalid, Column};
+use spans::Spans;
 use std::io;
 use std::ops::Range;
 
@@ -19,9 +21,7 @@ type Tail = (Order, [u64; 2]);
 pub struct Relation {
     total: u64,
     subjects: Column,
-    starts: Column,
-    lengths: Column,
-    parents: Column,
+    ranges: Spans,
     p: Column,
     o: Column,
     by_label: Column,
@@ -62,30 +62,20 @@ impl Relation {
         routing: Routing,
     ) -> Self {
         let mut total = 0;
-        let mut path: Vec<(usize, usize)> = Vec::new();
         let mut starts = Vec::new();
         let mut lengths = Vec::new();
-        let mut parents = Vec::new();
         let mut offsets = vec![0];
         let mut tokens = Vec::new();
         for (id, (span, labels)) in rules.enumerate() {
             let (from, end) = (span.start, span.end);
-            while path.last().is_some_and(|&(_, e)| e <= from) {
-                path.pop();
-            }
-            parents.push(path.last().map_or(0, |&(parent, _)| (id - parent) as u64));
-            path.push((id, end));
             starts.push(from as u64);
             lengths.push((end - from) as u64);
             total += (end - from) as u64 * labels.len() as u64;
             tokens.extend(labels.into_iter().map(|x| (x, id)));
             offsets.push(tokens.len() as u64);
         }
-        if lengths.iter().all(|&n| n == 1) {
-            starts.clear();
-            lengths.clear();
-            parents.clear();
-        }
+        let ranges = Spans::build(&starts, &lengths);
+        drop((starts, lengths));
         let by_subject = Column::increasing(&offsets);
         tokens.sort_unstable();
         let count = tokens.len();
@@ -108,9 +98,7 @@ impl Relation {
         Relation {
             total,
             subjects: Column::increasing(subjects),
-            starts: Column::new(&starts),
-            lengths: Column::new(&lengths),
-            parents: Column::new(&parents),
+            ranges,
             p: Column::new(&p),
             o: Column::new(&o),
             by_label: Column::increasing(&labels),
@@ -123,38 +111,12 @@ impl Relation {
     fn heads(&self) -> usize {
         self.by_subject.len() - 1
     }
-    fn span(&self, id: usize, w: &mut Work) -> Range<usize> {
-        if self.starts.len() == 0 {
-            return id..id + 1;
-        }
-        let start = self.starts.get(id, w) as usize;
-        start..start + self.lengths.get(id, w) as usize
-    }
-    fn parent(&self, id: usize, w: &mut Work) -> Option<usize> {
-        if self.parents.len() == 0 {
-            return None;
-        }
-        let d = self.parents.get(id, w) as usize;
-        (d != 0).then(|| id - d)
-    }
-
     fn rank(&self, s: u64, w: &mut Work) -> usize {
         partition(0..self.subjects.len(), |i| self.subjects.at(i, w) < s)
     }
     fn subject(&self, s: u64, w: &mut Work) -> Option<usize> {
         let i = self.rank(s, w);
         (i < self.subjects.len() && self.subjects.at(i, w) == s).then_some(i)
-    }
-
-    fn rule_at(&self, rank: usize, w: &mut Work) -> usize {
-        if self.starts.len() == 0 {
-            return rank;
-        }
-        let mut h = partition(0..self.heads(), |i| self.starts.get(i, w) <= rank as u64) - 1;
-        while self.span(h, w).end <= rank {
-            h = self.parent(h, w).unwrap()
-        }
-        h
     }
 
     fn pair(&self, t: usize, w: &mut Work) -> [u64; 2] {
@@ -192,7 +154,7 @@ impl Relation {
 
     fn owner(&self, position: usize, w: &mut Work) -> Range<usize> {
         let id = self.mapping.owner(position, &self.by_subject, w);
-        self.span(id, w)
+        self.ranges.span(id, w)
     }
 
     fn local_label(&self, position: usize, w: &mut Work) -> usize {
@@ -200,15 +162,16 @@ impl Relation {
     }
 
     fn columns(&self) -> Vec<&Column> {
+        let [starts, lengths, links] = self.ranges.columns();
         let mut columns = vec![
             &self.subjects,
-            &self.starts,
-            &self.lengths,
+            starts,
+            lengths,
             &self.p,
             &self.o,
             &self.by_label,
             self.mapping.direct(),
-            &self.parents,
+            links,
             &self.reversed,
             &self.by_subject,
         ];
@@ -229,10 +192,6 @@ impl Relation {
             || s as u64 > self.total
             || t > c
             || self.heads() > c
-            || self.parents.len() != self.starts.len()
-            || self.starts.len() != self.lengths.len()
-            || (self.starts.len() == 0 && self.heads() != s)
-            || (self.starts.len() != 0 && self.starts.len() != self.heads())
         {
             return Err(invalid());
         }
@@ -247,40 +206,10 @@ impl Relation {
         if (1..s).any(|i| self.subjects.at(i - 1, &mut w) >= self.subjects.at(i, &mut w)) {
             return Err(invalid());
         }
-        let mut frames: Vec<(usize, usize, usize)> = Vec::new();
-        let mut cursors = Vec::new();
-        let mut covered = 0;
-        for h in 0..self.heads() {
-            if self.starts.len() > 0 {
-                let start = self.starts.get(h, &mut w) as usize;
-                let len = self.lengths.get(h, &mut w) as usize;
-                if start > covered
-                    || start >= s
-                    || len == 0
-                    || len > s - start
-                    || (h > 0 && self.starts.get(h - 1, &mut w) > start as u64)
-                {
-                    return Err(invalid());
-                }
-                while frames.last().is_some_and(|&(_, _, end)| end <= start) {
-                    frames.pop();
-                }
-                let parent = frames.last().map_or(0, |&(id, _, _)| h - id);
-                if self.parents.get(h, &mut w) != parent as u64
-                    || frames.last().is_some_and(|&(_, a, b)| {
-                        start + len > b || (start == a && start + len == b)
-                    })
-                {
-                    return Err(invalid());
-                }
-                frames.push((h, start, start + len));
-                covered = covered.max(start + len);
-            }
-            cursors.push(run(&self.by_subject, h, &mut w));
-        }
-        if self.starts.len() != 0 && covered != s {
-            return Err(invalid());
-        }
+        self.ranges.validate(s, self.heads())?;
+        let mut cursors: Vec<_> = (0..self.heads())
+            .map(|h| run(&self.by_subject, h, &mut w))
+            .collect();
         let mut total = 0u64;
         let mut last = None;
         for i in 0..t {
@@ -303,7 +232,7 @@ impl Relation {
                 if self.local_label(cur.next().ok_or_else(invalid)?, &mut w) != i {
                     return Err(invalid());
                 }
-                let span = self.span(h, &mut w);
+                let span = self.ranges.span(h, &mut w);
                 if span.start < end {
                     return Err(invalid());
                 }
@@ -336,7 +265,9 @@ impl Index for Relation {
         }
     }
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
-        out.write_all(self.mapping.magic())?;
+        let mut version = *b"TLRAD001";
+        version[7] += self.mapping.routing() as u8 + 3 * u8::from(self.ranges.crossing());
+        out.write_all(&version)?;
         out.write_all(&self.total.to_le_bytes())?;
         for col in self.columns() {
             col.write(out)?;
@@ -344,8 +275,16 @@ impl Index for Relation {
         Ok(())
     }
     fn open(mut image: &[u8]) -> io::Result<Self> {
-        let mode = Routing::identify(image)?;
-        image = &image[8..];
+        let (version, rest) = image
+            .strip_prefix(b"TLRAD00")
+            .and_then(|x| x.split_first())
+            .ok_or_else(invalid)?;
+        if !(b'1'..=b'6').contains(version) {
+            return Err(invalid());
+        }
+        let code = *version - b'1';
+        let mode = [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize];
+        image = rest;
         let total = packed::integer(&mut image)?;
         let mut read = || Column::read(&mut image);
         let subjects = read()?;
@@ -358,12 +297,10 @@ impl Index for Relation {
         let relation = Self {
             total,
             subjects,
-            starts,
-            lengths,
             p,
             o,
             by_label,
-            parents: read()?,
+            ranges: Spans::open(starts, lengths, read()?, code >= 3),
             reversed: read()?,
             by_subject: read()?,
             mapping: incidence::Map::read(mode, direct, &mut image)?,

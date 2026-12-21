@@ -483,3 +483,172 @@ Keep both orientations and failed cases. Test first on all permutations
 through eight slots, cycles crossing word boundaries, malformed pointers
 and all combinations of the three grouping methods and three orientations
 on the exhaustive tiny RDF universe. No shared default changes.
+
+## Removing the common-tree restriction
+
+The ordered tree makes a strong assumption about labels across predicates.
+If their neighborhoods overlap without inclusion, some labels must split.
+The fourth experiment allows crossing runs while keeping exactly one
+owner for each distinct triple. It keeps every orientation of the slot
+map available, including the slower inverse walks.
+
+```mermaid
+flowchart LR
+  subgraph Nested
+    T[Common binary tree] --> P[Production parent links]
+    P --> A[Ancestor degree product]
+  end
+  subgraph General
+    S[Adjacent sorted stars] --> C[Close maximal label runs]
+    C --> E[Group equal spans in start order]
+    E --> D{Any crossing}
+    D -- No --> P
+    D -- Yes --> I[Implicit interval tree]
+    I --> Q[Subject point probes]
+    E --> J[Start and expiry sweep]
+    J --> W[Weighted degree product]
+    E --> R[Disjoint intervals per label]
+    R --> X[Reverse scan and intersection]
+  end
+```
+
+**Prior art.** Encoding consecutive graph neighbors as intervals is
+established in [WebGraph](https://vigna.di.unimi.it/ftp/papers/p595-boldi.pdf).
+The [relational interval tree](https://www.vldb.org/conf/2000/P407.pdf)
+assigns an interval to a canonical fork. [HINT](https://giorgoschristodoulou.github.io/George_Christodoulou_SIGMOD22.pdf)
+explores hierarchical interval decomposition in memory. Fork order was
+considered here because disjoint intervals have ordered forks. It would
+require restoring start order for the weighted sweep. The implementation
+instead uses the sorted array and subtree endpoint maxima of an
+[implicit interval tree](https://pmc.ncbi.nlm.nih.gov/articles/PMC8189672/).
+[In-memory interval joins](https://link.springer.com/article/10.1007/s00778-020-00639-0)
+study sweep-based execution. None of these general techniques is a
+novelty claim. The specific question is how the restriction to shared
+nested ownership changes the space and query work of an RDF grammar.
+
+### Exact minimum for contiguous interval tokens
+
+For each (p,o) label, store one token per maximal consecutive run of
+subject ranks having that label. Group tokens with identical endpoints
+into a single rule. With A_i denoting the distinct labels for rank i and
+A_{−1} empty, the exact token count is
+
+    R = sum_i |A_i minus A_{i−1}|
+      = N − sum_{i>0} |A_i intersect A_{i−1}|.
+
+A token denotes one positive contiguous interval for exactly one label.
+No token can bridge a missing subject, so each nonempty maximal run needs
+at least one token. The construction attains that bound. This argument
+does not apply to formats allowing negation, noncontiguous subject sets,
+ID reordering, or multi-label operations priced as a single token.
+
+**A logarithmic separation.** For S subjects, at every internal cut
+j in 1 through S−1 introduce two private labels. One covers ranks [0,j)
+and the other [j,S). There are S(S−1) triples and R = 2(S−1). For any
+full ordered binary tree let v_j be the internal node whose child
+boundary is cut j. Exactly its two children and one off-path sibling
+per strict ancestor of v_j own these two labels. The two children have
+different labels, so the parent cannot own either, and no strict
+ancestor can own either. Descendants of an owner cannot add another copy.
+Consequently the minimum number of tokens for this tree is
+
+    C = sum_j (2 + depth(v_j))
+      = sum over leaves i of depth(i)
+      ≥ S log₂ S.
+
+The identity follows by induction on the two subtrees, or by summing
+the depth of both children of each internal node. The inequality follows
+from the binary Kraft equality and convexity. At S = 2^m the complete
+tree attains m S. Thus every common ordered tree can require a factor
+growing as log S over unrestricted contiguous interval ownership. This
+comparison also applies to any laminar family of intervals. Complete
+the laminar family with the full domain and all singleton leaves and
+refine nodes with many children into ordered binary trees. The original
+intervals remain available.
+
+Tests verify the construction at each power of two through S = 1,024,
+including 10,240 tree tokens and 2,046 maximal runs at that size. The
+transition count also agrees with the builder on all 2,401 sequences
+of four nonempty subject stars drawn from three labels. These counts
+do not by themselves predict a byte or latency advantage.
+
+### Construction and point access
+
+Merge each sorted deduplicated star with its predecessor. For each
+still-active label, keep the initial rank. When a label disappears,
+emit (start, end, label), and close remaining labels after the last
+rank. Sort by increasing start, decreasing end and increasing label.
+A single pass now groups identical spans. This extracts runs in O(N)
+time and O(Δ) active state, where Δ is the largest distinct subject
+degree. It additionally takes O(R log R) time and O(R) memory to sort
+the run records. The token sort by label and the reverse catalog sort
+remain. All three are charged inside the measured build. The current
+implementation keeps the sorted input and intermediate arrays in RAM.
+
+Nearest-parent links are used exactly when the grouped spans are
+laminar. A stack detects the first crossing when an overlapping new
+interval extends beyond the current parent's end. In the presence of
+any crossing, replace parent links with an implicit binary tree over
+the start-ordered heads. For a recursive half-open array range [i,j),
+its root is floor((i+j)/2) and the two remaining subranges are its
+children. At each head store the maximum end of the subtree minus that
+head's end. This takes O(H) construction work for H grouped spans and
+no additional column. Wire versions TLRAD004 through TLRAD006 correspond
+to TLRAD001 through TLRAD003 with the replacement links. Opening checks
+coverage, span order, crossing mode and exact link values in O(H) time
+and O(H) scratch in addition to the incidence checks. Older versions
+retain their meanings.
+
+For a subject rank x, prune every subtree with maximum end at most x.
+If the root starts after x, only its left subtree can still match.
+Otherwise report the root when its end exceeds x and visit both children.
+Every relevant interval is reported once. In a subtree all of whose
+starts are at most x, an unpruned node has a matching descendant or
+matches itself. Only O(log(H+1)) nodes straddle the start threshold,
+so k matching spans take O((k+1) log(H+1)) probes. The same local
+membership and output sort costs apply as for nested rules. For any
+fixed label the runs remain disjoint and sorted, so all reverse scans,
+exact membership and reverse interval intersections remain unchanged.
+
+### Bag count on crossing runs
+
+For each rule h let m_i(h) be the number of its labels matching predicate
+i. While scanning heads by start, maintain one active degree per arm and
+a heap of (exclusive end, head) for the active spans. Before a start,
+expire all spans ending at or before it. Between distinct consecutive
+event coordinates a and b the active degrees are constant. Add
+
+    (b − a) times product over arms i of sum over active h of m_i(h).
+
+There is one owner per label at each subject rank. Each factor therefore
+equals the true degree, including repeated predicates with independent
+private witnesses. Coincident events contribute no interval. The
+implementation skips their product entirely to avoid false overflow.
+Expiration re-reads the same weights as activation. Each heap insertion
+counts as one sorted and one buffered position. For K arms the active
+degrees and arm ranges add 2K buffered positions. At most Δ heads can
+cover any rank since their nonempty label sets are disjoint. The heap
+therefore uses O(Δ) entries, and total heap work is O(H log(Δ+1)).
+Degree products take O(HK) arithmetic operations plus two local
+range-count lookups per arm per head. No full triples are reconstructed.
+
+### Fourth protocol
+
+The original seven synthetic families and the real structural inputs
+are supplemented by two adversarial synthetic families. In `shift`
+each of sixteen labels changes every seventeen subjects, with a
+different phase per label. In `cuts` the row count must be a perfect
+square. For S = 1,000 use the paired prefix and suffix labels plus one
+global label to reach exactly a million triples. Its extra global label
+adds one token to either grouped representation. Compare all paired
+layouts and both single-map directions for maximal runs, using
+
+```sh
+python3 -B ledger.py "$OUT/runs.gz" --exe "$OUT/study" --sources "$SOURCE" \
+  --graphs identical cluster stripe five hub random wide shift cuts \
+  --layouts flat balanced local runs runs-forward runs-reverse
+```
+
+No ordering, shape or orientation is chosen from a query outcome.
+The prior timing limitations still apply. The standalone form accepts
+`runs`, `runs-forward` and `runs-reverse` as build modes.
