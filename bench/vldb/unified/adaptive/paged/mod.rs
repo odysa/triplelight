@@ -5,7 +5,7 @@ mod build;
 mod read;
 #[cfg(test)]
 mod tests;
-pub(super) use build::{grid, write};
+pub(super) use build::{grid, write, Plan};
 pub(super) use read::{Archive, Query, Schedule, Traffic};
 
 use crate::contract::Triple;
