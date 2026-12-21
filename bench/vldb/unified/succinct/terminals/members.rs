@@ -274,6 +274,38 @@ impl Members {
         }
     }
 
+    /// Recover every true ordinal once at open, including implicit runs.
+    pub(super) fn recover(&self, mut emit: impl FnMut(usize)) {
+        let mut w = Work::default();
+        let mut start = 0;
+        match self {
+            Self::Dense(bits) => {
+                while let Some(s) = bits.next_one(start, &mut w) {
+                    emit(s);
+                    start = s + 1;
+                }
+            }
+            Self::List(a) => {
+                for i in 0..a.count {
+                    let s = a.get(i, &mut w);
+                    if a.negative {
+                        for next in start..s {
+                            emit(next);
+                        }
+                        start = s + 1;
+                    } else {
+                        emit(s);
+                    }
+                }
+                if a.negative {
+                    for next in start..a.n {
+                        emit(next);
+                    }
+                }
+            }
+        }
+    }
+
     pub(super) fn storage(&self) -> (usize, usize) {
         match self {
             Self::Dense(bits) => (0, bits.len().div_ceil(64) + bits.len().div_ceil(512)),

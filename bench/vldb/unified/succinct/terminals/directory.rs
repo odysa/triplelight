@@ -1,13 +1,14 @@
 //! One byte per active subject. Decode to the exact selected degree plus
 //! a cover of its object rows. Every candidate is still verified in place.
 mod planner;
+mod pruned;
 
 use super::{malformed, Decoder, Encoder, Pair, Row};
 use crate::contract::Work;
 use std::io;
 use std::ops::Range;
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Debug)]
 struct Profile {
     degree: u16,
     cover: u16,
@@ -63,6 +64,7 @@ enum Policy {
     Degree,
     Uniform,
     Adaptive,
+    Pruned,
 }
 
 pub(super) struct Census {
@@ -77,6 +79,7 @@ impl Census {
             Ok("degree") => Policy::Degree,
             Ok("uniform") => Policy::Uniform,
             Ok("adaptive") => Policy::Adaptive,
+            Ok("pruned") => Policy::Pruned,
             _ => return None,
         };
         if !signed || keys.len() < 4 || keys.iter().any(|k| k.0[1] != keys[0].0[1]) {
@@ -94,6 +97,9 @@ impl Census {
     }
 
     pub(super) fn finish(self) -> Option<Directory> {
+        if matches!(self.policy, Policy::Pruned) {
+            return pruned::build(self.profiles, self.rows);
+        }
         let classes = planner::decide(&self.profiles, self.rows, self.policy)?;
         let table = decode_table(&classes, self.rows).expect("valid directory plan");
         let mut index = vec![(0usize, 0usize, 0usize); self.rows + 1];
@@ -162,7 +168,14 @@ impl Directory {
         (profile.degree as usize, profile.cover)
     }
 
+    pub(super) fn pruned(&self) -> bool {
+        self.classes.is_empty()
+    }
+
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        if self.pruned() {
+            return out.directory(&self.codes);
+        }
         out.header(&[self.classes.len() as u64])?;
         for chunk in self.classes.chunks(4) {
             let mut value = 0;
@@ -173,6 +186,44 @@ impl Directory {
             out.directory(&[value])?;
         }
         out.directory(&self.codes)
+    }
+
+    /// A byte partition and the unique membership payload determine the
+    /// degree and exact occupied-bin union of every observed code.
+    pub(super) fn reconstruct(input: &mut Decoder, rows: &[Row], n: usize) -> io::Result<Self> {
+        let k = rows.len();
+        if k < 4 || rows.iter().any(|r| r.key[1] != rows[0].key[1]) {
+            return Err(malformed());
+        }
+        let codes = input.words(n.div_ceil(8))?;
+        if !n.is_multiple_of(8) && codes[n / 8] >> ((n % 8) * 8) != 0 {
+            return Err(malformed());
+        }
+        let mut profiles = vec![Profile::default(); n];
+        for (j, row) in rows.iter().enumerate() {
+            row.bits.recover(|s| profiles[s].add(j, k));
+        }
+        let mut table = [Profile::default(); 256];
+        let mut size = 0;
+        let level = planner::max_level(k);
+        for (s, p) in profiles.into_iter().enumerate() {
+            let code = (codes[s / 8] >> (8 * (s % 8)) & 255) as usize;
+            let entry = &mut table[code];
+            if p.degree == 0 || (entry.degree != 0 && entry.degree != p.degree) {
+                return Err(malformed());
+            }
+            entry.degree = p.degree;
+            entry.cover |= coarsen(p.cover, level);
+            size = size.max(code + 1);
+        }
+        if table[..size].iter().any(|entry| entry.degree == 0) {
+            return Err(malformed());
+        }
+        Ok(Self {
+            classes: Vec::new(),
+            table: table[..size].into(),
+            codes,
+        })
     }
 
     pub(super) fn decode(input: &mut Decoder, rows: &[Row], n: usize) -> io::Result<Self> {
@@ -341,7 +392,12 @@ mod tests {
                 .map(|t| t[2])
                 .collect::<std::collections::BTreeSet<_>>()
         };
-        for policy in [Policy::Degree, Policy::Uniform, Policy::Adaptive] {
+        for policy in [
+            Policy::Degree,
+            Policy::Uniform,
+            Policy::Adaptive,
+            Policy::Pruned,
+        ] {
             let directory = Census {
                 policy,
                 profiles: profiles.clone(),
@@ -352,7 +408,14 @@ mod tests {
             relation.terminals.as_mut().unwrap().directory = Some(directory);
             let mut image = Vec::new();
             relation.write(&mut image).unwrap();
-            assert_eq!(&image[..8], b"TLSUCC06");
+            assert_eq!(
+                &image[..8],
+                if matches!(policy, Policy::Pruned) {
+                    b"TLSUCC07"
+                } else {
+                    b"TLSUCC06"
+                }
+            );
             let restored = Relation::open(&image).unwrap();
             let mut again = Vec::new();
             restored.write(&mut again).unwrap();

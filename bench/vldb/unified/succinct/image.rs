@@ -2,10 +2,11 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bits::{Bits, Matrix};
-use super::{Relation, Terminals};
+use super::{terminals::Layout, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const PRUNED: &[u8; 8] = b"TLSUCC07";
 const INDEXED: &[u8; 8] = b"TLSUCC06";
 const SIGNED: &[u8; 8] = b"TLSUCC05";
 const LEAVES: &[u8; 8] = b"TLSUCC04";
@@ -99,10 +100,11 @@ impl Relation {
             size: Size::default(),
         };
         writer.header(&[
-            u64::from_le_bytes(match &self.terminals {
-                Some(leaves) if leaves.indexed() => *INDEXED,
-                Some(leaves) if leaves.signed() => *SIGNED,
-                Some(_) => *LEAVES,
+            u64::from_le_bytes(match self.terminals.as_ref().map(Terminals::layout) {
+                Some(Layout::Pruned) => *PRUNED,
+                Some(Layout::Indexed) => *INDEXED,
+                Some(Layout::Signed) => *SIGNED,
+                Some(Layout::Dense) => *LEAVES,
                 None => *MAGIC,
             }),
             self.edges.len() as u64,
@@ -137,9 +139,14 @@ impl Relation {
         }
         let mut reader = Decoder(payload);
         let magic = reader.word()?.to_le_bytes();
-        if ![MAGIC, LEAVES, SIGNED, INDEXED].contains(&&magic) {
-            return Err(malformed());
-        }
+        let layout = match &magic {
+            MAGIC => None,
+            LEAVES => Some(Layout::Dense),
+            SIGNED => Some(Layout::Signed),
+            INDEXED => Some(Layout::Indexed),
+            PRUNED => Some(Layout::Pruned),
+            _ => return Err(malformed()),
+        };
         let n = reader.number()?;
         let m = reader.number()?;
         if m > n || (m == 0) != (n == 0) || n > bytes.len().saturating_mul(8) {
@@ -154,16 +161,9 @@ impl Relation {
         let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
         let edges = Bits::decode(&mut reader, n)?;
         let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
-        let terminals = if magic != *MAGIC {
-            Some(Terminals::decode(
-                &mut reader,
-                bytes.len().saturating_mul(8),
-                magic == *SIGNED || magic == *INDEXED,
-                magic == *INDEXED,
-            )?)
-        } else {
-            None
-        };
+        let terminals = layout
+            .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
+            .transpose()?;
         if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
         {
             return Err(malformed());
@@ -184,6 +184,31 @@ mod signed_tests {
     use super::*;
 
     #[test]
+    fn reject_pruned_codes_with_missing_labels_or_inconsistent_degrees() {
+        // First row excludes only subject zero. The others are universal.
+        let mut words = vec![4u64, 63, 1, 63, 0, 0, 5, (1 << 63) | 1, 0];
+        for o in 1..4 {
+            words.extend([o, 5, 1 << 63]);
+        }
+        let first_code = words.len();
+        words.extend([0; 8]);
+        let valid = |values: &[u64]| {
+            let data: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+            let mut input = Decoder(&data);
+            Terminals::decode(&mut input, data.len() * 8, Layout::Pruned).is_ok()
+                && input.0.is_empty()
+        };
+        assert!(!valid(&words));
+        words[first_code] = 1;
+        assert!(valid(&words));
+        words[first_code] = 2;
+        assert!(!valid(&words));
+        words[first_code] = 1;
+        *words.last_mut().unwrap() = 1 << 56;
+        assert!(!valid(&words));
+    }
+
+    #[test]
     fn reject_directory_lies_even_with_valid_framing() {
         let mut words = vec![4u64, 64, 1, 64, 0];
         for o in 0..4 {
@@ -195,7 +220,8 @@ mod signed_tests {
         let valid = |words: &[u64]| {
             let data: Vec<_> = words.iter().flat_map(|v| v.to_le_bytes()).collect();
             let mut input = Decoder(&data);
-            Terminals::decode(&mut input, data.len() * 8, true, true).is_ok() && input.0.is_empty()
+            Terminals::decode(&mut input, data.len() * 8, Layout::Indexed).is_ok()
+                && input.0.is_empty()
         };
         assert!(valid(&words));
         for (index, value) in [
@@ -222,7 +248,7 @@ mod signed_tests {
             let values = [1u64, 128, 1, 128, 0, 7, 9, tag, word];
             let data: Vec<_> = values.into_iter().flat_map(u64::to_le_bytes).collect();
             let mut d = Decoder(&data);
-            Terminals::decode(&mut d, data.len() * 8, true, false).is_ok() && d.0.is_empty()
+            Terminals::decode(&mut d, data.len() * 8, Layout::Signed).is_ok() && d.0.is_empty()
         };
         assert!(read(2, 1 | (127 << 8)));
         assert!(read((1 << 63) | 2, 1 | (127 << 8)));

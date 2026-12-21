@@ -41,6 +41,7 @@ pub(super) fn decide(
             .rev()
             .find(|&l| degrees.iter().map(|&d| states(d, l)).sum::<usize>() <= 256),
         Policy::Adaptive => None,
+        Policy::Pruned => unreachable!("handled by observed prefix pruning"),
     };
     if let Some(level) = fixed {
         return Some(degrees.into_iter().map(|d| (d, level)).collect());

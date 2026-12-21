@@ -29,6 +29,14 @@ struct Row {
     bits: Members,
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum Layout {
+    Dense,
+    Signed,
+    Indexed,
+    Pruned,
+}
+
 pub(super) struct Terminals {
     subjects: Alphabet,
     rows: Vec<Row>,
@@ -64,12 +72,13 @@ impl Terminals {
         }
     }
 
-    pub(super) fn indexed(&self) -> bool {
-        self.directory.is_some()
-    }
-
-    pub(super) fn signed(&self) -> bool {
-        self.signed
+    pub(super) fn layout(&self) -> Layout {
+        match &self.directory {
+            Some(d) if d.pruned() => Layout::Pruned,
+            Some(_) => Layout::Indexed,
+            None if self.signed => Layout::Signed,
+            None => Layout::Dense,
+        }
     }
 
     pub(super) fn shape(&self) -> [usize; 7] {
@@ -194,12 +203,8 @@ impl Terminals {
         Ok(())
     }
 
-    pub(super) fn decode(
-        input: &mut Decoder,
-        limit: usize,
-        signed: bool,
-        indexed: bool,
-    ) -> io::Result<Self> {
+    pub(super) fn decode(input: &mut Decoder, limit: usize, layout: Layout) -> io::Result<Self> {
+        let signed = !matches!(layout, Layout::Dense);
         let k = input.number()?;
         let n = input.number()?;
         let rows_limit = if signed {
@@ -234,9 +239,11 @@ impl Terminals {
             }
             rows.push(Row { key, bits });
         }
-        let directory = indexed
-            .then(|| Directory::decode(input, &rows, n))
-            .transpose()?;
+        let directory = match layout {
+            Layout::Dense | Layout::Signed => None,
+            Layout::Indexed => Some(Directory::decode(input, &rows, n)?),
+            Layout::Pruned => Some(Directory::reconstruct(input, &rows, n)?),
+        };
         Ok(Self::new(subjects, rows, signed, directory))
     }
 }
