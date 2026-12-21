@@ -79,11 +79,7 @@ fn every_three_node_graph_matches_nested_loops_in_both_orientations() {
                             tariff: Tariff::Four,
                         },
                     ] {
-                        let cfg = Config {
-                            mode,
-                            log: None,
-                            trace: None,
-                        };
+                        let cfg = Config::new(mode);
                         let walk = Walk {
                             predicate: Some(TermId(8)),
                             reverse,
@@ -156,14 +152,10 @@ fn every_three_node_graph_matches_nested_loops_in_both_orientations() {
 #[test]
 fn wide_fans_keep_order_and_all_memory_is_released_on_refusal() {
     let graph = Triples::new(&[[2, 8, 1], [2, 8, 8], [8, 8, 9], [9, 8, 1]]);
-    let cfg = Config {
-        mode: Mode::Sink {
-            wide: true,
-            solo: false,
-        },
-        log: None,
-        trace: None,
-    };
+    let cfg = Config::new(Mode::Sink {
+        wide: true,
+        solo: false,
+    });
     let walk = || Walk {
         predicate: Some(TermId(8)),
         reverse: false,
@@ -216,11 +208,7 @@ fn streamed_wide_centers_publish_their_leading_square_for_later_groups() {
         edges.push([n, 8, if n == 9 { 1 } else { n + 1 }]);
     }
     let graph = Triples::new(&edges);
-    let cfg = Config {
-        mode: Mode::Meeting,
-        log: None,
-        trace: None,
-    };
+    let cfg = Config::new(Mode::Meeting);
     let walk = Walk {
         predicate: Some(TermId(8)),
         reverse: false,
@@ -302,14 +290,10 @@ fn cached_squares_charge_only_first_occurrences_and_suppress_online_tape() {
 
 #[test]
 fn releasing_the_solver_preserves_only_exact_exceptions() {
-    let cfg = Config {
-        mode: Mode::Sink {
-            wide: true,
-            solo: false,
-        },
-        log: None,
-        trace: None,
-    };
+    let cfg = Config::new(Mode::Sink {
+        wide: true,
+        solo: false,
+    });
     for dense in [false, true] {
         let graph = Triples::new(if dense {
             &[[1, 8, 2], [2, 8, 1]][..]
@@ -361,11 +345,7 @@ fn unfinished_or_lost_replay_cannot_publish_any_output() {
         )
         .is_none()
     );
-    let cfg = Config {
-        mode: Mode::Meeting,
-        log: None,
-        trace: None,
-    };
+    let cfg = Config::new(Mode::Meeting);
     let graph = Triples::new(&[[1, 8, 2]]);
     for fail in [true, false] {
         let walk = Walk {

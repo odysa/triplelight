@@ -77,7 +77,7 @@ pub(super) enum Mode {
     Cycle { wide: bool, rule: Cycle },
     Bid { wide: bool, tariff: Tariff },
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
-    Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
+    Observe, ObserveOrder, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Cover { reverse: bool }, Matched,
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -122,6 +122,7 @@ impl Mode {
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "observe" => Self::Observe,
+            "observe-order" => Self::ObserveOrder,
             "forward" => Self::Forward,
             "reverse" => Self::Reverse,
             "heuristic" => Self::Heuristic,
@@ -214,6 +215,7 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::ObserveOrder => "observe-order",
             Self::Bid { wide: false, tariff: Tariff::Events } => "bid1-events",
             Self::Bid { wide: false, tariff: Tariff::Items } => "bid1-items",
             Self::Bid { wide: false, tariff: Tariff::Equal } => "bid1-1",
@@ -306,19 +308,98 @@ impl Mode {
     }
 }
 
+/// Row replay is orthogonal to the search schedule. The short names
+/// keep the two original continuation controls available unchanged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Layout { Plain, Suffix, Slot(SlotMode) }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SlotMode { Direct, Bits, Linked, Minority }
+
 pub(super) struct Config {
     pub(super) mode: Mode,
     pub(super) log: Option<PathBuf>,
     pub(super) trace: Option<PathBuf>,
+    pub(super) replay: Option<Layout>,
+}
+
+impl Config {
+    pub(super) fn new(mode: Mode) -> Self {
+        Self { mode, log: None, trace: None, replay: None }
+    }
+
+    fn parse(name: &str) -> Option<Self> {
+        if let Some(mode) = Mode::parse(name) { return Some(Self::new(mode)) }
+        let (layout, tail) = if let Some(tail) = name.strip_prefix("plain") {
+            (Layout::Plain, tail)
+        } else if let Some(tail) = name.strip_prefix("suffix") {
+            (Layout::Suffix, tail)
+        } else if let Some(tail) = name.strip_prefix("minority") {
+            (Layout::Slot(SlotMode::Minority), tail)
+        } else if let Some(tail) = name.strip_prefix("linked") {
+            (Layout::Slot(SlotMode::Linked), tail)
+        } else if let Some(tail) = name.strip_prefix("slotbits") {
+            (Layout::Slot(SlotMode::Bits), tail)
+        } else {
+            (Layout::Slot(SlotMode::Direct), name.strip_prefix("slot")?)
+        };
+        let mode = match tail {
+            "1" | "4" => Mode::Sink { wide: tail == "4", solo: true },
+            _ => {
+                let mode = Mode::parse(tail.strip_prefix('-')?)?;
+                if !mode.staged() || matches!(mode, Mode::Sink { solo: true, .. }) { return None }
+                mode
+            }
+        };
+        Some(Self { replay: Some(layout), ..Self::new(mode) })
+    }
+
+    pub(super) fn name(&self, mode: Mode) -> std::borrow::Cow<'static, str> {
+        let layout = match self.replay {
+            Some(Layout::Plain) => "plain",
+            Some(Layout::Suffix) => "suffix",
+            Some(Layout::Slot(SlotMode::Linked)) => "linked",
+            Some(Layout::Slot(SlotMode::Minority)) => "minority",
+            Some(Layout::Slot(SlotMode::Bits)) => "slotbits",
+            Some(Layout::Slot(SlotMode::Direct)) => "slot",
+            None => return mode.name().into(),
+        };
+        if let Mode::Sink { wide, solo: true } = mode {
+            format!("{layout}{}", if wide { 4 } else { 1 }).into()
+        } else {
+            format!("{layout}-{}", mode.name()).into()
+        }
+    }
 }
 
 pub(super) fn config() -> Option<&'static Config> {
     static CFG: OnceLock<Option<Config>> = OnceLock::new();
     CFG.get_or_init(|| Some(Config {
-        mode: Mode::parse(&std::env::var("TL_CRJ").ok()?)?,
         log: std::env::var_os("TL_CRJ_LOG").map(PathBuf::from),
         trace: std::env::var_os("TL_CRJ_TRACE").map(PathBuf::from),
+        ..Config::parse(&std::env::var("TL_CRJ").ok()?)?
     })).as_ref()
+}
+
+#[cfg(test)]
+#[test]
+fn replay_controls_round_trip_only_staged_schedules() {
+    for (prefix, layout) in [("plain", Layout::Plain), ("suffix", Layout::Suffix),
+        ("slot", Layout::Slot(SlotMode::Direct)), ("slotbits", Layout::Slot(SlotMode::Bits)),
+        ("linked", Layout::Slot(SlotMode::Linked)), ("minority", Layout::Slot(SlotMode::Minority))] {
+        for (suffix, schedule) in [("1","solo1"), ("4","solo4"), ("-sink1","sink1"), ("-sink4","sink4"),
+            ("-cover","cover"), ("-cover-reverse","cover-reverse"), ("-matched","matched"),
+            ("-cycle-reserve1","cycle-reserve1"), ("-cycle-priced4","cycle-priced4"), ("-bid4-4","bid4-4")] {
+            let name = format!("{prefix}{suffix}");
+            let cfg = Config::parse(&name).unwrap();
+            assert_eq!(cfg.name(cfg.mode), name);
+            assert_eq!(cfg.mode, Mode::parse(schedule).unwrap());
+            assert_eq!(cfg.replay, Some(layout));
+        }
+    }
+    for invalid in ["plain", "plain2", "plain-auto", "suffix-plain1", "suffix-meeting", "plain-solo4"] {
+        assert!(Config::parse(invalid).is_none());
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

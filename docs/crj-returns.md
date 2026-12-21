@@ -6,7 +6,7 @@ cost one event. Each distinct demand has its own two roles, so merely
 sharing endpoints between pairs cannot help. The useful information here
 crosses **different** roots.
 
-[Implementation](../crates/triplelight-exec/src/path/crj/returns.rs) ·
+[Implementation](../crates/triplelight-exec/src/path/crj/rows/returns.rs) ·
 [Frozen decision rule](crj-integrated-protocol.md) ·
 [All samples](../bench/results/crj-returns/) ·
 [Every paired median and independent cut comparison](../bench/results/crj-returns/effects.json)

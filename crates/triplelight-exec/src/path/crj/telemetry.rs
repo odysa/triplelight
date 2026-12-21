@@ -35,7 +35,7 @@ struct Tiny {
 }
 
 impl Tiny {
-    fn write(&self, file: &Path, mode: Mode, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
+    fn write(&self, file: &Path, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
         let mut w = io::BufWriter::new(append(file)?);
         if let Some(c) = cap {
             write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strip_retire\":{},\"strips\":{:?},",
@@ -43,7 +43,7 @@ impl Tiny {
         } else {
             w.write_all(b"{\"v\":1,")?;
         }
-        write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", mode.name())?;
+        write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", strategy)?;
         for (i, &((TermId(s), TermId(t)), _, _)) in self.decisions.iter().enumerate() {
             if i != 0 { w.write_all(b",")? }
             write!(w, "[{s},{t}]")?;
@@ -156,6 +156,10 @@ pub(super) struct Meter {
     filter_ns: u128,
     group_ns: u128,
     replay_ns: u128,
+    replay_bytes: Option<usize>,
+    retained: Option<usize>,
+    marked: Option<(usize, bool)>,
+    ordinal_order: Option<([u32; 3], [u32; 3])>,
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
@@ -206,7 +210,7 @@ impl Meter {
 
     pub(super) fn fan(&mut self, started: Option<Instant>, replay: Option<Instant>, stats: [usize; 4]) {
         self.replayed(replay);
-        self.filter_elapsed(started);
+        self.finish_filter(started, None);
         self.fan = Some(stats);
     }
 
@@ -223,13 +227,25 @@ impl Meter {
 
     /// Separate already materialized solution mappings from incremental
     /// filter scratch. The input remains live throughout speculative replay.
-    pub(super) fn filter_elapsed(&mut self, started: Option<Instant>) {
+    pub(super) fn finish_filter(&mut self, started: Option<Instant>, accepted: Option<usize>) {
+        if self.replay_bytes.is_some() { self.retained = accepted }
         if let Some(t) = started { self.filter_ns = t.elapsed().as_nanos() }
     }
 
     pub(super) fn grouped(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.group_ns = t.elapsed().as_nanos() }
     }
+
+    pub(super) fn observe_order(&mut self, order: &mut [u32], key: impl Fn(u32) -> Pair, poll: impl FnMut()) {
+        self.ordinal_order = Some(forecast(order, key, poll));
+    }
+
+    pub(super) fn indexed(&mut self, started: Option<Instant>, bytes: usize) {
+        self.grouped(started);
+        self.replay_bytes = Some(bytes);
+    }
+
+    pub(super) fn marked(&mut self, rows: usize, complement: bool) { self.marked = Some((rows, complement)) }
 
     pub(super) fn replayed(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.replay_ns = t.elapsed().as_nanos() }
@@ -532,6 +548,22 @@ impl Meter {
                 write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
                     self.filter_ns, self.group_ns, self.replay_ns).unwrap();
             }
+            if let Some((positions, latest)) = self.ordinal_order {
+                use std::fmt::Write;
+                write!(&mut product, ",\"first_rows\":{positions:?},\"latest_rows\":{latest:?}").unwrap();
+            }
+            if let Some(bytes) = self.replay_bytes {
+                use std::fmt::Write;
+                write!(&mut product, ",\"replay_bytes\":{bytes}").unwrap();
+            }
+            if let Some(n) = self.retained {
+                use std::fmt::Write;
+                write!(&mut product, ",\"retained_rows\":{n}").unwrap();
+            }
+            if let Some((n, complement)) = self.marked {
+                use std::fmt::Write;
+                write!(&mut product, ",\"marked_rows\":{n},\"complement\":{complement}").unwrap();
+            }
             if self.factor_request != 0 {
                 use std::fmt::Write;
                 write!(&mut product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
@@ -623,7 +655,7 @@ impl Meter {
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
                  \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"pruned_edges\":{pruned_edges},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}{product}}}\n",
-                mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
+                cfg.name(mode), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
             if let Err(e) = append(path).and_then(|mut f| f.write_all(line.as_bytes())) {
@@ -631,7 +663,7 @@ impl Meter {
             }
         }
         if !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
-            && let Err(e) = trace.write(path, mode, plus, inverse, known, self.cap.as_ref())
+            && let Err(e) = trace.write(path, &cfg.name(mode), plus, inverse, known, self.cap.as_ref())
         {
             eprintln!("TL_CRJ_TRACE write failed: {e}");
         }
@@ -662,5 +694,100 @@ impl Meter {
             w.flush()
         };
         if let Err(e) = write() { eprintln!("TL_CRJ_TRACE_FACTORS write failed: {e}"); }
+    }
+}
+
+/// Independently measure when the first 256, 65536 and 16777216
+/// distinct pairs have been passed and how far the same multiplicities
+/// could delay each crossing. Input is the observer's pair-sorted row
+/// permutation. No ordinal directory or extra per-row allocation is used.
+fn forecast(
+    order: &mut [u32],
+    key: impl Fn(u32) -> Pair,
+    mut poll: impl FnMut(),
+) -> ([u32; 3], [u32; 3]) {
+    const BOUNDARIES: [usize; 3] = [256, 65536, 16777216];
+    let n = order.len();
+    // Each group becomes a run of its minimum original row index.
+    let mut start = 0;
+    while start < n {
+        let mut first = order[start];
+        let pair = key(first);
+        let mut end = start + 1;
+        while end < n && key(order[end]) == pair {
+            poll();
+            first = first.min(order[end]);
+            end += 1;
+        }
+        for row in &mut order[start..end] {
+            poll();
+            *row = first;
+        }
+        start = end;
+    }
+    // Sorting restores the order of first occurrences. Compact lengths
+    // over consumed input so their decreasing prefix sums can be reused.
+    order.sort_unstable_by_key(|&v| {
+        poll();
+        v
+    });
+    let mut positions = [n as u32; 3];
+    let mut distinct = 0;
+    start = 0;
+    while start < n {
+        poll();
+        let first = order[start];
+        let mut end = start + 1;
+        while end < n && order[end] == first {
+            poll();
+            end += 1;
+        }
+        if let Some(level) = BOUNDARIES.iter().position(|&b| b == distinct) {
+            positions[level] = first;
+        }
+        order[distinct] = (end - start) as u32;
+        distinct += 1;
+        start = end;
+    }
+    let multiplicity = &mut order[..distinct];
+    multiplicity.sort_unstable_by_key(|&v| {
+        poll();
+        std::cmp::Reverse(v)
+    });
+    let mut latest = [n as u32; 3];
+    let mut sum = 0;
+    for (i, &count) in multiplicity.iter().enumerate() {
+        poll();
+        if let Some(level) = BOUNDARIES.iter().position(|&b| b == i) {
+            latest[level] = sum;
+        }
+        sum += count;
+    }
+    (positions, latest)
+}
+
+#[cfg(test)]
+mod order_tests {
+    use super::forecast;
+
+    #[test]
+    fn sorting_recovers_boundaries_and_exact_multiplicity_limits() {
+        use super::super::TermId;
+        let mut keys: Vec<u64> = (0..65537).rev().collect();
+        keys.splice(128..128, [65536; 8]);
+        keys.splice(4100..4100, [65119; 100]);
+        keys.extend([0; 700]);
+        let key = |i: u32| (TermId(keys[i as usize] + 1), TermId(1));
+        let mut order: Vec<_> = (0..keys.len() as u32).rev().collect();
+        order.sort_unstable_by_key(|&i| key(i));
+        let n = keys.len() as u32;
+        assert_eq!(
+            forecast(&mut order, key, || {}),
+            (
+                [256 + 8, 65536 + 8 + 100, n],
+                [256 + 8 + 100 + 700, 65536 + 8 + 100 + 700, n]
+            )
+        );
+        assert_eq!(forecast(&mut [], key, || {}), ([0; 3], [0; 3]));
     }
 }

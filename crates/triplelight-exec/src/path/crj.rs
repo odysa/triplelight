@@ -10,11 +10,11 @@ mod masks;
 pub(super) use masks::Reuse;
 mod protocol;
 pub(super) mod rectangle;
-mod returns;
+mod rows;
 mod search;
 mod telemetry;
 
-use super::{Ctx, Endpoint, P, Ppe, Row, Snapshot, TermId, UNBOUND, Walk};
+use super::{Ctx, Ppe, Row, Snapshot, TermId, UNBOUND, Walk};
 use crate::{Interrupt, MemoryBudget};
 use index::{Record, Space, Table};
 use protocol::{Config, Counts, Mode, Pair, config};
@@ -27,63 +27,6 @@ pub(super) fn adaptive() -> bool {
 
 pub(super) fn skipped(rows: usize, reason: &str) {
     if let Some(cfg) = config() { Meter::default().report((cfg, cfg.mode), None, rows, Counts::default(), reason, 0) }
-}
-
-fn columns(
-    s: Endpoint, o: Endpoint, walk: Option<&Walk>, rows: &[Row], allow_same: bool, check: impl Fn(),
-) -> Result<(usize, usize), &'static str> {
-    let (Endpoint::Column(a), Endpoint::Column(b)) = (s, o) else { return Err("fixed") };
-    if a == b && !allow_same { return Err("same") }
-    if walk.is_none_or(|w| w.once) { return Err("unsupported") }
-    for (i, row) in rows.iter().enumerate() {
-        if i.is_multiple_of(4096) { check() }
-        if row[a] == UNBOUND || row[b] == UNBOUND { return Err("unbound") }
-    }
-    Ok((a, b))
-}
-
-/// Sort only row indices. Even for duplicate-heavy input this uses four
-/// extra bytes per binding. No mutable reference to an input row is held.
-fn count(
-    rows: &[Row], (a, b): (usize, usize), input: u64, budget: Option<&MemoryBudget>, check: impl Fn(),
-) -> Option<Counts> {
-    let n = u32::try_from(rows.len()).ok()?;
-    let charge = input.checked_add(4 * u64::from(n))?;
-    let _held = match budget { Some(b) => Some(b.try_charge(charge).ok()?), None => None };
-    let mut order = Vec::new();
-    order.try_reserve_exact(n as usize).ok()?;
-    for i in 0..n {
-        if i.is_multiple_of(4096) { check() }
-        order.push(i);
-    }
-    let mut calls = 0usize;
-    let mut poll = || {
-        if calls.is_multiple_of(4096) { check() }
-        calls += 1;
-    };
-    let key = |i: u32| {
-        let r = &rows[i as usize];
-        (r[a], r[b])
-    };
-    order.sort_unstable_by_key(|&i| { poll(); key(i) });
-    let mut counts = Counts::default();
-    let mut previous = (UNBOUND, UNBOUND);
-    for &i in &order {
-        poll();
-        let pair = key(i);
-        counts.sources += usize::from(pair.0 != previous.0);
-        counts.pairs += usize::from(pair != previous);
-        previous = pair;
-    }
-    order.sort_unstable_by_key(|&i| { poll(); key(i).1 });
-    let mut last = UNBOUND;
-    for &i in &order {
-        poll();
-        let y = key(i).1;
-        counts.targets += usize::from(y != last);
-        last = y;
-    }
-    Some(counts)
 }
 
 struct Verdict {
@@ -430,67 +373,11 @@ impl<'g> Crj<'g> {
         self.verdicts.answer(id)
     }
 
-    /// One bit per original row avoids a second hash lookup on replay.
-    fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize), input: u64) -> bool {
-        let n = rows.len();
-        let started = self.meter.begin();
-        let complete = self.meter.reserve_rows(&mut self.space, input).is_some() && self.filter(rows, slots).is_some();
-        if !complete { self.failure.get_or_insert("capacity"); }
-        self.meter.filter_elapsed(started);
-        self.finish(n);
-        complete
-    }
-
-    /// Enumerate only demands present in the current bag. Commit answers
-    /// in proof order. Replay the immutable bag in its original order.
-    fn group(&mut self, rows: &[Row], (a,b): (usize,usize)) -> Option<()> {
-        for (i, row) in rows.iter().enumerate() {
-            if i.is_multiple_of(4096) { self.check() }
-            let pair = (row[a], row[b]);
-            self.meter.demand(pair);
-            self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
-        }
-        Some(())
-    }
-
     fn schedule(&mut self) -> Option<()> {
         let started = self.meter.begin();
         let result = self.searches.schedule(&mut self.verdicts, self.mode, &mut self.meter, &mut self.space);
         self.meter.end(started);
         result
-    }
-
-    fn filter(&mut self, rows: &mut Vec<Row>, (a, b): (usize, usize)) -> Option<()> {
-        let n = rows.len().div_ceil(64);
-        let mut accept = Vec::new();
-        self.space.grow(&mut accept, n)?;
-        accept.resize(n, 0u64);
-        if self.mode.staged() {
-            let started = self.meter.begin();
-            self.group(rows, (a,b))?;
-            self.meter.grouped(started);
-            self.schedule()?;
-            let started = self.meter.begin();
-            for (i, row) in rows.iter().enumerate() {
-                if i.is_multiple_of(4096) { self.check() }
-                let id = self.verdicts.find((row[a], row[b]))?;
-                if self.verdicts.answer(id)? { accept[i / 64] |= 1 << (i % 64) }
-            }
-            self.meter.replayed(started);
-        } else {
-            for (i, row) in rows.iter().enumerate() {
-                if self.test(row[a], row[b])? { accept[i / 64] |= 1 << (i % 64) }
-            }
-        }
-        let mut i = 0usize;
-        rows.retain(|_| {
-            if i.is_multiple_of(4096) { self.space.check() }
-            let keep = accept[i / 64] & (1 << (i % 64)) != 0;
-            i += 1;
-            keep
-        });
-        self.space.check();
-        Some(())
     }
 
     pub(super) fn finish_producer(mut self, rows: usize, complete: bool) {
@@ -512,66 +399,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// producer must discard any partial output if a test returns None.
     pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
         let cfg = config()?;
-        if cfg.mode == Mode::Observe { return None }
+        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) { return None }
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         if walk.once { return None }
         on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, 0, self.interrupt))
-    }
-
-    pub(super) fn try_crj(&self, s: Endpoint, path: &Ppe, p: &P, o: Endpoint, rows: &mut Vec<Row>) -> bool {
-        let Some(cfg) = config() else { return false };
-        let n = rows.len();
-        let walk = Walk::from_path(p, false);
-        let report = |reason, counts| Meter::default().report((cfg, cfg.mode), walk.as_ref(), n, counts, reason, 0);
-        let diagonal = if rectangle::strip_slots().is_none()
-            && matches!((s, o), (Endpoint::Column(a), Endpoint::Column(b)) if a == b) {
-            match cfg.mode {
-                Mode::Meeting => returns::policy(),
-                Mode::Auto => Some(returns::Sharing::Prune),
-                _ => None,
-            }
-        } else { None };
-        let slots = match columns(s, o, walk.as_ref(), rows, diagonal.is_some(), || self.check()) {
-            Ok(slots) => slots,
-            Err(reason) => { report(reason, Counts::default()); return false }
-        };
-        let mut input = (rows.capacity() as u64).saturating_mul(size_of::<Row>() as u64);
-        for (i, row) in rows.iter().enumerate() {
-            if i.is_multiple_of(4096) { self.check() }
-            input = input.saturating_add((row.capacity() * size_of::<TermId>()) as u64);
-        }
-        if let Some(sharing) = diagonal && let Some(w) = walk.as_ref()
-            && !w.zero && let Some(predicate) = w.predicate
-        {
-            let Some(mut space) = Space::new(self.budget, input, self.interrupt) else {
-                report("capacity", Counts::default());
-                return false
-            };
-            let mut meter = Meter::new(cfg);
-            let started = meter.begin();
-            let result = on_data!(self, |g| returns::retain(g, predicate, (rows, slots.0), sharing, &mut meter, &mut space));
-            meter.end(started);
-            let ok = result.is_some();
-            let why = if ok { "eligible" } else { "capacity" };
-            meter.report((cfg, cfg.mode), Some(w), n, result.unwrap_or_default(), why, space.peak());
-            return ok
-        }
-        if cfg.mode == Mode::Observe {
-            let counts = count(rows, slots, input, self.budget, || self.check());
-            let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
-            report(reason, counts.unwrap_or_default());
-            return false
-        }
-        // A declined strip plan must not retry with unlimited root retention.
-        if rectangle::strip_slots().is_some() {
-            report("strip_only", Counts::default());
-            return false
-        }
-        let Some(batch) = self.crj_pairs(path) else {
-            report("capacity", Counts::default());
-            return false
-        };
-        batch.replay(rows, slots, input)
     }
 }
 
@@ -590,7 +421,12 @@ mod tests {
         Walk { predicate: Some(TermId(8)), reverse, zero, once: false }
     }
 
-    fn options(mode: Mode) -> Config { Config { mode, log: None, trace: None } }
+    fn options(mode: Mode) -> Config { Config::new(mode) }
+
+    use super::protocol::{Layout, SlotMode};
+    const LAYOUTS: [Option<Layout>; 7] = [None, Some(Layout::Plain), Some(Layout::Suffix),
+        Some(Layout::Slot(SlotMode::Direct)), Some(Layout::Slot(SlotMode::Bits)),
+        Some(Layout::Slot(SlotMode::Linked)), Some(Layout::Slot(SlotMode::Minority))];
 
     #[test]
     fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
@@ -615,7 +451,7 @@ mod tests {
                 for zero in [false, true] {
                     // Scheduling can expose proofs in a different order from
                     // the row stream. Carry an extra payload through duplicates.
-                    for mode in [false, true].into_iter().flat_map(|wide| [
+                    let staged = [false, true].into_iter().flat_map(|wide| [
                         Mode::Sink { wide, solo: false }, Mode::Sink { wide, solo: true },
                         Mode::Bid { wide, tariff: Tariff::Events }, Mode::Bid { wide, tariff: Tariff::Items },
                         Mode::Bid { wide, tariff: Tariff::Equal }, Mode::Bid { wide, tariff: Tariff::Four },
@@ -626,8 +462,9 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Priced },
                         Mode::Cycle { wide, rule: Cycle::Anchor },
                         Mode::Cycle { wide, rule: Cycle::Reserve },
-                    ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]) {
-                        let cfg = options(mode);
+                    ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]);
+                    for (mode, replay) in staged.flat_map(|m| LAYOUTS.map(|r| (m,r))) {
+                        let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
                         let mut rows = Vec::new();
@@ -643,7 +480,7 @@ mod tests {
                             rows.push(row);
                         }
                         assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
-                        assert_eq!(rows, filtered, "{bits} {mode:?} {inverse} {zero}");
+                        assert_eq!(rows, filtered, "{bits} {mode:?} {replay:?} {inverse} {zero}");
                         let (events, rounds, _, _) = batch.meter.work();
                         let (_, _, roles) = batch.meter.components();
                         if matches!(mode, Mode::Cycle { rule: Cycle::Reserve, .. }) {
@@ -918,8 +755,9 @@ mod tests {
         let input: Vec<_> = [(1,2),(1,3),(1,4),(5,3),(4,3),(1,2)].into_iter()
             .map(|(s,t)| vec![TermId(s),TermId(t)]).collect();
         let expected = [&input[0], &input[1], &input[5]].map(Clone::clone);
-        for mode in [Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched] {
-            let cfg = options(mode);
+        let modes = [Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched];
+        for (mode, replay) in modes.into_iter().flat_map(|m| LAYOUTS.map(|r| (m, r))) {
+            let cfg = Config { replay, ..options(mode) };
             let mut rows = input.clone();
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
             assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
@@ -957,8 +795,11 @@ mod tests {
         edges.extend([[10,8,11],[10,8,13],[10,8,17], [11,8,12],[11,8,14],[11,8,16],
             [12,8,10],[12,8,15],[12,8,17]]);
         let graph = Triples::new(&edges);
-        for (wide, solo) in [(false,false),(true,false),(false,true),(true,true)] {
-            let cfg = options(Mode::Sink { wide, solo });
+        let plans = [(false,false),(true,false),(false,true),(true,true)];
+        for (mode, replay) in plans.into_iter().flat_map(|(wide, solo)| {
+            LAYOUTS.map(|r| (Mode::Sink { wide, solo }, r))
+        }) {
+            let cfg = Config { replay, ..options(mode) };
             let input: Vec<_> = [10,11,12,11].map(|v| vec![TermId(v), TermId(16)]).into();
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
             let mut rows = input.clone();
@@ -1475,25 +1316,5 @@ mod tests {
         assert!(stopped.is::<crate::limits::Interrupted>());
         assert!((71..=256).contains(&graph.seeks.load(Ordering::Relaxed)));
         assert_eq!(budget.used(), 0);
-    }
-
-    #[test]
-    fn actual_columns_and_bag_cardinalities_do_not_depend_on_order() {
-        let mut rows: Vec<Row> = [[3, 1], [4, 2], [3, 1], [2, 1], [4, 1]].map(|v| v.map(TermId).to_vec()).into();
-        let path = P::Rev(Box::new(P::Plus(Box::new(P::Link(None)))));
-        let walk = Walk::from_path(&path, false);
-        let classify = |input: &[Row]| columns(Endpoint::Column(0), Endpoint::Column(1), walk.as_ref(), input, false, || {});
-        let slots = classify(&rows).unwrap();
-        let budget = MemoryBudget::new(220);
-        let c = count(&rows, slots, 200, Some(&budget), || {}).unwrap();
-        assert_eq!((c.sources, c.targets, c.pairs), (3, 2, 4));
-        assert_eq!(rows[0], rows[2]);
-        assert!(count(&rows, slots, 201, Some(&budget), || {}).is_none());
-        assert_eq!(budget.used(), 0);
-        rows.last_mut().unwrap()[1] = UNBOUND;
-        assert_eq!(classify(&rows), Err("unbound"));
-        assert_eq!(columns(Endpoint::Column(0), Endpoint::Column(0), walk.as_ref(), &rows, false, || {}), Err("same"));
-        assert_eq!(columns(Endpoint::Column(0), Endpoint::Term(TermId(9)), walk.as_ref(), &rows, false, || {}), Err("fixed"));
-        assert_eq!(columns(Endpoint::Column(0), Endpoint::Column(1), None, &rows, false, || {}), Err("unsupported"));
     }
 }
