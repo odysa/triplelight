@@ -17,6 +17,7 @@ NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
 LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
 SIGNED = "cf80d0ff52162db3c066bb58c07ac4a44ed69d44"
 FRONTIERS = {
+    "frontier-a13-priced": "a2302a042734566d907fd78d1ff5526584ae0958",
     "frontier-a12-signed": SIGNED,
     "frontier-a12-priced": SIGNED,
     "frontier-a9": "daa6cb109b72861e7cc06a902819386108acc42d",
@@ -102,10 +103,10 @@ def check_budgets(path, graph, probes, cycles, study):
     for limit, r in zip((16, 64, 256), meta):
         require(r["budget"] == limit and 0 <= r["masks"] <= limit, path)
         require(r["image"] > 0 and 0 <= r["support"] <= r["edges"] <= n, path)
-        if study.startswith("frontier-a12-"):
+        if study.endswith(("-signed", "-priced")):
             require(r["dense"] + r["included"] + r["excluded"] == r["masks"], path)
             require(8 * r["masks"] <= r["slice_bytes"] <= r["image"], path)
-        if study == "frontier-a12-priced":
+        if study.endswith("-priced"):
             require(r["slice_bytes"] <= n, path)
         else:
             require(r["masks"] * 8 * ((r["support"] + 63) // 64) <= n, path)
@@ -199,11 +200,13 @@ def replay(output, data, study):
                 path.mkdir(exist_ok=True)
                 timing = "-l" if platform.system() == "Darwin" else "-v"
                 env = {"RAYON_NUM_THREADS": "1", "TMPDIR": temp}
-                if study.startswith("frontier-a12-"):
+                if study.endswith(("-signed", "-priced")):
                     env["TL_SUCCINCT_SLICES"] = study.rsplit("-", 1)[-1]
                     env["TL_SUCCINCT_BUILD"] = "fused"
-                if study == "frontier-a9" or study.startswith("frontier-a12-"):
+                if study == "frontier-a9" or study.endswith(("-signed", "-priced")):
                     env["TL_SUCCINCT_SEEK"] = "pair"
+                if study == "frontier-a13-priced":
+                    env["TL_SUCCINCT_INTERSECT"] = "word"
                 if study == "a8-64":
                     env["TL_SUCCINCT_LEAVES"] = "64"
                 if study.startswith("a7-"):
