@@ -1,4 +1,6 @@
 //! Cross-check complete short stars by constructing the bag of matches.
+mod probes;
+
 use super::super::*;
 use crate::bgp::sorted_probe_tests::Triples;
 use crate::model::{Perm, TripleBatch};
@@ -19,6 +21,24 @@ fn padded<T>(rows: Vec<T>) -> Vec<Option<T>> {
     } else {
         rows.into_iter().map(Some).collect()
     }
+}
+
+fn check_probes(star: &Star<'_, impl Snapshot>, expected: u64) -> Work {
+    let run = |mode| {
+        let mut work = Work::default();
+        let mass = route::count(star, mode, &mut work, &|| {});
+        assert_eq!(mass.exact(), expected);
+        work
+    };
+    let direct = run(Mode::Direct).probes();
+    let extra = run(Mode::Exceptions).probes();
+    run(Mode::Auto);
+    let race = run(Mode::Race);
+    let width = (star.mandatory.len() + star.optional.len()) as u128;
+    assert!(race.probes() <= 2 * direct.min(extra) + width + 1);
+    let winner = if race.exceptions > 0 { extra } else { direct };
+    assert_eq!(race.probes() - race.abandoned, winner);
+    race
 }
 
 #[test]
@@ -73,10 +93,7 @@ fn every_small_bag() {
                 mandatory: &mandatory,
                 optional: &optional,
             };
-            for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto] {
-                let mass = star.mass(mode, &mut Work::default(), &|| {});
-                assert_eq!(mass.exact(), rows as u64, "state={state} last={last}");
-            }
+            check_probes(&star, rows as u64);
         }
     }
 }
@@ -134,7 +151,7 @@ fn overflow_survives_only_live_products() {
         sizes: [0, 1, 1 << 32, 1 << 32, 0, 2],
         broken: None,
     };
-    for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto] {
+    for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto, Mode::Race] {
         let mandatory = [outgoing(1, 0)];
         let missing = [
             outgoing(2, 1),
@@ -143,12 +160,16 @@ fn overflow_survives_only_live_products() {
             outgoing(5, 2),
         ];
         let run = |optional: &[Spoke]| {
-            Star {
-                graph: &huge,
-                mandatory: &mandatory,
-                optional,
-            }
-            .mass(mode, &mut Work::default(), &|| {})
+            route::count(
+                &Star {
+                    graph: &huge,
+                    mandatory: &mandatory,
+                    optional,
+                },
+                mode,
+                &mut Work::default(),
+                &|| {},
+            )
         };
         // The last zero annuls a product of 2^64 inside a single arm.
         assert_eq!(run(&missing).exact(), 2);
@@ -194,7 +215,7 @@ fn late_failure_or_interrupt_cannot_publish_a_partial_mass() {
             .unwrap();
         [Slot::Var(0), id(i), Slot::Var(i as usize)]
     };
-    for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto] {
+    for mode in [Mode::Direct, Mode::Exceptions, Mode::Auto, Mode::Race] {
         for broken in [None, Some(3)] {
             let graph = Wide {
                 sizes: [0, 1, 3, 2, 0, 0],

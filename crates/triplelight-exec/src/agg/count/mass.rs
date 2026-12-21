@@ -1,6 +1,7 @@
 //! A weighted count over independent mandatory stars with private
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
+mod route;
 mod shape;
 mod stream;
 #[cfg(test)]
@@ -22,6 +23,7 @@ enum Mode {
     Direct,
     Exceptions,
     Auto,
+    Race,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -29,6 +31,7 @@ impl Mode {
             Ok("direct") => Some(Self::Direct),
             Ok("exceptions") => Some(Self::Exceptions),
             Ok("auto") => Some(Self::Auto),
+            Ok("race") => Some(Self::Race),
             _ => None,
         }
     }
@@ -42,16 +45,26 @@ struct Work {
     corrections: u128,
     components: usize,
     exceptions: usize,
+    races: usize,
+    abandoned: u128,
 }
 
 impl Work {
-    fn record(&self, t: &mut plan_trace::Trace) {
+    fn probes(&self) -> u128 {
+        self.seeks + self.counts
+    }
+
+    fn record(&self, t: &mut plan_trace::Trace, mode: Mode) {
         t.note("components", self.components);
         t.note("exceptions", self.exceptions);
         t.note("seeks", self.seeks);
         t.note("counts", self.counts);
         t.note("repeated", self.repeated);
         t.note("corrections", self.corrections);
+        if matches!(mode, Mode::Race) {
+            t.note("races", self.races);
+            t.note("abandoned", self.abandoned);
+        }
     }
 }
 
@@ -102,73 +115,29 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
         mass.times(product.padded())
     }
 
-    fn mass(&self, mode: Mode, work: &mut Work, check: &dyn Fn()) -> Mass {
-        work.components += 1;
-        let (first, rows) = self
-            .mandatory
-            .iter()
-            .enumerate()
-            .map(|(i, s)| (i, s.total(self.graph, work)))
-            .min_by_key(|(_, n)| *n)
-            .expect("mandatory key");
-        if rows == 0 {
+    fn base(&self, key: TermId, first: usize, n: u64, correct: bool, work: &mut Work) -> Mass {
+        let w = self.weight(key, Some((first, n)), work);
+        if correct || w == Mass::ZERO {
+            w
+        } else {
+            w.times(self.multiplier(key, None, work))
+        }
+    }
+
+    fn correction(&self, key: TermId, owner: usize, degree: u64, work: &mut Work) -> Mass {
+        if degree <= 1 {
             return Mass::ZERO;
         }
-        let singleton = self.mandatory.len() == 1;
-        let sparse = !self.optional.is_empty()
-            && match mode {
-                Mode::Direct => false,
-                Mode::Exceptions => true,
-                Mode::Auto => {
-                    singleton
-                        && self
-                            .optional
-                            .iter()
-                            .filter(|s| s.can_repeat())
-                            .map(|s| u128::from(s.total(self.graph, work)))
-                            .sum::<u128>()
-                            <= u128::from(rows)
-                }
-            };
-        let mut total = Mass::ZERO;
-        if singleton && (sparse || self.optional.is_empty()) {
-            total = rows.into();
-        } else {
-            self.mandatory[first].roots(self.graph, work, check, |key, n, work| {
-                let mut w = self.weight(key, Some((first, n)), work);
-                if !sparse && w != Mass::ZERO {
-                    w = w.times(self.multiplier(key, None, work));
-                }
-                total = total.plus(w);
-            });
+        work.repeated += 1;
+        let w = self.weight(key, None, work);
+        if w == Mass::ZERO {
+            return w;
         }
-        if !sparse || total == Mass::ZERO {
-            return total;
+        let extra = self.multiplier(key, Some((owner, degree)), work).excess();
+        if extra != Mass::ZERO {
+            work.corrections += 1;
         }
-        work.exceptions += 1;
-        for (i, source) in self
-            .optional
-            .iter()
-            .enumerate()
-            .filter(|(_, s)| s.can_repeat())
-        {
-            source.roots(self.graph, work, check, |key, n, work| {
-                if n <= 1 {
-                    return;
-                }
-                work.repeated += 1;
-                let w = self.weight(key, None, work);
-                if w == Mass::ZERO {
-                    return;
-                }
-                let extra = self.multiplier(key, Some((i, n)), work).excess();
-                if extra != Mass::ZERO {
-                    work.corrections += 1;
-                    total = total.plus(w.times(extra));
-                }
-            });
-        }
-        total
+        w.times(extra)
     }
 }
 
@@ -200,11 +169,11 @@ fn execute<S: Snapshot + ?Sized>(
             mandatory,
             optional,
         };
-        count = count.times(star.mass(mode, &mut work, check));
+        count = count.times(route::count(&star, mode, &mut work, check));
         count != Mass::ZERO
     });
     if let Some(t) = trace {
-        work.record(t)
+        work.record(t, mode)
     }
     Some(count.exact())
 }

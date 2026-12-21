@@ -3,7 +3,7 @@
 use super::Work;
 use crate::model::{Perm, TermId};
 use crate::pattern::Slot;
-use crate::storage::Snapshot;
+use crate::storage::{Probe, Snapshot};
 use crate::{UNBOUND, storage_failure};
 
 #[derive(Clone, Copy)]
@@ -70,46 +70,47 @@ impl Spoke {
         count.unwrap_or_else(|e| storage_failure(e))
     }
 
-    pub(super) fn roots(
-        &self,
-        graph: &(impl Snapshot + ?Sized),
-        work: &mut Work,
-        check: &dyn Fn(),
-        mut visit: impl FnMut(TermId, u64, &mut Work),
-    ) {
-        let Some((perm, keys)) = self.interval() else {
-            return;
-        };
-        let mut cursor = graph.probe(perm);
-        let mut target = TermId(1);
-        loop {
-            check();
-            work.seeks += 1;
-            let Some(root) = cursor
-                .seek(keys, target)
-                .unwrap_or_else(|e| storage_failure(e))
-            else {
-                break;
-            };
-            if root < target || root == UNBOUND {
-                storage_failure(std::io::Error::other("invalid root seek"))
-            }
-            let degree = if let Prefix::Binary(_, p) = self.prefix {
-                work.counts += 1;
-                cursor
-                    .count(&[p, root])
-                    .unwrap_or_else(|e| storage_failure(e))
-            } else {
-                1
-            };
-            if degree == 0 {
-                storage_failure(std::io::Error::other("empty source after root seek"))
-            }
-            visit(root, degree, work);
-            let Some(next) = root.0.checked_add(1) else {
-                break;
-            };
-            target = TermId(next);
+    pub(super) fn roots<'a>(&'a self, graph: &'a (impl Snapshot + ?Sized)) -> Roots<'a> {
+        let (perm, keys) = self.interval().expect("positive root source");
+        Roots {
+            cursor: graph.probe(perm),
+            keys,
+            target: Some(TermId(1)),
         }
+    }
+}
+
+/// A suspended source owns a cursor and a key, never a witness vector.
+pub(super) struct Roots<'a> {
+    cursor: Box<dyn Probe + 'a>,
+    keys: &'a [TermId],
+    target: Option<TermId>,
+}
+
+impl Roots<'_> {
+    pub(super) fn next(&mut self, work: &mut Work, check: &dyn Fn()) -> Option<(TermId, u64)> {
+        let target = self.target?;
+        check();
+        work.seeks += 1;
+        let root = self
+            .cursor
+            .seek(self.keys, target)
+            .unwrap_or_else(|e| storage_failure(e))?;
+        if root < target || root == UNBOUND {
+            storage_failure(std::io::Error::other("invalid root seek"))
+        }
+        let degree = if let [p] = self.keys {
+            work.counts += 1;
+            self.cursor
+                .count(&[*p, root])
+                .unwrap_or_else(|e| storage_failure(e))
+        } else {
+            1
+        };
+        if degree == 0 {
+            storage_failure(std::io::Error::other("empty source after root seek"))
+        }
+        self.target = root.0.checked_add(1).map(TermId);
+        Some((root, degree))
     }
 }
