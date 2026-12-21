@@ -15,7 +15,7 @@ def checksum(data):
     return h
 
 
-def validate(raw, image, rows, width):
+def validate(raw, image, rows, width, leaves=None):
     nodes = objects = 0
     leaf_count = (rows + width - 1) // width
     height = 0
@@ -40,7 +40,10 @@ def validate(raw, image, rows, width):
                 require(len(values) == n * 24, "short source")
                 axes = list(zip(*TRIPLE.iter_unpack(values)))
                 objects += n
-                return Descriptor(total, tuple(map(min, axes)), tuple(map(max, axes)))
+                entry = Descriptor(total, tuple(map(min, axes)), tuple(map(max, axes)))
+                if leaves is not None:
+                    leaves.append((n, entry))
+                return entry
             nodes += 1
             child_rows = width * 64**(h-1)
             count = (n+child_rows-1) // child_rows

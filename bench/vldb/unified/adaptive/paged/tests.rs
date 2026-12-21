@@ -72,7 +72,7 @@ fn carry_boundaries_partial_subtrees_and_page_skips_are_exact() {
 }
 
 #[test]
-fn ordered_suffixes_intervals_split_subjects_and_unsupported_orders() {
+fn ordered_prefixes_intervals_and_split_subjects_in_all_six_orders() {
     let mut rows = Vec::new();
     for s in [0, 1, 7, u64::MAX] {
         for p in [0, 9, u64::MAX] {
@@ -87,16 +87,11 @@ fn ordered_suffixes_intervals_split_subjects_and_unsupported_orders() {
         let (data, _) = image(&rows, cap);
         for order in ORDERS {
             for len in 0..=3 {
-                if !order[len..].is_sorted() {
-                    let err = Query::new(order, &[0; 3][..len], 0, None).err().unwrap();
-                    assert_eq!(err.kind(), io::ErrorKind::Unsupported);
-                    continue;
-                }
                 for r in [[0, 0, 0], [7, 9, 4], [5, 3, 2], [u64::MAX; 3]] {
                     let key = order.map(|i| r[i]);
                     for (lo, hi) in [(0, None), (3, Some(3)), (0, Some(5)), (u64::MAX, None)] {
                         let query = Query::new(order, &key[..len], lo, hi).unwrap();
-                        let expected: Vec<_> = rows
+                        let mut expected: Vec<_> = rows
                             .iter()
                             .copied()
                             .filter(|r| {
@@ -105,6 +100,7 @@ fn ordered_suffixes_intervals_split_subjects_and_unsupported_orders() {
                                     && (len == 3 || (k[len] >= lo && hi.is_none_or(|b| k[len] < b)))
                             })
                             .collect();
+                        expected.sort_unstable_by_key(|row| order.map(|i| row[i]));
                         let (actual, _) = visit(&data, query, usize::MAX).unwrap();
                         assert_eq!(
                             actual, expected,
@@ -164,4 +160,51 @@ fn reject_truncation_corruption_invalid_limits_and_failed_streams() {
         |_, _, _| 1
     )
     .is_err());
+}
+
+#[test]
+fn every_resumption_capacity_and_limit_restores_global_order() {
+    let mut rows = Vec::new();
+    for s in (0..31).chain([u64::MAX]) {
+        for p in [0, 7, u64::MAX] {
+            for o in (0..8).chain([u64::MAX]) {
+                if (s ^ p ^ o) % 5 != 3 {
+                    rows.push([s, p, o]);
+                }
+            }
+        }
+    }
+    for cap in [7, 23, 64] {
+        let (data, _) = image(&rows, cap);
+        let leaves = rows.len().div_ceil(cap);
+        for order in ORDERS {
+            let mut reference = rows.clone();
+            reference.sort_unstable_by_key(|r| order.map(|i| r[i]));
+            for batch in [1, 2, 3, 7, 16, 65] {
+                for stop in [1, cap + 1, rows.len()] {
+                    let mut t = Traffic::default();
+                    let mut file = Archive::open(Cursor::new(&data), &mut t).unwrap();
+                    let q = Query::new(order, &[], 0, None).unwrap();
+                    let mut result = Vec::new();
+                    file.buffered(q, batch, &mut t, &mut |row| {
+                        result.push(row);
+                        result.len() < stop
+                    })
+                    .unwrap();
+                    assert_eq!(result, reference[..stop]);
+                    assert!(t.schedule.peak_heads <= leaves);
+                    assert!(t.schedule.peak_rows <= leaves * batch);
+                    assert!(u128::from(t.images) <= t.schedule.upper_bytes);
+                    if stop == rows.len() {
+                        assert_eq!(t.leaves - t.schedule.reopened, leaves as u64);
+                        assert_eq!(
+                            t.directory + t.images - t.schedule.repeated_bytes,
+                            data.len() as u64
+                        );
+                        assert_eq!(t.schedule.staged + t.schedule.direct, rows.len() as u64);
+                    }
+                }
+            }
+        }
+    }
 }
