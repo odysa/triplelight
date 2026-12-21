@@ -12,6 +12,7 @@ pub(in super::super) enum Alignment {
     Predicate,
     Shared,
     Arithmetic,
+    Direct,
 }
 
 impl From<&str> for Alignment {
@@ -20,6 +21,7 @@ impl From<&str> for Alignment {
             "predicate" => Self::Predicate,
             "shared" => Self::Shared,
             "arithmetic" => Self::Arithmetic,
+            "direct" => Self::Direct,
             _ => Self::Off,
         }
     }
@@ -41,7 +43,7 @@ impl Side {
     }
 
     fn within(q: &Reverse, rows: Span, index: &Relation, w: &mut Work) -> Self {
-        let edges = index.bands.starts().expand(rows.clone(), w);
+        let edges = index.bands.axis().expand(rows.clone(), w);
         let occurrences = index.bands.map(edges, q.o, w);
         debug_assert!(occurrences.start >= q.span.start && occurrences.end <= q.span.end);
         Self {
@@ -78,20 +80,24 @@ impl Relation {
         w: &mut Work,
         out: &mut Matches,
     ) -> bool {
-        let certificate =
-            if a.p == b.p {
-                Certificate::Equal
-            } else {
-                if self.alignment == Alignment::Predicate {
-                    return false;
-                }
-                let Some(proof) = self.forest.as_ref().and_then(|f| {
-                    f.certificate(a.p, b.p, self.alignment == Alignment::Arithmetic, w)
-                }) else {
-                    return false;
-                };
-                proof
+        let certificate = if a.p == b.p {
+            Certificate::Equal
+        } else {
+            if self.alignment == Alignment::Predicate {
+                return false;
+            }
+            let Some(proof) = self.forest.as_ref().and_then(|f| {
+                f.certificate(
+                    a.p,
+                    b.p,
+                    matches!(self.alignment, Alignment::Arithmetic | Alignment::Direct),
+                    w,
+                )
+            }) else {
+                return false;
             };
+            proof
+        };
         let (left, right, size) = match certificate {
             Certificate::Disjoint => return true,
             Certificate::Equal => {
@@ -154,7 +160,7 @@ impl Relation {
             for y in a.occurrences {
                 let row = self.bands.owner(y, w);
                 let target = b.first + (row - a.first);
-                let span = self.bands.starts().group(target, w);
+                let span = self.bands.axis().group(target, w);
                 if !self.bands.map(span, b.object, w).is_empty() {
                     if out.sink.is_some() {
                         let s = self.label(row, w).0;
@@ -169,11 +175,11 @@ impl Relation {
             return true;
         }
         let mid = size / 2;
-        let edge = self.bands.starts().cut(a.first + mid, w);
+        let edge = self.bands.axis().cut(a.first + mid, w);
         let other = if a.first == b.first {
             edge
         } else {
-            self.bands.starts().cut(b.first + mid, w)
+            self.bands.axis().cut(b.first + mid, w)
         };
         let [al, ar] = a.split(self, edge, mid, w);
         let [bl, br] = b.split(self, other, mid, w);
@@ -224,7 +230,7 @@ mod tests {
     fn translated_cores_disjoint_envelopes_and_partial_overlap() {
         let rows = fixture();
         let index =
-            Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some("strip"));
+            Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some("strip").into());
         let proof = |p, q, geometry| {
             index
                 .forest
@@ -271,9 +277,16 @@ mod tests {
             ("cover", "arithmetic"),
         ] {
             let chain = if mode == "bands" { "optimal" } else { "off" };
-            let index =
-                Relation::residual::<u32>(&rows, None, vec![], None, chain, None, Some(mode))
-                    .with_alignment(policy);
+            let index = Relation::residual::<u32>(
+                &rows,
+                None,
+                vec![],
+                None,
+                chain,
+                None,
+                Some(mode).into(),
+            )
+            .with_alignment(policy);
             let mut w = Work::default();
             for (&a, left) in &oracle {
                 for (&b, right) in &oracle {
@@ -303,7 +316,7 @@ mod tests {
     fn count_needs_no_subject_translation_for_distinct_but_identical_supports() {
         let rows = fixture();
         let index =
-            Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some("strip"));
+            Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some("strip").into());
         let a = ([1, 2, 0], [4, 0]);
         let b = ([1, 2, 0], [5, 1]);
         let mut before = Work::default();

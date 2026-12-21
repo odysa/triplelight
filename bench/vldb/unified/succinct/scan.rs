@@ -35,7 +35,7 @@ impl Relation {
 
     pub(super) fn p_rows(&self, p: usize, w: &mut Work) -> Span {
         if let Some(f) = &self.forest {
-            return f.rows(p, self.bands.starts().ones(), w);
+            return f.rows(p, self.bands.axis().ones(), w);
         }
         self.predicates.map(0..self.subjects.len(), p, w)
     }
@@ -73,12 +73,12 @@ impl Relation {
     }
 
     fn o_occurrences(&self, o: usize, w: &mut Work) -> Span {
-        self.bands.map(0..self.bands.starts().len(), o, w)
+        self.bands.map(0..self.bands.axis().len(), o, w)
     }
 
     fn sp(&self, s: usize, p: usize, w: &mut Work) -> Option<Span> {
         let selected = self.p_band(p, s..s + 1, w);
-        (!selected.is_empty()).then(|| self.bands.starts().group(selected.start, w))
+        (!selected.is_empty()).then(|| self.bands.axis().group(selected.start, w))
     }
 
     /// The two adjacent weighted cuts test the candidate without an
@@ -87,9 +87,9 @@ impl Relation {
         let selected = self.p_band(p, s..s + 1, w);
         let start = if selected.is_empty() {
             self.bands
-                .boundary(self.bands.starts().cut(selected.start, w), o, w)
+                .boundary(self.bands.axis().cut(selected.start, w), o, w)
         } else {
-            let edges = self.bands.starts().group(selected.start, w);
+            let edges = self.bands.axis().group(selected.start, w);
             let span = self.bands.map(edges, o, w);
             if !span.is_empty() {
                 return Some(s);
@@ -100,7 +100,7 @@ impl Relation {
             return None;
         }
         let end = self.p_cut(p, self.domain[0].len(), w);
-        let last = self.bands.boundary(self.bands.starts().cut(end, w), o, w);
+        let last = self.bands.boundary(self.bands.axis().cut(end, w), o, w);
         (start < last).then(|| self.endpoints(start, w).0)
     }
 
@@ -148,12 +148,12 @@ impl Relation {
                 .candidates(id, w)
                 .filter_map(|i| {
                     let (_, r) = self.candidate(id, i, w)?;
-                    Some(self.bands.weight(self.bands.starts().group(r, w), w))
+                    Some(self.bands.weight(self.bands.axis().group(r, w), w))
                 })
                 .sum(),
             1 => self
                 .bands
-                .weight(self.bands.starts().expand(self.p_rows(id, w), w), w),
+                .weight(self.bands.axis().expand(self.p_rows(id, w), w), w),
             2 => self.o_occurrences(id, w).len(),
             _ => unreachable!(),
         }
@@ -162,7 +162,7 @@ impl Relation {
     pub(super) fn tail(&self, col: usize, [s, p, o]: [usize; 3], w: &mut Work) -> Option<Tail> {
         match col {
             0 => {
-                let edges = self.bands.starts().expand(self.p_rows(p, w), w);
+                let edges = self.bands.axis().expand(self.p_rows(p, w), w);
                 Some(Tail::Subjects(Reverse::new(
                     p,
                     o,
@@ -216,7 +216,7 @@ impl Relation {
                 if p < band.start {
                     continue;
                 }
-                let edges = self.bands.starts().group(r, w);
+                let edges = self.bands.axis().group(r, w);
                 if !self.bands.map(edges, o, w).is_empty() && !emit(p, w) {
                     return false;
                 }
@@ -270,7 +270,7 @@ impl Relation {
                     continue;
                 };
                 self.object_row(
-                    self.bands.starts().group(r, w),
+                    self.bands.axis().group(r, w),
                     band.clone(),
                     w,
                     &mut |o, _| {
@@ -326,7 +326,7 @@ impl Relation {
                         continue;
                     }
                     if !self.object_row(
-                        self.bands.starts().group(r, w),
+                        self.bands.axis().group(r, w),
                         0..self.domain[2].len(),
                         w,
                         &mut |o, w| emit([id, p, o], w),
@@ -343,7 +343,7 @@ impl Relation {
                         self.label(r, w).0
                     };
                     if !self.object_row(
-                        self.bands.starts().group(r, w),
+                        self.bands.axis().group(r, w),
                         0..self.domain[2].len(),
                         w,
                         &mut |o, w| emit([s, id, o], w),
@@ -353,7 +353,7 @@ impl Relation {
                 }
             }
             [1, 2, 0] => {
-                let edges = self.bands.starts().expand(self.p_rows(id, w), w);
+                let edges = self.bands.axis().expand(self.p_rows(id, w), w);
                 return self.bands.leaves(edges, &band, w, &mut |o, occ, w| {
                     self.reverse_band(
                         Reverse::new(id, o, occ),
@@ -368,9 +368,9 @@ impl Relation {
                     if p == 0 {
                         0
                     } else if p == self.domain[1].len() {
-                        self.bands.starts().len()
+                        self.bands.axis().len()
                     } else {
-                        self.bands.starts().cut(self.p_rows(p, w).start, w)
+                        self.bands.axis().cut(self.p_rows(p, w).start, w)
                     }
                 };
                 let edges = cut(band.start, w)..cut(band.end, w);

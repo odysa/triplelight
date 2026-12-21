@@ -3,6 +3,8 @@
 //! into single digits. The corresponding suffix rows are stored in the
 //! stable terminal order of those digits, not their source order.
 mod excess;
+mod object;
+pub(super) use object::Orientation;
 mod plan;
 use excess::Excess;
 mod query;
@@ -18,6 +20,7 @@ use std::io;
 pub(super) struct Bands {
     starts: Bits,
     labels: Matrix,
+    object_rows: Option<usize>,
     shift: usize,
     child: Option<Box<Bands>>,
     excess: Option<Box<Excess>>,
@@ -80,6 +83,7 @@ impl Bands {
                 shift,
                 child: None,
                 excess: None,
+                object_rows: None,
                 navigation: Default::default(),
             };
         }
@@ -139,6 +143,7 @@ impl Bands {
             shift,
             child: Some(Box::new(child)),
             excess,
+            object_rows: None,
             navigation: Default::default(),
         }
     }
@@ -148,7 +153,7 @@ impl Bands {
     }
 
     pub(super) fn flat(&self) -> Option<&Matrix> {
-        self.child.is_none().then_some(&self.labels)
+        (self.child.is_none() && self.object_rows.is_none()).then_some(&self.labels)
     }
 
     pub(super) fn edges(&self) -> usize {
@@ -215,6 +220,7 @@ impl Bands {
             shift,
             child,
             excess: None,
+            object_rows: None,
             navigation: Default::default(),
         })
     }

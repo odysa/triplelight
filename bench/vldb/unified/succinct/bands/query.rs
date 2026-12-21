@@ -13,6 +13,9 @@ impl Bands {
     }
 
     pub(in super::super) fn boundary(&self, source: usize, code: usize, w: &mut Work) -> usize {
+        if let Some(axis) = self.transposed() {
+            return axis.boundary(source, code, w);
+        }
         let q = self.labels.boundary(source, code >> self.shift, w);
         match &self.child {
             Some(child) => child.boundary(child.starts.cut(q, w), self.low(code), w),
@@ -21,6 +24,9 @@ impl Bands {
     }
 
     pub(in super::super) fn map(&self, source: Span, code: usize, w: &mut Work) -> Span {
+        if let Some(axis) = self.transposed() {
+            return axis.map(source, code, w);
+        }
         let terminal = self.labels.map(source, code >> self.shift, w);
         match &self.child {
             Some(child) => child.map(child.expand(terminal, w), self.low(code), w),
@@ -29,6 +35,9 @@ impl Bands {
     }
 
     pub(in super::super) fn owner(&self, terminal: usize, w: &mut Work) -> usize {
+        if self.object_rows.is_some() {
+            return self.labels.route(terminal, w).0;
+        }
         let pos = match &self.child {
             Some(child) => child.owner(terminal, w),
             None => terminal,
@@ -40,6 +49,9 @@ impl Bands {
     /// Root callers provide entire adjacent PS groups. Account only for
     /// excess over the number of stored high digits in those groups.
     pub(in super::super) fn weight(&self, source: Span, w: &mut Work) -> usize {
+        if let Some(axis) = self.transposed() {
+            return axis.weight(source, w);
+        }
         let Some(excess) = &self.excess else {
             return source.len();
         };
@@ -58,6 +70,9 @@ impl Bands {
         sigma: usize,
         w: &mut Work,
     ) -> Option<usize> {
+        if let Some(axis) = self.transposed() {
+            return axis.successor(row, code, w);
+        }
         if self.child.is_some() {
             if self.navigation.route {
                 return self.seek_down(row, code, w);
@@ -84,6 +99,9 @@ impl Bands {
     pub(in super::super) fn row(&self, r: Span, band: Span, w: &mut Work, emit: &mut Sink) -> bool {
         if band.is_empty() {
             return true;
+        }
+        if let Some(axis) = self.transposed() {
+            return axis.row(r, band, w, emit);
         }
         self.row_from(r, &band, 0, w, emit)
     }
@@ -123,6 +141,12 @@ impl Bands {
         if band.is_empty() {
             return true;
         }
+        if let Some(axis) = self.transposed() {
+            return band.clone().all(|o| {
+                let positions = axis.map(r.clone(), o, w);
+                positions.is_empty() || emit(o, positions, w)
+            });
+        }
         self.leaves_from(r, band, 0, w, emit)
     }
 
@@ -153,6 +177,9 @@ impl Bands {
         emit: Option<&mut Sink>,
         coverage: Option<usize>,
     ) -> u64 {
+        if let Some(axis) = self.transposed() {
+            return axis.intersect(a, b, w, emit);
+        }
         if let (None, Some(sigma)) = (&emit, coverage) {
             if a == b {
                 return self.weight(a, w) as u64;

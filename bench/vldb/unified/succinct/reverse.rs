@@ -26,7 +26,7 @@ impl Reverse {
     /// occur between X_p and Y_o. Ranks count groups before B, edges after.
     fn boundary(&self, index: &Relation, s: usize, w: &mut Work) -> usize {
         let row = index.p_cut(self.p, s, w);
-        let edge = index.bands.starts().cut(row, w);
+        let edge = index.bands.axis().cut(row, w);
         index.bands.boundary(edge, self.o, w)
     }
 
@@ -114,6 +114,22 @@ impl Relation {
         w: &mut Work,
         sink: Option<&mut dyn FnMut(u64) -> bool>,
     ) -> u64 {
+        if a.p == b.p && self.alignment == Alignment::Direct {
+            if let Some(matrix) = self.bands.object_matrix() {
+                return match sink {
+                    Some(out) => matrix.intersect(
+                        a.span.clone(),
+                        b.span.clone(),
+                        w,
+                        Some(&mut |r, w| {
+                            let (s, _) = self.label(r, w);
+                            out(self.domain[0].get(s, w))
+                        }),
+                    ),
+                    None => matrix.intersect(a.span.clone(), b.span.clone(), w, None),
+                };
+            }
+        }
         // Optional single-copy wordwise experiment. Preserve the ordinal
         // implementation for enumeration and out-of-budget masks.
         if sink.is_none() && a.span != b.span && self.want_lift(a.len(), b.len()) {

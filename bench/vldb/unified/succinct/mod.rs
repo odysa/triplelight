@@ -18,13 +18,29 @@ mod transport;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
-use bands::Bands;
+use bands::{Bands, Orientation};
 use bits::{Bits, Code, Matrix};
 use forest::Forest;
 use quotient::Quotients;
 use scan::Tail;
 use std::io;
 use terminals::Terminals;
+
+#[derive(Default)]
+struct Shape<'a> {
+    forest: Option<&'a str>,
+    axis: Orientation,
+}
+
+#[cfg(test)]
+impl<'a> From<Option<&'a str>> for Shape<'a> {
+    fn from(forest: Option<&'a str>) -> Self {
+        Self {
+            forest,
+            ..Default::default()
+        }
+    }
+}
 
 pub struct Relation {
     domain: [Alphabet; 3],
@@ -78,20 +94,17 @@ impl Relation {
         let (terminals, removed, expected) =
             Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
         let initial = preordered.then_some(objects);
-        let forest = if budget == 0 && quotient.is_none() && chain == "off" {
-            std::env::var("TL_SUCCINCT_FOREST").ok()
+        let forest = std::env::var("TL_SUCCINCT_FOREST").ok();
+        let shape = if budget == 0 && quotient.is_none() && chain == "off" {
+            Shape {
+                forest: forest.as_deref(),
+                axis: Orientation::requested(),
+            }
         } else {
-            None
+            Shape::default()
         };
-        let relation = Self::residual::<C>(
-            input,
-            terminals,
-            removed,
-            initial,
-            chain,
-            quotient,
-            forest.as_deref(),
-        );
+        let relation =
+            Self::residual::<C>(input, terminals, removed, initial, chain, quotient, shape);
         if let Some(price) = expected {
             let size = relation.size();
             assert_eq!(
@@ -112,7 +125,7 @@ impl Relation {
         initial: Option<Vec<u64>>,
         chain: &str,
         quotient: Option<usize>,
-        forest_mode: Option<&str>,
+        shape: Shape,
     ) -> Self {
         let preordered = initial.is_some();
         let mut objects = initial.unwrap_or_default();
@@ -144,6 +157,7 @@ impl Relation {
                 Alphabet::distinct(objects)
             },
         ];
+        let forest_mode = shape.forest;
         let ordinary = forest_mode
             .is_none()
             .then(|| Bits::starts(m, std::mem::take(&mut starts).into_iter()));
@@ -203,7 +217,11 @@ impl Relation {
         let quotients = quotient.and_then(|shift| {
             Quotients::build(shift, &stream, &positions, &subjects, domain[2].len())
         });
-        let bands = Bands::build(stream, positions, domain[2].len(), chain);
+        let bands = if shape.axis.use_objects(n, m, domain[2].len()) {
+            Bands::transpose(stream, positions, domain[2].len())
+        } else {
+            Bands::build(stream, positions, domain[2].len(), chain)
+        };
         Self {
             domain: domain.map(Alphabet::compact),
             subjects,

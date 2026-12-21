@@ -291,7 +291,8 @@ fn signed_programs_restore_all_orders_within_the_dispatch_budget() {
         }
     }
     for mode in ["direct", "positive", "strip", "cover"] {
-        let index = Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some(mode));
+        let index =
+            Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some(mode).into());
         check_index(&rows, &index);
         let mut w = Work::default();
         assert!(!index
@@ -300,7 +301,8 @@ fn signed_programs_restore_all_orders_within_the_dispatch_budget() {
             .scan(ORDERS[0], &[], 1, &mut w, &mut |_, _| panic!("no space")));
     }
     let one: Vec<_> = (0..300).map(|i| [i, 0, 0]).collect();
-    let index = Relation::residual::<u32>(&one, None, vec![], None, "off", None, Some("cover"));
+    let index =
+        Relation::residual::<u32>(&one, None, vec![], None, "off", None, Some("cover").into());
     check_index(&one, &index);
 }
 
@@ -330,8 +332,15 @@ fn transpose_scan_obeys_budget_order_and_early_stop() {
             }
         }
         for mode in ["positive", "strip", "cover"] {
-            let index =
-                Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some(mode));
+            let index = Relation::residual::<u32>(
+                &rows,
+                None,
+                vec![],
+                None,
+                "off",
+                None,
+                Some(mode).into(),
+            );
             let mut w = Work::default();
             for (sop, order) in [(false, ORDERS[0]), (true, ORDERS[1])] {
                 let mut expected = rows.clone();

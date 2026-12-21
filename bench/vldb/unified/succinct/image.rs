@@ -6,6 +6,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const OBJECTS: &[u8; 8] = b"TLSUCC11";
 const FOREST: &[u8; 8] = b"TLSUCC10";
 const CHAIN: &[u8; 8] = b"TLSUCC08";
 const PRUNED: &[u8; 8] = b"TLSUCC07";
@@ -106,6 +107,9 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
+        if self.bands.object_matrix().is_some() {
+            writer.header(&[u64::from_le_bytes(*OBJECTS)])?;
+        }
         if let Some(map) = &self.quotients {
             map.header(&mut writer)?;
         }
@@ -123,7 +127,7 @@ impl Relation {
                 None => *MAGIC,
             }),
             self.bands.edges() as u64,
-            self.bands.starts().ones() as u64,
+            self.bands.axis().ones() as u64,
         ])?;
         for d in &self.domain {
             d.encode(&mut writer)?;
@@ -159,6 +163,13 @@ impl Relation {
         }
         let mut reader = Decoder(payload);
         let mut magic = reader.word()?.to_le_bytes();
+        let objects = &magic == OBJECTS;
+        if objects {
+            magic = reader.word()?.to_le_bytes();
+            if !matches!(&magic, MAGIC | FOREST) {
+                return Err(malformed());
+            }
+        }
         let mut shift = None;
         if &magic == quotient::MAGIC {
             shift = Some(reader.number()?);
@@ -203,7 +214,11 @@ impl Relation {
             let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
             (subjects, predicates, None)
         };
-        let bands = Bands::decode(&mut reader, n, m, domain[2].len(), cuts)?;
+        let bands = if objects {
+            Bands::decode_objects(&mut reader, n, m, domain[2].len())?
+        } else {
+            Bands::decode(&mut reader, n, m, domain[2].len(), cuts)?
+        };
         let terminals = layout
             .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
             .transpose()?;
