@@ -330,3 +330,22 @@ python3 -B -m docs.vldb.role_retire_native "$GR" "$G6" \
 python3 -B -m docs.vldb.role_hold "$HOLD" \
   | cmp - bench/results/role-prefix-panels/held-early.json
 ```
+
+### Offline physical replay
+
+Run `python3 -B -m docs.vldb.role_recovery` at repository root.
+This reads the [original controls](../../bench/results/role-prefix-panels/captures.json.gz)
+and the [recovery archive](../../bench/results/role-prefix-panels/recovery.json.gz).
+Every slot retains its request, stdout, stderr, verdict and resource
+observation. Each panel retains the original design and binary, packet and
+image digests. The verifier checks the schedule and resource limits, then
+reconstructs the independent logical forecasts and matches the binary's
+flags, answers, counters and exact peaks. The command also checks the later
+Early controls separately. A test in CI executes fresh examples at the
+forecast cap and one record below it.
+
+The evidence measures records retained during search. Allocator overhead,
+process RSS, preprocessing and input mappings are distinct quantities.
+Execution times on this shared development machine cannot establish
+relative latency. The construction switches used to test byte identity in
+`trial/group_panel.py` do not change the serialized relation or reader.
