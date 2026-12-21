@@ -201,6 +201,17 @@ impl Fixture {
         let mut raw = Vec::new();
         let shared = std::env::var("TL_SHARED_POS").as_deref() == Ok("share");
         let receipt = production::dump(if shared { b'C' } else { b'A' }, &base, &mut raw).unwrap();
+        if shared {
+            println!(
+                "shared native layout adaptive={} donor references={}",
+                receipt["adaptive"], receipt["references"]
+            );
+            assert_eq!(receipt["shared_pos"], true);
+            assert!(receipt["references"].as_u64().unwrap() > 0);
+            if std::env::var("TL_ADAPTIVE").as_deref() == Ok("all") {
+                assert_eq!(receipt["adaptive"], true);
+            }
+        }
         fs::create_dir(&terms).unwrap();
         for name in ["MANIFEST", "dictionary.unified"] {
             fs::copy(base.join(name), terms.join(name)).unwrap();

@@ -12,3 +12,7 @@ publish = false
 production = { path = "../production" }
 triplelight = { path = "../../../..", default-features = false, features = ["rdfs"] }
 serde_json = "1"
+tiny_http = { path = "../../../../vendor/tiny_http" }
+
+[dev-dependencies]
+rayon = "1.12"

@@ -147,3 +147,29 @@ The `startup` field repeats the opening cost and is never a query delta.
 Enable the native `TL_MEMORY_LOG` with an existing empty file to record
 the matching per-request executor reservations and spills. These
 diagnostics require no HTTP tracing. Keep both disabled in timed runs.
+
+## Loopback HTTP
+
+`bridge::serve(bridge, port, timeout, memory_mib)` consumes the verified
+snapshot in a dedicated worker process. It invokes the repository's
+existing read-only `serve` implementation and the same patched tiny-http
+as the main executable. Loading resolves to that snapshot alone.
+No path from the caller selects the update server. This benchmark
+accepts only an unset `TRIPLELIGHT_HOST` or exactly `127.0.0.1`.
+Use an unused nonzero port, positive timeout and memory limit, and
+a private `TRIPLELIGHT_SCRATCH_DIR` for the native stale-spill sweeper.
+An inability to bind fails the process as in the native CLI.
+
+Match `--no-stats` across the native controls. The transport uses one
+worker per available CPU with the ordinary HTTP query memory and timeout
+checks. Keep native block cache tracing disabled in this transport.
+Its counters are blind to the experimental relation and the standalone
+dictionary. Validate the same requests with the serial embedded
+diagnostic path. Do not substitute its timings for HTTP latency.
+
+The loopback integration test compares all native reference responses,
+a separate 8,201-row scan and a four-triple CONSTRUCT. It exercises
+concurrent requests, attempts updates via both routes and verifies the
+absence of the inserted triple. In the forced shared/adaptive run it also
+checks that the disk reference used actual POS donor references. The
+paired CRJ trace comes from a fresh process with no native permutations.

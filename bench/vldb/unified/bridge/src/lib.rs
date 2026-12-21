@@ -2,10 +2,13 @@
 //! Terms come from a separately verified, stripped dictionary directory.
 //! No native ordered index is opened by this crate.
 mod embedded;
+mod http;
 mod meter;
 mod ordered;
 
 pub use embedded::{Limits, run_ids, run_ids_measured, run_owned, run_owned_measured};
+pub use http::serve;
+use http::{entailment_arg, load};
 use meter::Meter;
 pub use meter::Totals;
 use ordered::{Read, Relation};
