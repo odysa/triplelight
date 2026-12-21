@@ -30,6 +30,7 @@ triplelight-rdfs = { workspace = true, optional = true }
 triplelight-iri.workspace = true
 rust_decimal.workspace = true
 num-bigint.workspace = true
+oxsdatatypes = "=0.2.3"
 rayon.workspace = true
 foldhash.workspace = true
 regex.workspace = true

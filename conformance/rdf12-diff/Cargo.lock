@@ -875,6 +875,7 @@ dependencies = [
  "foldhash",
  "md-5",
  "num-bigint",
+ "oxsdatatypes",
  "rayon",
  "regex",
  "rust_decimal",

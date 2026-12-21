@@ -1,4 +1,6 @@
 //! SPARQL expression evaluation over resolved terms. `None` is the SPARQL "error" value.
+mod comparison;
+use comparison::{equal, relation};
 pub(super) mod extend;
 mod filter;
 mod lexical;
@@ -247,50 +249,6 @@ pub(super) fn arith(op: char, a: &Term, b: &Term) -> Option<Term> {
     num_op(op, num(a)?, num(b)?).map(Num::term)
 }
 
-/// Value comparison for `=`, `<` etc. `None` = type error.
-fn compare(a: &Term, b: &Term) -> Option<Ordering> {
-    if let (Some(x), Some(y)) = (num(a), num(b)) { return num_cmp(x, y) }
-    match (a, b) {
-        (Term::Literal(x), Term::Literal(y)) => {
-            let comparable = (x.datatype() == y.datatype() && x.language() == y.language() && same_direction(x, y))
-                && (is_stringish(x) || matches!(xsd_local(x), Some("dateTime" | "date" | "time" | "boolean")));
-            if comparable { Some(x.value().cmp(y.value())) } else { None }
-        }
-        _ => None,
-    }
-}
-
-/// Two literals have the same base direction (SPARQL 1.2): `"a"@en--ltr` and `"a"@en--rtl` are different values.
-#[cfg(feature = "rdf-12")]
-fn same_direction(x: &Literal, y: &Literal) -> bool { x.direction() == y.direction() }
-#[cfg(not(feature = "rdf-12"))]
-fn same_direction(_: &Literal, _: &Literal) -> bool { true }
-
-fn equal(a: &Term, b: &Term) -> Option<bool> {
-    if a == b { return Some(true) }
-    // SPARQL 1.2 sameValue (§17.4.2.2) on two triple terms: component-wise; true if every pair is equal, an error if
-    // any pair is an error, otherwise false. (A triple term and any other term are simply unequal, below.)
-    #[cfg(feature = "rdf-12")]
-    if let (Term::Triple(x), Term::Triple(y)) = (a, b) {
-        let parts = [
-            equal(&x.subject.clone().into(), &y.subject.clone().into()),
-            Some(x.predicate == y.predicate),
-            equal(&x.object, &y.object),
-        ];
-        if parts.iter().all(|p| *p == Some(true)) { return Some(true) }
-        if parts.iter().any(Option::is_none) { return None }
-        return Some(false);
-    }
-    match compare(a, b) {
-        Some(o) => Some(o == Ordering::Equal),
-        None => match (a, b) {
-            (Term::Literal(x), Term::Literal(y)) if xsd_local(x).is_some() && xsd_local(y).is_some() && x.datatype() != y.datatype() && !is_stringish(x) && !is_stringish(y) => None,
-            (Term::Literal(_), Term::Literal(_)) => Some(false),
-            _ => Some(false),
-        },
-    }
-}
-
 /// Total order used by ORDER BY / MIN / MAX: unbound < blank < IRI < literal (< triple term, SPARQL 1.2 §15.1).
 pub(super) fn order_cmp(a: Option<&Term>, b: Option<&Term>) -> Ordering {
     fn class(t: Option<&Term>) -> u8 {
@@ -426,10 +384,10 @@ pub(super) fn eval(
         Expression::Not(a) => Some(bool_term(!ebv(&v(a)?)?)),
         Expression::Equal(a, b) => Some(bool_term(equal(&v(a)?, &v(b)?)?)),
         Expression::SameTerm(a, b) => Some(bool_term(v(a)? == v(b)?)),
-        Expression::Greater(a, b) => Some(bool_term(compare(&v(a)?, &v(b)?)? == Ordering::Greater)),
-        Expression::GreaterOrEqual(a, b) => Some(bool_term(compare(&v(a)?, &v(b)?)? != Ordering::Less)),
-        Expression::Less(a, b) => Some(bool_term(compare(&v(a)?, &v(b)?)? == Ordering::Less)),
-        Expression::LessOrEqual(a, b) => Some(bool_term(compare(&v(a)?, &v(b)?)? != Ordering::Greater)),
+        Expression::Greater(a, b) => Some(bool_term(relation(&v(a)?, &v(b)?, Ordering::is_gt)?)),
+        Expression::GreaterOrEqual(a, b) => Some(bool_term(relation(&v(a)?, &v(b)?, Ordering::is_ge)?)),
+        Expression::Less(a, b) => Some(bool_term(relation(&v(a)?, &v(b)?, Ordering::is_lt)?)),
+        Expression::LessOrEqual(a, b) => Some(bool_term(relation(&v(a)?, &v(b)?, Ordering::is_le)?)),
         Expression::In(a, list) => {
             let x = v(a)?;
             let mut err = false;
@@ -733,7 +691,7 @@ impl NumFilter {
         Ok(match self {
             NumFilter::Cmp(o, eq, a, b) => {
                 let (Some(x), Some(y)) = (a.eval(r, val)?, b.eval(r, val)?) else { return Ok(None) };
-                num_cmp(x, y).map(|c| c == *o || (*eq && c == Ordering::Equal))
+                Some(num_cmp(x, y).is_some_and(|c| c == *o || (*eq && c == Ordering::Equal)))
             }
             NumFilter::And(a, b) => match (a.eval(r, val)?, b.eval(r, val)?) {
                 (Some(false), _) | (_, Some(false)) => Some(false),

@@ -960,6 +960,7 @@ dependencies = [
  "foldhash",
  "md-5",
  "num-bigint 0.4.8",
+ "oxsdatatypes",
  "rayon",
  "regex",
  "rust_decimal",
