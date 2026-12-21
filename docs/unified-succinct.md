@@ -5146,3 +5146,94 @@ rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
 python3 -B sparse_check.py --data "$DATA" --builder "$OUT/stream" \
   --driver "$OUT/rank-compare" --output "$OUT/a72"
 ```
+
+## A73 constructing the object alphabet without a full comparison sort
+
+The POS pass retains one object occurrence per distinct PO pair.
+Let `D` be the number of such labels, `K` the object alphabet size
+and `N` the distinct triple count. Thus `K ≤ D ≤ N`. The A60
+inventory sorted and deduplicated these `D` labels even on a
+single-predicate tape. A73 changes only their preparation.
+The SPO scatter, role encodings, projected object choice, rank
+policy and image checks remain independent.
+
+```text
+A60   POS -> per-predicate distinct object runs -> sort all -> unique
+A73   POS -> same runs -> compare run boundaries
+                     |-> strict -> already unique
+                     |-> ordered ties -> adjacent deduplication
+                     |-> inversion -> bounded tag windows -> bitset labels
+                                      |-> uncovered labels -> sort and unique
+                                      |-> reverse merge into original array
+Both  same ascending object alphabet -> checked SPO scatter -> same image
+```
+
+`TL_SUCCINCT_INVENTORY` chooses a construction ablation in the
+two-tape writer. Omitting it or passing an unknown value keeps
+the original sort and receipt. The following explicit policies
+include a POS-phase `inventory` record in the stream CLI.
+
+| Policy | Decision |
+|---|---|
+| `sort` | Sort and deduplicate all PO labels |
+| `ordered` | Elide the sort on globally ordered labels |
+| `bitmap` | Also admit a complete bounded cover on inversions |
+| `mixed` | If the complete cover fails, admit affordable individual tags |
+
+Within each predicate the retained labels strictly increase because
+the input reader validates POS order and removes repeated triples.
+A test at each run boundary suffices to detect global strict order,
+equality without decrease, or a genuine inversion. Only the last
+case calls for the cover on an enabled policy.
+
+For each high nibble `t` of an opaque 64-bit object ID, compute the
+minimum, maximum and number `Dₜ` of retained labels. The bitmap for
+an occupied tag needs `Wₜ = 1 + floor((maxₜ−minₜ)/64)` words.
+The tag split bounds every span by `2^60` and the aggregate word
+count by `2^58` even with endpoints zero and `u64::MAX`. Allocate
+all windows when `ΣWₜ ≤ floor(3D/4)`. In mixed mode, if that
+test fails, take each tag satisfying `Wₜ ≤ floor(3Dₜ/4)`. A failed
+reservation or empty selection keeps the entire sort. These checks
+use bounded word counts before any bitmap allocation.
+
+**Invariant.** Compact the uncovered labels into the original array,
+marking covered entries and counting newly set bits. Sort and
+deduplicate the residual. Its distinct length plus the number of
+occupied bits is exactly `K` and cannot exceed the original capacity.
+Fill the array backwards in descending tag order. Each selected tag
+enumerates occupied words and set bits from high to low. For every
+other tag copy its residual slice with overlap permitted. Initially
+the write cursor exceeds the read cursor by the number of marked
+IDs. Each mark consumes one of that difference and a residual copy
+changes both cursors equally. Therefore the procedure cannot overwrite
+an unconsumed ID. It ends at zero and yields every label once in
+ascending order. Consequently the remainder of the build sees
+exactly the old ranks and emits bit-identical bytes under either
+A72 sampling profile.
+
+**Work and space.** With `R` uncovered labels and `W` allocated
+words, the inventory after the input scan costs
+`O(D + W + R log(1+R))`. A complete admitted cover costs linear
+work, though random marks can be slower than a sort on tiny inputs.
+The fully sparse case pays the profile pass plus the old sort.
+The unselected labels use the original array. The only added
+length-dependent reservation has `8W ≤ 6D` bytes. The input chunk
+of 393,216 bytes has already been dropped before this reservation.
+The POS vector capacity charge on a 64-bit target is
+
+```text
+8N + 16 min(N, 32768) + max(393216, 8W).
+```
+
+This fits the original first phase of A60. At the WD2 row bound
+even the maximum admitted temporary bitmap of 7,521,406,784 bytes
+gives a POS-phase array peak of 17,550,473,456 bytes, below the
+unchanged 19,179,741,644-byte overall planning ceiling. The receipt
+counts vector capacities, includes the two predicate arrays and
+separates the bitmap request before admission from its actual charge.
+Fixed metadata, allocator rounding, runtime memory, external streams,
+the output buffer and page cache are separate. No new scratch files
+are needed. The reserve check can handle reported allocation failure.
+It cannot protect against an overcommitting operating system killing
+the process when touched pages become resident. No bounded-time
+or throughput gain follows merely from eliminating comparisons.
