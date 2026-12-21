@@ -151,6 +151,9 @@ jobs:
           TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
           python3 -B -m unittest discover -s bench/vldb/crj -p test_cache_pairs.py
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_project_ledger.py
+          python3 -B bench/vldb/crj/project_report.py bench/results/crj-projection/ledger.json.gz > "$RUNNER_TEMP/crj-projection.md"
+          cmp bench/results/crj-projection/report.md "$RUNNER_TEMP/crj-projection.md"
           python3 -B -m unittest bench.vldb.crj.test_unary_factors
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-training > "$RUNNER_TEMP/crj-training.json"
           cmp bench/results/crj-training/summary.json "$RUNNER_TEMP/crj-training.json"

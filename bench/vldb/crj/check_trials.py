@@ -29,7 +29,7 @@ def check_settings(settings, recorded):
     raise ValueError("policy controls changed")
 
 
-def inspect(root):
+def inspect(root, *, resolve=controls):
     def read(name):
         return json.loads((root / name).read_bytes())
 
@@ -42,7 +42,7 @@ def inspect(root):
         require(Path(name).name == name and checksum(root / name) == sha, "changed file")
     arms = list(dict.fromkeys(tag for _, tag in m["schedule"]))
     if "policy_controls" in m:
-        settings = {a: controls(a) for a in arms}
+        settings = {a: resolve(a) for a in arms}
         check_settings(settings, m["policy_controls"])
         require(m["factor_policy"] == {a: c["factor"] for a, c in settings.items() if c["factor"]},
                 "factor overrides changed")
