@@ -34,7 +34,7 @@ impl Bands {
 
 impl Detached {
     fn span(&self, c: &Column, rows: &Span, w: &mut Work) -> Span {
-        if rows.len() == self.rows {
+        if rows.len() == self.support.universe(self.rows) {
             0..c.hits.len()
         } else {
             c.hits.map(rows.clone(), w)
@@ -43,15 +43,25 @@ impl Detached {
 
     /// Place the direct occurrences against the far end. Iterate columns
     /// backwards but preserve increasing PS order within each run.
-    fn gather(&self, rows: &Span, input: &[u32], output: &mut [u32], w: &mut Work) -> usize {
+    fn gather(
+        &self,
+        rows: &Span,
+        base: usize,
+        input: &[u32],
+        output: &mut [u32],
+        w: &mut Work,
+    ) -> usize {
+        if rows.is_empty() {
+            return 0;
+        }
         let mut start = output.len();
         for c in self.columns.iter().rev() {
             w.read_bytes += 8;
             let span = self.span(c, rows, w);
             start -= span.len();
             let mut at = start;
-            c.hits.owners(span, w, |row, _| {
-                output[at] = input[row - rows.start];
+            c.hits.owners(span, w, |row, w| {
+                output[at] = input[self.logical(row, w) - base];
                 at += 1;
             });
         }
@@ -73,13 +83,14 @@ impl Detached {
             return true;
         }
         let kept = self.live.map(&rows, w);
+        let local = self.direct(&rows, w);
         let save = rows.len() <= tmp.len();
         let mass = if save {
             tmp[..rows.len()].copy_from_slice(&tags[..rows.len()]);
             w.buffered += rows.len() as u64;
-            self.gather(&rows, tmp, tags, w)
+            self.gather(&local, rows.start, tmp, tags, w)
         } else {
-            self.gather(&rows, tags, tmp, w)
+            self.gather(&local, rows.start, tags, tmp, w)
         };
         let split = tags.len() - mass;
         if !kept.is_empty() {
@@ -97,7 +108,14 @@ impl Detached {
             direct.copy_from_slice(&tmp[tmp.len() - mass..]);
             w.buffered += mass as u64;
         }
-        let (mut i, mut pos) = (0, 0);
+        let (mut i, mut pos) = (
+            if local.is_empty() {
+                self.columns.len()
+            } else {
+                0
+            },
+            0,
+        );
         let mut advance = |stop: usize, w: &mut Work, send: &mut Leaf| {
             while let Some(c) = self.columns.get(i) {
                 w.read_bytes += 8;
@@ -106,7 +124,7 @@ impl Detached {
                 }
                 i += 1;
                 let begin = pos;
-                pos += self.span(c, &rows, w).len();
+                pos += self.span(c, &local, w).len();
                 if pos != begin && !send(c.code as u32, &mut direct[begin..pos], w) {
                     return false;
                 }
@@ -162,14 +180,17 @@ impl Detached {
         let mut cursor = vec![0u32; self.rows];
         for c in &self.columns {
             w.read_bytes += 8;
-            c.hits.owners(0..c.hits.len(), w, |row, _| cursor[row] += 1);
+            c.hits.owners(0..c.hits.len(), w, |row, w| {
+                cursor[self.logical(row, w)] += 1
+            });
         }
         w.buffered += (self.rows + n - r) as u64;
         let cuts = self.insert_gaps(&mut values, &mut cursor, old.as_ref(), w);
         drop(old);
         for c in &self.columns {
             w.read_bytes += 8;
-            c.hits.owners(0..c.hits.len(), w, |row, _| {
+            c.hits.owners(0..c.hits.len(), w, |row, w| {
+                let row = self.logical(row, w);
                 values[cursor[row] as usize] = c.code as u32;
                 cursor[row] += 1;
             });

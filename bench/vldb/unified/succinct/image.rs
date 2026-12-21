@@ -6,6 +6,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const LOCAL: &[u8; 8] = b"TLSUCC15";
 const DETACHED: &[u8; 8] = b"TLSUCC14";
 const FORKS: &[u8; 8] = b"TLSUCC13";
 const PAIRED: &[u8; 8] = b"TLSUCC12";
@@ -110,7 +111,9 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
-        if self.bands.is_detached() {
+        if self.bands.is_local() {
+            writer.header(&[u64::from_le_bytes(*LOCAL)])?;
+        } else if self.bands.is_detached() {
             writer.header(&[u64::from_le_bytes(*DETACHED)])?;
         } else if self.bands.is_forked() {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
@@ -175,7 +178,8 @@ impl Relation {
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
-        let detached = &magic == DETACHED;
+        let local = &magic == LOCAL;
+        let detached = local || &magic == DETACHED;
         if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
             if !matches!(&magic, MAGIC | FOREST) {
@@ -231,7 +235,7 @@ impl Relation {
             (subjects, predicates, None)
         };
         let bands = if detached {
-            Bands::decode_isolated(&mut reader, n, m, domain[2].len())?
+            Bands::decode_isolated(&mut reader, n, m, domain[2].len(), local)?
         } else if forks {
             Bands::decode_tree(&mut reader, n, m, domain[2].len())?
         } else if paired {
@@ -370,5 +374,56 @@ mod signed_tests {
         assert!(!read(2, 1 | (3 << 8) | (7 << 16)));
         assert!(!read(9, 0x0807060504030201));
         assert!(!read(u64::MAX, 0));
+    }
+    #[test]
+    fn reject_malformed_local_mask_headers_and_wrong_generation() {
+        let mut starts = vec![];
+        let mut labels = vec![];
+        for row in 0..517u32 {
+            starts.push(labels.len());
+            if (103..232).contains(&row) {
+                labels.extend(0..8);
+            }
+            labels.push(row + 8);
+        }
+        let n = labels.len();
+        let axis = super::super::Orientation::Local {
+            toll: 0,
+            guard: false,
+        };
+        let bands = axis.build(labels, starts, 525, "off");
+        assert!(bands.is_local());
+        let mut data = vec![];
+        bands
+            .encode(&mut Encoder {
+                out: Some(&mut data),
+                check: SEED,
+                size: Size::default(),
+            })
+            .unwrap();
+        let valid = |buf: &[u8], local| {
+            let mut input = Decoder(buf);
+            Bands::decode_isolated(&mut input, n, 517, 525, local).is_ok() && input.0.is_empty()
+        };
+        assert!(valid(&data, true));
+        assert!(!valid(&data, false));
+        let tag = u64::from_le_bytes(data[..8].try_into().unwrap());
+        assert_eq!(tag >> 35, 2);
+        for (index, value) in [
+            (0, tag | (1 << 63)),
+            (0, tag & ((1 << 35) - 1)),
+            (1, 0),
+            (1, u64::MAX),
+            (1, (129 << 32) | 500),
+            (1, (517 << 32)),
+            (2, 130 << 32),
+        ] {
+            let mut bad = data.clone();
+            bad[index * 8..index * 8 + 8].copy_from_slice(&value.to_le_bytes());
+            assert!(!valid(&bad, true));
+        }
+        for i in (0..data.len()).step_by(8) {
+            assert!(!valid(&data[..i], true));
+        }
     }
 }

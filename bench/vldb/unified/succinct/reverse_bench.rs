@@ -205,6 +205,8 @@ enum Detachment {
     Free,
     Toll64,
     Toll512,
+    Local0,
+    Local64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -369,6 +371,13 @@ fn main() {
         (10, Some("envelope")) => &[Pruned, Shared, All],
         (8, Some("chain-spo" | "chain-pos")) => &[Optimal, Near, Route, Fused],
         (8, Some("forkjoin-pos")) => &[ForkRank, ForkFull, ForkLocal, ForkMerge, ForkPlan],
+        (12, Some("local-pos" | "local-spo")) => &[
+            Closure(Detachment::Ternary),
+            Closure(Detachment::Free),
+            Closure(Detachment::Local0),
+            Closure(Detachment::Toll64),
+            Closure(Detachment::Local64),
+        ],
         (12, Some("closure-pos" | "closure-spo")) => &[
             Closure(Detachment::Ternary),
             Closure(Detachment::Ordinal64),
@@ -389,6 +398,7 @@ fn main() {
             " | pruned off pruned uniform adaptive | envelope off pruned shared all",
             " | chain-spo flat optimal | chain-pos flat optimal",
             " | forkjoin-pos flat branch",
+            " | local-pos/local-spo flat ternary free local0 toll64 local64",
             " | closure-pos/closure-spo flat ternary toll64 free toll64 toll512",
             " | ternary-pos/ternary-spo flat branch branch fixed priced priced",
             " | quotient-pos stable greedy packed1 lifted1 lifted3",

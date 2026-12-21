@@ -221,3 +221,141 @@ fn every_truncation_fails() {
         assert!(Relation::open(&bytes[..i]).is_err());
     }
 }
+
+fn coverage_fixture(interval: bool, overlap: bool) -> Vec<Triple> {
+    let mut data = Vec::new();
+    for i in 0..517u64 {
+        let s = if i == 516 { u64::MAX } else { 17 * i };
+        let active = if interval {
+            (103..232).contains(&i)
+        } else {
+            i % 4 == 0
+        };
+        if active {
+            for value in 0..8 {
+                let o = if value == 7 { u64::MAX } else { value * 100 };
+                data.extend([[s, u64::MAX, o]; 2]);
+            }
+        }
+        if !active || overlap {
+            data.push([s, u64::MAX, 1001 + i]);
+        }
+    }
+    data.sort_unstable();
+    data
+}
+
+#[test]
+fn local_row_ranks_reopen_and_restore_all_four_shapes() {
+    for interval in [false, true] {
+        for overlap in [false, true] {
+            let rows = coverage_fixture(interval, overlap);
+            let old = image(
+                &rows,
+                Orientation::Detached {
+                    toll: 0,
+                    guard: false,
+                },
+                None,
+            );
+            let bytes = image(
+                &rows,
+                Orientation::Local {
+                    toll: 0,
+                    guard: false,
+                },
+                None,
+            );
+            assert_eq!(&bytes[..8], b"TLSUCC15");
+            assert!(bytes.len() < old.len());
+            let rel = Relation::open(&bytes).unwrap().with_alignment("fork-merge");
+            let part = rel.bands.detached().unwrap();
+            let target = if !overlap {
+                1
+            } else if interval {
+                2
+            } else {
+                3
+            };
+            assert_eq!(part.support.tag(), target, "{interval:?} {overlap:?}");
+            let mut w = Work::default();
+            let mut j = 0;
+            for i in 0..part.rows {
+                let yes = if interval {
+                    (103..232).contains(&i)
+                } else {
+                    i % 4 == 0
+                };
+                assert_eq!(part.direct(&(i..i + 1), &mut w), j..j + usize::from(yes));
+                if yes {
+                    assert_eq!(part.logical(j, &mut w), i);
+                    j += 1;
+                }
+            }
+            let probes = [
+                [0, u64::MAX, 0],
+                [17, u64::MAX, 101],
+                [1700, u64::MAX, 100],
+                [1768, u64::MAX, 600],
+                [1785, u64::MAX, 1106],
+                [u64::MAX, u64::MAX, u64::MAX],
+            ];
+            for order in ORDERS {
+                let oracle = sorted(&rows, order);
+                let mut actual = vec![];
+                rel.visit(order, &[], 0, None, &mut w, &mut |t| {
+                    actual.push(t);
+                    true
+                });
+                assert_eq!(actual, oracle);
+                for q in probes {
+                    check_lookups(&rel, &oracle, order, q);
+                }
+            }
+            check_intersections(&rel, &rows, &probes);
+            let (values, cuts, _) = rel.bands.restore_forks(1 << 20, &mut w).unwrap();
+            let expected = sorted(&rows, ORDERS[2]);
+            assert_eq!(cuts.ones(), part.rows);
+            assert_eq!(values.len(), expected.len());
+            for (&o, t) in values.iter().zip(expected) {
+                assert_eq!(rel.domain[2].get(o as usize, &mut w), t[2]);
+            }
+        }
+    }
+}
+
+#[test]
+fn local_support_declines_a_full_union_without_a_wire_change() {
+    let data = fixture(true);
+    for guard in [false, true] {
+        assert_eq!(
+            image(&data, Orientation::Local { toll: 0, guard }, None),
+            image(&data, Orientation::Detached { toll: 0, guard }, None)
+        );
+    }
+}
+
+#[test]
+fn sparse_support_and_hole_complement_use_identical_local_ordinals() {
+    let m = 4103;
+    let owners = [0, 1, 3, 55, 258, 1020, 4101, 4102];
+    for overlap in [false, true] {
+        let keep: Vec<usize> = (0..m)
+            .filter(|row| overlap || !owners.contains(row))
+            .collect();
+        let live = Rows::build(m, &keep);
+        let mut columns = vec![owners.map(|x| x as u32).to_vec(); 16];
+        let (support, saved) = Support::plan(m, keep.len(), &mut columns);
+        assert!(saved > 0);
+        assert_eq!(support.tag(), if overlap { 3 } else { 1 });
+        assert!(columns.iter().all(|v| v.iter().copied().eq(0..8)));
+        let mut w = Work::default();
+        for row in 0..=m {
+            let j = owners.partition_point(|&x| x < row);
+            assert_eq!(support.rank(row, &live, &mut w), j);
+            if owners.contains(&row) {
+                assert_eq!(support.owner(j, &live, &mut w), row);
+            }
+        }
+    }
+}

@@ -132,6 +132,15 @@ impl Rows {
         self.rank(rows.start, w)..self.rank(rows.end, w)
     }
 
+    pub(super) fn missing(&self, i: usize, w: &mut Work) -> usize {
+        match self {
+            Self::All => unreachable!("no omitted owners"),
+            Self::Empty => i,
+            Self::Dense(bits) => bits.select(false, i, w),
+            Self::Holes { pairs, .. } => at(pairs, i, w),
+        }
+    }
+
     pub(super) fn owner(&self, idx: usize, w: &mut Work) -> usize {
         match self {
             Self::All => idx,

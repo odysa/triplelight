@@ -18,6 +18,10 @@ pub(in super::super) enum Orientation {
     BranchPrice,
     BranchDepth(usize),
     Ternary(Option<usize>),
+    Local {
+        toll: u32,
+        guard: bool,
+    },
     Detached {
         toll: u32,
         guard: bool,
@@ -35,13 +39,18 @@ impl Orientation {
                 let Some((policy, price)) = v.split_once('-') else {
                     return Self::Rows;
                 };
-                price
-                    .parse()
-                    .ok()
-                    .map_or(Self::Rows, |toll| Self::Detached {
-                        toll,
-                        guard: policy == "closure",
-                    })
+                let guard = policy == "closure";
+                if let Some(amount) = price.strip_prefix("local-") {
+                    amount
+                        .parse()
+                        .ok()
+                        .map_or(Self::Rows, |toll| Self::Local { toll, guard })
+                } else {
+                    price
+                        .parse()
+                        .ok()
+                        .map_or(Self::Rows, |toll| Self::Detached { toll, guard })
+                }
             }
             Ok("object") => Self::Objects,
             Ok("price") => Self::Price,
@@ -79,7 +88,12 @@ impl Orientation {
             return Bands::build(input, positions, objects, chain);
         }
         match self {
-            Self::Detached { toll, guard } => Bands::detach(input, positions, objects, toll, guard),
+            Self::Detached { toll, guard } => {
+                Bands::detach(input, positions, objects, toll, guard, false)
+            }
+            Self::Local { toll, guard } => {
+                Bands::detach(input, positions, objects, toll, guard, true)
+            }
             Self::Paired(d) => {
                 let shift = d.unwrap_or_else(|| super::width(n).div_ceil(2).clamp(1, 15));
                 Bands::pair(input, positions, objects, shift)

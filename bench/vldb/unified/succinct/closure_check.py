@@ -72,9 +72,30 @@ FIELDS = ("n", "groups", "objects", "depth", "selected", "sparse", "moved", "mas
           "live", "live_bytes", "mask_sha256", "proof_pairs", "non_top_k")
 
 
-def check(blob, expected):
+def projection(blob, start, m, live, members, mode, expand):
+    if mode == 0:
+        return start, m, range(m)
+    if mode == 1:
+        n = m - live
+        require(0 < n < m, "implicit complement")
+        if not expand:
+            return start, n, None
+        other = set(members)
+        return start, n, array("I", (r for r in range(m) if r not in other))
+    if mode == 2:
+        lo, n = struct.unpack_from("<II", blob, start)
+        require(m-live < n < m and lo+n <= m, "interval")
+        return start+8, n, range(lo, lo+n)
+    require(mode == 3, "unknown local support")
+    n, = struct.unpack_from("<Q", blob, start)
+    require(m-live < n < m, "local dimension")
+    end, _, owners = labels(blob, start+8, m, n, expand)
+    return end, n, owners
+
+
+def check(blob, expected, *, metadata=None):
     """Independently require exact physical membership on real training dumps."""
-    if blob[:8] != b"TLSUCC14":
+    if blob[:8] not in (b"TLSUCC14", b"TLSUCC15"):
         n, m, o, h, *_ = inspect(blob, expected)
         return n, m, o, h, 0, 0, 0, 0, m, 0, "", n if expected is not None else 0, 0
     tag, n, m = struct.unpack_from("<8sQQ", blob, 8)
@@ -90,20 +111,35 @@ def check(blob, expected):
     require(0 < columns <= o, columns)
     expand = expected is not None
     start += 8
-    base, live, members = retained(blob, start, m, flags >> 1, expand)
-    at = base
-    moved = sparse = 0
+    mode = flags >> 3
+    require(bool(mode) == (blob[:8] == b"TLSUCC15"), "local generation")
+    base, live, members = retained(blob, start, m, (flags >> 1) & 3, expand)
+    if mode and expand:
+        members = array("I", members)
+    at, dimension, owners = projection(blob, base, m, live, members, mode, expand)
+    directory = at-base
+    moved = sparse = global_price = 0
     selected = {}
     last = -1
     for _ in range(columns):
         code, t = struct.unpack_from("<II", blob, at)
-        require(last < code < o and 0 < t <= m, "invalid column")
-        at, b, hits = labels(blob, at+8, m, t, expand)
+        require(last < code < o and 0 < t <= dimension, "invalid column")
+        at, b, hits = labels(blob, at+8, dimension, t, expand)
+        global_price += 8 * (1 + layout(m, t)[0])
+        if mode and expand:
+            hits = array("I", (owners[j] for j in hits))
         last = code
         moved += t
         sparse += int(b > 0)
         selected[code] = hits
     require(moved <= n, "too many direct positions")
+    saved = global_price - (at-base)
+    require((mode and saved > 0 and dimension <= moved) or (not mode and saved == 0), "support price")
+    if mode and expand:
+        union = set(r for hits in selected.values() for r in hits)
+        require(union == set(owners) and len(union.union(members)) == m, "support coverage")
+    if metadata is not None:
+        metadata.update(kind=mode, dimension=dimension, directory=directory, saved=saved)
     non_top = 0
     suffix = None
     if expand:

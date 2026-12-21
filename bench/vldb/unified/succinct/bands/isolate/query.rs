@@ -14,6 +14,15 @@ impl Column {
 }
 
 impl Detached {
+    pub(super) fn direct(&self, rows: &Span, w: &mut Work) -> Span {
+        if rows.len() == self.rows {
+            return 0..self.support.universe(self.rows);
+        }
+        self.support.map(rows, &self.live, w)
+    }
+    pub(super) fn logical(&self, i: usize, w: &mut Work) -> usize {
+        self.support.owner(i, &self.live, w)
+    }
     fn lower(&self, code: usize, w: &mut Work) -> usize {
         self.columns.partition_point(|c| {
             w.read_bytes += 8;
@@ -41,14 +50,15 @@ impl Detached {
 
     pub(in super::super) fn map(&self, rows: Span, code: usize, w: &mut Work) -> Span {
         if let Some(c) = self.find(code, w) {
-            return c.span(&rows, w);
+            return c.span(&self.direct(&rows, w), w);
         }
         self.inner.map(self.internal(&rows, w), code, w)
     }
 
     pub(in super::super) fn boundary(&self, row: usize, code: usize, w: &mut Work) -> usize {
         if let Some(c) = self.find(code, w) {
-            return c.base + c.hits.rank(row, w);
+            let index = self.support.rank(row, &self.live, w);
+            return c.base + c.hits.rank(index, w);
         }
         let slot = self.inner.axis().cut(self.live.rank(row, w), w);
         self.inner.boundary(slot, code, w)
@@ -57,7 +67,7 @@ impl Detached {
     pub(in super::super) fn owner(&self, ordinal: usize, w: &mut Work) -> usize {
         if ordinal >= self.columns[0].base {
             let c = self.owner_column(ordinal, w).unwrap();
-            return c.hits.owner(ordinal - c.base, w);
+            return self.logical(c.hits.owner(ordinal - c.base, w), w);
         }
         self.live.owner(self.inner.owner(ordinal, w), w)
     }
@@ -70,6 +80,10 @@ impl Detached {
             return self.edges;
         }
         let mut count = self.inner.weight(self.internal(&rows, w), w);
+        let rows = self.direct(&rows, w);
+        if rows.is_empty() {
+            return count;
+        }
         for c in &self.columns {
             w.read_bytes += 8;
             count += if rows.len() == 1 {
@@ -91,7 +105,12 @@ impl Detached {
         if rows.is_empty() || band.is_empty() {
             return true;
         }
-        let mut i = self.lower(band.start, w);
+        let direct = self.direct(&rows, w);
+        let mut i = if direct.is_empty() {
+            self.columns.len()
+        } else {
+            self.lower(band.start, w)
+        };
         let mut advance = |stop: usize, w: &mut Work, visit: &mut Occurrences| {
             while let Some(c) = self.columns.get(i) {
                 w.read_bytes += 8;
@@ -99,7 +118,7 @@ impl Detached {
                     break;
                 }
                 i += 1;
-                let span = c.span(&rows, w);
+                let span = c.span(&direct, w);
                 if !span.is_empty() && !visit(c.code, span, w) {
                     return false;
                 }
@@ -126,7 +145,13 @@ impl Detached {
     ) -> u64 {
         debug_assert_eq!((a.len(), b.len()), (1, 1));
         let (x, y) = (self.internal(&a, w), self.internal(&b, w));
-        let mut i = 0;
+        let a = self.direct(&a, w);
+        let b = self.direct(&b, w);
+        let mut i = if a.is_empty() || b.is_empty() {
+            self.columns.len()
+        } else {
+            0
+        };
         let mut count = 0;
         let mut advance = |stop: usize, w: &mut Work, visit: &mut Option<&mut Sink>| {
             while let Some(c) = self.columns.get(i) {
@@ -184,13 +209,19 @@ impl Detached {
         }
         let x = self.owner_column(a.start, w)?;
         let y = self.owner_column(b.start, w)?;
-        Some(x.hits.intersect(
-            a.start - x.base..a.end - x.base,
-            &y.hits,
-            b.start - y.base..b.end - y.base,
-            w,
-            emit,
-        ))
+        let left = a.start - x.base..a.end - x.base;
+        let right = b.start - y.base..b.end - y.base;
+        Some(if let Some(sink) = emit {
+            x.hits.intersect(
+                left,
+                &y.hits,
+                right,
+                w,
+                Some(&mut |i, w| sink(self.logical(i, w), w)),
+            )
+        } else {
+            x.hits.intersect(left, &y.hits, right, w, None)
+        })
     }
 
     pub(in super::super) fn fork_count(

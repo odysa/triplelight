@@ -60,6 +60,7 @@ fn sample(mode: usize, depth: usize) -> (Bands, Vec<Vec<u32>>) {
         inner,
         columns,
         live: map,
+        support: super::super::Support::Global,
     };
     (Bands::isolated(part), all)
 }

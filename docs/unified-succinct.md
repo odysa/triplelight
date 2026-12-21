@@ -2780,3 +2780,82 @@ excluded from nominal index reads. A rejected post-restore consumer
 still charges the work before the fallback. The procedure removes a
 multiplicative scalar probe factor from full row scans but does not
 provide a bound on time to the first result.
+
+## A52. A shared, conditional coordinate system for moved columns
+
+A49 gives each selected column the entire PS universe. The same `m`-row
+address can be expensive to repeat inside several sparse encodings. Let
+`L` be the live residual rows, `l=|L|`, and `U` the union of selected
+columns, `d=|U|`. The new hierarchy is available through
+`TL_SUCCINCT_AXIS=closure-local-λ` or the unguarded `detach-local-λ`,
+with decimal λ as in A49. Both compare exact per-column bytes at the
+old and the projected universe sizes before committing to a smaller
+representation. The global guard additionally requires the charged
+image to beat A47.
+
+```text
+A49 PS row r ┬→ rank_L → residual
+             └→ C₀(r), C₁(r), …, Cₖ₋₁(r)
+
+A52 PS row r ┬→ rank_L → residual
+             └→ rank_U → C'₀, C'₁, …, C'ₖ₋₁  on d coordinates
+                  ↑
+         when d=m-l, derive U as the complement of L
+```
+
+Every original PS row has positive degree. Hence `[0,m) − L ⊆ U`,
+and equality of their cardinalities is necessary and sufficient for
+`U` to be determined as that complement. In that case an A52 image
+pays zero additional words. Direct rank is `i−rank_L(i)` and select is
+zero-select on `L`, or lookup in its packed holes. At open, the first
+and last omissions suffice to detect and specialize a contiguous
+complement. For other intervals a packed 64-bit start and length
+suffice. Otherwise store `d` and one dense or monotone membership
+set on `m` positions. Each moved edge then uses its rank in `U` as
+its address. `TLSUCC15` uses header bits 35 onward for the support
+kind, preserving the A49 delimiter flags and all residual bytes.
+Global addresses retain `TLSUCC14` and its exact bytes. This is an
+immutable research format with a checksum and structural checks.
+The reader assumes trusted builder output. It does not reprove all
+semantic invariants at open.
+
+For a PS interval `[a,b)`, compose ranks at both boundaries to address
+all direct lists. Empty projected intervals exclude all moved columns
+in one test. Inverting a direct hit applies select in its own local
+mask, then select in `U`. These maps are strictly increasing on actual
+members. A pair of moved columns uses identical local addresses, so
+COUNT can intersect there, and enumeration lifts only emitted matches.
+The same identity carries the A51 owner tags and recovers its scatter
+positions. Full direct enumeration can therefore pay an additional
+support select per moved edge. On an active pair of PS rows the
+worst-case forward intersection still examines `k` columns. A uniform
+independent pair of PS rows reaches this loop with probability
+`(d/m)²`, while an arbitrary distribution can concentrate entirely in
+`U`. Hardware behavior still requires measurement.
+
+**Conditional entropy.** Given `L`, the selected labels, their positive
+cardinalities `t_i` and `d`, there are exactly
+
+```text
+binom(l, d−(m−l)) · Σ_{j=0}^d (−1)^j binom(d,j) Π_i binom(d−j,t_i)
+```
+
+possible direct relations. Choose the active live rows, then use
+inclusion–exclusion to require that the columns jointly cover every
+local coordinate. The log of this count is a worst-case conditional
+lower bound under fixed-length coding. In the complement case the
+first factor is one. The independently encoded local masks disregard
+the union constraint in the second factor. This leaves potential
+redundancy even before word rounding. The builder computes `U` on
+the chosen A49 cut, paying a temporary `V(m)` rank structure, up to
+`4d` bytes for the ordered active ordinals when a general mask is
+necessary, and linear work in the moved occurrences plus bitmap words
+under fixed rank sampling. The cut is still optimal only for A49's
+surrogate objective. The support discount can favor a different set.
+
+Coordinate projection and grouping have direct precedents in
+[BRWT](https://arxiv.org/abs/1201.3602) and
+[Multi-BRWT](https://doi.org/10.1089/cmb.2019.0324).
+The experiment tests whether the complement available from A49's
+arbitrary full-column split and a common intersection domain repay
+their extra navigation. These ingredients alone give no priority claim.
