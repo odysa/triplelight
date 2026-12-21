@@ -1,9 +1,12 @@
 //! Two views of the same incidence between production heads and labels.
 //! For a single mapping, recover group IDs from slot boundaries.
+mod cycle;
 mod grid;
-use super::cycle::Shortcuts;
+mod scan;
 use super::packed::{invalid, Body, Column, Writer};
 use crate::contract::Work;
+use cycle::Shortcuts;
+pub use scan::{ScanMethod, ScanWork};
 use std::io;
 
 #[derive(Clone, Copy, Debug)]

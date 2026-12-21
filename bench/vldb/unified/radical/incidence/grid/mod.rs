@@ -1,10 +1,8 @@
 //! Stable crossing of two local permutations. The merge sees posting
 //! offsets in order and gives the matching arbitrary subject-local slot.
 mod directory;
-use super::super::{
-    cycle::Shortcuts,
-    packed::{invalid, Body, Column, Scatter},
-};
+use super::super::packed::{invalid, Body, Column, Scatter};
+use super::cycle::Shortcuts;
 use crate::contract::Work;
 use directory::{Directory, Marks, Shape};
 use std::io;

@@ -1,7 +1,7 @@
 //! Immutable packed columns. The header in the relation describes each column,
 //! so even a constant column occupies its base, length and width on disk.
 #[cfg(feature = "footprint")]
-pub(super) mod footprint;
+use super::diagnostics as footprint;
 use crate::contract::{Size, Work};
 use std::io::{self, Read, Write};
 
@@ -229,17 +229,33 @@ impl<'a> Body<'a> {
         self.size
     }
     #[cfg(feature = "footprint")]
-    pub fn inspect<R>(
-        self,
-        mut offset: u64,
-        read: impl FnOnce(&mut Work) -> R,
-    ) -> (R, Work, footprint::Lines) {
-        let positions = self.columns.into_iter().map(|c| {
+    fn positions(self, mut offset: u64) -> impl Iterator<Item = (usize, u64)> + 'a {
+        self.columns.into_iter().map(move |c| {
             let start = offset;
             offset += HEADER + c.bytes();
             (c as *const Column as usize, start)
-        });
-        footprint::measure(positions, read)
+        })
+    }
+    #[cfg(feature = "footprint")]
+    pub fn inspect<R>(
+        self,
+        offset: u64,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, footprint::Lines) {
+        footprint::measure(self.positions(offset), read)
+    }
+    #[cfg(feature = "footprint")]
+    pub fn trace<R>(
+        self,
+        offset: u64,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, [footprint::cache::Counts; 4]) {
+        let len = offset
+            + self.size.framing
+            + self.size.navigation
+            + self.size.payload
+            + self.size.replicas;
+        footprint::trace(self.positions(offset), len as usize, read)
     }
     pub fn write(self, out: &mut dyn Write) -> io::Result<()> {
         for col in self.columns {

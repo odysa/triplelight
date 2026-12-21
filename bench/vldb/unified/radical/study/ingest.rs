@@ -6,7 +6,7 @@ pub mod contract;
 pub mod radical;
 
 use contract::{Index, Triple, Work, ORDERS};
-use radical::{Relation, Routing, Shape};
+use radical::{Relation, Routing, ScanMethod, Shape};
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::time::Instant;
@@ -163,7 +163,7 @@ fn prepare(kind: &str, source: &str, path: &str) -> io::Result<()> {
 
 /// Compare the reconstructed graph to an independent canonical stream
 /// without retaining all source rows or relying on a hash collision bound.
-fn verify_spo(kind: &str, source: &str, path: &str) -> io::Result<()> {
+fn verify_spo(kind: &str, source: &str, path: &str, mode: &str) -> io::Result<()> {
     let db = Relation::open(&std::fs::read(path)?)?;
     let mut last = None;
     let mut rows = input(kind, source)?.filter(|item| {
@@ -177,15 +177,65 @@ fn verify_spo(kind: &str, source: &str, path: &str) -> io::Result<()> {
         true
     });
     let mut verdict = Ok(());
-    let mut w = Work::default();
-    db.visit(ORDERS[0], &[], 0, None, &mut w, &mut |row| {
+    let mut first = None;
+    let mut compare = |row| {
+        first.get_or_insert(row);
         verdict = match rows.next() {
             Some(Err(e)) => Err(e),
             Some(Ok(expected)) if expected == row => Ok(()),
             _ => Err(io::Error::other("SPO disagreement")),
         };
         verdict.is_ok()
-    });
+    };
+    let mut scan = |w: &mut Work| {
+        let method = match mode {
+            "blocks-spo" => ScanMethod::Blocks,
+            "scatter-spo" => ScanMethod::Scatter,
+            "smaller-spo" => ScanMethod::Smaller,
+            _ => {
+                db.visit(ORDERS[0], &[], 0, None, w, &mut compare);
+                return Ok(None);
+            }
+        };
+        db.try_scan_spo(method, 256 << 20, w, &mut compare)
+            .map(Some)
+            .ok_or_else(|| io::Error::other("SPO sweep declined"))
+    };
+    let mut w = Work::default();
+    #[cfg(feature = "footprint")]
+    let stats = if mode == "verify-spo" {
+        scan(&mut w)?
+    } else {
+        let (value, work, observed) = db.cache_model(scan);
+        w = work;
+        for (name, lines) in ["image", "slots", "heads", "links"]
+            .into_iter()
+            .zip(observed)
+        {
+            println!(
+                "{name}_refs={} {name}_lines={} {name}_32k={} {name}_2m={}",
+                lines.references, lines.sequential_lines, lines.misses_32k, lines.misses_2m
+            );
+        }
+        value?
+    };
+    #[cfg(not(feature = "footprint"))]
+    let stats = scan(&mut w)?;
+    if let Some(stats) = stats {
+        println!("blocks={} preflight={} reserved={} bound={} peak={} placed={} scheduled={} end_reloads={} slot_reloads={} first_bytes={} complete={}",
+        usize::from(stats.blocks), stats.preflight_bytes, stats.reserved_bytes,stats.carry_bound,stats.max_live,
+        stats.placed,stats.scheduled,stats.end_reloads,stats.slot_reloads,stats.first_read_bytes.unwrap_or(0),usize::from(stats.complete));
+    } else if mode == "cycle-spo" {
+        let mut initial = Work::default();
+        assert_eq!(db.seek(ORDERS[0], &[], 0, &mut initial), first);
+        println!(
+            "first_bytes={} first_buffered={} first_sorted={}",
+            initial.read_bytes, initial.buffered, initial.sorted
+        );
+    }
+    if mode != "verify-spo" {
+        println!("buffered={} sorted={}", w.buffered, w.sorted);
+    }
     verdict?;
     if rows.next().transpose()?.is_some() {
         return Err(io::Error::other("trailing SPO records"));
@@ -201,7 +251,7 @@ fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
+            "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
         ));
     };
     let label_limit = match (mode.as_str(), options) {
@@ -216,7 +266,9 @@ fn main() -> io::Result<()> {
     };
     match mode.as_str() {
         "verify" => return verify(kind, source, output),
-        "verify-spo" => return verify_spo(kind, source, output),
+        "verify-spo" | "cycle-spo" | "blocks-spo" | "scatter-spo" | "smaller-spo" => {
+            return verify_spo(kind, source, output, mode)
+        }
         "prepare" => return prepare(kind, source, output),
         _ => {}
     }

@@ -1,6 +1,6 @@
 //! Cycle shortcuts for inverse permutation queries, following Munro et al.
 //! A shortcut goes back to the previous marked position on the same cycle.
-use super::packed::{invalid, Column, Writer};
+use super::super::packed::{invalid, Column, Writer};
 use crate::contract::Work;
 use std::io;
 
