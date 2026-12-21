@@ -5,7 +5,7 @@ import json
 import unittest
 
 from ..full_logs import Attempt
-from . import columns, costs, reference, report
+from . import bridge, columns, costs, reference, report
 from audit_pack import ordered, parse
 from prepare import digest
 from run import ISOLATED_BNODES, check_body
@@ -58,6 +58,21 @@ class Widths(unittest.TestCase):
 
 
 class Overlap(unittest.TestCase):
+    def test_public_threshold_union(self):
+        groups = dict(native=["a", "b"], typed=["c"])
+        proofs = dict(a=lower(None), b=lower(None, True), c=lower(12))
+        native = dict(checked=2, exceeds_rows=2)
+        body = dict(native=dict(observations=native), typed=dict(observations=dict(checked=1, exceeds_rows=0)))
+        bounds = dict(row_limit=costs.ROWS, groups=body)
+        self.assertEqual(bridge.merge(groups, proofs, {"b"}, bounds),
+                         ({"a", "b"}, dict(confirmed=2, repeated=1, new=1)))
+        for changes in (dict(native=["a", "a"]), dict(native=["a"]), dict(typed=["b"])):
+            with self.assertRaises(ValueError):
+                bridge.merge(groups | changes, proofs, {"b"}, bounds)
+        native["exceeds_rows"] = 1
+        with self.assertRaises(ValueError):
+            bridge.merge(groups, proofs, {"b"}, bounds)
+
     def test_conflicts_and_known_empty(self):
         cases = list("abcdef")
         batches = {"a": dict(a=1, b=3, c=0, d=costs.ROWS + 1), "b": dict(a=2, c=0)}

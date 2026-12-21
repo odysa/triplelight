@@ -151,9 +151,13 @@ bytes, with `null` denoting an absent cap.
 ## Replay
 
 The unit test rechecks the public 818 row exclusions, original clocks, four job partitions
-and the controls without private queries or RDF data. For byte prices use the
+and the controls without private queries or RDF data. For all 832 row exclusions and the
+four status partitions, the [public replay](bridge.py) uses only archived aggregates and the
 [pinned WDBench checkout](https://github.com/MillenniumDB/WDBench/tree/6767ee2612ad0cde510c3e2791f4ad7acf7794ab).
-For a fresh syntax crosscheck use Java 17 with the 32 verified ARQ/HDT jars under
+It reconstructs the registered 47 questions, then checks that every member of the two
+oversized tiers exceeded the cap. Four of those 18 were already excluded by Jena.
+The replay transfers the common threshold alone. It needs no RDF store or private
+answer sizes. For a fresh syntax crosscheck use Java 17 with the 32 verified ARQ/HDT jars under
 `$TOOL/lib`. The [independent procedure](../../../bench/vldb/wdbench/factor_hdt.md)
 explains how to regenerate the separate `$OPTIONAL` capture. The last command requires
 that private capture and rechecks its public certificate before reading any lengths.
@@ -163,6 +167,7 @@ Keep source queries, terms and per-case private outputs outside Git.
 P=bench/results/wd-output-limits
 OUT=$(mktemp -d)
 python3 -B -m unittest docs.vldb.output_limits.test_limits
+python3 -B -m docs.vldb.output_limits.bridge "$CHECKOUT"
 python3 -B -m docs.vldb.output_limits.columns "$CHECKOUT" "$TOOL" "$OUT/syntax.json"
 cmp "$P/syntax.json" "$OUT/syntax.json"
 python3 -B -m docs.vldb.output_limits.report "$CHECKOUT" "$OUT/public.json"
