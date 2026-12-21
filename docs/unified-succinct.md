@@ -1,0 +1,205 @@
+# A single object stream with weighted transposition
+
+TripleLight research prototype A, Level 4. The [executable and index](../bench/vldb/unified/succinct/) implement an immutable set of opaque RDF ID triples. The production storage format, defaults and SPARQL planner are unchanged.
+
+## Research question
+
+Can a reverse join avoid both an explicit inverse edge permutation and an inverse traversal per matching edge? First collapse each distinct subject–predicate pair to one row. Transpose *rows* before assigning them unequal lengths. Store the sole object sequence in the order induced by that transposition. A subject boundary then maps to a reverse result boundary using ranks and two expansions. This permits range restriction and intersection counts without allocating the reverse posting list.
+
+The useful invariant is the change of unit from groups to edges **between** two stable maps. A one-edge-per-row model gives wrong answers on ordinary RDF graphs. An object list stored in original subject order would lose the contiguous predicate slice needed by the second map.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph before["Native comparison store"]
+    I["Input IDs"] --> S["SPO index"]
+    I --> P["PSO index"]
+    I --> O["OSP index"]
+    I --> Q["POS index"]
+  end
+  subgraph after["Isolated succinct prototype"]
+    U["Three ordered local ID maps"] --> A["A · groups in SP order"]
+    A --> X["X · one P per SP group"]
+    X -->|"stable partition by P"| B["B · lengths in PS order"]
+    B --> Y["Y · one O per edge in PSO order"]
+    Y --> D["Object ranks and stable PS occurrences"]
+    D -->|"inverse select"| B
+    B -->|"inverse select"| X
+    X -->|"group ownership"| A
+    D --> J["Reverse range and intersection"]
+  end
+```
+
+The first subgraph depicts the production comparison on the two training dumps. Each native artifact contains four materialized triple orders. In the prototype, arrows denote transformations of integer positions. There are no persisted arrows, pointers to edges, cached permutations or object posting replicas.
+
+## Specification
+
+Write `n` for distinct triples, `m` for distinct (S,P) groups and `s,p,o` for role alphabet sizes. All positions and dense ordinal codes are zero-based. All intervals are half-open. Distinct ascending IDs per role define independent order-preserving maps. Numeric ordinal equality across *different* roles does not imply RDF term equality. Zero and the maximum unsigned 64-bit integer are ordinary IDs.
+
+1. Scan ascending SPO, discarding adjacent duplicates. In ascending SP order, `A` is a length-`m` bitvector with a one at the first group of each subject. `X` is the length-`m` predicate code sequence. Within one subject its labels are strictly increasing.
+2. At each layer of `X`, record the current bit for every position and stably partition zeros before ones. Consume bits from least significant to most significant. At the terminal layer the groups are in PS order, by LSD radix sorting.
+3. `B` is a length-`n` bitvector with a one at the first edge of each group in **PS** order. Each row is nonempty. A group’s length is the difference of neighboring one-selects. The row payload is its strictly increasing sequence of object codes.
+4. Concatenate these rows once. Store the resulting length-`n` sequence `Y` as a second wavelet matrix, this time consuming the most significant bit first. Numeric descent is now possible for object intervals. Equal object occurrences remain in their original PS order, even though different labels occupy bit-reversed terminal order.
+5. A constant alphabet needs no matrix levels. Each matrix label is then zero and both positional maps are identities. An empty relation has three empty alphabets, no layers and no groups.
+
+For a group-start vector `V`, define `cut_V(i) = select1(V, i)`, extended by the vector length at one past the final group. Its inverse owner at position `j` is `rank1(V,j+1)−1`. Write `A(i)` and `B(i)` for the two cuts. Rank is exclusive.
+
+At a matrix layer with `z` zeros, define `f₀(i) = i − rank1(i)` and `f₁(i) = z + rank1(i)`. For matrix `M` and fixed label `a`, let `M_a(i)` compose the layer maps along that label’s bits. The result is an **absolute terminal cut**, including the offset of its label. Using a source item’s own bits instead maps its position to the terminal occurrence. At inversion the terminal side of `z` reveals the bit, and selecting the corresponding occurrence recovers the previous position. There is no terminal-to-source array.
+
+### Example
+
+For triples `(0,1,3), (0,1,9), (1,0,9), (1,1,9), (2,0,3)`, the SP rows are `01, 10, 11, 20` and their labels are `1,0,1,0`. Transposing groups gives `10, 20, 01, 11`. `A = 1011`, `B = 11101` and the object stream before ordinal coding is `9,3,3,9,9`. For predicate 1 and object 9 the matching subjects are 0 and 1. The boundary before subject 1 maps through `A` to group cut 1, through `X₁` to PS cut 3, and through `B` to edge cut 4. The first four edge positions include two nines, one from predicate 0. Subtracting the cut at subject 0 cancels that occurrence and leaves exactly one match below subject 1. Omitting `B` would incorrectly use edge cut 3.
+
+## Proof and operators
+
+**Stable interval lemma.** For a fixed label `a`, items in a source interval `[l,r)` bearing `a` occupy exactly `[M_a(l),M_a(r))` in stable order. A stable binary partition maps the matching items to exactly the interval of their two ranks plus the appropriate offset. Apply this observation once per bit. Filtering by all bits identifies exactly that label, proving the lemma. Reversing every partition by select is a bijection on positions.
+
+**Lossless reconstruction.** A group ordinal in `A` determines its subject by owner and its predicate and PS ordinal by forwarding through `X`. Adjacent cuts of `B` identify exactly the group’s sorted objects in `Y`. Groups cover the entire edge sequence once because the first map bijects groups, every row is nonempty, and adjacent cuts partition `[0,n)`. Conversely a terminal object occurrence inverted through `Y` identifies a PSO edge, whose `B` owner inverts through `X` to the SP group and hence the subject. The per-role maps preserve both equality and order within a role. Duplicate collapse gives set semantics.
+
+**Weighted subject boundary theorem.** For fixed predicate `p` and object `o`, define
+
+```text
+C[p,o](x) = Y_o(B(X_p(A(x))))
+N[p,o]([a,b)) = C[p,o](b) − C[p,o](a)
+```
+
+Then `N` counts exactly the subjects in `[a,b)` adjacent to `o` under `p`, and the corresponding terminal interval lists them in increasing subject order. Applying the lemma to the SP interval selected by `A` gives a contiguous PS interval for `p`. Expanding its cuts through `B` includes every edge of those groups, regardless of row length. The second lemma application restricts to `o` while retaining the PS order. No subject repeats in this final interval since every triple is distinct. Thus the formula is exact and `0 ≤ C(x+1)−C(x) ≤ 1`. In particular, subject seek can project its lower bound to the stable stream without scanning earlier answers.
+
+**Reverse intersection.** Maintain one subject interval and its corresponding terminal slices for two PO bindings. A zero length proves emptiness. If either length equals the interval width, that side contains every subject there, so the answer is exactly the other side. Two identical nonempty terminal slices also imply equality because an occurrence belongs to one triple. COUNT can add the surviving cardinality in constant time. Enumeration visits the surviving ordered subjects. Otherwise bisect the *subject* interval, transform its midpoint independently by each `C` and recurse left then right. At a smaller slice of at most eight entries, invert its positions and test the other binding by exact lookup. The split partitions the answer without duplication. The base cases are exact and interval width decreases strictly, proving termination, order and correctness. Dense enumeration similarly bisects at 16 or more hits covering at least one quarter of the current band. These thresholds are engineering choices. The theorem holds for any terminating split strategy that checks its leaves exactly.
+
+**Forward intersection.** Two SP bindings give two ordered distinct object rows. Descend their object matrix intervals synchronously by label prefix. A missing branch prunes both inputs. A cardinality equal to `2^remaining_bits` proves that the row covers that entire code interval, permitting the analogous COUNT shortcut. Unused codes in a partially filled alphabet cannot trigger a false certificate. Equal nonempty spans give equal descendant sets. Visiting zero children first preserves numeric order.
+
+**Remaining cases.** SO bindings drive from the smaller of subject group count and global object frequency. The former route scans P labels in ascending order and checks the row’s object rank. The latter scans stable PS occurrences of the object and keeps the fixed subject. Both produce distinct ascending predicates. Other intersections merge tail IDs after translating through the relevant alphabets and buffer the first ID sequence. They reconstruct no full triples.
+
+| Requested order | Prefix of length one in A1–A4 | Two fixed keys |
+|---|---|---|
+| SPO | Iterate SP groups and their sorted O rows | SP gives one physical row |
+| PSO | Restrict SP groups by S cuts and project through `X_p` | PS gives that same row |
+| POS | Descend `Y` over one P slice by increasing O and recover stable subjects | PO uses `C` |
+| OPS | Clip P boundaries, then iterate fixed O in terminal PS order | OP uses `C` |
+| SOP | Gather and sort matching (O,P) pairs per S | SO uses the smaller candidate side |
+| OSP | Gather and sort matching (S,P) pairs per O | OS uses the same candidate choice |
+
+For an unbound leading column iterate its ordered alphabet inside the requested band. For exact triples test row presence and a nonempty object rank interval. For SP seek, the number of objects below the requested lower bound is the offset in that sorted row. All sinks may stop at their first result. Sorted-prefix synthesis still pays its up-front preparation cost. Total count and P, O, SP and PO degrees use interval lengths. S degree sums the weights of its SP groups. SO count runs the candidate filter.
+
+## Space and time model
+
+Let `w(k)=ceil(log₂ k)` for `k>1` and zero otherwise. The core information-bearing bits before word rounding are
+
+```text
+m(1 + w(p)) + n(1 + w(o)).
+```
+
+Each bitvector of length `L` takes `8 ceil(L/64)` payload bytes and `8 ceil(L/512)` navigation bytes. Multiply by `1+w(p)` for the `m` vectors and `1+w(o)` for the `n` vectors. This is a fixed sampling overhead close to one eighth on long vectors. The title “succinct” describes the data structure family. The prototype does not establish asymptotically vanishing redundancy. Independent navigation maps, descriptors, rounding, magic and a checksum are counted in the serialized image. No extra terminal select array is stored. A4 fits three 128-bit partial populations into the existing 64-bit sample for vectors of at most `2³²−1` positions. Longer vectors use full-width samples. A checked linear prediction precedes a binary predecessor search. Predictions affect speed only.
+
+A1 and A2 use contiguous offsets or explicit sorted 64-bit local maps. A3 and A4 also use arithmetic progressions, a tiny missing-ID list for nearly complete intervals, a rank bitmap for compact universes and Elias–Fano for sparse offsets when smaller. The latter stores the low `ℓ` bits and unary high positions `i + (offset_i >> ℓ)`. Choose `ℓ = 1 + floor(log₂(floor(max_offset/k)))` on the sparse branch with `k` entries. The high vector has fewer than `2k` bits. All remapping bytes are billed to navigation. The external dictionary mapping RDF terms to opaque IDs is separate.
+
+**Lower bounds.** For fixed allowed role universes `s,p,o` and arbitrary sets of `n` triples there are `binom(s p o,n)` possible relations. A fixed-length worst-case code needs at least the base-two logarithm of this number. If the ordered positive row lengths `d₁…d_m` are supplied, choosing the occupied cells and their object subsets gives `binom(s p,m) × ∏ᵢ binom(o,dᵢ)` relations. Without supplied weights, sum over all compositions of `n` into `m` positive parts at most `o`. These counts assume allowed universes and do not require every label to occur. They quantify missed savings on long sorted rows. Even the object sequence alone costs `n w(o)` bits here. Arbitrary silent ID remapping is not free. For example a role’s arbitrary size-`k` subset of the full 64-bit domain has `binom(2⁶⁴,k)` possibilities. Two independent high-entropy roles can exceed a 12 B/triple goal before any navigation or lexical dictionary. Structured or shared vocabulary changes this bound.
+
+Let `R` be one bitvector rank and `T` one select. The implementation uses `R=O(1)` fixed-size word probes and `T=O(1+log(1+n/512))` with a bounded in-block scan. Let `P=w(p)` and `O=w(o)`. The following costs exclude mapping raw IDs, whose binary search or bitmap/EF navigation is charged separately.
+
+| Operation | Upper cost |
+|---|---|
+| Forward group and edge | `O(P R + T + O R)` from an SP ordinal |
+| Invert terminal occurrence | `O((P+O) T + R)` |
+| Exact, SP lower bound or reverse cut | `O((P+O) R + T)` |
+| Reverse seek | Two cuts and at most one inverse on a sparse band, plus up to logarithmically many dense subdivisions |
+| S, P, O degree | `O(d_S (P R+T))` for `d_S` SP groups, `O(P R+T)`, `O(O R)` respectively |
+| SO candidates | At most `min(d_S, frequency(O))` candidate checks, each bounded by a forward test or inverse |
+| SPO scan | `O(s T + m(P R+T) + n O R + n)` |
+| PSO scan | `O(p P R + m(P T+R+T) + n O R + n)` |
+| POS or OPS scan | `O((p+o)(P+O)R + (p+n)T + n((P+O)T+R+1))` in the sparse case |
+| SOP or OSP scan | Underlying traversal plus `O(Σ dᵢ log(1+dᵢ))` sorting and peak `O(max dᵢ)` pairs for degrees of the leading key |
+| SP join | Two row lookups plus `O(R)` per visited pair of matrix nodes, at most `O(1+min(d₁,d₂) O)` nodes |
+| PO join | Two cuts per visited internal subject node, at most `O(1+min(d₁,d₂) log(1+s))` nodes, with up to eight inverse/member probes per sparse leaf |
+
+The PO bound concerns cardinality. Enumeration adds output conversion and any required inverse visits. Both direct joins hold a depth-bounded recursion stack. Other joins buffer up to the left degree. There is no constant-time select assumption, universal worst-case optimality result, or transfer of a bound for a graph traversal to storage probes.
+
+**Construction.** The API receives resident sorted SPO. The builder coalesces duplicates, collects labels, sorts local P and O vocabularies and counts edges per predicate. A further linear pass scatters object ordinals into disjoint predicate regions. Stability within a predicate preserves S and then O. Binary matrix levels reuse ping-pong ordinal vectors. Work after SPO sorting is bounded by `O(n log n + m P + n O)` plus reading input duplicates. Temporary space is linear, including at most two full ordinal arrays for each matrix under construction, label maps, row positions and frequencies. The builder performs no external writes. The driver’s sorted input, reference sorts, query checks and image copy are in process memory.
+
+For external construction, the proposed schedule is to stream-deduplicate SPO once, count predicate weights, partition the object ordinal stream by predicate or radix bucket while retaining order inside each bucket, then stream consecutive stable partitions for the two matrix builds. With bounded fanout `F` the partition routing can require `ceil(log_F p)` passes and the basic binary construction still moves `m P + n O` ordinal words per direction. Dictionary-to-ordinal translation can require separate external joins. This is a cost warning and a design sketch. These passes have not been implemented or measured at billion scale. Fewer sorted triple files alone do not imply faster ingestion.
+
+**Locality.** Stable terminal ranges favor contiguous result generation. Rank/select repeatedly visit different matrix layers, and inverse selection can probe many nonlocal directory pages per output. A contiguous logical interval can therefore cause substantial read amplification. The benchmark charges nominal vector bytes per inspected 64-bit payload, sample or map word, including repetitions and failed predictions. Compact scalar descriptors loaded at open, arithmetic, call frames and intermediate cursor state are excluded. `decoded` counts full RDF ID rows reconstructed at emission. `buffered` counts appended IDs and gathered ordinal pairs, `sorted` counts the submitted pairs. Counts and direct joins can answer with zero complete triple decodes. These counters do not measure filesystem I/O, cache misses or CPU cycles.
+
+## Research context
+
+The closest comparison is [WaterFowl](https://arxiv.org/pdf/1401.5051). It already associates subject boundaries with a predicate wavelet tree and uses object wavelet trees over a preorder traversal of a subject-rooted forest. [HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf) already uses a predicate wavelet tree over SP groups and adds separate OP-S navigation. [Hexastore](https://www.vldb.org/pvldb/vol1/1453965.pdf) shares terminal lists between orders. None of bitmap delimiters, one predicate occurrence per SP row, shared terminal lists or wavelet-encoded objects constitutes a novelty claim here.
+
+* [RDF-3X](https://www.vldb.org/pvldb/vol1/1453927.pdf) provides six compressed orders and aggregate indexes. [Compressed RDF tries](https://pages.di.unipi.it/pibiri/papers/RDF19.pdf) exploit monotone integer coding and cross-order structure. [CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5) studies compact ordinal tries and switching between them.
+* [The Ring](https://aidanhogan.com/docs/ring-graph-wco.pdf) already derives six orders from cyclic navigation and uses wavelets in joins. [RDFCSA and its LTJ extension](https://lbd.udc.es/Repository/Publications/Drafts/1763133134795_rdfcsa-wco-InfSys26.pdf) use suffix-array navigation, with SPO and OPS structures in the extension. [BWT indexes for optimal joins](https://drops.dagstuhl.de/storage/01oasics/oasics-vol131-manzinis-festschrift/OASIcs.Manzini.14/OASIcs.Manzini.14.pdf) analyze permutation and rotation covers. Our row contraction changes stream cardinality. Its expensive SO and synthesized access orders prevent interpreting it as a counterexample to bounds about efficient full-cardinality order covers.
+* [Compact binary relations](https://barbay.cl/Publications/2013-IC-CompactBinaryRelationRepresentationsWithRichFunctionality-BarbayClaudeNavarro.pdf) and [wavelet matrices](https://users.dcc.uchile.cl/~gnavarro/ps/is14.pdf) supply the underlying sequence operations. [BitMat](https://www.cs.rpi.edu/~zaki/PaperDir/WWW10.pdf), [TripleBit](https://www.vldb.org/pvldb/vol6/p517-yuan.pdf) and [k²-Triples](https://arxiv.org/abs/1105.4004) establish compressed bit-matrix joins, auxiliary incidence summaries and hierarchical predicate partitions respectively.
+* [Prejoining on compact graphs](https://users.dcc.uchile.cl/~gnavarro/ps/grades26.pdf) accelerates joins by combining selected subsets before the main operation. Prejoining, interval intersection, recursive bisection, saturation certificates, Elias–Fano coding, sampled rank, binary select, and stable sorting are established ideas.
+
+The candidate contribution to investigate is the weighted transposition invariant and its consequence for *both* subject seek and output-independent reverse COUNT. The same terminal order simultaneously addresses point lookup, rank-only interval slicing and equality/density certificates. This literature review has not established first priority. A stronger evaluation should compare against a subject-ordered second wavelet layout with a separate reverse mapping, a mature Ring implementation, and both independent and shared native indexes on the same inputs.
+
+## Reproduction and measurements
+
+The [standalone driver](../bench/vldb/unified/succinct/main.rs) can build, serialize, reopen and independently check all six output orders. It tests adjacency, seek, degree, exact membership and ID intersections against sorted references. The [test suite](../bench/vldb/unified/succinct/tests.rs) covers all 256 binary relations on IDs 0 and `u64::MAX`, duplicate input, absent keys and bands, mixed-order intersections, sink stop, sample boundaries, skewed weights, packed alphabets and accidental image corruption. Readers accept trusted same-version images. The checksum is for accidental corruption. Untrusted images and durability are outside its contract.
+
+```sh
+U=bench/vldb/unified/succinct
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 --test "$U/main.rs" -o /tmp/succinct-tests
+/tmp/succinct-tests --test-threads=1
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 "$U/main.rs" -o /tmp/succinct
+/tmp/succinct uniform 1000000 128
+/tmp/succinct @/path/to/citations/rows.bin 352807 512
+python3 "$U/evidence.py"
+python3 "$U/evidence.py" --revision a4 --fixture repeated --output /tmp/replay-repeated
+```
+
+[Rust source revisions and audit](../bench/vldb/unified/succinct/evidence.py) and [CSV records with process measurements](../bench/vldb/unified/succinct/results/) are included. A replay needs the original commits available locally, writes to a new output directory, and checks reported work, answer cardinalities and image size. The driver itself checks every emitted ID against an independent reference. A1 and A2 predate file input, so their real-graph replays use driver `7751863f` with the original index modules. Raw binary dumps are sorted distinct little-endian triples of three unsigned 64-bit IDs. Actual input files are verified by SHA-256 in the replay.
+
+| Revision | Isolated change from preceding revision | Wire image |
+|---|---|---|
+| A1 `2f542435` | Single-copy matrices, sorted transpositions, direct SP intersection | TLSUCC01 |
+| A2 `c4e24634` | Weighted reverse cuts, direct PO intersection and sparse/dense traversal | TLSUCC01 |
+| A3 `9145746e` | Local alphabet compilation | TLSUCC02 |
+| A4 `b5da5fdc` | In-sample partial populations and checked select prediction | TLSUCC03 |
+
+These are successive controlled code changes. The ablation does not estimate all interactions among changes. One Apple M1 Max, 64 GiB, Darwin arm64, Rust 1.100.0, one process at lowered priority and one sample per cell. Other work was active on the host. The measurements are **exploratory**, with material scheduling noise. They are not a same-boot controlled GCP comparison. Builds start at sorted IDs and end at the resident index. Image write and open are timed separately. Each process includes generation or file read, independent sorts and all query checks. A process peak RSS includes the oracle. The driver writes no spill files. The samples use the newly opened in-memory image, without deliberate cold-cache eviction. Full scans include assertions in the sink. Timer percentiles are nearest rank over 128 synthetic or 512 real calls by operation. A scan has one timing. Queries draw their prefixes from deterministic samples of edges, thereby oversampling hubs. No timeout was configured. All 28 cells completed.
+
+### Storage
+
+| Fixture | Triples | A1/A2 bytes | A3/A4 bytes | A4 index B/triple | A4 build M triples/s | A4 process peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Uniform, five four-edge rows per subject | 1,000,000 | 2,742,528 | 2,742,528 | 2.743 | 3.54 | 75.6 |
+| Repeated 1,024-wide neighborhood | 1,000,000 | 1,547,200 | 1,547,200 | 1.547 | 16.57 | 70.0 |
+| Skew, one 125,000-subject PO hub | 1,000,000 | 3,271,160 | 2,820,776 | 2.821 | 6.71 | 78.8 |
+| Tagged IDs with holes | 1,000,000 | 12,293,336 | 3,515,912 | 3.516 | 4.52 | 89.1 |
+| Independent high-entropy 64-bit IDs | 1,000,000 | 20,221,064 | 15,899,696 | 15.900 | 2.73 | 116.9 |
+| Gene Ontology projection | 71,496 | 628,960 | 195,624 | 2.736 | 8.51 | 9.2 |
+| cit-HepTh projection | 352,807 | 1,183,512 | 805,456 | 2.283 | 9.51 | 29.5 |
+
+Training projections use the native dictionary IDs from [GO basic, 2026-08-05](https://release.geneontology.org/2026-08-05/ontology/go-basic.obo) and [SNAP cit-HepTh](https://snap.stanford.edu/data/cit-HepTh.txt.gz). GO keeps five directed ontology relations. The citation projection has one predicate, so `X` requires zero layers. The measured native control has four indexes and no shared POS. Its native `index_bytes` includes metadata inside the index files. The dump wrapper's additional 96 bytes belong only to the interchange artifact. For storage comparison only, add the exact same dictionary and a 170-byte native manifest to each image. The prototype does not itself produce a compatible manifest.
+
+| Projection | Native index B | A4 payload B | A4 navigation B | A4 framing B | Dictionary B | Native total B/triple | A4 illustrative total B/triple |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| GO | 881,669 | 168,960 | 26,568 | 96 | 219,531 | 15.405 | 5.809 |
+| cit-HepTh | 3,456,905 | 708,800 | 96,560 | 96 | 155,204 | 10.239 | 2.723 |
+
+The measured index reductions of 77.8% and 76.7% concern these two low-predicate projections. A1’s explicit maps cost 459,920 and 474,632 navigation bytes respectively, including samples. The A3 reduction is largely a correction for that overhead. Large unstructured alphabets remain expensive. The sparse synthetic case still misses 12 B/triple even before a lexical dictionary.
+
+### Weighted reverse cuts
+
+Totals below are milliseconds over the entire set of sampled calls, with hits verified against independent sorted arrays. The comparison isolates A2’s operator change at identical serialized size.
+
+| Fixture | PO seek A1 | PO seek A2 | PO common COUNT A1 | PO common COUNT A2 |
+|---|---:|---:|---:|---:|
+| Uniform | 0.250 | 0.320 | 0.507 | 0.318 |
+| Repeated | 41.436 | 0.155 | 178.780 | 0.133 |
+| Skew | 2,186.597 | 0.315 | 7,472.152 | 1.607 |
+| Tagged | 0.349 | 0.374 | 0.596 | 0.348 |
+| Sparse | 0.741 | 0.472 | 0.906 | 0.350 |
+| GO | 7.331 | 1.279 | 32.939 | 9.275 |
+| cit-HepTh | 43.199 | 1.289 | 156.386 | 41.148 |
+
+On skew the PO seek workload fell from 2,134,812,680 to 747,720 nominal inspected bytes. PO common COUNT fell from 9,288,661,136 to 4,370,216 nominal bytes and from 1,501,435 buffered IDs to zero. These gains reflect a deliberately weak baseline that inverted every earlier match and an extreme full-support hub. GO’s 512 sampled PO intersections were all empty. The citation projection yielded 1,284 hits. No inference about absolute production speed follows.
+
+**Failures and tradeoffs.** Uniform PO seek increased from 681,600 to 837,400 inspected bytes when adding the extra rank cut. POS full scans rose from 81 to 95 ms on GO and 422 to 686 ms on citations despite identical A1/A2 nominal read counts on both. A3 shrank tagged IDs but made sparse SPO scanning slower and increased sparse process RSS from 98.2 to 117.0 MiB relative to A2. A4 cut nominal reads, yet its first sparse reverse common COUNT took 13.572 ms total, against 0.392 ms in A3. An identical A4 replay took 0.323 ms, with exactly 616,392 nominal bytes in both A4 runs. Both measurements are retained. The [replay directory](../bench/vldb/unified/succinct/results/replay/) has A1 GO and A4 repeated and sparse replays. On citations A4 spent 4.02 s wall and 1.79 s user CPU across the process, illustrating why wall-clock outliers on this host cannot establish wins. SOP and OSP both still materialize one ordinal pair per edge over a complete scan. High-degree prefix seek can incur the entire prefix preparation cost. No single variant dominates these workloads.
+
+## Integration boundaries
+
+The prototype supports RDF graph set semantics on already interned IDs. Its binary intersections join distinct IDs. A conjunction with two fixed patterns sharing one variable can therefore be counted directly. For a larger basic graph pattern, conditional counts remain valid only under the same bound prefix. Multiplicities from independent private witnesses must be summed with their weights before a SPARQL aggregate. A full domain on one side alone certifies membership, not equal weight. In particular this implementation does not claim SPARQL multiset, unbound-variable, graph-name, blank-node scope, expression, inference or update semantics.
+
+Forward and reverse positions are candidates for resumable CRJ cursors. A storage-level certified interval proves adjacency for a fixed predicate and endpoint. It cannot itself prove transitive reachability. The traversal would need to charge sampled cuts, inverse selections, query-local buffers and paused cursor state in addition to visits. A guarantee about visits need not imply one about bytes or time. HTTP, full SPARQL, CRJ composition, multiway execution, production ingestion, controlled cold-cache measurements and the billion-triple WDBench corpus remain outside the A1–A4 evidence.

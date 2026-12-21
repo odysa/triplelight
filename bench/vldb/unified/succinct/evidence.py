@@ -1,0 +1,174 @@
+"""Audit all archived counters, or replay one revision into a new directory."""
+
+import argparse
+import csv
+import hashlib
+from pathlib import Path
+import platform
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE / "results"
+REVISIONS = {
+    "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
+    "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
+    "a3": "9145746e1eb25498e04584a64630537c0c43308e",
+    "a4": "b5da5fdc84b0b6d53eb728ef64718bb96bf5719a",
+}
+DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
+DUMPS = {
+    "ontology": (
+        71_496,
+        "14de55904eca82e8a19ae33e36ebccad2ed065ad2cd2486c8a8ee0a61699b5b2",
+    ),
+    "citations": (
+        352_807,
+        "b6f7c27db363f9d190d9a806a1bc421b60b206ca18c9f036b4ee601786014e4a",
+    ),
+}
+SYNTHETIC = ("uniform", "repeated", "skew", "tagged", "sparse")
+COUNTERS = ("calls", "matched", "read_bytes", "decoded", "sorted", "buffered")
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def read(path):
+    metadata = {}
+    rows = {}
+    with path.open(encoding="utf-8") as stream:
+        for row in csv.DictReader(line for line in stream if not line.startswith("#")):
+            key = row.pop("operation")
+            require(key not in rows, (path, key, "duplicate operation"))
+            rows[key] = {k: int(v) for k, v in row.items()}
+    for line in path.read_text(encoding="utf-8").splitlines()[:2]:
+        metadata.update(item.split("=", 1) for item in line.split()[1:])
+    return metadata, rows
+
+
+def audit(path, fixture, version):
+    meta, rows = read(path)
+    n, q = (DUMPS[fixture][0], 512) if fixture in DUMPS else (1_000_000, 128)
+    require((int(meta["n"]), int(meta["probes"])) == (n, q), path)
+    size = sum(int(meta[k]) for k in ("payload", "navigation", "framing", "replicas"))
+    require(size == int(meta["image"]) and int(meta["replicas"]) == 0, path)
+    require(meta["metered"] == "true" and len(rows) == 24, path)
+    for op, r in rows.items():
+        require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
+        require(all(value >= 0 for value in r.values()), (path, op))
+    for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
+        r = rows[f"scan_{order}"]
+        require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
+        require(r["sorted"] == r["buffered"] == (n if order in ("sop", "osp") else 0), path)
+    for label in ("sp", "so", "po"):
+        for name in ("adjacency", "seek", "count", "contains", "intersect", "common"):
+            r = rows[f"{name}_{label}"]
+            require(r["calls"] == q, (path, name, label))
+            materialized = name in ("adjacency", "seek")
+            require(r["decoded"] == (r["matched"] if materialized else 0), path)
+            if name in ("seek", "contains"):
+                require(r["matched"] == q, path)
+            if label == "sp" or (label == "po" and version != "a1"):
+                require(r["sorted"] == 0 and r["buffered"] == 0, path)
+        for a, b in (("adjacency", "count"), ("intersect", "common")):
+            require(rows[f"{a}_{label}"]["matched"] == rows[f"{b}_{label}"]["matched"], path)
+    return {op: tuple(row[k] for k in COUNTERS) for op, row in rows.items()}
+
+
+def stem(fixture):
+    return fixture if fixture in DUMPS else f"{fixture}-1000000"
+
+
+def audit_all():
+    for fixture in (*SYNTHETIC, *DUMPS):
+        expected = None
+        for version in REVISIONS:
+            path = RESULTS / version / f"{stem(fixture)}.csv"
+            counters = audit(path, fixture, version)
+            require("maximum resident set size" in path.with_suffix(".time").read_text(), path)
+            outputs = {op: values[:2] for op, values in counters.items()}
+            if expected is None:
+                expected = outputs
+            require(outputs == expected, (fixture, version, "result divergence"))
+    for version, fixture in (("a1", "ontology"), ("a4", "repeated"), ("a4", "sparse")):
+        replay_path = RESULTS / "replay" / f"{stem(fixture)}.csv"
+        original = RESULTS / version / replay_path.name
+        require(audit(replay_path, fixture, version) == audit(original, fixture, version), replay_path)
+    print("Audited 28 original runs, 672 operation records and 3 replays.")
+
+
+def git(*arguments):
+    return subprocess.check_output(["git", *arguments], cwd=HERE)
+
+
+def assemble(directory, version, fixture):
+    # Recompile the archived module, leaving the checkout untouched. Only
+    # the standalone driver changed to support reading native dumps.
+    (directory / "succinct").mkdir()
+    src = REVISIONS[version]
+    base = "bench/vldb/unified"
+    paths = git("ls-tree", "-r", "--name-only", src, "--", f":/{base}")
+    root = Path(git("rev-parse", "--show-toplevel").decode().strip())
+    for raw in paths.decode().splitlines():
+        path = Path(raw)
+        if not path.is_relative_to(base):
+            path = (HERE / path).resolve().relative_to(root)
+        if path.suffix != ".rs":
+            continue
+        rel = path.relative_to(base)
+        revision = src
+        if fixture in DUMPS and version in ("a1", "a2") and path.name == "main.rs":
+            revision = DUMP_DRIVER
+        (directory / rel).write_bytes(git("show", f"{revision}:{path}"))
+    exe = directory / "driver"
+    subprocess.run(
+        [
+            "rustc", "+1.100.0", "--edition=2021", "-Dwarnings", "-O",
+            "-Ccodegen-units=1", directory / "succinct/main.rs", "-o", exe,
+        ],
+        check=True,
+    )
+    return exe
+
+
+def replay(version, fixture, source, output):
+    expected = RESULTS / version / f"{stem(fixture)}.csv"
+    if fixture in DUMPS:
+        n, digest = DUMPS[fixture]
+        require(source and hashlib.sha256(source.read_bytes()).hexdigest() == digest, "dump SHA-256")
+        params = [f"@{source}", str(n), "512"]
+    else:
+        params = [fixture, "1000000", "128"]
+    output.mkdir(parents=True, exist_ok=False)
+    path = output / expected.name
+    with tempfile.TemporaryDirectory() as scratch:
+        exe = assemble(Path(scratch), version, fixture)
+        timing = "-l" if platform.system() == "Darwin" else "-v"
+        with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
+            subprocess.run(
+                ["/usr/bin/time", timing, "nice", "-n", "16", exe, *params],
+                stdout=out, stderr=err, check=True,
+            )
+    require(audit(path, fixture, version) == audit(expected, fixture, version), "counter mismatch")
+    m, _ = read(path)
+    original, _ = read(expected)
+    for k in ("image", "payload", "navigation", "replicas", "framing"):
+        require(m[k] == original[k], f"image mismatch {k}")
+    print(f"Replayed {version} {fixture} with identical work counts and image size.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revision", choices=REVISIONS)
+    parser.add_argument("--fixture", choices=(*SYNTHETIC, *DUMPS))
+    parser.add_argument("--dump", type=Path)
+    parser.add_argument("--output", type=Path)
+    args = parser.parse_args()
+    audit_all()
+    if args.revision or args.fixture or args.output or args.dump:
+        if not all((args.revision, args.fixture, args.output)):
+            parser.error("replay needs --revision, --fixture and --output")
+        replay(args.revision, args.fixture, args.dump, args.output)
