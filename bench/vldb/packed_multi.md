@@ -300,7 +300,7 @@ cohort, the stated caps and those measured workers. It supplies no
 post-integration speed estimate. The release additionally checks the
 version, noncanonical encodings and output growth at the query limit.
 
-The [disk SPARQL regression](../../tests/query/packed.rs) compares typed
+The [disk SPARQL regression](../../tests/query/count_pushdown.rs) compares typed
 answers against an in-memory store with duplicate witnesses, a hidden
 variable, DISTINCT, an ORDER BY slice, mixed directions, repeated
 patterns and count pushdown. The disabled case runs in the workspace

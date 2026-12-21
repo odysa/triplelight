@@ -235,10 +235,10 @@ jobs:
           cmp "$root/matrix.json" "$RUNNER_TEMP/v5-matrix.json"
           export TL_PACKED_BGP=adaptive TL_PACKED_LAYOUT=adaptive TL_PACKED_ORDER=pair
           export TL_PACKED_TAIL=full TL_PACKED_FILTER=hybrid TL_PACKED_MULTI=adaptive TL_PACKED_BORROW=1
-          TL_PACKED_TRACE=1 cargo test --locked --features server,async --test query packed:: -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v5.log"
+          TL_PACKED_TRACE=1 cargo test --locked --features server,async --test query packed_unary -- --nocapture 2>&1 | tee "$RUNNER_TEMP/packed-v5.log"
           grep -F 'packed_seed access=packed-seed rows=513' "$RUNNER_TEMP/packed-v5.log"
           grep -E 'packed_tail action=build .*direct_frames=[1-9]' "$RUNNER_TEMP/packed-v5.log"
-          TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed::
+          TL_ADAPTIVE=all cargo test --locked --features server,async --test query packed_unary
       - name: Verify paired layout receipts and projected graph storage
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
