@@ -1,6 +1,7 @@
 //! Consecutive source windows. Fixed packing always ranks on three
 //! axes. Adaptive windows stop when the leading dimension can pay
 //! for the number of distinct predicates observed, up to a ceiling.
+mod bands;
 use crate::contract::Triple;
 use std::{collections::BTreeSet, io};
 
@@ -9,6 +10,7 @@ pub(crate) enum Plan {
     Fixed(usize),
     Known(u64),
     Online,
+    Bounded(Option<u64>),
 }
 
 struct Budget {
@@ -33,12 +35,12 @@ impl Plan {
         let used = rows / cap as u64;
         let (strips, remaining) = match self {
             Self::Fixed(_) => (0, u64::MAX),
-            Self::Known(total) => {
+            Self::Known(total) | Self::Bounded(Some(total)) => {
                 let n = total.div_ceil(cap as u64);
                 (n, n - used)
             }
-            Self::Online if used == 0 => (1, 1),
-            Self::Online => {
+            Self::Online | Self::Bounded(None) if used == 0 => (1, 1),
+            Self::Online | Self::Bounded(None) => {
                 let n = 1u64 << used.ilog2();
                 (n, n - (used - n))
             }
@@ -77,7 +79,7 @@ pub(super) fn partition(
     let mut previous = None;
     let mut count = 0u64;
     loop {
-        if let Plan::Known(total) = plan {
+        if let Plan::Known(total) | Plan::Bounded(Some(total)) = plan {
             if count >= total {
                 if count > total || source.next().transpose()?.is_some() {
                     return Err(wrong_size());
@@ -125,7 +127,9 @@ pub(super) fn partition(
             .checked_add(window.len() as u64)
             .ok_or_else(|| io::Error::other("triple count overflow"))?;
         window.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
-        if strips == 0 || labels.len() > factor {
+        if labels.len() > factor && matches!(plan, Plan::Bounded(_)) {
+            bands::transpose(&mut window, cap, factor);
+        } else if strips == 0 || labels.len() > factor {
             for band in window.chunks_mut(step) {
                 band.sort_unstable_by_key(|&[s, p, o]| [o, p, s]);
             }
@@ -138,7 +142,7 @@ pub(super) fn partition(
             break;
         }
     }
-    if matches!(plan, Plan::Known(total) if total != count) {
+    if matches!(plan, Plan::Known(total)|Plan::Bounded(Some(total)) if total != count) {
         return Err(wrong_size());
     }
     Ok(count)
