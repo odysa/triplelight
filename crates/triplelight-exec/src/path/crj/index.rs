@@ -38,6 +38,14 @@ impl<'a> Space<'a> {
         Some(())
     }
 
+    /// Buffers charged inside this scope must die before it returns.
+    /// Their peak still competes with the live batch for the same budget.
+    pub(super) fn scratch(&mut self, build: impl FnOnce(&mut Self) -> Option<()>) -> Option<()> {
+        let before = self.bytes;
+        build(self)?;
+        self.resize(before)
+    }
+
     /// Allocation and copying can coexist with the previous buffer.
     /// A failure abandons the whole speculation, including all charges.
     pub(super) fn grow<T>(&mut self, buf: &mut Vec<T>, capacity: usize) -> Option<()> {

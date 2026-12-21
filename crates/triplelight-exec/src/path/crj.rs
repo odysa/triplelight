@@ -641,7 +641,7 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Priced },
                         Mode::Cycle { wide, rule: Cycle::Anchor },
                         Mode::Cycle { wide, rule: Cycle::Reserve },
-                    ]) {
+                    ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]) {
                         let cfg = options(mode);
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
@@ -673,6 +673,11 @@ mod tests {
                             assert!(rounds <= events && events <= roles * rounds);
                             assert!(dual <= paid && paid <= credit && credit + discount <= u128::from(roles) * dual);
                             if alpha == 0 || beta == 0 { assert_eq!(paid, credit) }
+                        } else if let Mode::Cover { reverse } = mode {
+                            assert_eq!(events, rounds);
+                            assert_eq!(batch.searches.counts(), if reverse { (0, 3) } else { (3, 0) });
+                        } else if mode == Mode::Matched {
+                            assert_eq!(events, 2 * rounds);
                         } else {
                             assert!(2 * rounds <= events && events <= roles * rounds);
                         }
@@ -884,6 +889,43 @@ mod tests {
         assert_eq!(batch.meter.residuals(), (0, 1));
         assert_eq!(batch.test(TermId(2), TermId(9)), Some(false));
         assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
+    }
+
+    #[test]
+    fn matching_controls_release_planning_memory_and_rollback_partial_traversals() {
+        let graph = Triples::new(&[[1,8,2],[2,8,3],[3,8,1],[4,8,5]]);
+        let input: Vec<_> = [(1,2),(1,3),(1,4),(5,3),(4,3),(1,2)].into_iter()
+            .map(|(s,t)| vec![TermId(s),TermId(t)]).collect();
+        let expected = [&input[0], &input[1], &input[5]].map(Clone::clone);
+        for mode in [Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched] {
+            let cfg = options(mode);
+            let mut rows = input.clone();
+            let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+            assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+            assert_eq!(rows, expected);
+            if mode != Mode::Matched { assert_eq!(batch.searches.counts(), (1, 1)) }
+            let peak = batch.space.peak();
+            for bytes in [1, peak / 2, peak - 1, peak] {
+                let budget = MemoryBudget::new(bytes);
+                let mut rows = input.clone();
+                let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
+                let complete = attempt.replay(&mut rows, (0,1), 0);
+                assert_eq!(complete, bytes == peak);
+                assert_eq!(rows, if complete { &expected[..] } else { &input[..] });
+                assert_eq!(budget.used(), 0);
+            }
+            let mut missing = link(false, true);
+            missing.predicate = None;
+            let mut batch = Crj::new(&graph, missing, &cfg, None, 0, None).unwrap();
+            let mut rows = vec![vec![TermId(1); 2], vec![TermId(9); 2], input[0].clone()];
+            assert_eq!(batch.filter(&mut rows, (0,1)), Some(()));
+            assert_eq!(rows, [vec![TermId(1); 2]]);
+            assert_eq!(batch.searches.counts(), (0, 0));
+            assert_eq!(batch.meter.work().0, 0);
+            let mut stream = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
+            assert_eq!(stream.test(TermId(1), TermId(2)), None);
+            assert_eq!(stream.failure, Some("policy"));
+        }
     }
 
     #[test]
