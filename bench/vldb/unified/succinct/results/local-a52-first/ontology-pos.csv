@@ -1,0 +1,15 @@
+# mode=0 image=192968 masks=0 support=0 edges=0 envelope=0 exact=0 singletons=0 band_mask=0 replicas=0
+# mode=1 image=195288 masks=0 support=0 edges=0 envelope=0 exact=0 singletons=0 band_mask=0 replicas=0
+# mode=2 image=195288 masks=0 support=0 edges=0 envelope=0 exact=0 singletons=0 band_mask=0 replicas=0
+# mode=3 image=197336 masks=0 support=0 edges=0 envelope=0 exact=0 singletons=0 band_mask=0 replicas=0
+# mode=4 image=197336 masks=0 support=0 edges=0 envelope=0 exact=0 singletons=0 band_mask=0 replicas=0
+# dense_pos_allocated=116326360
+# triples=71496 succinct_bytes=195624 pos_only_allocated=1154064 cache_mib=32 queries=128 rounds=1
+round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,buffered,decoded,sorted,native_direct,native_fallback
+0,0,count_edge,Native,128,0,0,1290218,5625,45000,130875,162083,,,,,0,128
+0,1,count_edge,Succinct,128,0,0,1193834,4333,39291,78500,101000,1426392,0,0,0,0,0
+0,2,count_edge,Array,128,0,0,72460,500,1125,1500,2292,,,,,0,0
+0,3,count_edge,Gallop,128,0,0,29711,208,459,916,917,,,,,0,0
+0,4,count_edge,Dense,128,0,0,124204,958,1500,1708,1750,,,,,0,0
+0,5,count_edge,Closure(Ternary),128,0,0,1105756,4375,31125,60875,88750,1385176,296629,0,0,0,0
+0,6,count_edge,Closure(Free),128,0,0,820750,4208,17834,30208,37625,995696,0,0,0,0,0

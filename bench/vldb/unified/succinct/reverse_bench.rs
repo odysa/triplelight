@@ -189,7 +189,7 @@ fn workload(rows: &[Triple], count: usize, ranked: bool, forward: bool) -> Vec<G
         .collect()
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Projection {
     OldRank,
     OldPlan,
@@ -198,7 +198,7 @@ enum Projection {
     NewPlan,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Detachment {
     Ternary,
     Ordinal64,
@@ -209,7 +209,7 @@ enum Detachment {
     Local64,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Strategy {
     Closure(Detachment),
     Prefix(Projection),
@@ -269,21 +269,35 @@ struct Panel {
 }
 
 impl Panel {
-    fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
+    fn answer(&self, arm: Strategy, image: Option<usize>, q: Query, w: &mut Work) -> Option<u64> {
         match arm {
             Strategy::Native => q.index(&self.native, self.order, w),
             Strategy::Succinct => q.index(&self.succinct, self.order, w),
             Strategy::Array => q.plain(&self.lists, false),
             Strategy::Gallop => q.plain(&self.lists, true),
-            other => self
+            _ => self
                 .expanded
                 .as_ref()
                 .unwrap()
-                .answer(other, q, self.order, w),
+                .answer(image, q, self.order, w),
         }
     }
 
     fn run(&self, arm: Strategy, group: &Group, round: usize, slot: usize) {
+        // The file order belongs to this study, independent of the order
+        // of enum declarations. Resolve it once outside every timer.
+        let image = self.variants.iter().position(|&variant| variant == arm);
+        assert_eq!(
+            image.is_none(),
+            matches!(
+                arm,
+                Strategy::Dense
+                    | Strategy::Native
+                    | Strategy::Succinct
+                    | Strategy::Array
+                    | Strategy::Gallop
+            )
+        );
         let n = group.probes.len();
         let mut samples = Vec::with_capacity(n);
         let mut work = Work::default();
@@ -294,7 +308,7 @@ impl Panel {
         for step in 0..n {
             let (q, expected) = group.probes[(step + offset) % n];
             let timer = Instant::now();
-            let actual = black_box(self.answer(arm, black_box(q), &mut work));
+            let actual = black_box(self.answer(arm, image, black_box(q), &mut work));
             samples.push(timer.elapsed().as_nanos());
             assert_eq!(actual, expected, "{arm:?} {q:?}");
             let hits = match q {
@@ -408,6 +422,9 @@ fn main() {
             " | fork-pos/fork-spo flat binary branch branch-price objects combined]"
         )),
     };
+    for (i, arm) in variants.iter().enumerate() {
+        assert!(!variants[..i].contains(arm), "duplicate study variant");
+    }
     let from_images = args.len() >= 8;
     let forward = from_images && !args[5].ends_with("-pos");
     let frontier = args.len() > 5;
