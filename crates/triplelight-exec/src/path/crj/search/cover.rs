@@ -211,7 +211,7 @@ impl Graph {
 impl Searches<'_> {
     /// Open only the assigned cursor. Even a free proof from an
     /// unassigned endpoint would change this one-sided control.
-    fn covered(&mut self, pair: Pair, reverse: bool, meter: &mut Meter, space: &mut Space<'_>) -> Option<Proof> {
+    pub(in crate::path::crj) fn covered(&mut self, pair: Pair, reverse: bool, meter: &mut Meter, space: &mut Space<'_>) -> Option<Proof> {
         let p = self.p?;
         let (side, root, goal, yes) = if reverse {
             (&mut self.reverse, pair.1, pair.0, Proof::Reverse)
