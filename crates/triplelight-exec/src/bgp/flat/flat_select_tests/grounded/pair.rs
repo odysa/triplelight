@@ -3,6 +3,7 @@ use super::*;
 use crate::model::Perm;
 
 pub(super) fn exercise(enabled: bool) {
+    singleton_budget(enabled);
     different_orders();
     sparql_chain(enabled);
     if enabled {
@@ -379,5 +380,37 @@ fn storage_errors() {
         assert_eq!(seen, [TermId(3)]);
         assert_eq!(budget.used(), 0);
         assert!(budget.report().unwrap().unwound_bytes >= 48);
+    }
+}
+
+// A missing link admits only the zero-length arm. The test is an
+// identity check and has no proof allocations to mask the scan cost.
+fn singleton_budget(enabled: bool) {
+    let snap = MemSnap::new(&[
+        (iri("urn:a"), iri("urn:p"), iri("urn:b")),
+        (iri("urn:b"), iri("urn:q"), iri("urn:c")),
+    ]);
+    let text = "SELECT ?s WHERE { ?s <urn:p> ?j . ?j <urn:q> ?k . ?k <urn:missing>* <urn:c> }";
+    for cap in [48, 71, 72, 95, 96, 119, 120, 143, 144, 192, 256, 512, 1024] {
+        let budget = MemoryBudget::new(cap).with_accounting();
+        let options = Options {
+            memory_budget: Some(&budget),
+            ..Options::default()
+        };
+        let answer = query_with(&snap, text, &options);
+        let needed = if enabled { 144 } else { 72 };
+        if cap < needed {
+            assert!(
+                matches!(answer, Err(error) if error.kind == crate::QueryErrorKind::ResourceLimit)
+            );
+        } else {
+            let QueryResult::Solutions { rows, .. } = answer.unwrap() else {
+                unreachable!()
+            };
+            assert_eq!(rows, [vec![Some(iri("urn:a"))]]);
+            let peak = if enabled { 144 } else { 48 };
+            assert_eq!(budget.report().unwrap().peak_reserved_bytes, peak);
+        }
+        assert_eq!(budget.used(), 0);
     }
 }
