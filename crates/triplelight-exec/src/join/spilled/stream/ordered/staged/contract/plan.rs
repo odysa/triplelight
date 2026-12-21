@@ -120,6 +120,24 @@ impl LastPair {
         )
     }
 
+    /// For fixed capacities x and y the resident charges are
+    /// unchanged. Only h(x+y)+d*r varies with the r retained rows.
+    /// Intersect both overlap limits and every destination capacity.
+    pub(super) fn retained(&self, total: u128, slots: usize, path: [Option<u128>; 2]) -> usize {
+        let mut x = slots as u128;
+        let mut keep = x;
+        let h = self.layout.headers();
+        let d = self.layout.slot() - h;
+        for y in path.into_iter().flatten() {
+            keep = keep.min(y);
+            if let Some(capacity) = (total - h * (x + y)).checked_div(d) {
+                keep = keep.min(capacity)
+            }
+            x = y;
+        }
+        keep as usize
+    }
+
     /// The cost of an edge is monotone in each endpoint. In any
     /// feasible sequence we can go directly from the original size to
     /// the smallest visited size z, then directly to the final size.

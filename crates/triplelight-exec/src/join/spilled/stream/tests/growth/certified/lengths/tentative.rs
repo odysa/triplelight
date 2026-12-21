@@ -22,32 +22,7 @@ const FAULTS: &[&str] = &[
     "trial_fail_tags_second",
 ];
 
-#[test]
-fn a_fixed_prefix_can_skip_the_entire_replacement_or_repeat_both_files() {
-    let scratch = Scratch::new("paired-replay");
-    let mut failures = Vec::new();
-    let mut attempts = 0;
-    let mut run = |profile: &str, n, early, late, order: &str| {
-        let (mut left, right) = multiplicity(profile, n, early, late);
-        if order == "back" {
-            left[513..].reverse();
-        }
-        let expected = product(&left, &right);
-        assert_eq!(expected.len(), early + late);
-        let faults = profile == "via"
-            && ((order == "front" && late != 114) || (order == "back" && late == 117));
-        let mut ordinary = None;
-        for &mode in CORE.iter().chain(if faults { FAULTS } else { &[] }) {
-            let (ok, valid, body) = attempt(&scratch, "narrow", mode, &left, &right, &expected);
-            let line = format!("{profile} {n} {early} {late} {order} {body}");
-            eprintln!("trial-check {line}");
-            let same = mode.starts_with("trial_fail") || ok == *ordinary.get_or_insert(ok);
-            if !valid || !same {
-                failures.push(line);
-            }
-            attempts += 1;
-        }
-    };
+pub(super) fn cases(mut run: impl FnMut(&str, usize, usize, usize, &str)) {
     controls(|profile, n, early, late| run(profile, n, early, late, "front"));
     fresh(|profile, n, early, late| run(profile, n, early, late, "front"));
     for (profile, n, early, late, front) in [
@@ -71,6 +46,35 @@ fn a_fixed_prefix_can_skip_the_entire_replacement_or_repeat_both_files() {
             run(profile, n, early, late, "back");
         }
     }
+}
+
+#[test]
+fn a_fixed_prefix_can_skip_the_entire_replacement_or_repeat_both_files() {
+    let scratch = Scratch::new("paired-replay");
+    let mut failures = Vec::new();
+    let mut attempts = 0;
+    let run = |profile: &str, n, early, late, order: &str| {
+        let (mut left, right) = multiplicity(profile, n, early, late);
+        if order == "back" {
+            left[513..].reverse();
+        }
+        let expected = product(&left, &right);
+        assert_eq!(expected.len(), early + late);
+        let faults = profile == "via"
+            && ((order == "front" && late != 114) || (order == "back" && late == 117));
+        let mut ordinary = None;
+        for &mode in CORE.iter().chain(if faults { FAULTS } else { &[] }) {
+            let (ok, valid, body) = attempt(&scratch, "narrow", mode, &left, &right, &expected);
+            let line = format!("{profile} {n} {early} {late} {order} {body}");
+            eprintln!("trial-check {line}");
+            let same = mode.starts_with("trial_fail") || ok == *ordinary.get_or_insert(ok);
+            if !valid || !same {
+                failures.push(line);
+            }
+            attempts += 1;
+        }
+    };
+    cases(run);
     assert_eq!(attempts, 424);
     assert!(failures.is_empty(), "{failures:?}");
 }

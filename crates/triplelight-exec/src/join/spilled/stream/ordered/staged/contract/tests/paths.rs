@@ -146,6 +146,7 @@ fn new_reservation_during_the_second_step_keeps_the_first_complete_prefix() {
         514,
         3,
         (185, 185, None),
+        0,
         &|| {
             if budget.report().unwrap().spill_replacement_committed_bytes != 0
                 && conflict.borrow().is_none()
@@ -186,6 +187,7 @@ fn rollback_credits_cannot_hide_a_real_shortage() {
         551,
         3,
         (64, 64, None),
+        0,
         &|| {
             if conflict.borrow().is_none() {
                 *conflict.borrow_mut() = Some(budget.try_charge(882).unwrap());
@@ -248,4 +250,96 @@ fn minimum_headers_for_each_matched_total_agree_with_the_unrestricted_graph() {
             chosen.len()
         );
     }
+}
+
+#[test]
+fn checkpoint_retention_intersects_every_overlap_and_is_individually_maximal() {
+    let policy = SpillGrowth::Checkpoint {
+        weight: 0,
+        retain: true,
+    };
+    let mut checks = 0;
+    for width in [0, 1, 3, 7, 127] {
+        let d = 8 * width as u128;
+        for total in [8192u128, 12000, 19311, 32000, 64049, 82040, 600100] {
+            for n in [1, 2, 17, 120, 185, 256, 412] {
+                let Some(pair) = LastPair::new(total, width, (n, None)) else {
+                    continue;
+                };
+                for a in [2usize, 9, 61, 128, 256, 415, 514, 551] {
+                    if pair.reach(a as u128) == 0 {
+                        continue;
+                    }
+                    let free = total - (48 + d) * a as u128;
+                    for m in [(a / 4).max(1), a.div_ceil(2), a - 1] {
+                        let available = n as u128 * 1000;
+                        let path = pair.path(policy, m as u128, a as u128, free, available);
+                        if path[0].is_none() {
+                            continue;
+                        }
+                        let feasible = |r: usize| {
+                            let mut x = a as u128;
+                            for y in path.into_iter().flatten() {
+                                if y < r as u128 || (x + y) * 48 + d * r as u128 > total {
+                                    return false;
+                                }
+                                x = y;
+                            }
+                            true
+                        };
+                        if !feasible(m) {
+                            continue;
+                        }
+                        let expected = (m..=a).rfind(|&r| feasible(r)).unwrap();
+                        let actual = pair.retained(total, a, path);
+                        assert_eq!(actual, expected);
+                        // Repricing with covered demand must reproduce
+                        // the unique cheapest route to the old target.
+                        assert_eq!(
+                            pair.path(
+                                policy,
+                                actual as u128,
+                                a as u128,
+                                free,
+                                available - (actual - m) as u128
+                            ),
+                            path
+                        );
+                        checks += 1;
+                    }
+                }
+            }
+        }
+    }
+    assert!(checks > 200);
+}
+
+#[test]
+fn checkpoint_credit_increases_both_reservation_increments_by_the_full_payload() {
+    let policy = SpillGrowth::Checkpoint {
+        weight: 0,
+        retain: true,
+    };
+    let total = 64049;
+    let pair = LastPair::new(total, 3, (2, None)).unwrap();
+    let path = pair.path(policy, 198, 415, total - 415 * 72, 632);
+    assert_eq!(path, [Some(397), Some(829)]);
+    assert_eq!(pair.retained(total, 415, path), 216);
+    let peaks = |r| {
+        [
+            pair.charges(policy, r, 415, 397).1,
+            pair.charges(policy, r, 397, 829).1,
+        ]
+    };
+    let mut receipt = Vec::new();
+    for m in [198, 216, 217] {
+        let [first, second] = peaks(m);
+        eprintln!("checkpoint-credit {m} {first} {second}");
+        receipt.push([first, second]);
+    }
+    assert_eq!(receipt, [[43728, 63600], [44160, 64032], [44184, 64056]]);
+    assert_eq!(
+        peaks(216).iter().sum::<u64>() - peaks(198).iter().sum::<u64>(),
+        2 * 24 * 18
+    );
 }

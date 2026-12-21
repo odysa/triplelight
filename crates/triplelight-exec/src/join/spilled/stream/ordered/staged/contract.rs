@@ -70,6 +70,7 @@ fn propose(
     slots: usize,
     width: usize,
     (count, probes, packed): (u64, u64, Option<u64>),
+    covered: usize,
 ) -> Option<(LastPair, [Option<u128>; 2])> {
     let pair = LastPair::new(total, width, (count, packed))?;
     let path = pair.path(
@@ -77,7 +78,9 @@ fn propose(
         rows as u128,
         slots as u128,
         available,
-        count as u128 * probes as u128,
+        // Kept rows have already consumed this many pairs. The
+        // original Cartesian ceiling must not grow on restart.
+        (count as u128 * probes as u128).checked_sub(covered as u128)?,
     );
     Some((pair, path))
 }
@@ -92,19 +95,25 @@ pub(in super::super) fn trial(
     slots: usize,
     width: usize,
     current: (u64, u64, Option<u64>),
-) -> Option<(u8, u128)> {
+) -> Option<(u8, u128, usize)> {
     let policy = budget.spill_growth();
     let weight = policy.trial_weight()?;
     let available = budget.available() as u128;
     let total = held as u128 + available;
-    let (pair, path) = propose(budget, total, available, rows, slots, width, current)?;
+    let (pair, path) = propose(budget, total, available, rows, slots, width, current, 0)?;
     let first = path[0]?;
     let (headers, peak, _) = pair.charges(policy, rows, slots, first);
     if peak as u128 > total || pair.reach(slots as u128) == 0 {
         return None;
     }
     let second = path[1].map_or(0, |end| pair.charges(policy, rows, first as usize, end).0);
-    Some((weight, headers as u128 + second as u128))
+    let keep = if policy.checkpoint() == Some(true) {
+        pair.retained(total, slots, path)
+    } else {
+        rows
+    };
+    debug_assert!(keep >= rows);
+    Some((weight, headers as u128 + second as u128, keep))
 }
 
 pub(in super::super) fn apply(
@@ -114,6 +123,7 @@ pub(in super::super) fn apply(
     slots: usize,
     width: usize,
     current: (u64, u64, Option<u64>),
+    covered: usize,
     check: &impl Fn(),
 ) -> usize {
     let available = budget.available() as u128;
@@ -125,6 +135,7 @@ pub(in super::super) fn apply(
         slots,
         width,
         current,
+        covered,
     ) else {
         return slots;
     };

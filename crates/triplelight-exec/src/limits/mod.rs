@@ -66,8 +66,9 @@ pub(crate) enum SpillGrowth {
     Contract,
     Repack { two_moves: bool, credit: bool },
     Tentative { weight: u8 },
+    Checkpoint { weight: u8, retain: bool },
     #[cfg(test)]
-    RepackFault { step: usize, tags: bool, trial: bool },
+    RepackFault { step: usize, tags: bool, trial: bool, checkpoint: bool },
     #[cfg(test)]
     Unguarded { fail: bool },
     #[cfg(test)]
@@ -96,7 +97,7 @@ impl SpillGrowth {
     pub(crate) fn repack(self) -> Option<(bool, bool)> {
         match self {
             Self::Repack { two_moves, credit } => Some((two_moves, credit)),
-            Self::Tentative { .. } => Some((true, true)),
+            Self::Tentative { .. } | Self::Checkpoint { .. } => Some((true, true)),
             #[cfg(test)]
             Self::RepackFault { .. } | Self::Unguarded { .. } | Self::Uncapped => Some((true, true)),
             _ => None,
@@ -105,9 +106,18 @@ impl SpillGrowth {
 
     pub(crate) fn trial_weight(self) -> Option<u8> {
         match self {
-            Self::Tentative { weight } => Some(weight),
+            Self::Tentative { weight } | Self::Checkpoint { weight, .. } => Some(weight),
             #[cfg(test)]
             Self::RepackFault { trial: true, .. } => Some(0),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn checkpoint(self) -> Option<bool> {
+        match self {
+            Self::Checkpoint { retain, .. } => Some(retain),
+            #[cfg(test)]
+            Self::RepackFault { checkpoint: true, .. } => Some(true),
             _ => None,
         }
     }
@@ -253,6 +263,17 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_tentative_spill_growth(mut self, weight: u8) -> Self {
         self.spill_growth = SpillGrowth::Tentative { weight };
+        self
+    }
+    /// Experimental. Seek to the first missing probe record on a
+    /// tentative restart. When `retain` is true keep the longest
+    /// prefix that fits the same replacement path and header price.
+    /// The build restarts at zero. Weight has the same meaning as
+    /// in `with_tentative_spill_growth`. Requires streaming.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_checkpoint_spill_growth(mut self, weight: u8, retain: bool) -> Self {
+        self.spill_growth = SpillGrowth::Checkpoint { weight, retain };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }

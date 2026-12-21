@@ -195,6 +195,9 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
             "tentative",
             "price1",
             "price4",
+            "seek",
+            "hold",
+            "hold_priced",
         ] {
             let dense = policy == "dense";
             for raw_ids in [false, true] {
@@ -210,6 +213,9 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     "tentative" => budget.with_tentative_spill_growth(0),
                     "price1" => budget.with_tentative_spill_growth(1),
                     "price4" => budget.with_tentative_spill_growth(4),
+                    "seek" => budget.with_checkpoint_spill_growth(0, false),
+                    "hold" => budget.with_checkpoint_spill_growth(0, true),
+                    "hold_priced" => budget.with_checkpoint_spill_growth(1, true),
                     _ => budget.with_repacking_spill_growth(
                         policy.starts_with("double"),
                         policy.ends_with("_credit"),
@@ -249,6 +255,10 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     ),
                     "tentative" | "price1" | "price4" => format!(
                         "trial-sparql {codec} {policy} {raw_ids} {} {valid}",
+                        expected.len()
+                    ),
+                    "seek" | "hold" | "hold_priced" => format!(
+                        "checkpoint-sparql {codec} {policy} {raw_ids} {} {valid}",
                         expected.len()
                     ),
                     _ => format!(
