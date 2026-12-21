@@ -41,15 +41,22 @@ def environment(scratch, args, trace, folder):
     env.update(RAYON_NUM_THREADS="1", TRIPLELIGHT_HOST="127.0.0.1", TRIPLELIGHT_SCRATCH_DIR=scratch)
     if args.strategy != "default":
         env.update(TL_CRJ=args.strategy)
+    if args.degrees:
+        env.update(TL_CRJ_DEGREES="1")
+    if args.sweep != "off":
+        env.update(TL_CRJ_SWEEP=args.sweep)
+    if args.factor != "off":
+        env.update(TL_CRJ_FACTOR=args.factor)
     if args.frames != "off":
         env.update(TL_CRJ_FRAME=args.frames)
     if args.window != "off":
         env.update(TL_RELATION_WINDOW=args.window)
     if trace:
         # Native traces only append to a fresh log supplied by the harness.
-        for name in ("paths.jsonl", "memory.jsonl"):
+        for name in ("paths.jsonl", "memory.jsonl", "factor.jsonl"):
             (folder / name).touch(exist_ok=False)
-        env.update(TL_CRJ_LOG=str(folder / "paths.jsonl"), TL_MEMORY_LOG=str(folder / "memory.jsonl"))
+        env.update(TL_CRJ_LOG=str(folder / "paths.jsonl"), TL_MEMORY_LOG=str(folder / "memory.jsonl"),
+                   TL_CRJ_FACTOR_LOG=str(folder / "factor.jsonl"))
     return env
 
 
@@ -95,7 +102,7 @@ def check(row, body, case, folder):
 
 def run(args, arm, mode, folder, tasks, trace):
     folder.mkdir()
-    binary = args.native / BIN[mode] if arm == "native" else args.trial
+    binary = args.native / ("wdbench-probe" if trace else BIN[mode]) if arm == "native" else args.trial
     startup = dict(arm=arm, mode=mode, binary=digest(binary), diagnostics=trace, strategy=args.strategy)
     if arm != "native":
         startup["image"] = digest(args.images / arm / "image")
@@ -141,11 +148,15 @@ def main():
                    choices=["native", *"ABCDEF", "one", "cyclic", "six"])
     p.add_argument("--modes", nargs="+", choices=BIN, default=list(BIN))
     p.add_argument("--strategy", choices=("default", "paired", "meeting"), default="default")
+    p.add_argument("--degrees", action="store_true")
+    p.add_argument("--sweep", choices=("off", "row", "column", "auto"), default="off")
+    p.add_argument("--factor", choices=("off", "1", "cells", "matching", "two", "two_matched", "retire", "hub"), default="off")
     p.add_argument("--frames", choices=("off", "carry", "packed"), default="off")
     p.add_argument("--window", choices=("off", "tiny", "wide", "adaptive"), default="off")
     p.add_argument("--timeout", type=int, default=10)
     p.add_argument("--memory-mb", type=int, default=128)
     p.add_argument("--diagnostics", action="store_true")
+    p.add_argument("--trace-native", action="store_true")
     args = p.parse_args()
     require(len(args.arms) == len(set(args.arms)) and len(args.modes) == len(set(args.modes)), "duplicate run")
     require(args.window == "off" or args.frames != "off", "retained frames require access")
@@ -170,9 +181,9 @@ def main():
         shutil.copyfile(args.store / name, terms / name)
     plan = [(a, m, False) for a in args.arms for m in args.modes]
     if args.diagnostics:
-        plan.extend((a, "ids", True) for a in args.arms if a != "native")
-    save(args.output / "plan.json", dict(plan=plan, strategy=args.strategy, frames=args.frames,
-         window=args.window, timeout=args.timeout,
+        plan.extend((a, "ids", True) for a in args.arms if args.trace_native or a != "native")
+    save(args.output / "plan.json", dict(plan=plan, strategy=args.strategy, factor=args.factor, frames=args.frames,
+         window=args.window, timeout=args.timeout, degrees=args.degrees, sweep=args.sweep,
          memory_mb=args.memory_mb, max_rows=args.max_rows, max_bytes=args.max_bytes,
          cache_mb=args.cache_mb, manifest=digest(args.suite / "manifest.json"),
          native_revision=(args.native / "revision").read_text().strip(), native=digest(args.base / "native.json")))
