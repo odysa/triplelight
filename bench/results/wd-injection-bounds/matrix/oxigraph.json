@@ -1,0 +1,19 @@
+{
+  "controls": {
+    "version": "PyOxigraph 0.5.13"
+  },
+  "modes": {
+    "oxigraph": {
+      "calls": 1092,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "16cb66e42517721bbd90fd3f120c3fd63b4b1db1552aca9a40f98d14399c4889",
+      "statuses": {
+        "match": 1092
+      }
+    }
+  },
+  "plan": "1ba554af4de31a43a29faa5a82ecaa1e2d04a703f8bc7ee292e2cc354f3bff24"
+}

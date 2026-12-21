@@ -1,0 +1,83 @@
+{
+  "control": {
+    "binary": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+  },
+  "results": {
+    "calls": 6,
+    "failed_operations": {
+      "test": 2
+    },
+    "failed_projections": {
+      "bag": 2
+    },
+    "failed_shapes": {
+      "duplicate": 1,
+      "optional": 1
+    },
+    "failures": {
+      "empty/test/duplicate/bag": [
+        "different",
+        [
+          1,
+          "c4306fa9d28c30c36d02946195747220fb554a3740f7cc9ce4edad55fd6673a8"
+        ],
+        {
+          "head": {
+            "vars": [
+              "x",
+              "y"
+            ]
+          },
+          "results": {
+            "bindings": [
+              {
+                "x": {
+                  "type": "uri",
+                  "value": "urn:a"
+                },
+                "y": {
+                  "type": "uri",
+                  "value": "urn:b"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "empty/test/optional/bag": [
+        "different",
+        [
+          1,
+          "c4306fa9d28c30c36d02946195747220fb554a3740f7cc9ce4edad55fd6673a8"
+        ],
+        {
+          "head": {
+            "vars": [
+              "x",
+              "y"
+            ]
+          },
+          "results": {
+            "bindings": [
+              {
+                "x": {
+                  "type": "uri",
+                  "value": "urn:a"
+                },
+                "y": {
+                  "type": "uri",
+                  "value": "urn:b"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "sequence_sha256": "ecbcc22ea0d4045c1abb2c0d65d8d91b8dbee9b240e56db1c2735a05e21c28f2",
+    "statuses": {
+      "different": 2,
+      "match": 4
+    }
+  }
+}
