@@ -238,6 +238,8 @@ jobs:
           cmp bench/results/crj-contact/pressure/report.md "$RUNNER_TEMP/contact-pressure.md"
           python3 -B bench/vldb/crj/contact_retire_report.py bench/results/crj-contact/retire/ledger.json.gz > "$RUNNER_TEMP/contact-retire.md"
           cmp bench/results/crj-contact/retire/report.md "$RUNNER_TEMP/contact-retire.md"
+          python3 -B bench/vldb/crj/contact_activation_report.py bench/results/crj-contact/activation/ledger.json.gz > "$RUNNER_TEMP/contact-activation.md"
+          cmp bench/results/crj-contact/activation/report.md "$RUNNER_TEMP/contact-activation.md"
       - name: Verify compressed frame observations and physical work
         run: |
           TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::

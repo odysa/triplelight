@@ -49,6 +49,8 @@ SHAPES = {**CASES,
           "cap-runs": ("runs", 1200, 1200),
           "billion-runs": ("runs", 32768, 32768)}
 ALL = {**SHAPES, **contact_shapes.EXTRA}
+DYNAMIC = {**ALL, **contact_shapes.DYNAMIC}
+SUCCESSORS = ("contact-frontier", "contact-pivot")
 LAYOUTS = ("v5", "v6", "v5-shared", "v6-shared")
 CONTACT = ("contact", "contact-live", "contact-groups")
 BASE = ("cells", "cover", "hub", "matching")
@@ -64,7 +66,7 @@ def checksum(blob):
 
 
 def weights(name):
-    kind, n, m = ALL[name]
+    kind, n, m = DYNAMIC[name]
     left = [1 + i % 3 for i in range(n)]
     right = [1 + j % 5 for j in range(m)]
     if kind == "diagonal":
@@ -72,7 +74,7 @@ def weights(name):
     elif kind == "blocks":
         left = [1 + i % 5 for i in range(n)]
         right = [1 + i % 7 for i in range(m)]
-    elif kind in ("outlier", "detour", "runs", "lag", "bridge", "private", "forest"):
+    elif kind in ("outlier", "detour", "runs", "lag", "bridge", "private", "forest", "split", "barrier"):
         left, right = [1] * n, [1] * m
     return left, right
 
@@ -80,7 +82,7 @@ def weights(name):
 def expected(name):
     """Closed forms from the reachability relation of each generator."""
     left, right = weights(name)
-    kind = ALL[name][0]
+    kind = DYNAMIC[name][0]
     if kind == "forest":
         return 0
     if kind == "blocks":
@@ -97,8 +99,11 @@ def expected(name):
 
 
 def graph(name):
-    kind, n, m = ALL[name]
+    kind, n, m = DYNAMIC[name]
     left, right = weights(name)
+    if kind == "barrier":
+        for s, t in contact_shapes.edges(kind, n):
+            yield f"<urn:{s}> <urn:edge> <urn:{t}> ."
     if kind == "outlier":
         # Introduce h before the outlier so each reverse list sees it
         # first under either lexical or insertion-ordered interning.
@@ -110,7 +115,9 @@ def graph(name):
             yield f"<urn:{key}> <urn:k> <urn:{side}> ."
             for j in range(weight):
                 yield f"<urn:{key}> <urn:{leaf}> <urn:{leaf}{j}> ."
-    if name in contact_shapes.EXTRA:
+    if kind == "barrier":
+        return
+    if name in contact_shapes.EXTRA or kind == "split":
         for s, t in contact_shapes.edges(kind, n):
             yield f"<urn:{s}> <urn:edge> <urn:{t}> ."
         return
@@ -187,7 +194,7 @@ def build(root, binary, name, layout):
 
 
 def worker_args(store, triples, arm, frame, sweep):
-    if arm in CONTACT or arm in ("cells", "contact-retire"):
+    if arm in CONTACT or arm in SUCCESSORS or arm in ("cells", "contact-retire"):
         strategy = "meeting"
     elif arm == "cover":
         strategy = "cover"
@@ -279,7 +286,7 @@ def packed(private):
 
 def shape_bounds(name):
     """Exact meeting optima in the one-event-per-step private cursor model."""
-    kind, n, m = ALL[name]
+    kind, n, m = DYNAMIC[name]
     if kind in ("hub", "empty"):
         return n + m
     if kind == "diagonal":
@@ -299,12 +306,13 @@ def shape_bounds(name):
 
 def check_contact(row, batch, factors, allow_decline=False):
     name, arm = row["name"], row["arm"]
-    kind, n, m = ALL[name]
+    kind, n, m = DYNAMIC[name]
     events = batch["events"]
     pairs = batch["pairs"]
     bulk = batch["contact_bulk"]
     expected_policy = {"contact": "sample", "contact-live": "live",
-                       "contact-groups": "groups", "contact-retire": "retire"}
+                       "contact-groups": "groups", "contact-retire": "retire",
+                       "contact-frontier": "frontier", "contact-pivot": "pivot"}
     require(batch["contact_policy"] == expected_policy[arm], "wrong contact policy")
     require(batch["contact"] == ("certified" if pairs == 0 else "meeting"), "wrong continuation")
     require(batch["contact_matched"] == min(n, m), "wrong matching size")
@@ -322,7 +330,7 @@ def check_contact(row, batch, factors, allow_decline=False):
     declined = batch["contact_index_declined"]
     require(declined is False or (declined is True and allow_decline and arm == "contact-groups"
                                   and pairs == n * m), "exception index charge failed")
-    grouped = arm in ("contact-groups", "contact-retire") and not declined
+    grouped = arm in ("contact-groups", "contact-retire", *SUCCESSORS) and not declined
     require(bool(batch["contact_index_bytes"]) == (grouped and pairs > 0),
             "unexpected partition allocation")
     require((sum(batch["contact_" + f] for f in ("direct", "meet", "single")) ==
@@ -339,9 +347,12 @@ def check_contact(row, batch, factors, allow_decline=False):
         require(events == 2 * n + 28, "interleaved reverse exhaustion changed")
     if kind in ("gap", "detour", "diagonal", "outlier", "runs"):
         exceptions = {"gap": n, "detour": n, "diagonal": 1, "outlier": n - 1, "runs": 7 * n}[kind]
-        if arm == "contact-retire" and kind in ("gap", "runs"):
+        if arm in ("contact-retire", *SUCCESSORS) and kind in ("gap", "runs"):
             exceptions = 1 if kind == "gap" else 7
-        require(pairs == (exceptions if grouped else n * m), "wrong exception count")
+        if arm in SUCCESSORS:
+            require(pairs <= exceptions, "more visits than static retirement")
+        else:
+            require(pairs == (exceptions if grouped else n * m), "wrong exception count")
     bound = shape_bounds(name)
     require(bound <= events <= 2 * bound, "outside the private-event bounds")
 
@@ -368,7 +379,7 @@ def check_answer(row, references, seen, memory_mb=128, allow_decline=False):
     require(len(plans) == 1 and plans[0]["outcome"] == "Accepted", "representation declined")
     log, factors = row["dispatch"][0], row["factors"][0]
     total, answer = graph_facts(name)[2:]
-    roots = list(ALL[name][1:])
+    roots = list(DYNAMIC[name][1:])
     if sweep == "column":
         roots.reverse()
     # First-exterior Hub replaces paired mode on the first real
@@ -383,7 +394,7 @@ def check_answer(row, references, seen, memory_mb=128, allow_decline=False):
             and plans[0]["reason"] == "Forced", "wrong sweep")
     require(log["events"] >= shape_bounds(name), "fewer events than the meeting optimum")
     require(log["factor_bytes"] <= log["peak_bytes"] <= memory_mb << 20, "query cap exceeded")
-    if arm in CONTACT or arm == "contact-retire":
+    if arm in CONTACT or arm in SUCCESSORS or arm == "contact-retire":
         check_contact(row, log, factors, allow_decline)
     key = name, arm, sweep, log.get("contact_index_declined", False)
     work = (log["events"], log["edges"], log["rounds"], log["pairs"], log["demand_sha256"], factors)
