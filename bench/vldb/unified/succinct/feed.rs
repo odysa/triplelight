@@ -1,7 +1,7 @@
 //! Build the unsigned, ternary-priced relation from two ordered streams.
 //! POS fixes the scatter boundaries. SPO fills each interval in PSO order.
 //! The two input readers and the two completed matrices are never co-live.
-use super::{image::Encoder, Alphabet, Bands, Bits, Code};
+use super::{image::Encoder, Alphabet, Bands, Bits, Code, O_LIMIT, P_LIMIT};
 use crate::contract::Size;
 use std::io::{self, Read, Write};
 
@@ -12,9 +12,6 @@ mod tests;
 use ranks::Ranks;
 pub use tape::Pos;
 use tape::{drain, Audit};
-
-const P_LIMIT: usize = 1 << 15;
-const O_LIMIT: usize = 1 << 31;
 
 fn invalid(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, reason)

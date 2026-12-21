@@ -105,11 +105,29 @@ def check(builder, stream, path, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stream", type=Path, required=True)
+    parser.add_argument("--verify", action="store_true", help="exercise bounded reopen too")
     parser.add_argument("--builder", type=Path, required=True)
     parser.add_argument("--rows", type=Path, required=True)
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as work:
         result = check(args.builder.resolve(), args.stream.resolve(), args.rows, Path(work))
+        if args.verify:
+            image = Path(work)/"stream"
+            checks = []
+            mib = 1 + (result["total"] + (1 << 20) - 1)//(1 << 20)
+            for grant, admitted in [(mib, True), (mib-1, False)]:
+                proc = subprocess.run([args.stream.resolve(), "verify", image, str(grant)],
+                                      capture_output=True, text=True, timeout=30, check=False)
+                assert admitted == (proc.returncode == 0)
+                if admitted:
+                    info = json.loads(proc.stdout)
+                    assert info == dict(action="verify", distinct=result["distinct"],
+                                        grant=grant << 20, total=result["total"])
+                else:
+                    assert "OutOfMemory" in proc.stderr and not proc.stdout
+                checks.append(dict(mib=grant, exit=proc.returncode, granted=admitted,
+                                   diagnostic=proc.stderr.strip()))
+            result["reader"] = checks
     print(json.dumps(dict(preflight=preflight(args.stream.resolve()), pilot=result),
                      indent=2, sort_keys=True))
 

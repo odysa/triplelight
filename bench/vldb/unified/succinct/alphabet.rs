@@ -433,8 +433,10 @@ impl Alphabet {
                 {
                     return Err(malformed());
                 }
+                let words = width.checked_mul(len).ok_or_else(malformed)?.div_ceil(64);
+                r.require(Bits::stream_bytes(n) + 8 * words as u128)?;
                 let high = Bits::decode(r, n)?;
-                let low = r.words(width.checked_mul(len).ok_or_else(malformed)?.div_ceil(64))?;
+                let low = r.words(words)?;
                 let last = packed(&low, width * (len - 1), width, &mut Work::default());
                 if !high.valid_starts(len)
                     || base

@@ -13,7 +13,7 @@ use std::{
 };
 use succinct::feed::{Builder, Pos, Receipt};
 
-const USAGE: &str = "stream preflight N SUBJECT_BOUND GRANT_MIB | stream (build|compare) N SUBJECT_BOUND GRANT_MIB POS SPO IMAGE [--canonical-pos]";
+const USAGE: &str = "stream verify IMAGE GRANT_MIB | stream preflight N SUBJECT_BOUND GRANT_MIB | stream (build|compare) N SUBJECT_BOUND GRANT_MIB POS SPO IMAGE [--canonical-pos]";
 
 fn usage() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, USAGE)
@@ -78,8 +78,33 @@ fn write_receipt(mode: &str, receipt: Receipt, bounds: [u64; 3], grant: u64) {
     );
 }
 
+fn verify(image: &str, mib: &str) -> io::Result<()> {
+    use contract::{Index, Work};
+    let mut file = File::open(image)?;
+    let bytes = usize::try_from(file.metadata()?.len()).map_err(|_| usage())?;
+    let grant = number::<u64>(mib)?.checked_mul(1 << 20).ok_or_else(usage)?;
+    let index = succinct::Relation::open_reader(&mut file, bytes, grant)?;
+    let distinct = index.count([0, 1, 2], &[], &mut Work::default());
+    let size = index.size();
+    if size.payload + size.navigation + size.replicas + size.framing != bytes as u64 {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "inconsistent image length",
+        ));
+    }
+    println!(
+        "{{\"action\":\"verify\",\"distinct\":{distinct},\"total\":{bytes},\"grant\":{grant}}}"
+    );
+    Ok(())
+}
+
 fn main() -> io::Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
+    if let [mode, image, mib] = &args[..] {
+        if mode == "verify" {
+            return verify(image, mib);
+        }
+    }
     let [mode, n, s, mib, rest @ ..] = &args[..] else {
         return Err(usage());
     };

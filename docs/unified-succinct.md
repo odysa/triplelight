@@ -3704,3 +3704,50 @@ empty and flat images, all six sorted orders, all 16 tag regions, rank
 holes, Elias–Fano boundaries, asymmetric duplicates, mismatched feeds
 with equal marginals, the exact 32,768-predicate limit, short reads and
 interrupted reads. Both readers remain unopened on grant refusal.
+
+## A61 · Single-pass reader for the bounded image
+
+A60 avoids the raw relation at build time. The ordinary `Index::open`
+caller still has the full encoded file in memory when the restored index
+is ready. The [bounded parser](../bench/vldb/unified/succinct/image/input.rs)
+reads one copy directly into the final arrays. The public entry point
+`Relation::open_reader(input: &mut dyn Read, bytes: usize, grant: u64)`
+requires the exact file length and a caller-selected byte grant. It
+supports the unsigned `TLSUCC03` and `TLSUCC13` variants within the A60
+dimensions. Other layouts continue to use the slice API. Both paths use
+the same field parsers and configuration.
+
+```text
+Before   file -> raw image -> validate checksum -> parse resident vectors
+A61      file -> bounded reader -> parse vectors and accumulate checksum
+                                  -> require exact trailer and EOF -> serve
+```
+
+The grant must cover file length plus 1 MiB before the first allocation
+or read. Length arithmetic is checked, and the reader compares vector
+sizes with the remaining payload before reserving. It preflights complete
+rank directories, matrices and Elias–Fano planes. Every resident payload
+word occupies one position in the source image. Sample directories are
+recomputed into the final vectors and compared word by word. Metadata
+uses a fixed number of structures per level, at most 15 predicate and
+31 object levels, one 64 KiB input buffer and an 8 KiB conversion buffer.
+The allowance is for these structures. As before, external resources,
+runtime and allocator costs need separate measurement. Verify trusted
+producer identities. Neither checksum nor structural checks establish
+that an adversarially regenerated image denotes the intended relation.
+
+Compile `stream.rs` as in A60. Run `./stream verify "$IMAGE" 22528` to
+check structural reopening, total bytes and cardinality. Add `--verify`
+to the A60 checker to exercise both exact fit and refusal at MiB
+granularity. The [ontology](../bench/vldb/unified/succinct/results/reader-a61/ontology.json)
+and [citations](../bench/vldb/unified/succinct/results/reader-a61/citations.json)
+controls both admit a 2 MiB grant and refuse 1 MiB. The 162 combined
+tests include exact-byte and one-byte-short grant checks, fragmented
+reads, invalid declared lengths, directory tampering with recomputed
+checksums, a terminal I/O error, every single-byte truncation, altered
+bytes and appended tails on a projected fixture. One [failed hand-built
+fixture](../bench/vldb/unified/succinct/results/reader-a61/fixture-correction.json)
+initially assumed zero rank subprefixes in a one-row image. The last
+three subprefixes all include its set bit. The corrected fixture also
+checks rejection of the original zero field. The reader did not change
+for that correction.
