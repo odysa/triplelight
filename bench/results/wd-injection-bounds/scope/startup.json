@@ -1,0 +1,30 @@
+{
+  "binaries": {
+    "revision": "5c757abba720a3308950fd311202501c1b3b54e2ec76adf2706ed7582162674a",
+    "triplelight": "6419f11f8c9871139082d3249ba344aef4be3390f6c2437b6a8e62938f974145",
+    "wdbench-ids": "8364de99af9d031b7dfd2ec4d7452de3d8b289d6ce28c3928c09556a76503234",
+    "wdbench-owned": "56321c7b2c1b5a7680fc588253c0d5b3fb831d7b6739432e6f3f4b5926461948"
+  },
+  "credited": 0,
+  "dataset": "scope",
+  "error": "RuntimeError: HTTP process did not start",
+  "limits": {
+    "cache_mb": 8,
+    "grace": 3,
+    "max_bytes": 8388608,
+    "max_rows": 100000,
+    "memory_mb": 128,
+    "startup_timeout": 30,
+    "timeout": 5
+  },
+  "previous_mode_receipts": "lost_on_abort",
+  "previous_modes_attempted": [
+    "ids",
+    "owned"
+  ],
+  "revision": "4f8e296d3c7aba9f972e68018217c4f593dc7f16",
+  "stage": "http_start",
+  "stderr": "`serve` needs the HTTP server, which this build does not include. Rebuild with `cargo build --release --features server`.\n",
+  "stderr_sha256": "a1a01c49bd7e7ed8c0198ec58a776e83185c8a29f13a0ce05901e16271c00378",
+  "suite": "601c4d5306e44151896359dacee0def65a33212f187f073d5bda724e84eb1e1f"
+}

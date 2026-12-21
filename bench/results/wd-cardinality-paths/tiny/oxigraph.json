@@ -1,0 +1,755 @@
+{
+  "arms": {
+    "oxigraph": {
+      "results": [
+        {
+          "expected": [
+            10,
+            "4171c510b80b2749d152b2bcda67a8a5a240c2a9aff0c9cc0066f06d642382e8"
+          ],
+          "label": "graph",
+          "observed": [
+            10,
+            "4171c510b80b2749d152b2bcda67a8a5a240c2a9aff0c9cc0066f06d642382e8"
+          ],
+          "query_sha256": "47d51e736054ee77914142425c3166caedd0e3a3fa6eddb1e8023928ce358b81",
+          "status": "match"
+        },
+        {
+          "expected": [
+            2,
+            "eaee9740921aa98c506c071832c56ac214721a10fe14d5d76a3994f9cf9cbe8b"
+          ],
+          "label": "direct",
+          "observed": [
+            2,
+            "eaee9740921aa98c506c071832c56ac214721a10fe14d5d76a3994f9cf9cbe8b"
+          ],
+          "query_sha256": "26fdf86a82ea55104bab012a980c070bc4a9f77194f59bbb64880bcb96d89051",
+          "status": "match"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:c"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            4,
+            "fb75a56be4284f902ee54316fd9dd7990c110d823e83b48f7a0e9b50c1698f59"
+          ],
+          "label": "duplicate",
+          "observed": [
+            2,
+            "eaee9740921aa98c506c071832c56ac214721a10fe14d5d76a3994f9cf9cbe8b"
+          ],
+          "query_sha256": "46ac9cf6102d39f07fe3552969b12e4095c6f3b587f1bc5fee044c43fca555c4",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:c"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            3,
+            "d994d9f9cea9aebd2a0e55937fb2463ed939e2dc06a5612fbd1a67a407b008f6"
+          ],
+          "label": "overlap",
+          "observed": [
+            2,
+            "eaee9740921aa98c506c071832c56ac214721a10fe14d5d76a3994f9cf9cbe8b"
+          ],
+          "query_sha256": "23d0f28b15b2199ef4aa2d915a799ea17f57949e32455da76ecaaa179549e21d",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:a"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            3,
+            "bb0302215476ff2660650a593ac3d1f0d0c3510bd66f5f0a33ad030599b473e9"
+          ],
+          "label": "overlap-reverse",
+          "observed": [
+            2,
+            "a8c4405f7ecc071b77882bf9621b81d13b2b81ac84bc41d2e66aad2aea383f26"
+          ],
+          "query_sha256": "a888a7653ce03c09832910c0253600828af4d204479340537431d02e3bdcb6b7",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:c"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:a"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:d"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            6,
+            "e5df6e2c3032bc68033cf111bb5d9d1667b7e688fa48ca9f057a3da6b66834d9"
+          ],
+          "label": "nested",
+          "observed": [
+            4,
+            "9fbd13ac076ca60905e5b5b813ef5e24bdbed989eb228dbe983d73c716e2f1f5"
+          ],
+          "query_sha256": "c0b0025e1e72016af0b3e741569a8d47349570abcc01f8b989a566396b61b7bd",
+          "status": "different"
+        },
+        {
+          "expected": [
+            3,
+            "286be5f9d5007d85dd82d8e7e1783d130f903f0e4a3005e00ec05fe4c8885a1f"
+          ],
+          "label": "duplicate-plus",
+          "observed": [
+            3,
+            "286be5f9d5007d85dd82d8e7e1783d130f903f0e4a3005e00ec05fe4c8885a1f"
+          ],
+          "query_sha256": "3cd438a3d11770baac0d840ddc2cb02c94aafac206a78b207a630dd5b9430295",
+          "status": "match"
+        },
+        {
+          "expected": [
+            3,
+            "2d816733d63d328a556f5778dadc263705d84654dd889de0782bfe61d8d68c31"
+          ],
+          "label": "duplicate-option",
+          "observed": [
+            3,
+            "2d816733d63d328a556f5778dadc263705d84654dd889de0782bfe61d8d68c31"
+          ],
+          "query_sha256": "5fa307738f1530a44447b377c61a7e1a8f94b3f4e00322298d3d8c772ae01bb9",
+          "status": "match"
+        },
+        {
+          "expected": [
+            2,
+            "0ee18bd0f44023127ffa15e90d08bca8ea14ae41b5d3fa98f81c7e762fb60377"
+          ],
+          "label": "diamonds",
+          "observed": [
+            2,
+            "0ee18bd0f44023127ffa15e90d08bca8ea14ae41b5d3fa98f81c7e762fb60377"
+          ],
+          "query_sha256": "a96b0e6cbf996676a9f18f6e1a9b9d173bea6ccf328e15b9c03bfe0c056b8bb4",
+          "status": "match"
+        },
+        {
+          "expected": [
+            1,
+            "474a9d331bb0c3927fced0f64ce310f5011056b2b4b38377c9f187ca92929736"
+          ],
+          "label": "diamonds-plus",
+          "observed": [
+            1,
+            "474a9d331bb0c3927fced0f64ce310f5011056b2b4b38377c9f187ca92929736"
+          ],
+          "query_sha256": "45bfe703abaa8d30add0c96b30e067d14834d303397bd768d7405b80eacb6790",
+          "status": "match"
+        },
+        {
+          "expected": [
+            2,
+            "81db83819a5d847a96bf8953ccd262a4fe562ccfcb2a1abedf6569fcb216b567"
+          ],
+          "label": "diamonds-optional",
+          "observed": [
+            2,
+            "81db83819a5d847a96bf8953ccd262a4fe562ccfcb2a1abedf6569fcb216b567"
+          ],
+          "query_sha256": "5a12a6b66e5f03965ecad2195c8e71019ebfee57d367da1cce1b5e9333c603b2",
+          "status": "match"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x",
+                "y"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:c"
+                  },
+                  "y": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "1"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:c"
+                  },
+                  "y": {
+                    "type": "literal",
+                    "value": "b",
+                    "xml:lang": "en"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:c"
+                  },
+                  "y": {
+                    "type": "literal",
+                    "value": "b",
+                    "xml:lang": "fr"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  },
+                  "y": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "1"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  },
+                  "y": {
+                    "type": "literal",
+                    "value": "b",
+                    "xml:lang": "en"
+                  }
+                },
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:test:b"
+                  },
+                  "y": {
+                    "type": "literal",
+                    "value": "b",
+                    "xml:lang": "fr"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            9,
+            "0450e64da5f0f59940049126d10d5311cbf01429f96ebae4fae123d4df9361d2"
+          ],
+          "label": "product",
+          "observed": [
+            6,
+            "fabf920fb6a56f5fb8f20f15ba5248c4f46d3f9cc6bca4c288d1b10a1dddb753"
+          ],
+          "query_sha256": "224f006906c930875e848918f233a4aa843b2e6b5afc773d89ad5e00ec4991e6",
+          "status": "different"
+        },
+        {
+          "expected": [
+            3,
+            "c09ef2d744b1e42c146d4c4248d896f09d3493e75657178b897d0be212204761"
+          ],
+          "label": "mixed",
+          "observed": [
+            3,
+            "c09ef2d744b1e42c146d4c4248d896f09d3493e75657178b897d0be212204761"
+          ],
+          "query_sha256": "e27c1fbe58282f1f9adecc7dd488904aa80cf45a524c02088b9eddfcb68bb1e8",
+          "status": "match"
+        },
+        {
+          "expected": [
+            7,
+            "5389fbac47d32d22d99c40c3a27c9a4aebc851f15d8c85b2f5af60911616a171"
+          ],
+          "label": "reflexive",
+          "observed": [
+            7,
+            "5389fbac47d32d22d99c40c3a27c9a4aebc851f15d8c85b2f5af60911616a171"
+          ],
+          "query_sha256": "75411bef7565df7ef650c4b9172045026a9facd43ca156f9a94b4f38e74909bc",
+          "status": "match"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": []
+            }
+          },
+          "expected": [
+            1,
+            "ed8943cfa5a11ace201253616775a2928da369db099ffbf386b57bfeed34033b"
+          ],
+          "label": "absent-star-start",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "1a9323c1a835c42da5b1a10342c15ac71b188f8a991da68ce9aa9bd203b6ce61",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": []
+            }
+          },
+          "expected": [
+            1,
+            "ed8943cfa5a11ace201253616775a2928da369db099ffbf386b57bfeed34033b"
+          ],
+          "label": "absent-star-end",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "2fa506ead899eb4168376ae23132b6d311719568b26485b24ef1f642340807cc",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": []
+            }
+          },
+          "expected": [
+            1,
+            "ed8943cfa5a11ace201253616775a2928da369db099ffbf386b57bfeed34033b"
+          ],
+          "label": "absent-option-start",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "3330ae89e68b6c1c4e51e7afe4f0c692500462ccd9112890ec7e74b51cb89d7d",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": []
+            }
+          },
+          "expected": [
+            1,
+            "ed8943cfa5a11ace201253616775a2928da369db099ffbf386b57bfeed34033b"
+          ],
+          "label": "absent-option-end",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "13866a70b244fcb7b6e0b3d3ffdadc7a3c89d017b6e1aa29480c51c285e209d0",
+          "status": "different"
+        },
+        {
+          "expected": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "label": "absent-plus",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "832b153d01696ec7dcfc808ee7859b6f54685196d944f8535732d7527489400c",
+          "status": "match"
+        },
+        {
+          "expected": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "label": "absent-sequence",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "69fc25757a9f1e881f2bb74ef9770f9819a2285db8de39b20fb953d6052e02bb",
+          "status": "match"
+        },
+        {
+          "expected": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "label": "absent-join",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "6227dac2b9724be292cc69260e2c3a55514ad7c5004a61cd7408ce8a456436d8",
+          "status": "match"
+        },
+        {
+          "expected": [
+            4,
+            "fb75a56be4284f902ee54316fd9dd7990c110d823e83b48f7a0e9b50c1698f59"
+          ],
+          "label": "duplicate-union",
+          "observed": [
+            4,
+            "fb75a56be4284f902ee54316fd9dd7990c110d823e83b48f7a0e9b50c1698f59"
+          ],
+          "query_sha256": "4bafdac9719c273bd4cf13c15a87f6cdf0879d6b093dab727bd22b77f2509f49",
+          "status": "match"
+        },
+        {
+          "expected": [
+            3,
+            "d994d9f9cea9aebd2a0e55937fb2463ed939e2dc06a5612fbd1a67a407b008f6"
+          ],
+          "label": "overlap-union",
+          "observed": [
+            3,
+            "d994d9f9cea9aebd2a0e55937fb2463ed939e2dc06a5612fbd1a67a407b008f6"
+          ],
+          "query_sha256": "f70012d6c015e489133727afaca5e8765b1cb3bea76cdb0ec95e45f9c597ba8d",
+          "status": "match"
+        },
+        {
+          "expected": [
+            6,
+            "e5df6e2c3032bc68033cf111bb5d9d1667b7e688fa48ca9f057a3da6b66834d9"
+          ],
+          "label": "nested-union",
+          "observed": [
+            6,
+            "e5df6e2c3032bc68033cf111bb5d9d1667b7e688fa48ca9f057a3da6b66834d9"
+          ],
+          "query_sha256": "9b6bbff00c5a5e8cbe79c10971efc06b8ba9a42dc0dc8723bb920ded66664434",
+          "status": "match"
+        },
+        {
+          "expected": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "label": "values-option",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "3fb2067953933cedb889c354a3db775dfa6426b2a7bb5299c4d335f9496d5ccd",
+          "status": "match"
+        },
+        {
+          "expected": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "label": "values-star",
+          "observed": [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          "query_sha256": "e696c86366ce9d29cec5f06a184a4dbf5ee46dde1be21b3c712eb1cca03fed38",
+          "status": "match"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          "label": "duplicate-count",
+          "observed": [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          "query_sha256": "2f2fdace8c444bccc716b948e8c2136424df5b41de672edc144f09642623148c",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "2"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            1,
+            "2cb70ea973bae228cc06878f06bbfbd679c2a0dfa3638eb8fd51ea1d6e02ccba"
+          ],
+          "label": "overlap-count",
+          "observed": [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          "query_sha256": "d5f3ff99d5e3fc76d15f81785cbbedba09487b0ecf24a6b017114e40f833a13a",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "4"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            1,
+            "0257d12d09e920f9f21d721ffd794c2bf97675aa47d2eedb8574567a24dc2642"
+          ],
+          "label": "nested-count",
+          "observed": [
+            1,
+            "926fb3de544fea7ef1074a807cf26890c33c651917bc4704256607327d73b87b"
+          ],
+          "query_sha256": "f73bbadc3f39fd5a0fa009ca1204e70002aeb636e9ffd932504dcdec091a47cf",
+          "status": "different"
+        },
+        {
+          "expected": [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          "label": "diamonds-count",
+          "observed": [
+            1,
+            "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+          ],
+          "query_sha256": "f1c36273063a65a999ea4fe6cd32e55341bf123f88872658bd0cb9a5e081abb4",
+          "status": "match"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "6"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            1,
+            "2377021975c2801fbde4b3d765e77ed916d2202b2c44a29caa5433e4d0d446a1"
+          ],
+          "label": "product-count",
+          "observed": [
+            1,
+            "0257d12d09e920f9f21d721ffd794c2bf97675aa47d2eedb8574567a24dc2642"
+          ],
+          "query_sha256": "3e077226e40e964d093142575b08f5d162c7dad17019c3f5a50cdbc75d8fc18d",
+          "status": "different"
+        },
+        {
+          "body": {
+            "head": {
+              "vars": [
+                "n"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "n": {
+                    "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                    "type": "literal",
+                    "value": "0"
+                  }
+                }
+              ]
+            }
+          },
+          "expected": [
+            1,
+            "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+          ],
+          "label": "absent-star-start-count",
+          "observed": [
+            1,
+            "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+          ],
+          "query_sha256": "770df586cff1b1427204123099f70fa6faebec5ff7ed355421c952488bef799c",
+          "status": "different"
+        },
+        {
+          "expected": [
+            1,
+            "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+          ],
+          "label": "absent-join-count",
+          "observed": [
+            1,
+            "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+          ],
+          "query_sha256": "fb85e3b3df673a76a52fe6725c8284d82d8a80d1d087db45d965b71898e91195",
+          "status": "match"
+        }
+      ],
+      "statuses": {
+        "different": 14,
+        "match": 19
+      }
+    }
+  },
+  "manifest": "64d2dc57e9964813e8a4daced37331cbb99742fab0ca2f0cf265f02bd3dd59ab",
+  "version": "0.5.13"
+}

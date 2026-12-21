@@ -1,0 +1,32 @@
+{
+  "combined": "7cc4f260c518b8f6161642566b5c3ed14491a89e99cb5d67182c616dc65084bd",
+  "evaluator": "960b1b5c3840ec8412c017bf13e354a1f5ab7709eb3890939f557cfd817e6368",
+  "fixture": {
+    "empty": {
+      "assigned": 279,
+      "signatures": "3f3650c12501222642a87152845b249670585364c57419103358682a9aa4dfef",
+      "status": {
+        "verified": 279
+      }
+    },
+    "rich": {
+      "assigned": 279,
+      "signatures": "5cd35827b0d256eab16babb42355af27a04ac23577ee04fce81b1aca570e0e98",
+      "status": {
+        "verified": 279
+      }
+    },
+    "sparse": {
+      "assigned": 279,
+      "signatures": "bf26c38913722f702e7faed33199811b5917f30b2522008a4ed02204bd35814f",
+      "status": {
+        "verified": 279
+      }
+    }
+  },
+  "frozen": 1199,
+  "jars": "1609ae0596eb4bf3fe5661c92c7ff8334aef242c3cde413b6ff1b8363a013bd4",
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "reader": "496eb7cdb9b9c300d23627b225585b2f40304393663ccb71d6ddf2d864c9df46",
+  "syntax": "c13e6e5c8f589d9978810f5d4e1a5b41c03a4fbfa71f9f0ce2de2a8d1746e520"
+}

@@ -1,0 +1,16 @@
+{
+  "control": {
+    "binary": "6419f11f8c9871139082d3249ba344aef4be3390f6c2437b6a8e62938f974145"
+  },
+  "results": {
+    "calls": 6,
+    "failed_operations": {},
+    "failed_projections": {},
+    "failed_shapes": {},
+    "failures": {},
+    "sequence_sha256": "edafef408ae8b9bff7c1b27b8d978155505f0f265487ad44a1f84d01319fd40d",
+    "statuses": {
+      "match": 6
+    }
+  }
+}

@@ -1,0 +1,1987 @@
+{
+  "cases": {
+    "bind-scope": {
+      "actual": [
+        2,
+        "5e9ff230542636b4ca864a9047a00bc812ac366110e93a9e72693e7085f849cb"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              },
+              "z": {
+                "type": "uri",
+                "value": "urn:boundary:k"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              },
+              "z": {
+                "type": "uri",
+                "value": "urn:boundary:k"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "5e9ff230542636b4ca864a9047a00bc812ac366110e93a9e72693e7085f849cb"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y BIND(IF(BOUND(?x), <urn:boundary:w>, <urn:boundary:k>) AS ?z) } }",
+      "query_sha256": "550b98b560968fd41bce3555d1a2a6e8c344b65833dc029e3ddd9fa2e8147664",
+      "status": "match"
+    },
+    "bind-scope-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y BIND(IF(BOUND(?x), <urn:boundary:w>, <urn:boundary:k>) AS ?z) } }",
+      "query_sha256": "01b07707c6e012a80c85c6aeb9d340b2907193aee57e47be9062792a9576decf",
+      "status": "match"
+    },
+    "bind-unbound": {
+      "actual": [
+        2,
+        "f226fbcf215e567bb4be7f76b7b14546a8df49af08dc0717cff6de8623beb7fb"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "f226fbcf215e567bb4be7f76b7b14546a8df49af08dc0717cff6de8623beb7fb"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y BIND(?x AS ?z) } }",
+      "query_sha256": "fd4e612bc08bec3d9ef047498911226f944f5530ee5458f26cbd94dfe78504d6",
+      "status": "match"
+    },
+    "bind-unbound-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y BIND(?x AS ?z) } }",
+      "query_sha256": "de2d0af8b5334455c3bd92c9047ee3d1be6394be3423dce655a8b9d952375348",
+      "status": "match"
+    },
+    "compatible": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:u> } } }",
+      "query_sha256": "8f3e09297132b038f453851a38fb8a6bf03d933089334169eb20b9daaf9a7864",
+      "status": "match"
+    },
+    "compatible-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:u> } } }",
+      "query_sha256": "e077d8df57206493cf67a334389bf8ab3024ec344a98fa6439377062a1083285",
+      "status": "match"
+    },
+    "conflict": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } }",
+      "query_sha256": "be540b64bcd29a0cf63592f9936602d45f135f4136df196e2ed93dffca8014a3",
+      "status": "different"
+    },
+    "conflict-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } }",
+      "query_sha256": "889c7297e955b900ed3c08ccb16772df89a4e6fca218ce0527d8bae01a2e4b94",
+      "status": "different"
+    },
+    "distinct-projection": {
+      "actual": [
+        1,
+        "d93aa16466193de17c0814fa0c51c12f486bbd001697a3315407b20e5820fdd4"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d93aa16466193de17c0814fa0c51c12f486bbd001697a3315407b20e5820fdd4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT DISTINCT ?x WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } }",
+      "query_sha256": "f4d3adcf106c540f61a14a688cc5fab2d82e1281a3e96abc65d041899e4c9ca3",
+      "status": "match"
+    },
+    "distinct-subquery": {
+      "actual": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { SELECT DISTINCT ?x ?y WHERE { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } } }",
+      "query_sha256": "dca4fbad0ab57eccf8f1b8f9e0fef11ebecb4cf32aca826dd042da33ed56177a",
+      "status": "match"
+    },
+    "distinct-subquery-count": {
+      "actual": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { SELECT DISTINCT ?x ?y WHERE { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } } }",
+      "query_sha256": "7933964f8d45ecb2486434b5d41c30f89ba3c7bf76c3fceed971302606a2f330",
+      "status": "match"
+    },
+    "filter-join": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y FILTER(?x = <urn:boundary:a>) } }",
+      "query_sha256": "507f18aa3ee2cc54b11d467ca0bd4ef927a35c219d94c449ec7696d74c995a25",
+      "status": "match"
+    },
+    "filter-join-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y FILTER(?x = <urn:boundary:a>) } }",
+      "query_sha256": "20b09f0fa8f77bb3ceb7750699a0878decf1e0a85a0aabec3fb45e6f680ffeef",
+      "status": "match"
+    },
+    "filter-reject": {
+      "actual": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y FILTER(?x = <urn:boundary:e>) } }",
+      "query_sha256": "bc8874775a867bcf68e52e82de5a1c5d17ef93801602e093112a0865cc1b81da",
+      "status": "match"
+    },
+    "filter-reject-count": {
+      "actual": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y FILTER(?x = <urn:boundary:e>) } }",
+      "query_sha256": "b690fa8ff2228b5fa2c8e6cae6c62e6f5dc21d2d15f1c63f77a6b64bf4a36db3",
+      "status": "match"
+    },
+    "flattened": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y } OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } }",
+      "query_sha256": "dba4849d8b865d8d064914abddb4bc8cafbcaf8604f05857be305f9d1a67a9d5",
+      "status": "match"
+    },
+    "flattened-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y } OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } }",
+      "query_sha256": "bf708135cb84bdf5b51b0e7c942d6f15329d6590cfa68686b975efedebca4e44",
+      "status": "match"
+    },
+    "hidden-outer-name": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { SELECT DISTINCT ?y WHERE { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } } }",
+      "query_sha256": "49ac7acba1f280b30e7280cc26c81afde4cfeedbca9f7a77816d515d979c18cd",
+      "status": "match"
+    },
+    "hidden-outer-name-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { SELECT DISTINCT ?y WHERE { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } } }",
+      "query_sha256": "398111d8fe3e3f2143dc3963dd3bbdd77dd230abe611cf4998aa0f8604925190",
+      "status": "match"
+    },
+    "inner-only": {
+      "actual": [
+        2,
+        "b446d3da50e40cc2674caa987b47ee543158714e09797f7916ec55afd649d233"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:e"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:e"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "b446d3da50e40cc2674caa987b47ee543158714e09797f7916ec55afd649d233"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } }",
+      "query_sha256": "d284c385c0cf75509e30cbcf8fd2a3d2519c1b2f75f5b70813c65f3ba0b5a663",
+      "status": "match"
+    },
+    "inner-only-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } }",
+      "query_sha256": "f2f77a00201318b1b47a2da6c5bd5ef45aae1814977d9060d333947ffb20b078",
+      "status": "match"
+    },
+    "minus-disjoint": {
+      "actual": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y MINUS { ?x <urn:boundary:q> <urn:boundary:u> } } }",
+      "query_sha256": "014cf0246d443163dc8e8984d2af7d6cc1e91e3a24bd9cf4ac03afd5345dda16",
+      "status": "different"
+    },
+    "minus-disjoint-count": {
+      "actual": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y MINUS { ?x <urn:boundary:q> <urn:boundary:u> } } }",
+      "query_sha256": "36c38f51f6a4632dde07d1147a9be488d4972bd33b180ad4c5af4ebe3804c85d",
+      "status": "different"
+    },
+    "minus-one": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y MINUS { ?x <urn:boundary:q> <urn:boundary:k> . ?y <urn:boundary:q> <urn:boundary:w> } } }",
+      "query_sha256": "b1d1c9dbcee2f0759d424ececb7e0b81ab4d442160e571452faa6531f24cb92f",
+      "status": "match"
+    },
+    "minus-one-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y MINUS { ?x <urn:boundary:q> <urn:boundary:k> . ?y <urn:boundary:q> <urn:boundary:w> } } }",
+      "query_sha256": "d845adfafe7e1b194258fe471e2e54ee458f57627b373fc243e026ade02eed79",
+      "status": "match"
+    },
+    "minus-shared": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "1edff40783300a3ca808fcc9fbf73203fb002de93c69e680bb658f3b8994cac4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y MINUS { ?x <urn:boundary:q> <urn:boundary:k> . <urn:boundary:b> <urn:boundary:p> ?y } } }",
+      "query_sha256": "f6da642b9eca28b23c44bc75d2456d9e2ba6beaceea22965f13378fcd957e22c",
+      "status": "different"
+    },
+    "minus-shared-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y MINUS { ?x <urn:boundary:q> <urn:boundary:k> . <urn:boundary:b> <urn:boundary:p> ?y } } }",
+      "query_sha256": "641f3109b0ea001fbfe93edddc0b6a90ec561b3396065bd3b4b71f75a0d32c1e",
+      "status": "different"
+    },
+    "mixed": {
+      "actual": [
+        2,
+        "ca661a0f7a3bc01908a988b22eab739fac46860503d167c5042aafce60615f06"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              },
+              "z": {
+                "type": "uri",
+                "value": "urn:boundary:u"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              },
+              "z": {
+                "type": "uri",
+                "value": "urn:boundary:u"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "ca661a0f7a3bc01908a988b22eab739fac46860503d167c5042aafce60615f06"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> ?z } } }",
+      "query_sha256": "4cde21453c1001fbd52f15c299df28087d54aeedda0c38c7432f6d7b6b2316d6",
+      "status": "match"
+    },
+    "mixed-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> ?z } } }",
+      "query_sha256": "419792317ce1b9b2da25cf5019f4ea2de3c44d32c7f14b0d01a72f4f76dfab91",
+      "status": "match"
+    },
+    "nested-conflict": {
+      "actual": [
+        2,
+        "a4de0e7a83deb7a662bb027784ed1b69066ff1228387140f1916877cf5e38747"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x0",
+            "x1"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x0": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "23d85857cc9c62438876bcd2dbe774d3f26d4dcd73dd9116a5f72eaf2ea7754a"
+      ],
+      "graph_sha256": "ac64a9264e5606e9466d2ecbff08d7ce185f283950e6304732074f30adf04277",
+      "observed": {
+        "head": {
+          "vars": [
+            "x0",
+            "x1"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x0": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "x1": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            },
+            {
+              "x0": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "x1": {
+                "type": "uri",
+                "value": "urn:boundary:e"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { ?x0 <urn:boundary:r> <urn:boundary:c> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?x1 OPTIONAL { ?x0 <urn:boundary:q> <urn:boundary:d> } } }",
+      "query_sha256": "7ef6ce1318698c3349c7f92a26e1200b3e0c89f6b0182cc15c5829e86d57e6a1",
+      "status": "different"
+    },
+    "nested-conflict-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "ac64a9264e5606e9466d2ecbff08d7ce185f283950e6304732074f30adf04277",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x0 <urn:boundary:r> <urn:boundary:c> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?x1 OPTIONAL { ?x0 <urn:boundary:q> <urn:boundary:d> } } }",
+      "query_sha256": "865251755005de42264e24e3b29069f16e01a6e557bfb2a2973ee7bcfade522e",
+      "status": "different"
+    },
+    "nested-join": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": []
+        }
+      },
+      "expected": [
+        0,
+        "8164c53b977060f6ba568eddee7e120cdac3ff783c0fff7c20e00a227e2c6c50"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> . { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } }",
+      "query_sha256": "3bceea40af5ad14ccce4c248448614ea9db15932ad4286536682ee294e3c0daa",
+      "status": "different"
+    },
+    "nested-join-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "0"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> . { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } }",
+      "query_sha256": "bc5de5aac45f85464f1b91c1e3f5a0473ee5f8a38430cdc2a23b90763f1fd1cf",
+      "status": "different"
+    },
+    "nested-opt-1": {
+      "actual": [
+        2,
+        "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+      ],
+      "expected": [
+        1,
+        "1f1e9100abb3013886e19fe760a4db693c4508eaeafed01bf18a558698f77283"
+      ],
+      "graph_sha256": "5e0a6008a5c54407e6d086d506ab68082132ab9df043bff28f4b774692d950f9",
+      "query_sha256": "2715dbbc4b4391af8a63033405f5cc9b8fdd54fa38c8e35131fab9f1e4ac3193",
+      "status": "different"
+    },
+    "nested-opt-1-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "5e0a6008a5c54407e6d086d506ab68082132ab9df043bff28f4b774692d950f9",
+      "query_sha256": "8fdbc69f757f7f8e9c277d38226d324cfb4131d9f7f500f32f32f28d604015ea",
+      "status": "different"
+    },
+    "nested-opt-2": {
+      "actual": [
+        2,
+        "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+      ],
+      "expected": [
+        2,
+        "85803624b8485779b5db9caab92d40096d0ab2919a962fb3f266f36bace70183"
+      ],
+      "graph_sha256": "5e0a6008a5c54407e6d086d506ab68082132ab9df043bff28f4b774692d950f9",
+      "query_sha256": "6f4090f577b839227543b48a9ead4a3b2bca95db1fcb16a5eaadcf0c839364c1",
+      "status": "match"
+    },
+    "nested-opt-2-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "5e0a6008a5c54407e6d086d506ab68082132ab9df043bff28f4b774692d950f9",
+      "query_sha256": "6dfd8b7a04441914804faeb7adea5350ab87b67093a0925df12788b0f8ab808e",
+      "status": "match"
+    },
+    "outer-multiplicity": {
+      "actual": [
+        2,
+        "244255de9c358aff66b17cda94fdba87cec37dbbc262f40d4c0c5742aa0a2ee4"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "244255de9c358aff66b17cda94fdba87cec37dbbc262f40d4c0c5742aa0a2ee4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT ?x WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y } }",
+      "query_sha256": "a11ef3dd833c6124422000aca1666481e3f687698fbd3c9f178e4195501b1da2",
+      "status": "match"
+    },
+    "outer-projection": {
+      "actual": [
+        2,
+        "244255de9c358aff66b17cda94fdba87cec37dbbc262f40d4c0c5742aa0a2ee4"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d93aa16466193de17c0814fa0c51c12f486bbd001697a3315407b20e5820fdd4"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "x"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT ?x WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } }",
+      "query_sha256": "af3f1b01af0557df279618e5e88abf148ce70203e33e33075338171da20291ce",
+      "status": "different"
+    },
+    "swapped-join": {
+      "actual": [
+        0,
+        "8164c53b977060f6ba568eddee7e120cdac3ff783c0fff7c20e00a227e2c6c50"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": []
+        }
+      },
+      "expected": [
+        0,
+        "8164c53b977060f6ba568eddee7e120cdac3ff783c0fff7c20e00a227e2c6c50"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } ?x <urn:boundary:r> <urn:boundary:k> }",
+      "query_sha256": "679a3003ec155fdfc479d010e966883ac98d71aeb1c93866dd4fd4d741323e29",
+      "status": "match"
+    },
+    "swapped-join-count": {
+      "actual": [
+        1,
+        "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "0"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } ?x <urn:boundary:r> <urn:boundary:k> }",
+      "query_sha256": "69d93c8cf3e3866cf53bf6c935c570f7042fcbff4ebaa12e4b3ab4a8b81c3a1c",
+      "status": "match"
+    },
+    "two-omissions": {
+      "actual": [
+        2,
+        "a9a1769b23bc027ff5afe1236e1d41ee0a51dbaea6e98c80ee39aeda6891a174"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x0",
+            "x1",
+            "x2"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x0": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              },
+              "x2": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "3428ff3166fbb0d2cdab51a69a53e213c9803d80d766363b2db101bde595b4f4"
+      ],
+      "graph_sha256": "9ea7cb86818d82df76b2f3e2a9934ea4ba5baf5dae47da44f7147a1327c5cbdd",
+      "observed": {
+        "head": {
+          "vars": [
+            "x0",
+            "x2",
+            "x1"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x0": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              },
+              "x1": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              },
+              "x2": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            },
+            {
+              "x0": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              },
+              "x1": {
+                "type": "uri",
+                "value": "urn:boundary:e"
+              },
+              "x2": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { <urn:boundary:a> <urn:boundary:r> ?x0 OPTIONAL { <urn:boundary:d> <urn:boundary:q> ?x2 } OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?x1 OPTIONAL { <urn:boundary:e> <urn:boundary:q> ?x2 } } }",
+      "query_sha256": "e67585de99399d750fbdd328aa474f1759da84a2400c54cf95125b957bccb47c",
+      "status": "different"
+    },
+    "two-omissions-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "9ea7cb86818d82df76b2f3e2a9934ea4ba5baf5dae47da44f7147a1327c5cbdd",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { <urn:boundary:a> <urn:boundary:r> ?x0 OPTIONAL { <urn:boundary:d> <urn:boundary:q> ?x2 } OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?x1 OPTIONAL { <urn:boundary:e> <urn:boundary:q> ?x2 } } }",
+      "query_sha256": "323117adade4b16349b0b99e28da8d6cdf78e27931b1174162fbd3cec97b7ffa",
+      "status": "different"
+    },
+    "unbound-inner": {
+      "actual": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        2,
+        "9340c9a6eac4eef627b25fc9a04c3e601c9b33107715b41da94078ee6fcb8c2d"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:w> } } }",
+      "query_sha256": "1a49b863fff631ce34d7572d2db3bb72bad0af689ce4a48a024ad42e79548190",
+      "status": "match"
+    },
+    "unbound-inner-count": {
+      "actual": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "2"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "85998b85247bfc03aa02955a243c583cfbf07baff6da084f0a00cc7f8aa2f044"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:w> } } }",
+      "query_sha256": "ae10249c3ee898e0086e54d05b8e65004bca36493452deedbbb313981b877392",
+      "status": "match"
+    },
+    "union": {
+      "actual": [
+        3,
+        "a6fbd3eff8f6564a249db7f118645e1aefab827072acce4ccca35f2d4d63035a"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:k"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "7d0e719deadb2a0af2295e0ab74980d496e5ad71bdb10883adde000f1edce6f3"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:c"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:d"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:boundary:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:boundary:k"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT * WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } UNION { <urn:boundary:b> <urn:boundary:t> ?y } } }",
+      "query_sha256": "7adf4b590bf403c73ccb5aedb6f4d84bc1ff600e9bd1e01f5662168a75c79bc7",
+      "status": "different"
+    },
+    "union-count": {
+      "actual": [
+        1,
+        "2cb70ea973bae228cc06878f06bbfbd679c2a0dfa3638eb8fd51ea1d6e02ccba"
+      ],
+      "answers": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "1"
+              }
+            }
+          ]
+        }
+      },
+      "expected": [
+        1,
+        "d7dd9a022b982de1eb0d65662a1112b5270ca0eedc96230481995109d2f6a3e7"
+      ],
+      "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+      "observed": {
+        "head": {
+          "vars": [
+            "n"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "n": {
+                "datatype": "http://www.w3.org/2001/XMLSchema#integer",
+                "type": "literal",
+                "value": "3"
+              }
+            }
+          ]
+        }
+      },
+      "query": "SELECT (COUNT(*) AS ?n) WHERE { ?x <urn:boundary:r> <urn:boundary:k> OPTIONAL { { <urn:boundary:b> <urn:boundary:p> ?y OPTIONAL { ?x <urn:boundary:q> <urn:boundary:k> } } UNION { <urn:boundary:b> <urn:boundary:t> ?y } } }",
+      "query_sha256": "b277597c37b7725415a864edf4066682cb78790f3fe53fb25e4ec8c4fc90c194",
+      "status": "different"
+    }
+  },
+  "native_sha256": "ef414809fe94e1ff7e6aea7195cda6886ce46e88c1dda5787abdfe3f700ff13e",
+  "outcomes": {
+    "different": 17,
+    "match": 30
+  },
+  "suite": "601c4d5306e44151896359dacee0def65a33212f187f073d5bda724e84eb1e1f"
+}

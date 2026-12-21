@@ -1,0 +1,338 @@
+{
+  "dependency": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "format": "wd-path-volume-graph-checks-v1",
+  "sources": {
+    "vldb/crj/reference/volume/HdtVolume.java": "fa4904c46eec179ac7eb292336f29fc2252c6bb700ba9f351c347e593478d76c",
+    "vldb/crj/reference/volume/PathBlock.java": "241d9c240d0c619b7a8e678c8c9ef4bba571258b48136b775edcdd7dace44e70",
+    "vldb/crj/reference/volume/PathTree.java": "b3a26aec0f7817c9f855855452565a42ce674ddacbaa1a8e47db69bff336ea84",
+    "vldb/crj/reference/volume/VolumeCount.java": "61fb0c9749a4a1b4afe58f945e097447784fd8034c98fa6e61903b48c99469ac",
+    "vldb/crj/reference/volume/VolumeGraph.java": "962f8bc204e82d3c409dfbe13aa64723ddf7731fe5d76adb45390422fc4e9561",
+    "vldb/crj/reference/volume/VolumeMeter.java": "a6908a159b77d0d40f92bf10653c57d1dcf8c0941e3f925cc22e0f038db2589e",
+    "vldb/crj/reference/volume/VolumeReach.java": "547b7fc47f7ac2dbd00f7f0bb0cd24fc298096b6c964710afb1e37877397c00e"
+  },
+  "suites": {
+    "canonical": {
+      "arq": {
+        "differences": [
+          {
+            "expected": {
+              "rows": 0,
+              "sha256": "23c7760e6f8883d9845db6ce5cda1ebe576129986b6a5046698d76d78e14bf13"
+            },
+            "i": 105,
+            "peer": {
+              "rows": 1,
+              "sha256": "7a31ec74a67108b8cdcc069dd3289b3e194e24e95cad1da291b0067b0b4c8306"
+            },
+            "query_sha256": "69fc25757a9f1e881f2bb74ef9770f9819a2285db8de39b20fb953d6052e02bb",
+            "status": "different"
+          },
+          {
+            "expected": {
+              "rows": 0,
+              "sha256": "23c7760e6f8883d9845db6ce5cda1ebe576129986b6a5046698d76d78e14bf13"
+            },
+            "i": 106,
+            "peer": {
+              "rows": 1,
+              "sha256": "7a31ec74a67108b8cdcc069dd3289b3e194e24e95cad1da291b0067b0b4c8306"
+            },
+            "query_sha256": "6227dac2b9724be292cc69260e2c3a55514ad7c5004a61cd7408ce8a456436d8",
+            "status": "different"
+          }
+        ],
+        "graph": {
+          "expected": {
+            "rows": 21,
+            "sha256": "36505d875856e10c7a3d1d49d86efc60cf073dcdad8a0d8f78754b676d2a6a87"
+          },
+          "i": -1,
+          "peer": {
+            "rows": 21,
+            "sha256": "36505d875856e10c7a3d1d49d86efc60cf073dcdad8a0d8f78754b676d2a6a87"
+          },
+          "query_sha256": "dab3891081bcd39898fa154675c0d147665f9b3a5aae251f3dfa296b697ef999",
+          "status": "match"
+        },
+        "records_sha256": "ee29d80cc181a48d45c8fe0431170db3c3c0aafc0a5738cde8bce0e525d07c4d",
+        "statuses": {
+          "different": 2,
+          "match": 300
+        }
+      },
+      "cases": 302,
+      "explicit_sha256": "dd23073ec33e15a136e25e84e32cb98fea7a943851913d45ca896568938df6a6",
+      "negative": 0,
+      "queries_sha256": "2c6f431828c4fab372785064ceeae4e4ac4205e74f8f0367f753573895e7c556",
+      "source_sha256": "c9b89914cb8489fbd1bef20815dfec08c89066ff88a6325dc77b0fca7f74fed8",
+      "syntax": {
+        "ready": 302
+      },
+      "workers": {
+        "fixture": {
+          "differences": [],
+          "graph": {
+            "objects": 12,
+            "predicates": 3,
+            "shared": 4,
+            "subjects": 5,
+            "triples": 21
+          },
+          "peak_live": 15,
+          "records_sha256": "451c1c10ac9c6bdb4815b75b25bf6a6d8c2db78c364927a74815eae128b64bce",
+          "results": {
+            "count": 302
+          },
+          "totals": {
+            "discoveries": 906,
+            "hits": 484,
+            "lookups": 1096,
+            "searches": 1028,
+            "traversals": 348,
+            "visits": 1292,
+            "writes": 612
+          }
+        },
+        "uncached": {
+          "differences": [],
+          "graph": {
+            "objects": 12,
+            "predicates": 3,
+            "shared": 4,
+            "subjects": 5,
+            "triples": 21
+          },
+          "peak_live": 19,
+          "records_sha256": "95bc732d79aa3c5fd4e6bdb4e005bf7e439aecd48d28d10721ac6ff65efa9790",
+          "results": {
+            "count": 302
+          },
+          "totals": {
+            "discoveries": 1483,
+            "hits": 0,
+            "lookups": 0,
+            "searches": 1860,
+            "traversals": 604,
+            "visits": 2265,
+            "writes": 0
+          }
+        }
+      }
+    },
+    "masks": {
+      "arq": {
+        "differences": [],
+        "graph": {
+          "expected": {
+            "rows": 6144,
+            "sha256": "f94f3b6dea93b796b8b9654168d9f7712e8c445cf84bef8ebb4f146744f58fb2"
+          },
+          "i": -1,
+          "peer": {
+            "rows": 6144,
+            "sha256": "f94f3b6dea93b796b8b9654168d9f7712e8c445cf84bef8ebb4f146744f58fb2"
+          },
+          "query_sha256": "dab3891081bcd39898fa154675c0d147665f9b3a5aae251f3dfa296b697ef999",
+          "status": "match"
+        },
+        "records_sha256": "e3c76cfb49cfb528492feb13e6022528139b1a4289f05d0eae27a22048f89d8d",
+        "statuses": {
+          "match": 11789
+        }
+      },
+      "cases": 11789,
+      "explicit_sha256": "f57143ad5dc4eaee8827e14a5fa4528e0a9bda2f16c9bb2148e270ccb3b85187",
+      "negative": 0,
+      "queries_sha256": "1806fe330742487ab31dfd4946972e5f67e47f32543c73389004e3b7ea819dd8",
+      "source_sha256": "7f18c2d5d9026c76e12cfde4ce01cef0b913e726659a134a0b03332958bcfd3d",
+      "syntax": {
+        "ready": 11789
+      },
+      "workers": {
+        "fixture": {
+          "differences": [],
+          "graph": {
+            "objects": 1536,
+            "predicates": 3,
+            "shared": 1536,
+            "subjects": 1536,
+            "triples": 6144
+          },
+          "peak_live": 1491,
+          "records_sha256": "3e7ad9f88fe0056068a46472cf7e0d830450ccd0f230b4068f4559035e29e6f4",
+          "results": {
+            "count": 11789
+          },
+          "totals": {
+            "discoveries": 64072,
+            "hits": 11320,
+            "lookups": 35756,
+            "searches": 84800,
+            "traversals": 23024,
+            "visits": 163106,
+            "writes": 24436
+          }
+        },
+        "uncached": {
+          "differences": [],
+          "graph": {
+            "objects": 1536,
+            "predicates": 3,
+            "shared": 1536,
+            "subjects": 1536,
+            "triples": 6144
+          },
+          "peak_live": 1491,
+          "records_sha256": "239c9791bffd7dcdfb9485842b7e793868932b7435906e1fad69966406a921f8",
+          "results": {
+            "count": 11789
+          },
+          "totals": {
+            "discoveries": 68400,
+            "hits": 0,
+            "lookups": 0,
+            "searches": 100696,
+            "traversals": 24944,
+            "visits": 191648,
+            "writes": 0
+          }
+        }
+      }
+    },
+    "typed": {
+      "arq": {
+        "differences": [
+          {
+            "expected": {
+              "rows": 0,
+              "sha256": "23c7760e6f8883d9845db6ce5cda1ebe576129986b6a5046698d76d78e14bf13"
+            },
+            "i": 105,
+            "peer": {
+              "rows": 1,
+              "sha256": "7a31ec74a67108b8cdcc069dd3289b3e194e24e95cad1da291b0067b0b4c8306"
+            },
+            "query_sha256": "69fc25757a9f1e881f2bb74ef9770f9819a2285db8de39b20fb953d6052e02bb",
+            "status": "different"
+          },
+          {
+            "expected": {
+              "rows": 0,
+              "sha256": "23c7760e6f8883d9845db6ce5cda1ebe576129986b6a5046698d76d78e14bf13"
+            },
+            "i": 106,
+            "peer": {
+              "rows": 1,
+              "sha256": "7a31ec74a67108b8cdcc069dd3289b3e194e24e95cad1da291b0067b0b4c8306"
+            },
+            "query_sha256": "6227dac2b9724be292cc69260e2c3a55514ad7c5004a61cd7408ce8a456436d8",
+            "status": "different"
+          }
+        ],
+        "graph": {
+          "expected": {
+            "rows": 21,
+            "sha256": "cc1e936203b39abec3d3aedebf1e031284131a4d92919447e9ea6b4beb5cbd9c"
+          },
+          "i": -1,
+          "peer": {
+            "rows": 21,
+            "sha256": "cc1e936203b39abec3d3aedebf1e031284131a4d92919447e9ea6b4beb5cbd9c"
+          },
+          "query_sha256": "dab3891081bcd39898fa154675c0d147665f9b3a5aae251f3dfa296b697ef999",
+          "status": "match"
+        },
+        "records_sha256": "e6500e8867b2f053edc9d80d8d562f6253a503e89faf59cd51c558950ec05c2c",
+        "statuses": {
+          "different": 2,
+          "match": 300
+        }
+      },
+      "cases": 302,
+      "explicit_sha256": "dbafa77a0e939f6ec089a879ffc41732dbf830e89b4eee10681b9fb21951f23e",
+      "negative": 9,
+      "queries_sha256": "ff6f0bf4fa39a6ee9e86f61b8d49ae7d61643f82691eb06598e222df8f99b9da",
+      "source_sha256": "42ed6d0f950485ffbfa8da3b7ae9a162f182adcca6de030c93eed5b296715669",
+      "syntax": {
+        "algebra": 1,
+        "constant": 1,
+        "cycle": 1,
+        "nested": 1,
+        "no_seed": 1,
+        "operator": 1,
+        "predicate_join": 1,
+        "projection": 1,
+        "ready": 303
+      },
+      "workers": {
+        "fixture": {
+          "differences": [],
+          "graph": {
+            "objects": 12,
+            "predicates": 3,
+            "shared": 4,
+            "subjects": 5,
+            "triples": 21
+          },
+          "peak_live": 15,
+          "records_sha256": "5ba61cdf235417448b9555354d0199996997ab364009d5153d51122ca3e8de1e",
+          "results": {
+            "algebra": 1,
+            "constant": 1,
+            "count": 302,
+            "cycle": 1,
+            "nested": 1,
+            "no_seed": 1,
+            "operator": 1,
+            "overflow": 1,
+            "predicate_join": 1,
+            "projection": 1
+          },
+          "totals": {
+            "discoveries": 906,
+            "hits": 516,
+            "lookups": 1128,
+            "searches": 1028,
+            "traversals": 348,
+            "visits": 1292,
+            "writes": 612
+          }
+        },
+        "uncached": {
+          "differences": [],
+          "graph": {
+            "objects": 12,
+            "predicates": 3,
+            "shared": 4,
+            "subjects": 5,
+            "triples": 21
+          },
+          "peak_live": 19,
+          "records_sha256": "265d4e45b868a2da5f40f2518bbea7992319fdf31bb248154ca00d2191f65f89",
+          "results": {
+            "algebra": 1,
+            "constant": 1,
+            "count": 302,
+            "cycle": 1,
+            "nested": 1,
+            "no_seed": 1,
+            "operator": 1,
+            "overflow": 1,
+            "predicate_join": 1,
+            "projection": 1
+          },
+          "totals": {
+            "discoveries": 1483,
+            "hits": 0,
+            "lookups": 0,
+            "searches": 1892,
+            "traversals": 604,
+            "visits": 2393,
+            "writes": 0
+          }
+        }
+      }
+    }
+  },
+  "version": "4.3.2"
+}
