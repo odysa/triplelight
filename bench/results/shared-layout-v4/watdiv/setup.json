@@ -1,0 +1,192 @@
+{
+  "format": "layout-ablation-v1",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "timestamp": "2026-12-21T11:40:02Z",
+  "source_sha256": "187cb2a6f89ff54fcc97b4ab50f66459c8f86ec54f23e9b7806cea1b5ac1749b",
+  "triples": 4291667,
+  "releases": {
+    "main": {
+      "triplelight": "1f3fcff476898610a9c6eea5882964a3066d2ba719130ace806dd5502cff902f",
+      "wdbench-ids": "eaa348ecaa7f2799bfe0d0d20b08c44ed11552aeb0c38a158891b09c2d6c3f73"
+    },
+    "cap500": {
+      "triplelight": "2134637e487c29abe249d5fa5c755503182a94b67d0ae040e6b3dfc35bc01887",
+      "wdbench-ids": "3b5aa2a0275ef075a3b7df19170c6e6adb1a8a7fc716930f943d31081fa557e6"
+    },
+    "profile500": {
+      "triplelight": "2134637e487c29abe249d5fa5c755503182a94b67d0ae040e6b3dfc35bc01887",
+      "wdbench-ids": "3b5aa2a0275ef075a3b7df19170c6e6adb1a8a7fc716930f943d31081fa557e6"
+    },
+    "cap1000": {
+      "triplelight": "2134637e487c29abe249d5fa5c755503182a94b67d0ae040e6b3dfc35bc01887",
+      "wdbench-ids": "3b5aa2a0275ef075a3b7df19170c6e6adb1a8a7fc716930f943d31081fa557e6"
+    },
+    "profile1000": {
+      "triplelight": "2134637e487c29abe249d5fa5c755503182a94b67d0ae040e6b3dfc35bc01887",
+      "wdbench-ids": "3b5aa2a0275ef075a3b7df19170c6e6adb1a8a7fc716930f943d31081fa557e6"
+    }
+  },
+  "policies": {
+    "main": [
+      "main",
+      "off",
+      "off"
+    ],
+    "cap500": [
+      "cap",
+      "cap",
+      "all"
+    ],
+    "profile500": [
+      "profile",
+      "cap",
+      "all"
+    ],
+    "cap1000": [
+      "cap",
+      "cap",
+      "all"
+    ],
+    "profile1000": [
+      "profile",
+      "cap",
+      "all"
+    ]
+  },
+  "settings": {
+    "main": {
+      "build": {},
+      "query": {}
+    },
+    "cap500": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_CALLS_PER_K": "500"
+      },
+      "query": {}
+    },
+    "profile500": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_CALLS_PER_K": "500",
+        "TL_POS_PROFILE": "measure"
+      },
+      "query": {}
+    },
+    "cap1000": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_CALLS_PER_K": "1000"
+      },
+      "query": {}
+    },
+    "profile1000": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_CALLS_PER_K": "1000",
+        "TL_POS_PROFILE": "measure"
+      },
+      "query": {}
+    }
+  },
+  "frame_windows": 512,
+  "builds": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "cap500"
+    ],
+    [
+      0,
+      "profile500"
+    ],
+    [
+      0,
+      "cap1000"
+    ],
+    [
+      0,
+      "profile1000"
+    ],
+    [
+      0,
+      "profile1000"
+    ],
+    [
+      0,
+      "cap1000"
+    ],
+    [
+      0,
+      "profile500"
+    ],
+    [
+      0,
+      "cap500"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "cap500"
+    ],
+    [
+      1,
+      "profile500"
+    ],
+    [
+      1,
+      "cap1000"
+    ],
+    [
+      1,
+      "profile1000"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "profile1000"
+    ],
+    [
+      1,
+      "cap1000"
+    ],
+    [
+      1,
+      "profile500"
+    ],
+    [
+      1,
+      "cap500"
+    ]
+  ],
+  "query_blocks": 1,
+  "runs": 5,
+  "threads": 4,
+  "builders": 4,
+  "cache_mib": 6144,
+  "memory_mib": 2048,
+  "build_mib": 256,
+  "stats": false,
+  "max_bytes": 536870912,
+  "max_rows": 2000000,
+  "timeout_s": 120,
+  "grace_s": 2,
+  "suite": "synthetic:watdiv",
+  "query_sha256": {
+    "watdiv_c3_star_center": "30c6c742f9ebcc8de2095cc81e97da58c6053cc6aa39a5003be590decd0fd85a"
+  }
+}

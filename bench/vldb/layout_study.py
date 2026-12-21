@@ -22,6 +22,7 @@ TIMERS = ("ids_cold", "ids_warm", "http_cold", "http_warm")
 CAPTURES = {
     "shared-layout-v2": ("2d92be657740998c306d45bde188a536a72d84de42481f81f026746ef9c1d4f1", True),
     "shared-layout-v3": ("ad9c2bfe44aa4e89820724c5907093e1abafc3f6dbb21ab3642ae6ac39a248ef", True),
+    "shared-layout-v4": ("414bc0c1753260f238faf800766bd25b5b595fc1072d3573ef1b8ec45b807ac3", True),
 }
 
 
@@ -248,6 +249,10 @@ def replay(root, oracle):
     totals = Counter()
     if "partial" in capture:
         result["partial"] = check_partial(root, capture)
+    if root.name == "shared-layout-v4":
+        prior = DATA / "shared-layout-v3"
+        inventory(prior, CAPTURES[prior.name][0])
+        require((prior / "boot").read_text().strip() == boot, "different comparison boot")
     for suite in SUITES:
         path = root / suite
         meta = load(path / "setup.json")
@@ -266,6 +271,13 @@ def replay(root, oracle):
         if root.name in CONTRASTS:
             summary["contrasts"] = contrasts(CONTRASTS[root.name], meta, summary, quantities, cases)
         if root.name == "shared-layout-v4":
+            compared = ("main", "cap500", "cap1000")
+            old = {r["arm"]: r["files"] for r in map(json.loads, samples(prior / suite).splitlines())
+                   if r["kind"] == "build" and r["arm"] in compared}
+            require(len(old) == len(compared) and
+                    all(r["files"] == old[r["arm"]] for r in records
+                        if r["kind"] == "build" and r["arm"] in compared), "cross-panel store drift")
+            summary["same_files_as_v3"] = list(compared)
             summary["cap_replicates"] = cap_replicates(cases, quantities, meta)
         builds = summary["builds"]
         summary["joint_median_wins"] = [arm for arm, cost in builds.items()
