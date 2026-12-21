@@ -1,0 +1,44 @@
+
+running 18 tests
+test succinct::bits::lift::tests::deposit_and_extract_are_inverse_on_sublists ... ok
+test succinct::bits::lift::tests::weighted_ownership_across_unaligned_word_boundaries ... ok
+test succinct::tests::all_binary_relations_and_bands ... ok
+test succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys ... FAILED
+test succinct::tests::column_sweeps_are_ordered_and_charged_under_early_stop ... ok
+test succinct::tests::compact_opaque_id_maps_keep_order_and_invert ... ok
+test succinct::tests::corruption_and_truncation_rejected ... ok
+test succinct::tests::directory_select_matches_expanded_bits_under_severe_skew ... ok
+test succinct::tests::full_support_certificate_and_disjoint_intervals ... ok
+test succinct::tests::joint_order_maps_round_trip ... ok
+test succinct::tests::local_alphabet_ranks_cross_word_boundaries ... ok
+test succinct::tests::mixed_intersections_and_sink_stop ... ok
+test succinct::tests::overflow_and_constant_alphabets ... ok
+test succinct::tests::partial_words_sample_boundaries_and_skew ... ok
+test succinct::tests::promoted_alphabet_can_leave_an_empty_matrix ... ok
+test succinct::tests::terminal_factorization_removes_every_occurrence_and_merges_all_orders ... ok
+test succinct::tests::weighted_boundaries_uneven_groups_and_reverse_joins ... ok
+test succinct::tests::wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins ... FAILED
+
+failures:
+
+---- succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys stdout ----
+
+thread 'succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys' (1073591782) panicked at bench/vldb/unified/succinct/tests.rs:514:17:
+assertion `left == right` failed: [0, 1, 2] cap 1
+  left: [[0, 0, 65]]
+ right: [[0, 0, 0]]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- succinct::tests::wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins stdout ----
+
+thread 'succinct::tests::wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins' (1073591810) panicked at bench/vldb/unified/succinct/tests.rs:548:9:
+assertion `left == right` failed
+  left: 0
+ right: 19
+
+
+failures:
+    succinct::tests::arbitrary_window_cuts_and_oversized_leading_keys
+    succinct::tests::wordwise_lifts_preserve_weighted_membership_and_cross_predicate_joins
+
+test result: FAILED. 16 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s

@@ -277,3 +277,37 @@ The default remains off. `TL_SUCCINCT_LIFT=all` tries every eligible nonequal, n
 | Citations heavy COUNT | 340.17 | 227.10 | 228.06 |
 
 The citation heavy median improved, yet the thresholded p99 rose to 1.71 ms from 1.15 ms. Heavy median still trails native by roughly 21×. Scanning many parent words for few survivors is too expensive on sparse relations. Neither mask mode merits activation by default.
+## A8 frequent objects on a shared subject support
+
+A7 spends time reconstructing masks. A8 (`00dba0d9`) asks whether some masks should be the *only* representation of their edges. It partitions whole object labels before building the core relation. Selected edges leave `A,X,B,Y` entirely. Every other edge follows the original weighted construction. `TL_SUCCINCT_LEAVES=64` sets an experimental build-time row budget. The default is zero. A successfully factored image has magic `TLSUCC04` and restores independently of the environment. A declined build retains `TLSUCC03`.
+
+```mermaid
+flowchart LR
+  I["Distinct ordered triples"] --> F["Choose an object prefix by support size"]
+  F -->|"all other objects"| C["Contracted A, X, B, Y"]
+  F -->|"selected objects"| U["Ordered union of incident subjects"]
+  U --> M["One aligned mask per selected OP pair"]
+  M --> J["Bitwise AND and popcount"]
+  M --> S["Ordered row heads"]
+  C --> S
+  S --> E["Canonical query results"]
+```
+
+The candidate pass uses [Misra and Gries](https://www.cs.utexas.edu/~misra/scannedPdf.dir/FindRepeatedElements.pdf) with 4,096 counters. An exact recount retains labels of frequency at least 64 and strictly above `n/4097`. Sort by descending count with ascending ID as the tie-break. For each subject `s` compute the minimum candidate rank `i(s)` among its incident objects. An absent rank sorts last. The union size for the first `j` labels is exactly `U_j = Σ_{i<j} count(i(s)=i)`, so a single pass prices every prefix without constructing any tentative masks. Let `K_j` be the number of distinct OP pairs of that prefix. Choose the longest prefix satisfying both the row budget (at most 256) and `8 K_j ceil(U_j/64) ≤ n` bytes of raw mask data. The product is monotone. This optimizes prefix length only, with no optimality assertion across subsets or workloads. The first label alone can exhaust the budget.
+
+Each row stores its two raw keys and one bit per union subject. Key bytes and bit words are payload. The subject remap and rank samples are navigation. Per-row and image headers are included. The union map may repeat IDs used by the residual core, but every triple has one physical owner. Disjointness follows because the classifier assigns *all predicates* of an object together. Thus SP × SP intersection counts are the sum of two disjoint object intersections. PO × PO counts use a wordwise AND on two promoted rows, weighted rank descent for two residual rows, or test a residual stream against the selected row after translating subject IDs. A heap with one candidate per active selected OP pair merges sorted streams with the core in all six orders. Every push, sort and decoded head is charged, including candidates discarded upon early termination. Mixed-role joins still use a buffered merge.
+
+This is related to [alphabet partitioning for rank/select](https://users.dcc.uchile.cl/~gnavarro/ps/isaac10.1.pdf), vertical RDF bitmaps and adaptive postings. The particular experiment measures whether disjoint extraction with one shared support makes the weighted representation more useful, while charging forward reconstruction. It does not claim bitmap intersections, frequency classes or heavy-hitter detection as new.
+
+[Ordinary probes and scans](../bench/vldb/unified/succinct/results/a8-64/) and the [reverse panel](../bench/vldb/unified/succinct/results/reverse/a8-64/) use the same graph and query generators as above. Use `--revision a8-64` with `evidence.py` or `--study a8-64` with `reverse_panel.py`. The independent set oracle passed. Two earlier private-operator tests failed under the opt-in flag because they passed the whole graph to the matrix-only reference after extraction. The [original failure](../bench/vldb/unified/succinct/results/a8-64/internal-fixture-failure.txt) is retained. Both tests now verify public merged output on those exact rows and independently exercise a complete unextracted matrix. All 18 tests passed separately at budgets 0, 1, 8, 64 and 256. The initial replay script also failed to create nested Rust source directories. After correcting that staging bug, the [citation replay](../bench/vldb/unified/succinct/results/replay/citations.csv) reproduced every logical work count and each size component.
+
+| Default native panel, median of p50s in µs | Native | Sorted array | A8 |
+|---|---:|---:|---:|
+| GO, top-64 COUNT | 2.77 | 0.63 | 15.40 |
+| GO, edge-sampled COUNT | 1.29 | 0.31 | 4.13 |
+| Citations, top-64 COUNT | 10.92 | 3.29 | 0.125 |
+| Citations, edge-sampled COUNT | 4.98 | 0.71 | 20.73 |
+| Citations, top-64 seek | 0.27 | 0.083 | 0.125 |
+| Citations, hit seek | 0.38 | 0.146 | 1.94 |
+
+The citation heavy control aligns exactly with the 64-row budget on a single-predicate graph. It is a favorable diagnostic. It cannot establish a general advantage. GO has multiple predicates, and its top-64 PO pairs need not equal the pairs admitted by whole-object ranking. The index grew from 805,456 to 825,024 bytes on citations and from 195,624 to 237,392 on GO. Skew and repeated synthetic indexes shrank from 2,820,776 to 2,539,496 and from 1,547,200 to 1,460,680 bytes. Build cost regressed even on declined cases. For example the one-million-edge uniform build took 211 ms versus 140 ms in A5 with unchanged bytes. The citation build took 76 ms versus 47 ms. On skew, the ordinary reverse common COUNT median rose from 2.83 to 14.92 µs. These regressions rule out default activation.

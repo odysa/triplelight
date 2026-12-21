@@ -3,6 +3,7 @@
 import argparse
 import csv
 import hashlib
+import os
 from pathlib import Path
 import platform
 import subprocess
@@ -16,6 +17,7 @@ REVISIONS = {
     "a3": "9145746e1eb25498e04584a64630537c0c43308e",
     "a4": "b5da5fdc84b0b6d53eb728ef64718bb96bf5719a",
     "a5": "22e82ff2a41d9b832b027abc4d87f5bc6a757dc2",
+    "a8-64": "00dba0d9a6d860ee14be9206b89efece55dca859",
 }
 SCALE = {"a5-10m": REVISIONS["a5"], "a6-10m": "f36e769789e85b4d49515c55234ba60192b6a650"}
 DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
@@ -67,7 +69,9 @@ def audit(path, fixture, version):
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
-        if version == "a6-10m":
+        if version == "a8-64":
+            require(r["buffered"] >= n, path)
+        elif version == "a6-10m":
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "pso"), path)
         elif version == "a5":
             require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "spo"), path)
@@ -78,10 +82,18 @@ def audit(path, fixture, version):
             r = rows[f"{name}_{label}"]
             require(r["calls"] == q, (path, name, label))
             materialized = name in ("adjacency", "seek")
-            require(r["decoded"] == (r["matched"] if materialized else 0), path)
+            if version == "a8-64" and name == "seek":
+                require(r["decoded"] >= r["matched"], path)
+            elif version == "a8-64" and label == "so" and name in ("intersect", "common"):
+                require(r["decoded"] == 0 or r["decoded"] >= r["matched"], path)
+            else:
+                require(r["decoded"] == (r["matched"] if materialized else 0), path)
             if name in ("seek", "contains"):
                 require(r["matched"] == q, path)
-            if label == "sp" or (label == "po" and version != "a1"):
+            if version == "a8-64":
+                if label in ("sp", "po") and name == "common":
+                    require(r["sorted"] == 0 and r["buffered"] == 0, path)
+            elif label == "sp" or (label == "po" and version != "a1"):
                 require(r["sorted"] == 0 and r["buffered"] == 0, path)
         for a, b in (("adjacency", "count"), ("intersect", "common")):
             require(rows[f"{a}_{label}"]["matched"] == rows[f"{b}_{label}"]["matched"], path)
@@ -103,7 +115,7 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
-    for version, fixture in (("a1", "ontology"), ("a4", "repeated"), ("a4", "sparse")):
+    for version, fixture in (("a1", "ontology"), ("a4", "repeated"), ("a4", "sparse"), ("a8-64", "citations")):
         replay_path = RESULTS / "replay" / f"{stem(fixture)}.csv"
         original = RESULTS / version / replay_path.name
         require(audit(replay_path, fixture, version) == audit(original, fixture, version), replay_path)
@@ -113,7 +125,7 @@ def audit_all():
         counters = audit(path, "uniform", version)
         scale.append({op: values[:2] for op, values in counters.items()})
     require(scale[0] == scale[1], "10M output mismatch")
-    print("Audited 37 original runs, 888 operation records and 3 replays.")
+    print("Audited 44 original runs, 1056 operation records and 4 replays.")
 
 
 def git(*arguments):
@@ -138,6 +150,7 @@ def assemble(directory, version, fixture):
         revision = src
         if fixture in DUMPS and version in ("a1", "a2") and path.name == "main.rs":
             revision = DUMP_DRIVER
+        (directory / rel).parent.mkdir(parents=True, exist_ok=True)
         (directory / rel).write_bytes(git("show", f"{revision}:{path}"))
     exe = directory / "driver"
     subprocess.run(
@@ -168,9 +181,12 @@ def replay(version, fixture, source, output):
         exe = assemble(Path(scratch), version, fixture)
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
+            if version == "a8-64":
+                env["TL_SUCCINCT_LEAVES"] = "64"
             subprocess.run(
                 ["/usr/bin/time", timing, "nice", "-n", "16", exe, *params],
-                stdout=out, stderr=err, check=True,
+                stdout=out, stderr=err, env=env, check=True,
             )
     require(audit(path, fixture, version) == audit(expected, fixture, version), "counter mismatch")
     m, _ = read(path)

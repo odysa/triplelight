@@ -19,6 +19,7 @@ STUDIES = {
     "a4": "7d2fc03b618eddf3fc99f3002e6f12e334f0230d",
     "a7-auto": LIFT,
     "a7-all": LIFT,
+    "a8-64": "00dba0d9a6d860ee14be9206b89efece55dca859",
 }
 DICTIONARIES = {
     "ontology": "536c4456577c3de223598a88dc244f60d66e5cfed1875ac1dea202816a10afe1",
@@ -139,6 +140,8 @@ def replay(output, data, study):
                 path.mkdir(exist_ok=True)
                 timing = "-l" if platform.system() == "Darwin" else "-v"
                 env = {"RAYON_NUM_THREADS": "1", "TMPDIR": temp}
+                if study == "a8-64":
+                    env["TL_SUCCINCT_LEAVES"] = "64"
                 if study.startswith("a7-"):
                     env["TL_SUCCINCT_LIFT"] = study.split("-")[1]
                 if policy == "packed":
