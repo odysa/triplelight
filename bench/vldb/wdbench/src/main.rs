@@ -70,8 +70,21 @@ fn execute(
         memory_budget: Some(budget),
         ..Default::default()
     };
+    // Instrumented serial worker only. The interval covers query execution
+    // including planning, ending before typed result serialization.
+    let before = disk_index::cache_trace_enabled().then(disk_index::cache_trace_snapshot);
     let started = Instant::now();
-    let ids = match query_with(snapshot, text, &options) {
+    let answer = query_with(snapshot, text, &options);
+    if let Some(before) = before {
+        for (slot, after) in disk_index::cache_trace_snapshot().into_iter().enumerate() {
+            let [hits, misses, reads, bytes, evictions] =
+                std::array::from_fn(|i| after[i] - before[slot][i]);
+            eprintln!(
+                "role_io slot={slot} hits={hits} misses={misses} reads={reads} bytes={bytes} evictions={evictions}"
+            );
+        }
+    }
+    let ids = match answer {
         Ok(QueryResult::Ids(ids)) => ids,
         Err(e) => {
             return writeln!(
