@@ -23,6 +23,10 @@ METHODS = ("reach_neighbors","reach_split","reach_exact","reach_density","reach_
 CASES = ("chain","dense","almost","hub","ontology","citations")
 BLOCKS = "tl-adaptive-reach-2"
 BLOCK_METHODS = ("reach_cache","reach_pair","reach_shared","reach_packed")
+DELAYED = "tl-adaptive-reach-3"
+DELAYED_METHODS = ("reach_shared","reach_prune","reach_choose","reach_forced","reach_fold")
+SCHEDULES={VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS}
+PHYSICAL={BLOCKS:("cache","pair","shared"),DELAYED:("shared","prune","choose","forced")}
 BLOCK_CASES = (*CASES,"equal","unequal","varying")
 
 
@@ -54,7 +58,7 @@ def fixture(case,root,folder):
 
 
 def verify_blocks(plan,cost,rounds,forecast):
-    arm = "shared" if plan=="reach_packed" else plan.removeprefix("reach_")
+    arm = {"reach_packed":"shared","reach_fold":"choose"}.get(plan,plan.removeprefix("reach_"))
     ref = forecast[arm]
     require(rounds==ref["rounds"],"credit or advancement disagreement")
     measured = cost["bytes"]-28
@@ -72,7 +76,7 @@ def verify_blocks(plan,cost,rounds,forecast):
                 measured<=2*dual<=2*best,"invalid block lower bound")
         require(forced<=oracle["forced"],"impossible forced purchases")
     metrics = ref["metrics"]
-    direct = plan!="reach_packed"
+    direct = plan not in ("reach_packed","reach_fold")
     for k,value in metrics.items():
         expected=0 if (k=="decoded" and not direct) or (k in ("entries","budget","terminals") and direct) else value
         require(cost[k]==expected,f"{k} {cost[k]} versus {expected}")
@@ -89,7 +93,7 @@ def verify(row,build):
     forecast = build["forecast"]
     require(cost["accepted"]==forecast["accepted"] and len(cost["accepted"])==packet["pairs"] and
             cost["mass"]==packet["positive"],"ordered acceptance")
-    if plan in BLOCK_METHODS:
+    if plan in BLOCK_METHODS or plan in DELAYED_METHODS:
         verify_blocks(plan,cost,rounds,forecast)
         return
     ref = forecast["serial" if plan=="reach_serial" else "matching"]
@@ -123,8 +127,8 @@ def run(args):
     binary = args.binary.resolve(strict=True)
     files = [*HERE.rglob("*.rs"),*HERE.glob("*.py"),HERE.parent/"contract.rs",
              HERE.parent/"operations.rs",HERE.parent/"permutations.rs"]
-    methods = BLOCK_METHODS if args.blocks else METHODS
-    head = dict(format=BLOCKS if args.blocks else VERSION,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
+    methods = SCHEDULES[args.version]
+    head = dict(format=args.version,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
                 machine=platform.machine(),os=platform.system(),kernel=platform.release(),boot=panel.boot(),
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=HERE).strip(),
                 compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
@@ -151,8 +155,8 @@ def run(args):
                     trace.write_bytes(struct.pack("<QQ",trial[0]["predicate"],0)+
                                       b"".join(struct.pack("<3Q",*d) for d in trial[1]))
                     row["trace_sha256"] = disk.sha(trace)
-                    if args.blocks:
-                        row["forecast"] = block_model.forecast(source,leaves,args.cap,args.mode,trial)
+                    if args.version in PHYSICAL:
+                        row["forecast"] = block_model.forecast(source,leaves,args.cap,args.mode,trial,PHYSICAL[args.version])
                     else:
                         row["forecast"] = reach_model.forecast(source,leaves,args.cap,args.mode,trial,serial=True)
                     del trial
@@ -174,9 +178,9 @@ def run(args):
 
 def replay(path):
     head,*rows,tail = map(json.loads,path.read_text().splitlines())
-    require(head["format"] in (VERSION,BLOCKS) and tail.get("success") and head["binary"]==tail["binary"]
+    require(head["format"] in SCHEDULES and tail.get("success") and head["binary"]==tail["binary"]
             and head["boot"]==tail["boot"],"ledger")
-    methods = BLOCK_METHODS if head["format"]==BLOCKS else METHODS
+    methods = SCHEDULES[head["format"]]
     plan = methods+methods[::-1]
     require(len(rows)==len(head["cases"])*(1+len(plan)),"schedule")
     for case in head["cases"]:
@@ -223,12 +227,15 @@ def main():
     p.add_argument("--cap",type=int,default=256)
     p.add_argument("--mode",choices=["online","auto"],default="auto")
     p.add_argument("--cases",nargs="+",choices=BLOCK_CASES)
-    p.add_argument("--blocks",action="store_true")
+    group = p.add_mutually_exclusive_group()
+    p.set_defaults(version=VERSION)
+    group.add_argument("--blocks",dest="version",action="store_const",const=BLOCKS)
+    group.add_argument("--delayed",dest="version",action="store_const",const=DELAYED)
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
     args = p.parse_args()
     if not args.cases:
-        args.cases = BLOCK_CASES if args.blocks else CASES
+        args.cases = BLOCK_CASES if args.version in PHYSICAL else CASES
     if not args.replay:
         run(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))

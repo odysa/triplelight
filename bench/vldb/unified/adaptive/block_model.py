@@ -116,9 +116,33 @@ def exact(archive,forced,residual):
                 constraints=len(residual),branches=len(seen),blocks=list(bits(forced|best)))
 
 
-def credit(archive,available,paid,front,pairs,force,stage):
-    """Reproduce the online purchases using independent precomputed masks."""
-    offered = available
+def delay(archive,offered,tight,front,pairs,compare):
+    needed = [{i:mask&offered for i,mask in side.items()} for side in front]
+    def possible(candidate):
+        return all(needed[0][i]&~candidate==0 or needed[1][j]&~candidate==0 for i,j in pairs)
+    require(possible(tight),"unsaturated conflict")
+    chosen=tight
+    for k in sorted(bits(tight),key=lambda v:-archive.tree[v].length):
+        trial=chosen^(1<<k)
+        if possible(trial):
+            chosen=trial
+    require(all(not possible(chosen^(1<<k)) for k in bits(chosen)),"nonminimal block set")
+    if compare:
+        for d in range(2):
+            one=union(needed[d][e[d]] if needed[d][e[d]]&~tight==0 else needed[1-d][e[1-d]]
+                      for e in pairs)
+            require(possible(one) and one&~tight==0,"invalid preferred side")
+            if archive.cost(one)<archive.cost(chosen):
+                chosen=one
+    require(chosen and possible(chosen),"no progress")
+    return chosen
+
+
+def credit(archive,offered,paid,front,pairs,method,stage):
+    available = sum(1<<x for x in bits(offered) if paid[x]<archive.tree[x].length)
+    def fingerprint(v):
+        h=stage["digest"]^v
+        stage["digest"]=((h<<23|h>>41)*0x9e3779b97f4a7c15)&MASK
     def match(a,b):
         nonlocal available
         x,y = a.bit_length()-1,b.bit_length()-1
@@ -128,21 +152,30 @@ def credit(archive,available,paid,front,pairs,force,stage):
             paid[v]+=charge
             if paid[v]==archive.tree[v].length:
                 available &= ~(1<<v)
-                del paid[v]
         stage["dual"]+=charge
         if x==y:
             stage["forced"]+=charge
         for v in (archive.offsets[x],archive.offsets[y],charge):
-            h=stage["digest"]^v
-            stage["digest"]=((h<<23|h>>41)*0x9e3779b97f4a7c15)&MASK
-    if force:
-        direct = union(front[0][i]&front[1][j] for i,j in pairs)&available
-        for k in bits(direct):
+            fingerprint(v)
+    direct = union(front[0][i]&front[1][j] for i,j in pairs)&offered
+    if method!="pair":
+        for k in bits(direct&available):
             match(1<<k,1<<k)
-    for i,j in pairs:
-        while (a:=front[0][i]&available) and (b:=front[1][j]&available):
-            match(a&-a,b&-b)
-    return offered^available
+    if method=="forced" and direct:
+        chosen=direct
+    else:
+        for i,j in pairs:
+            while (a:=front[0][i]&available) and (b:=front[1][j]&available):
+                match(a&-a,b&-b)
+        chosen=offered^available
+        if method in ("prune","choose","forced"):
+            chosen=delay(archive,offered,chosen,front,pairs,method!="prune")
+    if method in ("prune","choose","forced"):
+        for i in bits(chosen):
+            fingerprint(archive.offsets[i])
+    for i in bits(chosen):
+        del paid[i]
+    return chosen
 
 
 def schedule(archive,trial,required,physical,method):
@@ -194,7 +227,7 @@ def schedule(archive,trial,required,physical,method):
                         metrics.update(entries=n,budget=b*words,terminals=words)
         else:
             selected = offered if method=="cache" else credit(
-                archive,offered,credits,front,requests,method=="shared",row)
+                archive,offered,credits,front,requests,method,row)
             require(selected>0 and selected&cache==0,"invalid opening")
             row.update(opened=selected.bit_count(),paid=archive.cost(selected),residual=sum(credits.values()))
             visible |= union(archive.children[i] for i in bits(selected))
@@ -207,7 +240,7 @@ def schedule(archive,trial,required,physical,method):
     return dict(rounds=records,metrics=metrics)
 
 
-def forecast(source,leaves,cap,mode,trial):
+def forecast(source,leaves,cap,mode,trial,methods):
     packet,_,pairs,distance,layers,_ = trial
     archive = Archive(leaves,packet["predicate"])
     required = archive.all_layers(layers)
@@ -217,6 +250,6 @@ def forecast(source,leaves,cap,mode,trial):
     physical = dict(zip(bits(archive.leaves),views,strict=True))
     answer = [k for k,(i,j,_) in enumerate(pairs) if distance[i][j]]
     result = dict(oracle=oracle,accepted=answer)
-    for method in ("cache","pair","shared"):
+    for method in methods:
         result[method]=schedule(archive,trial,required,physical,method)
     return result

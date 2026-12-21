@@ -510,6 +510,10 @@ fn main() {
             | "reach_pair"
             | "reach_shared"
             | "reach_packed"
+            | "reach_prune"
+            | "reach_choose"
+            | "reach_fold"
+            | "reach_forced"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
