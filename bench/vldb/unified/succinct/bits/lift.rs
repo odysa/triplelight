@@ -1,6 +1,7 @@
 //! Lift a selected wavelet leaf into a source mask. Distinct (S,P,O)
 //! implies at most one match per row. A borrow through the row's bits
 //! therefore transfers the mask to its end delimiter without select.
+mod stream;
 use super::super::Relation;
 use super::{inspect, Bits, Matrix, Span};
 use crate::contract::Work;
@@ -170,6 +171,22 @@ impl Bits {
 }
 
 impl Matrix {
+    pub(in super::super) fn selected_positions(
+        &self,
+        n: usize,
+        code: usize,
+        w: &mut Work,
+        mut take: impl FnMut(usize, &mut Work),
+    ) {
+        let selected = self.lift(0..n, code, None, w);
+        for (i, mut word) in selected.words.into_iter().enumerate() {
+            while word != 0 {
+                take(64 * i + word.trailing_zeros() as usize, w);
+                word &= word - 1;
+            }
+        }
+    }
+
     fn lift(&self, mut span: Span, code: usize, child: Option<Mask>, w: &mut Work) -> Mask {
         let mut path = Vec::with_capacity(self.layers.len());
         for (d, bits) in self.layers.iter().enumerate() {
