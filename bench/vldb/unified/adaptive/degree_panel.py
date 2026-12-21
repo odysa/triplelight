@@ -28,20 +28,14 @@ JOINT="tl-degree-join-5"
 NATURAL="tl-degree-join-6"
 COMPARE=("rows","infer","natural")
 LAYOUTS=("auto","pooled","strict")
-RUNS=tuple(f"runs{i}" for i in (1,2,4,8,16,32))
+RUNS=natural_check.RUNS
 PROBES=("gap","diagonal","rectangle",*RUNS)
 
 
 def fixture(path,kind):
     with path.open("xb") as out:
         if kind in RUNS:
-            width=int(kind[4:])
-            count=64//width
-            for block in range(256):
-                for i in range(64):
-                    j=(i%count)*width+i//count
-                    for k in (0,1):
-                        out.write(struct.pack("<3Q",64*block+i,13,(128*block+2*j+k)*65537))
+            natural_check.write_runs(out,kind)
         elif kind=="rectangle":
             for i in range(16_384):
                 for j in range(4):

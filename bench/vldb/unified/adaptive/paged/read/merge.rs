@@ -139,6 +139,33 @@ impl Query<'_> {
 }
 
 impl<R: Read + Seek> Archive<R> {
+    /// Only the leaf interpretation changes. Reads, queue bounds
+    /// and page translation retain their shared scheduling code.
+    pub(super) fn consume(
+        &mut self,
+        span: Span,
+        q: Query<'_>,
+        after: Option<Triple>,
+        t: &mut Traffic,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> io::Result<bool> {
+        if t.schedule.traversal.is_some() {
+            let image = self.image(span, t)?;
+            let request =
+                crate::adaptive::OrderedRequest::new(q.order, q.prefix, q.lo, q.hi, after)?;
+            t.schedule.ranges += 1;
+            request.visit(
+                &image,
+                &mut t.local,
+                t.schedule.traversal.as_mut().unwrap(),
+                emit,
+            )
+        } else {
+            let leaf = self.leaf(span, t)?;
+            Ok(q.resume(&leaf, after, &mut t.local, &mut t.schedule.ranges, emit))
+        }
+    }
+
     pub(super) fn merge(
         &mut self,
         q: Query<'_>,
@@ -172,7 +199,6 @@ impl<R: Read + Seek> Archive<R> {
                 }
             }
             if item.pending.is_empty() && !item.done {
-                let leaf = self.leaf(span, t)?;
                 let max_rows = batch.min(span.rows as usize);
                 if item.after.is_some() {
                     t.schedule.reopened += 1;
@@ -187,34 +213,28 @@ impl<R: Read + Seek> Archive<R> {
                 let localized = Project::local(&item.view, q, &mut prefix)
                     .ok_or_else(|| io::Error::other("empty projected range"))?;
                 let mut valid = true;
-                let done = localized.resume(
-                    &leaf,
-                    item.after,
-                    &mut t.local,
-                    &mut t.schedule.ranges,
-                    &mut |local| {
-                        let Some(row) = Project::global(&item.view, local) else {
-                            valid = false;
-                            return false;
-                        };
-                        let key = q.order.map(|i| row[i]);
-                        let ordinal = q.order.map(|i| local[i]);
-                        debug_assert!(item.after.is_none_or(|previous| previous < ordinal));
-                        item.after = Some(ordinal);
-                        item.seen += 1;
-                        if key <= limit {
-                            debug_assert!(item.pending.is_empty());
-                            direct += 1;
-                            more = emit(row);
-                            return more;
-                        }
-                        if item.pending.capacity() == 0 {
-                            item.pending.reserve_exact(max_rows);
-                        }
-                        item.pending.push_back(row);
-                        item.pending.len() < max_rows
-                    },
-                );
+                let done = self.consume(span, localized, item.after, t, &mut |local| {
+                    let Some(row) = Project::global(&item.view, local) else {
+                        valid = false;
+                        return false;
+                    };
+                    let key = q.order.map(|i| row[i]);
+                    let ordinal = q.order.map(|i| local[i]);
+                    debug_assert!(item.after.is_none_or(|previous| previous < ordinal));
+                    item.after = Some(ordinal);
+                    item.seen += 1;
+                    if key <= limit {
+                        debug_assert!(item.pending.is_empty());
+                        direct += 1;
+                        more = emit(row);
+                        return more;
+                    }
+                    if item.pending.capacity() == 0 {
+                        item.pending.reserve_exact(max_rows);
+                    }
+                    item.pending.push_back(row);
+                    item.pending.len() < max_rows
+                })?;
                 guard(valid)?;
                 t.schedule.direct += direct;
                 if !more {

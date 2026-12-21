@@ -1,8 +1,22 @@
 """Independent multiset order and comparator certificates for direct counts."""
 from collections import Counter
 from dataclasses import dataclass
+import struct
 
 from panel import require
+
+
+RUNS=tuple(f"runs{i}" for i in (1,2,4,8,16,32))
+
+
+def write_runs(out,kind):
+    width=int(kind[4:])
+    count=64//width
+    for block in range(256):
+        for i in range(64):
+            j=(i%count)*width+i//count
+            for k in (0,1):
+                out.write(struct.pack("<3Q",64*block+i,13,(128*block+2*j+k)*65537))
 
 
 def tournament(groups):

@@ -1,18 +1,22 @@
 //! Shared rank intervals and predicate routing for ordered visits,
 //! prefix cardinality and direct compressed intersections.
 mod aggregate;
+#[cfg(test)]
+mod fixture;
 mod reach;
 pub(crate) use aggregate::Owners;
 pub(crate) use reach::{Access, Registry, Residency, Stored};
 mod scan;
+pub(crate) use scan::OrderedRequest;
 mod tail;
 
 use super::{
+    image::{guard, Input},
     packed::{lower, Axis},
     Part, Relation,
 };
 use crate::contract::Work;
-use std::ops::Range;
+use std::{io, ops::Range};
 
 #[derive(Clone, Copy, Default)]
 struct RangeIds {
@@ -30,6 +34,34 @@ impl RangeIds {
         let hi = self.hi.map_or(axis.len(), |v| axis.lower(v, work));
         lo..hi.max(lo)
     }
+}
+
+/// Paged files use a single part per predicate. Both kinds of
+/// direct requests must validate ignored parts, adjacent keys,
+/// framing and totals before publishing any result.
+fn read_parts(
+    image: &[u8],
+    work: &mut Work,
+    mut consume: impl FnMut(&mut Input, u64, usize, &mut Work) -> io::Result<()>,
+) -> io::Result<()> {
+    let (mut src, fragmented, routed) = Input::new(image)?;
+    guard(!fragmented && !routed)?;
+    let size = src.u32()?;
+    let total = src.u64()?;
+    guard(size as u64 <= total && size <= image.len() / 12)?;
+    let mut prior = None;
+    let mut seen = 0;
+    for _ in 0..size {
+        let predicate = src.u64()?;
+        let n = src.u32()?;
+        work.read_bytes += 12;
+        guard(prior.is_none_or(|p| p < predicate))?;
+        prior = Some(predicate);
+        seen += n as u64;
+        consume(&mut src, predicate, n, work)?;
+    }
+    guard(seen == total)?;
+    src.finish()
 }
 
 impl Relation {

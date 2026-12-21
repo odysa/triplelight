@@ -17,6 +17,7 @@ import seeded
 import panel
 import stream_panel
 import grid_model
+import natural_check
 from panel import require
 
 HERE = Path(__file__).resolve().parent
@@ -203,6 +204,11 @@ def inputs(args, tmp):
             import position_check
             path=tmp/(name+".bin")
             info=position_check.fixture(path,name)
+        elif name in natural_check.RUNS:
+            path=tmp/(name+".bin")
+            with path.open("xb") as out:
+                natural_check.write_runs(out,name)
+            info=dict(pattern=name,rows=path.stat().st_size//24,dump_sha256=sha(path))
         elif name == "wide":
             path = tmp / "wide.bin"
             info = stream_panel.wide(path)

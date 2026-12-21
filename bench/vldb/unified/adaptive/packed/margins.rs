@@ -2,11 +2,14 @@
 //! leave the matrix to its usual reader. Occurrences can instead
 //! produce ordered margins using only their peer's run boundaries.
 mod merge;
+mod select;
 use super::{
     axis::{Column, Occurrences},
     guard, Axis, Endpoints, Input, Work,
 };
 use merge::Merge;
+pub(crate) use select::Traversal;
+pub(in crate::adaptive) use select::{Cursor, Ordered, Window};
 use std::io;
 
 #[derive(Default)]
@@ -34,6 +37,35 @@ struct Bound {
     values: Occurrences,
 }
 
+enum Columns {
+    Labels([Axis; 2]),
+    Bound(Bound),
+}
+
+impl Columns {
+    fn read(src: &mut Input, n: usize) -> io::Result<Self> {
+        Ok(match [Axis::read(src, n)?, Axis::read(src, n)?] {
+            [Column::Labels(a), Column::Labels(b)] => Self::Labels([a, b]),
+            [Column::Labels(peer), Column::Events(values)] => Self::Bound(Bound {
+                major: 0,
+                peer,
+                values,
+            }),
+            [Column::Events(values), Column::Labels(peer)] => Self::Bound(Bound {
+                major: 1,
+                peer,
+                values,
+            }),
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "two occurrence axes",
+                ))
+            }
+        })
+    }
+}
+
 impl Endpoints {
     /// Read both axes together. The supplied parser consumes the matrix
     /// tag and run boundaries only when occurrences carry the relation.
@@ -47,24 +79,9 @@ impl Endpoints {
         stats: &mut Natural,
         boundaries: impl FnOnce(&mut Input<'a>, usize, usize, &mut Work) -> io::Result<I>,
     ) -> io::Result<Option<[Axis; 2]>> {
-        let view = match [Axis::read(src, n)?, Axis::read(src, n)?] {
-            [Column::Labels(a), Column::Labels(b)] => return Ok(Some([a, b])),
-            [Column::Labels(peer), Column::Events(values)] => Bound {
-                major: 0,
-                peer,
-                values,
-            },
-            [Column::Events(values), Column::Labels(peer)] => Bound {
-                major: 1,
-                peer,
-                values,
-            },
-            _ => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "two occurrence axes",
-                ))
-            }
+        let view = match Columns::read(src, n)? {
+            Columns::Labels(axes) => return Ok(Some(axes)),
+            Columns::Bound(view) => view,
         };
         let ends = boundaries(src, view.major, view.peer.len(), work)?;
         guard(ends.len() == n)?;
@@ -91,34 +108,27 @@ impl Bound {
         let owner = selected[major];
         let carrier = selected[1 - major];
         let mut labels = owner.map(|_| peer.sweep(work));
-        let mut first = true;
-        let mut previous = 0;
-        let (mut lo, mut hi) = (u64::MAX, 0);
         let mut mass = 0;
         let mut merge = Merge::default();
         let mut packed = Work::default();
         let before = stats.cache_reads;
-        for (i, (value, end)) in values.sweep(&mut packed).zip(ends).enumerate() {
-            guard(first || previous < value)?;
-            if i == 0 || value < previous {
+        let (base, owners) = values.validated(ends, &mut packed, |slot| {
+            if slot.fresh {
                 stats.runs += 1;
                 if carrier.is_some() {
-                    merge.start(i, n, value);
+                    merge.start(slot.index, n, slot.value);
                 }
             }
-            previous = value;
-            first = end;
-            lo = lo.min(value);
-            hi = hi.max(value);
             mass += 1;
-            if end {
+            if slot.end {
                 if let (Some(k), Some(ids)) = (owner, labels.as_mut()) {
                     out[k].push((ids.next().unwrap(), mass));
                 }
                 mass = 0;
             }
-        }
-        let base = values.base(lo, hi)?;
+            Ok(())
+        })?;
+        guard(owners == peer.len())?;
         stats.parts += 1;
         stats.events += n as u64;
         stats.lists += peer.len() as u64;

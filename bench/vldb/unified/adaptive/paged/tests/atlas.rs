@@ -20,7 +20,18 @@ fn read(
     batch: usize,
     stop: usize,
 ) -> io::Result<(Vec<Triple>, Traffic)> {
+    reader(image, query, batch, stop, false)
+}
+
+fn reader(
+    image: &[u8],
+    query: Query<'_>,
+    batch: usize,
+    stop: usize,
+    direct: bool,
+) -> io::Result<(Vec<Triple>, Traffic)> {
     let mut t = Traffic::default();
+    t.schedule.traversal = direct.then(Default::default);
     let mut a = Archive::open(Cursor::new(image), &mut t)?;
     let mut got = Vec::new();
     a.buffered(query, batch, &mut t, &mut |r| {
@@ -271,6 +282,10 @@ fn first_result_skips_later_axis_pages_before_abort() {
 
 #[test]
 fn projected_occurrences_preserve_all_orders_costs_and_early_stops() {
+    let mut reopens = 0;
+    let mut slots = 0;
+    let mut shared = 0;
+    let mut paused = false;
     let mut rows: Vec<_> = (0..1511)
         .map(|i| [i * 65537, 0, (i * 17 % 19) * 13457])
         .collect();
@@ -317,6 +332,26 @@ fn projected_occurrences_preserve_all_orders_costs_and_early_stops() {
                         for (batch, stop) in [(3, 1), (11, 511), (k, usize::MAX)] {
                             let (expected, base) = read(&local, q, batch, stop).unwrap();
                             let (got, t) = read(&image, q, batch, stop).unwrap();
+                            let (streamed, reader) = reader(&image, q, batch, stop, true).unwrap();
+                            assert_eq!(streamed, expected);
+                            assert_eq!(t.images, reader.images);
+                            assert_eq!(t.directory, reader.directory);
+                            assert_eq!(t.schedule.reopened, reader.schedule.reopened);
+                            assert_eq!(t.schedule.peak_rows, reader.schedule.peak_rows);
+                            assert_eq!(
+                                t.schedule.peak_queue_bytes,
+                                reader.schedule.peak_queue_bytes
+                            );
+                            assert_eq!(reader.schedule.synthesis.rows, 0);
+                            let walk = reader.schedule.traversal.unwrap();
+                            assert_eq!(walk.slots, t.schedule.synthesis.rows);
+                            assert_eq!(walk.parts, t.schedule.synthesis.parts);
+                            slots += walk.slots;
+                            if walk.slots > 0 {
+                                reopens += reader.schedule.reopened;
+                                shared += reader.schedule.projection.pages;
+                                paused |= walk.chosen > walk.native + walk.reverse;
+                            }
                             assert_eq!(got, expected);
                             assert_eq!(t.schedule.peak_rows, base.schedule.peak_rows);
                             assert_eq!(t.schedule.reopened, base.schedule.reopened);
@@ -330,4 +365,5 @@ fn projected_occurrences_preserve_all_orders_costs_and_early_stops() {
             }
         }
     }
+    assert!(slots > 0 && reopens > 0 && shared > 0 && paused);
 }

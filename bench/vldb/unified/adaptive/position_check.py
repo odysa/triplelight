@@ -154,7 +154,7 @@ def decode(data,n,dims):
     return mode,sorted(pairs),at
 
 
-def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None):
+def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None,walk=None):
     require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
     supports=Counter()
@@ -162,7 +162,7 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None):
     require(arm not in JOINT or reference is not None,"joint arms require paired local leaves")
     with raw.open("rb") as source:
         strips=page_check.adaptive(source,n,k,"auto",Counter())
-        def inspect(payload,rows,entry,local=None):
+        def inspect(payload,rows,entry,local=None,lent=None,axis=None):
             expected=defaultdict(list)
             for s,p,o in (next(strips) if local is None else local):
                 expected[p].append((s,o))
@@ -171,7 +171,7 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None):
             at=20
             covered=0
             usage=Counter()
-            profiles=[] if capture else None
+            profiles=[] if capture or walk else None
             for predicate in sorted(expected):
                 edges=expected[predicate]
                 size=len(edges)
@@ -221,6 +221,8 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None):
                 occurrence.accumulate(counts,usage)
             if capture:
                 capture(tuple(profiles))
+            if profiles and walk:
+                walk.capture(profiles,entry,expected,lent,axis)
             counts["rows"]+=rows
 
         options=dict(inspect=inspect)
@@ -230,7 +232,7 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None):
             def restore(payload,entry,labels,axis):
                 local=next(strips)
                 prior,fields,transformed=paired.recover(payload,entry,labels,axis,local,costs)
-                inspect(payload,len(local),entry,transformed)
+                inspect(payload,len(local),entry,transformed,labels,axis)
                 return prior,fields,len(local)
             options=dict(restore=restore)
         audit,plans=axis_check.audit(image,n,k,64 if arm in FEES else 0,trace,arm in FEES,

@@ -75,6 +75,33 @@ pub(super) fn projection(s: &Schedule) -> String {
     )
 }
 
+fn traversal(s: &Schedule) -> String {
+    let Some(t) = &s.traversal else {
+        return String::new();
+    };
+    format!(
+        r#","walk_parts":{},"walk_slots":{},"walk_runs":{},"walk_chosen":{},"walk_intervals":{},"walk_trees":{},"walk_native":{},"walk_reverse":{},"walk_refills":{},"walk_comparisons":{},"walk_updates":{},"walk_packed_reads":{},"walk_cache_reads":{},"walk_cursor_bytes":{},"walk_peak_cursor_bytes":{},"walk_peak_parts_bytes":{},"walk_peak_stream_bytes":{},"walk_peak_control_bytes":{}"#,
+        t.parts,
+        t.slots,
+        t.runs,
+        t.chosen,
+        t.intervals,
+        t.trees,
+        t.native,
+        t.reverse,
+        t.refills,
+        t.comparisons,
+        t.updates,
+        t.packed_reads,
+        t.cache_reads,
+        t.cursor_bytes,
+        t.peak_cursor_bytes,
+        t.peak_parts_bytes,
+        t.peak_stream_bytes,
+        t.peak_control_bytes
+    )
+}
+
 /// Separate, untimed correctness process. The caller supplies a
 /// maximum source size and launches it only for bounded fixtures.
 pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
@@ -93,7 +120,7 @@ pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
     }
 }
 
-pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
+pub(super) fn probe(path: &str, rank: usize, batch: usize, ordered: bool) -> io::Result<()> {
     let order = ORDERS[rank];
     let file = File::open(path)?;
     let length = file.metadata()?.len();
@@ -104,6 +131,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
         bytes: 0,
     };
     let mut traffic = Traffic::default();
+    traffic.schedule.traversal = ordered.then(Default::default);
     let mut digest = Digest::default();
     let mut previous = None;
     let query = Query::new(order, &[], 0, None)?;
@@ -139,7 +167,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize) -> io::Result<()> {
         buffered,
         sorted,
     } = local;
-    let extra = projection(&schedule);
+    let extra = projection(&schedule) + &traversal(&schedule);
     let Schedule {
         directory_calls,
         reopened,

@@ -1,50 +1,9 @@
 use super::*;
-use crate::{
-    adaptive::{
-        image::{Field, Sink},
-        packed::Endpoints,
-    },
-    contract::Index,
-};
+use crate::contract::Index;
 use std::collections::BTreeMap;
 
-/// Force either legal occurrence order independently of its price.
 fn image(rows: &[[u64; 2]], major: usize, marked: bool) -> Vec<u8> {
-    let minor = 1 - major;
-    let mut edges = rows.to_vec();
-    edges.sort_unstable_by_key(|e| (e[major], e[minor]));
-    let labels = [0, 1].map(|j| {
-        let mut set: Vec<_> = rows.iter().map(|e| e[j]).collect();
-        set.sort_unstable();
-        set.dedup();
-        set
-    });
-    let n = rows.len();
-    let ranks: Vec<_> = edges
-        .iter()
-        .map(|e| labels[minor].binary_search(&e[minor]).unwrap() as u8)
-        .collect();
-    let axes = Endpoints::new(&labels, Some((minor, &ranks)));
-    let mut body = Vec::new();
-    let mut sink = Sink::new(Some(&mut body)).unwrap();
-    sink.u32(1).unwrap();
-    sink.put(&(n as u64).to_le_bytes(), Field::Frame).unwrap();
-    sink.put(&17u64.to_le_bytes(), Field::Data).unwrap();
-    sink.u32(n).unwrap();
-    axes.save(&mut sink).unwrap();
-    sink.put(&[12 + major as u8 + 2 * u8::from(marked)], Field::Frame)
-        .unwrap();
-    if marked {
-        let mut ends = vec![0u8; n.div_ceil(8)];
-        for i in 0..n {
-            if i + 1 == n || edges[i][major] != edges[i + 1][major] {
-                ends[i / 8] |= 1 << (i % 8);
-            }
-        }
-        sink.put(&ends, Field::Data).unwrap();
-    }
-    sink.finish().unwrap();
-    body
+    crate::adaptive::query::fixture::leaf(&[(17, rows, Some((major, marked)))])
 }
 
 fn oracle(rows: &[[u64; 2]], major: usize, marked: bool) {

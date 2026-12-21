@@ -12,7 +12,7 @@ pub(crate) mod reach;
 use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::Relation,
-    contract::{Index, Order, Triple, Work, ORDERS},
+    contract::{Order, Triple, Work, ORDERS},
 };
 pub(crate) use join::{endpoint_counts, Witnesses};
 use std::io::{self, Read, Seek, SeekFrom};
@@ -31,6 +31,7 @@ pub(crate) struct Traffic {
 #[derive(Default)]
 pub(crate) struct Schedule {
     pub(crate) synthesis: crate::adaptive::Synthesis,
+    pub(crate) traversal: Option<crate::adaptive::Traversal>,
     pub(crate) projection: AxisBill,
     pub(crate) directory_calls: u64,
     pub(crate) reopened: u64,
@@ -258,15 +259,13 @@ impl<R: Read + Seek> Archive<R> {
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> io::Result<bool> {
         if span.height == 0 {
-            let leaf = self.leaf(span, t)?;
             t.schedule.upper_bytes += u128::from(span.bytes);
-            t.schedule.ranges += 1;
-            let mut more = true;
-            leaf.visit(q.order, q.prefix, q.lo, q.hi, &mut t.local, &mut |row| {
-                t.schedule.direct += 1;
-                more = emit(row);
-                more
-            });
+            let mut direct = 0;
+            let more = self.consume(span, q, None, t, &mut |row| {
+                direct += 1;
+                emit(row)
+            })?;
+            t.schedule.direct += direct;
             return Ok(more);
         }
         for (_, child) in self.children(span, q, t)? {

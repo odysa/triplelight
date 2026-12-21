@@ -60,21 +60,8 @@ impl Relation {
         work: &mut Work,
         stats: &mut Natural,
     ) -> io::Result<Output> {
-        let (mut src, fragmented, routed) = Input::new(image)?;
-        guard(!fragmented && !routed)?;
-        let size = src.u32()?;
-        let total = src.u64()?;
-        guard(size as u64 <= total && size <= image.len() / 12)?;
         let mut out = Output::default();
-        let mut prior = None;
-        let mut seen = 0;
-        for _ in 0..size {
-            let predicate = src.u64()?;
-            let n = src.u32()?;
-            work.read_bytes += 12;
-            guard(prior.is_none_or(|p| p < predicate))?;
-            prior = Some(predicate);
-            seen += n as u64;
+        super::super::read_parts(image, work, |src, predicate, n, work| {
             let mut selected = [None; 2];
             for (i, request) in requests.into_iter().enumerate() {
                 if let Some((_, reverse)) = request.filter(|&(p, _)| p == predicate) {
@@ -87,10 +74,8 @@ impl Relation {
                 work,
                 stats,
             }
-            .fragment(&mut src, n)?;
-        }
-        guard(seen == total)?;
-        src.finish()?;
+            .fragment(src, n)
+        })?;
         Ok(out)
     }
 }

@@ -9,6 +9,7 @@ struct Head {
     value: u64,
     slot: u16,
     end: u16,
+    owner: u8,
 }
 
 #[derive(Default)]
@@ -17,6 +18,7 @@ pub(super) struct Merge {
     tree: Vec<u16>,
     matches: u64,
     duels: u64,
+    linear: usize,
 }
 
 impl Merge {
@@ -28,6 +30,7 @@ impl Merge {
             value,
             slot: at as u16,
             end: n as u16,
+            owner: 0,
         });
     }
 
@@ -54,6 +57,90 @@ impl Merge {
         };
     }
 
+    /// The intersection with one nondecreasing stretch is contiguous.
+    /// During validation extend its exclusive end or start a new head.
+    pub(super) fn accept(
+        &mut self,
+        at: usize,
+        owner: usize,
+        value: u64,
+        continuing: bool,
+    ) -> io::Result<()> {
+        if continuing {
+            let last = self.heads.last_mut().unwrap();
+            guard(usize::from(last.end) == at)?;
+            last.end += 1;
+        } else {
+            self.heads.push(Head {
+                value,
+                slot: at as u16,
+                end: (at + 1) as u16,
+                owner: owner as u8,
+            });
+        }
+        Ok(())
+    }
+
+    pub(super) fn prepare(&mut self, transpose: bool) -> usize {
+        let r = self.heads.len();
+        if !transpose || r == 0 {
+            return r;
+        }
+        self.tree = vec![EMPTY; 2 * r];
+        for i in 0..r {
+            self.tree[r + i] = i as u16;
+        }
+        for i in (1..r).rev() {
+            self.settle(i);
+        }
+        r
+    }
+
+    pub(super) fn memory(&self) -> usize {
+        self.heads.capacity() * size_of::<Head>() + self.tree.capacity() * size_of::<u16>()
+    }
+
+    pub(super) fn counters(&self) -> (u64, u64) {
+        (self.matches, self.duels)
+    }
+
+    /// In peer order concatenate. In opposite order take the winner.
+    /// In either case the next owner differs by the current end bit.
+    pub(super) fn next(
+        &mut self,
+        column: &Occurrences,
+        ended: impl FnOnce(usize) -> bool,
+        w: &mut Work,
+    ) -> Option<(u64, usize, bool)> {
+        let transposed = !self.tree.is_empty();
+        let r = self.heads.len();
+        let j = if transposed {
+            usize::from(self.tree[1])
+        } else {
+            self.linear
+        };
+        let head = self.heads.get_mut(j)?;
+        let item = (head.value, usize::from(head.owner));
+        head.slot += 1;
+        let refill = head.slot < head.end;
+        if refill {
+            head.owner += u8::from(ended(usize::from(head.slot) - 1));
+            head.value = column.offset(usize::from(head.slot), w);
+        } else if transposed {
+            self.tree[r + j] = EMPTY;
+        } else {
+            self.linear += 1;
+        }
+        if transposed {
+            let mut i = (r + j) / 2;
+            while i > 0 {
+                self.settle(i);
+                i /= 2;
+            }
+        }
+        Some((item.0, item.1, refill))
+    }
+
     pub(super) fn finish(
         mut self,
         column: &Occurrences,
@@ -62,40 +149,19 @@ impl Merge {
         w: &mut Work,
         usage: &mut super::Natural,
     ) -> io::Result<()> {
-        let r = self.heads.len();
+        let r = self.prepare(true);
         guard(r > 0)?;
-        self.tree = vec![EMPTY; 2 * r];
-        for i in 0..r {
-            self.tree[r + i] = i as u16;
-        }
-        for i in (1..r).rev() {
-            self.settle(i);
-        }
         let mut emitted = 0u64;
-        while self.tree[1] != EMPTY {
-            let j = usize::from(self.tree[1]);
-            let head = &mut self.heads[j];
-            let id = base + head.value;
+        while let Some((value, _, _)) = self.next(column, |_| false, w) {
+            let id = base + value;
             if let Some((_, mass)) = out.last_mut().filter(|p| p.0 == id) {
                 *mass += 1;
             } else {
                 out.push((id, 1));
             }
             emitted += 1;
-            head.slot += 1;
-            if head.slot == head.end {
-                self.tree[r + j] = EMPTY;
-            } else {
-                head.value = column.offset(usize::from(head.slot), w);
-            }
-            let mut i = (r + j) / 2;
-            while i > 0 {
-                self.settle(i);
-                i /= 2;
-            }
         }
-        let peak =
-            self.heads.capacity() * size_of::<Head>() + self.tree.capacity() * size_of::<u16>();
+        let peak = self.memory();
         usage.peak_bytes = usage.peak_bytes.max(peak as u64);
         usage.active_runs += r as u64;
         usage.refills += emitted - r as u64;
