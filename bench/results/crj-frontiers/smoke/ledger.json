@@ -1,0 +1,32 @@
+{
+  "format": "crj-frontiers-local-v1",
+  "builds": {
+    "candidate1": {
+      "commit": "4954da389a96ddda6ba306e9044bcfa487548e2a",
+      "binaries": {
+        "ids": "f84cf8f2232fb656b203b20fab7a0655f27e36708a9ede85c46946f0eed52da1"
+      }
+    },
+    "candidate2": {
+      "commit": "3e6ca8ed9f4dc5352d185951c10fc366a53906d5",
+      "binaries": {
+        "ids": "9694f7207be35d2f2d73aae968fdefb8e98e66fdb9cd36ba52ba9b862dc3348a",
+        "http": "09319c641f04d23dd23667b0d375534c8e4bb7de61482e1fce55ab9e1cbcd144"
+      }
+    }
+  },
+  "fixtures": {
+    "candidate1-frames-ids-1": "5568bd0fcf43242092d4b39277f98302bb00aac7ed7502e7d1f73aaddc19d1e4",
+    "candidate1-frames-ids-32": "d30a5cd350ab6b85a91ff2051761214e7e8d92ee9d8efed59468e81847269587",
+    "candidate1-frontiers-ids-1": "b233e5a24e71cc43991905267615f9e59712f2aedabf796bc789d5fab8a5242d",
+    "candidate1-frontiers-ids-32": "3f5b9aa2feccfa4e1e6b10d390b2e2372552903567f533ce19c7d65bdee56e2a",
+    "candidate2-frames-ids-1": "595c1411904afcb13cacff06cfbc3180648ddc8c36e086cfd46b3217590c362f",
+    "candidate2-frames-ids-32": "0ac52493e2bcb77fbc6fe86d93022bb9d90c4d3116be275258e52a9486faa43d",
+    "candidate2-frames-http-1": "6b3121d0dc8b7ca303ad0950894526b9fb8dc2d828b289195692aee4a85699fc",
+    "candidate2-frames-http-32": "d6d95ece11f6f71f89bdf9cdb98dd9577a3f544222a930726d678ccdecbd5480",
+    "candidate2-frontiers-ids-1": "6edf1eb705c4f285812c329a5495eee19f224f4d187229adad307de894173945",
+    "candidate2-frontiers-ids-32": "50ab754a497e3157edb261c7df3eb2627f099492a4dabb2370bf6bc7f09bf53d",
+    "candidate2-frontiers-http-1": "be0aff21d7c92deb3c0e43db5ad2036f3cec11a942025b6d8a8ffaffcee4178b",
+    "candidate2-frontiers-http-32": "8838cb14bf603d3240dd197889dfd0b1863394c19bf26f9d88417a7e715b72a2"
+  }
+}

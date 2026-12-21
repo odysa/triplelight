@@ -57,11 +57,19 @@ def audit(paths, source=None):
                     and r["typed"] == typed_count(expected["answers"][key][0]), "wrong scalar")
             require(len(r["demand"]) == 1, "ambiguous dispatch")
             d = r["demand"][0]
-            check_work(d, h["policy"], ordered=h["ordered"])
-            if h["policy"] == "off":
-                controls.setdefault(key, d)
-            require(key in controls, "missing historical control")
-            compare(controls[key], d, h["policy"])
+            check_work(d, h["policy"], ordered=h["ordered"], frontier=h.get("frontier", "hash"))
+            # Earlier captures use a pre-instrumentation worker. Frontier
+            # occupancy needs an ordered control from the matching binary.
+            if "frontier" in d:
+                target = key, h["binary_sha256"]
+                if h["policy"] == "control":
+                    controls.setdefault(target, d)
+            else:
+                target = key
+                if h["policy"] == "off":
+                    controls.setdefault(target, d)
+            require(target in controls, "missing historical control")
+            compare(controls[target], d, h["policy"])
             if h["ordered"]:
                 require(order.setdefault(key, d["demand_sha256"]) == d["demand_sha256"], "changed order")
                 checked[key] += 1
@@ -77,8 +85,9 @@ def bundle(root, source=None):
         raw = (root / name).read_bytes()
         require(spec["sha256"] == digest(raw), "changed receipt")
         h = json.loads(raw.splitlines()[0])
-        require((h["policy"], h["ordered"], h["binary_sha256"])
-                == (spec["policy"], spec["ordered"], manifest["builds"][spec["build"]]["binary_sha256"]),
+        require((h["policy"], h.get("frontier"), h["ordered"], h["binary_sha256"])
+                == (spec["policy"], spec.get("frontier"), spec["ordered"],
+                    manifest["builds"][spec["build"]]["binary_sha256"]),
                 "changed worker or policy")
     return audit([root / name for name in files], source)
 
