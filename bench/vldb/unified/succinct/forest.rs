@@ -217,3 +217,56 @@ impl Forest {
         (self.select(index, p, r, w), p)
     }
 }
+
+/// A certificate over the complete supports. Slices are absolute PS row
+/// intervals containing every common subject in equal ordinal positions.
+pub(super) enum Certificate {
+    Equal,
+    Disjoint,
+    Slices([Span; 2]),
+}
+
+impl Forest {
+    pub(super) fn certificate(
+        &self,
+        a: usize,
+        b: usize,
+        arithmetic: bool,
+        w: &mut Work,
+    ) -> Option<Certificate> {
+        let x = self.program(a, w);
+        let y = self.program(b, w);
+        if x.0[0] as u32 == y.0[0] as u32 && x.0[1..] == y.0[1..] {
+            return Some(Certificate::Equal);
+        }
+        if !arithmetic {
+            return None;
+        }
+        let l = x.core();
+        let r = y.core();
+        if x.atom().is_some() && !l.subtract || y.atom().is_some() && !r.subtract {
+            return None;
+        }
+        // Only pure or subtractive supports are subsets of their envelope.
+        let first = l.first.max(r.first) as usize;
+        let last = l
+            .value(l.count as usize - 1)
+            .min(r.value(r.count as usize - 1));
+        if first > last
+            || !l
+                .first
+                .abs_diff(r.first)
+                .is_multiple_of(build::gcd(l.step, r.step))
+        {
+            return Some(Certificate::Disjoint);
+        }
+        if l.step != r.step || l.subtract || r.subtract {
+            return None;
+        }
+        let n = (last - first) / l.step as usize + 1;
+        let start =
+            |p: Program, core: Core| p.base() + (first - core.first as usize) / core.step as usize;
+        let (a, b) = (start(x, l), start(y, r));
+        Some(Certificate::Slices([a..a + n, b..b + n]))
+    }
+}

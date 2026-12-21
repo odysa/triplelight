@@ -3,6 +3,8 @@
 //! boundaries, without enumerating either inverse permutation.
 use super::{bits::Span, Relation};
 use crate::contract::Work;
+mod aligned;
+pub(super) use aligned::Alignment;
 
 #[derive(Clone)]
 pub(super) struct Reverse {
@@ -120,6 +122,13 @@ impl Relation {
         let mut result = Matches { sink, count: 0 };
         let subjects = self.domain[0].len();
         let bypass = a.span == b.span || a.len().max(b.len()) == subjects;
+        if !bypass
+            && self.alignment != Alignment::Off
+            && a.len().min(b.len()) != 0
+            && self.try_aligned(a, b, w, &mut result)
+        {
+            return result.count;
+        }
         match &self.quotients {
             Some(map) if !bypass => {
                 map.intersect(a.span.clone(), b.span.clone(), w, |left, right, band, w| {

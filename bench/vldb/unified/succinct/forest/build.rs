@@ -4,7 +4,7 @@ use super::super::bits::{width, Bits, Code, Matrix};
 use super::{cost, cover, Core, Forest, Program, LIMIT};
 use std::collections::BTreeMap;
 
-fn gcd(mut a: u32, mut b: u32) -> u32 {
+pub(super) fn gcd(mut a: u32, mut b: u32) -> u32 {
     while b != 0 {
         (a, b) = (b, a % b);
     }

@@ -165,9 +165,25 @@ impl Study {
                 Strategy::Near => index.with_routing("near"),
                 Strategy::Route => index.with_routing("route"),
                 Strategy::Fused => index.with_routing("fused"),
+                Strategy::Ordinal | Strategy::SignedOrdinal => index.with_alignment("predicate"),
+                Strategy::Signed => index.with_alignment("off"),
+                Strategy::SharedRanks => index.with_alignment("shared"),
+                Strategy::Lattice => index.with_alignment("arithmetic"),
                 _ => index,
             };
-            if !matches!(strategy, Strategy::Greedy) {
+            if matches!(
+                strategy,
+                Strategy::Signed
+                    | Strategy::SignedOrdinal
+                    | Strategy::SharedRanks
+                    | Strategy::Lattice
+            ) {
+                assert_eq!(reference.band_mask(), 0);
+                assert_eq!(index.band_mask(), 0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert_eq!(index.size().replicas, 0);
+                assert_eq!(&bytes[..8], b"TLSUCC10");
+            } else if !matches!(strategy, Strategy::Greedy) {
                 assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
                 if paths.len() == 1 {
                     assert_eq!(reference.band_mask(), 0);
@@ -208,18 +224,24 @@ impl Study {
             | Strategy::Degree
             | Strategy::Pruned
             | Strategy::Optimal
+            | Strategy::Ordinal
             | Strategy::Greedy => q.index(&self.indices[0], order, w),
             Strategy::Leaves64
             | Strategy::Uniform
             | Strategy::Shared
             | Strategy::Near
+            | Strategy::Signed
             | Strategy::PackedOne => q.index(&self.indices[1], order, w),
             Strategy::Leaves256
             | Strategy::Adaptive
             | Strategy::All
             | Strategy::Route
+            | Strategy::SignedOrdinal
             | Strategy::LiftedOne => q.index(&self.indices[2], order, w),
-            Strategy::Fused | Strategy::LiftedThree => q.index(&self.indices[3], order, w),
+            Strategy::Fused | Strategy::LiftedThree | Strategy::SharedRanks => {
+                q.index(&self.indices[3], order, w)
+            }
+            Strategy::Lattice => q.index(&self.indices[4], order, w),
             _ => unreachable!(),
         }
     }

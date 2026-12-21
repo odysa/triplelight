@@ -219,6 +219,7 @@ impl Relation {
             predicates,
             bands,
             forest,
+            alignment: Default::default(),
             terminals,
             quotients,
         })

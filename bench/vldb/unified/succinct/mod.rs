@@ -32,6 +32,7 @@ pub struct Relation {
     predicates: Matrix,
     bands: Bands,
     forest: Option<Forest>,
+    alignment: reverse::Alignment,
     terminals: Option<Terminals>,
     quotients: Option<Quotients>,
 }
@@ -209,6 +210,7 @@ impl Relation {
             predicates,
             bands,
             forest,
+            alignment: Default::default(),
             terminals,
             quotients,
         }
@@ -233,11 +235,21 @@ impl Relation {
         self
     }
 
+    pub(super) fn with_alignment(mut self, mode: &str) -> Self {
+        self.alignment = reverse::Alignment::from(mode);
+        self
+    }
+
     fn configure(self) -> Self {
-        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
-            self.with_routing(&policy)
+        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ALIGN") {
+            self.with_alignment(&policy)
         } else {
             self
+        };
+        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
+            configured.with_routing(&policy)
+        } else {
+            configured
         };
         let configured = if std::env::var("TL_SUCCINCT_LIVE").as_deref() == Ok("1") {
             configured.with_occupancy()
