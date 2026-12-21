@@ -18,8 +18,23 @@ use support::Set;
 
 type Key = (Pair, usize);
 
+enum Goal {
+    LongestUnder(u32),
+    AuditRows(usize),
+}
+
+impl Goal {
+    fn parse(value: &str) -> Option<Self> {
+        if let Some(rows) = value.strip_prefix("rows:") {
+            Some(Self::AuditRows(rows.parse().ok()?))
+        } else {
+            Some(Self::LongestUnder(value.parse().ok()?))
+        }
+    }
+}
+
 pub(super) struct Mode {
-    extra: u32,
+    goal: Goal,
     pruned: bool,
     trace: bool,
 }
@@ -29,14 +44,14 @@ impl Mode {
         if !matches!(policy, Policy::Priced) || chain != "optimal" {
             return None;
         }
-        let extra = std::env::var("TL_SUCCINCT_JOINT").ok()?.parse().ok()?;
+        let goal = Goal::parse(&std::env::var("TL_SUCCINCT_JOINT").ok()?)?;
         let pruned = match std::env::var("TL_SUCCINCT_DIRECTORY").as_deref() {
             Ok("pruned") if budget <= 256 => true,
             Ok("off") | Err(_) => false,
             _ => return None,
         };
         Some(Self {
-            extra,
+            goal,
             pruned,
             trace: std::env::var("TL_SUCCINCT_TRACE_CHOICE").as_deref() == Ok("1"),
         })
@@ -181,14 +196,23 @@ impl Plans {
     }
 
     fn choose(&self, mode: Mode) -> Candidate {
-        let minimum = self.options.iter().map(|p| p.bytes).min().unwrap();
-        let limit = minimum + minimum * u128::from(mode.extra) / 100;
-        let selected = *self
-            .options
-            .iter()
-            .rev()
-            .find(|p| p.bytes <= limit)
-            .unwrap();
+        let selected = match mode.goal {
+            Goal::LongestUnder(extra) => {
+                let minimum = self.options.iter().map(|p| p.bytes).min().unwrap();
+                let limit = minimum + minimum * u128::from(extra) / 100;
+                *self
+                    .options
+                    .iter()
+                    .rev()
+                    .find(|p| p.bytes <= limit)
+                    .unwrap()
+            }
+            Goal::AuditRows(rows) => *self
+                .options
+                .iter()
+                .find(|p| p.prefix == rows)
+                .expect("ineligible audited whole-object prefix"),
+        };
         if mode.trace {
             for c in &self.options {
                 eprintln!(

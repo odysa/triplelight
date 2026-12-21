@@ -14,7 +14,13 @@ fn check_price_and_answers(rows: &[Triple]) {
     let n = references[0].len();
     let mut sizes = Vec::new();
     for &candidate in &plans.options {
-        let keys = plans.keys(candidate);
+        let audited = plans.choose(Mode {
+            goal: Goal::parse(&format!("rows:{}", candidate.prefix)).unwrap(),
+            pruned: false,
+            trace: false,
+        });
+        assert_eq!(audited.prefix, candidate.prefix);
+        let keys = plans.keys(audited);
         let (leaves, removed) = Terminals::materialize(rows, keys, candidate.support, true);
         let labels = if candidate.edges == 0 {
             vec![]
@@ -54,7 +60,7 @@ fn check_price_and_answers(rows: &[Triple]) {
     let best = sizes.iter().map(|r| r.1).min().unwrap();
     for extra in [0u32, 1, 2, 4, 10, 20, 100, 1000] {
         let selected = plans.choose(Mode {
-            extra,
+            goal: Goal::LongestUnder(extra),
             pruned: false,
             trace: false,
         });
