@@ -674,3 +674,366 @@ done
 python3 -B -m "$proof.rank_units" "$private/rank.log" \
     | cmp - "$out/rank-units.json"
 ```
+
+## Packing local proofs into a rank tree
+
+This section isolates a problem that remains even with one promoted
+witness, a linear number of graph events and linear explicit calls.
+The reverse first-label test may exclude every other column and the
+promoted vertex may pay for all remaining columns. Repeatedly taking
+the next surviving ordinal of one set, then the other, can still scan
+a quadratic number of ordinals. We give a joint successor, bounds
+sensitive to the positions of the local proofs, and two graph families
+separating the controls. These are search-work bounds within a
+prescribed sweep. They do not minimize work across SPARQL plans.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    L[Local successor] --> R[Rank successor]
+    R -->|jump| L
+    R -->|visible| T[Other guards]
+  end
+  subgraph After
+    A[Column owner classes] --> G[Global OR tree]
+    M[Reverse reaches first label] --> H[Local rule on full failure]
+    H -->|lift child bits| H
+    G --> J[Joint suffix successor]
+    H --> J
+    J --> K[Exact high rank and other guards]
+  end
+```
+
+Tree signatures already support filtering, as in
+[Deppisch's S-tree](https://doi.org/10.1145/253168.253189).
+[Demaine, López-Ortiz and Munro](https://cs.uwaterloo.ca/~alopez-o/files/ASIUaD_2000.pdf)
+analyze adaptive set operations by comparison proofs.
+[Ngo et al.](https://arxiv.org/abs/1302.0914) develop certificate bounds
+for indexed joins and remember regions ruled out during execution.
+Here the set of active leaves changes, and local evidence of a
+positive reachability result can exclude a column from the search
+for unresolved cells. The claims below concern lifting the local
+bits through these changes. They do not establish priority for tree
+signatures, memoization, or certificate-guided joins.
+
+### Query and representation
+
+Use a fixed roster of $n$ initially nonempty columns, numbered from
+zero in the original first-label group order. Let $w=2^h$ be the
+smallest power of two at least $\max(1,n)$. The global dyadic tree
+has $w$ leaves. Store a one-hot class per active column and an empty
+word at a deleted or padding leaf. Exact ranks 1 through 31 have
+separate bits. The remaining sentinel bit represents every unassigned
+column and every higher rank. Each ordinal can go from the sentinel
+to one exact class at most once, then disappear. A direct move from
+the sentinel to deletion is allowed. A change costs $O(1+h)$ via
+child ORs.
+
+The row supplies a starting ordinal, its first label $f$ and a mask
+$S$ of low ranks reached by its forward cursor. The sentinel is
+always outside $S$. For this row, the local fact at $j$ says that
+the reverse cursor at $j$ has reached $f$. These facts persist. The
+joint query returns the first live ordinal in the suffix with class
+outside $S$ and no local fact, or $n$ on failure. Exact high-rank
+membership is still checked individually after the query. A high
+rank alone cannot justify suppressing the sentinel.
+
+At an interval $u$ let $G_u$ be its global OR. A sparse entry
+$H_{f,u}$ certifies the following statement separately for every
+stored bit $r$. Every active leaf of class $r$ below $u$ already has
+the local fact for $f$. During a left-to-right descent let $I$ be
+the OR of ancestor entries for $f$. Compute
+
+$$
+K = G_u \setminus (S\cup I\cup H_{f,u}).
+$$
+
+An empty $K$ prunes even a partial suffix. Otherwise inspect the
+overlapping children in order or test the fact at a leaf. Only an
+internal node entered past the tests, examined **in full**, and
+returning no candidate may learn $K$. A failed proper suffix cannot
+justify a new rule about its missing prefix. No rule is needed at
+a leaf.
+
+**Persistence.** At a full failure every exposed leaf has a local
+fact, by the search result or by existing rules. Every unassigned
+leaf in the entire interval also has such a fact because the sentinel
+cannot be in $S$. Therefore a later assignment cannot introduce
+an unmarked leaf into a stored class. In particular the proof
+remains valid with new reverse arrivals and deletions. Arbitrary
+owner replacement would break this step. An unmarked leaf hidden
+by $S$ could move into a previously learned class.
+
+We compare three rules for retaining information.
+
+* `cache` installs $K$ at every eligible node.
+* `branch` installs $K$ only if both children also required examination
+  beyond their initial global and local rule tests. A leaf tested
+  directly against a reverse fact qualifies.
+* `fold` installs exactly as `cache` does, then clears the same bits
+  at the two immediate child roots. Empty rules can be reclaimed.
+  No grandchildren are visited for this operation.
+
+The effective OR on each root-to-node path never loses a bit, since
+cleared bits have moved to the parent. Induction on completions of
+full intervals gives identical effective ORs, probes, node visits
+and successful installations for `cache` and `fold` under identical
+unlimited admissions. The latter may spend extra work on writes and
+compaction. The other variant forgets more and remains correct by
+the local-fact test at leaves.
+
+### A bound sensitive to certificate overlap
+
+Let $P$ be the total number of distinct local facts $(f,j)$ over
+the execution. For each bit $r$ let $J_{fr}$ contain the ordinals
+that were ever locally marked for $f$ while active in class $r$.
+A fact contributes to at most two such sets, including a possible
+sentinel epoch. Write $p_{fr}=|J_{fr}|$. Let $b_d(J)$ count dyadic
+intervals at depth $d$ containing a member of $J$. Define
+
+$$
+B=\sum_{f,r}\sum_{d=0}^{h-1} b_d(J_{fr})
+ \ \le\ \sum_{f,r:p_{fr}>0}p_{fr}(2+\log_2(w/p_{fr})),
+\qquad B\le 2Ph.
+$$
+
+For the first inequality, at depth $d$ there are at most
+$\min(2^d,p_{fr})$ occupied intervals. Split the geometric sum at
+$\lceil\log_2 p_{fr}\rceil$. A newly installed bit $r$ has an actual
+active witness $j$ because $r$ is present in $G_u$. It is absent
+from $S$ and from the effective prior rules at $u$. Full failure
+implies $j\in J_{fr}$. That effective bit cannot be installed again
+there. Thus the number of lifetime bit installations is at most
+$B$ for **all three controls**.
+
+For $Q$ queries, `cache` and `fold` visit at most
+$Q(1+4h)+2B$ nodes. In each search every internal descent that does
+not learn a fresh bit is on the path cut by the suffix boundary or
+on the path to the returned leaf. At most $2h$ internal nodes lie
+on these paths. Each other internal descent is a nontrivial full
+failure, and each descent enters at most two children. This charges
+the direct leaf tests too.
+
+**Why immediate lifting suffices.** At all times `fold` has at most
+$2P$ live rule bits, even if stale entries survive deletion. Give
+each installed bit an active witness triple $(f,j,r)$ as above.
+Maintain two invariants. The historical triples backing live bits
+are distinct. If a backing leaf is still in its charged class,
+no **strict ancestor** of its charged node carries this bit for
+the same label. Class changes preserve the invariants because a
+leaf cannot return to a class it has left.
+
+Consider installing $r$ for $f$ at $u$. No ancestor carries that
+bit, by freshness. Any internal child containing a leaf currently
+of class $r$ must now carry the bit at the child root. This class
+is globally present there, outside $S$, and cannot be inherited
+from $u$ or above. The child either had the bit already or just
+completed its full failure and learned it. By the second invariant,
+no **deeper** bit within that child can be backed by a leaf still
+in class $r$. Clearing at the child roots therefore removes every
+descendant charge to a currently active triple for this label and
+bit. The new parent bit can take any of its current witnesses,
+restoring both invariants. Any remaining stale charges for that
+class refer to leaves that already left it. This proves the claim,
+bounding entries as well as bits.
+
+Both constants can be necessary. On four leaves initially unowned,
+give leaves 1, 2, 3 ranks 1, 3, 3 respectively. For each of $P$
+labels mark only leaf 0. With $S=\{1\}$ the first two leaves learn
+a sentinel rule and leaf 2 is returned. Then assign rank 2 to leaf
+0. Queries with $S=\{1,3\}$ lift rank 2 to the root and leave the
+stale sentinel bit at its left child. There are exactly $2P$ live
+entries. Conversely a root can represent many facts. Put one local
+sentinel in each of $p$ equal dyadic blocks, all other leaves of
+rank 1, one label, $S=\{1\}$. The full failure leaves
+$\sum_{d<h}\min(2^d,p)$ entries in `cache`, $p-1$ in `branch` and
+one in `fold` for $n=w\ge2$.
+
+**Branch-only tradeoff.** An installation needs a marked witness
+in each child. The node is a branching ancestor of the marked
+leaves for this label. A binary tree with $p$ marked leaves has at
+most $p-1$ such ancestors. Thus there are at most $P$ live entries
+and at most $32P$ successful installations. For each query remove
+the boundary and answer paths. The remaining nontrivial full
+failures form a forest with at most $2h+1$ roots. Its branching
+vertices are charged to installations. After contracting unary
+chains the number of leaves is roots plus branches. Restoring the
+chains costs at most $h+1$ steps per leaf by charging each vertex
+to a descendant leaf. Including pruned children gives
+$O((1+h)P+Q(1+h)^2)$ node visits for this fixed word size.
+
+**Accounting.** The bounds count tree visits and word operations
+under successful admission. With constant expected time per
+dictionary access they give expected search work. A concrete hash
+table does not ensure adversarial constant-time probes. The folded
+table may keep zero-mask records. Rebuilding when the table has at
+least 16 records and at least half are dead costs linear work charged
+to tombstones since the prior rebuild. The temporary new table and
+the old one together occupy $O(1+P)$ words. The global tree occupies
+$O(1+n)$ words, excluding pre-existing cursor state. Successful
+growth, label dictionaries, traversal and meeting costs are separate.
+Refusing new rules preserves old proofs and correct leaf tests, but
+the failed-descent bound no longer applies. If the rank directory
+itself must be released, only previous decisions are retained.
+
+### Graph separations
+
+Take $n\ge3$ sources $s_i$ with edges to $A$, then $A\to H$. Add
+$2n+1$ private distractors pointing to $H$. Each target $t_j$ has
+one incoming $y_j\to t_j$. For a chosen local subset
+$L\subseteq \{1,\ldots,n-1\}$ make its predecessor $A\to y_j$ for
+$j\in L$, otherwise $H\to y_j$. Fix numeric IDs with $H$ first,
+then the distractors, $A$, the $y_j$ in target order, all sources,
+then all targets. All demands are positive. Use `+`, unit weights,
+source-major orientation and the same opening one paired round
+per diagonal. Here and below the paired action always finishes
+both ordinary advances, including a list end.
+
+**Exact retained price.** All forward prefixes of length three
+reach $A,H$ and reverse prefixes of length three reach their
+respective $A$ or $H$, giving $6n$. If any reverse prefix is shorter,
+every forward role must reach its private $y_j$ or pass through it
+to reach $t_j$. This is beyond event three, and the $n$ distinct
+forward arrivals for each such column cover its deficit of at most
+three. Otherwise all reverse roles have at least three events. If
+any forward role has fewer than three, column zero must get to $A$
+after the distractors, at event $2n+6$. This covers two missing
+events for every row. Each forward role of length zero needs its
+own direct source arrival in column zero beyond that. These cases
+prove $\mathrm{OPT}=6n$ for private retained roles with ordinary
+meetings, independent of $L$. They grant no global reuse of
+postings or path transitivity across roots.
+
+**Alternating columns.** Let $n=2p\ge4$ and $L$ consist of the odd
+ordinals. Every row begins with two further paired rounds at
+column zero. The forward role then reaches $H$ and column zero
+reaches $H$ on the first row but never gets to $A$ in this sweep.
+This first meeting promotes $H$. On row zero the next column
+advances one round to the reverse list end and forward $y_1$.
+All further even columns need two rounds apiece to hit $H$.
+Their forward partners first reach the other odd $y_j$ and only
+later begin the even list. Thus every remaining odd column is
+covered by the time its turn comes. A later even $y_{2i}$ cannot
+be reached early. Before its turn the row has spent only
+$1+2(i-1)$ events after $H$, and reaching $y_{2i}$ needs $p+2+i$
+such events. There are $p+1$ explicit calls and $2p+1$ additional
+paired rounds in this row.
+
+Row one needs one call per odd column after column zero. The
+first odd reverse reaches $A$, the others reach their list ends,
+and the row reaches its odd labels in order. Row two needs calls
+only on the remaining $p-1$ odd labels and column zero. These odds
+now reach $A$. Every subsequent row needs only column zero. Total
+work is $5p-1$ explicit calls and $10n-4$ events including opening.
+The packed separate searches (`bits`) jump at each even column
+after zero on every row after row zero. This gives
+$(n-1)(p-1)$ rank jumps, including $(n-3)(p-2)$ followed by a
+nonterminal local jump. Explicit calls, the $p-1$ first-row group
+skips and these rank jumps sum to $(n^2+3n-2)/2$ ordinal checks.
+
+**A sharp branch obstruction.** Now take $n=2^h$ for $h\ge2$ and
+$L=\{1,2,4,\ldots,n/2\}$. After the opening let
+$M=\sum_{j>0}\max(0,3-\mathrm{depth}(R_j))$. After column zero in
+each row the forward prefix has again reached $A,H$. Every column
+with a positive deficit is either visited or its own $y_j$ has
+been reached during this row. There is no other eligible common
+vertex before that reverse cursor hits depth three. Every visit
+among $j>0$ is to such a column, removes at least one unit of
+deficit and spends at most two further forward events. For $v$
+visits at most $2v$ deficient columns can be skipped, so
+$M\le 6v$ at the start of that suffix. Consequently all but
+$O(\log n)$ rows have a suffix after column zero in which all
+$H$ columns are assigned and all $A$ columns are locally marked.
+
+Each such suffix starts at one. Its maximal full subtrees
+$[2^i,2^{i+1})$ have one marked leaf apiece, and every other
+leaf there is hidden by the reached rank $H$. A full node
+contained in one of these subtrees can **never** have learned
+a branching rule. There has never been more than one local hit
+there. Their ancestors either overlap column zero and succeed
+there or are examined only partially. Each full subtree takes
+$2i+1$ tree visits, with another $h$ on the partial boundary.
+Adding the $h+1$ visits to find column zero yields exactly
+$(h+1)^2$ node visits per such row in `branch`. This matches the
+quadratic-in-height term in its upper bound. The fold bound is
+$O(n(1+h))$ over the same rows.
+
+**Delaying the switch.** A hybrid (`switch`) uses separate
+successors until a rank jump is followed by a local jump to a
+different surviving ordinal. From the next candidate lookup
+onward it uses `fold`. Before activation, every low-rank jump
+ends the row, triggers activation or lands at a surviving
+ordinal outside the reached low ranks. In the last case the next
+action is an explicit call, another guard, a direct skip, a group
+skip or a high-rank fallback. Hence the pre-activation jump count
+is bounded by those actions and row endings plus one. This
+argument assumes live packed summaries and the earlier bound on
+local successor work. It still charges high ranks and separate
+dense-guard jumps. Neither the hybrid nor the folded tree by
+itself bounds their number.
+
+### Verification of the folded controls
+
+[`fold.py`](../bench/vldb/crj/rectangle_proof/fold.py) maintains
+independent reverse facts and packed classes. The
+[checks](../bench/vldb/crj/rectangle_proof/fold_checks.py)
+validate every persisted rule by reading the actual leaves.
+They explore all reachable one-label states through three
+columns with classes unassigned, 1, 31, 32 and deleted. Updates
+allow each assignment once, permanent deletion and local
+marking. Queries range over every nonempty suffix and all
+subsets of low bits 1 and 31. The search quotients away counters
+and zero records. Across the three methods it visits 26,577
+states and checks 315,976 queries and 88,581 updates. Seeded
+multilabel trials add high ranks, no admission, five successful
+admissions and unrestricted learning. All states appear in the
+counts. We save summary counters rather than individual full
+state snapshots.
+
+The full grid experiment uses $n=4,16,32,128$ with powers of
+two, alternating columns and one local column per eight. Each
+of the twelve cases compares a full offline minimum cut,
+a separately indexed histogram sweep, and exhaustive inspection
+of every omitted cell under all five controls. All counts,
+ordered explicit visits and ordered advances agree. The changes
+in lookup costs can go in opposite directions.
+
+| $n=128$, source-major | Ordinal checks | Joint queries | Tree nodes | Live rules at end | Rule bytes at end |
+|---|---:|---:|---:|---:|---:|
+| Alternating, bits | 8,383 | 0 | — | 0 | 0 |
+| Alternating, cache | 382 | 507 | 5,174 | 120 | 3,072 |
+| Alternating, branch | 382 | 507 | 5,422 | 57 | 1,536 |
+| Alternating, fold | 382 | 507 | 5,174 | 6 | 320 |
+| Alternating, switch | 510 | 249 | 2,981 | 6 | 384 |
+| Powers, branch | 381 | 507 | 10,110 | 0 | 0 |
+| Powers, fold | 381 | 507 | 4,912 | 6 | 320 |
+
+An ordinal check is one surviving position outside the joint
+successor. Separate packed jumps, lookups, compaction and the
+forward and reverse cursor costs are different operations. Rule
+bytes are a model of the ending 64-bit record and hash-slot
+capacities. They exclude transient allocations and all other
+indexes. In particular, the 13 compactions for alternating
+`fold` can cost more than simply retaining the extra entries.
+The table alone cannot establish a runtime win.
+
+A separate **successor-only** experiment starts from fully
+qualified columns and issues $n$ repetitions of the zero and
+suffix queries. It never executes the preceding reachability
+work. At $n=32{,}768$, powers of two require 8,388,608 tree
+visits in `branch` and 1,507,538 in both `cache` and `fold`.
+On alternating columns `cache` and `fold` both take 1,572,832
+tree visits. Final rule bytes decrease from 786,432 to 640,
+with 1,811 compactions. These synthetic algorithmic counts describe
+an isolated index. No billion-triple graph was loaded for them.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+for section in states grid suffix
+do
+    python3 -B -m "$proof.fold_checks" "$section" \
+        | cmp - "$out/fold-$section.json"
+done
+python3 -B -m unittest "$proof.test_fold" "$proof.test_rank_dispatch"
+```

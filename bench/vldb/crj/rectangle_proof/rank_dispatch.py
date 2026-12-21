@@ -2,7 +2,11 @@
 from collections import Counter, defaultdict
 
 from .activation_dispatch import _Observed, _Pointers
+from .fold import Masks, PLANS
 from .probe_traces import _Replay
+
+
+MASKED = PLANS + ("switch",)
 
 
 def _capacity(records, minimum=4):
@@ -16,6 +20,8 @@ def directory_bytes(n, labels, postings, layers):
 
 def _index(m, n, groups, policy):
     charge = 1024 + 16 * m + 8 * groups + 36 * n
+    if policy in MASKED:
+        charge += 256
     if policy == "double":
         return charge + 36 * n
     trees = 2 if policy == "runs" else 1
@@ -37,6 +43,11 @@ class _Roster:
         self._dense = set()
         self._postings = 0
         self._pointers = defaultdict(_Pointers)
+        self._mask = None
+        if policy in MASKED:
+            self._mask = Masks(self._n, "fold" if policy == "switch" else policy)
+            self._pos = {t: j for j, t in enumerate(columns)}
+            self._reverse = arrivals.right
         self.fields = Counter(contact_group_skips=0, contact_direct_skips=0, contact_paid=0,
                               contact_local_hops=0, contact_ordinal_checks=0,
                               contact_index_bytes=_index(m, self._n, len(self._after), policy))
@@ -48,15 +59,27 @@ class _Roster:
                 for v in arrivals.right[t]:
                     self._hit(t, v)
 
+    def retire(self, t):
+        self.gone.add(t)
+        if self._mask:
+            self._mask.change(self._pos[t], None)
+
+    def _assign(self, t, v):
+        self._owners[t] = self._promoted[v]
+        self.fields["rank_assignments"] += 1
+        if self._mask:
+            self._mask.change(self._pos[t], self._promoted[v])
+
     def _hit(self, t, v):
+        if self._mask:
+            self._mask.mark(self._pos[t], v)
         if t not in self._owners:
             if v in self._promoted:
-                self._owners[t] = self._promoted[v]
-                self.fields["rank_assignments"] += 1
+                self._assign(t, v)
             else:
                 self._postings += 1
         self._support[v].add(t)
-        if (self.policy in ("dense", "runs", "bits") and self._n > 1
+        if (self.policy in ("dense", "runs", "bits", *MASKED) and self._n > 1
                 and 2 * len(self._support[v]) >= self._n):
             self._dense.add(v)
 
@@ -72,6 +95,7 @@ class _Roster:
 
     def start(self, row):
         self._full = False
+        self._pending = None
         self._lock = None
         self._after_rank = None
         self._until = 0
@@ -92,13 +116,13 @@ class _Roster:
         self._after_rank = None
         present = {rank for v, rank in self._promoted.items() if v in self._row}
         rank = self._owners.get(t)
-        if self.policy not in ("bits", "runs"):
+        if self.policy not in ("bits", "runs", *MASKED):
             end = 1
             while end in present:
                 end += 1
             present = set(range(1, end))
         if rank in present:
-            if self.policy == "bits":
+            if self.policy in ("bits", *MASKED):
                 present = {k for k in present if k <= 31}
             elif self.policy == "runs":
                 lo = hi = rank
@@ -125,7 +149,29 @@ class _Roster:
         return False
 
     def visit(self, s, f, j, t, values):
-        if self._full or j < self._until or t in self.gone:
+        if self._full or j < self._until:
+            return False
+        memo = self._mask and (self.policy != "switch" or self.fields["rank_alternations"] > 0)
+        if memo:
+            if self._pending is None:
+                ranks = {r for v, r in self._promoted.items() if v in self._row and r <= 31}
+                self._pending = self._mask.successor(j, f, ranks)
+                for k in range(j, self._n):
+                    column = self._columns[k]
+                    if (column not in self.gone and f not in self._reverse[column]
+                            and self._owners.get(column) not in ranks):
+                        if k != self._pending:
+                            raise ArithmeticError("masked successor missed a visible column")
+                        break
+                else:
+                    if self._pending != self._n:
+                        raise ArithmeticError("masked successor returned a hidden column")
+            if j != self._pending:
+                return False
+            self._pending = None
+            if t in self.gone or f in values:
+                raise ArithmeticError("masked successor returned a blocked column")
+        if t in self.gone:
             return False
         mask = self._layer()
         if any(v in values for v in mask):
@@ -179,14 +225,18 @@ class _Roster:
             self.fields["rank_cached_new"] += not paid
             for u in self._support[v]:
                 if u not in self._owners and u not in self.gone:
-                    self._owners[u] = self._promoted[v]
-                    self.fields["rank_assignments"] += 1
+                    self._assign(u, v)
 
     def finish(self):
         for layer in self._pointers.values():
             layer.stop(self._n)
 
     def summarize(self):
+        if self._mask:
+            self._mask.validate()
+            counters = self._mask.counters()
+            if counters["queries"]:
+                self.fields.update({"mask_" + k: v for k, v in counters.items()})
         self.fields["contact_jump_bytes"] = sum(p.charge() for p in self._pointers.values())
         self.fields["contact_promotions"] = len(self._promoted)
         if self.policy != "double":
@@ -219,7 +269,7 @@ def replay(job, rows, columns, closure, policy):
         return job._paths(key)[side].done(job._depths(key)[side])
 
     def retire(t, future):
-        roster.gone.add(t)
+        roster.retire(t)
         fields["closed_columns"] += 1
         for v in future:
             if v in seen.right[t]:

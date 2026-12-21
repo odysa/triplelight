@@ -7,7 +7,7 @@ from .contact_traces import _prepare
 from .live_checks import _instances
 from .price_checks import _additional
 from .probe_traces import _Replay
-from .rank_dispatch import replay
+from .rank_dispatch import MASKED, replay
 from .rank_units import ORDERS
 from .ranked import evaluate
 
@@ -27,7 +27,8 @@ class RankDispatch(unittest.TestCase):
             scalar = sum(x * y for s, x in left for t, y in right if t in closure[s])
             transpose = len(a) < len(b)
             rows, columns = (b, a) if transpose else (a, b)
-            for policy, rule in ORDERS.items():
+            modes = {**ORDERS, **{name: ORDERS["bits"] for name in MASKED}}
+            for policy, rule in modes.items():
                 with self.subTest(family=family, case=cases, policy=policy):
                     job = _Replay(g, inverse, transpose)
                     _prepare(job, rows, columns, lambda s, t: (t, s) if transpose else (s, t), True)
