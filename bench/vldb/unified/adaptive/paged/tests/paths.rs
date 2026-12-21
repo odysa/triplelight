@@ -1,3 +1,5 @@
+#[path = "paths/blocks.rs"]
+mod blocks;
 use super::{packed, Archive, Cursor, Plan, Traffic};
 use crate::{
     adaptive::Expansion,

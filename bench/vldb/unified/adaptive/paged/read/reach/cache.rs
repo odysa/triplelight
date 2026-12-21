@@ -1,0 +1,247 @@
+//! A query-local archive cache. No eviction is permitted by
+//! the offline comparator. Each node is named by its exclusive
+//! end offset in the postorder file.
+mod cover;
+use self::cover::{Credits, Offer};
+use super::{Archive, Demands, Entry, Round, Search, Span, Traffic};
+use crate::adaptive::{Flow, Relation};
+use std::{
+    collections::BTreeMap,
+    io::{self, Read, Seek},
+};
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub(crate) enum Billing {
+    Matched,
+    Paired,
+    Shared,
+}
+
+#[derive(Default)]
+pub(crate) struct Epoch {
+    pub(crate) active: [u64; 2],
+    pub(crate) advance: [u64; 2],
+    pub(crate) missing: usize,
+    pub(crate) opened: usize,
+    pub(crate) paid: u64,
+    pub(crate) dual: u64,
+    pub(crate) forced: u64,
+    pub(crate) residual: u64,
+    pub(crate) digest: u64,
+    pub(crate) visited: u64,
+    pub(crate) executed: u64,
+}
+
+#[derive(Default)]
+pub(crate) struct Account {
+    pub(crate) accepted: Vec<usize>,
+    pub(crate) epochs: Vec<Epoch>,
+    pub(crate) flow: Flow,
+}
+
+enum Node {
+    Directory(Vec<(Entry, Span)>),
+    Image(Relation),
+}
+
+#[derive(Default)]
+struct Cache(BTreeMap<u64, Node>);
+
+impl Cache {
+    fn open<R: Read + Seek>(
+        &mut self,
+        source: &mut Archive<R>,
+        spans: Vec<Span>,
+        t: &mut Traffic,
+        epoch: &mut Epoch,
+    ) -> io::Result<()> {
+        let before = t.directory + t.images;
+        epoch.opened = spans.len();
+        assert!(!spans.is_empty());
+        for span in spans {
+            let block = if span.height == 0 {
+                Node::Image(source.leaf(span, t)?)
+            } else {
+                Node::Directory(source.select(span, t, |e, s| Some((e, s)))?)
+            };
+            assert!(self.0.insert(span.start + span.bytes, block).is_none());
+            t.local.buffered += 1;
+        }
+        epoch.paid = t.directory + t.images - before;
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Survey<'a> {
+    misses: Vec<Offer>,
+    hits: Vec<(&'a Relation, [u64; 2])>,
+    blocked: [u64; 2],
+    visited: u64,
+}
+
+struct View<'a, 'b, R> {
+    cache: &'a Cache,
+    archive: &'b Archive<R>,
+    demands: &'b Demands,
+    predicate: u64,
+}
+
+impl<'a, R: Read + Seek> View<'a, '_, R> {
+    fn inspect(&self, span: Span, users: [u64; 2], found: &mut Survey<'a>) -> io::Result<()> {
+        if span.rows == 0 {
+            return Ok(());
+        }
+        found.visited += 1;
+        match self.cache.0.get(&(span.start + span.bytes)) {
+            None => {
+                let bytes = if span.height == 0 {
+                    span.bytes
+                } else {
+                    self.archive.directory(span)?.1
+                };
+                found.misses.push(Offer { span, users, bytes });
+                for (blocked, mask) in found.blocked.iter_mut().zip(users) {
+                    *blocked |= mask;
+                }
+            }
+            Some(Node::Image(leaf)) => found.hits.push((leaf, users)),
+            Some(Node::Directory(children)) => {
+                for &(entry, child) in children {
+                    if !entry.contains(1, self.predicate) {
+                        continue;
+                    }
+                    let below = self.demands.pending(entry, users);
+                    if below != [0, 0] {
+                        self.inspect(child, below, found)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+struct Request {
+    pairs: Vec<[usize; 2]>,
+    billing: Billing,
+}
+
+impl Request {
+    fn start(
+        demands: &Demands,
+        billing: Billing,
+        t: &mut Traffic,
+        epoch: &mut Epoch,
+    ) -> Option<Self> {
+        let pairs = if billing == Billing::Matched {
+            let mut round = Round::default();
+            epoch.active = demands.choose(false, &mut round, &mut t.local);
+            round.selected
+        } else {
+            let pairs: Vec<_> = demands.unresolved().collect();
+            t.local.buffered += pairs.len() as u64;
+            for &[i, j] in &pairs {
+                epoch.active[0] |= 1 << i;
+                epoch.active[1] |= 1 << j;
+            }
+            pairs
+        };
+        (!pairs.is_empty()).then_some(Self { pairs, billing })
+    }
+
+    fn ready(&self, survey: &Survey<'_>, epoch: &mut Epoch) -> bool {
+        epoch.missing = survey.misses.len();
+        epoch.visited = survey.visited;
+        if self.billing == Billing::Matched && !survey.misses.is_empty() {
+            return false;
+        }
+        epoch.advance = std::array::from_fn(|i| epoch.active[i] & !survey.blocked[i]);
+        epoch.advance != [0, 0]
+    }
+
+    fn admit(&self, offers: Vec<Offer>, credit: &mut Credits, epoch: &mut Epoch) -> Vec<Span> {
+        if self.billing == Billing::Matched {
+            offers.into_iter().map(|o| o.span).collect()
+        } else {
+            credit.select(&offers, &self.pairs, self.billing == Billing::Shared, epoch)
+        }
+    }
+}
+
+impl Survey<'_> {
+    fn execute(
+        self,
+        demands: &mut Demands,
+        search: Search,
+        t: &mut Traffic,
+        flow: &mut Flow,
+        epoch: &mut Epoch,
+    ) {
+        let mut round = Round::default();
+        let mut layer = demands.take(search, epoch.advance, &mut round, &mut t.local);
+        for (leaf, users) in self.hits {
+            if users[0] & epoch.advance[0] != 0 || users[1] & epoch.advance[1] != 0 {
+                leaf.expand(
+                    search.predicate,
+                    &layer.frontier,
+                    search.expansion,
+                    &mut t.local,
+                    flow,
+                    &mut layer.output,
+                );
+                epoch.executed += 1;
+            }
+        }
+        demands.commit(epoch.advance, layer.output, &mut round, &mut t.local);
+    }
+}
+
+pub(crate) fn retained<R: Read + Seek>(
+    archive: &mut Archive<R>,
+    search: Search,
+    pairs: &[[u64; 2]],
+    billing: Billing,
+    t: &mut Traffic,
+) -> io::Result<Account> {
+    let mut demands = Demands::new(pairs, search.star, &mut t.local)?;
+    let mut result = Account::default();
+    let mut cache = Cache::default();
+    let mut credit = Credits::default();
+    let mut residual = 0;
+    loop {
+        let mut epoch = Epoch {
+            residual,
+            ..Epoch::default()
+        };
+        let Some(request) = Request::start(&demands, billing, t, &mut epoch) else {
+            break;
+        };
+        let mut survey = Survey::default();
+        let view = View {
+            cache: &cache,
+            archive,
+            demands: &demands,
+            predicate: search.predicate,
+        };
+        view.inspect(archive.root, epoch.active, &mut survey)?;
+        t.local.buffered += (survey.hits.len() + survey.misses.len()) as u64;
+        if request.ready(&survey, &mut epoch) {
+            survey.execute(&mut demands, search, t, &mut result.flow, &mut epoch);
+        } else {
+            let spans = request.admit(survey.misses, &mut credit, &mut epoch);
+            cache.open(archive, spans, t, &mut epoch)?;
+            if billing != Billing::Matched {
+                assert_eq!(
+                    u128::from(epoch.paid) + u128::from(epoch.residual),
+                    u128::from(residual) + 2 * u128::from(epoch.dual) - u128::from(epoch.forced)
+                );
+                residual = epoch.residual;
+            }
+        }
+        result.epochs.push(epoch);
+        t.local.buffered += 1;
+    }
+    result.accepted = demands.finish(&mut t.local);
+    Ok(result)
+}

@@ -501,7 +501,15 @@ fn main() {
     let arm = args.next().unwrap();
     if matches!(
         arm.as_str(),
-        "reach_neighbors" | "reach_split" | "reach_exact" | "reach_density" | "reach_serial"
+        "reach_neighbors"
+            | "reach_split"
+            | "reach_exact"
+            | "reach_density"
+            | "reach_serial"
+            | "reach_cache"
+            | "reach_pair"
+            | "reach_shared"
+            | "reach_packed"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
