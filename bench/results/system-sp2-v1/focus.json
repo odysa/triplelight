@@ -1,0 +1,497 @@
+{
+  "attempts": {
+    "verified": 1188
+  },
+  "sha256": "ea420967dc63e3ad4675f5d5fd3c1934a1834d8d9a75e806fd872144b4ec8e19",
+  "storage": {
+    "adaptive": {
+      "bytes": 17788846,
+      "bytes_per_triple": 17.7852,
+      "files": {
+        "MANIFEST": 170,
+        "dictionary.unified": 8677225,
+        "osp": 1803119,
+        "pos": 1776171,
+        "pso": 1750645,
+        "spo": 3781516
+      },
+      "median_s": 1.090906,
+      "peak_rss": 70008832,
+      "peak_sampled": 81252352,
+      "peak_sampled_excess": 63447040,
+      "triples_per_s": 916858
+    },
+    "code": {
+      "bytes": 20476366,
+      "bytes_per_triple": 20.4721,
+      "files": {
+        "MANIFEST": 170,
+        "dictionary.unified": 8677225,
+        "osp": 2369178,
+        "pos": 2638911,
+        "pso": 2663007,
+        "spo": 4127875
+      },
+      "median_s": 1.200753,
+      "peak_rss": 67715072,
+      "peak_sampled": 81252352,
+      "peak_sampled_excess": 60760064,
+      "triples_per_s": 832982
+    },
+    "main": {
+      "bytes": 20476366,
+      "bytes_per_triple": 20.4721,
+      "files": {
+        "MANIFEST": 170,
+        "dictionary.unified": 8677225,
+        "osp": 2369178,
+        "pos": 2638911,
+        "pso": 2663007,
+        "spo": 4127875
+      },
+      "median_s": 1.215561,
+      "peak_rss": 69140480,
+      "peak_sampled": 81252352,
+      "peak_sampled_excess": 60760064,
+      "triples_per_s": 822835
+    },
+    "runs": {
+      "bytes": 17233728,
+      "bytes_per_triple": 17.2302,
+      "files": {
+        "MANIFEST": 170,
+        "dictionary.unified": 8194738,
+        "osp": 1803119,
+        "pos": 1703540,
+        "pso": 1750645,
+        "spo": 3781516
+      },
+      "median_s": 1.154163,
+      "peak_rss": 82280448,
+      "peak_sampled": 81252352,
+      "peak_sampled_excess": 64004096,
+      "triples_per_s": 866607
+    },
+    "sharing": {
+      "bytes": 17716215,
+      "bytes_per_triple": 17.7126,
+      "files": {
+        "MANIFEST": 170,
+        "dictionary.unified": 8677225,
+        "osp": 1803119,
+        "pos": 1703540,
+        "pso": 1750645,
+        "spo": 3781516
+      },
+      "median_s": 1.083131,
+      "peak_rss": 69091328,
+      "peak_sampled": 81252352,
+      "peak_sampled_excess": 63520768,
+      "triples_per_s": 923439
+    },
+    "terms": {
+      "bytes": 17233728,
+      "bytes_per_triple": 17.2302,
+      "files": {
+        "MANIFEST": 170,
+        "dictionary.unified": 8194738,
+        "osp": 1803119,
+        "pos": 1703540,
+        "pso": 1750645,
+        "spo": 3781516
+      },
+      "median_s": 1.223566,
+      "peak_rss": 69124096,
+      "peak_sampled": 81252352,
+      "peak_sampled_excess": 64004096,
+      "triples_per_s": 817452
+    }
+  },
+  "timing": {
+    "adaptive-off": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          73.542,
+          78.083
+        ],
+        "ids_us": 75.104,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 267.959
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          42.458,
+          45.667
+        ],
+        "ids_us": 44.105,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 217.521
+      },
+      "q5b": {
+        "by_order_us": [
+          21540.875,
+          28230.334
+        ],
+        "ids_us": 23082.145,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 34982.271
+      }
+    },
+    "adaptive-on": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          72.167,
+          84.167
+        ],
+        "ids_us": 75.772,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 242.021
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          39.875,
+          36.083
+        ],
+        "ids_us": 38.125,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 190.854
+      },
+      "q5b": {
+        "by_order_us": [
+          22016.166,
+          22239.166
+        ],
+        "ids_us": 22118.291,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 34737.104
+      }
+    },
+    "code-off": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          73.334,
+          69.958
+        ],
+        "ids_us": 72.584,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 283.812
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          45.291,
+          46.584
+        ],
+        "ids_us": 46.188,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 216.167
+      },
+      "q5b": {
+        "by_order_us": [
+          22481.583,
+          32018.708
+        ],
+        "ids_us": 24274.105,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 37006.812
+      }
+    },
+    "code-on": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          70.042,
+          88.875
+        ],
+        "ids_us": 76.291,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 273.708
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          40.416,
+          42.417
+        ],
+        "ids_us": 41.416,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 196.916
+      },
+      "q5b": {
+        "by_order_us": [
+          21936.5,
+          30236.208
+        ],
+        "ids_us": 25806.312,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 39716.083
+      }
+    },
+    "main-off": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          80.083,
+          71.875
+        ],
+        "ids_us": 77.624,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 306.854
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          46.459,
+          45.583
+        ],
+        "ids_us": 46.312,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 228.709
+      },
+      "q5b": {
+        "by_order_us": [
+          21943.5,
+          39373.334
+        ],
+        "ids_us": 35369.541,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 52936.209
+      }
+    },
+    "runs-off": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          75.791,
+          86.709
+        ],
+        "ids_us": 75.999,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 288.834
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          45.0,
+          44.25
+        ],
+        "ids_us": 44.584,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 212.145
+      },
+      "q5b": {
+        "by_order_us": [
+          21740.5,
+          22412.375
+        ],
+        "ids_us": 22198.334,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 33661.645
+      }
+    },
+    "runs-on": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          76.709,
+          71.375
+        ],
+        "ids_us": 73.041,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 284.146
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          44.458,
+          46.459
+        ],
+        "ids_us": 45.708,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 202.083
+      },
+      "q5b": {
+        "by_order_us": [
+          21622.0,
+          21107.042
+        ],
+        "ids_us": 21420.0,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 33529.979
+      }
+    },
+    "sharing-off": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          72.916,
+          134.125
+        ],
+        "ids_us": 80.251,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 252.688
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          35.125,
+          52.292
+        ],
+        "ids_us": 45.854,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 198.875
+      },
+      "q5b": {
+        "by_order_us": [
+          20963.834,
+          43332.375
+        ],
+        "ids_us": 23502.625,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 34849.479
+      }
+    },
+    "sharing-on": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          72.417,
+          72.667
+        ],
+        "ids_us": 72.542,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 247.833
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          35.875,
+          46.541
+        ],
+        "ids_us": 43.645,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 202.395
+      },
+      "q5b": {
+        "by_order_us": [
+          21569.917,
+          59889.916
+        ],
+        "ids_us": 23173.875,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 37979.73
+      }
+    },
+    "terms-off": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          72.667,
+          73.833
+        ],
+        "ids_us": 73.25,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 261.687
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          38.916,
+          56.125
+        ],
+        "ids_us": 44.541,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 213.605
+      },
+      "q5b": {
+        "by_order_us": [
+          21948.959,
+          42863.833
+        ],
+        "ids_us": 25861.395,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 38188.605
+      }
+    },
+    "terms-on": {
+      "q10_after_q5b": {
+        "by_order_us": [
+          73.0,
+          74.75
+        ],
+        "ids_us": 73.729,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 268.709
+      },
+      "q10_immediate": {
+        "by_order_us": [
+          41.084,
+          50.625
+        ],
+        "ids_us": 45.73,
+        "statuses": {
+          "verified": 70
+        },
+        "wall_us": 211.5
+      },
+      "q5b": {
+        "by_order_us": [
+          21517.375,
+          43309.166
+        ],
+        "ids_us": 26859.708,
+        "statuses": {
+          "verified": 10
+        },
+        "wall_us": 47337.375
+      }
+    }
+  }
+}

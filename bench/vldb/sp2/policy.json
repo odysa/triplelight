@@ -1,0 +1,22 @@
+{
+  "build": {
+    "TL_ADAPTIVE": "all",
+    "TL_BUILD_RUNS": "packed",
+    "TL_POS_CALL_BYTES": "64",
+    "TL_SHARED_POS": "share",
+    "TL_TERM_PACK": "iri"
+  },
+  "query": {
+    "TL_CRJ": "paired",
+    "TL_CRJ_FACTOR": "two_matched",
+    "TL_CRJ_FRAME": "project-carry",
+    "TL_CRJ_SWEEP": "auto",
+    "TL_FACTOR_COUNT": "factor",
+    "TL_PACKED_BORROW": "1",
+    "TL_PACKED_GAPS": "words",
+    "TL_PACKED_LAYOUT": "adaptive",
+    "TL_PACKED_SOURCE": "all",
+    "TL_PACKED_TAIL": "full",
+    "TL_REPR_INTERSECT": "packed"
+  }
+}
