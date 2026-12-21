@@ -57,15 +57,15 @@ flowchart LR
    preceding OSP directory entries can contribute. The same 22-byte
    descriptor encoder serves both builders.
 3. During scatter, charge all full-frame requests and one read per
-   intersecting key. Record one 16-byte slot per rank. Its eight-byte
-   offset initially records the completion ordinal. Four bytes hold
-   the chosen CRC. Two bytes hold the exact local length and two flags.
+   intersecting key. Record one 16-byte slot per rank. Four bytes hold
+   the completion ordinal, four the CRC and eight the length, choice
+   flags and temporary inverse order. The original audit revision
+   stored the ordinal in its offset field.
    A frame is mixed if it contains multiple keys. A continuation bit
    compares the first row with the preceding object in the same
    predicate bucket. This comparison occurs when logical position
-   zero arrives, including when a later position arrived first. The
-   last two bytes are a choice bitset. Construction uses one bit. The
-   read-only audit uses six on identical inputs.
+   zero arrives, including when a later position arrived first.
+   Construction uses one choice bit. The audit uses six.
 4. Scan slots in rank order. Refund one primary read at each legal
    coalescence. For the scatter counterfactual, consecutive completion
    ordinals give physical adjacency under every price since all
@@ -73,8 +73,9 @@ flowchart LR
    ranks. Only the suffix fill of the previous key is live. If a frame
    is mixed, its last key opens a fresh extent even when the first key
    continued. This determines the exact [cost](pos-ordered.md) without
-   retaining first or last terms. Replace each ordinal by its exclusive
-   prefix sum of selected frame lengths.
+   retaining first or last terms. The optional [schedule comparison](pos-buffer-results.md)
+   uses the inverse completion order before replacing the temporary
+   bits by the exclusive prefix sum of selected frame lengths.
 5. Recompute the same OSP scatter. Verify selected payload lengths,
    CRCs and route completion. Write each body and directory entry
    directly to its disjoint destination, joining consecutive ranks
@@ -169,8 +170,9 @@ across placements that preserve scan order without overread.
 ## Reproduction and limits
 
 See [the immutable audit](pos-stream-audit.md) for the WD2 instructions
-and controls. The physical builder and the read-only verifier share
-the same admission and placement implementation. The audit compares
+and controls. The [extended audit](pos-buffer-audit.md) exports
+per-frame geometry for independent replay. The physical builder and
+read-only verifier share the same admission and placement logic. The audit compares
 canonical POS bytes and independently decoded rows with the incoming
 stream, and re-reads every eligible borrowed slice via the existing
 projection reader. It does not write the proposed POS, perform a
