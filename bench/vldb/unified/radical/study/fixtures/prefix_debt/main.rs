@@ -6,6 +6,8 @@ mod tapes;
 fn main() {
     println!("{:?}", staircases::check());
     println!("{:?}", graphs::check());
+    println!("{:?}", tapes::shared::check());
+    tapes::shared::interleaved();
     graphs::previous_hit();
     for h in 0..=31 {
         graphs::distraction(h);
@@ -18,6 +20,12 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn shared_visible_rows_and_contiguous_twins() {
+        super::tapes::shared::check();
+        super::tapes::shared::interleaved();
+    }
+
     #[test]
     fn through_four_paid_events_per_side() {
         super::staircases::check();

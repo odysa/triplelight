@@ -3,7 +3,8 @@
 A search can skip many adjacency entries yet become slower on a
 later request. The useful guarantee concerns the **sum of paired
 rounds through each request boundary**. It holds when an exact
-prefix projection changes each tape independently. It can fail if a
+prefix projection changes each tape independently. A maximum over
+aliases also allows shared clocks under the conditions below. It can fail if a
 scheme only preserves final answers or only makes answers available
 earlier at the same raw cuts.
 
@@ -226,6 +227,104 @@ class members or certifies contacts without literal IDs, verify
 (1) independently. The theorem gives no bound on bytes, decoding,
 search overhead, cache behavior or elapsed time.
 
+## Sharing a clock across original starts
+
+There is a useful relaxation of the independent-clock hypothesis.
+Assign every original start i to a clock c(i) in the reduced system.
+The two starts of each request must use distinct clocks. Require one
+fixed strictly increasing lift σᵢ for each original start from the
+coordinates of c(i). Different starts on that clock may have different
+lifts. Require (1) for each original pair, including aliases. At a
+given shared position the reduced decision for a pair can still
+use its own literal endpoint IDs. The shared tape cannot depend on
+which alias advanced it.
+
+```text
+before    two independent source prefixes x₁, x₂    → two decisions
+after     one shared source prefix a
+                ├─ σ₁(a), literal endpoint 1       → decision 1
+                └─ σ₂(a), literal endpoint 2       → decision 2
+```
+
+**Theorem.** Under these hypotheses (2) holds with
+
+    D = Σ_c max_{i : c(i)=c} max(0, xᵢ − σᵢ(a_c)).           (4)
+
+**Proof.** One original start advances on each of the two affected
+clocks. All other aliases on those clocks keep their original
+positions, so their individual lags drop by at least k with a floor
+at zero. When k=d neither clock maximum can grow. For k<d the same
+decisive lifted pair as before makes one active lag vanish, so its
+clock maximum cannot increase. The other clock maximum grows by
+at most d−k. For k>d the same undecided prefinal state identifies
+an active starting lag at least k−d. That lag drops by at least
+k−d. Every other lag on that clock also drops by at least k−d
+or reaches zero. Since the old maximum was at least k−d, this
+clock's maximum drops by at least k−d even if a different alias
+attains it afterward. The other clock maximum cannot grow. The
+one-request inequality and its telescoping sum follow. ∎
+
+The projected sequence still corresponds to the given raw sequence.
+A later alias request may be omitted if it is already settled at its
+position. Collapsing or reordering previously unpaid requests needs
+another argument. A free diagonal or prepaid answer must be a fixed
+decision on both systems or be removed from both schedules.
+
+### Two constructive cases
+
+**Demand-visible rows.** First use the P projection above. Compare
+all forward rows after intersecting their neighbor IDs with P and
+the demanded target IDs taken together. Equal visible rows can
+share a clock. Compare reverse rows the same way using the demanded
+sources. Any refinement of these equality classes is safe.
+
+In one orientation expand each visible row class only once, including
+the seed class. Keep the actual positive arrivals, direct endpoint
+tests and meetings on **literal** IDs. Even when a vertex belongs to a
+previously scheduled class, an edge to it can still be its first
+positive arrival. Every removed row is a repetition of an earlier
+fully exposed list. All its visible IDs were already seen, with
+every allowed continuation already scheduled. FIFO induction gives
+exactly the retained row sequence. From two seeds with the same
+visible row, the first scheduled class is the same. They expose the
+same neighbor IDs and schedule the same continuation classes in the
+same order, so their reduced events agree after dropping row-owner
+names. Positive seed returns are recorded before suppressing their
+duplicate rows. These row deletions preserve positive evidence on
+all raw prefixes. The largest inverse therefore satisfies (1).
+
+This permits a clock assignment based on a fixed query's endpoint
+sets even when entire raw neighborhoods differ. A shared direct
+answer for every sibling would require separate justification.
+
+**Contiguous joint twins.** As a second construction start directly
+from the unrestricted predicate. Partition the ordered ID domain into
+runs of consecutive terms with identical incoming and outgoing lists
+within each run. Every incident list contains a whole run or none
+of it. Keep just its least member as a neighbor. Expand each run once
+and test direct hits and contacts on run IDs. A first positive
+edge into a seed run counts even when its expansion is suppressed.
+
+Consider first the deletion of duplicate expanded rows with literal
+arrivals. The preceding proof applies. In each remaining row the
+run appears as a consecutive group. Its representative always occurs
+first, so deleting the remaining siblings does not change which new
+class is queued or the queue order. At the largest inverse cut each
+visited group has been fully exposed. A class hit therefore implies
+a raw hit on the actual opposite endpoint. A common class gives an
+actual common ID. Raw hits and contacts map to their classes too.
+These implications prove (1) at all largest inverse cuts, including
+exhaustion. Full intermediate prefix equivalence can fail inside a
+run, before the raw endpoint was reached.
+
+Contiguity is substantive. On IDs 0,1,2 with just the three edges
+out of 1, terms 0 and 2 have equal incoming and outgoing rows.
+Merging them across retained 1 would expose target 2 on the first
+forward event. At reduced coordinates (1,0) the largest raw lift is
+also (1,0), exposing only 0. Request (1,2) is still undecided there.
+This rules out that lift. Other constructions must establish their
+own condition (1).
+
 ## Executable checks
 
 From the radical directory run
@@ -259,3 +358,28 @@ exhaustive checks of logical event counts. The code also verifies
 the three distinctions above for the specified graph, all h from
 0 to 31 in the distraction family and h from 2 to 256 for early
 verdicts.
+
+[Shared clock checks](tapes/shared.rs) run two additional schedules
+on each of the 25,088 graph and endpoint products, once per
+construction. They check direct, meeting and exhaustion decisions
+at every pair of lifted positions. The ordinary and reduced schedules
+execute the same requests, first in ascending order, then in a fresh
+trial with descending followed by ascending order.
+
+| Quantity | Demand-visible rows | Contiguous joint twins |
+|---|---:|---:|
+| Lifted position pairs | 1,982,296 | 3,523,136 |
+| Start-to-leader comparisons with unequal lift vectors | 22,596 | 0 |
+| Schedules | 50,176 | 50,176 |
+| Requests | 221,184 | 221,184 |
+| Requests with at least one nonleader | 72,135 | 7,488 |
+| Individual regressions | 896 | 36 |
+| Boundaries with positive total lag | 50,642 | 4,433 |
+| Boundaries with strictly fewer cumulative rounds | 66,123 | 5,788 |
+| Original rounds across tests | 117,448 | 117,448 |
+| Reduced rounds across tests | 95,101 | 115,789 |
+
+Each nonempty endpoint subset is used in each orientation, even if
+a chosen ID has no incident edge. The totals count overlapping tests.
+Neither these totals nor the theorem pay for discovering equality,
+building classes, transferring claims or accessing a storage image.

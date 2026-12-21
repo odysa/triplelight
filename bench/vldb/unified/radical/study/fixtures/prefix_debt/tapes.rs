@@ -1,5 +1,6 @@
 //! Direct, ascending-ID positive BFS. A seed does not count as a
 //! positive arrival, even on a request for itself.
+pub mod shared;
 use std::collections::VecDeque;
 
 pub type Mask = u128;
@@ -207,14 +208,18 @@ fn start(t: &Tapes) -> State {
 }
 
 fn settle(t: &Tapes, current: &mut State, ij: Pair) -> (usize, bool) {
-    let before = current[0][ij[0]];
+    advance(t, current, ij, ij)
+}
+
+fn advance(t: &Tapes, current: &mut State, ij: Pair, clocks: Pair) -> (usize, bool) {
+    let before = current[0][clocks[0]];
     loop {
-        let xy = std::array::from_fn(|d| current[d][ij[d]]);
+        let xy = std::array::from_fn(|d| current[d][clocks[d]]);
         if let Some(value) = verdict(t, ij, xy) {
             return (xy[0] - before, value);
         }
-        current[0][ij[0]] += 1;
-        current[1][ij[1]] += 1;
+        current[0][clocks[0]] += 1;
+        current[1][clocks[1]] += 1;
     }
 }
 
