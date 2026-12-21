@@ -756,6 +756,15 @@ impl Snapshot for DiskSnapshot {
             .as_ref()?.candidates(tokens, limit).ok()
     }
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> { Some(&self.object_memo) }
+    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<triplelight_core::storage::PrefixProfile> {
+        if let Some(index) = self.kept(perm) { return index.prefix_profile(prefix) }
+        // Only two- and three-key derived prefixes have a single physical interval.
+        if !(2..=3).contains(&prefix.len()) { return None }
+        let mut key = [TermId(0); 3];
+        key[..prefix.len()].copy_from_slice(prefix);
+        key.swap(0, 1);
+        self.index(super::derived_order::route(perm).0).prefix_profile(&key[..prefix.len()])
+    }
     fn scan<'a>(&'a self, perm: Perm, prefix: &[TermId]) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         super::derived_order::scan(self, perm, prefix)
     }
@@ -1121,6 +1130,33 @@ mod tests {
             assert_eq!(disk.triple_terms.as_ref().unwrap().shard_capacity(), capacity(4));
         }
         fs::remove_dir_all(&dir).unwrap();
+    }
+    #[test]
+    fn prefix_profiles_follow_the_physical_order_and_exact_view() {
+        use crate::{model::Change, store::Overlay, wide_tables::WithTables};
+        let dir = std::env::temp_dir().join(format!("rdf-prefix-overlay-{}", std::process::id()));
+        let iri = |x:&str| NamedNode::new(format!("urn:{x}")).unwrap();
+        let triple = |s:&str| Triple::new(iri(s), iri("p"), iri("o"));
+        let source = Overlay::from_base(std::sync::Arc::new(MemorySnapshot::from_triples([triple("s")])));
+        assert_eq!(source.prefix_profile(Perm::Pos, &[]), None);
+        crate::external_build::from_dataset_keeping(&dir, &source, REQUIRED_ORDERS).unwrap();
+        let disk = DiskSnapshot::open(&dir).unwrap();
+        let [s, p, o] = ["s", "p", "o"].map(|v| disk.lookup(&iri(v).into()).unwrap().unwrap());
+        let pos = disk.prefix_profile(Perm::Pos, &[p, o]).unwrap();
+        assert_eq!(disk.prefix_profile(Perm::Ops, &[o, p]), Some(pos));
+        assert_eq!(disk.prefix_profile(Perm::Sop, &[s, o, p]), disk.prefix_profile(Perm::Osp, &[o, s, p]));
+        assert_eq!(disk.prefix_profile(Perm::Ops, &[o]), None);
+        let wrapped = WithTables::build(disk, Default::default()).unwrap();
+        let base = Overlay::from_base(std::sync::Arc::new(wrapped));
+        assert_eq!(base.prefix_profile(Perm::Ops, &[o, p]), Some(pos));
+        let (edited, _) = base.with_changes(&[(Change::Insert, triple("t"))]).unwrap();
+        assert!(edited.prefix_profile(Perm::Ops, &[o, p]).is_none());
+        assert!(edited.prefix_profile(Perm::Pos, &[]).is_none());
+        assert!(edited.prefix_profile(Perm::Pso, &[p, s]).is_some());
+        let (deleted, _) = base.with_changes(&[(Change::Delete, triple("s"))]).unwrap();
+        assert!(deleted.prefix_profile(Perm::Pos, &[p, o]).is_none());
+        assert_eq!(base.prefix_profile(Perm::Ops, &[o, p]), Some(pos));
+        fs::remove_dir_all(dir).unwrap();
     }
     /// Task #73: compaction keeps the order set of the base it replaces, four or six, for default-graph and dataset
     /// bases alike, whatever this process's build setting.

@@ -234,6 +234,10 @@ impl Snapshot for Overlay {
         if !triplelight_core::column::PredicateColumn::patch_fits(p, adds.len().saturating_add(dels.len())) { return Ok(None); }
         Ok(self.base.predicate_column(p, max_rows, check)?.and_then(|c| c.patched(adds, dels, check)))
     }
+    fn prefix_profile(&self, perm: Perm, prefix: &[TermId]) -> Option<triplelight_core::storage::PrefixProfile> {
+        if prefix.len() > 3 || !self.delta.untouched(perm, prefix) { return None }
+        self.base.prefix_profile(perm, prefix)
+    }
     /// Without changes the overlay's contents are the base's, so it shares the base's memo (which then survives
     /// commits that publish new overlays only until the first change).
     fn object_memo(&self) -> Option<&triplelight_core::storage::ObjectMemo> {
