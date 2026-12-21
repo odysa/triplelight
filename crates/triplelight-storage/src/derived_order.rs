@@ -128,7 +128,7 @@ fn regroup_in_memory<O: KeptOrders>(o: &O, perm: Perm, sibling: Perm, key: TermI
 
 /// How a missing order is served: `twin` holds the same rows with its first two key columns swapped; `sibling`
 /// shares the first key column, and the other two are swapped.
-fn route(perm: Perm) -> (Perm, Perm) {
+pub(super) fn route(perm: Perm) -> (Perm, Perm) {
     match perm {
         Perm::Sop => (Perm::Osp, Perm::Spo),
         Perm::Ops => (Perm::Pos, Perm::Osp),

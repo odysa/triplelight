@@ -55,6 +55,16 @@ where
             })
             .inspect_err(|_| out.clear())
     }
+    fn verify_bytes(&self, idx: usize, bytes: &[u8]) -> io::Result<()> {
+        let checksum_ok = match &self.legacy_sha256 {
+            None => block_codec::crc32c(bytes) == self.blocks[idx].checksum,
+            Some(hashes) => Sha256::digest(bytes).as_slice() == hashes[idx],
+        };
+        if !checksum_ok {
+            return Err(invalid("index block checksum mismatch"));
+        }
+        Ok(())
+    }
     /// A single integrity check for both individual and coalesced block reads.
     fn decode_checked(
         &self,
@@ -63,13 +73,7 @@ where
         bytes: &[u8],
         out: &mut Vec<[TermId; N]>,
     ) -> io::Result<()> {
-        let checksum_ok = match &self.legacy_sha256 {
-            None => block_codec::crc32c(bytes) == self.blocks[idx].checksum,
-            Some(hashes) => Sha256::digest(bytes).as_slice() == hashes[idx],
-        };
-        if !checksum_ok {
-            return Err(invalid("index block checksum mismatch"));
-        }
+        self.verify_bytes(idx, bytes)?;
         if let Some(codec) = self.codec {
             if let Some(source) = &self.osp
                 && bytes.len() == super::shared::REFERENCE
@@ -110,6 +114,18 @@ where
         blocks: std::ops::Range<usize>,
         mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
     ) -> io::Result<()> {
+        let mut rows = Vec::new();
+        self.visit_frames(blocks, |i, n, bytes| {
+            timed_read(READ_INDEX, || self.decode_checked(i, n, bytes, &mut rows))?;
+            visit(&rows)
+        })
+    }
+
+    fn visit_frames(
+        &self,
+        blocks: std::ops::Range<usize>,
+        mut visit: impl FnMut(usize, usize, &[u8]) -> io::Result<()>,
+    ) -> io::Result<()> {
         if blocks.start > blocks.end || blocks.end > self.block_count() {
             return Err(invalid("block out of range"));
         }
@@ -118,7 +134,6 @@ where
         // checksum, row-count, ordering or callback boundaries.
         const READ_BYTES: usize = 256 << 10;
         let mut buf = Vec::with_capacity(READ_BYTES);
-        let mut rows = Vec::new();
         let mut start = blocks.start;
         while start < blocks.end {
             let first = self.blocks[start];
@@ -142,15 +157,76 @@ where
             for i in start..end {
                 let next = offset + self.blocks[i].length as usize;
                 let n = (self.rows - i as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
-                timed_read(READ_INDEX, || {
-                    self.decode_checked(i, n, &buf[offset..next], &mut rows)
-                })?;
-                visit(&rows)?;
+                visit(i, n, &buf[offset..next])?;
                 offset = next;
             }
             start = end;
         }
         Ok(())
+    }
+}
+
+/// Packed frames have passed CRC verification. The sink must check
+/// the offsets and fence through `tail_words` before publishing them.
+pub(super) enum TailFrame<'a> {
+    Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
+    Rows(&'a [[TermId;3]]),
+}
+
+impl TailFrame<'_> {
+    pub(super) fn words(self, mut add: impl FnMut(u64,u64) -> io::Result<()>) -> io::Result<()> {
+        match self {
+            Self::Packed { bytes, prev, last } => {
+                block_codec::tail_words(bytes, prev, last, &mut add)?;
+            }
+            Self::Rows(rows) => {
+                for row in rows {
+                    let x = row[2].0;
+                    add(x >> 6, 1 << (x & 63))?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+impl DiskIndex<3> {
+    /// Project a two-column prefix one checked frame at a time.
+    /// Boundary and nonstandard frames still use the ordinary validator.
+    pub(super) fn fold_tail(
+        &self, prefix: [TermId; 2], range: std::ops::Range<u64>, direct: bool,
+        check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
+    ) -> io::Result<usize> {
+        let mut decoded = Vec::new();
+        let mut direct_frames = 0;
+        let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
+        let first = blocks.start;
+        self.visit_frames(blocks, |i, n, bytes| {
+            if i == first || i.is_multiple_of(16) { check() }
+            let base = i as u64 * BLOCK_ROWS;
+            let lo = range.start.saturating_sub(base) as usize;
+            let hi = (range.end - base).min(n as u64) as usize;
+            timed_read(READ_INDEX, || {
+                if direct && lo == 0 && hi == BLOCK_ROWS as usize
+                    && self.supports_lanes()
+                    && block_codec::plain_tail(bytes, self.last_keys[i][2])
+                {
+                    self.verify_bytes(i, bytes)?;
+                    let last = self.last_keys[i];
+                    if last[..2] != prefix { return Err(invalid("unexpected tail prefix")) }
+                    let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
+                    accept(TailFrame::Packed { bytes, prev, last })?;
+                    direct_frames += 1;
+                } else {
+                    self.decode_checked(i, n, bytes, &mut decoded)?;
+                    let slice = &decoded[lo..hi];
+                    if slice.iter().any(|row| row[..2] != prefix) { return Err(invalid("unexpected tail prefix")) }
+                    accept(TailFrame::Rows(slice))?;
+                }
+                Ok(())
+            })
+        })?;
+        Ok(direct_frames)
     }
 }
 

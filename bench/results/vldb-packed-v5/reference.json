@@ -1,0 +1,2039 @@
+{
+  "format": "wdbench-pos-pso-v1",
+  "dispatch_sha256": "0e02ccb80fd3d9b225bb9bc2456b481acf6d10fedd0bb435703d9ad3528246ff",
+  "cohort_sha256": "e2c4d1efc37484f8028576098e036c78cb697584b13e4f83bd3a3d60d1e18dfd",
+  "base_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "directories": {
+    "dictionary": "419c395069bb4f27e6bff1f86f61f1852a1fd18834cf5044d92cd2e0e976d9e7",
+    "pos": "3dc7a054b15a491a77953713f6b6330e8af1f0d4cfb5dd48eee2c63b024b1a61",
+    "pso": "fd67381d023ca1271e8c5bf54fa14ba6ed6a102c296a683c3c757244ab9c4d1b"
+  },
+  "scope": "pairs",
+  "selected": 184,
+  "cases": {
+    "multiple_bgps/491": {
+      "decodes": 4,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/100": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 394,
+      "at_least": 100001
+    },
+    "multiple_bgps/164": {
+      "decodes": 1456,
+      "rows": 6963,
+      "kinds": {
+        "1": 6963,
+        "3": 6963
+      },
+      "typed": [
+        6963,
+        "44cc083f3a8fdabeea9e0b80f2d757307e9076b757014220afe994a8c3c81d67"
+      ]
+    },
+    "multiple_bgps/160": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/134": {
+      "decodes": 2884,
+      "rows": 820,
+      "kinds": {
+        "1": 820
+      },
+      "typed": [
+        820,
+        "888053a7bca116423c50ac5bde58ffa0b76c02d614a2b0f610a693a21987df03"
+      ]
+    },
+    "multiple_bgps/529": {
+      "decodes": 50,
+      "rows": 33,
+      "kinds": {
+        "1": 33
+      },
+      "typed": [
+        33,
+        "ebde13920bca3b073c36cd65e4ea0124c70c837c51e9cd46fd5ad18dcb4fbfb8"
+      ]
+    },
+    "multiple_bgps/219": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 496,
+      "at_least": 100001
+    },
+    "multiple_bgps/327": {
+      "factors": [
+        {
+          "rows": 5092
+        },
+        {
+          "at_least": 20
+        }
+      ],
+      "decodes": 2650,
+      "at_least": 101840
+    },
+    "multiple_bgps/308": {
+      "decodes": 1031,
+      "rows": 124,
+      "kinds": {
+        "1": 124
+      },
+      "typed": [
+        124,
+        "64c7e8985041e031608df85debc9276c822be5546faf153e13785a416f1ee570"
+      ]
+    },
+    "multiple_bgps/120": {
+      "factors": [
+        {
+          "rows": 700
+        },
+        {
+          "at_least": 143
+        }
+      ],
+      "decodes": 1481,
+      "at_least": 100100
+    },
+    "multiple_bgps/316": {
+      "decodes": 1612,
+      "rows": 167,
+      "kinds": {
+        "1": 334,
+        "3": 167
+      },
+      "typed": [
+        167,
+        "17d33c95d49ef6e05346a92f82d72d30a6dc8bdf3f80c249a5b968d7ecd3d016"
+      ]
+    },
+    "multiple_bgps/338": {
+      "factors": [
+        {
+          "rows": 749
+        },
+        {
+          "at_least": 134
+        }
+      ],
+      "decodes": 1701,
+      "at_least": 100366
+    },
+    "multiple_bgps/165": {
+      "decodes": 1031,
+      "rows": 121,
+      "kinds": {
+        "1": 121,
+        "3": 121
+      },
+      "typed": [
+        121,
+        "22d22dc683262d49a2c69559b4507c5d67bb68631f8f401491d288785d5defa5"
+      ]
+    },
+    "multiple_bgps/136": {
+      "decodes": 15665,
+      "at_least": 100001
+    },
+    "multiple_bgps/594": {
+      "factors": [
+        {
+          "rows": 45
+        },
+        {
+          "at_least": 2223
+        }
+      ],
+      "decodes": 72,
+      "at_least": 100035
+    },
+    "multiple_bgps/186": {
+      "decodes": 12524,
+      "rows": 8049,
+      "kinds": {
+        "1": 16098
+      },
+      "typed": [
+        8049,
+        "0a3d160864bdb893ee404989fa9855414e897d0c80786cbb4b2f5194bfb51996"
+      ]
+    },
+    "multiple_bgps/249": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 975,
+      "at_least": 100001
+    },
+    "multiple_bgps/512": {
+      "decodes": 2993,
+      "at_least": 100001
+    },
+    "multiple_bgps/140": {
+      "decodes": 8504,
+      "at_least": 100001
+    },
+    "multiple_bgps/76": {
+      "decodes": 9371,
+      "at_least": 100001
+    },
+    "multiple_bgps/502": {
+      "decodes": 7683,
+      "rows": 21638,
+      "kinds": {
+        "1": 21638
+      },
+      "typed": [
+        21638,
+        "c2dde31b9a56e90bb82d831224ea845d66f242c266da44fb965fcfb44d1c4f6c"
+      ]
+    },
+    "multiple_bgps/81": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 5729,
+      "at_least": 100001
+    },
+    "multiple_bgps/501": {
+      "decodes": 6406,
+      "at_least": 100001
+    },
+    "multiple_bgps/323": {
+      "decodes": 45,
+      "rows": 112,
+      "kinds": {
+        "1": 112
+      },
+      "typed": [
+        112,
+        "66b52bbd481304491b8dda3be48797263a7e120ebb34459bc237188dc6ad5b22"
+      ]
+    },
+    "multiple_bgps/324": {
+      "decodes": 585,
+      "rows": 430,
+      "kinds": {
+        "1": 430
+      },
+      "typed": [
+        430,
+        "ceab0405f69103dd0244273d9a5482fcf1a8a14932fab0e7b9612af597223ed9"
+      ]
+    },
+    "multiple_bgps/427": {
+      "decodes": 3112,
+      "rows": 340,
+      "kinds": {
+        "1": 680
+      },
+      "typed": [
+        340,
+        "8fd530c32b250dc1d235dda2a327e3d489a8fcf61b12aa95b848d14bb3e3fe82"
+      ]
+    },
+    "multiple_bgps/34": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/220": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 405,
+      "at_least": 100001
+    },
+    "multiple_bgps/426": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 395,
+      "at_least": 100001
+    },
+    "multiple_bgps/80": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/464": {
+      "decodes": 6534,
+      "at_least": 100001
+    },
+    "multiple_bgps/60": {
+      "factors": [
+        {
+          "rows": 5185
+        },
+        {
+          "at_least": 20
+        }
+      ],
+      "decodes": 4201,
+      "at_least": 103700
+    },
+    "multiple_bgps/505": {
+      "decodes": 7150,
+      "at_least": 100001
+    },
+    "multiple_bgps/617": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/193": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 400,
+      "at_least": 100001
+    },
+    "multiple_bgps/162": {
+      "decodes": 35,
+      "rows": 64,
+      "kinds": {
+        "1": 64
+      },
+      "typed": [
+        64,
+        "9680ca75e06338d6e57cb123b822d5dadde0fc47452012e11e5c7b80c60dc97c"
+      ]
+    },
+    "multiple_bgps/33": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/82": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 394,
+      "at_least": 100001
+    },
+    "multiple_bgps/450": {
+      "decodes": 12069,
+      "rows": 16069,
+      "kinds": {
+        "1": 16069,
+        "3": 16034,
+        "2": 35
+      },
+      "typed": [
+        16069,
+        "f5f64497f7437a08cf701848df330435b23e1e502290ca4f4e6e27679a34c07f"
+      ]
+    },
+    "multiple_bgps/131": {
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/214": {
+      "factors": [
+        {
+          "rows": 1366
+        },
+        {
+          "at_least": 74
+        }
+      ],
+      "decodes": 155,
+      "at_least": 101084
+    },
+    "multiple_bgps/30": {
+      "factors": [
+        {
+          "rows": 94
+        },
+        {
+          "at_least": 1064
+        }
+      ],
+      "decodes": 129,
+      "at_least": 100016
+    },
+    "multiple_bgps/209": {
+      "factors": [
+        {
+          "rows": 4631
+        },
+        {
+          "rows": 0
+        }
+      ],
+      "decodes": 34990,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "b562d9866543686a321de09951d791b05b20e13d8adcb5182d88404ef12cbafc"
+      ]
+    },
+    "multiple_bgps/111": {
+      "factors": [
+        {
+          "rows": 20937
+        },
+        {
+          "at_least": 5
+        }
+      ],
+      "decodes": 12277,
+      "at_least": 104685
+    },
+    "multiple_bgps/587": {
+      "decodes": 97,
+      "rows": 258,
+      "kinds": {
+        "1": 258
+      },
+      "typed": [
+        258,
+        "22f30c2f52a3dcfcdd970ead44669c583ab838a8e2c07fd1c110866980cadb1e"
+      ]
+    },
+    "multiple_bgps/12": {
+      "decodes": 4087,
+      "rows": 15089,
+      "kinds": {
+        "1": 15089
+      },
+      "typed": [
+        15089,
+        "4f1cf82cd8373300076c75fb9556f16a842961b86f8bce3f35c5422ef85acb76"
+      ]
+    },
+    "multiple_bgps/108": {
+      "factors": [
+        {
+          "rows": 381
+        },
+        {
+          "at_least": 263
+        }
+      ],
+      "decodes": 6771,
+      "at_least": 100203
+    },
+    "multiple_bgps/592": {
+      "decodes": 8,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/109": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 449,
+      "at_least": 100001
+    },
+    "multiple_bgps/119": {
+      "decodes": 2508,
+      "rows": 106,
+      "kinds": {
+        "1": 106
+      },
+      "typed": [
+        106,
+        "d7696348d0e8daeedf869d8d7a221dcb22af7c35b94e63f23d619058c1dbcd2d"
+      ]
+    },
+    "multiple_bgps/202": {
+      "decodes": 318,
+      "rows": 29,
+      "kinds": {
+        "1": 29,
+        "3": 29
+      },
+      "typed": [
+        29,
+        "ef12d8626104463e1b472175d2ae1d648715e3b9f6d387426ba0bdb8840446ec"
+      ]
+    },
+    "multiple_bgps/203": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 500,
+      "at_least": 100001
+    },
+    "multiple_bgps/339": {
+      "decodes": 1361,
+      "rows": 51224,
+      "kinds": {
+        "1": 51224
+      },
+      "typed": [
+        51224,
+        "73305bb708101a0dc459cb41eb9ab3dd4f7f6f1ec3be69220f9bfb938ea1f0d6"
+      ]
+    },
+    "multiple_bgps/19": {
+      "factors": [
+        {
+          "rows": 1324
+        },
+        {
+          "at_least": 76
+        }
+      ],
+      "decodes": 1427,
+      "at_least": 100624
+    },
+    "multiple_bgps/105": {
+      "decodes": 338,
+      "rows": 1,
+      "kinds": {
+        "1": 1
+      },
+      "typed": [
+        1,
+        "2c73e7ce26ea109a360385d11976f5d7f5268184ea68fa0665515e2f41e84c06"
+      ]
+    },
+    "multiple_bgps/44": {
+      "factors": [
+        {
+          "rows": 231
+        },
+        {
+          "at_least": 433
+        }
+      ],
+      "decodes": 6137,
+      "at_least": 100023
+    },
+    "multiple_bgps/306": {
+      "factors": [
+        {
+          "rows": 73
+        },
+        {
+          "at_least": 1370
+        }
+      ],
+      "decodes": 46,
+      "at_least": 100010
+    },
+    "multiple_bgps/204": {
+      "decodes": 2,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/138": {
+      "decodes": 1263,
+      "at_least": 100001
+    },
+    "multiple_bgps/107": {
+      "factors": [
+        {
+          "rows": 381
+        },
+        {
+          "at_least": 263
+        }
+      ],
+      "decodes": 18705,
+      "at_least": 100203
+    },
+    "multiple_bgps/287": {
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/318": {
+      "decodes": 2098,
+      "rows": 3402,
+      "kinds": {
+        "1": 3402
+      },
+      "typed": [
+        3402,
+        "893e8233ca4252872979b431488bc86d80897fd6b4f8ff52d02759e1dead60f7"
+      ]
+    },
+    "multiple_bgps/484": {
+      "decodes": 4,
+      "rows": 2,
+      "kinds": {
+        "1": 2
+      },
+      "typed": [
+        2,
+        "11ddda9dd4bb69c869ffef706ead82af82985c808a088c707b4878ce6cee00fa"
+      ]
+    },
+    "multiple_bgps/504": {
+      "decodes": 13336,
+      "at_least": 100001
+    },
+    "multiple_bgps/53": {
+      "factors": [
+        {
+          "rows": 15
+        },
+        {
+          "at_least": 6667
+        }
+      ],
+      "decodes": 136,
+      "at_least": 100005
+    },
+    "multiple_bgps/23": {
+      "decodes": 32382,
+      "rows": 3380,
+      "kinds": {
+        "1": 6760
+      },
+      "typed": [
+        3380,
+        "8e0d396828d6de6280c19c73bb74d15e06cef0aad8408f0a1319481530d1a638"
+      ]
+    },
+    "multiple_bgps/77": {
+      "decodes": 26195,
+      "at_least": 100001
+    },
+    "multiple_bgps/552": {
+      "decodes": 5,
+      "rows": 7,
+      "kinds": {
+        "1": 7
+      },
+      "typed": [
+        7,
+        "e2e4b48bf454a205651a09c0a37fc84b7d4a691db05103497530e0a034929c0f"
+      ]
+    },
+    "multiple_bgps/294": {
+      "decodes": 1154,
+      "rows": 932,
+      "kinds": {
+        "1": 1864,
+        "3": 932
+      },
+      "typed": [
+        932,
+        "da754c38e14eaccf9c4f6d16698dabe4c4c91ca3b08b232d9f11be49b9d02ca8"
+      ]
+    },
+    "multiple_bgps/458": {
+      "decodes": 706,
+      "rows": 84,
+      "kinds": {
+        "1": 84
+      },
+      "typed": [
+        84,
+        "68ced5a07ed923dcbe030fa418859779364039c5470ba1d811d8d33faa86ad32"
+      ]
+    },
+    "multiple_bgps/20": {
+      "decodes": 32260,
+      "at_least": 100001
+    },
+    "multiple_bgps/211": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 991,
+      "at_least": 100001
+    },
+    "multiple_bgps/84": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 394,
+      "at_least": 100001
+    },
+    "multiple_bgps/216": {
+      "decodes": 3990,
+      "rows": 98,
+      "kinds": {
+        "1": 196
+      },
+      "typed": [
+        98,
+        "2508cef3954215240db44c341ba9345a47b9eccd9d8ec318374bdd38ea84b3a7"
+      ]
+    },
+    "multiple_bgps/302": {
+      "decodes": 92,
+      "rows": 13,
+      "kinds": {
+        "1": 13
+      },
+      "typed": [
+        13,
+        "ed5265a5ce22028cf7a91982a96c96260166c14d11a4ed901932f0bbc0c00305"
+      ]
+    },
+    "multiple_bgps/93": {
+      "factors": [
+        {
+          "rows": 27
+        },
+        {
+          "at_least": 3704
+        }
+      ],
+      "decodes": 339,
+      "at_least": 100008
+    },
+    "multiple_bgps/142": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 396,
+      "at_least": 100001
+    },
+    "multiple_bgps/577": {
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/24": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/453": {
+      "factors": [
+        {
+          "rows": 2136
+        },
+        {
+          "at_least": 47
+        }
+      ],
+      "decodes": 8108,
+      "at_least": 100392
+    },
+    "multiple_bgps/459": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 424,
+      "at_least": 100001
+    },
+    "multiple_bgps/225": {
+      "factors": [
+        {
+          "rows": 1
+        },
+        {
+          "at_least": 100001
+        }
+      ],
+      "decodes": 397,
+      "at_least": 100001
+    },
+    "multiple_bgps/72": {
+      "factors": [
+        {
+          "rows": 480
+        },
+        {
+          "at_least": 209
+        }
+      ],
+      "decodes": 2058,
+      "at_least": 100320
+    },
+    "multiple_bgps/46": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 392,
+      "at_least": 100001
+    },
+    "multiple_bgps/113": {
+      "factors": [
+        {
+          "rows": 11
+        },
+        {
+          "at_least": 9091
+        }
+      ],
+      "decodes": 142,
+      "at_least": 100001
+    },
+    "multiple_bgps/139": {
+      "factors": [
+        {
+          "rows": 0
+        }
+      ],
+      "decodes": 10966,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "338c92d89bbcaba7886bb86b13e13e37c51202877a38e11cfe708af2f0a80835"
+      ]
+    },
+    "multiple_bgps/110": {
+      "decodes": 4173,
+      "rows": 2427,
+      "kinds": {
+        "1": 2427
+      },
+      "typed": [
+        2427,
+        "d6b449b9cbdc059a994f5509cbda695e67cc70101326228d2c1032b38f39b795"
+      ]
+    },
+    "multiple_bgps/66": {
+      "factors": [
+        {
+          "rows": 11101
+        },
+        {
+          "at_least": 10
+        }
+      ],
+      "decodes": 5089,
+      "at_least": 111010
+    },
+    "multiple_bgps/499": {
+      "decodes": 9221,
+      "at_least": 100001
+    },
+    "multiple_bgps/133": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 404,
+      "at_least": 100001
+    },
+    "multiple_bgps/78": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 1088,
+      "at_least": 100001
+    },
+    "multiple_bgps/152": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        },
+        {
+          "at_least": 1
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 395,
+      "at_least": 100001
+    },
+    "multiple_bgps/432": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 574,
+      "at_least": 100001
+    },
+    "multiple_bgps/83": {
+      "factors": [
+        {
+          "rows": 296
+        },
+        {
+          "at_least": 338
+        }
+      ],
+      "decodes": 733,
+      "at_least": 100048
+    },
+    "multiple_bgps/276": {
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/429": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 400,
+      "at_least": 100001
+    },
+    "multiple_bgps/307": {
+      "factors": [
+        {
+          "rows": 4837
+        },
+        {
+          "at_least": 21
+        }
+      ],
+      "decodes": 5124,
+      "at_least": 101577
+    },
+    "multiple_bgps/465": {
+      "decodes": 14675,
+      "at_least": 100001
+    },
+    "multiple_bgps/91": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 396,
+      "at_least": 100001
+    },
+    "multiple_bgps/130": {
+      "decodes": 15294,
+      "rows": 5237,
+      "kinds": {
+        "1": 5237
+      },
+      "typed": [
+        5237,
+        "00506e962f12f4d5c3e038a8ad243ffeb2602f1fe0cdf5f2c48ae0af7ad13a75"
+      ]
+    },
+    "multiple_bgps/11": {
+      "decodes": 68,
+      "rows": 79,
+      "kinds": {
+        "1": 79
+      },
+      "typed": [
+        79,
+        "32793ba40bae76a7e21b51df33edec5398864fa0c6e1f0d72148afa821e5ae1c"
+      ]
+    },
+    "multiple_bgps/71": {
+      "factors": [
+        {
+          "rows": 234
+        },
+        {
+          "at_least": 428
+        }
+      ],
+      "decodes": 3991,
+      "at_least": 100152
+    },
+    "multiple_bgps/135": {
+      "decodes": 8886,
+      "at_least": 100001
+    },
+    "multiple_bgps/10": {
+      "decodes": 3069,
+      "rows": 8080,
+      "kinds": {
+        "1": 8080
+      },
+      "typed": [
+        8080,
+        "8cd5dfe843fc7107e3e1b393e8a9dafab929ac5a2780fe2e352a72861aa1d420"
+      ]
+    },
+    "multiple_bgps/503": {
+      "factors": [
+        {
+          "rows": 49
+        },
+        {
+          "at_least": 2041
+        }
+      ],
+      "decodes": 19453,
+      "at_least": 100009
+    },
+    "multiple_bgps/295": {
+      "decodes": 67,
+      "rows": 1791,
+      "kinds": {
+        "1": 1791
+      },
+      "typed": [
+        1791,
+        "43463911709280268302339eb8e66df846afe2b79301e850410c390fed408533"
+      ]
+    },
+    "multiple_bgps/526": {
+      "decodes": 646,
+      "rows": 1105,
+      "kinds": {
+        "1": 1105
+      },
+      "typed": [
+        1105,
+        "bbf1c5ff94d1d41b72d37ac78ba687b812067e57dcede80301b63d7fc8f77168"
+      ]
+    },
+    "multiple_bgps/314": {
+      "decodes": 302,
+      "rows": 159,
+      "kinds": {
+        "1": 159
+      },
+      "typed": [
+        159,
+        "5e444b6f9a89e42c28d77ed4447787567fc492802f682ec73b9805f53b3d99fc"
+      ]
+    },
+    "multiple_bgps/129": {
+      "factors": [
+        {
+          "rows": 2791
+        },
+        {
+          "at_least": 36
+        }
+      ],
+      "decodes": 18162,
+      "at_least": 100476
+    },
+    "multiple_bgps/480": {
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/36": {
+      "factors": [
+        {
+          "rows": 2085
+        },
+        {
+          "at_least": 48
+        }
+      ],
+      "decodes": 3585,
+      "at_least": 100080
+    },
+    "multiple_bgps/545": {
+      "decodes": 392,
+      "at_least": 100001
+    },
+    "multiple_bgps/288": {
+      "decodes": 3578,
+      "at_least": 100001
+    },
+    "multiple_bgps/433": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 573,
+      "at_least": 100001
+    },
+    "multiple_bgps/199": {
+      "decodes": 8,
+      "rows": 3,
+      "kinds": {
+        "1": 3
+      },
+      "typed": [
+        3,
+        "b410884ae45174f0fb0623d490edc69138ee23a5934c69f67a73f09818a6f6ed"
+      ]
+    },
+    "multiple_bgps/75": {
+      "factors": [
+        {
+          "rows": 19918
+        },
+        {
+          "at_least": 6
+        }
+      ],
+      "decodes": 85,
+      "at_least": 119508
+    },
+    "multiple_bgps/666": {
+      "decodes": 25,
+      "rows": 44,
+      "kinds": {
+        "1": 44
+      },
+      "typed": [
+        44,
+        "4f6db55102b15c811d4840b5f35fc9327368cc922138986ab82ef0a78cb0210f"
+      ]
+    },
+    "multiple_bgps/73": {
+      "factors": [
+        {
+          "rows": 9840
+        },
+        {
+          "at_least": 11
+        }
+      ],
+      "decodes": 8067,
+      "at_least": 108240
+    },
+    "multiple_bgps/466": {
+      "decodes": 1727,
+      "at_least": 100001
+    },
+    "multiple_bgps/460": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 3220,
+      "at_least": 100001
+    },
+    "multiple_bgps/195": {
+      "decodes": 676,
+      "rows": 5,
+      "kinds": {
+        "1": 5,
+        "3": 5
+      },
+      "typed": [
+        5,
+        "428a795fab75ec09298c867321b98058daed7557abb95294aeb655530a8dc6a1"
+      ]
+    },
+    "multiple_bgps/454": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 434,
+      "at_least": 100001
+    },
+    "multiple_bgps/153": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 2575,
+      "at_least": 100001
+    },
+    "multiple_bgps/326": {
+      "decodes": 2483,
+      "rows": 12026,
+      "kinds": {
+        "1": 12026
+      },
+      "typed": [
+        12026,
+        "4f29c6e675e42ccfb1893d48094066833613727143e7f547543718c5094c653d"
+      ]
+    },
+    "multiple_bgps/57": {
+      "factors": [
+        {
+          "rows": 35869
+        },
+        {
+          "at_least": 3
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 246,
+      "at_least": 107607
+    },
+    "multiple_bgps/45": {
+      "factors": [
+        {
+          "rows": 2455
+        },
+        {
+          "at_least": 41
+        }
+      ],
+      "decodes": 12534,
+      "at_least": 100655
+    },
+    "multiple_bgps/248": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 456,
+      "at_least": 100001
+    },
+    "multiple_bgps/47": {
+      "factors": [
+        {
+          "rows": 21180
+        },
+        {
+          "at_least": 5
+        }
+      ],
+      "decodes": 11433,
+      "at_least": 105900
+    },
+    "multiple_bgps/455": {
+      "decodes": 3211,
+      "at_least": 100001
+    },
+    "multiple_bgps/37": {
+      "factors": [
+        {
+          "rows": 160
+        },
+        {
+          "at_least": 626
+        }
+      ],
+      "decodes": 4274,
+      "at_least": 100160
+    },
+    "multiple_bgps/228": {
+      "decodes": 408,
+      "rows": 714,
+      "kinds": {
+        "1": 714
+      },
+      "typed": [
+        714,
+        "f68b8d8e82fa1735002684980135de14e086cc832180b1cad033f5dd23485d4e"
+      ]
+    },
+    "multiple_bgps/336": {
+      "decodes": 791,
+      "rows": 5683,
+      "kinds": {
+        "1": 5683
+      },
+      "typed": [
+        5683,
+        "905cda8f7bb68adf939246f677c3a0afa9366b834cf97f6253921a0d15f7b4d2"
+      ]
+    },
+    "multiple_bgps/297": {
+      "factors": [
+        {
+          "rows": 8848
+        },
+        {
+          "at_least": 12
+        }
+      ],
+      "decodes": 1216,
+      "at_least": 106176
+    },
+    "multiple_bgps/187": {
+      "factors": [
+        {
+          "rows": 119
+        },
+        {
+          "rows": 340
+        }
+      ],
+      "decodes": 1198,
+      "rows": 40460,
+      "kinds": {
+        "1": 80920,
+        "3": 40460
+      },
+      "typed": [
+        40460,
+        "9d02c0df44dca1029f49b54afde0bc9701e5dd868b2230e909a763435119b4f7"
+      ]
+    },
+    "multiple_bgps/474": {
+      "decodes": 2,
+      "rows": 7,
+      "kinds": {
+        "1": 7
+      },
+      "typed": [
+        7,
+        "26762913da25e2d33abdbf961a3217a663f9bc85d02c45ec751022d427b0c533"
+      ]
+    },
+    "multiple_bgps/207": {
+      "factors": [
+        {
+          "rows": 3
+        },
+        {
+          "at_least": 33334
+        }
+      ],
+      "decodes": 438,
+      "at_least": 100002
+    },
+    "multiple_bgps/43": {
+      "factors": [
+        {
+          "rows": 195
+        },
+        {
+          "at_least": 513
+        }
+      ],
+      "decodes": 493,
+      "at_least": 100035
+    },
+    "multiple_bgps/16": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 3563,
+      "at_least": 100001
+    },
+    "multiple_bgps/41": {
+      "factors": [
+        {
+          "rows": 9
+        },
+        {
+          "at_least": 11112
+        }
+      ],
+      "decodes": 115,
+      "at_least": 100008
+    },
+    "multiple_bgps/210": {
+      "decodes": 11668,
+      "rows": 9121,
+      "kinds": {
+        "1": 27363
+      },
+      "typed": [
+        9121,
+        "7177d4c82cee807e254de4e8f8092cabb9860ea19010686a177645ee8c2114d1"
+      ]
+    },
+    "multiple_bgps/55": {
+      "factors": [
+        {
+          "rows": 35869
+        },
+        {
+          "at_least": 3
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 144,
+      "at_least": 107607
+    },
+    "multiple_bgps/337": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 453,
+      "at_least": 100001
+    },
+    "multiple_bgps/382": {
+      "decodes": 134,
+      "rows": 58,
+      "kinds": {
+        "1": 116
+      },
+      "typed": [
+        58,
+        "4bbde33eb4c56c4899f495e89d919062b2e5ba67fd9549a1886f637a236ead66"
+      ]
+    },
+    "multiple_bgps/506": {
+      "decodes": 1063,
+      "rows": 155,
+      "kinds": {
+        "1": 155
+      },
+      "typed": [
+        155,
+        "f5de5f1357eaa263ac99ae166d3c3539b40cb2c74b166893e35a97a2545a59c0"
+      ]
+    },
+    "multiple_bgps/233": {
+      "factors": [
+        {
+          "rows": 62
+        },
+        {
+          "at_least": 1613
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 14,
+      "at_least": 100006
+    },
+    "multiple_bgps/452": {
+      "factors": [
+        {
+          "rows": 1652
+        },
+        {
+          "at_least": 61
+        }
+      ],
+      "decodes": 9316,
+      "at_least": 100772
+    },
+    "multiple_bgps/250": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 530,
+      "at_least": 100001
+    },
+    "multiple_bgps/553": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/137": {
+      "decodes": 828,
+      "at_least": 100001
+    },
+    "multiple_bgps/185": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 402,
+      "at_least": 100001
+    },
+    "multiple_bgps/101": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 394,
+      "at_least": 100001
+    },
+    "multiple_bgps/52": {
+      "decodes": 650,
+      "rows": 328,
+      "kinds": {
+        "1": 656
+      },
+      "typed": [
+        328,
+        "af71095627d45faae274229044673ca685c1efd762139c838955f8b01fa6f252"
+      ]
+    },
+    "multiple_bgps/627": {
+      "decodes": 48,
+      "rows": 400,
+      "kinds": {
+        "1": 400
+      },
+      "typed": [
+        400,
+        "83d4f20601d3ab0934db6ec5b88e2175e1edadef1000f17d361c846d8081342b"
+      ]
+    },
+    "multiple_bgps/360": {
+      "decodes": 20229,
+      "rows": 10,
+      "kinds": {
+        "1": 30
+      },
+      "typed": [
+        10,
+        "4e7eda75f4fe322be22eed707aee9e80aca6dea1951ae0becafa71fdea7a1d7a"
+      ]
+    },
+    "multiple_bgps/68": {
+      "factors": [
+        {
+          "rows": 89
+        },
+        {
+          "at_least": 1124
+        }
+      ],
+      "decodes": 856,
+      "at_least": 100036
+    },
+    "multiple_bgps/588": {
+      "decodes": 176,
+      "rows": 2120,
+      "kinds": {
+        "1": 2120
+      },
+      "typed": [
+        2120,
+        "1493bb79ceab545bb1a63d444385b33a8d3fee96e406b865e36764a20531ae62"
+      ]
+    },
+    "multiple_bgps/451": {
+      "decodes": 49503,
+      "at_least": 100001
+    },
+    "multiple_bgps/54": {
+      "factors": [
+        {
+          "rows": 396
+        },
+        {
+          "at_least": 253
+        }
+      ],
+      "decodes": 389,
+      "at_least": 100188
+    },
+    "multiple_bgps/94": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 393,
+      "at_least": 100001
+    },
+    "multiple_bgps/39": {
+      "factors": [
+        {
+          "rows": 190
+        },
+        {
+          "at_least": 527
+        }
+      ],
+      "decodes": 585,
+      "at_least": 100130
+    },
+    "multiple_bgps/121": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 5027,
+      "at_least": 100001
+    },
+    "multiple_bgps/38": {
+      "factors": [
+        {
+          "rows": 160
+        },
+        {
+          "at_least": 626
+        }
+      ],
+      "decodes": 4185,
+      "at_least": 100160
+    },
+    "multiple_bgps/237": {
+      "factors": [
+        {
+          "rows": 62
+        },
+        {
+          "at_least": 1613
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 13,
+      "at_least": 100006
+    },
+    "multiple_bgps/457": {
+      "decodes": 2461,
+      "rows": 762,
+      "kinds": {
+        "1": 762
+      },
+      "typed": [
+        762,
+        "2dc66193ca5a0531390bea906c398bf30b5742933ba2c74323d45f66bb85a448"
+      ]
+    },
+    "multiple_bgps/358": {
+      "decodes": 22338,
+      "rows": 109,
+      "kinds": {
+        "1": 327
+      },
+      "typed": [
+        109,
+        "dce3e39dbc4788c55e596c9115b15ece29a8ea02eb1e0d234400beb65ce63c8e"
+      ]
+    },
+    "multiple_bgps/431": {
+      "decodes": 23008,
+      "at_least": 100001
+    },
+    "multiple_bgps/201": {
+      "factors": [
+        {
+          "rows": 9
+        },
+        {
+          "at_least": 11112
+        }
+      ],
+      "decodes": 67,
+      "at_least": 100008
+    },
+    "multiple_bgps/319": {
+      "decodes": 131,
+      "rows": 21,
+      "kinds": {
+        "1": 21
+      },
+      "typed": [
+        21,
+        "297d4b764eb7c0f6dbc32c77454a7cf3fe09fcc88a340d627bc3858559eabea7"
+      ]
+    },
+    "multiple_bgps/74": {
+      "decodes": 43017,
+      "rows": 64430,
+      "kinds": {
+        "1": 128860
+      },
+      "typed": [
+        64430,
+        "ae79398028fc0dda58952e105e4c1eac64025453b6a822159cae370525ca3371"
+      ]
+    },
+    "multiple_bgps/61": {
+      "decodes": 1622,
+      "rows": 621,
+      "kinds": {
+        "1": 621
+      },
+      "typed": [
+        621,
+        "7c491d6aeca3bf712b0cb04df60bf089977aa39e0215ee6cc8ead750e2afb9b1"
+      ]
+    },
+    "multiple_bgps/497": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 440,
+      "at_least": 100001
+    },
+    "multiple_bgps/317": {
+      "factors": [
+        {
+          "rows": 34
+        },
+        {
+          "at_least": 2942
+        }
+      ],
+      "decodes": 62,
+      "at_least": 100028
+    },
+    "multiple_bgps/578": {
+      "decodes": 574,
+      "rows": 1183,
+      "kinds": {
+        "1": 1183
+      },
+      "typed": [
+        1183,
+        "576af4f7ea9068c95e81b343b514cd4fed8aeea53d346853d2d98c80f0e7c55e"
+      ]
+    },
+    "multiple_bgps/92": {
+      "decodes": 14,
+      "rows": 1,
+      "kinds": {
+        "1": 1
+      },
+      "typed": [
+        1,
+        "14efdf30049ce120d663bb0bb9f3beac9ef58b9fe46a7077840fc1874401ac3a"
+      ]
+    },
+    "multiple_bgps/232": {
+      "factors": [
+        {
+          "rows": 62
+        },
+        {
+          "rows": 53
+        },
+        {
+          "at_least": 31
+        }
+      ],
+      "decodes": 58,
+      "at_least": 101866
+    },
+    "multiple_bgps/430": {
+      "factors": [
+        {
+          "at_least": 100001
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 398,
+      "at_least": 100001
+    },
+    "multiple_bgps/550": {
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "e4b4976db3c5b72f6354fa7a78ef3c93ffefac200ab89ccc84f3e547cfbbc634"
+      ]
+    },
+    "multiple_bgps/234": {
+      "factors": [
+        {
+          "rows": 62
+        },
+        {
+          "at_least": 1613
+        },
+        {
+          "at_least": 1
+        }
+      ],
+      "decodes": 7,
+      "at_least": 100006
+    },
+    "multiple_bgps/42": {
+      "decodes": 1636,
+      "rows": 163,
+      "kinds": {
+        "1": 163
+      },
+      "typed": [
+        163,
+        "3b637020d17302337d5ae65be2d6667e3245099e67a693c049e8035057db0a47"
+      ]
+    },
+    "multiple_bgps/485": {
+      "decodes": 83,
+      "rows": 67,
+      "kinds": {
+        "1": 67
+      },
+      "typed": [
+        67,
+        "aa520da510b6963da82823d057fac379a04ace14ba66bb6915bbeccac0e2a820"
+      ]
+    },
+    "multiple_bgps/511": {
+      "factors": [
+        {
+          "rows": 0
+        }
+      ],
+      "decodes": 1,
+      "rows": 0,
+      "kinds": {},
+      "typed": [
+        0,
+        "338c92d89bbcaba7886bb86b13e13e37c51202877a38e11cfe708af2f0a80835"
+      ]
+    },
+    "multiple_bgps/328": {
+      "decodes": 3016,
+      "rows": 580,
+      "kinds": {
+        "1": 1160
+      },
+      "typed": [
+        580,
+        "2791915effbe46c3ff624a791b817cc867aab8e27ccf6d1103c00e3855238d3a"
+      ]
+    },
+    "multiple_bgps/208": {
+      "decodes": 21,
+      "rows": 60,
+      "kinds": {
+        "1": 60
+      },
+      "typed": [
+        60,
+        "811c27c535b8d8f7e5e42fac26a25f506fa7f5d51734d8621c5659bff455029e"
+      ]
+    },
+    "multiple_bgps/334": {
+      "decodes": 121,
+      "rows": 665,
+      "kinds": {
+        "1": 665
+      },
+      "typed": [
+        665,
+        "6380b379b8f829bed74bc87abae89267d451fb7fe9d5c23d1642031140278b8b"
+      ]
+    }
+  },
+  "checks": {
+    "http.off": {
+      "match": 72,
+      "memory_limit": 85,
+      "oversized_bytes": 17,
+      "oversized_rows": 10
+    },
+    "ids.off": {
+      "match": 72,
+      "memory_limit": 85,
+      "oversized_rows": 27
+    }
+  }
+}

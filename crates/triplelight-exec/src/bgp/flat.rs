@@ -209,7 +209,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
         patterns: &[TriplePattern],
         rows: Vec<Row>,
         filters: &[(&Expression, Vec<usize>)],
-        sample: bool,
+        order_free: bool,
         mut selection: Option<Selection<'_>>,
     ) -> Vec<TermId> {
         let pats: Vec<[Slot; 3]> = patterns.iter().map(|t| self.slots(t)).collect();
@@ -395,7 +395,7 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
                         let leaves = projection.filter(|_| !filters.is_empty()).map_or_else(Vec::new, |p| {
                             p.leaves(&pats, |name| self.vars.get(name).copied())
                         });
-                        (bgp.eval_greedy_with(&pats, &leaves, sample, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
+                        (bgp.eval_greedy_with(&pats, &leaves, order_free, flat, &mut post, &mut selection, tr.as_mut()), "greedy")
                     }
                 };
                 if let (Some(state), Some(tr)) = (post.distinct, tr.as_mut()) {
@@ -552,9 +552,9 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
 
         // Changing the join order is safe for a plain top-level projection.
         // Preserve order for slices, expressions and other consumers.
-        let sample = filter_node.is_none() && slice_node.is_none() && distinct_node.is_none()
-            && self.budget.is_none() && patterns.len() >= 3;
-        let mut flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, sample, None));
+        let order_free = filter_node.is_none() && slice_node.is_none() && distinct_node.is_none()
+            && patterns.len() >= 3;
+        let mut flat = phase::bgp(|| self.eval_flat(patterns, vec![self.empty_row()], &early, order_free, None));
         let bgp_rows = flat.len() / w;
         bgp_op.finish(bgp_rows);
         if let Some(op) = filter_op { op.finish(bgp_rows); }

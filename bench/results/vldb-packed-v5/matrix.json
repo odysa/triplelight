@@ -1,0 +1,4298 @@
+{
+  "format": "wdbench-packed-matrix-v1",
+  "files": {
+    "main": "0e02ccb80fd3d9b225bb9bc2456b481acf6d10fedd0bb435703d9ad3528246ff",
+    "off-local": "54703f0084d238c0c2ef2bcbbc8e9f95ea75ff6e71f37f719f77574f3ad104c7",
+    "off-loan": "adb4d659e3623397374503c8000641429878f1cfcaaed5de348887556ce430c1",
+    "adaptive-local": "f1e395206ff4ea3f8f31dd1cdc3c31a2fd9df9fcdad83f28a77a23df8da01344",
+    "adaptive-loan": "f8db279a31b9c1641e6a064782311fd50f932f28adf6fed8a10f1a6497dd1ada"
+  },
+  "cohort_sha256": "e2c4d1efc37484f8028576098e036c78cb697584b13e4f83bd3a3d60d1e18dfd",
+  "primary": {
+    "http": "7f10c62ad6bc280dda128bd2615f6d3de40253892bacd36d910e899060ee9d45",
+    "ids": "aa8ccc0298d24c39d811bdf15a91a41fc65aab227d964b01c1882fd95d1f679c"
+  },
+  "candidate": {
+    "http": "06da88c43045930947fa905dfd5d7ddbacc094381ab2453d6b7c184638ff8044",
+    "ids": "d44f74348ffb0e3fa2de2f0b6576196d5df55d97b460bb7e6a269a16bdc58104"
+  },
+  "attempts": {
+    "main": {
+      "http.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "ids.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_rows": 27
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      }
+    },
+    "off-local": {
+      "http.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "http.plain": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "seed.plain-seed": 16,
+          "seed.pair": 16,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "http.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "frames.target": 581655,
+          "frames.visits": 425799,
+          "frames.direct": 502515,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 19,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "http.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "frames.target": 573742,
+          "frames.visits": 420259,
+          "frames.direct": 486386,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 18,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 12,
+          "seed.declined": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "http.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "frames.target": 573742,
+          "frames.visits": 420259,
+          "frames.direct": 486386,
+          "seed.packed-seed": 63,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 18,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 16,
+          "seed.plain-seed": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "ids.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_rows": 27
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "ids.plain": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "seed.plain-seed": 16,
+          "seed.pair": 16,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "ids.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "frames.target": 581655,
+          "frames.visits": 425799,
+          "frames.direct": 502515,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 19,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "ids.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 83,
+          "oversized_rows": 28
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 35,
+          "scratch.local": 33,
+          "filter.fence": 33,
+          "frames.target": 497912,
+          "frames.visits": 363482,
+          "frames.direct": 423868,
+          "seed.packed-seed": 67,
+          "seed.pair": 66,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 1,
+          "scratch.declined": 9
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 35,
+          "scratch.local": 33,
+          "filter.fence": 33,
+          "seed.packed-seed": 67,
+          "seed.pair": 66,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 1,
+          "scratch.declined": 9
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 10,
+          "filter.fence": 10,
+          "seed.packed-seed": 8,
+          "seed.pair": 8,
+          "seed.declined": 8,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "scratch.declined": 8
+        }
+      },
+      "ids.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 35,
+          "seed.pair": 100,
+          "scratch.local": 33,
+          "filter.fence": 33,
+          "frames.target": 497912,
+          "frames.visits": 363482,
+          "frames.direct": 423868,
+          "seed.packed-seed": 67,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "scratch.declined": 9
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 35,
+          "seed.pair": 100,
+          "scratch.local": 33,
+          "filter.fence": 33,
+          "seed.packed-seed": 67,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "scratch.declined": 9
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 10,
+          "filter.fence": 10,
+          "seed.packed-seed": 8,
+          "seed.pair": 16,
+          "seed.plain-seed": 8,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "scratch.declined": 8
+        }
+      }
+    },
+    "off-loan": {
+      "http.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "http.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "frames.target": 581655,
+          "frames.visits": 425799,
+          "frames.direct": 502515,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 19,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "http.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "frames.target": 573742,
+          "frames.visits": 420259,
+          "frames.direct": 486386,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 18,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 12,
+          "seed.declined": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "http.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "frames.target": 573742,
+          "frames.visits": 420259,
+          "frames.direct": 486386,
+          "seed.packed-seed": 63,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 45,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 18,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 16,
+          "seed.plain-seed": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "ids.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_rows": 27
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "ids.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "frames.target": 581655,
+          "frames.visits": 425799,
+          "frames.direct": 502515,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 47,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 19,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "ids.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 30,
+          "scratch.local": 33,
+          "filter.fence": 42,
+          "frames.target": 564250,
+          "frames.visits": 413151,
+          "frames.direct": 476078,
+          "seed.packed-seed": 72,
+          "seed.pair": 70,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "scratch.borrowed": 9
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 30,
+          "scratch.local": 33,
+          "filter.fence": 42,
+          "seed.packed-seed": 72,
+          "seed.pair": 70,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "scratch.borrowed": 9
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 10,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 12,
+          "seed.declined": 4,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "scratch.borrowed": 8
+        }
+      },
+      "ids.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 30,
+          "seed.pair": 100,
+          "scratch.local": 33,
+          "filter.fence": 42,
+          "frames.target": 564250,
+          "frames.visits": 413151,
+          "frames.direct": 476078,
+          "seed.packed-seed": 72,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "scratch.borrowed": 9
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 30,
+          "seed.pair": 100,
+          "scratch.local": 33,
+          "filter.fence": 42,
+          "seed.packed-seed": 72,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "scratch.borrowed": 9
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 10,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 16,
+          "seed.plain-seed": 4,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "scratch.borrowed": 8
+        }
+      }
+    },
+    "adaptive-local": {
+      "http.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "http.plain": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "seed.plain-seed": 16,
+          "seed.pair": 16,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "http.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "frames.target": 800628,
+          "frames.visits": 484475,
+          "frames.direct": 563131,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 25,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1
+        }
+      },
+      "http.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "frames.target": 792715,
+          "frames.visits": 477999,
+          "frames.direct": 546066,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 24,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 12,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1
+        }
+      },
+      "http.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "frames.target": 792715,
+          "frames.visits": 477999,
+          "frames.direct": 546066,
+          "seed.packed-seed": 63,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 24,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 16,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.plain-seed": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1
+        }
+      },
+      "ids.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_rows": 27
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "ids.plain": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 102,
+          "seed.pair": 100,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "seed.plain-seed": 16,
+          "seed.pair": 16,
+          "seed.diagonal-empty": 2
+        }
+      },
+      "ids.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "frames.target": 800628,
+          "frames.visits": 484475,
+          "frames.direct": 563131,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 25,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1
+        }
+      },
+      "ids.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 83,
+          "oversized_rows": 28
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 35,
+          "scratch.local": 37,
+          "filter.fence": 33,
+          "frames.target": 609385,
+          "frames.visits": 369066,
+          "frames.direct": 429608,
+          "seed.packed-seed": 67,
+          "seed.pair": 66,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "multi.adaptive": 4,
+          "multi.rounds": 36,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1,
+          "multi.resident": 2,
+          "seed.chain": 1,
+          "scratch.declined": 12
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 35,
+          "scratch.local": 37,
+          "filter.fence": 33,
+          "seed.packed-seed": 67,
+          "seed.pair": 66,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "multi.adaptive": 4,
+          "multi.rounds": 4,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1,
+          "multi.resident": 2,
+          "seed.chain": 1,
+          "scratch.declined": 12
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 14,
+          "filter.fence": 10,
+          "seed.packed-seed": 8,
+          "seed.pair": 8,
+          "multi.adaptive": 4,
+          "multi.rounds": 4,
+          "seed.declined": 8,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1,
+          "multi.resident": 2,
+          "scratch.declined": 10
+        }
+      },
+      "ids.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 35,
+          "seed.pair": 100,
+          "scratch.local": 37,
+          "filter.fence": 33,
+          "frames.target": 609385,
+          "frames.visits": 369066,
+          "frames.direct": 429608,
+          "seed.packed-seed": 67,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "multi.adaptive": 4,
+          "multi.rounds": 36,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1,
+          "multi.resident": 2,
+          "seed.chain": 2,
+          "scratch.declined": 12
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 35,
+          "seed.pair": 100,
+          "scratch.local": 37,
+          "filter.fence": 33,
+          "seed.packed-seed": 67,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "multi.adaptive": 4,
+          "multi.rounds": 4,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1,
+          "multi.resident": 2,
+          "seed.chain": 2,
+          "scratch.declined": 12
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 14,
+          "filter.fence": 10,
+          "seed.packed-seed": 8,
+          "seed.pair": 16,
+          "multi.adaptive": 4,
+          "multi.rounds": 4,
+          "seed.plain-seed": 8,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1,
+          "multi.resident": 2,
+          "scratch.declined": 10
+        }
+      }
+    },
+    "adaptive-loan": {
+      "http.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "http.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "frames.target": 800628,
+          "frames.visits": 484475,
+          "frames.direct": 563131,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 25,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1
+        }
+      },
+      "http.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "frames.target": 792715,
+          "frames.visits": 477999,
+          "frames.direct": 546066,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 39,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "seed.pair": 61,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 24,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 12,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1
+        }
+      },
+      "http.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "frames.target": 792715,
+          "frames.visits": 477999,
+          "frames.direct": 546066,
+          "seed.packed-seed": 63,
+          "tail.build": 64,
+          "tail.sparse": 76,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "tail.hit": 12,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 39,
+          "seed.pair": 100,
+          "scratch.local": 52,
+          "filter.fence": 45,
+          "seed.packed-seed": 63,
+          "tail.build": 35,
+          "tail.sparse": 38,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "tail.hit": 9,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1,
+          "seed.chain": 2
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 24,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 16,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.plain-seed": 4,
+          "tail.build": 9,
+          "tail.sparse": 9,
+          "tail.hit": 3,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 1
+        }
+      },
+      "ids.off": {
+        "status": {
+          "ok": 72,
+          "memory_limit": 85,
+          "oversized_rows": 27
+        },
+        "counters": {},
+        "queries": {},
+        "completed": {}
+      },
+      "ids.stream": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "frames.target": 800628,
+          "frames.visits": 484475,
+          "frames.direct": 563131,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 64,
+          "tail.sparse": 64,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 42,
+          "scratch.local": 54,
+          "filter.fence": 47,
+          "seed.packed-seed": 60,
+          "seed.pair": 58,
+          "tail.build": 32,
+          "tail.sparse": 32,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "seed.diagonal-empty": 2,
+          "seed.chain": 2,
+          "multi.changes": 1
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 25,
+          "filter.fence": 19,
+          "seed.packed-seed": 11,
+          "seed.pair": 11,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 5,
+          "tail.build": 6,
+          "tail.sparse": 6,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 1
+        }
+      },
+      "ids.full": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.declined": 30,
+          "scratch.local": 37,
+          "filter.fence": 42,
+          "frames.target": 783223,
+          "frames.visits": 464944,
+          "frames.direct": 529812,
+          "seed.packed-seed": 72,
+          "seed.pair": 70,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 4,
+          "seed.chain": 2,
+          "scratch.borrowed": 12
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.declined": 30,
+          "scratch.local": 37,
+          "filter.fence": 42,
+          "seed.packed-seed": 72,
+          "seed.pair": 70,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 4,
+          "seed.chain": 2,
+          "scratch.borrowed": 12
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 14,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 12,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.declined": 4,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 4,
+          "scratch.borrowed": 10
+        }
+      },
+      "ids.adaptive": {
+        "status": {
+          "ok": 73,
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "counters": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 30,
+          "seed.pair": 100,
+          "scratch.local": 37,
+          "filter.fence": 42,
+          "frames.target": 783223,
+          "frames.visits": 464944,
+          "frames.direct": 529812,
+          "seed.packed-seed": 72,
+          "tail.build": 68,
+          "tail.sparse": 104,
+          "multi.adaptive": 7,
+          "multi.rounds": 337,
+          "tail.hit": 36,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 4,
+          "seed.chain": 2,
+          "scratch.borrowed": 12
+        },
+        "queries": {
+          "seed.attempt": 102,
+          "seed.plain-seed": 30,
+          "seed.pair": 100,
+          "scratch.local": 37,
+          "filter.fence": 42,
+          "seed.packed-seed": 72,
+          "tail.build": 42,
+          "tail.sparse": 52,
+          "multi.adaptive": 7,
+          "multi.rounds": 7,
+          "tail.hit": 26,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 4,
+          "seed.chain": 2,
+          "scratch.borrowed": 12
+        },
+        "completed": {
+          "seed.attempt": 16,
+          "scratch.local": 14,
+          "filter.fence": 18,
+          "seed.packed-seed": 12,
+          "seed.pair": 16,
+          "multi.adaptive": 6,
+          "multi.rounds": 6,
+          "seed.plain-seed": 4,
+          "tail.build": 10,
+          "tail.sparse": 11,
+          "tail.hit": 5,
+          "seed.diagonal-empty": 2,
+          "multi.changes": 2,
+          "multi.resident": 4,
+          "scratch.borrowed": 10
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "interfaces/main/off": {
+      "equal": 72,
+      "unchanged_failure": 95,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/http.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/off-local/http.plain": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/http.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/http.full": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/http.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/ids.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "interfaces/off-local/off": {
+      "equal": 72,
+      "unchanged_failure": 95,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/ids.plain": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-local/plain": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/ids.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-local/stream": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/ids.full": {
+      "equal": 72,
+      "unchanged_failure": 110,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-local/full": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "memory_limit"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-local/ids.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-local/adaptive": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-loan/http.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/off-loan/http.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/off-loan/http.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/off-loan/http.full": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/off-loan/http.full": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/off-loan/http.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/off-loan/http.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/off-loan/ids.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "interfaces/off-loan/off": {
+      "equal": 72,
+      "unchanged_failure": 95,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-loan/ids.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-loan/stream": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/off-loan/ids.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/off-loan/ids.full": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-loan/full": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/off-loan/ids.full": {
+      "equal": 73,
+      "unchanged_failure": 110,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/off-loan/ids.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/off-loan/adaptive": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/off-loan/ids.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/http.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/http.plain": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/adaptive-local/http.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-local/http.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/http.full": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-local/http.full": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/http.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-local/http.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/ids.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "interfaces/adaptive-local/off": {
+      "equal": 72,
+      "unchanged_failure": 95,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/adaptive-local/ids.plain": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-local/plain": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/adaptive-local/ids.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-local/stream": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-local/ids.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/ids.full": {
+      "equal": 72,
+      "unchanged_failure": 110,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-local/full": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "memory_limit"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-local/ids.full": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-local/ids.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-local/adaptive": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-local/ids.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/http.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/http.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/adaptive-loan/http.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "multi/adaptive-loan/http.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/http.full": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/adaptive-loan/http.full": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "multi/adaptive-loan/http.full": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/http.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_bytes"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_bytes"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/adaptive-loan/http.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "multi/adaptive-loan/http.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/ids.off": {
+      "equal": 72,
+      "unchanged_failure": 112,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "interfaces/adaptive-loan/off": {
+      "equal": 72,
+      "unchanged_failure": 95,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "main/adaptive-loan/ids.stream": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-loan/stream": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/adaptive-loan/ids.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "multi/adaptive-loan/ids.stream": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/ids.full": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-loan/full": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/adaptive-loan/ids.full": {
+      "equal": 73,
+      "unchanged_failure": 110,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "multi/adaptive-loan/ids.full": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "main/adaptive-loan/ids.adaptive": {
+      "equal": 72,
+      "unchanged_failure": 109,
+      "lost": {},
+      "gained": {
+        "multiple_bgps/139": "memory_limit"
+      },
+      "changed_failure": {
+        "multiple_bgps/138": [
+          "memory_limit",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "memory_limit",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "interfaces/adaptive-loan/adaptive": {
+      "equal": 73,
+      "unchanged_failure": 92,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {
+        "multiple_bgps/136": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/249": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/512": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/140": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/203": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/138": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/77": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/211": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/93": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/459": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/133": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/545": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/288": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/466": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/455": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/207": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/137": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/185": [
+          "oversized_bytes",
+          "oversized_rows"
+        ],
+        "multiple_bgps/431": [
+          "oversized_bytes",
+          "oversized_rows"
+        ]
+      },
+      "mismatch": []
+    },
+    "loan/adaptive-loan/ids.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    },
+    "multi/adaptive-loan/ids.adaptive": {
+      "equal": 73,
+      "unchanged_failure": 111,
+      "lost": {},
+      "gained": {},
+      "changed_failure": {},
+      "mismatch": []
+    }
+  },
+  "lost_or_mismatched": [],
+  "physical": {
+    "sha256": "6daad40d10b8158c5af6e0561ca240b7abf041d34ccbd083d4119aac9acbc1c0",
+    "typed": 73,
+    "over_cap": 111,
+    "checks": {
+      "main/http.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "main/ids.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_rows": 27
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "off-local/http.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "off-local/http.plain": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/http.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/http.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/http.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/ids.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_rows": 27
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "off-local/ids.plain": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/ids.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/ids.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 83,
+          "oversized_rows": 28
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-local/ids.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-loan/http.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "off-loan/http.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-loan/http.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-loan/http.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-loan/ids.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_rows": 27
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "off-loan/ids.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-loan/ids.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "off-loan/ids.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/http.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "adaptive-local/http.plain": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/http.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/http.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/http.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/ids.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_rows": 27
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "adaptive-local/ids.plain": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/ids.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/ids.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 83,
+          "oversized_rows": 28
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-local/ids.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-loan/http.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_bytes": 17,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "adaptive-loan/http.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-loan/http.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-loan/http.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_bytes": 19,
+          "oversized_rows": 10
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-loan/ids.off": {
+        "matched": 72,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 84,
+          "oversized_rows": 27
+        },
+        "failed_within_row_cap": {
+          "multiple_bgps/139": "memory_limit"
+        }
+      },
+      "adaptive-loan/ids.stream": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-loan/ids.full": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      },
+      "adaptive-loan/ids.adaptive": {
+        "matched": 73,
+        "mismatch": [],
+        "failed_over_cap": {
+          "memory_limit": 82,
+          "oversized_rows": 29
+        },
+        "failed_within_row_cap": {}
+      }
+    }
+  }
+}
