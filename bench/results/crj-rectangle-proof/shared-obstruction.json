@@ -1,0 +1,224 @@
+[
+  {
+    "length": 2,
+    "methods": {
+      "clocks": {
+        "batches": 11,
+        "conflicts": 0,
+        "cost": 23,
+        "largest": 3,
+        "paired": 0,
+        "purchases": 23,
+        "replays": 7,
+        "shared": 0
+      },
+      "logical": {
+        "batches": 18,
+        "conflicts": 0,
+        "cost": 30,
+        "largest": 0,
+        "paired": 18,
+        "purchases": 30,
+        "replays": 7,
+        "shared": 1
+      },
+      "quota": {
+        "batches": 12,
+        "conflicts": 0,
+        "cost": 23,
+        "largest": 0,
+        "paired": 11,
+        "purchases": 23,
+        "replays": 7,
+        "shared": 1
+      }
+    },
+    "n": 2,
+    "optimum": 12
+  },
+  {
+    "length": 4,
+    "methods": {
+      "clocks": {
+        "batches": 21,
+        "conflicts": 0,
+        "cost": 43,
+        "largest": 3,
+        "paired": 0,
+        "purchases": 43,
+        "replays": 31,
+        "shared": 0
+      },
+      "logical": {
+        "batches": 52,
+        "conflicts": 0,
+        "cost": 74,
+        "largest": 0,
+        "paired": 52,
+        "purchases": 74,
+        "replays": 31,
+        "shared": 1
+      },
+      "quota": {
+        "batches": 22,
+        "conflicts": 0,
+        "cost": 43,
+        "largest": 0,
+        "paired": 21,
+        "purchases": 43,
+        "replays": 31,
+        "shared": 1
+      }
+    },
+    "n": 4,
+    "optimum": 22
+  },
+  {
+    "length": 8,
+    "methods": {
+      "clocks": {
+        "batches": 41,
+        "conflicts": 0,
+        "cost": 83,
+        "largest": 3,
+        "paired": 0,
+        "purchases": 83,
+        "replays": 127,
+        "shared": 0
+      },
+      "logical": {
+        "batches": 168,
+        "conflicts": 0,
+        "cost": 210,
+        "largest": 0,
+        "paired": 168,
+        "purchases": 210,
+        "replays": 127,
+        "shared": 1
+      },
+      "quota": {
+        "batches": 42,
+        "conflicts": 0,
+        "cost": 83,
+        "largest": 0,
+        "paired": 41,
+        "purchases": 83,
+        "replays": 127,
+        "shared": 1
+      }
+    },
+    "n": 8,
+    "optimum": 42
+  },
+  {
+    "length": 16,
+    "methods": {
+      "clocks": {
+        "batches": 81,
+        "conflicts": 0,
+        "cost": 163,
+        "largest": 3,
+        "paired": 0,
+        "purchases": 163,
+        "replays": 511,
+        "shared": 0
+      },
+      "logical": {
+        "batches": 592,
+        "conflicts": 0,
+        "cost": 674,
+        "largest": 0,
+        "paired": 592,
+        "purchases": 674,
+        "replays": 511,
+        "shared": 1
+      },
+      "quota": {
+        "batches": 82,
+        "conflicts": 0,
+        "cost": 163,
+        "largest": 0,
+        "paired": 81,
+        "purchases": 163,
+        "replays": 511,
+        "shared": 1
+      }
+    },
+    "n": 16,
+    "optimum": 82
+  },
+  {
+    "length": 32,
+    "methods": {
+      "clocks": {
+        "batches": 161,
+        "conflicts": 0,
+        "cost": 323,
+        "largest": 3,
+        "paired": 0,
+        "purchases": 323,
+        "replays": 2047,
+        "shared": 0
+      },
+      "logical": {
+        "batches": 2208,
+        "conflicts": 0,
+        "cost": 2370,
+        "largest": 0,
+        "paired": 2208,
+        "purchases": 2370,
+        "replays": 2047,
+        "shared": 1
+      },
+      "quota": {
+        "batches": 162,
+        "conflicts": 0,
+        "cost": 323,
+        "largest": 0,
+        "paired": 161,
+        "purchases": 323,
+        "replays": 2047,
+        "shared": 1
+      }
+    },
+    "n": 32,
+    "optimum": 162
+  },
+  {
+    "length": 64,
+    "methods": {
+      "clocks": {
+        "batches": 321,
+        "conflicts": 0,
+        "cost": 643,
+        "largest": 3,
+        "paired": 0,
+        "purchases": 643,
+        "replays": 8191,
+        "shared": 0
+      },
+      "logical": {
+        "batches": 8512,
+        "conflicts": 0,
+        "cost": 8834,
+        "largest": 0,
+        "paired": 8512,
+        "purchases": 8834,
+        "replays": 8191,
+        "shared": 1
+      },
+      "quota": {
+        "batches": 322,
+        "conflicts": 0,
+        "cost": 643,
+        "largest": 0,
+        "paired": 321,
+        "purchases": 643,
+        "replays": 8191,
+        "shared": 1
+      }
+    },
+    "n": 64,
+    "optimum": 322
+  }
+]
