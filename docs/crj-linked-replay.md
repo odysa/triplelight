@@ -182,3 +182,90 @@ produced an identical receipt.
 
 The first two cases reverse which side has more distinct pairs. A policy
 counting distinct labels would choose the larger set of rows in both.
+
+## Query-local measurements
+
+The [ledger](../bench/results/crj-posting-oracle/links/runs.jsonl)
+records all 84 local embedded ID requests on the same 1,253,567,798-triple
+store. Each process uses two Rayon workers, a 1,024 MiB cache setting,
+a 60-second per-call engine timeout and a fresh
+[accounted spilling budget](runtime-accounting.md). These runs isolate
+space, work and correctness. They do not measure service throughput,
+cold starts or latency.
+
+Six 1,024 MiB processes each repeated the smallest and largest probes
+after the initial ten. All 72 matched the earlier typed bags, full
+response order and schedule-specific counters. The two marking policies
+matched every per-query HDT multiplicity and predicted occurrence count.
+
+| Schedule | Layouts | Events per ten | Edges per ten | Largest query peak (B) |
+| --- | --- | ---: | ---: | ---: |
+| Staged width four | Direct, bits, linked, minority | 541,288 | 323,292 | 763,637,432 |
+| Cycle-priced width four | Linked, minority | 490,922 | 279,990 | 770,978,136 |
+
+The second schedule reduced edge work but increased the peak by 7,340,704
+bytes. Altering the replay layout alone reduced neither peak on this cohort.
+All six arms recorded 29,474,240 rows at materialized operator boundaries
+per ten, including repeated visits to the same logical rows. Each used
+zero spill bytes.
+
+Six additional processes tested the largest case followed by the smallest
+on the same worker at 729 and 728 MiB. At 729 MiB, direct, linked and
+minority all completed. At 728 MiB, all three refused a 4,194,304-byte
+increment after reaching a high-water mark of 759,836,344 bytes. Ordinary
+fallback then timed out. Reservation bytes released while unwinding were
+742,554,288, 742,554,160 and 755,137,968 respectively. The timeout can
+interrupt fallback at different points. Every subsequent small request
+succeeded. Across all arms the 81 completed requests returned 10,782,495
+verified rows. All 84 reports showed zero residual reservations, spill bytes
+and cleanup failures.
+
+**The query peak can be much larger than the path stage peak.** In 24 of
+84 requests it was larger. For example, the direct layout on
+`c2rpqs/124` kept no rows and peaked at 189,424 bytes in the measured
+path filter. Total query reservations peaked at 119,966,808 bytes.
+Queries 126, 127 and 123 also exceeded 100 MB despite stage peaks below
+2 MB. All four have another grounded path. These totals alone cannot
+identify which allocation caused the peak.
+
+## Reproduction
+
+Run from the repository root. Keep intermediate logs private. Use the source
+revisions below for the binaries and the integrated checkout for the scripts.
+The original WDBench checkout and store are hash-checked before dispatch.
+
+```sh
+worker=03eb24207922006b5b59646ad3a94867e865f25f
+builder=f6227fc5fb83a671c0f0dfb43fbf7f0e9d97cc23
+tmp="$(mktemp -d)"
+export CARGO_TARGET_DIR="$tmp/target" CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+git worktree add --detach "$tmp/worker" "$worker"
+git worktree add --detach "$tmp/builder" "$builder"
+cargo +1.100.0 build --release --locked --features runtime-probe --bin wdbench-ids \
+    --manifest-path "$tmp/worker/bench/vldb/wdbench/Cargo.toml"
+cargo +1.100.0 build --locked --features server,async --bin triplelight \
+    --manifest-path "$tmp/builder/Cargo.toml"
+ids="$tmp/target/release/wdbench-ids"
+root=bench/results/crj-posting-oracle/links
+python3 -B -m bench.vldb.crj.postings.linked_planted capture \
+    "$tmp/target/debug/triplelight" "$ids" "$tmp/planted" \
+    --builder-revision "$builder" --revision "$worker"
+python3 -B -m bench.vldb.crj.postings.linked_dispatch capture \
+    "$WDBENCH_SOURCE" "$WDBENCH_STORE" "$ids" "$tmp/links" --revision "$worker"
+python3 -B -m bench.vldb.crj.postings.linked_dispatch project \
+    "$ids" "$tmp/links" > "$tmp/verified.jsonl"
+python3 -B -m bench.vldb.crj.postings.linked_dispatch report | cmp - "$root/report.json"
+python3 -B -m bench.vldb.crj.postings.linked_planted report | cmp - "$root/planted-report.json"
+python3 -B -m bench.vldb.crj.postings.linked_model | cmp - "$root/model.json"
+python3 -B -m unittest bench.vldb.crj.postings.test_linked_dispatch
+```
+
+For the intermediate bag use JDK 21 and the repository's pinned HDT tool
+and index. The independent checker consumes the original HDT with the same
+derived graph mapping as the full-query reference.
+
+```sh
+python3 -B bench/vldb/crj/reference/linked_prefix.py \
+    "$HDT" "$tmp/prefix.json" --heap-mb 4096 --tool "$HDT_TOOL" \
+    --index "$HDT_INDEX" --source "$WDBENCH_SOURCE" --timeout 420
+```
