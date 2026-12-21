@@ -2,7 +2,7 @@ use super::*;
 use crate::disk_index::{
     DiskIndex,
     transpose::{
-        stream::{BORROW, CONTINUES, MIXED},
+        stream::{BORROW, CONTINUES, Inputs, MIXED, Plan},
         tests::prepare,
     },
 };

@@ -71,8 +71,12 @@ impl Plan {
             .open(dir.join("pos"))?;
         file.write_all_at(&input.header, 0)?;
         let at = HEADER + self.body;
-        let writes = if let Some(writes) = self.writer.write(self, &input, &file, at)? {
-            writes
+        let writes = if let Some(mut buffered) = self.writer.buffer(&self.slots, &file, at) {
+            self.replay(&input, |id, slot, rows, bytes| {
+                let entry = directory_entry(id, rows[rows.len() - 1], slot.crc, bytes.len() as u32);
+                buffered.push(id, bytes, &entry)
+            })?;
+            buffered.finish()?
         } else {
             let mut runs = Runs::new(&file, at);
             self.replay(&input, |id, slot, rows, bytes| {

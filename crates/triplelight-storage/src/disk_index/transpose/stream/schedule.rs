@@ -4,8 +4,7 @@ mod queue;
 #[cfg(test)]
 mod tests;
 
-use super::{HEADER, Inputs, Plan, Price, READ_BYTES, Slot, invalid};
-use crate::disk_index::transpose::directory_entry;
+use super::{HEADER, Price, READ_BYTES, Slot, invalid};
 use queue::{Action, Event, Queue};
 use std::{fs::File, io, os::unix::fs::FileExt};
 
@@ -158,57 +157,87 @@ impl Choice {
         Ok(())
     }
 
-    pub(super) fn write(
+    pub(super) fn buffer<'a>(
         &self,
-        plan: &Plan,
-        input: &Inputs,
-        file: &File,
+        slots: &'a [Slot],
+        file: &'a File,
         directory: u64,
-    ) -> io::Result<Option<usize>> {
+    ) -> Option<Buffered<'a>> {
         if self.tracks == 0 {
-            return Ok(None);
+            return None;
         }
         let cap = READ_BYTES / self.tracks - OVERHEAD;
-        let mut pages = vec![0; self.tracks * cap];
-        let mut queue = Queue::new(self.tracks);
-        let mut writes = 0;
-        plan.replay(input, |id, slot, rows, bytes| {
-            let entry = directory_entry(id, rows[rows.len() - 1], slot.crc, bytes.len() as u32);
-            queue.push(event(&plan.slots, id as usize, 0), |action| {
+        Some(Buffered {
+            file,
+            directory,
+            slots,
+            cap,
+            pages: vec![0; self.tracks * cap],
+            queue: Queue::new(self.tracks),
+            writes: 0,
+        })
+    }
+}
+
+/// Consumes pre-encoded records. Knows no routing or decoding state.
+pub(super) struct Buffered<'a> {
+    file: &'a File,
+    directory: u64,
+    slots: &'a [Slot],
+    cap: usize,
+    pages: Vec<u8>,
+    queue: Queue,
+    writes: usize,
+}
+
+impl Buffered<'_> {
+    pub(super) fn push(&mut self, id: u32, bytes: &[u8], entry: &[u8; ENTRY]) -> io::Result<()> {
+        self.queue
+            .push(event(self.slots, id as usize, 0), |action| {
                 match action {
                     Action::Direct => {
-                        pair(file, directory, id, slot, bytes, &entry)?;
-                        writes += 2;
+                        pair(
+                            self.file,
+                            self.directory,
+                            id,
+                            self.slots[id as usize],
+                            bytes,
+                            entry,
+                        )?;
+                        self.writes += 2;
                     }
                     Action::Append(page, body, used) => {
-                        let start = page * cap;
-                        let at = start + cap - used - ENTRY;
-                        pages[start + body..start + body + bytes.len()].copy_from_slice(bytes);
-                        // Body grows right, directory grows left.
-                        pages[at..at + ENTRY].copy_from_slice(&entry);
+                        let start = page * self.cap;
+                        let at = start + self.cap - used - ENTRY;
+                        self.pages[start + body..start + body + bytes.len()].copy_from_slice(bytes);
+                        // Body grows right, self.directory grows left.
+                        self.pages[at..at + ENTRY].copy_from_slice(entry);
                     }
                     Action::Flush(page, first, body, used) => {
-                        let start = page * cap;
-                        let (front, back) = pages[start..start + cap].split_at_mut(cap - used);
+                        let start = page * self.cap;
+                        let (front, back) =
+                            self.pages[start..start + self.cap].split_at_mut(self.cap - used);
                         back.as_chunks_mut::<ENTRY>().0.reverse();
                         pair(
-                            file,
-                            directory,
+                            self.file,
+                            self.directory,
                             first,
-                            plan.slots[first as usize],
+                            self.slots[first as usize],
                             &front[..body],
                             back,
                         )?;
-                        writes += 2;
+                        self.writes += 2;
                     }
                 }
                 Ok(())
             })
-        })?;
-        let (runs, _) = queue.finish()?;
-        if 2 * runs != writes {
+    }
+
+    pub(super) fn finish(self) -> io::Result<usize> {
+        let (runs, _) = self.queue.finish()?;
+        if 2 * runs != self.writes {
             return Err(invalid("POS writer lost a run"));
         }
-        Ok(Some(writes))
+        Ok(self.writes)
     }
 }
