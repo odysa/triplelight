@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 
 mod pos;
 mod projected;
+mod scale;
 mod selection;
 mod source;
 use selection::Selection;
@@ -183,7 +184,8 @@ impl Relation {
         if self.bands.starts().ones() == 0 || threshold == usize::MAX {
             return false;
         }
-        let Some(mut sweep) = self.sweep(SLOTS) else {
+        let grant = scale::grant();
+        let Some(mut sweep) = self.sweep(grant) else {
             return false;
         };
         let mut bitmap = None;
@@ -195,7 +197,7 @@ impl Relation {
                 } else {
                     footprint(n)
                 };
-                if bits.ones() <= n / 4 && bits.ones() <= SLOTS.saturating_sub(limit) {
+                if bits.ones() <= n / 4 && bits.ones() <= grant.saturating_sub(limit) {
                     sweep.budget -= bits.ones();
                     bitmap = Some((*base, bits));
                 }
@@ -271,7 +273,14 @@ impl<'a> Sweep<'a> {
         if order[0] == 2
             && width(self.index.domain[0].len()) + width(self.index.domain[1].len()) > 32
         {
-            return false;
+            return scale::allow()
+                && self.index.ordinal_objects(
+                    Some((self.cuts, self.objects)),
+                    order[1] == 0,
+                    self.budget,
+                    w,
+                    emit,
+                );
         }
         if order == [1, 2, 0] && self.source().try_pos(w, emit) {
             return true;

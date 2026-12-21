@@ -1,7 +1,46 @@
 //! Traverse the source direction. Reversing Y in one pass per plane
 //! makes the contiguous PS rows available to both PSO and SP scans.
-use super::{footprint, width, Sink, Source};
+use super::{footprint, scale, width, Sink, Source};
 use crate::contract::Work;
+
+/// Local to one subject. Distinct (O,P) pairs fit in one or
+/// two u32 slots, including non-power-of-two domain sizes.
+enum Pairs {
+    Packed(Vec<u32>),
+    Wide(Vec<[u32; 2]>),
+}
+
+impl Pairs {
+    fn extend(&mut self, objects: &[u32], p: u32, shift: usize) {
+        match self {
+            Self::Packed(keys) => keys.extend(objects.iter().map(|o| (o << shift) | p)),
+            Self::Wide(keys) => keys.extend(objects.iter().map(|&o| [o, p])),
+        }
+    }
+
+    fn emit(&mut self, s: u32, shift: usize, w: &mut Work, emit: &mut Sink) -> bool {
+        fn ordered<T: Ord>(
+            keys: &mut Vec<T>,
+            w: &mut Work,
+            mut visit: impl FnMut(&T, &mut Work) -> bool,
+        ) -> bool {
+            if !keys.is_sorted() {
+                w.sorted += keys.len() as u64;
+                keys.sort_unstable();
+            }
+            let more = keys.iter().all(|k| visit(k, w));
+            keys.clear();
+            more
+        }
+        match self {
+            Self::Packed(keys) => {
+                let low = (1u32 << shift) - 1;
+                ordered(keys, w, |&k, w| emit([s, k & low, k >> shift], w))
+            }
+            Self::Wide(keys) => ordered(keys, w, |&[o, p], w| emit([s, p, o], w)),
+        }
+    }
+}
 
 /// Advance the PS runs for a subject's sorted predicate iterator. Both
 /// materialized labels and generated memberships use this same sink.
@@ -9,7 +48,7 @@ struct Rows<'a> {
     scan: &'a Source<'a>,
     objects: Vec<u32>,
     next: Vec<u32>,
-    pairs: Option<Vec<u32>>,
+    pairs: Option<Pairs>,
     shift: usize,
 }
 
@@ -28,35 +67,33 @@ impl Rows<'_> {
             let range = self.scan.advance(&mut self.next, p, w);
             if let Some(pairs) = &mut self.pairs {
                 w.buffered += range.len() as u64;
-                pairs.extend(self.objects[range].iter().map(|o| (o << self.shift) | p));
+                pairs.extend(&self.objects[range], p, self.shift);
             } else if !self.objects[range].iter().all(|&o| emit([s, p, o], w)) {
                 return false;
             }
         }
-        if let Some(pairs) = &mut self.pairs {
-            if !pairs.is_sorted() {
-                w.sorted += pairs.len() as u64;
-                pairs.sort_unstable();
-            }
-            let low = (1u32 << self.shift) - 1;
-            for &key in pairs.iter() {
-                if !emit([s, key & low, key >> self.shift], w) {
-                    return false;
-                }
-            }
-            pairs.clear();
-        }
-        true
+        self.pairs
+            .as_mut()
+            .is_none_or(|pairs| pairs.emit(s, self.shift, w, emit))
     }
 }
 
 impl Source<'_> {
+    fn wide_pairs(&self) -> bool {
+        width(self.index.domain[1].len()) + width(self.index.domain[2].len()) > 32
+    }
     fn source(&self, objects: Vec<u32>, pairs: Option<usize>, w: &mut Work) -> Rows<'_> {
         Rows {
             scan: self,
             objects,
             next: self.initial(w),
-            pairs: pairs.map(Vec::with_capacity),
+            pairs: pairs.map(|cap| {
+                if self.wide_pairs() {
+                    Pairs::Wide(Vec::with_capacity(cap))
+                } else {
+                    Pairs::Packed(Vec::with_capacity(cap))
+                }
+            }),
             shift: width(self.index.domain[1].len()),
         }
     }
@@ -182,12 +219,12 @@ impl Source<'_> {
         };
         let n = self.cuts.len();
         let p = self.index.domain[1].len();
-        let shift = width(p);
-        if footprint(n) > self.budget || sop && shift + width(self.index.domain[2].len()) > 32 {
+        let wide = sop && self.wide_pairs();
+        if footprint(n) > self.budget || wide && !scale::allow() {
             return false;
         }
         let maximum = if sop { self.sop_bound(w) } else { 0 };
-        if n + p + maximum + forest.transpose_slots() > self.budget {
+        if n + p + maximum * (1 + usize::from(wide)) + forest.transpose_slots() > self.budget {
             return false;
         }
         let objects = self.restore(w);
@@ -199,6 +236,20 @@ impl Source<'_> {
     }
 
     pub(super) fn subjects_first(&mut self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
+        self.subject_order(sop, scale::allow(), w, emit)
+    }
+
+    pub(super) fn subject_order(
+        &mut self,
+        sop: bool,
+        wide_ok: bool,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        let wide = sop && self.wide_pairs();
+        if wide && !wide_ok {
+            return false;
+        }
         let n = self.cuts.len();
         let m = self.cuts.ones();
         let predicates = self.index.domain[1].len();
@@ -217,7 +268,6 @@ impl Source<'_> {
         };
         if n + footprint(m).max(m + predicates + directory) > self.budget
             || signed && shift + width(m) > 32
-            || sop && shift + width(self.index.domain[2].len()) > 32
         {
             return false;
         }
@@ -235,7 +285,7 @@ impl Source<'_> {
             // Budget the largest reordered S run exactly before emitting
             // anything. A rejection is charged and safe to fall back.
             let mut next = self.initial(w);
-            let free = self.budget - (n + m + predicates + directory);
+            let free = (self.budget - (n + m + predicates + directory)) / (1 + usize::from(wide));
             if !self.subject_runs(&ends, m, w, |r, w| {
                 let mut degree = 0;
                 for &p in &labels[r] {

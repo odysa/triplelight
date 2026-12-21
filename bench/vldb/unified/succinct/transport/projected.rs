@@ -1,8 +1,8 @@
 //! Object-first orders consume a single carry over the PS axis. POS
 //! consumes one per predicate, staging the remaining owners at the end.
 use super::{
-    footprint, width, Alphabet, Bits, Order, Relation, Selection, Sink, Source, Triple, Values,
-    Work, SLOTS,
+    footprint, scale, width, Alphabet, Bits, Order, Relation, Selection, Sink, Source, Triple,
+    Values, Work,
 };
 
 impl Relation {
@@ -26,7 +26,7 @@ impl Relation {
             return false;
         }
         let mut bitmap = None;
-        let mut budget = SLOTS;
+        let mut budget = scale::grant();
         if map && prefix.is_empty() && order[0] != 2 {
             if let Alphabet::Bitmap { base, bits } = &self.domain[2] {
                 let marks = (Bits::stream_bytes(n) / 4) as usize;
@@ -109,9 +109,11 @@ impl Relation {
             || footprint(n) > budget
             || predicates > 65536
             || !self.bands.carry_admitted(&(0..m), n, budget - n, w)
-            || (order[0] == 2 && width(self.domain[0].len()) + width(predicates) > 32)
         {
             return false;
+        }
+        if order[0] == 2 && width(self.domain[0].len()) + width(predicates) > 32 {
+            return scale::allow() && self.ordinal_objects(None, order[1] == 0, budget, w, emit);
         }
         let mut tags = vec![0; n];
         let mut tmp = vec![0; n.min(budget - n)];
@@ -145,6 +147,7 @@ impl Relation {
 #[cfg(test)]
 mod tests {
     use super::super::super::{Orientation, Shape};
+    use super::super::SLOTS;
     use super::*;
     use crate::contract::{Index, ORDERS};
 

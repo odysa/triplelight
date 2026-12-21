@@ -3483,3 +3483,96 @@ exercise truncation, corrupted counts and order below the outer checksum,
 every support format, exact scratch cutoffs, all six orders and both
 signed and unsigned envelopes. Five additional configurations each
 passed the external 262-case validator.
+
+## A59. Wide owner tags and an explicit scale refusal
+
+A full OPS or OSP traversal can exceed a 32-bit combined SP code long
+before the number of nonempty SP rows exceeds 32 bits. The older tile
+operator can already process wide codes in bounded tiles in flat
+indexes. It cannot consume overlapping projections and can reject an
+oversized OSP tie. A59 adds a wide route to full stable carries. The
+image is unchanged.
+
+```text
+flat or projected Y
+    PS ordinals → stable carries to object runs
+                     ├─ OPS → ordinal order
+                     └─ OSP → sort by (subject, ordinal) only within ties
+    pair dictionary (S:u32,P:u16) → resolve tags → translate RDF IDs
+SOP
+    restored object codes → subject-local (O:u32,P:u32) sort → translate
+```
+
+Enable `TL_SUCCINCT_WIDE=ordinal` with the existing sweep and projection
+controls. The number of predicates must be at most 65,536. For each of
+`m` nonempty PS rows store a u32 subject and a u16 predicate temporarily
+and carry the u32 row number. Each object occurs at most once in one PS
+row. Hence stable carries already give strictly increasing ordinals in
+each object run, which is OPS order. For OSP sort on subject and then
+ordinal. Ordinals of one subject increase with predicate. The original
+32-bit routes still serve narrow domains. SOP expands each local sort
+key to two u32 words only when required. It charges the largest subject
+before emitting anything, counting the admission pass even if declined.
+
+`TL_SUCCINCT_SWEEP_MIB` sets a process-wide per-operation scratch grant
+in MiB, default 64. As before 64 KiB is reserved for short paths and
+stack. Invalid, zero and overflowing declarations grant zero slots.
+This cap covers explicit temporary sweep arrays. It excludes the
+immutable index, result consumer, binary and allocator. A low cap can
+still cause the ordinary scalar fallback. Work charges each temporary
+owner and ordinal write, every sort submission and all immutable index
+accesses using the prior counter convention. Temporary array reads
+during sorting are outside the nominal index read counter.
+
+**Space proof.** Let `n` be distinct edges and `V(n)` the byte count of
+one rank vector with 512-bit samples. Units of the following inequalities
+are u32 words. A wide full carry reserves `n+m+⌈m/2⌉` words and reuses
+`t≤n` more between support expansion and the object pass. It requires
+`t≥⌊n/2⌋` plus the existing direct-column admission check if needed.
+The source-order route on unsigned supports occupies at most
+`n+m+P+2L` words for `P` predicates and maximum subject degree `L`,
+or the earlier peak for the initial inversions, whichever is larger.
+Restoring the projection has a separate peak of
+`n+⌊n/2⌋+2V(n)/4` words. One marker of size `V(n)/4` can remain live
+during source emission, plus an optional object map of at most `n/4`
+words. The dense POS optimization can use `n` words for the restored
+objects and at most `3n+⌈n/32⌉` more for support, offsets, live flags
+and the largest predicate, plus the same marker and map.
+
+**Scope.** [The preflight calculator](../bench/vldb/unified/succinct/scale_budget.py)
+models the ordinary fused A47 builder on a 64-bit host with the
+single-pass scatter and default stable projection construction.
+Leave forest, chain, terminal, quotient and cut-selection alternatives
+unset. Set `TL_SUCCINCT_BUILD=fused`, `TL_SUCCINCT_ASSEMBLY=emit` and
+`TL_SUCCINCT_AXIS=ternary-price`. The object projection is at most
+`(1+⌈log₂ n⌉)V(n)` bytes because the unprojected candidate participates.
+The SP section is at most `(1+⌈log₂ P⌉)V(n)`. An alphabet of length `u`
+can always use a list. Its Elias–Fano alternative has at most `2u`
+high bits and at most `u(64−⌊log₂ u⌋)` low bits. Maximize the latter
+at the domain bound and just below powers of two. The calculator
+includes rounding, smaller special encodings and header slack.
+Build estimates use the capacity of live large arrays under the
+tested Rust doubling convention, including overlap on reallocation,
+plus the 24-byte-per-row raw input. These are planning bounds on
+array contents. RSS, address-space reservation by the allocator and
+timings require actual measurements. They exclude the external RDF
+dictionary and other programs.
+
+For 100,000,000 rows, at most 92,498,623 subjects and 8,604 predicates,
+the [preflight](../bench/vldb/unified/succinct/results/scale-a59/admit.json)
+allows a 1,792 MiB sweep grant inside a 24 GiB process cap. The largest
+modeled sweep needs 1,726,628,040 bytes including the stack allowance.
+[At 1,253,567,798 rows](../bench/vldb/unified/succinct/results/scale-a59/refuse.json)
+the input vector alone requests 30,085,627,152 bytes, exceeding the
+25,769,803,776-byte cap before any index construction. This is a
+reproducible preflight refusal. No allocation failure was induced.
+
+Run `python3 -B scale_budget.py --rows 100000000` and repeat with
+`--rows 1253567798`, which exits 2. Audit with `python3 -B -m unittest
+test_scale_budget`. The 153 combined tests include exact-grant and
+one-word-short admission, interrupted output, 33-bit SP and OP
+domains, sparse IDs and both projected and flat carries. Repeat
+the `transport::scale` subset with `TL_SUCCINCT_SWEEP=all`,
+`TL_SUCCINCT_FORK_SCAN=all`, `TL_SUCCINCT_WIDE=ordinal` and
+`TL_SUCCINCT_SWEEP_MIB` set first to 0 and then to 1792. These
+checks use small data to force the same width transitions.
