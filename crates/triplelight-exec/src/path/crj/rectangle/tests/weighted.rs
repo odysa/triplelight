@@ -45,7 +45,11 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                 }
             }
             for sweep in [Sweep::Row, Sweep::Column] {
-                for plan in [Strategy::Contact, Strategy::ContactLive] {
+                for plan in [
+                    Strategy::Contact,
+                    Strategy::ContactLive,
+                    Strategy::ContactGroups,
+                ] {
                     let mut contact = paired();
                     contact.mode = Mode::Meeting;
                     let batch =

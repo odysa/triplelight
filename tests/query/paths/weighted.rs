@@ -343,6 +343,8 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact", "column-refuse"),
         ("meeting", "contact-live", "row"),
         ("meeting", "contact-live", "column"),
+        ("meeting", "contact-groups", "row"),
+        ("meeting", "contact-groups", "column"),
         ("cover", "cells", "row"),
         ("cover", "cells", "column"),
         ("cover-reverse", "cells", "row"),
