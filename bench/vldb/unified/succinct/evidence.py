@@ -39,6 +39,8 @@ BANDS = {
 }
 A20 = "5cbb8bcd18a96d5a01a8aef81246e2b7d7e93e2e"
 JOINT = {f"a20-{extra}": A20 for extra in ("off", "0", "1", "5")}
+A21 = "c3b9c5b2d71a44e0e46bafad23ea796db2a97085"
+LIVE = {f"a21-{on}": A21 for on in ("0", "1")}
 PRICE_DRIVER = "67489e2e0e6105bb9d662ea5e718a291c2caff70"
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
@@ -55,6 +57,7 @@ REVISIONS = {
     **ENVELOPES,
     **BANDS,
     **JOINT,
+    **LIVE,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -107,7 +110,8 @@ def audit(path, fixture, version):
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
-    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES or version in ENVELOPES or version in BANDS or version in JOINT
+    families = (SLICES, DIRECTORIES, ENVELOPES, BANDS, JOINT, LIVE)
+    leaves = version.endswith("-64") or any(version in family for family in families)
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
@@ -195,6 +199,16 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in LIVE:
+                audit_joint(path, "0")
+                original = RESULTS / "a20-0" / path.name
+                reference = audit(original, fixture, "a20-0")
+                changed = {op for op in counters if counters[op] != reference[op]}
+                if version == "a21-1" and fixture == "repeated":
+                    require(changed == {"common_sp"}, (path, changed))
+                    require(counters["common_sp"][2] < reference["common_sp"][2], path)
+                else:
+                    require(not changed, (path, changed))
             if version in JOINT:
                 audit_joint(path, version.split("-")[1])
             if version in BANDS:
@@ -338,7 +352,9 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version in JOINT:
+            if version in LIVE:
+                env.update(joint_env("0"), TL_SUCCINCT_LIVE=version.split("-")[1])
+            elif version in JOINT:
                 env.update(joint_env(version.split("-")[1]))
             elif version in BANDS:
                 env.update(band_env(version))
@@ -376,8 +392,8 @@ def replay(version, fixture, source, output):
         require(m[k] == original[k], f"image mismatch {k}")
     if version in BANDS:
         require(m["band_mask"] == original["band_mask"], "different split")
-    if version in JOINT:
-        audit_joint(path, version.split("-")[1])
+    if version in JOINT or version in LIVE:
+        audit_joint(path, "0" if version in LIVE else version.split("-")[1])
     print(f"Replayed {version} {fixture} with identical work counts and image size.")
 
 
