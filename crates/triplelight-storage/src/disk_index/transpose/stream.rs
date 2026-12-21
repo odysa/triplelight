@@ -2,6 +2,7 @@
 //! then refund legal coalescences in rank order. Never retain the source
 //! directories, the output directory, a spool, or an array of last keys.
 mod place;
+mod schedule;
 #[cfg(test)]
 mod tests;
 
@@ -18,30 +19,45 @@ use std::{io, path::Path};
 /// Every arm therefore has exactly the same physical adjacency relation.
 #[derive(Clone, Copy, Default)]
 struct Slot {
-    // Completion ordinal first, then logical byte offset after the header.
-    offset: u64,
+    // The low 16 bits retain the local length and the primary choice.
+    // Before placement, the remaining bits hold alternative choices and
+    // the inverse completion permutation. Afterwards they hold the offset.
+    packed: u64,
+    arrival: u32,
     crc: u32,
-    flags: u16,
-    choices: u16,
 }
 
 const _: () = assert!(size_of::<Slot>() == 16);
 const FIXED: usize = 2 * READ_BYTES + (128 << 10);
-const MIXED: u16 = 1 << 14;
-const CONTINUES: u16 = 1 << 15;
-const _: () = assert!(27 + 24 * super::ROWS < MIXED as usize);
+const BORROW: u64 = 1 << 13;
+const MIXED: u64 = 1 << 14;
+const CONTINUES: u64 = 1 << 15;
+const _: () = assert!(27 + 24 * super::ROWS < BORROW as usize);
+const _: () = assert!((u32::MAX as u64) * 6171 < (1 << 48));
 
 impl Slot {
     fn local(self) -> u16 {
-        self.flags & !(MIXED | CONTINUES)
+        (self.packed & (BORROW - 1)) as u16
+    }
+
+    fn choice(arm: usize) -> u64 {
+        if arm == 0 { BORROW } else { 1 << (15 + arm) }
     }
 
     fn size(self, arm: usize) -> u16 {
-        if self.choices & (1 << arm) != 0 {
+        if self.packed & Self::choice(arm) != 0 {
             shared::REFERENCE as u16
         } else {
             self.local()
         }
+    }
+
+    fn place(&mut self, offset: u64) {
+        self.packed = (offset << 16) | (self.packed & (MIXED - 1));
+    }
+
+    fn offset(self) -> u64 {
+        self.packed >> 16
     }
 }
 
@@ -50,6 +66,7 @@ struct Plan {
     body: u64,
     local: u64,
     peak: usize,
+    writer: schedule::Choice,
 }
 
 fn fixed(blocks: usize, predicates: usize) -> usize {
@@ -123,6 +140,7 @@ impl Plan {
             body: 0,
             local: 0,
             peak: 0,
+            writer: schedule::Choice::default(),
         })
     }
 
@@ -133,6 +151,7 @@ impl Plan {
         share: bool,
         arms: [(&str, Price); N],
         trace: bool,
+        policy: schedule::Mode,
     ) -> io::Result<Option<Self>> {
         const { assert!(N > 0 && N <= u16::BITS as usize) };
         let mut plan = Self::allocate(input.osp.blocks())?;
@@ -154,21 +173,22 @@ impl Plan {
                         descriptor.as_ref().filter(|_| share),
                         arms[0].1,
                     );
-                    let flags = local.len() as u16
+                    let flags = local.len() as u64
                         | if keys > 1 { MIXED } else { 0 }
                         | if continues { CONTINUES } else { 0 };
                     *slot = Slot {
-                        offset: seq,
-                        flags,
+                        arrival: seq,
+                        packed: flags,
                         crc: block_codec::crc32c(bytes),
-                        choices: 0,
                     };
                     seq += 1;
                     independent.account(keys, slot.local(), 0);
                     for (i, &(_, price)) in arms.iter().enumerate() {
                         let borrow =
                             donor != 0 && (i == 0 || price.borrow(keys, local.len(), donor.into()));
-                        slot.choices |= u16::from(borrow) << i;
+                        if borrow {
+                            slot.packed |= Slot::choice(i);
+                        }
                         ordered[i].account(keys, slot.size(i), if borrow { donor } else { 0 });
                     }
                     Ok(())
@@ -178,17 +198,16 @@ impl Plan {
         // many bytes a price saves, scatter adjacency is ordinal adjacency.
         let mut scatter = ordered.clone();
         let mut next = None;
-        for slot in &mut plan.slots {
-            let mixed = slot.flags & MIXED != 0;
-            let continues = slot.flags & CONTINUES != 0;
-            let adjacent = next == Some(slot.offset);
-            next = Some(slot.offset + 1);
+        for slot in &plan.slots {
+            let mixed = slot.packed & MIXED != 0;
+            let continues = slot.packed & CONTINUES != 0;
+            let adjacent = next == Some(slot.arrival);
+            next = Some(slot.arrival + 1);
             independent.coalesce(slot.local(), mixed, continues);
             for i in 0..N {
                 ordered[i].coalesce(slot.size(i), mixed, continues);
                 scatter[i].coalesce(slot.size(i), mixed, continues && adjacent);
             }
-            slot.offset = plan.body;
             plan.body += u64::from(slot.size(0));
             plan.local += u64::from(slot.local());
         }
@@ -208,7 +227,16 @@ impl Plan {
                 plan.body, plan.local, plan.peak
             );
         }
-        Ok(arms[0].1.accepts(&ordered[0], &independent).then_some(plan))
+        if !arms[0].1.accepts(&ordered[0], &independent) {
+            return Ok(None);
+        }
+        plan.writer = schedule::choose(&mut plan.slots, policy, &arms, trace)?;
+        let mut offset = 0;
+        for slot in &mut plan.slots {
+            slot.place(offset);
+            offset += u64::from(slot.size(0));
+        }
+        Ok(Some(plan))
     }
 
     fn replay(
@@ -216,12 +244,17 @@ impl Plan {
         input: &Inputs,
         mut emit: impl FnMut(u32, Slot, &[Key], &[u8]) -> io::Result<()>,
     ) -> io::Result<()> {
+        let mut arrival = 0;
         let peak = input
             .osp
             .scatter(input.ranges.clone(), |id, rows, descriptor, _| {
                 let slot = self.slots[id as usize];
                 let local;
-                let bytes: &[u8] = if slot.choices & 1 == 0 {
+                if slot.arrival != arrival {
+                    return Err(invalid("POS replay changed completion order"));
+                }
+                arrival += 1;
+                let bytes: &[u8] = if slot.packed & BORROW == 0 {
                     local = input.version.encode(rows)?;
                     &local
                 } else {
@@ -253,7 +286,14 @@ pub(super) fn build(
     let Some(input) = Inputs::open(dir, budget, trace)? else {
         return Ok(None);
     };
-    let Some(plan) = Plan::collect(&input, share, [("configured", price)], trace)? else {
+    let Some(plan) = Plan::collect(
+        &input,
+        share,
+        [("configured", price)],
+        trace,
+        schedule::Mode::configured()?,
+    )?
+    else {
         return Ok(None);
     };
     plan.write(dir, input, trace).map(Some)
@@ -272,7 +312,7 @@ pub fn audit_pos(dir: &Path, budget: usize) -> io::Result<()> {
         ("light_transfer", Price::new(Some(100), 0)),
         ("transfer", Price::new(Some(1000), 0)),
     ];
-    let plan = Plan::collect(&input, true, arms, true)?
+    let plan = Plan::collect(&input, true, arms, true, schedule::Mode::configured()?)?
         .ok_or_else(|| invalid("unpriced POS source declined"))?;
     plan.verify(dir, input)
 }

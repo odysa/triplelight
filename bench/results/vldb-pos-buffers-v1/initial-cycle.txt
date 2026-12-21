@@ -1,0 +1,22 @@
+deslop-please: indexing workspace...
+error[tangle]: 3 things know each other in a circle, across 3 modules
+  --> crates/triplelight-storage/src/disk_index/transpose/stream.rs:233:1
+  = note: members: triplelight_storage::disk_index::transpose::stream::Plan, triplelight_storage::disk_index::transpose::stream::schedule::Choice, triplelight_storage::disk_index::transpose::stream::schedule::choose
+  = note: written in: triplelight_storage::disk_index::transpose::stream, triplelight_storage::disk_index::transpose::stream::place, triplelight_storage::disk_index::transpose::stream::schedule
+  = note: crates/triplelight-storage/src/disk_index/transpose/stream.rs:233:1: `triplelight_storage::disk_index::transpose::stream::Plan` knows `triplelight_storage::disk_index::transpose::stream::schedule::choose` by 1 item: choose
+  = note: crates/triplelight-storage/src/disk_index/transpose/stream/schedule.rs:163:1: `triplelight_storage::disk_index::transpose::stream::schedule::Choice` knows `triplelight_storage::disk_index::transpose::stream::Plan` by 3 items: Plan, Plan::slots, Plan::replay
+  = note: crates/triplelight-storage/src/disk_index/transpose/stream.rs:69:1: `triplelight_storage::disk_index::transpose::stream::Plan` knows `triplelight_storage::disk_index::transpose::stream::schedule::Choice` by 4 items: Choice, <Choice as Default>::default, Choice::check, Choice::write; also at crates/triplelight-storage/src/disk_index/transpose/stream/place.rs:74:1
+  = note: crates/triplelight-storage/src/disk_index/transpose/stream/schedule.rs:91:1: `triplelight_storage::disk_index::transpose::stream::schedule::choose` knows `triplelight_storage::disk_index::transpose::stream::schedule::Choice` by 4 items: Choice, <Choice as Default>::default, Choice::tracks, Choice::expected
+    ┌─▶ triplelight_storage::disk_index::transpose::stream::Plan
+    │     ┃ stream.rs:233           Plan::collect uses choose
+    │     ▼
+    │   triplelight_storage::disk_index::transpose::stream::schedule::choose
+    │     │ stream/schedule.rs:91   choose uses Choice::{self, tracks, expected}, <Choice as Default>::default
+    │     ▼
+    │   triplelight_storage::disk_index::transpose::stream::schedule::Choice
+    │     │ stream/schedule.rs:163  Choice::write uses Plan::{self, slots, replay}
+    └─────┘
+    not drawn: 1 more tie
+
+deslop-please: 1 error, well done!
+deslop: new structure findings (fix them from first principles, see AGENTS.md)

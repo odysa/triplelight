@@ -34,7 +34,7 @@ impl<'a> Runs<'a> {
     }
 
     fn push(&mut self, id: u32, slot: Slot, bytes: &[u8], entry: &[u8; 36]) -> io::Result<()> {
-        if self.offset + self.body.len() as u64 != slot.offset
+        if self.offset + self.body.len() as u64 != slot.offset()
             || self.body.len() + bytes.len() > self.body.capacity()
             || self.entries.len() + entry.len() > self.entries.capacity()
         {
@@ -42,7 +42,7 @@ impl<'a> Runs<'a> {
         }
         if self.body.is_empty() {
             self.first = id;
-            self.offset = slot.offset;
+            self.offset = slot.offset();
         }
         self.body.extend_from_slice(bytes);
         self.entries.extend_from_slice(entry);
@@ -71,19 +71,25 @@ impl Plan {
             .open(dir.join("pos"))?;
         file.write_all_at(&input.header, 0)?;
         let at = HEADER + self.body;
-        let mut runs = Runs::new(&file, at);
-        self.replay(&input, |id, slot, rows, bytes| {
-            let entry = directory_entry(id, rows[rows.len() - 1], slot.crc, bytes.len() as u32);
-            runs.push(id, slot, bytes, &entry)
-        })?;
-        runs.flush()?;
+        let writes = if let Some(mut buffered) = self.writer.buffer(&self.slots, &file, at) {
+            self.replay(&input, |id, slot, rows, bytes| {
+                let entry = directory_entry(id, rows[rows.len() - 1], slot.crc, bytes.len() as u32);
+                buffered.push(id, bytes, &entry)
+            })?;
+            buffered.finish()?
+        } else {
+            let mut runs = Runs::new(&file, at);
+            self.replay(&input, |id, slot, rows, bytes| {
+                let entry = directory_entry(id, rows[rows.len() - 1], slot.crc, bytes.len() as u32);
+                runs.push(id, slot, bytes, &entry)
+            })?;
+            runs.flush()?;
+            runs.writes
+        };
+        self.writer.check(writes)?;
         if trace {
-            eprintln!(
-                "pos_writes payload_directory={} header_footer=2",
-                runs.writes
-            );
+            eprintln!("pos_writes payload_directory={writes} header_footer=2");
         }
-        drop(runs);
         let mut previous = None;
         let footer = super::super::source::directory(
             &file,
@@ -116,7 +122,7 @@ impl Plan {
         pos.canonical(input.osp.rows(), self.local)?;
         let mut offset = 0;
         for slot in &mut self.slots {
-            slot.offset = offset;
+            slot.place(offset);
             offset += u64::from(slot.local());
         }
         let mut decoded = Vec::new();
@@ -137,7 +143,7 @@ impl Plan {
             if local.len() != usize::from(slot.local()) {
                 return Err(invalid("independent POS recompression changed length"));
             }
-            pos.compare(id, slot.offset, rows, local, &mut decoded)?;
+            pos.compare(id, slot.offset(), rows, local, &mut decoded)?;
             checked += rows.len() as u64;
             Ok(())
         })?;
