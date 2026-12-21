@@ -6,11 +6,30 @@ from pathlib import Path
 
 import panel
 import band_census
+import stream_panel
 
 ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_streamed_source_and_fragmented_scan_cost(self):
+        builds = list(stream_panel.replay(ROOT / "source-v8.jsonl"))
+        self.assertEqual(sum(r["n"] for r in builds), 24)
+        by_source = {(r["case"], r["cap"]): r for r in builds}
+        self.assertTrue(all(r["scratch_bytes"] == 0 for r in builds))
+        self.assertEqual(by_source["huge", 4096]["parts"], 245)
+        self.assertEqual(by_source["huge", 4096]["sorted"], 0)
+        self.assertEqual(by_source["citations", 65536]["image_bytes"], 1101292)
+        runs = panel.replay(ROOT / "windows-v8.jsonl")
+        self.assertEqual(sum(r["n"] for r in runs), 60)
+        by_case = {(r["data"], r["arm"]): r for r in runs}
+        for graph in ["ontology", "citations"]:
+            for arm, limit in [("window4", 4096), ("window64", 65536)]:
+                query = by_case[graph, arm]
+                self.assertEqual(query["bytes"], by_source[graph, limit]["image_bytes"])
+                self.assertEqual(query["operations"]["pos"]["sorted"], query["rows"])
+                self.assertEqual(query["operations"]["pso"]["sorted"], 0)
+
     def test_selective_forward_support_has_no_hidden_reverse_change(self):
         reports = panel.replay(ROOT / "pruned-v7.jsonl")
         self.assertEqual(sum(r["n"] for r in reports), 96)

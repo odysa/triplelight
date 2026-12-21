@@ -1276,3 +1276,133 @@ nice -n 15 python3 -B "$d/panel.py" "$new_masks" --binary /tmp/tl-panel \
   --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
   --arms six dual anchors catalog pruned anchor7 catalog7 pruned7
 ```
+
+## Bounded input and source-ordered predicate fragments
+
+The [streamed builder](../bench/vldb/unified/adaptive/streamed.rs)
+accepts a fallible iterator of **strictly** ascending SPO rows, an
+optional scratch file, a positive row cap, a policy and its demand
+function. It rejects duplicates, descending records and input errors
+even across window boundaries. The ordinary slice builder retains
+its set semantics by collapsing equal adjacent rows before invoking
+this strict path. The file probe rejects incomplete 24-byte records.
+Neither path writes to the supplied scratch file.
+
+```mermaid
+flowchart LR
+  A[Before, full sorted source] --> B[Group every predicate at once]
+  B --> C[One part per predicate]
+  D[After, strict sorted row stream] --> E[At most cap rows per window]
+  E --> F[Build compressed predicate fragments]
+  F --> G[Sort fragment descriptors only]
+  G --> H[Concatenate fixed source or fixed object tails]
+  G --> I[Heap merge overlapping object orders]
+```
+
+Each window holds at most min(cap, 2³²−1) uncompressed rows. It groups
+them by predicate and finishes each predicate with the requested
+local representation. Retain the compressed output across windows.
+Sort the completed fragment structures in place by predicate, first
+subject, an indicator of multiple subjects and minimum object. For a
+fixed predicate, subject ranges are nondecreasing. If several fragments
+start at the same subject, all but possibly the last contain only that
+subject. Their minimum objects are strictly increasing. A fragment with
+additional subjects sorts after them even if its later subjects have
+smaller objects. The key therefore recovers the exact predicate-local
+stream order without storing a window ordinal or sorting edges again.
+
+A fragmented image uses `TLTILE02` with the same byte accounts as
+`TLTILE01`, allowing consecutive parts for one predicate. Opening
+verifies that a repeated predicate has ordered disjoint source spans
+or one shared boundary subject with strictly ordered object ranges.
+The latter check may inspect that subject's occurrence stream.
+A single-window build writes the original version and must match
+the loaded control byte for byte.
+
+For fixed (s,p), binary searches on fragment subject bounds restrict
+the participating parts. Their objects concatenate in order. For fixed
+(o,p), all candidate fragments may need testing. Their matches still
+concatenate by ascending subject. Even when two fragments share a
+boundary subject, the same object cannot occur there twice. This gives
+ordered tails for both directions. Membership checks and intersections
+that cross fragments use these actual global IDs. A single-part tail
+retains its direct compressed operators. A full PSO scan can concatenate
+all fragments. A full POS scan merges the object-ordered streams for
+each repeated predicate. Other orders merge when a free field precedes
+the predicate and a single predicate cannot be established. The reader
+charges each heap insertion, buffered cursor and decoded head.
+
+For N rows, window size W and F output fragments, temporary construction
+space is O(W) beyond resident output for the tested addressed bands,
+plus O(log F) stack for sorting the fragment descriptors in place.
+A predicate occurring in f windows can have f separate local
+dictionaries, and F can approach N on pathological input. Serialized
+framing, duplicated local axes, in-memory vector capacity and all final
+compressed fragments remain costs. The full output must fit memory.
+This bounds the builder's input working set and eliminates its own
+scratch spill. It does not bound total RSS by W or eliminate upstream
+dictionary construction and initial source ordering.
+
+The API and eighteen Rust tests are at
+`b81422f31f9312ca9b5f1f378b59ef77becc1f77`. Tests include all 256
+binary-coordinate relations in one-row windows, a source with over
+4,100 objects, all six orders, seeks, ranges, mixed intersections,
+malformed order, duplicate input and source errors.
+
+### File and query training panels
+
+The [file ledger](../bench/vldb/unified/adaptive/evidence/source-v8.jsonl)
+and [query ledger](../bench/vldb/unified/adaptive/evidence/windows-v8.jsonl)
+use `aaa59a09cb64136df89b65260bc5f29da1cff4b3`. All 24 file and 60
+query processes completed. Each file process read a raw sorted u64
+triple stream, timed building and writing separately, then compared
+every SPO result of the in-memory index to a second pass over that
+file. The loaded control first collected all triples. The streamed
+arms used a 64 KiB reader. Each process used a fresh scratch file,
+which stayed empty. Output files were measured and hashed separately.
+The one-window streamed image equaled the loaded image for each case.
+The query panel separately serialized and reopened each measured
+layout before timed operations, with the input vector already resident.
+
+| Input | Cap in rows | Parts | Image bytes | Build with reads ms | Peak process MiB |
+|---|---:|---:|---:|---:|---:|
+| Ontology | Loaded | 5 | 345,976 | 8.59 | 8.52 |
+| Ontology | 65,536 | 10 | 345,076 | 7.55 | 5.76 |
+| Ontology | 4,096 | 90 | 333,444 | 7.23 | 4.41 |
+| Citations | Loaded | 1 | 1,026,112 | 35.02 | 26.47 |
+| Citations | 65,536 | 6 | 1,101,292 | 29.64 | 6.80 |
+| Citations | 4,096 | 87 | 1,253,976 | 27.24 | 4.85 |
+| One subject, 1M edges | Loaded | 1 | 3,320,432 | 58.20 | 92.34 |
+| One subject, 1M edges | 65,536 | 16 | 2,782,260 | 41.72 | 10.38 |
+| One subject, 1M edges | 4,096 | 245 | 2,235,304 | 37.36 | 5.26 |
+
+The million-edge fixture fixes both subject and predicate at u64::MAX
+and uses consecutive objects starting at zero. Its local axes require
+no gap payload. Smaller windows reduced its target widths. Citation
+windows had the opposite storage effect. Medians pool two process
+starts per case on a shared development host. The process peak includes
+serialization and verification. The file ledger includes whole-process
+CPU time and block I/O, without attributing those counts solely to
+construction.
+
+| Input | Cap | Forward µs | Reverse µs | PSO ms | POS ms |
+|---|---|---:|---:|---:|---:|
+| Citations | All | 5.48 | 2.08 | 102.6 | 17.1 |
+| Citations | 65,536 | 5.44 | 3.38 | 99.0 | 23.7 |
+| Citations | 4,096 | 2.00 | 17.02 | 32.7 | 37.8 |
+| Random | All | 1.67 | 1.00 | 300.0 | 60.4 |
+| Random | 65,536 | 1.75 | 6.04 | 296.4 | 127.6 |
+| Random | 4,096 | 0.67 | 20.17 | 73.6 | 131.9 |
+
+The expensive reverse probes and POS merge are direct counterexamples
+to a general claim that smaller working windows improve query speed.
+On citations every fragmented full POS scan submitted 352,807 records
+to a heap. Both PSO and single-predicate SPO needed zero heap records.
+
+```sh
+nice -n 15 python3 -B "$d/stream_panel.py" "$new_source" --binary /tmp/tl-panel --input "$registered_dumps"
+nice -n 15 python3 -B "$d/panel.py" "$new_windows" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six dual anchors window64 window4
+python3 -B "$d/stream_panel.py" "$d/evidence/source-v8.jsonl" --replay
+```
