@@ -152,13 +152,17 @@ impl Matrix {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn tags_for(start: usize, end: usize) -> Vec<u32> {
+        (start..end).map(|i| i as u32).collect()
+    }
+
     #[test]
     fn byte_and_scalar_streams_match_stable_subrange() {
         let positions = (0usize..159).filter(|i| (i.wrapping_mul(53usize) + 13) % 103 < 67);
         let bits = Bits::starts(159, positions);
         for start in 0..70 {
             for end in start..=159 {
-                let tags = (start..end).map(|i| i as u32).collect::<Vec<_>>();
+                let tags = tags_for(start, end);
                 let mut direct = vec![0; tags.len()];
                 let mut bytes = vec![0; tags.len()];
                 let mut w = Work::default();
@@ -169,6 +173,10 @@ mod tests {
                 expected.sort_by_key(|&i| bits.test(i as usize, &mut w));
                 assert_eq!(direct, expected);
                 assert_eq!(bytes, expected);
+                let mut paired = tags_for(start, end);
+                let mut spill = vec![0; zero.len().min(paired.len() - zero.len()) + 1];
+                bits.paired(start..end, zero.len(), &mut paired, &mut spill, &mut w);
+                assert_eq!(paired, expected);
             }
         }
     }
