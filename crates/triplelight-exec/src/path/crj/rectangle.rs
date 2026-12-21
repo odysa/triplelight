@@ -23,11 +23,23 @@ const PENDING: usize = 0;
 pub(in crate::path) enum Strategy {
     Cells,
     Contact,
+    ContactLive,
     Retire,
     Hub,
     Matching,
     Two,
     TwoMatched,
+}
+
+impl Strategy {
+    fn contact(self) -> Option<super::search::ContactPlan> {
+        use super::search::ContactPlan;
+        match self {
+            Self::Contact => Some(ContactPlan::Sample),
+            Self::ContactLive => Some(ContactPlan::Live),
+            _ => None,
+        }
+    }
 }
 
 /// A malformed request must never silently run the uncapped plan.
@@ -352,11 +364,11 @@ fn reservation([n, m]: [u64; 2], strategy: Strategy, slots: Option<usize>, order
     }
     let retained = match order { Order::Narrow => n.min(m), Order::Directed => m };
     let columns = slots.map_or(m, |k| retained.min(k.saturating_sub(1) as u64));
-    let extra = if strategy == Strategy::Contact {
+    let extra = if strategy.contact().is_some() {
         // A fixed representative sample and the receipt fit in 2 KiB.
         // Instead of a linked partition, the existing 128-byte per-key
         // headroom covers one prepaid column ordinal per row and one
-        // first-neighbor frequency map with slack per column.
+        // first-neighbor frequency map and live link per column.
         2048
     } else if matches!(strategy, Strategy::Two | Strategy::TwoMatched) {
         // A column can have only one singleton group, one permanent
@@ -452,13 +464,14 @@ fn count_axes<I>(
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
     let distinct = matches!(order, Order::Directed).then_some(lengths);
-    let cells = if strategy == Strategy::Contact {
+    let contact = strategy.contact();
+    let cells = if contact.is_some() {
         batch.start_contact()?
     } else {
         batch.start_product(strategy == Strategy::Cells, distinct)?
     };
     let charge = if slots
-        .is_some_and(|k| k < 2 || matches!(strategy, Strategy::Contact | Strategy::Cells | Strategy::Matching | Strategy::TwoMatched))
+        .is_some_and(|k| k < 2 || contact.is_some() || matches!(strategy, Strategy::Cells | Strategy::Matching | Strategy::TwoMatched))
     {
         Err("policy")
     } else {
@@ -467,12 +480,12 @@ fn count_axes<I>(
     let complete = batch.staged(charge, slots, load, |batch, [left, right]| {
         let sources = index(&left, batch)?;
         let targets = index(&right, batch)?;
-        let total = match slots {
-            None if strategy == Strategy::Contact => {
-                let [answers, bulk, scanned] = batch.contact([sources.shore(), targets.shore()])?;
+        let total = match (slots, contact) {
+            (None, Some(plan)) => {
+                let [answers, bulk, scanned] = batch.contact(plan, [sources.shore(), targets.shore()])?;
                 Some(Tally { answers, bulk, scanned, future: 0 })
             }
-            None => discharge(
+            (None, None) => discharge(
                 batch,
                 &sources,
                 targets.band(0, targets.keys.len(), false),
@@ -480,7 +493,7 @@ fn count_axes<I>(
                 cells,
                 &mut LiveRows::default(),
             ),
-            Some(k) => strips(
+            (Some(k), _) => strips(
                 batch,
                 &sources,
                 &targets,

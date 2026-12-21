@@ -2,6 +2,7 @@ use super::*;
 use crate::opt::representation::Sweep;
 
 fn run(
+    plan: Strategy,
     graph: &Triples,
     axes: [&[(TermId, u64)]; 2],
     sweep: Sweep,
@@ -22,10 +23,9 @@ fn run(
     };
     let budget = MemoryBudget::new(limit);
     let batch = Crj::new(graph, positive(false), &cfg, Some(&budget), 0, None).unwrap();
-    let answer =
-        Weighted::new(axes)
-            .unwrap()
-            .count(graph, batch, sweep, Strategy::Contact, None, None);
+    let answer = Weighted::new(axes)
+        .unwrap()
+        .count(graph, batch, sweep, plan, None, None);
     let line = std::fs::read_to_string(&log).unwrap();
     std::fs::remove_file(log).unwrap();
     assert_eq!(answer, expected, "{line}");
@@ -49,6 +49,7 @@ fn hub(n: u64, m: u64, expected: u64) {
         .collect();
     let graph = Triples::new(&edges);
     let line = run(
+        Strategy::Contact,
         &graph,
         [&left, &right],
         Sweep::Row,
@@ -90,7 +91,14 @@ fn failed_contact_consumes_prepaid_arrivals_only_once() {
         edges.extend((x..x + m + 2).map(|i| [i, 8, i + 1]));
         let graph = Triples::new(&edges);
         for sweep in [Sweep::Row, Sweep::Column] {
-            let line = run(&graph, [&left, &right], sweep, 1 << 20, Some(10 * m));
+            let line = run(
+                Strategy::Contact,
+                &graph,
+                [&left, &right],
+                sweep,
+                1 << 20,
+                Some(10 * m),
+            );
             println!("contact_trap {m} {sweep:?} {line}");
             assert!(line.contains(r#""contact":"meeting""#));
             assert_eq!(field(&line, "events"), 2 * (2 * m + 3));
@@ -126,13 +134,46 @@ fn refused_contact_drops_every_prefix_and_never_publishes_a_partial_answer() {
     let axis: Vec<_> = (1..=64).map(|i| (TermId(i), 1)).collect();
     let base = reservation([64; 2], Strategy::Contact, None, Order::Directed).unwrap();
     for limit in [base - 1, base + 2048, base + 65536] {
-        let line = run(&graph, [&axis, &axis], Sweep::Column, limit, None);
+        let line = run(
+            Strategy::Contact,
+            &graph,
+            [&axis, &axis],
+            Sweep::Column,
+            limit,
+            None,
+        );
         assert!(line.contains(r#""contact":"refused""#));
         assert!(line.contains(r#""fallback":true"#));
         assert!(field(&line, "peak_bytes") <= limit);
         assert!(field(&line, "contact_events") <= field(&line, "events"));
         if limit > base {
             assert!(field(&line, "events") > 0)
+        }
+    }
+}
+
+#[test]
+fn live_anchor_discharges_unopened_rows_from_distinct_reverse_arrivals() {
+    // Only 6 reaches 2. Failed probes expose that positive indirectly,
+    // then exhaust the reverse role before row 9 is ever opened.
+    let graph = Triples::new(&[[6, 8, 1], [1, 8, 2]]);
+    let left: Vec<_> = (3..=9).map(|i| (TermId(i), i)).collect();
+    let right = [(TermId(2), 5)];
+    for sweep in [Sweep::Row, Sweep::Column] {
+        for plan in [Strategy::Contact, Strategy::ContactLive] {
+            let line = run(plan, &graph, [&left, &right], sweep, 1 << 20, Some(30));
+            println!("contact_mixed {plan:?} {sweep:?} {line}");
+            assert_eq!(field(&line, "events"), 10);
+            if plan == Strategy::Contact {
+                assert_eq!(field(&line, "pairs"), 7);
+                assert!(line.contains(r#""contact":"meeting""#));
+            } else {
+                assert_eq!(field(&line, "pairs"), 0);
+                assert_eq!(field(&line, "contact_unopened"), 2);
+                assert_eq!(field(&line, "contact_retired"), 1);
+                assert_eq!(field(&line, "contact_reverse_pairs"), 1);
+                assert!(line.contains(r#""contact":"certified""#));
+            }
         }
     }
 }
