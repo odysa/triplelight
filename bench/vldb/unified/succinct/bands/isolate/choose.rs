@@ -2,6 +2,7 @@
 //! two bits for every distinct active prefix. Detaching all labels in one
 //! prefix releases those two bits. Patricia contraction gives at most one
 //! joint reward per branch, even across long runs of unary prefixes.
+mod prepay;
 use super::{cut, price, width, Bits, Code};
 
 const NONE: usize = usize::MAX;
@@ -23,6 +24,7 @@ struct Grant {
     sides: [u32; 2],
     start: u8,
     end: u8,
+    copies: u32,
 }
 
 struct Costs {
@@ -32,6 +34,7 @@ struct Costs {
     grants: Vec<Grant>,
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub(super) struct Plan {
     pub(super) depth: usize,
     pub(super) selected: Vec<(usize, usize)>,
@@ -51,7 +54,13 @@ fn suffix(depth: usize, h: usize) -> usize {
 }
 
 impl Costs {
-    fn profile<C: Code>(values: &[C], positions: &[usize], alphabet: usize, toll: u32) -> Self {
+    fn compile<C: Code>(
+        values: &[C],
+        positions: &[usize],
+        alphabet: usize,
+        toll: u32,
+        reuse: bool,
+    ) -> Self {
         let m = positions.len();
         let depth = width(alphabet);
         let mut slot = vec![0; alphabet];
@@ -84,10 +93,15 @@ impl Costs {
             columns,
             grants: Vec::new(),
         };
+        let mut cache = if reuse && !out.columns.is_empty() {
+            vec![u32::MAX; values.len().next_power_of_two().min(1 << 18)]
+        } else {
+            Vec::new()
+        };
         out.counts[0] = m;
         for (start, &position) in positions.iter().enumerate() {
             let stop = positions.get(start + 1).copied().unwrap_or(values.len());
-            out.branch(&values[position..stop], 0, &slot);
+            out.branch(&values[position..stop], 0, &slot, &mut cache);
         }
         for i in 1..=depth {
             out.counts[i] += out.counts[i - 1];
@@ -96,7 +110,13 @@ impl Costs {
         out
     }
 
-    fn branch<C: Code>(&mut self, labels: &[C], start: usize, slot: &[usize]) -> usize {
+    fn branch<C: Code>(
+        &mut self,
+        labels: &[C],
+        start: usize,
+        slot: &[usize],
+        cache: &mut [u32],
+    ) -> usize {
         let first = labels[0].value();
         if labels.len() == 1 {
             let id = slot[first];
@@ -110,16 +130,35 @@ impl Costs {
         let end = self.depth - bit;
         self.counts[end] += 1;
         let split = labels.partition_point(|x| x.value() & (1 << bit) == 0);
-        let left = self.branch(&labels[..split], end, slot);
-        let right = self.branch(&labels[split..], end, slot);
+        let left = self.branch(&labels[..split], end, slot, cache);
+        let right = self.branch(&labels[split..], end, slot, cache);
         if left == NONE || right == NONE {
             return NONE;
         }
         let id = self.columns.len() + self.grants.len();
+        // Cache hits fold identical subtries. A collision only loses
+        // compression because both prerequisites and run bounds must match.
+        if !cache.is_empty() {
+            let k = ((left as u64) << 32) | right as u64;
+            let mixed = (k ^ ((start as u64) << 51)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+            let entry = &mut cache[(mixed >> 32) as usize & (cache.len() - 1)];
+            if *entry != u32::MAX {
+                let g = &mut self.grants[*entry as usize];
+                if g.sides == [left as u32, right as u32]
+                    && g.start as usize == start
+                    && g.end as usize == end
+                {
+                    g.copies += 1;
+                    return self.columns.len() + *entry as usize;
+                }
+            }
+            *entry = self.grants.len() as u32;
+        }
         self.grants.push(Grant {
             sides: [left as u32, right as u32],
             start: start as u8,
             end: end as u8,
+            copies: 1,
         });
         id
     }
@@ -142,7 +181,7 @@ impl Costs {
         }
         for g in &self.grants {
             let len = h.min(g.end as usize).saturating_sub(g.start as usize);
-            weights.push(CELL * len as i64);
+            weights.push(CELL * len as i64 * i64::from(g.copies));
         }
         // Bound each column's marginal reward by giving it every
         // ancestor's full reward. A nonpositive maximum can be dropped
@@ -197,6 +236,13 @@ impl Costs {
             .collect()
     }
 
+    fn all(&self) -> Plan {
+        (0..=self.depth)
+            .map(|h| self.plan(h, self.solve(h)))
+            .min_by_key(|p| p.bytes)
+            .unwrap()
+    }
+
     fn plan(&self, h: usize, mut taken: Vec<bool>) -> Plan {
         let k = self.columns.len();
         let mut active = self.counts.clone();
@@ -221,7 +267,7 @@ impl Costs {
             taken.push(accept);
             if accept {
                 for a in &mut active[grant.start as usize..grant.end as usize] {
-                    *a -= 1;
+                    *a -= grant.copies as usize;
                 }
             }
         }
@@ -250,20 +296,33 @@ pub(super) fn best<C: Code>(
     if values.len().saturating_add(alphabet) > u32::MAX as usize || alphabet < 2 {
         return None;
     }
-    let costs = Costs::profile(values, positions, alphabet, toll);
+    let (reuse, bound) = match std::env::var("TL_SUCCINCT_CUT").as_deref() {
+        Ok("bound") => (false, true),
+        Ok("share") => (true, false),
+        Ok("both") => (true, true),
+        _ => (false, false),
+    };
+    let costs = Costs::compile(values, positions, alphabet, toll, reuse);
     if costs.columns.is_empty() {
         return None;
     }
-    (0..=costs.depth)
-        .map(|h| costs.plan(h, costs.solve(h)))
-        .min_by_key(|p| p.bytes)
+    let (plan, proofs, flows) = if bound {
+        prepay::optimize(&costs)
+    } else {
+        (costs.all(), 0, costs.depth + 1)
+    };
+    if std::env::var("TL_SUCCINCT_TRACE_CHOICE").as_deref() == Ok("1") {
+        eprintln!("cut columns={} grants={} events={} depths={} proofs={proofs} flows={flows} h={} selected={} price={}",
+            costs.columns.len(),costs.grants.len(),costs.grants.iter().map(|g|g.copies as u64).sum::<u64>(),costs.depth+1,plan.depth,plan.selected.len(),plan.bytes);
+    }
+    Some(plan)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn flatten(rows: &[usize]) -> (Vec<usize>, Vec<usize>) {
+    pub(super) fn flatten(rows: &[usize]) -> (Vec<usize>, Vec<usize>) {
         let mut values = Vec::new();
         let mut begins = Vec::new();
         for &row in rows {
@@ -348,7 +407,7 @@ mod tests {
                 let (values, begins) = flatten(&rows);
                 let mut prev = vec![all; width(k) + 1];
                 for toll in [0, 3, 15, 41, 99] {
-                    let c = Costs::profile(&values, &begins, k, toll);
+                    let c = Costs::compile(&values, &begins, k, toll, false);
                     for (h, (_, mask, bytes)) in exhaustive(&rows, k, toll).into_iter().enumerate()
                     {
                         let p = c.plan(h, c.solve(h));
@@ -372,7 +431,7 @@ mod tests {
         let mut rows = vec![0b0011usize; 300];
         rows.extend([0b1100; 52]);
         let (data, begins) = flatten(&rows);
-        let c = Costs::profile(&data, &begins, 4, 0);
+        let c = Costs::compile(&data, &begins, 4, 0, false);
         let p = c.plan(2, c.solve(2));
         assert_eq!(p.selected, [(0, 300), (1, 300)]);
         let price_for = |mask: usize| {
