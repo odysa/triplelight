@@ -1,5 +1,7 @@
 //! Run each physical policy in a fresh process. Answer equality alone
 //! cannot distinguish an active optimization from a silent fallback.
+mod parking;
+
 use std::{env, fs, path::Path, process::Command};
 use triplelight::{
     exec::{MemoryBudget, Options, QueryResult, query_with},
@@ -216,6 +218,10 @@ fn count(graph: &MemorySnapshot, query: &str, expected: u64) {
 }
 
 fn arm(log: &Path, sweep: &str) {
+    if sweep == "row-park" {
+        parking::shared_deadline(log);
+        return;
+    }
     let graph = MemorySnapshot::from_ntriples(GRAPH).unwrap();
     count(&graph, QUERY, 11);
     count(
@@ -362,6 +368,9 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-points", "row"),
         ("meeting", "contact-labels", "row"),
         ("meeting", "contact-mixed", "row"),
+        ("meeting", "contact-park", "row"),
+        ("meeting", "contact-mixed", "row-park"),
+        ("meeting", "contact-park", "row-park"),
         ("meeting", "contact-recover", "row"),
         ("meeting", "contact-retire", "column"),
         ("meeting", "contact-forecast", "column"),
@@ -380,6 +389,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-points", "column"),
         ("meeting", "contact-labels", "column"),
         ("meeting", "contact-mixed", "column"),
+        ("meeting", "contact-park", "column"),
         ("meeting", "contact-recover", "column"),
         ("meeting", "contact-retire", "row-refuse"),
         ("meeting", "contact-forecast", "row-refuse"),
@@ -398,6 +408,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-points", "row-refuse"),
         ("meeting", "contact-labels", "row-refuse"),
         ("meeting", "contact-mixed", "row-refuse"),
+        ("meeting", "contact-park", "row-refuse"),
         ("meeting", "contact-recover", "row-refuse"),
         ("meeting", "contact-retire", "column-refuse"),
         ("meeting", "contact-forecast", "column-refuse"),
@@ -416,6 +427,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("meeting", "contact-points", "column-refuse"),
         ("meeting", "contact-labels", "column-refuse"),
         ("meeting", "contact-mixed", "column-refuse"),
+        ("meeting", "contact-park", "column-refuse"),
         ("meeting", "contact-recover", "column-refuse"),
         ("meeting", "contact-frontier", "row"),
         ("meeting", "contact-frontier", "column"),
@@ -502,7 +514,7 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
             .env("TL_CRJ_FACTOR", policy)
             .env(
                 "TL_CRJ_SWEEP",
-                sweep.strip_suffix("-refuse").unwrap_or(sweep),
+                sweep.trim_end_matches("-refuse").trim_end_matches("-park"),
             )
             .env(
                 "TL_REPR_LOG",
