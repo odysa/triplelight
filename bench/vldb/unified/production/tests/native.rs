@@ -113,6 +113,7 @@ fn one(root: &Path, name: &str) {
         "C" => check(Shared::attach(&dir).unwrap(), &rows, bytes),
         _ => unreachable!(),
     }
+    terms(root, name, &dir, &rows, &receipt);
     fs::write(root.join(format!("{name}.json")), result.stdout).unwrap();
     fs::write(dir.join("stray"), "extra bytes").unwrap();
     assert!(production::dump(mode.as_bytes()[0], &dir, &mut Vec::new()).is_err());
@@ -180,4 +181,66 @@ fn native_agreement() {
         previous = Some(receipt);
     }
     fs::remove_dir_all(root).unwrap();
+}
+
+fn terms(root: &Path, name: &str, dir: &Path, rows: &[Triple], receipt: &Value) {
+    use production::Terms;
+    assert!(matches!(Terms::open(dir,receipt),Err(e) if e.kind()==std::io::ErrorKind::Unsupported));
+    let stripped = root.join(format!("{name}-terms"));
+    fs::create_dir(&stripped).unwrap();
+    for file in ["MANIFEST", "dictionary.unified"] {
+        fs::copy(dir.join(file), stripped.join(file)).unwrap();
+    }
+    let handles = Terms::open(&stripped, receipt).unwrap();
+    let index = Shared::build(rows);
+    assert_eq!(handles.rows(), rows.len() as u64);
+    handles.verify_relation(&index).unwrap();
+    assert!(handles.verify_relation(&Shared::build(&rows[1..])).is_err());
+    let snap = DiskSnapshot::open(dir).unwrap();
+    let sample: Vec<_> = rows
+        .as_flattened()
+        .iter()
+        .step_by(7)
+        .copied()
+        .rev()
+        .map(triplelight_core::model::TermId)
+        .collect();
+    let mut found = vec![false; sample.len()];
+    handles
+        .with_terms(&sample, &mut |i, term| {
+            assert!(!std::mem::replace(&mut found[i], true));
+            assert_eq!(term.into_owned(), snap.resolve(sample[i]).unwrap());
+        })
+        .unwrap();
+    assert!(found.into_iter().all(|b| b));
+    for id in sample {
+        let term = handles.resolve(id).unwrap();
+        assert_eq!(handles.lookup(&term).unwrap(), Some(id));
+    }
+    for text in ["", "a", "\"02\"", "zz"] {
+        for strict in [true, false] {
+            assert_eq!(
+                handles.literal_text_bound(text, strict).unwrap(),
+                snap.literal_text_bound(text, strict).unwrap()
+            );
+        }
+    }
+    assert!(handles.cache_trace().is_some());
+    drop(handles);
+    let mut bad = receipt.clone();
+    bad["dictionary_sha256"] = "00".repeat(32).into();
+    assert!(Terms::open(&stripped, &bad).is_err());
+    let mut bad = receipt.clone();
+    bad["dump_sha256"] = "ab".repeat(32).into();
+    assert!(
+        Terms::open(&stripped, &bad)
+            .unwrap()
+            .verify_relation(&index)
+            .is_err()
+    );
+    let p = stripped.join("MANIFEST");
+    let mut bytes = fs::read(&p).unwrap();
+    bytes[12] ^= 1;
+    fs::write(&p, bytes).unwrap();
+    assert!(Terms::open(&stripped, receipt).is_err());
 }

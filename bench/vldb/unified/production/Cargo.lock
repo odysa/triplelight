@@ -192,6 +192,7 @@ dependencies = [
  "triplelight-core",
  "triplelight-rdf",
  "triplelight-storage",
+ "zstd",
 ]
 
 [[package]]

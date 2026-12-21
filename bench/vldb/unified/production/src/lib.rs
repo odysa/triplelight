@@ -5,10 +5,12 @@
 
 #[path = "../../contract.rs"]
 pub mod contract;
+mod dictionary;
 mod image;
 mod native;
 mod orders;
 mod queries;
+pub use dictionary::Terms;
 pub use native::{Receipt, dump};
 pub use queries::{Independent, Production, Shared};
 
@@ -57,7 +59,37 @@ pub fn set_cache_budget_mb(mb: usize) -> std::io::Result<()> {
     disk_index::set_cache_budget_mb(mb)
 }
 
-// --all-targets also checks FixedSort's own production oracle tests.
-#[cfg(test)]
+// Use the same decoder and dictionary cache as a native read-only base.
+// Include the writer dependencies for source compatibility, never call a
+// conversion or ingestion function from the term-only reader.
+mod base_format {
+    pub(super) use triplelight_core::ntriples::MAX_TOKEN as MAX_TERM;
+}
 #[path = "../../../../../crates/triplelight-storage/src/external_sort.rs"]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "only imported native dictionary writers depend on the general sorter"
+    )
+)]
 mod external_sort;
+#[path = "../../../../../crates/triplelight-storage/src/lazy_dictionary/mod.rs"]
+#[expect(
+    dead_code,
+    reason = "only the checked unified reader is used, not the upstream conversion and writing routines"
+)]
+#[expect(
+    clippy::type_complexity,
+    reason = "upstream caches use the main workspace lint policy"
+)]
+mod lazy_dictionary;
+#[path = "../../../../../crates/triplelight-storage/src/term_block_codec.rs"]
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "dictionary reader does not write upstream term blocks"
+    )
+)]
+mod term_block_codec;

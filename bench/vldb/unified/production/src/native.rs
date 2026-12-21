@@ -49,7 +49,7 @@ pub(crate) fn inspect(root: &Path, mode: u8) -> io::Result<Inventory> {
     Inventory::inspect(root, mode)
 }
 
-fn digest_hex(digest: Sha256) -> String {
+pub(crate) fn digest_hex(digest: Sha256) -> String {
     use std::fmt::Write as _;
     let mut value = String::with_capacity(64);
     for byte in digest.finalize() {
@@ -58,7 +58,7 @@ fn digest_hex(digest: Sha256) -> String {
     value
 }
 
-fn dictionary(path: &Path) -> io::Result<(u64, String)> {
+pub(crate) fn dictionary(path: &Path) -> io::Result<(u64, String)> {
     let mut file = File::open(path)?;
     let mut buf = [0; 65536];
     let mut sha = Sha256::new();

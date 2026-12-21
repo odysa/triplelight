@@ -207,3 +207,27 @@ unattributed files, wrong order sets and non-strict streams are rejected.
 Use only a successful exit and a complete receipt. Retain failed outputs
 for diagnosis. The contract has infallible query methods, so a checked
 engine read error aborts the trial and must be recorded by its supervisor.
+
+## Isolated dictionary for experimental readers
+
+`production::Terms::open(directory, &receipt)` opens only an immutable
+`MANIFEST` and `dictionary.unified`. Copy these two files into an otherwise
+empty directory after a verified native export. Supply the JSON receipt
+from that export. An unstripped directory, symlink, inconsistent order mask,
+graph catalog, unsupported version or unexpected file is refused. Opening
+reads the dictionary to check its full digest and also checks its native
+directory identity against the manifest. Lookup, batched borrowed terms,
+literal bounds and IRI text-order guarantees use the original lazy reader.
+The dictionary cache takes three shares out of seven for A or C and three
+out of nine for B. Its process-wide counters are separate from index work.
+
+Before exposing a new reader, call `terms.verify_relation(&index)`. It
+streams the complete strict SPO sequence into the same digest calculation
+as the native export. A mismatched digest, count, order, duplicate or zero
+ID rejects the binding. This makes neither layout assumptions nor claims
+that the five other orders were independently checked. Run the row oracle
+on those orders as well. Charge dictionary verification, full SPO reading
+and any native or candidate cache warming separately at startup. A query
+immediately following verification has no certified cold-cache state.
+Receipts are versioned experiment evidence from the trusted build process.
+They provide no adversarial authentication.
