@@ -1,0 +1,15 @@
+{
+  "answers": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d",
+  "compiler": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "private_plan": "bbd7eae944d17dfcbc829404a1e084051bed113381a50d0c331751c252bdcc1f",
+  "source": {
+    "Projection.java": "8fcc8ec8b0f0a736d24c222c19574b374adda400a9460c6841c1debb6616ac7f",
+    "Resolve.java": "4b0878d64dddfd63341e60bd5db9159706f63c263dae494c2b37098a13f2d1a3",
+    "compile_paths.py": "92fabbdc82773d57bbc658e77bb9c93138558cc5d498df7ba7c8b5070ab404d1",
+    "decode.py": "5ba1c962798519d98412462894e0a88e32bd6223bc3cf17127356febf2898e86",
+    "project.py": "e76bc58e79c659c2dee399bc681c5308f56e3befbe964273ca8610d78193ee92",
+    "relations.rs": "2ff2a75577702db3628c803bf7ac4e9b09ddd84180a801cff180faa1c1d30090",
+    "replay.py": "1c0f4358ef4fca68c4de0bd49f244dd2ddccbbd8f358cee4c6e35bb03d7a96f0",
+    "solve.rs": "df9eb179ab6184b65406aa132748609b7345b2e442192f6fcfdc23d54b228d0d"
+  }
+}

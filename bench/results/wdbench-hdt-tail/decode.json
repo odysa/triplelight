@@ -1,0 +1,10 @@
+{
+  "keys.bin": {
+    "bytes": 7414868,
+    "sha256": "1d7bf0b8eb8d457732cf63f065cfc70bb4e720411afb46761060766112abc372"
+  },
+  "terms.tsv": {
+    "bytes": 128330886,
+    "sha256": "77649d85b11df1d9d084ea0199338c40399be0db6d068d03ca55c2720e87f083"
+  }
+}
