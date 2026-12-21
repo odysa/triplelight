@@ -50,7 +50,7 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                 let batch = Crj::new(&graph, positive(inverse), &contact, None, 0, None).unwrap();
                 let w = Weighted::new([&x[..], &y[..]]).unwrap();
                 assert_eq!(
-                    w.count(&graph, batch, sweep, Strategy::Contact, None, None),
+                    w.count(&graph, batch, sweep, (Strategy::Contact, None), None, None),
                     Some(expected),
                     "contact bits={bits} inverse={inverse} {sweep:?}"
                 );

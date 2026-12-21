@@ -22,10 +22,14 @@ fn run(
     };
     let budget = MemoryBudget::new(limit);
     let batch = Crj::new(graph, positive(false), &cfg, Some(&budget), 0, None).unwrap();
-    let answer =
-        Weighted::new(axes)
-            .unwrap()
-            .count(graph, batch, sweep, Strategy::Contact, None, None);
+    let answer = Weighted::new(axes).unwrap().count(
+        graph,
+        batch,
+        sweep,
+        (Strategy::Contact, None),
+        None,
+        None,
+    );
     let line = std::fs::read_to_string(&log).unwrap();
     std::fs::remove_file(log).unwrap();
     assert_eq!(answer, expected, "{line}");
