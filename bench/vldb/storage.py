@@ -66,7 +66,7 @@ def shard_trace(output):
     return sorted(rows, key=lambda x: x["shard"])
 
 
-def measure(label, command, stdin=None):
+def measure(label, command, stdin=None, *, io_blocks=False):
     # wait4 measures this child, including its threads. RUSAGE_CHILDREN would
     # report the highest RSS seen across previous builds as well.
     with tempfile.TemporaryFile() as log:
@@ -86,6 +86,9 @@ def measure(label, command, stdin=None):
     rss = usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)
     result = dict(label=label, wall_s=wall, cpu_s=usage.ru_utime + usage.ru_stime,
                   user_s=usage.ru_utime, sys_s=usage.ru_stime, peak_rss_bytes=rss)
+    if io_blocks:
+        result.update(in_blocks=usage.ru_inblock, out_blocks=usage.ru_oublock,
+                      minor_faults=usage.ru_minflt, major_faults=usage.ru_majflt)
     if command[1] == "build-disk" and os.getenv("TRIPLELIGHT_DEDUP_TRACE"):
         result["shards"] = shard_trace(output)
     return result
