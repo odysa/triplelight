@@ -207,7 +207,7 @@ pub enum QueryErrorKind {
 }
 
 #[doc(hidden)]
-pub use limits::ProjectionOrder;
+pub use limits::{ComponentOutcome, ComponentReport, ProjectionOrder};
 pub use limits::{Interrupt, MemoryBudget, MemoryReport, OverBudget, QueryLimits, Reservation};
 pub use limits::spill::sweep_stale as sweep_stale_spills;
 use limits::{Interrupted, OverBudgetStop};
@@ -427,6 +427,10 @@ fn run_select<S: Snapshot>(ctx: &mut Ctx<'_, S>, snap: &S, pattern: &GraphPatter
                 && let Some(rows) = join::projection::evaluate(ctx, budget, pattern, order)
             {
                 rows
+            } else if let Some(budget) = ctx.component_budget(opts)
+                && join::support_guard::empty(snap, budget, pattern, &|| ctx.check())
+            {
+                Vec::new()
             } else {
                 ctx.eval(pattern, vec![ctx.empty_row()])
             };
@@ -678,6 +682,14 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
             function_memo: (!extensions.disable_function_memo && extensions.functions.is_some()).then(RefCell::default),
             memo_slots: std::cell::Cell::new(0),
         }
+    }
+    /// No graph substitutions or user extensions during a speculative
+    /// mandatory-component check. Only whole SELECTs call this gate.
+    fn component_budget(&self, opts: &Options<'_>) -> Option<&'a MemoryBudget> {
+        let budget = self.budget?;
+        (budget.checks_component() && self.dataset.is_none() && self.data.get().is_none()
+            && self.functions.is_none() && opts.entailment == Entailment::Simple
+            && !self.force_wide_tables).then_some(budget)
     }
     fn empty_row(&self) -> Row { vec![UNBOUND; self.vars.len()] }
     /// Stops the query here if it was cancelled or is past its deadline (`Interrupt`).

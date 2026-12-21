@@ -2,6 +2,7 @@
 mod optional;
 pub(super) mod projection;
 mod spilled;
+pub(crate) mod support_guard;
 use crate::{Row, UNBOUND};
 use crate::model::TermId;
 use crate::id_hash::FastMap;
