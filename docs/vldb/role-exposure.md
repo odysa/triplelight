@@ -103,8 +103,8 @@ $$
 
 For a completed batch the final lists can still be interrupted.
 Discarding their heaps before consulting the counters can hide
-the entire second term. With cursor retirement, include the number
-discarded from retired heaps in the identity.
+the entire second term. With [cursor retirement](role-retirement.md),
+include the number discarded from retired heaps in the identity.
 
 There is a second lookahead for the leader stream. Count $L$
 returned leaders, $T$ events and $E$ ends. Then $D=T-E-L$.
