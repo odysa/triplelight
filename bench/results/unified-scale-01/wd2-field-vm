@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# No mutation of an existing snapshot. Each capture has a fresh directory.
+set -euo pipefail
+umask 077
+tag=$1
+action=$2
+pin=$3
+[[ "$tag" =~ ^l4-scale-[0-9][0-9]$ && "$pin" =~ ^[a-f0-9]{64}$ ]]
+cd "$HOME/evaluation/$tag"
+[[ "$(realpath .)" == "$HOME/evaluation/$tag" ]]
+store="$HOME/evaluation/wd/store"
+test -d "$store"
+echo "0f8526e0-ba36-4f90-80e2-2f842399fff2" | cmp - /proc/sys/kernel/random/boot_id
+echo "$pin  transfer.sha256" | sha256sum -c --quiet -
+export LC_ALL=C RAYON_NUM_THREADS=1 PYTHONDONTWRITEBYTECODE=1
+ulimit -c 0
+ulimit -v 25165824
+t=bench/vldb/unified/trial
+suite="$PWD/package/suite"
+if [[ "$action" = install ]];then
+    test ! -e installed
+    sha256sum -c --quiet transfer.sha256
+    tar -xzf scale.tgz
+    tar -xzf suite.tgz
+    mkdir supplement
+    tar -xzf journal.tgz -C supplement
+    tar -xzf audit.tgz -C supplement
+    (cd package && sha256sum --quiet -c checks)
+    (cd supplement/package && sha256sum --quiet -c checks)
+    sha256sum --quiet -c drivers.sha256
+    for prog in production-feed reference-scans census relation-trial scan tile;do
+        test -x "$suite/$prog"
+    done
+    test -x supplement/package/allocation/pos_audit
+    test "$(uname -sm)" = "Linux x86_64" && test "$(getconf PAGESIZE)" = 4096
+    python3 -B - <<'PY'
+import json,sys
+from pathlib import Path
+sys.path[:0] = ['bench/vldb/unified/trial','bench/vldb','bench/vldb/wdbench']
+import scale_policy, layout_trials, scale_feed, scale_scans
+x=json.loads(Path("protocol.json").read_bytes())
+if sys.version_info<(3,11) or x['design']!=scale_policy.design(): raise ValueError('design')
+if x["boot"]!=scale_policy.boot(): raise ValueError('host')
+for key, value in x['files'].items():
+ if scale_policy.identity(Path(key))!=value: raise ValueError(key)
+for key, value in x['sources'].items():
+ if Path(key).read_text().strip()!=value: raise ValueError(key)
+PY
+    python3 -B supplement/bench/vldb/packed_study/buffer_audit.py --help >/dev/null
+    (cd "$t"; RELATION_TRIAL="$suite/relation-trial" REFERENCE_SCANS="$suite/reference-scans" FIELD_SUITE="$suite" python3 -B -m unittest test_matrix test_scale test_scale_feed test_field)
+    cat /proc/sys/kernel/random/boot_id >boot
+    lscpu >cpu
+    uname -a >kernel
+    df -PB1 . >available
+    cat available
+    echo "$pin" >installed
+    exit 0
+fi
+echo "$pin" | cmp - installed
+cmp boot /proc/sys/kernel/random/boot_id
+sha256sum --quiet -c drivers.sha256
+case "$action" in
+  scale)
+    test ! -e result
+    (cd package && sha256sum --quiet -c checks)
+    cmd=(bash "$t/scale_linux.sh" "$suite" "$store" "$PWD/result")
+    directory=result
+    ;;
+  journal)
+    test ! -e journal
+    (cd supplement/package && sha256sum --quiet -c checks)
+    cmd=(python3 -B supplement/bench/vldb/packed_study/buffer_audit.py run "$PWD/supplement/package/allocation" "$store" "$PWD/journal")
+    directory=journal
+    ;;
+  extra)
+    test ! -e extra
+    (cd package && sha256sum --quiet -c checks)
+    cmd=(python3 -B "$t/field.py" "$suite" "$PWD/result" "$PWD/extra")
+    directory=extra
+    ;;
+  *) exit 2 ;;
+esac
+test ! -e "$action.log"
+date -u +%FT%TZ >"$action.start"
+df -PB1 . >"$action.before"
+cat "$action.start"
+status=0
+"${cmd[@]}" >"$action.log" 2>&1 || status=$?
+cmp boot /proc/sys/kernel/random/boot_id || status=122
+date -u +%FT%TZ >"$action.end"
+df -PB1 . >"$action.after"
+echo "$status" >"$action.status"
+# Keep every large artifact intact on this VM. Export a full inventory
+# with digests for files omitted from the portable receipt archive.
+python3 -B - "$action" "$directory" <<'PY'
+from pathlib import Path
+import json,hashlib,sys,tarfile
+stage,root=sys.argv[1],Path(sys.argv[2])
+manifest={}
+def record(t, f, include):
+ if f.is_symlink() or not f.is_file(): raise ValueError(str(f))
+ with f.open("rb") as src: digest=hashlib.file_digest(src,"sha256").hexdigest()
+ manifest[str(f)]={"bytes":f.stat().st_size,"sha256":digest,"included":include}
+ if include: t.add(f,arcname=str(f),recursive=False)
+with tarfile.open(stage+".tgz","x:gz") as tar:
+ for name in ["protocol.json","drivers.sha256","transfer.sha256","boot","kernel","cpu","available"]:
+  record(tar, Path(name),True)
+ for ext in ("start","before","log","end","after","status"):
+  record(tar, Path(stage+"."+ext),True)
+ for f in sorted(root.rglob("*")):
+  if f.is_symlink(): raise ValueError(str(f))
+  if f.is_dir():continue
+  include=f.name not in ("rows.bin","image","frames.raw") and "scratch" not in f.parts and f.stat().st_size<48*2**20
+  record(tar,f,include)
+ out=Path(stage+".inventory")
+ out.write_text(json.dumps(manifest,sort_keys=True,indent=2)+"\n")
+ tar.add(out,arcname=str(out))
+PY
+tail -8 "$action.log" | cut -c1-176
+sha256sum "$action.tgz"
+echo "end $action status=$status $(date -u)"
+exit "$status"
