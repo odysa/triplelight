@@ -26,6 +26,8 @@ pub(in crate::path) enum Strategy {
     ContactLive,
     ContactGroups,
     ContactRetire,
+    ContactFrontier,
+    ContactPivot,
     Retire,
     Hub,
     Matching,
@@ -41,6 +43,8 @@ impl Strategy {
             Self::ContactLive => Some(ContactPlan::Live),
             Self::ContactGroups => Some(ContactPlan::Groups),
             Self::ContactRetire => Some(ContactPlan::Retire),
+            Self::ContactFrontier => Some(ContactPlan::Frontier),
+            Self::ContactPivot => Some(ContactPlan::Pivot),
             _ => None,
         }
     }

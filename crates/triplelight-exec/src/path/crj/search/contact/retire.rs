@@ -8,8 +8,8 @@ use super::{
 use std::fmt::Write;
 
 #[derive(Default, Clone)]
-struct Credit {
-    mass: u64,
+pub(super) struct Credit {
+    pub(super) mass: u64,
     pairs: u32,
 }
 
@@ -24,6 +24,21 @@ pub(super) struct Totals {
 }
 
 impl Totals {
+    fn column(&mut self, prepaid: u64) {
+        self.columns += 1;
+        self.future += prepaid;
+    }
+
+    fn row(&mut self, prior: &Credit, count: u64) {
+        self.rows += 1;
+        self.forward += count;
+        self.replaced += u64::from(prior.pairs);
+    }
+
+    pub(super) fn negative(&mut self) {
+        self.negatives += 1;
+    }
+
     pub(super) fn record(&self, s: &mut String) {
         write!(
             s,
@@ -44,37 +59,48 @@ pub(super) fn extra(rows: usize, labels: usize) -> u64 {
     (rows * size_of::<Credit>() + (labels + 1) * size_of::<u32>()) as u64
 }
 
+pub(super) fn credits(rows: usize, space: &Space<'_>) -> Option<Vec<Credit>> {
+    let mut ledger = Vec::new();
+    ledger.try_reserve_exact(rows).ok()?;
+    while ledger.len() < rows {
+        space.check();
+        ledger.resize((ledger.len() + 4096).min(rows), Credit::default());
+    }
+    Some(ledger)
+}
+
 impl Product<'_> {
     /// A positive on a closed column is credited exactly once. Earlier
     /// rows and the pivot already counted their own results. Unopened
     /// rows are accounted for by reverse_count before this pass.
-    fn close_column(
+    pub(super) fn close_column(
         &mut self,
         walks: &Searches<'_>,
-        i: usize,
+        from: usize,
         j: usize,
         ledger: &mut [Credit],
         space: &Space<'_>,
     ) -> Option<()> {
+        let mut prepaid = 0;
         let column = self.columns.keys[j];
         for s in walks.arrivals(Some(column), !self.reverse, space) {
             let Some(&k) = self.rows.rank.get(&s) else {
                 continue;
             };
-            if k <= i || walks.first_contact(s, self.reverse, space).is_none() {
+            if k < from || walks.first_contact(s, self.reverse, space).is_none() {
                 continue;
             }
             ledger[k].mass = ledger[k].mass.checked_add(self.columns.mass[j])?;
             ledger[k].pairs += 1;
-            self.trial.retired.future += 1;
+            prepaid += 1;
         }
-        self.trial.retired.columns += 1;
+        self.trial.retired.column(prepaid);
         Some(())
     }
 
     /// An exhausted row is authoritative, including paid columns,
     /// prior singletons and all groups already processed on this row.
-    fn close_row(
+    pub(super) fn close_row(
         &mut self,
         walks: &Searches<'_>,
         i: usize,
@@ -82,15 +108,15 @@ impl Product<'_> {
         space: &Space<'_>,
     ) -> Option<u64> {
         let mut mass = 0u64;
+        let mut count = 0;
         let row = self.rows.keys[i];
         for t in walks.arrivals(Some(row), self.reverse, space) {
             if let Some(&j) = self.columns.rank.get(&t) {
                 mass = mass.checked_add(self.columns.mass[j])?;
-                self.trial.retired.forward += 1;
+                count += 1;
             }
         }
-        self.trial.retired.rows += 1;
-        self.trial.retired.replaced += u64::from(prior.pairs);
+        self.trial.retired.row(prior, count);
         Some(mass)
     }
 
@@ -104,15 +130,7 @@ impl Product<'_> {
     ) -> Option<u64> {
         let (rows, columns) = (self.rows, self.columns);
         let mut active = index.activate(space)?;
-        let mut ledger = Vec::new();
-        ledger.try_reserve_exact(rows.keys.len()).ok()?;
-        while ledger.len() < rows.keys.len() {
-            space.check();
-            ledger.resize(
-                (ledger.len() + 4096).min(rows.keys.len()),
-                Credit::default(),
-            );
-        }
+        let mut ledger = credits(rows.keys.len(), space)?;
         let mut sum = self.reverse_count(walks, space)?;
         for (i, &s) in rows.keys.iter().enumerate() {
             if i.is_multiple_of(4096) {
@@ -131,10 +149,10 @@ impl Product<'_> {
                 let (row, column) = if self.reverse { (r, f) } else { (f, r) };
                 if answer == 0 {
                     debug_assert!(row || column);
-                    self.trial.retired.negatives += 1;
+                    self.trial.retired.negative();
                 }
                 if column {
-                    self.close_column(walks, i, j, &mut ledger, space)?;
+                    self.close_column(walks, i + 1, j, &mut ledger, space)?;
                 }
                 let value = if row {
                     Value::Row(self.close_row(walks, i, &ledger[i], space)?)
