@@ -9,8 +9,8 @@ set intersection, including when two atoms denote the same list. Other joins
 still preserve SPARQL multiplicity. The storage API can either count selected
 IDs or emit them in ascending order.
 
-All new execution choices default to off. No new persisted bytes or secondary
-frame directories are required. V5 frames with two constant leading lanes and
+All new execution choices default to off. No new persisted bytes are required.
+[Progressive filtering](packed_progressive.md) adds optional in-memory rank coverage. V5 frames with two constant leading lanes and
 a canonical 8–32 bit final offset lane can supply masks directly. CRC, prefix,
 offset order, positive IDs and both fences are checked before a completed
 posting is published. When a shared POS index has external references, the entire
@@ -140,9 +140,9 @@ checks the coverage of each true match.
 | --- | --- | --- |
 | TL_PACKED_TAIL | off, decoded, stream, reuse, full | Baseline, checked decoded projection, direct projection, posting reuse, posting reuse with resident probes |
 | TL_PACKED_LAYOUT | dense, sparse, adaptive | Select dense words, frame-local sparse offsets, or try dense first and fall back on a sparse span |
-| TL_PACKED_MULTI | off, window, feedback, adaptive | Ordinary posting path, bounded masks, reorder from completed batches, also pin available postings |
+| TL_PACKED_MULTI | off, window, feedback, carry, adaptive, progressive | Ordinary postings, bounded masks, feedback, boundary reuse, resident postings or checked rank coverage |
 | TL_PACKED_BORROW | 0, 1 | Restrict scratch to the owner or allow the first uncommitted sibling quota |
-| TL_PACKED_FILTER | off, sweep, fence, target, adaptive, hybrid | Two-input strategy including a checked fallback when target admission fails |
+| TL_PACKED_FILTER | off, sweep, fence, carry, target, adaptive, hybrid, progressive | Two-input strategy including a checked fallback when target admission fails |
 | TL_PACKED_BGP | off, plain, packed, adaptive | Disable a seed, use ordinary probes, require compressed admission, or retry the seed with ordinary probes |
 | TL_PACKED_ORDER | off, guarded, pair | Keep the existing start, guard a provably oversized intermediate, or also prioritize a same-variable pair |
 
