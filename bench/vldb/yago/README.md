@@ -123,3 +123,6 @@ measure logical work for five positive-length paths with independent
 endpoint factors. These scripts do not change the engine, select a default
 or supply a runtime cost estimate. They use a fixed lexical IRI order,
 so a store with different ID ordering can have different event counts.
+
+[The follow-up cohort](../../results/system-yago-v2/) retains the typed-targets memory incident,
+adds 48 structural probes and compares the general cut to an exact two-target sweep.
