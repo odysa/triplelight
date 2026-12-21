@@ -157,6 +157,8 @@ pub(super) struct Meter {
     group_ns: u128,
     replay_ns: u128,
     replay_bytes: Option<usize>,
+    retained: Option<usize>,
+    marked: Option<(usize, bool)>,
     ordinal_order: Option<([u32; 3], [u32; 3])>,
     total_ns: u128,
     probe_ns: u128,
@@ -225,7 +227,8 @@ impl Meter {
 
     /// Separate already materialized solution mappings from incremental
     /// filter scratch. The input remains live throughout speculative replay.
-    pub(super) fn filter_elapsed(&mut self, started: Option<Instant>) {
+    pub(super) fn finish_filter(&mut self, started: Option<Instant>, accepted: Option<usize>) {
+        if self.replay_bytes.is_some() { self.retained = accepted }
         if let Some(t) = started { self.filter_ns = t.elapsed().as_nanos() }
     }
 
@@ -241,6 +244,8 @@ impl Meter {
         self.grouped(started);
         self.replay_bytes = Some(bytes);
     }
+
+    pub(super) fn marked(&mut self, rows: usize, complement: bool) { self.marked = Some((rows, complement)) }
 
     pub(super) fn replayed(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.replay_ns = t.elapsed().as_nanos() }
@@ -550,6 +555,14 @@ impl Meter {
             if let Some(bytes) = self.replay_bytes {
                 use std::fmt::Write;
                 write!(&mut product, ",\"replay_bytes\":{bytes}").unwrap();
+            }
+            if let Some(n) = self.retained {
+                use std::fmt::Write;
+                write!(&mut product, ",\"retained_rows\":{n}").unwrap();
+            }
+            if let Some((n, complement)) = self.marked {
+                use std::fmt::Write;
+                write!(&mut product, ",\"marked_rows\":{n},\"complement\":{complement}").unwrap();
             }
             if self.factor_request != 0 {
                 use std::fmt::Write;

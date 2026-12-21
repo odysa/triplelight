@@ -31,7 +31,7 @@ impl Replay {
                 space.grow(&mut plain, rows)?;
                 Encoding::Plain(plain)
             }
-            Layout::Slot { .. } => return None,
+            Layout::Slot(_) => return None,
         };
         Some(Self { rows, encoding })
     }

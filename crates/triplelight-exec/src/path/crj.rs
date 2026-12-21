@@ -452,13 +452,13 @@ impl<'g> Crj<'g> {
         self.verdicts.answer(id)
     }
 
-    /// One bit per original row avoids a second hash lookup on replay.
+    /// Keep the original input available until a complete proof can commit.
     fn replay(mut self, rows: &mut Vec<Row>, slots: (usize, usize), input: u64) -> bool {
         let n = rows.len();
         let started = self.meter.begin();
         let complete = self.meter.reserve_rows(&mut self.space, input).is_some() && self.filter(rows, slots).is_some();
         if !complete { self.failure.get_or_insert("capacity"); }
-        self.meter.filter_elapsed(started);
+        self.meter.finish_filter(started, complete.then_some(rows.len()));
         self.finish(n);
         complete
     }
@@ -485,10 +485,10 @@ impl<'g> Crj<'g> {
 
     fn indexed(&mut self, rows: &mut Vec<Row>, slots: (usize, usize), layout: Layout) -> Option<()> {
         let started = self.meter.begin();
-        if let Layout::Slot { mask } = layout {
-            let loan = slot::Loan::group(rows, slots, &mut self.verdicts, &mut self.space)?;
+        if let Layout::Slot(kind) = layout {
+            let loan = slot::Loan::group(rows, slots, &mut self.verdicts, &mut self.space, kind)?;
             self.meter.indexed(started, 0);
-            return loan.finish(&mut self.searches, self.mode, &mut self.meter, &mut self.space, mask)
+            return loan.finish(&mut self.searches, self.mode, &mut self.meter, &mut self.space)
         }
         let mut index = replay::Replay::new(rows.len(), layout, &mut self.space)?;
         self.group(rows, slots, Some(&mut index))?;
@@ -638,8 +638,10 @@ mod tests {
 
     fn options(mode: Mode) -> Config { Config::new(mode) }
 
-    const LAYOUTS: [Option<Layout>; 5] = [None, Some(Layout::Plain), Some(Layout::Suffix),
-        Some(Layout::Slot { mask: false }), Some(Layout::Slot { mask: true })];
+    use super::protocol::SlotMode;
+    const LAYOUTS: [Option<Layout>; 7] = [None, Some(Layout::Plain), Some(Layout::Suffix),
+        Some(Layout::Slot(SlotMode::Direct)), Some(Layout::Slot(SlotMode::Bits)),
+        Some(Layout::Slot(SlotMode::Linked)), Some(Layout::Slot(SlotMode::Minority))];
 
     #[test]
     fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
