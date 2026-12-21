@@ -47,7 +47,15 @@ fn exact_and_short_caps_choose_the_largest_safe_step_before_either_move() {
                     let mut tags = vec![(0, 0, 0); n];
                     let before = (rows.capacity(), tags.capacity());
                     let got = catch_unwind(AssertUnwindSafe(|| {
-                        grow(&budget, &mut held, &mut rows, &mut tags, width, None)
+                        grow(
+                            &budget,
+                            &mut held,
+                            &mut rows,
+                            &mut tags,
+                            width,
+                            None,
+                            super::Future::Keep,
+                        )
                     }));
                     let r = budget.report().unwrap();
                     if let Some(k) = best {
@@ -117,7 +125,15 @@ fn impossible_width_refuses_before_allocating_either_array() {
     let mut held = budget.try_charge(0).unwrap();
     let (mut rows, mut tags) = (Vec::new(), Vec::new());
     let got = catch_unwind(AssertUnwindSafe(|| {
-        grow(&budget, &mut held, &mut rows, &mut tags, usize::MAX, None)
+        grow(
+            &budget,
+            &mut held,
+            &mut rows,
+            &mut tags,
+            usize::MAX,
+            None,
+            super::Future::Keep,
+        )
     }));
     assert!(got.unwrap_err().is::<OverBudgetStop>());
     assert_eq!(rows.capacity() + tags.capacity(), 0);
