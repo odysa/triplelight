@@ -166,3 +166,61 @@ fn packed_rejection_preserves_prior_writes_and_does_not_publish_a_short_record()
     assert_eq!(r.cleanup_failures, 0);
     std::fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn the_scan_keeps_one_row_and_never_publishes_a_truncated_record() {
+    let dir = std::env::temp_dir().join(format!("tl-reuse-read-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let budget = MemoryBudget::new(4096)
+        .with_scratch_dir(&dir)
+        .with_inline_packed_spills()
+        .with_accounting();
+    let records = [
+        [TermId(0), TermId(0)],
+        [TermId(u64::MAX), TermId(3)],
+        [TermId(7), TermId(5)],
+    ];
+    let rows = records
+        .iter()
+        .enumerate()
+        .map(|(i, row)| (0, i as u64, row.as_slice()));
+    let run = Spill::write(&budget, 2, (1, 8), rows, || {}).unwrap();
+    let mut first = None;
+    let mut count = 0;
+    run.scan(
+        0,
+        1,
+        || {},
+        |i, row| {
+            assert_eq!(i, count);
+            assert_eq!(row, records[i as usize]);
+            assert_eq!(*first.get_or_insert(row.as_ptr()), row.as_ptr());
+            count += 1;
+        },
+    )
+    .unwrap();
+    assert_eq!(count, 3);
+    let directory = std::fs::read_dir(&dir)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let path = directory.join("file-0");
+    let size = std::fs::metadata(&path).unwrap().len();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .unwrap()
+        .set_len(size - 1)
+        .unwrap();
+    let mut accepted = 0;
+    let error = run.scan(0, 1, || {}, |_, _| accepted += 1).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
+    assert_eq!(accepted, 2);
+    drop(run);
+    let report = budget.report().unwrap();
+    assert_eq!(report.live_spill_bytes, 0);
+    assert_eq!(report.cleanup_failures, 0);
+    std::fs::remove_dir(dir).unwrap();
+}

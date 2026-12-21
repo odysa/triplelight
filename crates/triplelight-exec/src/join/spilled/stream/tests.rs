@@ -262,3 +262,123 @@ fn a_fitting_direct_bound_survives_every_growth_including_exact_capacity() {
         }
     }
 }
+
+#[test]
+fn a_conflict_discards_partial_bindings_before_transferring_storage() {
+    let mut candidate = super::Candidate::new(true);
+    let base = [TermId(1), UNBOUND, TermId(3)];
+    let second = [TermId(1), TermId(7), TermId(8)];
+    assert_eq!(candidate.merge(&base, &second), None);
+    let slot = candidate.scratch.as_ref().unwrap().as_ptr();
+    for _ in 0..1000 {
+        assert_eq!(candidate.merge(&base, &second), None);
+        assert_eq!(candidate.scratch.as_ref().unwrap().as_ptr(), slot);
+    }
+    let valid = [TermId(1), UNBOUND, TermId(3)];
+    let accepted = candidate.merge(&base, &valid).unwrap();
+    assert_eq!(accepted, base);
+    assert_eq!(accepted.as_ptr(), slot);
+    assert_eq!(candidate.scratch.as_ref().unwrap().capacity(), 0);
+}
+
+#[test]
+fn scratch_controls_match_the_ordered_product_across_shape_and_encoding() {
+    let scratch = Scratch::new("reuse-order");
+    let rows = |n: u64| {
+        (0..n)
+            .map(|i| {
+                vec![
+                    TermId(1 + i % 13),
+                    TermId(i % 5),
+                    TermId(1 + i % 3),
+                    if i % 4 == 0 {
+                        UNBOUND
+                    } else {
+                        TermId((1 << (i % 63)) | 1)
+                    },
+                ]
+            })
+            .collect::<Vec<_>>()
+    };
+    for (left, right) in [(rows(84), rows(211)), (rows(211), rows(84))] {
+        let expected = product(&left, &right);
+        assert!(!expected.is_empty());
+        for (reader, merge) in [(false, false), (true, false), (false, true), (true, true)] {
+            for packed in [false, true] {
+                let budget = scratch
+                    .budget(2 << 20)
+                    .with_streaming_join_scratch(reader, merge)
+                    .with_streaming_join_spill();
+                let budget = if packed {
+                    budget.with_inline_packed_spills()
+                } else {
+                    budget
+                };
+                assert_eq!(budget.join_scratch(), (reader, merge));
+                let rows = join(&budget, 4, &[0, 2], left.clone(), right.clone(), || {});
+                assert_eq!(rows, expected);
+                scratch.clean(&budget);
+            }
+        }
+    }
+}
+
+#[test]
+fn cancelled_packed_reader_and_rejected_output_release_scratch_before_retry() {
+    let scratch = Scratch::new("reuse-stop");
+    let budget = scratch
+        .budget(4 << 20)
+        .with_inline_packed_spills()
+        .with_streaming_join_scratch(true, true);
+    let interrupt = Interrupt::new();
+    let checks = Cell::new(0);
+    let failed = catch_unwind(AssertUnwindSafe(|| {
+        join(
+            &budget,
+            2,
+            &[0],
+            vec![pair(1, 2); 8193],
+            vec![pair(1, 3); 8193],
+            || {
+                if budget.used() > 300_000 {
+                    checks.set(checks.get() + 1);
+                    if checks.get() == 6 {
+                        interrupt.cancel();
+                    }
+                }
+                interrupt.check()
+            },
+        )
+    }));
+    assert!(failed.unwrap_err().is::<Interrupted>());
+    assert_eq!(checks.get(), 6);
+    assert_eq!(
+        budget.report().unwrap().aborted_spill_bytes,
+        2 * (32 * 3 + 8160 * 6 + 9)
+    );
+    scratch.clean(&budget);
+    recover(&budget);
+    scratch.clean(&budget);
+
+    let budget = scratch
+        .budget(128 << 10)
+        .with_inline_packed_spills()
+        .with_streaming_join_scratch(true, true);
+    let failed = catch_unwind(|| {
+        join(
+            &budget,
+            2,
+            &[0],
+            vec![pair(1, 0); 100],
+            vec![pair(1, 2); 100],
+            || {},
+        )
+    });
+    assert!(failed.unwrap_err().is::<OverBudgetStop>());
+    let report = budget.report().unwrap();
+    assert_eq!(report.refusals, 1);
+    assert_eq!(report.aborted_spill_bytes, 2 * (32 * 3 + 68 * 6));
+    scratch.clean(&budget);
+    recover(&budget);
+    scratch.clean(&budget);
+}

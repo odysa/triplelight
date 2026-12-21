@@ -106,13 +106,47 @@ impl<'a> Index<'a> {
     }
 }
 
+/// A failed candidate remains private scratch. Success transfers that
+/// exact allocation to Ordered and leaves no extra output-sized copy.
+struct Candidate {
+    scratch: Option<Row>,
+}
+
+impl Candidate {
+    fn new(reuse: bool) -> Self {
+        Self {
+            scratch: reuse.then(Vec::new),
+        }
+    }
+
+    fn merge(&mut self, left: &[TermId], right: &[TermId]) -> Option<Row> {
+        let Some(row) = &mut self.scratch else {
+            return merge_compatible(left, right);
+        };
+        row.clear();
+        row.reserve_exact(left.len());
+        row.extend_from_slice(left);
+        if crate::join::extend_compatible(row, right) {
+            Some(std::mem::take(row))
+        } else {
+            None
+        }
+    }
+}
+
 fn visit(
     run: &Spill,
     part: usize,
     buffer: usize,
+    reuse: bool,
     check: &impl Fn(),
     mut accept: impl FnMut(u64, &[TermId]),
 ) {
+    if reuse {
+        return run
+            .scan(part, buffer, check, accept)
+            .unwrap_or_else(|e| storage_failure(e));
+    }
     let records = run
         .read(part, buffer)
         .unwrap_or_else(|e| storage_failure(e));
@@ -165,6 +199,7 @@ pub(super) fn join(
         (Some(p), None) if l.rows(p) >= r.rows(p) => Some(l.rows(p) as u128 * r.rows(p) as u128),
         _ => None,
     };
+    let (reuse_reader, reuse_merge) = budget.join_scratch();
     let mut output = Ordered::new(budget, direct);
     for p in 0..parts {
         check();
@@ -178,9 +213,12 @@ pub(super) fn join(
         // transient compatible mapping. Build and probe readers never overlap.
         let read = (budget.available() / 8).clamp(4096, 65536) as usize;
         let _reader = charge(budget, read as u128 + 8 * (width as u128 + 1) + 2 * row);
-        visit(build, p, read, &check, |seq, ids| index.insert(seq, ids));
+        visit(build, p, read, reuse_reader, &check, |seq, ids| {
+            index.insert(seq, ids)
+        });
+        let mut candidate = Candidate::new(reuse_merge);
         let mut visits = 0usize;
-        visit(probe, p, read, &check, |seq, a| {
+        visit(probe, p, read, reuse_reader, &check, |seq, a| {
             for (other, b) in index.chain(a) {
                 if visits.is_multiple_of(4096) {
                     check()
@@ -194,7 +232,7 @@ pub(super) fn join(
                 } else {
                     ((seq, a), (other, b))
                 };
-                if let Some(merged) = merge_compatible(left.1, right.1) {
+                if let Some(merged) = candidate.merge(left.1, right.1) {
                     output.push(left.0, right.0, merged);
                 }
             }
