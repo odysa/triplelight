@@ -291,7 +291,7 @@ impl Meter {
 
     pub(super) fn close_probe(&mut self, probe: &dyn crate::storage::Probe) {
         if self.timed && super::frames::compressed().is_some() {
-            self.frames.lane_work(probe.frame_work());
+            self.frames.close(probe);
         }
     }
 

@@ -3,7 +3,7 @@
 use super::protocol::{Pair, Proof};
 use crate::{
     model::TermId,
-    storage::{FrameAccess, FrameWork, Probe},
+    storage::{FrameAccess, FrameWork, Probe, ProjectionWork},
 };
 use sha2::{Digest, Sha256};
 use std::sync::OnceLock;
@@ -19,6 +19,8 @@ enum Policy {
     Meeting,
     Packed,
     Carry,
+    Project,
+    ProjectCarry,
 }
 
 fn selected() -> (Policy, bool) {
@@ -32,6 +34,8 @@ fn selected() -> (Policy, bool) {
             Ok("meeting") => Policy::Meeting,
             Ok("packed") => Policy::Packed,
             Ok("carry") => Policy::Carry,
+            Ok("project") => Policy::Project,
+            Ok("project-carry") => Policy::ProjectCarry,
             _ => Policy::Off,
         };
         (policy, std::env::var_os("TL_CRJ_FRAME_ORDER").is_some())
@@ -42,6 +46,8 @@ pub(super) fn compressed() -> Option<FrameAccess> {
     match selected().0 {
         Policy::Packed => Some(FrameAccess::Predicate),
         Policy::Carry => Some(FrameAccess::Continuation),
+        Policy::Project => Some(FrameAccess::Projected),
+        Policy::ProjectCarry => Some(FrameAccess::ProjectedContinuation),
         _ => None,
     }
 }
@@ -58,6 +64,8 @@ pub(super) struct Trial {
     members: u64,
     order: Option<Sha256>,
     lane: FrameWork,
+    projected: ProjectionWork,
+    probes: u64,
 }
 
 impl Trial {
@@ -79,7 +87,12 @@ impl Trial {
         if last.0 == 0
             || !matches!(
                 self.policy,
-                Policy::Advance | Policy::Meeting | Policy::Packed | Policy::Carry
+                Policy::Advance
+                    | Policy::Meeting
+                    | Policy::Packed
+                    | Policy::Carry
+                    | Policy::Project
+                    | Policy::ProjectCarry
             )
         {
             return None;
@@ -96,7 +109,12 @@ impl Trial {
     pub(super) fn delta(&mut self, arrived: [Option<TermId>; 2]) -> Option<[Option<TermId>; 2]> {
         if !matches!(
             self.policy,
-            Policy::Direct | Policy::Meeting | Policy::Packed | Policy::Carry
+            Policy::Direct
+                | Policy::Meeting
+                | Policy::Packed
+                | Policy::Carry
+                | Policy::Project
+                | Policy::ProjectCarry
         ) {
             return None;
         }
@@ -115,7 +133,12 @@ impl Trial {
     ) -> Option<bool> {
         if !matches!(
             self.policy,
-            Policy::Range | Policy::Meeting | Policy::Packed | Policy::Carry
+            Policy::Range
+                | Policy::Meeting
+                | Policy::Packed
+                | Policy::Carry
+                | Policy::Project
+                | Policy::ProjectCarry
         ) {
             return None;
         }
@@ -163,7 +186,17 @@ impl Trial {
         }
     }
 
-    pub(super) fn lane_work(&mut self, work: FrameWork) {
+    pub(super) fn close(&mut self, probe: &dyn Probe) {
+        if matches!(self.policy, Policy::Project | Policy::ProjectCarry)
+            && let Some(projection) = probe.projection_work()
+        {
+            self.probes += 1;
+            self.projected.plain += projection.plain;
+            self.projected.gap += projection.gap;
+            self.projected.shared += projection.shared;
+            self.projected.fallback += projection.fallback;
+        }
+        let work = probe.frame_work();
         self.lane.reads += work.reads;
         self.lane.seeks += work.seeks;
         self.lane.advances += work.advances;
@@ -177,7 +210,10 @@ impl Trial {
         }
         write!(out, ",\"frame_resumes\":{},\"frame_advances\":{},\"frame_ends\":{},\"direct_rounds\":{},\"root_questions\":{},\"root_bounds\":{},\"root_members\":{}",
                self.resumes, self.advances, self.ends, self.direct, self.questions, self.bounds, self.members).unwrap();
-        if matches!(self.policy, Policy::Packed | Policy::Carry) {
+        if matches!(
+            self.policy,
+            Policy::Packed | Policy::Carry | Policy::Project | Policy::ProjectCarry
+        ) {
             let lane = self.lane;
             write!(
                 out,
@@ -185,6 +221,15 @@ impl Trial {
                 lane.reads, lane.seeks, lane.advances, lane.members
             )
             .unwrap();
+        }
+        if matches!(self.policy, Policy::Project | Policy::ProjectCarry) {
+            let ProjectionWork {
+                plain,
+                gap,
+                shared,
+                fallback,
+            } = self.projected;
+            write!(out, ",\"project_probes\":{},\"project_plain\":{plain},\"project_gap\":{gap},\"project_shared\":{shared},\"project_fallback\":{fallback}", self.probes).unwrap();
         }
         if let Some(h) = &self.order {
             out.push_str(",\"demand_sha256\":\"");

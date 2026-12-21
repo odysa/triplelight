@@ -10,7 +10,9 @@ LOGICAL = ("v", "strategy", "eligible", "reason", "rows", "sources", "targets", 
 FRAME = ("frame_resumes", "frame_advances", "frame_ends", "direct_rounds", "root_questions",
          "root_bounds", "root_members")
 LANES = ("lane_reads", "lane_seeks", "lane_advances", "lane_members")
-COMBINED = ("meeting", "packed", "carry")
+PROJECTED = ("project", "project-carry")
+PROJECTIONS = ("project_probes", "project_plain", "project_gap", "project_shared", "project_fallback")
+COMBINED = ("meeting", "packed", "carry", *PROJECTED)
 
 
 def check_work(batch, policy, *, ordered):
@@ -19,13 +21,23 @@ def check_work(batch, policy, *, ordered):
     require(policy in (*FRAME_POLICIES, "off"), "unknown physical access")
     require(d["strategy"] == "meeting" and d["eligible"] is True and d["fallback"] is False
             and d["reason"] == "eligible", "not a completed meeting")
-    packed = policy in ("packed", "carry")
+    packed = policy in ("packed", "carry", *PROJECTED)
     counters = ("events", "edges", "seeks", "rounds", "counts", "peak_bytes", "probe_ns", "scheduler_ns")
     for key in counters + FRAME + LANES:
         if (key in FRAME and policy == "off") or (key in LANES and not packed):
             require(key not in d, "unexpected work counters")
         else:
             require(type(d.get(key)) is int and d[key] >= 0, "invalid " + key)
+    if policy in PROJECTED:
+        require(all(type(d.get(k)) is int and d[k] >= 0 for k in PROJECTIONS), "invalid projection counters")
+        probes = d["project_probes"]
+        accepted = sum(d[k] for k in PROJECTIONS[1:-1])
+        attempted = accepted + d["project_fallback"]
+        require(probes <= 2 and (probes or not attempted) and accepted <= d["lane_seeks"]
+                and attempted <= d["lane_reads"] and (probes < 2 or attempted == d["lane_reads"]),
+                "projection accounting")
+    else:
+        require(not set(PROJECTIONS).intersection(d), "unexpected projection counters")
     reads = d["seeks"] + d.get("frame_advances", 0)
     require(d["events"] == 2 * d["rounds"] == reads and d["edges"] <= reads,
             "physical and logical work disagree")
@@ -59,7 +71,8 @@ def compare(control, candidate, policy):
     if "demand_sha256" in control and "demand_sha256" in candidate:
         require(control["demand_sha256"] == candidate["demand_sha256"], "changed order or proof")
     extra = candidate["peak_bytes"] - control["peak_bytes"]
-    require(0 <= extra <= (8192 if policy in ("packed", "carry") else 0), "unexpected charge")
+    bound = 2 * 24576 if policy in PROJECTED else 8192 if policy in ("packed", "carry") else 0
+    require(0 <= extra <= bound, "unexpected charge")
 
 
 def check_fixture(run, rows):

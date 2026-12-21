@@ -41,6 +41,8 @@ fn mixed_and_uniform_frames_match_every_access_order() {
         (true, FrameAccess::Predicate),
         (true, FrameAccess::Continuation),
         (false, FrameAccess::Predicate),
+        (true, FrameAccess::Projected),
+        (true, FrameAccess::ProjectedContinuation),
     ] {
         let mut charge = 0;
         let mut probe = frame_probe(&index, mode, &mut |extra| {
@@ -48,6 +50,7 @@ fn mixed_and_uniform_frames_match_every_access_order() {
             allow
         });
         assert!(charge > 0 && charge < 4096);
+        assert!(probe.projection_work().is_none());
         for key in [777, 67, 301, 401, 51, 52, 2, 999, 306, 1, 189, 777] {
             let prefix = [TermId(9), TermId(key)];
             let expected: Vec<_> = rows
@@ -189,3 +192,5 @@ fn only_retained_v5_frames_request_lane_space() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+mod projection;
