@@ -9,7 +9,9 @@ separate layout or codec experiment.
 ```mermaid
 flowchart TD
   subgraph Before
-    A[Source dictionary] --> B[Full-width code table]
+    A[Source dictionary] --> A1[Sort text assignments]
+    A1 --> A2[Raw text dictionary then unified dictionary]
+    A1 --> B[Full-width code table]
     B --> C[Raw translated triples]
     C --> D[Separate SPO sort or globally ordered scan]
     C --> E[Other independent order sorts]
@@ -17,7 +19,10 @@ flowchart TD
     E --> F
   end
   subgraph After
-    G[Source dictionary] --> H[Checked compact or wide translation]
+    G[Source dictionary] --> G1[Front-code bounded term runs]
+    G1 --> G2[Count distinct literals and merge by ID kind]
+    G2 --> G3[Checked unified dictionary]
+    G2 --> H[Checked compact or wide translation]
     H --> I[Sort bounded SPO chunks during translation]
     I --> J[One private run file with checksummed pages]
     J --> K[Chain disjoint ranges and merge SPO]
@@ -34,6 +39,7 @@ flowchart TD
 | Environment setting | Scope | Fallback |
 |---|---|---|
 | `TL_BUILD_CODES=compact` | Dictionary-coded inputs, including the [HDT adapter](../bench/vldb/hdt/README.md) | Full-width entries for more than 2²⁹ source codes or a recursive triple term |
+| `TL_BUILD_TERMS=stitch` | Front-coded term runs and direct dictionary construction for dictionary-coded inputs | Replay into the ordinary text sorter on a recursive term or excessive merge width |
 | `TL_BUILD_RUNS=plain` | Generate sorted SPO scratch with checksummed raw pages, then replay that file for other orders | Existing external builder for wide IDs and staging budgets below 1 MiB |
 | `TL_BUILD_RUNS=packed` | Same as plain with adaptive raw or bit-packed pages | Raw page on cost ties or expansion |
 | `TL_BUILD_TRACE=1` | Diagnostic run counts, chain counts, encoded bytes and fallback decisions on stderr | Leave unset in timing runs |
@@ -61,6 +67,51 @@ For [364,803,889 source codes](../bench/results/vldb-wave48/import.json)
 these are 1,504,816,044 and 2,964,031,600 bytes respectively.
 These calculated allocation sizes exclude the parser, sorter, dictionary
 writer, directories, allocator overhead and all other process memory.
+
+## Writing the unified dictionary directly
+
+The existing importer sorts text assignments, materializes a temporary
+`RDFDIC01` dictionary and reads its kind ranges in a different order to
+write `dictionary.unified`. The stitched importer keeps just a tape of
+sorted term runs and the output dictionary. The tape has one range per
+kind present in a chunk. Each page starts with an absolute term and
+continues with front-coded terms. The fields are a four-byte source
+code, common prefix length, suffix length and suffix. Lengths below 255
+take one byte each and larger ones take five. An eight-byte header
+records payload length and CRC-32C. A page closes after the first record
+that reaches 128 KiB. Hence the page buffer for a stream whose longest
+term is M needs at most 128 KiB + M + 14 bytes of payload.
+
+For these three kinds, the leading bytes in canonical text order are
+`"` (literal), `<` (IRI) and `_` (blank node). The ID tags order them as
+IRI, blank node and literal. Let L be the number of distinct literals.
+When emitting the first two kinds jointly, the zero-based position j
+has global lexical ordinal L+j. For the final kind the ordinal is the
+position within the literal range. Equal texts are contiguous in a
+sorted merge, so duplicate source codes for one term get the same ID
+and advance the ordinal once. This constructs the same mapping and the
+same ID-ordered stream as the staged importer. Recursive RDF 1.2 terms
+have another tag and can introduce terms without source codes. They
+force a replay of all earlier ranges into the ordinary text sorter.
+
+The writer sums per-run literal counts only when consecutive ranges of
+a single chain are strictly disjoint. Otherwise it performs a distinct
+literal merge before the emitting pass. The range summaries retain at
+most 64 text bytes. A truncated prefix with a following zero or 255
+brackets all its possible valid UTF-8 continuations. This may increase
+merge width or trigger an extra count pass. It cannot certify a false
+separation. Each stream reserves a page, its longest term and 512 bytes
+for fixed state. A kind exceeding 512 streams or the smaller of 128 MiB
+and the requested budget falls back before constructing the dictionary.
+Replay can coexist temporarily with the old sort files.
+
+The new path shares canonical text validation, block boundaries and
+identity checking with the existing writer. It builds the dictionary
+inside the private sort directory and installs it by a same-filesystem
+hard link only after all source codes pass validation. A link failure
+aborts the build without overwriting the destination or installing a
+manifest. Translation memory and dictionary encoding overlap in this
+path, so lower scratch bytes alone say little about peak RSS.
 
 ## Minimum merge width for indivisible runs
 
@@ -125,9 +176,9 @@ directory must remain private to the process.
 
 ```sh
 cargo test --locked -p triplelight-storage --lib -- external_build block_codec
-TL_BUILD_CODES=compact TL_BUILD_RUNS=packed TL_ADAPTIVE=all TL_SHARED_POS=share \
+TL_BUILD_CODES=compact TL_BUILD_TERMS=stitch TL_BUILD_RUNS=packed TL_ADAPTIVE=all TL_SHARED_POS=share \
   cargo test --locked -p triplelight-storage --lib -- external_build block_codec
-TL_BUILD_CODES=compact TL_BUILD_RUNS=plain \
+TL_BUILD_CODES=compact TL_BUILD_TERMS=stitch TL_BUILD_RUNS=plain \
   cargo test --locked -p triplelight-storage --features rdf-12 --lib external_build
 cargo clippy --locked -p triplelight-storage --all-targets -- -D warnings
 ci/deslop.sh
@@ -142,6 +193,13 @@ plain and packed modes against the ordinary builder. The first version
 of its assertion predicted two chains for nine runs. The final repeated
 point lies strictly inside two ranges and requires a third chain.
 The test now checks both the eight-run prefix and this point explicitly.
+
+The dictionary tests derive each ordinal independently from a sorted
+set of canonical texts. They compare all six order files, the unified
+dictionary and the manifest for ordinary, direct and forced-replay
+builds with aliases across chunks. Additional checks cover directional
+literals, recursive fallback, page corruption, extra bytes, missing
+source codes and an occupied destination.
 
 This generated fixture's SPO tape occupies 513,258 packed bytes or
 1,346,658 raw framed bytes. The keys include synthetic tag mixtures and

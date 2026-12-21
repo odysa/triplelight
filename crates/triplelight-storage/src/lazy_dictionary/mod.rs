@@ -1328,7 +1328,6 @@ fn read_legacy_record(
     text: &mut Vec<u8>,
     canonical: &mut String,
 ) -> io::Result<(u64, Term)> {
-    use std::fmt::Write as _;
     use std::io::Read;
     let mut header = [0u8; 8];
     input.read_exact(&mut header)?;
@@ -1343,20 +1342,58 @@ fn read_legacy_record(
     }
     text.resize(len, 0);
     input.read_exact(text)?;
+    Ok((id, parse_canonical(text, canonical)?))
+}
+
+fn parse_canonical(text: &[u8], canonical: &mut String) -> io::Result<Term> {
+    use std::fmt::Write as _;
     if text.contains(&0) {
         return Err(bad("invalid dictionary text"));
     }
     let raw = std::str::from_utf8(text).map_err(|_| bad("invalid dictionary UTF-8"))?;
     if let Some(iri) = term_block_codec::canonical_iri(raw) {
-        return Ok((id, iri.into_owned().into()));
+        return Ok(iri.into_owned().into());
     }
     let term: Term = raw.parse().map_err(|_| bad("invalid dictionary term"))?;
     canonical.clear();
     write!(canonical, "{term}").map_err(|_| bad("invalid dictionary term"))?;
-    if canonical.as_bytes() != text.as_slice() {
+    if canonical.as_bytes() != text {
         return Err(bad("noncanonical dictionary term"));
     }
-    Ok((id, term))
+    Ok(term)
+}
+
+/// A checked, ID-ordered producer may bypass the uncompressed RDFDIC01
+/// staging file. It still uses identical term validation, block boundaries,
+/// canonical sort checks and directory identity verification.
+pub(super) fn write_coded_terms(
+    dir: &Path,
+    mut next: impl FnMut(&mut Vec<u8>) -> io::Result<Option<TermId>>,
+) -> io::Result<([u8; 32], bool)> {
+    let mut canonical = String::new();
+    write_unified_terms(dir, |text| {
+        let Some(id) = next(text)? else { return Ok(None) };
+        if text.len() > MAX_TERM { return Err(bad("dictionary term too long")); }
+        Ok(Some((id, parse_canonical(text, &mut canonical)?)))
+    })
+}
+
+fn write_unified_terms(
+    dir: &Path,
+    mut next: impl FnMut(&mut Vec<u8>) -> io::Result<Option<(TermId, Term)>>,
+) -> io::Result<([u8; 32], bool)> {
+    let path = dir.join(UNIFIED_FILE);
+    #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
+    let mut rdf12 = false;
+    write_canonical_rows(&path, Order::Unified, true, |text| {
+        let row = next(text)?;
+        #[cfg(feature = "rdf-12")]
+        if let Some((_, term)) = &row {
+            rdf12 |= matches!(term, Term::Triple(_)) || matches!(term, Term::Literal(l) if l.direction().is_some());
+        }
+        Ok(row)
+    })?;
+    Ok((checked_identity(&path, Order::Unified)?, rdf12))
 }
 /// Validate the external writer's staging file against its independently counted
 /// distinct terms. Each record has an ID, a length and nonempty text.
@@ -1424,23 +1461,12 @@ impl StagedRuns {
         if self.runs.windows(2).any(|pair| id_kind(pair[0].next_id) == id_kind(pair[1].next_id)) {
             return Err(bad("dictionary kinds are not contiguous"));
         }
-        let path = dir.join(UNIFIED_FILE);
         let mut rows = StagedTerms {
             input, runs: self.runs.into_iter(), active: None, canonical: String::new(),
         };
-        #[cfg_attr(not(feature = "rdf-12"), allow(unused_mut))]
-        let mut rdf12 = false;
-        write_canonical_rows(&path, Order::Unified, true, |text| {
-            let row = rows.read(text)?;
-            #[cfg(feature = "rdf-12")]
-            if let Some((_, term)) = &row {
-                rdf12 |= matches!(term, Term::Triple(_)) || matches!(term, Term::Literal(l) if l.direction().is_some());
-            }
-            Ok(row)
-        })?;
-        let identity = checked_identity(&path, Order::Unified)?;
+        let identity = write_unified_terms(dir, |text| rows.read(text))?;
         std::fs::remove_file(legacy)?;
-        Ok((identity, rdf12))
+        Ok(identity)
     }
 }
 

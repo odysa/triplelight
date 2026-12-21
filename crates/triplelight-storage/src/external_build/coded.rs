@@ -1,8 +1,14 @@
 //! Ingest a graph whose source has already assigned integer codes to its terms.
 //! Term sorting is proportional to the source dictionary, even for a long stream
 //! of triples in arbitrary order. The destination still owns the ID assignment.
-use super::{Builder, MEMORY, Rows, bad, budget_mb, permutation::TripleLayout};
+mod lexicon;
+
+use super::{
+    Builder, MEMORY, Rows, bad, budget_mb, checkpoint,
+    permutation::{Stager, TripleLayout},
+};
 use crate::base_format::{COMPACT_TERMS, compact_id, expand_id};
+use crate::lazy_dictionary::UNIFIED_FILE;
 use crate::model::{TermId, id_tag};
 use std::io::{self, Write};
 use std::path::Path;
@@ -18,6 +24,8 @@ use triplelight_rdf::Term;
 /// eight bytes and one bit per source code within the advisory build budget.
 /// `TL_BUILD_CODES=compact` uses four bytes and one bit when the source
 /// bounds the destination dictionary to at most 2^29 entries.
+/// `TL_BUILD_TERMS=stitch` enables compressed term runs and a direct
+/// dictionary writer when the replay streams fit the merge budget.
 /// If this does not fit, the call fails without publishing a manifest.
 pub fn from_dictionary(
     dir: &Path,
@@ -36,23 +44,42 @@ pub fn from_dictionary(
     let mut builder = Builder::with_budget(dir, MEMORY.min(budget))?;
     let mut count = 0usize;
     let mut compact = std::env::var("TL_BUILD_CODES").as_deref() == Ok("compact");
+    let mut ordered = (std::env::var("TL_BUILD_TERMS").as_deref() == Ok("stitch"))
+        .then(|| lexicon::Collector::new(builder.scratch_dir(), MEMORY.min(budget)))
+        .transpose()?;
     for term in terms {
         let code = u32::try_from(count).map_err(|_| bad("too many source terms"))?;
         let text = term?.to_string();
         // Recursive triple-term components may have no source code. Keep
         // full-width entries unless the code count bounds all ordinals.
-        compact &= !text.starts_with("<<(");
-        builder.push_terms([text], u64::from(code))?;
+        if text.starts_with("<<(") {
+            compact = false;
+            if let Some(collected) = ordered.take() {
+                builder.replay(collected.finish()?)?;
+            }
+        }
+        if let Some(collector) = &mut ordered {
+            collector.push(code, text.as_bytes())?;
+        } else {
+            builder.push_terms([text], u64::from(code))?;
+        }
         count = count
             .checked_add(1)
             .ok_or_else(|| bad("source term count overflow"))?;
     }
-    let rows = Rows::Dictionary(Input {
+    let input = Input {
         count,
         compact: compact && count as u64 <= COMPACT_TERMS,
         triples: &mut triples.into_iter(),
-    });
-    builder.finish_rows(dir, budget, rows, workers)
+    };
+    if let Some(collector) = ordered {
+        let terms = collector.finish()?;
+        if terms.fits(MEMORY.min(budget)) {
+            return builder.finish_stitched(input, terms, dir, budget, workers);
+        }
+        builder.replay(terms)?;
+    }
+    builder.finish_rows(dir, budget, Rows::Dictionary(input), workers)
 }
 
 pub(super) struct Input<'a> {
@@ -94,6 +121,40 @@ impl Translation {
             ),
             Self::Wide(ids) => insert(ids, i, term.0),
         }
+    }
+}
+
+impl Builder {
+    fn replay(&mut self, terms: lexicon::Runs) -> io::Result<()> {
+        terms.replay(|code, text| {
+            self.push_assignment(text, u64::from(code), 0)?;
+            Ok(())
+        })
+    }
+
+    fn finish_stitched(
+        mut self,
+        input: Input<'_>,
+        terms: lexicon::Runs,
+        dir: &Path,
+        budget: usize,
+        workers: usize,
+    ) -> io::Result<()> {
+        let scratch = self.scratch_dir().to_path_buf();
+        let mut translation = input.translation(budget)?;
+        let (unique, dictionary) = terms.write(&scratch, &mut translation)?;
+        checkpoint(1)?;
+        let mut layout = TripleLayout::for_terms(unique);
+        let mut out = Stager::new(scratch.join(".triples.raw"), layout, MEMORY.min(budget))?;
+        self.triples = input.write(translation, &mut out, &mut layout)?;
+        let source = out.finish(layout, self.triples)?;
+        checkpoint(2)?;
+        // Install the checked file only after validating every source
+        // reference. A pre-existing destination must never be overwritten.
+        let staged = scratch.join(UNIFIED_FILE);
+        std::fs::hard_link(&staged, dir.join(UNIFIED_FILE))?;
+        std::fs::remove_file(staged)?;
+        self.finish_indexes(dir, budget, workers, source, dictionary, Vec::new())
     }
 }
 

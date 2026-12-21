@@ -266,7 +266,7 @@ impl Builder {
 
     fn finish_rows(mut self, dir: &Path, budget: usize, source: Rows<'_>, workers: usize) -> io::Result<()> {
         let scratch = self.scratch_dir().to_path_buf();
-        drop(self.scratch);
+        self.scratch = Vec::new();
         // The last merge is not written out: records stream straight from the runs into the dictionary pass.
         let mut stream = self.terms.finish_stream()?;
         let mapping_budget = MEMORY.min(budget);
@@ -401,7 +401,16 @@ impl Builder {
         let source = triples.finish(layout, self.triples)?;
         drop(assignments);
         checkpoint(2)?;
-        let (dictionary_identity, rdf12) = runs.publish(&dictionary, dir)?;
+        let dictionary = runs.publish(&dictionary, dir)?;
+        self.finish_indexes(dir, budget, workers, source, dictionary, graph_ids)
+    }
+
+    /// Index jobs consume the same checked replay source and dictionary
+    /// identity regardless of how source codes were assigned.
+    fn finish_indexes(
+        self, dir: &Path, budget: usize, workers: usize, source: permutation::Source,
+        (dictionary_identity, rdf12): ([u8; 32], bool), graph_ids: Vec<u64>,
+    ) -> io::Result<()> {
         checkpoint(3)?;
         let mut identities = vec![dictionary_identity];
         let orders = self.orders;
@@ -450,6 +459,7 @@ impl Builder {
         // default-only base stays byte-identical to an RDFSNAP4 base.
         let named = self.quads + self.graph_names > 0;
         if named {
+            let quad_raw = self.scratch_dir().join(".quads.raw");
             let quad_jobs: Vec<_> = QUAD_FILES.iter().copied().zip(Perm::ALL).enumerate().filter(kept).map(|(_, j)| j).collect();
             for batch in quad_jobs.chunks(workers) {
                 let results = std::thread::scope(|scope| {
