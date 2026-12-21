@@ -119,7 +119,7 @@ impl Dense {
 
 pub(super) struct Study {
     dense: Dense,
-    indices: [Relation; 3],
+    indices: Vec<Relation>,
 }
 
 impl Study {
@@ -139,39 +139,54 @@ impl Study {
         });
         let dense = Dense::new(rows, postings);
         println!("# dense_pos_allocated={}", dense.bytes());
-        Self { dense, indices }
+        Self {
+            dense,
+            indices: indices.into(),
+        }
     }
 
-    pub(super) fn forward(
+    pub(super) fn images(
         rows: &[Triple],
         postings: &Postings,
         reference: &Relation,
         paths: &[String],
-        variants: [Strategy; 3],
+        variants: &[Strategy],
+        forward: bool,
     ) -> Self {
-        let indices = std::array::from_fn(|i| {
-            let bytes = std::fs::read(&paths[i]).unwrap();
+        let indices = (0..variants.len()).map(|i| {
+            let bytes = std::fs::read(&paths[i%paths.len()]).unwrap();
             let index = Relation::open(&bytes).unwrap();
             let index = match variants[i] {
                 Strategy::Shared => index.with_envelopes("shared"),
                 Strategy::All => index.with_envelopes("all"),
+                Strategy::Optimal=>index.with_routing("off"),
+                Strategy::Near=>index.with_routing("near"),
+                Strategy::Route=>index.with_routing("route"),
+                Strategy::Fused=>index.with_routing("fused"),
                 _ => index,
             };
             assert_eq!(index.decomposition()[..7], reference.decomposition()[..7]);
-            assert_eq!(index.size().payload, reference.size().payload);
+            if paths.len()==1 {
+                assert_eq!(reference.band_mask(),0);
+                assert_eq!(index.decomposition(), reference.decomposition());
+                assert!(bytes.len() as u64<=reference.size().payload+reference.size().navigation+reference.size().framing);
+            } else {
+                assert_eq!(index.size().payload, reference.size().payload);
+            }
             assert_eq!(
                 index.count(super::SPO, &[], &mut Work::default()) as usize,
                 rows.len()
             );
             let [masks, support, edges, .., envelope, exact, singletons] = index.decomposition();
             println!(
-                "# mode={i} image={} masks={masks} support={support} edges={edges} envelope={envelope} exact={exact} singletons={singletons}",
-                bytes.len()
+                "# mode={i} image={} masks={masks} support={support} edges={edges} envelope={envelope} exact={exact} singletons={singletons} band_mask={}",
+                bytes.len(),index.band_mask()
             );
             index
-        });
+        }).collect();
         let dense = Dense::new(rows, postings);
-        println!("# dense_spo_allocated={}", dense.bytes());
+        let axis = if forward { "spo" } else { "pos" };
+        println!("# dense_{axis}_allocated={}", dense.bytes());
         Self { dense, indices }
     }
 
@@ -184,15 +199,16 @@ impl Study {
     ) -> Option<u64> {
         match arm {
             Strategy::Dense => self.dense.answer(q),
-            Strategy::Leaves16 | Strategy::Degree | Strategy::Pruned => {
+            Strategy::Leaves16 | Strategy::Degree | Strategy::Pruned | Strategy::Optimal => {
                 q.index(&self.indices[0], order, w)
             }
-            Strategy::Leaves64 | Strategy::Uniform | Strategy::Shared => {
+            Strategy::Leaves64 | Strategy::Uniform | Strategy::Shared | Strategy::Near => {
                 q.index(&self.indices[1], order, w)
             }
-            Strategy::Leaves256 | Strategy::Adaptive | Strategy::All => {
+            Strategy::Leaves256 | Strategy::Adaptive | Strategy::All | Strategy::Route => {
                 q.index(&self.indices[2], order, w)
             }
+            Strategy::Fused => q.index(&self.indices[3], order, w),
             _ => unreachable!(),
         }
     }

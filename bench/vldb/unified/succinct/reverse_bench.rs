@@ -205,12 +205,16 @@ enum Strategy {
     Pruned,
     Shared,
     All,
+    Optimal,
+    Near,
+    Route,
+    Fused,
 }
 
 struct Panel {
     native: Production,
     order: Order,
-    variants: [Strategy; 3],
+    variants: &'static [Strategy],
     succinct: Relation,
     lists: Postings,
     expanded: Option<frontier::Study>,
@@ -268,6 +272,10 @@ impl Panel {
                 | Strategy::Pruned
                 | Strategy::Shared
                 | Strategy::All
+                | Strategy::Optimal
+                | Strategy::Near
+                | Strategy::Route
+                | Strategy::Fused
         ) {
             work.read_bytes.to_string()
         } else {
@@ -285,12 +293,12 @@ impl Panel {
         );
     }
 
-    /// Round 0 is an explicitly reported primer. The four-arm intersection
-    /// order and three-arm seek order rotate through all starting slots.
+    /// Round 0 is an explicitly reported primer. Complete rotations are
+    /// counted per group because the galloping control only applies to COUNT.
     fn exercise(&self, groups: &[Group], rounds: usize) {
         println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,native_direct,native_fallback");
         let last = if self.expanded.is_some() {
-            8 * rounds
+            (5 + self.variants.len()) * rounds
         } else {
             rounds
         };
@@ -320,17 +328,20 @@ impl Panel {
 fn main() {
     let args: Vec<_> = std::env::args().collect();
     use Strategy::*;
-    let variants = match (args.len(), args.get(5).map(String::as_str)) {
-        (5, None) | (6, Some("frontier")) => [Leaves16, Leaves64, Leaves256],
-        (10, Some("forward")) => [Degree, Uniform, Adaptive],
-        (10, Some("pruned")) => [Pruned, Uniform, Adaptive],
-        (10, Some("envelope")) => [Pruned, Shared, All],
+    let variants:&[Strategy]= match (args.len(), args.get(5).map(String::as_str)) {
+        (5, None) | (6, Some("frontier")) => &[Leaves16, Leaves64, Leaves256],
+        (10, Some("forward")) => &[Degree, Uniform, Adaptive],
+        (10, Some("pruned")) => &[Pruned, Uniform, Adaptive],
+        (10, Some("envelope")) => &[Pruned, Shared, All],
+        (8,Some("chain-spo"|"chain-pos"))=>&[Optimal,Near,Route,Fused],
         _ => panic!(concat!(
             "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive",
-            " | pruned off pruned uniform adaptive | envelope off pruned shared all]"
+            " | pruned off pruned uniform adaptive | envelope off pruned shared all",
+            " | chain-spo flat optimal | chain-pos flat optimal]"
         ))
     };
-    let forward = args.len() == 10;
+    let from_images = args.len() >= 8;
+    let forward = from_images && args[5] != "chain-pos";
     let frontier = args.len() > 5;
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
@@ -361,7 +372,7 @@ fn main() {
         rows
     };
     let groups = workload(&rows, q, frontier, forward);
-    let image = if forward {
+    let image = if from_images {
         std::fs::read(&args[6]).unwrap()
     } else {
         let index = if frontier {
@@ -375,13 +386,14 @@ fn main() {
     };
     let lists = Postings::build(&rows);
     let succinct = Relation::open(&image).unwrap();
-    let expanded = if forward {
-        Some(frontier::Study::forward(
+    let expanded = if from_images {
+        Some(frontier::Study::images(
             &rows,
             &lists,
             &succinct,
             &args[7..],
             variants,
+            forward,
         ))
     } else {
         frontier.then(|| frontier::Study::new(&rows, &lists))
