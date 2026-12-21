@@ -1,5 +1,6 @@
 //! Score the original writer and a grid of bounded queues on exact
 //! completion ordinals. Forecast and emission use the same transitions.
+mod pool;
 mod queue;
 #[cfg(test)]
 mod tests;
@@ -18,6 +19,8 @@ pub(super) enum Mode {
     Off,
     Auto,
     Fixed(usize),
+    Pool,
+    Mixed,
 }
 
 impl Mode {
@@ -26,6 +29,8 @@ impl Mode {
             Err(std::env::VarError::NotPresent) => Ok(Self::Off),
             Ok(s) if s == "off" => Ok(Self::Off),
             Ok(s) if s == "auto" => Ok(Self::Auto),
+            Ok(s) if s == "pool" => Ok(Self::Pool),
+            Ok(s) if s == "mixed" => Ok(Self::Mixed),
             Ok(s) => s
                 .parse()
                 .ok()
@@ -40,6 +45,7 @@ impl Mode {
 #[derive(Default)]
 pub(super) struct Choice {
     tracks: usize,
+    pooled: bool,
     expected: Option<usize>,
 }
 
@@ -105,7 +111,7 @@ pub(super) fn choose(
             eprintln!("pos_buffers scenario={name} slots=0 cap={READ_BYTES} runs={best} cuts=0");
         }
         for k in TRACKS {
-            if mode != Mode::Auto && mode != Mode::Fixed(k) {
+            if !matches!(mode, Mode::Auto | Mode::Mixed) && mode != Mode::Fixed(k) {
                 continue;
             }
             let mut queue = Queue::new(k);
@@ -124,12 +130,23 @@ pub(super) fn choose(
                 selected = k;
             }
         }
-        if trace {
+        let mut pooled = false;
+        if matches!(mode, Mode::Pool | Mode::Mixed) {
+            let runs = pool::forecast(slots, arm, trace, name)?;
+            if runs < best || mode == Mode::Pool {
+                best = runs;
+                pooled = true;
+            }
+        }
+        if trace && pooled {
+            eprintln!("pos_choice scenario={name} slots=pool runs={best}");
+        } else if trace {
             eprintln!("pos_choice scenario={name} slots={selected} runs={best}");
         }
         if arm == 0 {
             first = Choice {
                 tracks: selected,
+                pooled,
                 expected: Some(best),
             };
         }
@@ -163,11 +180,16 @@ impl Choice {
         file: &'a File,
         directory: u64,
     ) -> Option<Buffered<'a>> {
+        if self.pooled {
+            return Some(Buffered(Sink::Pool(Box::new(pool::Writer::new(
+                slots, file, directory,
+            )))));
+        }
         if self.tracks == 0 {
             return None;
         }
         let cap = READ_BYTES / self.tracks - OVERHEAD;
-        Some(Buffered {
+        Some(Buffered(Sink::Fixed(Fixed {
             file,
             directory,
             slots,
@@ -175,12 +197,37 @@ impl Choice {
             pages: vec![0; self.tracks * cap],
             queue: Queue::new(self.tracks),
             writes: 0,
-        })
+            inserted: 0,
+            moved: 0,
+        })))
     }
 }
 
 /// Consumes pre-encoded records. Knows no routing or decoding state.
-pub(super) struct Buffered<'a> {
+pub(super) struct Buffered<'a>(Sink<'a>);
+
+enum Sink<'a> {
+    Fixed(Fixed<'a>),
+    Pool(Box<pool::Writer<'a>>),
+}
+
+impl Buffered<'_> {
+    pub(super) fn push(&mut self, id: u32, bytes: &[u8], entry: &[u8; ENTRY]) -> io::Result<()> {
+        match &mut self.0 {
+            Sink::Fixed(queue) => queue.push(id, bytes, entry),
+            Sink::Pool(queue) => queue.push(id, bytes, entry),
+        }
+    }
+
+    pub(super) fn finish(self, trace: bool) -> io::Result<usize> {
+        match self.0 {
+            Sink::Fixed(queue) => queue.finish(trace),
+            Sink::Pool(queue) => queue.finish(trace),
+        }
+    }
+}
+
+struct Fixed<'a> {
     file: &'a File,
     directory: u64,
     slots: &'a [Slot],
@@ -188,10 +235,12 @@ pub(super) struct Buffered<'a> {
     pages: Vec<u8>,
     queue: Queue,
     writes: usize,
+    inserted: usize,
+    moved: usize,
 }
 
-impl Buffered<'_> {
-    pub(super) fn push(&mut self, id: u32, bytes: &[u8], entry: &[u8; ENTRY]) -> io::Result<()> {
+impl Fixed<'_> {
+    fn push(&mut self, id: u32, bytes: &[u8], entry: &[u8; ENTRY]) -> io::Result<()> {
         self.queue
             .push(event(self.slots, id as usize, 0), |action| {
                 match action {
@@ -210,14 +259,16 @@ impl Buffered<'_> {
                         let start = page * self.cap;
                         let at = start + self.cap - used - ENTRY;
                         self.pages[start + body..start + body + bytes.len()].copy_from_slice(bytes);
-                        // Body grows right, self.directory grows left.
+                        // Body grows right and directory grows left.
                         self.pages[at..at + ENTRY].copy_from_slice(entry);
+                        self.inserted += bytes.len() + ENTRY;
                     }
                     Action::Flush(page, first, body, used) => {
                         let start = page * self.cap;
                         let (front, back) =
                             self.pages[start..start + self.cap].split_at_mut(self.cap - used);
                         back.as_chunks_mut::<ENTRY>().0.reverse();
+                        self.moved += used / (2 * ENTRY) * (2 * ENTRY);
                         pair(
                             self.file,
                             self.directory,
@@ -233,10 +284,18 @@ impl Buffered<'_> {
             })
     }
 
-    pub(super) fn finish(self) -> io::Result<usize> {
+    fn finish(self, trace: bool) -> io::Result<usize> {
         let (runs, _) = self.queue.finish()?;
         if 2 * runs != self.writes {
             return Err(invalid("POS writer lost a run"));
+        }
+        if trace && std::env::var("TL_POS_COPY_TRACE").as_deref() == Ok("1") {
+            eprintln!(
+                "pos_baseline writer=fixed inserted={} moved={} total={}",
+                self.inserted,
+                self.moved,
+                self.inserted + self.moved
+            );
         }
         Ok(self.writes)
     }

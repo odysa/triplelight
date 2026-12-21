@@ -1,0 +1,60 @@
+{
+  "outputs": 84,
+  "vetoes": 12,
+  "metadata": {
+    "interval": 20,
+    "controller": 2016,
+    "metadata": 7032
+  },
+  "totals": {
+    "off": {
+      "runs": 33916,
+      "writes": 67874,
+      "emitted": 20381604,
+      "inserted": 20380428,
+      "moved": 0,
+      "total": 20380428,
+      "peak_rss": 5373952,
+      "wins": 0,
+      "losses": 19
+    },
+    "auto": {
+      "runs": 1035,
+      "writes": 2112,
+      "emitted": 20381604,
+      "inserted": 20189566,
+      "moved": 2177064,
+      "total": 22366630,
+      "peak_rss": 5603328,
+      "wins": 0,
+      "losses": 0
+    },
+    "pool": {
+      "runs": 521,
+      "writes": 1084,
+      "emitted": 20381604,
+      "inserted": 20321102,
+      "moved": 39255040,
+      "total": 59576142,
+      "peak_rss": 5472256,
+      "wins": 17,
+      "losses": 1
+    },
+    "mixed": {
+      "runs": 520,
+      "writes": 1082,
+      "emitted": 20381604,
+      "inserted": 20321102,
+      "moved": 35520400,
+      "total": 55841502,
+      "peak_rss": 5685248,
+      "wins": 17,
+      "losses": 0
+    }
+  },
+  "bounds": {
+    "capacity": 388,
+    "lower": 472,
+    "observed": 520
+  }
+}
