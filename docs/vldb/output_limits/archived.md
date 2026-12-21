@@ -22,6 +22,9 @@ flowchart LR
     end
 ```
 
+A [follow-up using path syntax](identity.md) independently certifies 16 more of
+the same row exclusions, preserving this combined total.
+
 ## Row exclusions
 
 The [union](../../../bench/results/wd-output-limits/union.json) keeps the

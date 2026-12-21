@@ -1,0 +1,437 @@
+{
+  "agreement": {
+    "cases": 2658,
+    "conflicts": {},
+    "evidence": "828fcea29c0bbc273c6497dfb2f051e3c63a90aab7373b0520c7b7e4311d6909",
+    "exact_inputs": {
+      "blank_526": 1,
+      "earlier_path": 10,
+      "jena_blank": 28,
+      "typed": 1219
+    },
+    "overlap": {
+      "also_above_threshold": 1,
+      "earlier_path": 5
+    },
+    "retained": {
+      "blank_526": 1,
+      "earlier_path": 5,
+      "independent_threshold": 846,
+      "jena_blank": 28,
+      "typed": 1219,
+      "unknown": 559
+    },
+    "thresholds": 847
+  },
+  "alignment": {
+    "control": {
+      "both_over": 94,
+      "consistent": 381,
+      "probe_only": 39,
+      "threshold_only": 74
+    },
+    "refusal": {
+      "both_over": 263,
+      "consistent": 12,
+      "probe_only": 380,
+      "threshold_only": 97
+    }
+  },
+  "attempts": {
+    "full-crj1-http-meeting": {
+      "archive_sha256": "1065596cb7d2f21d9c04057df87aa2dd6aef8a2e4a63403345c1ac77c334520e",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "agree": 1211,
+        "no_size": 1447
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 20,
+          "prior": 344,
+          "refusal": 144,
+          "unresolved": 236,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "control": 2,
+          "prior": 387,
+          "unresolved": 143
+        },
+        "oversized_rows": {
+          "prior": 101,
+          "unresolved": 15
+        },
+        "timeout": {
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {},
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 13386118051,
+          "independent_update": 261633102408,
+          "prior": 196271119625,
+          "refusal": 171742424101,
+          "unresolved": 122128071991,
+          "within_rows": 2745613852
+        },
+        "ok": {
+          "within_rows": 307522843690
+        },
+        "oversized_bytes": {
+          "control": 810862219,
+          "prior": 789025092620,
+          "unresolved": 361143895695
+        },
+        "oversized_rows": {
+          "prior": 130213166567,
+          "unresolved": 28248291293
+        },
+        "timeout": {
+          "unresolved": 180006318407
+        },
+        "unsupported_bnode": {
+          "blank": 8060109432,
+          "unresolved": 31704712707
+        }
+      }
+    },
+    "full-crj1-ids-meeting": {
+      "archive_sha256": "c060d7cdbe6bd98bc4a860bee7546a63b76d1ee9121dcb1ebd2006839526113a",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "above_threshold": 485,
+        "agree": 1241,
+        "no_size": 756,
+        "unverified": 176
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 20,
+          "prior": 344,
+          "refusal": 144,
+          "unresolved": 236,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "unresolved": 1
+        },
+        "oversized_rows": {
+          "control": 2,
+          "prior": 487,
+          "unresolved": 157
+        },
+        "timeout": {
+          "prior": 1,
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {
+        "above_cap": 157,
+        "available": 174
+      },
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 14995222275,
+          "independent_update": 293651075917,
+          "prior": 209439061889,
+          "refusal": 182664652409,
+          "unresolved": 130154502973,
+          "within_rows": 2771242034
+        },
+        "ok": {
+          "within_rows": 316416064253
+        },
+        "oversized_bytes": {
+          "unresolved": 7819327572
+        },
+        "oversized_rows": {
+          "control": 101019795,
+          "prior": 572174808681,
+          "unresolved": 336165578977
+        },
+        "timeout": {
+          "prior": 60068435596,
+          "unresolved": 180009820398
+        },
+        "unsupported_bnode": {
+          "blank": 6923037867,
+          "unresolved": 37205508939
+        }
+      }
+    },
+    "full-crjmain-http-base": {
+      "archive_sha256": "93f4ab854949bda227d941a871f1850fe150c45180324e2d771d2ee87948b599",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "agree": 1211,
+        "no_size": 1447
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 20,
+          "prior": 344,
+          "refusal": 144,
+          "unresolved": 236,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "control": 2,
+          "prior": 386,
+          "unresolved": 143
+        },
+        "oversized_rows": {
+          "prior": 101,
+          "unresolved": 15
+        },
+        "timeout": {
+          "prior": 1,
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {},
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 13599890879,
+          "independent_update": 271077670712,
+          "prior": 199046178292,
+          "refusal": 164916858137,
+          "unresolved": 125105882254,
+          "within_rows": 2724888867
+        },
+        "ok": {
+          "within_rows": 353251908772
+        },
+        "oversized_bytes": {
+          "control": 803134956,
+          "prior": 784747479924,
+          "unresolved": 364528284431
+        },
+        "oversized_rows": {
+          "prior": 122385181368,
+          "unresolved": 27715937473
+        },
+        "timeout": {
+          "prior": 60067457804,
+          "unresolved": 180020429630
+        },
+        "unsupported_bnode": {
+          "blank": 7870247025,
+          "unresolved": 32921163109
+        }
+      }
+    },
+    "full-crjmain-ids-base": {
+      "archive_sha256": "7c744e60efb661604ba7ce6fca897e63419004a38e1c1a08e5014c90dd544e9e",
+      "assigned": 2658,
+      "disputes": {},
+      "native": {
+        "above_threshold": 485,
+        "agree": 1240,
+        "no_size": 757,
+        "unverified": 176
+      },
+      "statuses": {
+        "memory_limit": {
+          "blank": 1,
+          "independent_update": 20,
+          "prior": 344,
+          "refusal": 143,
+          "unresolved": 236,
+          "within_rows": 7
+        },
+        "ok": {
+          "within_rows": 1211
+        },
+        "oversized_bytes": {
+          "unresolved": 1
+        },
+        "oversized_rows": {
+          "control": 2,
+          "prior": 486,
+          "unresolved": 157
+        },
+        "timeout": {
+          "prior": 2,
+          "refusal": 1,
+          "unresolved": 3
+        },
+        "unsupported_bnode": {
+          "blank": 28,
+          "unresolved": 16
+        }
+      },
+      "unconfirmed": {
+        "above_cap": 157,
+        "available": 174
+      },
+      "wall_ns": {
+        "memory_limit": {
+          "blank": 18554763254,
+          "independent_update": 334158612738,
+          "prior": 224221508448,
+          "refusal": 145999708384,
+          "unresolved": 137217589293,
+          "within_rows": 2662399543
+        },
+        "ok": {
+          "within_rows": 420495733726
+        },
+        "oversized_bytes": {
+          "unresolved": 7074013519
+        },
+        "oversized_rows": {
+          "control": 104569447,
+          "prior": 597911264306,
+          "unresolved": 393969929385
+        },
+        "timeout": {
+          "prior": 120131539878,
+          "refusal": 60004373949,
+          "unresolved": 180003667649
+        },
+        "unsupported_bnode": {
+          "blank": 11680980886,
+          "unresolved": 45893517037
+        }
+      }
+    }
+  },
+  "classifications": "044f9a505b53aa51737398dc134906b9cfe6a09d0cdc24455862616d98a1395c",
+  "corpus": {
+    "assigned": 2658,
+    "combined_comparison_ceiling": 1631,
+    "combined_delivery_ceiling": 1660,
+    "combined_excluded": 998,
+    "independent_comparison_ceiling": 1777,
+    "independent_delivery_ceiling": 1806,
+    "independent_excluded": 852,
+    "reasons": {
+      "blank": 29,
+      "control": 2,
+      "independent_update": 20,
+      "prior": 832,
+      "refusal": 144,
+      "unresolved": 413,
+      "within_rows": 1218
+    }
+  },
+  "evidence": {
+    "controls": 588,
+    "identity": {
+      "considered": {
+        "c2rpqs": 539,
+        "paths": 660
+      },
+      "domain": 364795285,
+      "eligible": {
+        "paths": 17
+      },
+      "fingerprint": "2321bc0064db9d405fe8e679e3192d29e8b28b29e6d2464afed43ea9f60e0199",
+      "floors": {
+        "buffer_bytes": 271407692040,
+        "buffer_cap": 17,
+        "buffer_only": 0,
+        "checked": 17,
+        "delivery": 17,
+        "json_bytes": 420973759798,
+        "json_cap": 17,
+        "json_only": 0,
+        "row_cap": 17,
+        "rows": 6931110415
+      },
+      "graph": "0dc60bdc40bcc7704da14c91b6785f44336c76ad2f3dbdc20115e29863e0d9d5",
+      "prior": {
+        "independent_update": 1,
+        "refusal": 16
+      },
+      "syntax": "126c1ff7dd0d2ef606f249fae0330359e451adef43a7e4d7587a85f1a6677b3f",
+      "weights": [
+        [
+          1,
+          15
+        ],
+        [
+          2,
+          2
+        ]
+      ]
+    },
+    "prior_over": 411,
+    "refusals": 752,
+    "source": "7fb2e236844025e08d584137d75969c49fe5f5bfec0239b90312e12462cc219b",
+    "summary": "a67d737407528d43c6cebd5d597bd09796bee21684acd4b7f2b2ec6a6ad701dc",
+    "threshold_transfer": {
+      "confirmed": 18,
+      "new": 14,
+      "repeated": 4
+    }
+  },
+  "families": {
+    "c2rpqs": {
+      "independent_update": 1,
+      "prior": 78,
+      "refusal": 8,
+      "unresolved": 113,
+      "within_rows": 339
+    },
+    "multiple_bgps": {
+      "blank": 12,
+      "control": 2,
+      "prior": 300,
+      "refusal": 77,
+      "unresolved": 124,
+      "within_rows": 166
+    },
+    "opts": {
+      "blank": 11,
+      "prior": 191,
+      "refusal": 50,
+      "unresolved": 145,
+      "within_rows": 101
+    },
+    "paths": {
+      "blank": 5,
+      "independent_update": 19,
+      "prior": 187,
+      "refusal": 9,
+      "unresolved": 31,
+      "within_rows": 409
+    },
+    "single_bgps": {
+      "blank": 1,
+      "prior": 76,
+      "within_rows": 203
+    }
+  },
+  "format": "wd-output-union-v1",
+  "row_limit": 100000
+}
