@@ -29,16 +29,20 @@ HISTORY = Path(__file__).resolve().parents[2] / "results/vldb-bound-selection/gu
 LIMITS = {"standard": [100_000, 32 << 20], "wide": [2_000_000, 256 << 20]}
 
 
-def schedule():
-    for key, caps, limits in (
+def schedule(compact=False):
+    panels = ((MIXED, [1024, 96], "wide"),) if compact else (
         (SHORT, [1024], "standard"),
         (MIXED, [1024], "standard"),
         (MIXED, [1024], "wide"),
         ("c2rpqs/272", [1024, 16, 4], "standard"),
         ("paths/213", [1024, 1], "standard"),
         ("paths/510", [1024], "standard"),
-    ):
-        arms = ("unset", "point", "both") if key == SHORT else ("unset", "both")
+    )
+    for key, caps, limits in panels:
+        if compact:
+            arms = ("both", "compact")
+        else:
+            arms = ("unset", "point", "both") if key == SHORT else ("unset", "both")
         for cap in caps:
             for mirror, order in enumerate((arms, reversed(arms))):
                 for arm in order:
@@ -54,6 +58,14 @@ def panel():
     meta.update(version=1, queries=hashes, limits=LIMITS, crj_select="bound", answers=typed,
                 ordered_controls=digest(HISTORY.read_bytes()), blank_check="one-cell-b0", hdt_answers=HDT_REF)
     return meta
+
+
+def earlier():
+    path = HISTORY.with_name("unary.jsonl")
+    checksum = digest(path.read_bytes())
+    require(checksum == "61c5267b07b09cc1e50efbd19a08ad528229933e0e84f5996b8acb5b58625b9d",
+            "wrong previous panel")
+    return path, checksum
 
 
 def select_queries(source, meta):
@@ -156,25 +168,32 @@ def check_trace(trace):
     require(isinstance(trace, list) and len(trace) <= 1, "unexpected factor diagnostics")
     for entry in trace:
         kind = entry["strategy"]
-        fields = {"v", "rows"}
+        fields, flags = {"v", "rows"}, set()
         if kind == "path-factor-decline":
             require(entry["rows"] == 0, "partial output on refusal")
         elif kind == "path-factor":
             fields |= {"branches", "survivors"}
             if "preimage" in entry:
                 fields |= {"preimage", "source_keys", "side"}
+                flags.add("side_first")
                 require(type(entry["side_first"]) is bool and
                         entry["source_keys"] <= entry["preimage"] <= 1 << 17 and
                         entry["survivors"] * entry["side"] <= entry["rows"] <= 1 << 18,
                         "inconsistent inverse access")
             else:
                 fields |= {"support", "support_probes", "slots", "calls", "hits", "terminal_tests"}
+                if "exception_keys" in entry:
+                    fields.add("exception_keys")
+                    require(entry["exception_keys"] <= min(1 << 17, entry["calls"]), "too many exceptions")
+                elif "exception_refused" in entry:
+                    flags.add("exception_refused")
+                    require(entry["exception_refused"] is True, "invalid refusal")
                 require(entry["hits"] <= entry["calls"] and entry["survivors"] <= entry["rows"]
                         and entry["support"] <= 1 << 17 and entry["slots"] <= 2048
                         and entry["support_probes"] <= 1 << 20, "inconsistent point evaluation")
         else:
             raise ValueError("unknown operator")
-        require(set(entry) == fields | {"strategy"} | ({"side_first"} if "preimage" in entry else set())
+        require(set(entry) == fields | {"strategy"} | flags
                 and all(type(entry[k]) is int and 0 <= entry[k] < 1 << 64 for k in fields)
                 and entry["v"] == 1 and entry.get("branches", 0) <= 8, "malformed operator trace")
 
@@ -227,6 +246,8 @@ def capture(args):
     require(not any(k.startswith(("TL_", "TRIPLELIGHT_")) for k in os.environ), "inherited controls")
     os.umask(0o077)
     meta = panel()
+    if args.compact:
+        meta["prior_panel"] = earlier()[1]
     check_hdt(args.hdt_answers)
     selected = select_queries(args.source, meta)
     require(digest((args.store / "MANIFEST").read_bytes()) == meta["manifest"], "wrong graph")
@@ -238,7 +259,7 @@ def capture(args):
             print(json.dumps(data, sort_keys=True, separators=(",", ":")), file=sink, flush=True)
 
         save(meta)
-        for n, trial in enumerate(schedule(), 1):
+        for n, trial in enumerate(schedule(args.compact), 1):
             if args.stop_before and time.time() >= args.stop_before:
                 print("end of assigned window", file=sys.stderr)
                 break
@@ -262,10 +283,17 @@ def physical_order():
 
 def verify(path):
     meta, *rows = [json.loads(line, object_pairs_hook=unique) for line in path.read_bytes().splitlines()]
+    compact = "prior_panel" in meta
+    if compact:
+        previous, checksum = earlier()
+        require(meta.pop("prior_panel") == checksum, "wrong prior panel")
     require(re.fullmatch("[0-9a-f]{40}", meta.pop("revision"))
             and re.fullmatch("[0-9a-f]{64}", meta.pop("worker")) and meta == panel(), "wrong panel")
     order = physical_order()
-    expected = list(schedule())
+    if compact:
+        order[MIXED], = {r["ordered"] for r in verify(previous)
+                         if r["case"] == MIXED and r["status"] == "ok"}
+    expected = list(schedule(compact))
     require(len(rows) == len(expected), "incomplete schedule")
     for trial, row in zip(expected, rows):
         require(all(row[k] == v and type(row[k]) is type(v) for k, v in trial.items()), "wrong cell order")
@@ -277,6 +305,8 @@ def verify(path):
         check_trace(trace)
         require(row["arm"] != "unset" or not trace, "unrequested factor")
         require(row["arm"] != "point" or not trace or "preimage" not in trace[0], "unrequested reverse")
+        if trace and row["arm"] != "compact":
+            require(not ({"exception_keys", "exception_refused"} & trace[0].keys()), "unrequested replay")
         key, status = row["case"], row["status"]
         require(status in ("ok", "oversized_rows", "oversized_bytes", "timeout", "memory_limit"),
                 "unscored worker error")
@@ -307,6 +337,7 @@ def main():
         run.add_argument(key, type=Path)
     run.add_argument("--revision", required=True)
     run.add_argument("--stop-before", type=int)
+    run.add_argument("--compact", action="store_true", help="separate bounded replay follow-up")
     check = sub.add_parser("verify")
     check.add_argument("receipt", type=Path)
     check.add_argument("--hdt-answers", type=Path)

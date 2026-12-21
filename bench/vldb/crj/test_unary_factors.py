@@ -186,3 +186,17 @@ class UnaryFactors(unittest.TestCase):
         self.assertEqual(Counter(jena["modes"]["jena"]["outcomes"][k] for k in failed),
                          dict(oversized_rows=62, oversized_bytes=11, client_timeout=53, timeout=26))
         self.assertEqual(failed.keys() & panel()["answers"].keys(), {SHORT, MIXED})
+
+    def test_followup_adds_only_the_two_mirrored_wide_cells(self):
+        rows = list(schedule(True))
+        self.assertEqual([r["arm"] for r in rows], ["both", "compact", "compact", "both"]*2)
+        self.assertEqual([r["budget_mib"] for r in rows], [1024]*4+[96]*4)
+        self.assertTrue(all(r["case"] == MIXED and r["limits"] == "wide" for r in rows))
+        point = dict(v=1, strategy="path-factor", rows=5, branches=2, survivors=3, support=1,
+                     support_probes=1, slots=32, calls=4, hits=2, terminal_tests=2)
+        for choice in (dict(exception_keys=0), dict(exception_keys=4), dict(exception_refused=True)):
+            check_trace([point | choice])
+        for invalid in (dict(exception_keys=5), dict(exception_keys=-1), dict(exception_refused=False),
+                        dict(exception_keys=3, exception_refused=True)):
+            with self.assertRaises(ValueError):
+                check_trace([point | invalid])
