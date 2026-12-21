@@ -68,6 +68,10 @@ def verify_row(row, request, partition, variants, prices, verdict, size):
         require(guard.canonical(row["fold"]) ==
                 guard.canonical(dict(charges, overflow_fallback=False)),
                 ("different fold", row.get("fold"), charges))
+    probes = row["tables"]["meeting_probes"]
+    ceiling = counts["pairs"]*(counts["peak_records"]//2) + forecast.guard.events(counts)
+    require(counts["meetings"] <= probes <= ceiling and
+            (row["policy"] == "Meeting" or not probes), "impossible meeting probes")
     return Counter(n=1, events=forecast.guard.events(counts), pairs=counts["pairs"],
                    cells=counts["cells"], reuse=counts["reuse"],
                    identities=skipped["identities"], folded=int(charges["rows"] > 0),
@@ -80,6 +84,15 @@ def compare(a, b):
     fields = {k: v for k, v in a.items() if k != "fold"}
     test = {k: v for k, v in b.items() if k != "fold"}
     diff = guard.differences(fields, test)
+    delta = 0
+    if "tables.meeting_probes" in diff:
+        before, after = diff.pop("tables.meeting_probes")
+        # Only successful scans of an already shared literal can vary.
+        # A smaller-side scan touches at most half the combined live keys.
+        half = min(row["search"]["peak_records"] for row in (a, b))//2
+        delta = after-before
+        require(a["policy"] == "Meeting" and 0 < abs(delta)
+                <= a["search"]["meetings"]*(half-1), "impossible overlap probe change")
     allow = {"guard"}
     narrow = b["guard"] in ("narrow", "combined")
     fold = b["guard"] in ("fold", "combined")
@@ -90,7 +103,8 @@ def compare(a, b):
     require(diff.keys() <= allow, ("unexpected physical change", diff))
     require(all(y < x for k, (x, y) in diff.items() if k != "guard"),
             ("unexpected regression", diff))
-    return Counter(lower=int("search.peak_records" in diff),
+    return Counter(fewer_probes=int(delta < 0), more_probes=int(delta > 0),
+                   lower=int("search.peak_records" in diff),
                    occupied=int("tables.peak_bytes" in diff),
                    usable=int("tables.peak_capacity_bytes" in diff),
                    comparisons=a["selection"]["comparisons"])
@@ -117,6 +131,7 @@ def audit(root, *, builds_file=builds.PINS, manifest=None, partial=False):
     schedule = {kind + "/" + name for name in grid for kind in forecast.ARMS}
     root = source(root, manifest, partial, schedule)
     stats = {}
+    probe_changes = {}
     for name, item in grid.items():
         controls = {}
         semantics = name.split("/", 1)[0]
@@ -137,6 +152,9 @@ def audit(root, *, builds_file=builds.PINS, manifest=None, partial=False):
                     if kind == "selected":
                         controls[slot] = row
                     counts.update(compare(controls[slot], row))
+                    if counts["more_probes"] or counts["fewer_probes"]:
+                        probe_changes[f"{label}/{slot}"] = [
+                            t["tables"]["meeting_probes"] for t in (controls[slot], row)]
                     groups = stats.setdefault(item["family"], {})
                     groups.setdefault(kind, Counter()).update(counts)
                 except (OSError, ValueError, TypeError, KeyError) as error:
@@ -144,7 +162,7 @@ def audit(root, *, builds_file=builds.PINS, manifest=None, partial=False):
     attempts = sum(r["n"] for groups in stats.values() for r in groups.values())
     require(partial or attempts == 8_832, "incomplete campaign")
     return dict(source=SOURCE.source, forecast=REVISION, attempts=attempts,
-                complete=not partial, groups=stats)
+                complete=not partial, groups=stats, probe_changes=probe_changes)
 
 
 if __name__ == "__main__":

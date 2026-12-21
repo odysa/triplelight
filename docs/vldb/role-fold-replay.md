@@ -31,6 +31,10 @@ exceptions.
 * Folding can reduce explicit paying tests, total tests and tests that
   cost no advances. Every omitted test must come from reuse.
   Skipped identities never counted as tests.
+* The number of literal membership probes can vary across processes
+  in Meeting. Record each change by arm, input and slot. All other
+  policies must report zero. The bound below is an additional
+  physical diagnostic and was not preregistered.
 
 All allowed changes to logical records, visits and fold counters must
 match the exact independent forecast, including repeated owner probes.
@@ -38,6 +42,36 @@ The two table byte changes are checked only for direction. These are
 payload charges and exclude hash metadata and allocator effects.
 The time fields `ns`, `open_ns` and `prepare.ns` are not compared.
 Event totals cannot prove equality of each actual event in order.
+
+### Randomized table iteration
+
+The initial audit at `d0defb12b` required all unregistered physical
+fields outside the listed selection and table costs to agree. That
+extra check failed for `narrow/star/role-citations/18`. Membership
+probes increased from 128,570 to 128,779. The search event counts,
+peaks and all preregistered counters agreed. No forecast changed.
+
+On worker `19ea09492`, `Discovery::overlaps` in
+`bench/vldb/unified/hybrid/reach/witness.rs` iterates the smaller
+literal hash set until the first common member. Order can differ
+across processes. For smaller size $s$ with $k>0$ common labels,
+the scan needs between one and $s-k+1$ probes. An unsuccessful
+scan always needs $s$. Within a paid round, fresh literal probes
+use the same forward then reverse order regardless of table order.
+
+The following conservative aggregate test needs only the frozen
+prices. For a run with peak $P$ logical records, both sets coexist
+at any initial overlap check, so $s\le\lfloor P/2\rfloor$. There is
+at most one such scan per explicit test and one fresh probe per
+paid event. The number of meeting certificates lower-bounds probes.
+Only a successful initial scan can introduce an order discrepancy,
+and those scans form a subset of meeting certificates. For two
+arms with $M$ unchanged meeting certificates and smaller peak $P$,
+the absolute probe difference is at most
+$M\max(0,\lfloor P/2\rfloor-1)$. Both limits apply to a stable
+traversal and payload counts that charge each stored literal.
+The report preserves the two observed values in `probe_changes`
+instead of attributing a favorable or unfavorable change to an arm.
 
 ## Replay
 
