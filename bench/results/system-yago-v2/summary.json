@@ -1,0 +1,347 @@
+{
+  "family1": {
+    "paired_vs_retire": {
+      "http": {
+        "median_paired_over_retire": 3.0409690144029717,
+        "paired_wall_ns": 1331456539,
+        "pairs": 33,
+        "retire_wall_ns": 785516002,
+        "slower_retire": [
+          "class-02-parent",
+          "typed-forward",
+          "typed-reverse"
+        ],
+        "tied": []
+      },
+      "ids": {
+        "median_paired_over_retire": 1.9911431513903193,
+        "paired_wall_ns": 1175741912,
+        "pairs": 33,
+        "retire_wall_ns": 1000850212,
+        "slower_retire": [
+          "capital-points",
+          "class-02-parent",
+          "class-06-grand",
+          "located-count",
+          "members-01",
+          "members-02",
+          "members-03",
+          "members-04",
+          "members-05",
+          "typed-reverse"
+        ],
+        "tied": []
+      },
+      "owned": {
+        "median_paired_over_retire": 1.2406612764804192,
+        "paired_wall_ns": 1176573290,
+        "pairs": 33,
+        "retire_wall_ns": 1081210000,
+        "slower_retire": [
+          "capital-pairs",
+          "class-01-grand",
+          "class-02-parent",
+          "class-04-grand",
+          "located-count",
+          "members-01",
+          "members-02",
+          "members-03",
+          "members-04",
+          "members-05",
+          "members-06",
+          "typed-reverse"
+        ],
+        "tied": []
+      }
+    },
+    "probe": {
+      "auto": {
+        "completed": 33,
+        "edges": 128141,
+        "eligible_traces": 31,
+        "events": 216662,
+        "factors": 28,
+        "fallbacks": 0,
+        "peak_reserved": 82553344,
+        "scheduler_ns": 178196578
+      },
+      "default": {
+        "completed": 33,
+        "edges": 0,
+        "eligible_traces": 0,
+        "events": 0,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 60480392,
+        "scheduler_ns": 0
+      },
+      "forward": {
+        "completed": 33,
+        "edges": 415292,
+        "eligible_traces": 31,
+        "events": 768110,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 102771208,
+        "scheduler_ns": 276101971
+      },
+      "heuristic": {
+        "completed": 33,
+        "edges": 399325,
+        "eligible_traces": 31,
+        "events": 738937,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 102772488,
+        "scheduler_ns": 291297548
+      },
+      "independent": {
+        "completed": 33,
+        "edges": 14762552,
+        "eligible_traces": 31,
+        "events": 24283952,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 102722888,
+        "scheduler_ns": 1718747597
+      },
+      "matching": {
+        "completed": 33,
+        "edges": 124336,
+        "eligible_traces": 31,
+        "events": 215918,
+        "factors": 28,
+        "fallbacks": 0,
+        "peak_reserved": 82553344,
+        "scheduler_ns": 219645232
+      },
+      "meeting": {
+        "completed": 33,
+        "edges": 116636,
+        "eligible_traces": 31,
+        "events": 203210,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 102787592,
+        "scheduler_ns": 301709543
+      },
+      "paired": {
+        "completed": 33,
+        "edges": 124662,
+        "eligible_traces": 31,
+        "events": 216266,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 102787592,
+        "scheduler_ns": 277136038
+      },
+      "retire": {
+        "completed": 33,
+        "edges": 124662,
+        "eligible_traces": 31,
+        "events": 216266,
+        "factors": 28,
+        "fallbacks": 0,
+        "peak_reserved": 82553344,
+        "scheduler_ns": 190987111
+      },
+      "reverse": {
+        "completed": 33,
+        "edges": 262627,
+        "eligible_traces": 31,
+        "events": 464901,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 102763016,
+        "scheduler_ns": 249954350
+      },
+      "two_matched": {
+        "completed": 33,
+        "edges": 128140,
+        "eligible_traces": 31,
+        "events": 216662,
+        "factors": 28,
+        "fallbacks": 0,
+        "peak_reserved": 82553344,
+        "scheduler_ns": 197542109
+      }
+    },
+    "status": {
+      "memory_limit": 17,
+      "ok": 561
+    }
+  },
+  "family2": {
+    "paired_vs_retire": {
+      "http": {
+        "median_paired_over_retire": 1.0510982110090348,
+        "paired_wall_ns": 61764000,
+        "pairs": 20,
+        "retire_wall_ns": 51349791,
+        "slower_retire": [
+          "sibling-03",
+          "sibling-04",
+          "sibling-09",
+          "sibling-11",
+          "sibling-12",
+          "sibling-16",
+          "sibling-17",
+          "sibling-18",
+          "sibling-20"
+        ],
+        "tied": []
+      },
+      "ids": {
+        "median_paired_over_retire": 0.9767209626933732,
+        "paired_wall_ns": 36570586,
+        "pairs": 20,
+        "retire_wall_ns": 40676748,
+        "slower_retire": [
+          "sibling-02",
+          "sibling-03",
+          "sibling-04",
+          "sibling-05",
+          "sibling-10",
+          "sibling-11",
+          "sibling-13",
+          "sibling-15",
+          "sibling-16",
+          "sibling-17",
+          "sibling-18"
+        ],
+        "tied": []
+      },
+      "owned": {
+        "median_paired_over_retire": 1.1067511746218397,
+        "paired_wall_ns": 42630543,
+        "pairs": 20,
+        "retire_wall_ns": 35015249,
+        "slower_retire": [
+          "sibling-02",
+          "sibling-08",
+          "sibling-13",
+          "sibling-15",
+          "sibling-16",
+          "sibling-17",
+          "sibling-20"
+        ],
+        "tied": []
+      }
+    },
+    "probe": {
+      "auto": {
+        "completed": 20,
+        "edges": 43870,
+        "eligible_traces": 20,
+        "events": 58170,
+        "factors": 20,
+        "fallbacks": 0,
+        "peak_reserved": 1682608,
+        "scheduler_ns": 13627314
+      },
+      "default": {
+        "completed": 20,
+        "edges": 0,
+        "eligible_traces": 0,
+        "events": 0,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 659104,
+        "scheduler_ns": 0
+      },
+      "forward": {
+        "completed": 20,
+        "edges": 225816,
+        "eligible_traces": 20,
+        "events": 415770,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 4463376,
+        "scheduler_ns": 37843338
+      },
+      "heuristic": {
+        "completed": 20,
+        "edges": 210477,
+        "eligible_traces": 20,
+        "events": 387130,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 4463376,
+        "scheduler_ns": 34479917
+      },
+      "independent": {
+        "completed": 20,
+        "edges": 628288,
+        "eligible_traces": 20,
+        "events": 853528,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 993808,
+        "scheduler_ns": 61140714
+      },
+      "matching": {
+        "completed": 20,
+        "edges": 44429,
+        "eligible_traces": 20,
+        "events": 59436,
+        "factors": 20,
+        "fallbacks": 0,
+        "peak_reserved": 1670320,
+        "scheduler_ns": 9412495
+      },
+      "meeting": {
+        "completed": 20,
+        "edges": 36097,
+        "eligible_traces": 20,
+        "events": 47990,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 1137424,
+        "scheduler_ns": 9903042
+      },
+      "paired": {
+        "completed": 20,
+        "edges": 45171,
+        "eligible_traces": 20,
+        "events": 60424,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 1317648,
+        "scheduler_ns": 9564199
+      },
+      "retire": {
+        "completed": 20,
+        "edges": 45171,
+        "eligible_traces": 20,
+        "events": 60424,
+        "factors": 20,
+        "fallbacks": 0,
+        "peak_reserved": 1735856,
+        "scheduler_ns": 10386193
+      },
+      "reverse": {
+        "completed": 20,
+        "edges": 30603,
+        "eligible_traces": 20,
+        "events": 43067,
+        "factors": 0,
+        "fallbacks": 0,
+        "peak_reserved": 1153808,
+        "scheduler_ns": 7714213
+      },
+      "two_matched": {
+        "completed": 20,
+        "edges": 43870,
+        "eligible_traces": 20,
+        "events": 58170,
+        "factors": 20,
+        "fallbacks": 0,
+        "peak_reserved": 1682608,
+        "scheduler_ns": 11258297
+      }
+    },
+    "status": {
+      "ok": 340
+    }
+  }
+}

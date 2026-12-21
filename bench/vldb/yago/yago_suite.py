@@ -26,7 +26,8 @@ def valid_signature(value):
             value[0] >= 0 and valid_hash(value[1]))
 
 
-def external(path, engine, graph, queries_sha):
+def external(path, engine, graph, queries_sha, probes=None):
+    queries = cases() if probes is None else probes
     header, *rows = map(json.loads, path.read_bytes().splitlines())
     require((header["nt"], header["triples"], header["queries_sha256"], header["engine"]) ==
             (graph["sha256"], graph["triples"], queries_sha, engine), "wrong reference input")
@@ -34,8 +35,8 @@ def external(path, engine, graph, queries_sha):
     require((meta["arq"], meta["pyoxigraph"], meta["timeout"], header["supervisor_seconds"]) ==
             (ARQ, OX, TIMEOUT, TIMEOUT + 2) and meta["jvm"] == [HEAP, "-XX:ActiveProcessorCount=1"],
             "wrong reference policy")
-    require(len(rows) == len(cases()), "incomplete reference")
-    for (name, query), row in zip(cases().items(), rows):
+    require(len(rows) == len(queries), "incomplete reference")
+    for (name, query), row in zip(queries.items(), rows):
         require(template(name, query).items() <= row.items(), "wrong reference order or query")
         if row["status"] == "ok":
             require(valid_signature(row["typed"]) and valid_hash(row["body_sha256"]), "invalid reference")
@@ -44,13 +45,13 @@ def external(path, engine, graph, queries_sha):
     return {row["label"]: row for row in rows}
 
 
-def reconcile(directory, graph, answers):
-    queries = cases()
+def reconcile(directory, graph, answers, *, probes=None):
+    queries = cases() if probes is None else probes
     frozen = encoded(queries)
     require((directory / "queries.json").read_bytes() == frozen, "wrong query file")
     require(answers.keys() == queries.keys(), "incomplete direct answers")
     inputs = sha256(frozen).hexdigest()
-    journals = {key: external(directory / (key + ".jsonl"), key, graph, inputs) for key in ENGINES}
+    journals = {key: external(directory / (key + ".jsonl"), key, graph, inputs, queries) for key in ENGINES}
     dissent = {key: {} for key in ENGINES}
     proof = []
     for name, query in queries.items():

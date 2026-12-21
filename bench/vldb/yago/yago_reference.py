@@ -18,21 +18,21 @@ from run_queries import canonical
 HEAP = "-Xmx1536m"
 
 
-def query_file(directory):
+def query_file(directory, probes=None):
     path = directory / "queries.json"
-    payload = encoded(cases())
+    payload = encoded(cases() if probes is None else probes)
     if not path.exists():
-        directory.mkdir()
+        directory.mkdir(exist_ok=True)
         path.write_bytes(payload)
     require(path.read_bytes() == payload, "queries changed")
     return sha256(payload).hexdigest()
 
 
-def observe(command, count):
+def observe(command, count, probes=None):
     limits = options(count, TIMEOUT)
     with controls({}), session("ref", command, limits, Reference) as worker:
         blocked = None
-        for label, text in cases().items():
+        for label, text in (cases() if probes is None else probes).items():
             record = template(label, text)
             if blocked:
                 yield dict(record, status="blocked", reason=blocked)
@@ -53,14 +53,14 @@ def observe(command, count):
             yield dict(record, **result)
 
 
-def run(root, java, scale):
+def run(root, java, scale, *, directory=None, probes=None):
     import pyoxigraph as ox
     require(ox.__version__ == OX, "wrong PyOxigraph")
     source = root / (scale + ".nt")
     graph = json.loads((root / "manifest.json").read_bytes())["graphs"][scale]
     require(digest(source) == graph["sha256"], "graph changed")
-    directory = root / scale
-    frozen = query_file(directory)
+    directory = directory or root / scale
+    frozen = query_file(directory, probes)
     metadata, commands = subjects(java, source, source)
     metadata["jvm"] = [HEAP, *metadata["jvm"][1:]]
     commands["arq"][1] = HEAP
@@ -69,7 +69,7 @@ def run(root, java, scale):
             header = dict(nt=graph["sha256"], triples=graph["triples"], queries_sha256=frozen,
                           engine=key, metadata=metadata, supervisor_seconds=TIMEOUT + 2)
             print(json.dumps(header, sort_keys=True), file=out, flush=True)
-            for row in observe(command, graph["triples"]):
+            for row in observe(command, graph["triples"], probes):
                 print(json.dumps(row, sort_keys=True), file=out, flush=True)
                 print(scale, key, row["label"], row["status"], row.get("typed", ["-"])[0], flush=True)
     require(digest(source) == graph["sha256"], "graph changed")
