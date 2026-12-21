@@ -16,6 +16,10 @@ the scalar cursor. Over four calls per sequence the clipped combination
 barely beat the scalar total. A majority of individual sequences read
 more than the cursor. The option remains off by default.
 
+A [separate offline study](packed-source-pricing.md) prices retaining
+the remaining source reads and gives two counterexamples where an
+irrevocable capture would deny workspace to a later request.
+
 ## Physical work
 
 Each panel contains 24 fresh snapshots and 96 calls in A, B, A, B
