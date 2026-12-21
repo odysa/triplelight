@@ -5,8 +5,12 @@ fn check(mut rows: Vec<Triple>) {
     rows.sort_unstable();
     let index = Relation::construct(&rows, 0);
     rows.dedup();
+    check_index(&rows, &index);
+}
+
+fn check_index(rows: &[Triple], index: &Relation) {
     let n = rows.len();
-    let m = index.subjects.len();
+    let m = index.bands.starts().ones();
     // First budget forces one-sided partitions on both majorities.
     for budget in [footprint(n).max(n + footprint(m)), SLOTS] {
         let sweep = index.sweep(budget).unwrap();
@@ -265,4 +269,37 @@ fn wide_tags_when_combined_role_width_exceeds_a_word() {
         &mut Work::default(),
         &mut |_, _| panic!("u64 tags exceed budget")
     ));
+}
+
+#[test]
+fn signed_programs_restore_all_orders_within_the_dispatch_budget() {
+    let mut rows = Vec::new();
+    for s in 0..2117u64 {
+        for p in 0..8 {
+            let present = match p {
+                0 => s % 17 != 2,
+                1 | 2 => s % 13 < 3,
+                3 => s % 5 == 2 || s < 54,
+                4 => s % 17 == 2,
+                5 => s > 150 && s < 605 || s % 17 == 2,
+                6 => !(64..=2110).contains(&s),
+                _ => true,
+            };
+            if present {
+                rows.extend([[s, p, 0], [s, p, s % 19 + 1]]);
+            }
+        }
+    }
+    for mode in ["direct", "positive", "strip", "cover"] {
+        let index = Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some(mode));
+        check_index(&rows, &index);
+        let mut w = Work::default();
+        assert!(!index
+            .sweep(1)
+            .unwrap()
+            .scan(ORDERS[0], &[], 1, &mut w, &mut |_, _| panic!("no space")));
+    }
+    let one: Vec<_> = (0..300).map(|i| [i, 0, 0]).collect();
+    let index = Relation::residual::<u32>(&one, None, vec![], None, "off", None, Some("cover"));
+    check_index(&one, &index);
 }

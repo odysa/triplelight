@@ -54,7 +54,7 @@ impl Relation {
                 Ok("carry") => (1 << 15, false),
                 _ => (usize::MAX, false),
             });
-        if self.subjects.len() == 0 || threshold == usize::MAX {
+        if self.bands.starts().ones() == 0 || threshold == usize::MAX {
             return false;
         }
         let Some(mut sweep) = self.sweep(SLOTS) else {
@@ -66,7 +66,7 @@ impl Relation {
             if let Alphabet::Bitmap { base, bits } = &self.domain[2] {
                 let n = sweep.cuts.len();
                 let limit = if order[0] == 0 || order[1] == 0 {
-                    footprint(n).max(n.saturating_add(footprint(self.subjects.len())))
+                    footprint(n).max(n.saturating_add(footprint(sweep.cuts.ones())))
                 } else {
                     footprint(n)
                 };
@@ -101,6 +101,9 @@ impl Relation {
             w.decoded += 1;
             out(ids)
         };
+        if self.forest.is_some() {
+            return sweep.scan(order, prefix, threshold, w, &mut send);
+        }
         sweep.try_tile(order, prefix, threshold, false, w, &mut send)
             || sweep.scan(order, prefix, threshold, w, &mut send)
             || sweep.try_tile(order, prefix, threshold, true, w, &mut send)
@@ -121,7 +124,7 @@ impl Sweep<'_> {
         emit: &mut Sink,
     ) -> bool {
         let n = self.cuts.len();
-        let m = self.index.subjects.len();
+        let m = self.cuts.ones();
         if n < threshold || n > u32::MAX as usize {
             return false;
         }
@@ -202,6 +205,10 @@ impl Sweep<'_> {
     /// One S owner per SP group. X is LSD, so forwarding the S payload
     /// to its terminal address gives PS order, preserving the S ties.
     fn owners(&self, tags: &mut [u32], tmp: &mut [u32], w: &mut Work) {
+        if let Some(forest) = &self.index.forest {
+            forest.expand(self.index, tags, tmp, w);
+            return;
+        }
         let mut s = 0;
         self.index.subjects.runs(0..tags.len(), w, |r, _| {
             tags[r].fill(s);
@@ -230,7 +237,7 @@ impl Sweep<'_> {
 
     fn by_object(&self, order: Order, w: &mut Work, emit: &mut Sink) {
         let n = self.cuts.len();
-        let m = self.index.subjects.len();
+        let m = self.cuts.ones();
         let mut tags = vec![0; n];
         let mut tmp = vec![0; n.min(self.budget - n)];
         let groups = &mut tags[n - m..];

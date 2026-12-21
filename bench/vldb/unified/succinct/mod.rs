@@ -507,11 +507,7 @@ impl Relation {
         work: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) {
-        if self.forest.is_none()
-            && lo == 0
-            && hi.is_none()
-            && self.try_transport(order, prefix, work, emit)
-        {
+        if lo == 0 && hi.is_none() && self.try_transport(order, prefix, work, emit) {
             return;
         }
         if self.forest.is_none()

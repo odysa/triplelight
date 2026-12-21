@@ -163,3 +163,22 @@ fn corrupt_programs_and_truncation() {
     bad.forest.as_mut().unwrap().offsets[0] = 1;
     assert!(Relation::open(&bytes(&bad)).is_err());
 }
+
+#[test]
+fn reverse_expansion_is_overlap_safe_without_additional_slots() {
+    for n in [1, 2, 3, 23, 64, 513, 1025] {
+        let rows = sample(n);
+        for mode in ["direct", "positive", "strip", "cover"] {
+            let index = compile(&rows, mode);
+            let forest = index.forest.as_ref().unwrap();
+            let m = index.bands.starts().ones();
+            let mut w = Work::default();
+            let mut tags = vec![u32::MAX; m];
+            let mut scratch = vec![u32::MAX; m / 2];
+            forest.expand(&index, &mut tags, &mut scratch, &mut w);
+            for (r, s) in tags.into_iter().enumerate() {
+                assert_eq!(s as usize, index.label(r, &mut w).0);
+            }
+        }
+    }
+}

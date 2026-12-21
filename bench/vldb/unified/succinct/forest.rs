@@ -7,6 +7,7 @@ use super::Relation;
 use crate::contract::Work;
 
 mod build;
+mod bulk;
 mod cover;
 mod image;
 #[cfg(test)]

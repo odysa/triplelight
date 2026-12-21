@@ -141,18 +141,40 @@ impl Classes {
         r: usize,
         mode: &str,
     ) -> (Bits, Matrix, Forest) {
+        // In first-use order, all atoms needed by a predicate prefix
+        // fit into that prefix of logical rows. A reverse scan can grow
+        // the atom tape into PS owners without a second allocation.
         let mut identifiers = vec![0u32; self.atoms.len()];
-        let mut offsets = Vec::new();
+        let mut order = Vec::new();
+        let mut base = 0usize;
+        let programs = self
+            .predicates
+            .iter()
+            .map(|c| {
+                let (id, core) = if chosen[c.raw] && !matches!(mode, "strip" | "positive") {
+                    (c.raw, Core::empty())
+                } else {
+                    (c.rest, c.core)
+                };
+                assert!(chosen[id]);
+                if id != 0 && identifiers[id] == 0 {
+                    order.push(id);
+                    identifiers[id] = order.len() as u32;
+                }
+                let program = Program::new(base as u32, core, identifiers[id]);
+                base += self.atoms[c.raw].len();
+                program
+            })
+            .collect();
+        let mut offsets = Vec::with_capacity(order.len());
         let mut begin = 0u64;
         let mut cursors = vec![0usize; if r == 0 { 0 } else { subjects }];
-        for (id, v) in self.atoms.iter().enumerate().skip(1) {
-            if chosen[id] {
-                offsets.push(begin);
-                identifiers[id] = offsets.len() as u32;
-                begin += v.len() as u64;
-                for &s in v {
-                    cursors[s as usize] += 1;
-                }
+        for &id in &order {
+            let v = &self.atoms[id];
+            offsets.push(begin);
+            begin += v.len() as u64;
+            for &s in v {
+                cursors[s as usize] += 1;
             }
         }
         assert_eq!(begin, r as u64);
@@ -167,31 +189,13 @@ impl Classes {
             }),
         );
         let mut symbols = vec![C::default(); r];
-        for (id, atom) in self.atoms.iter().enumerate().skip(1) {
-            if chosen[id] {
-                for &s in atom {
-                    let position = &mut cursors[s as usize];
-                    symbols[*position] = C::ordinal(identifiers[id] as usize - 1);
-                    *position += 1;
-                }
+        for id in order {
+            for &s in &self.atoms[id] {
+                let position = &mut cursors[s as usize];
+                symbols[*position] = C::ordinal(identifiers[id] as usize - 1);
+                *position += 1;
             }
         }
-        let mut base = 0usize;
-        let programs = self
-            .predicates
-            .iter()
-            .map(|c| {
-                let (id, core) = if chosen[c.raw] && !matches!(mode, "strip" | "positive") {
-                    (c.raw, Core::empty())
-                } else {
-                    (c.rest, c.core)
-                };
-                assert!(chosen[id]);
-                let program = Program::new(base as u32, core, identifiers[id]);
-                base += self.atoms[c.raw].len();
-                program
-            })
-            .collect();
         let matrix = C::finish(symbols, offsets.len(), true);
         (
             cuts,

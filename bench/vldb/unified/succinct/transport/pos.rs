@@ -96,7 +96,7 @@ impl Sweep<'_> {
     /// layout has two lifetimes. No row is emitted before admission.
     fn allocate(&self, compact: bool, w: &mut Work) -> Option<(usize, usize)> {
         let n = self.cuts.len();
-        let m = self.index.subjects.len();
+        let m = self.cuts.ones();
         let subjects = self.index.domain[0].len();
         let alphabet = self.index.domain[2].len();
         let mut kept = 0;
@@ -146,7 +146,7 @@ impl Sweep<'_> {
             return false;
         };
         let n = self.cuts.len();
-        let m = self.index.subjects.len();
+        let m = self.cuts.ones();
         let objects = self.objects.restore(n, self.budget, w);
         let mut arena = vec![0; reserve];
         let (owners, tmp) = arena.split_at_mut(m);
