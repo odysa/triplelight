@@ -1,0 +1,104 @@
+{
+  "binary": {
+    "cases": 19531,
+    "deterministic": 1062,
+    "positive": 19404,
+    "randomized": 3150
+  },
+  "blind": {
+    "degrees": 134,
+    "equal_through": 38,
+    "first_difference": 42
+  },
+  "bundles": {
+    "cases": 512,
+    "omissions": 34,
+    "prices": 49152,
+    "strips": 12288
+  },
+  "caps": {
+    "cases": 413,
+    "refused": 406
+  },
+  "fixtures": {
+    "binary": {
+      "arc_arcs": 682,
+      "arc_both": 313,
+      "arc_defer": 626,
+      "arc_exposed": 939,
+      "arc_optimum": 512,
+      "arc_static": 449,
+      "chosen": 1934,
+      "cuts": 341,
+      "equal": 1934,
+      "executions": 2387,
+      "oracle": 1934,
+      "positive": 1934,
+      "regressions": 0,
+      "scans": 682,
+      "strips": 1934,
+      "twice_mean": 1252,
+      "visits": 1934
+    },
+    "crossed": {
+      "arc_arcs": 48,
+      "arc_both": 0,
+      "arc_defer": 177,
+      "arc_exposed": 768,
+      "arc_optimum": 99,
+      "arc_static": 183,
+      "chosen": 841,
+      "cuts": 6,
+      "equal": 60,
+      "executions": 42,
+      "oracle": 745,
+      "positive": 306,
+      "regressions": 0,
+      "scans": 12,
+      "strips": 306,
+      "twice_mean": 288,
+      "visits": 694
+    }
+  },
+  "graphs": {
+    "random": {
+      "arc_arcs": 280,
+      "arc_both": 96,
+      "arc_defer": 262,
+      "arc_exposed": 486,
+      "arc_optimum": 212,
+      "arc_static": 183,
+      "chosen": 3740,
+      "cuts": 256,
+      "equal": 1240,
+      "executions": 1792,
+      "oracle": 3008,
+      "positive": 1619,
+      "regressions": 0,
+      "scans": 512,
+      "strips": 2308,
+      "twice_mean": 533,
+      "visits": 2955
+    },
+    "seed": 77172,
+    "tiny": {
+      "arc_arcs": 232,
+      "arc_both": 4,
+      "arc_defer": 24,
+      "arc_exposed": 48,
+      "arc_optimum": 24,
+      "arc_static": 4,
+      "chosen": 5424,
+      "cuts": 2048,
+      "equal": 4180,
+      "executions": 14336,
+      "oracle": 4898,
+      "positive": 4276,
+      "regressions": 0,
+      "scans": 4096,
+      "strips": 7168,
+      "twice_mean": 48,
+      "visits": 4630
+    }
+  }
+}
