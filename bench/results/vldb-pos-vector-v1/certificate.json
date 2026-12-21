@@ -1,0 +1,2425 @@
+{
+  "summary": {
+    "outputs": 105,
+    "vetoes": 15,
+    "metadata": {
+      "interval": 20,
+      "controller": 2016,
+      "metadata": 8136
+    },
+    "totals": {
+      "auto": {
+        "runs": 1035,
+        "writes": 2112,
+        "emitted": 20381604,
+        "inserted": 20189566,
+        "moved": 2177064,
+        "total": 22366630,
+        "peak_rss": 5718016,
+        "wins": 0,
+        "losses": 0
+      },
+      "pool": {
+        "runs": 521,
+        "writes": 1084,
+        "emitted": 20381604,
+        "inserted": 20321102,
+        "moved": 39255040,
+        "total": 59576142,
+        "peak_rss": 5472256,
+        "wins": 17,
+        "losses": 1
+      },
+      "pages": {
+        "runs": 521,
+        "writes": 1467,
+        "emitted": 20381604,
+        "inserted": 20321102,
+        "moved": 0,
+        "total": 20321102,
+        "spans": 898,
+        "pages": 40141,
+        "segments": 40141,
+        "submissions": 1281,
+        "interrupted": 0,
+        "partial": 0,
+        "fallback": 0,
+        "bytes": 20321102,
+        "peak_rss": 5652480,
+        "wins": 17,
+        "losses": 4
+      },
+      "adjacent": {
+        "runs": 521,
+        "writes": 1347,
+        "emitted": 20381604,
+        "inserted": 20321102,
+        "moved": 0,
+        "total": 20321102,
+        "spans": 898,
+        "pages": 40141,
+        "segments": 32602,
+        "submissions": 1161,
+        "interrupted": 0,
+        "partial": 0,
+        "fallback": 0,
+        "bytes": 20321102,
+        "peak_rss": 5783552,
+        "wins": 17,
+        "losses": 3
+      },
+      "preserve": {
+        "runs": 521,
+        "writes": 1299,
+        "emitted": 20381604,
+        "inserted": 20321102,
+        "moved": 0,
+        "total": 20321102,
+        "spans": 898,
+        "pages": 40141,
+        "segments": 28983,
+        "submissions": 1113,
+        "interrupted": 0,
+        "partial": 0,
+        "fallback": 0,
+        "bytes": 20321102,
+        "peak_rss": 5439488,
+        "wins": 17,
+        "losses": 3
+      }
+    }
+  },
+  "cases": {
+    "synthetic-v5/local-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 85,
+        "writes": 172,
+        "emitted": 1890141,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1878137,
+          "moved": 195552,
+          "total": 2073689
+        },
+        "peak_rss": 4915200
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 31,
+        "writes": 64,
+        "emitted": 1890141,
+        "copies": {
+          "inserted": 1890085,
+          "swaps": 3590,
+          "moved": 3676160,
+          "stationary": 1,
+          "total": 5566245
+        },
+        "peak_rss": 4882432
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 31,
+        "writes": 100,
+        "emitted": 1890141,
+        "copies": {
+          "inserted": 1890085,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 62,
+          "total": 1890085
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 62,
+          "pages": 3715,
+          "segments": 3715,
+          "submissions": 98,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1890085
+        },
+        "peak_rss": 5226496
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 31,
+        "writes": 93,
+        "emitted": 1890141,
+        "copies": {
+          "inserted": 1890085,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 62,
+          "total": 1890085
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 62,
+          "pages": 3715,
+          "segments": 3320,
+          "submissions": 91,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1890085
+        },
+        "peak_rss": 4849664
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 31,
+        "writes": 88,
+        "emitted": 1890141,
+        "copies": {
+          "inserted": 1890085,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 62,
+          "total": 1890085
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 62,
+          "pages": 3715,
+          "segments": 3016,
+          "submissions": 86,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1890085
+        },
+        "peak_rss": 4866048
+      }
+    },
+    "synthetic-v5/ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 72,
+        "writes": 146,
+        "emitted": 1466726,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1454722,
+          "moved": 195624,
+          "total": 1650346
+        },
+        "peak_rss": 4816896
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 31,
+        "writes": 64,
+        "emitted": 1466726,
+        "copies": {
+          "inserted": 1466670,
+          "swaps": 2790,
+          "moved": 2856960,
+          "stationary": 2,
+          "total": 4323630
+        },
+        "peak_rss": 4898816
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 31,
+        "writes": 86,
+        "emitted": 1466726,
+        "copies": {
+          "inserted": 1466670,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 62,
+          "total": 1466670
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 62,
+          "pages": 2894,
+          "segments": 2894,
+          "submissions": 84,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1466670
+        },
+        "peak_rss": 4849664
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 31,
+        "writes": 85,
+        "emitted": 1466726,
+        "copies": {
+          "inserted": 1466670,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 62,
+          "total": 1466670
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 62,
+          "pages": 2894,
+          "segments": 2840,
+          "submissions": 83,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1466670
+        },
+        "peak_rss": 4849664
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 31,
+        "writes": 85,
+        "emitted": 1466726,
+        "copies": {
+          "inserted": 1466670,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 62,
+          "total": 1466670
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 62,
+          "pages": 2894,
+          "segments": 2840,
+          "submissions": 83,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1466670
+        },
+        "peak_rss": 4947968
+      }
+    },
+    "synthetic-v5/light-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 74,
+        "writes": 150,
+        "emitted": 1539554,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1527550,
+          "moved": 195552,
+          "total": 1723102
+        },
+        "peak_rss": 4947968
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 30,
+        "writes": 62,
+        "emitted": 1539554,
+        "copies": {
+          "inserted": 1539498,
+          "swaps": 2919,
+          "moved": 2989056,
+          "stationary": 1,
+          "total": 4528554
+        },
+        "peak_rss": 4898816
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 30,
+        "writes": 88,
+        "emitted": 1539554,
+        "copies": {
+          "inserted": 1539498,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 60,
+          "total": 1539498
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 60,
+          "pages": 3037,
+          "segments": 3037,
+          "submissions": 86,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1539498
+        },
+        "peak_rss": 4866048
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 30,
+        "writes": 84,
+        "emitted": 1539554,
+        "copies": {
+          "inserted": 1539498,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 60,
+          "total": 1539498
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 60,
+          "pages": 3037,
+          "segments": 2854,
+          "submissions": 82,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1539498
+        },
+        "peak_rss": 4931584
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 30,
+        "writes": 84,
+        "emitted": 1539554,
+        "copies": {
+          "inserted": 1539498,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 60,
+          "total": 1539498
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 60,
+          "pages": 3037,
+          "segments": 2857,
+          "submissions": 82,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1539498
+        },
+        "peak_rss": 4931584
+      }
+    },
+    "synthetic-v5/heavy-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 83,
+        "writes": 168,
+        "emitted": 1816961,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1804957,
+          "moved": 195624,
+          "total": 2000581
+        },
+        "peak_rss": 4816896
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 32,
+        "writes": 66,
+        "emitted": 1816961,
+        "copies": {
+          "inserted": 1816905,
+          "swaps": 3470,
+          "moved": 3553280,
+          "stationary": 2,
+          "total": 5370185
+        },
+        "peak_rss": 5177344
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 32,
+        "writes": 97,
+        "emitted": 1816961,
+        "copies": {
+          "inserted": 1816905,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 64,
+          "total": 1816905
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 64,
+          "pages": 3582,
+          "segments": 3582,
+          "submissions": 95,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1816905
+        },
+        "peak_rss": 4849664
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 32,
+        "writes": 91,
+        "emitted": 1816961,
+        "copies": {
+          "inserted": 1816905,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 64,
+          "total": 1816905
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 64,
+          "pages": 3582,
+          "segments": 3193,
+          "submissions": 89,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1816905
+        },
+        "peak_rss": 5193728
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 32,
+        "writes": 88,
+        "emitted": 1816961,
+        "copies": {
+          "inserted": 1816905,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 64,
+          "total": 1816905
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 64,
+          "pages": 3582,
+          "segments": 2985,
+          "submissions": 86,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1816905
+        },
+        "peak_rss": 4882432
+      }
+    },
+    "synthetic-v6/local-ordered": {
+      "auto": {
+        "policy": "16",
+        "runs": 45,
+        "writes": 92,
+        "emitted": 628593,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 628537,
+          "moved": 196560,
+          "total": 825097
+        },
+        "peak_rss": 4833280
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 16,
+        "writes": 34,
+        "emitted": 628593,
+        "copies": {
+          "inserted": 628537,
+          "swaps": 1188,
+          "moved": 1216512,
+          "stationary": 1,
+          "total": 1845049
+        },
+        "peak_rss": 4882432
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 16,
+        "writes": 42,
+        "emitted": 628593,
+        "copies": {
+          "inserted": 628537,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 32,
+          "total": 628537
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 32,
+          "pages": 1244,
+          "segments": 1244,
+          "submissions": 40,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 628537
+        },
+        "peak_rss": 4816896
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 16,
+        "writes": 40,
+        "emitted": 628593,
+        "copies": {
+          "inserted": 628537,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 32,
+          "total": 628537
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 32,
+          "pages": 1244,
+          "segments": 1119,
+          "submissions": 38,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 628537
+        },
+        "peak_rss": 4866048
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 16,
+        "writes": 40,
+        "emitted": 628593,
+        "copies": {
+          "inserted": 628537,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 32,
+          "total": 628537
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 32,
+          "pages": 1244,
+          "segments": 1119,
+          "submissions": 38,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 628537
+        },
+        "peak_rss": 4833280
+      }
+    },
+    "synthetic-v6/ordered": {
+      "auto": {
+        "policy": "16",
+        "runs": 40,
+        "writes": 82,
+        "emitted": 542780,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 542724,
+          "moved": 196344,
+          "total": 739068
+        },
+        "peak_rss": 4849664
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 15,
+        "writes": 32,
+        "emitted": 542780,
+        "copies": {
+          "inserted": 542724,
+          "swaps": 1024,
+          "moved": 1048576,
+          "stationary": 1,
+          "total": 1591300
+        },
+        "peak_rss": 5160960
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 15,
+        "writes": 37,
+        "emitted": 542780,
+        "copies": {
+          "inserted": 542724,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 30,
+          "total": 542724
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 30,
+          "pages": 1077,
+          "segments": 1077,
+          "submissions": 35,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 542724
+        },
+        "peak_rss": 5210112
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 15,
+        "writes": 36,
+        "emitted": 542780,
+        "copies": {
+          "inserted": 542724,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 30,
+          "total": 542724
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 30,
+          "pages": 1077,
+          "segments": 1036,
+          "submissions": 34,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 542724
+        },
+        "peak_rss": 4882432
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 15,
+        "writes": 36,
+        "emitted": 542780,
+        "copies": {
+          "inserted": 542724,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 30,
+          "total": 542724
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 30,
+          "pages": 1077,
+          "segments": 1036,
+          "submissions": 34,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 542724
+        },
+        "peak_rss": 4833280
+      }
+    },
+    "synthetic-v6/light-ordered": {
+      "auto": {
+        "policy": "16",
+        "runs": 41,
+        "writes": 84,
+        "emitted": 563588,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 563532,
+          "moved": 196416,
+          "total": 759948
+        },
+        "peak_rss": 5062656
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 16,
+        "writes": 34,
+        "emitted": 563588,
+        "copies": {
+          "inserted": 563532,
+          "swaps": 1060,
+          "moved": 1085440,
+          "stationary": 1,
+          "total": 1648972
+        },
+        "peak_rss": 4947968
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 16,
+        "writes": 40,
+        "emitted": 563588,
+        "copies": {
+          "inserted": 563532,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 32,
+          "total": 563532
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 32,
+          "pages": 1117,
+          "segments": 1117,
+          "submissions": 38,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 563532
+        },
+        "peak_rss": 4849664
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 16,
+        "writes": 38,
+        "emitted": 563588,
+        "copies": {
+          "inserted": 563532,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 32,
+          "total": 563532
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 32,
+          "pages": 1117,
+          "segments": 1047,
+          "submissions": 36,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 563532
+        },
+        "peak_rss": 4849664
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 16,
+        "writes": 38,
+        "emitted": 563588,
+        "copies": {
+          "inserted": 563532,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 32,
+          "total": 563532
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 32,
+          "pages": 1117,
+          "segments": 1046,
+          "submissions": 36,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 563532
+        },
+        "peak_rss": 4816896
+      }
+    },
+    "synthetic-v6/heavy-ordered": {
+      "auto": null,
+      "pool": null,
+      "pages": null,
+      "adjacent": null,
+      "preserve": null
+    },
+    "sp2-v6/local-ordered": {
+      "auto": {
+        "policy": "4",
+        "runs": 83,
+        "writes": 168,
+        "emitted": 1776171,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1755487,
+          "moved": 138888,
+          "total": 1894375
+        },
+        "peak_rss": 5177344
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 56,
+        "writes": 114,
+        "emitted": 1776171,
+        "copies": {
+          "inserted": 1766902,
+          "swaps": 3318,
+          "moved": 3397632,
+          "stationary": 19,
+          "total": 5164534
+        },
+        "peak_rss": 5160960
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 56,
+        "writes": 150,
+        "emitted": 1776171,
+        "copies": {
+          "inserted": 1766902,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 88,
+          "total": 1766902
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 88,
+          "pages": 3500,
+          "segments": 3500,
+          "submissions": 124,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1766902
+        },
+        "peak_rss": 5537792
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 56,
+        "writes": 141,
+        "emitted": 1776171,
+        "copies": {
+          "inserted": 1766902,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 88,
+          "total": 1766902
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 88,
+          "pages": 3500,
+          "segments": 2946,
+          "submissions": 115,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1766902
+        },
+        "peak_rss": 5111808
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 56,
+        "writes": 136,
+        "emitted": 1776171,
+        "copies": {
+          "inserted": 1766902,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 88,
+          "total": 1766902
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 88,
+          "pages": 3500,
+          "segments": 2580,
+          "submissions": 110,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1766902
+        },
+        "peak_rss": 5128192
+      }
+    },
+    "sp2-v6/ordered": {
+      "auto": {
+        "policy": "4",
+        "runs": 80,
+        "writes": 162,
+        "emitted": 1529434,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1508750,
+          "moved": 138888,
+          "total": 1647638
+        },
+        "peak_rss": 5128192
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 53,
+        "writes": 108,
+        "emitted": 1529434,
+        "copies": {
+          "inserted": 1520165,
+          "swaps": 2859,
+          "moved": 2927616,
+          "stationary": 20,
+          "total": 4447781
+        },
+        "peak_rss": 5111808
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 53,
+        "writes": 140,
+        "emitted": 1529434,
+        "copies": {
+          "inserted": 1520165,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 82,
+          "total": 1520165
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 82,
+          "pages": 3015,
+          "segments": 3015,
+          "submissions": 114,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1520165
+        },
+        "peak_rss": 5111808
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 53,
+        "writes": 131,
+        "emitted": 1529434,
+        "copies": {
+          "inserted": 1520165,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 82,
+          "total": 1520165
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 82,
+          "pages": 3015,
+          "segments": 2517,
+          "submissions": 105,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1520165
+        },
+        "peak_rss": 5275648
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 53,
+        "writes": 128,
+        "emitted": 1529434,
+        "copies": {
+          "inserted": 1520165,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 82,
+          "total": 1520165
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 82,
+          "pages": 3015,
+          "segments": 2183,
+          "submissions": 102,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1520165
+        },
+        "peak_rss": 5144576
+      }
+    },
+    "sp2-v6/light-ordered": {
+      "auto": {
+        "policy": "4",
+        "runs": 81,
+        "writes": 164,
+        "emitted": 1660581,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1639897,
+          "moved": 138960,
+          "total": 1778857
+        },
+        "peak_rss": 5111808
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 52,
+        "writes": 106,
+        "emitted": 1660581,
+        "copies": {
+          "inserted": 1651312,
+          "swaps": 3111,
+          "moved": 3185664,
+          "stationary": 22,
+          "total": 4836976
+        },
+        "peak_rss": 5128192
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 52,
+        "writes": 141,
+        "emitted": 1660581,
+        "copies": {
+          "inserted": 1651312,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 80,
+          "total": 1651312
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 80,
+          "pages": 3268,
+          "segments": 3268,
+          "submissions": 115,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1651312
+        },
+        "peak_rss": 5128192
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 52,
+        "writes": 133,
+        "emitted": 1660581,
+        "copies": {
+          "inserted": 1651312,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 80,
+          "total": 1651312
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 80,
+          "pages": 3268,
+          "segments": 2730,
+          "submissions": 107,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1651312
+        },
+        "peak_rss": 5210112
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 52,
+        "writes": 129,
+        "emitted": 1660581,
+        "copies": {
+          "inserted": 1651312,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 80,
+          "total": 1651312
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 80,
+          "pages": 3268,
+          "segments": 2362,
+          "submissions": 103,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1651312
+        },
+        "peak_rss": 5128192
+      }
+    },
+    "sp2-v6/heavy-ordered": {
+      "auto": {
+        "policy": "4",
+        "runs": 83,
+        "writes": 168,
+        "emitted": 1775420,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1754736,
+          "moved": 138888,
+          "total": 1893624
+        },
+        "peak_rss": 5275648
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 56,
+        "writes": 114,
+        "emitted": 1775420,
+        "copies": {
+          "inserted": 1766151,
+          "swaps": 3326,
+          "moved": 3405824,
+          "stationary": 19,
+          "total": 5171975
+        },
+        "peak_rss": 5144576
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 56,
+        "writes": 150,
+        "emitted": 1775420,
+        "copies": {
+          "inserted": 1766151,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 88,
+          "total": 1766151
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 88,
+          "pages": 3498,
+          "segments": 3498,
+          "submissions": 124,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1766151
+        },
+        "peak_rss": 5160960
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 56,
+        "writes": 141,
+        "emitted": 1775420,
+        "copies": {
+          "inserted": 1766151,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 88,
+          "total": 1766151
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 88,
+          "pages": 3498,
+          "segments": 2936,
+          "submissions": 115,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1766151
+        },
+        "peak_rss": 5210112
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 56,
+        "writes": 135,
+        "emitted": 1775420,
+        "copies": {
+          "inserted": 1766151,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 88,
+          "total": 1766151
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 88,
+          "pages": 3498,
+          "segments": 2574,
+          "submissions": 109,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 1766151
+        },
+        "peak_rss": 5226496
+      }
+    },
+    "citations-v6/local-ordered": {
+      "auto": {
+        "policy": "1",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 774671,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 774615,
+          "moved": 49608,
+          "total": 824223
+        },
+        "peak_rss": 4489216
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 4,
+        "writes": 10,
+        "emitted": 774671,
+        "copies": {
+          "inserted": 774615,
+          "swaps": 1475,
+          "moved": 1510400,
+          "stationary": 0,
+          "total": 2285015
+        },
+        "peak_rss": 4833280
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 4,
+        "writes": 31,
+        "emitted": 774671,
+        "copies": {
+          "inserted": 774615,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 8,
+          "total": 774615
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 8,
+          "pages": 1517,
+          "segments": 1517,
+          "submissions": 29,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 774615
+        },
+        "peak_rss": 4521984
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 4,
+        "writes": 19,
+        "emitted": 774671,
+        "copies": {
+          "inserted": 774615,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 8,
+          "total": 774615
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 8,
+          "pages": 1517,
+          "segments": 759,
+          "submissions": 17,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 774615
+        },
+        "peak_rss": 4489216
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 4,
+        "writes": 13,
+        "emitted": 774671,
+        "copies": {
+          "inserted": 774615,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 8,
+          "total": 774615
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 8,
+          "pages": 1517,
+          "segments": 373,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 774615
+        },
+        "peak_rss": 4587520
+      }
+    },
+    "citations-v6/ordered": {
+      "auto": {
+        "policy": "off",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "writer": "original",
+          "inserted": 79982,
+          "moved": 0,
+          "total": 79982
+        },
+        "peak_rss": 4472832
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "inserted": 79982,
+          "swaps": 152,
+          "moved": 155648,
+          "stationary": 0,
+          "total": 235630
+        },
+        "peak_rss": 4505600
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 1,
+        "writes": 5,
+        "emitted": 80038,
+        "copies": {
+          "inserted": 79982,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 2,
+          "total": 79982
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 2,
+          "pages": 157,
+          "segments": 157,
+          "submissions": 3,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 79982
+        },
+        "peak_rss": 4849664
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "inserted": 79982,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 2,
+          "total": 79982
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 2,
+          "pages": 157,
+          "segments": 119,
+          "submissions": 2,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 79982
+        },
+        "peak_rss": 4521984
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "inserted": 79982,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 2,
+          "total": 79982
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 2,
+          "pages": 157,
+          "segments": 119,
+          "submissions": 2,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 79982
+        },
+        "peak_rss": 4849664
+      }
+    },
+    "citations-v6/light-ordered": {
+      "auto": {
+        "policy": "off",
+        "runs": 2,
+        "writes": 6,
+        "emitted": 386291,
+        "copies": {
+          "writer": "original",
+          "inserted": 386235,
+          "moved": 0,
+          "total": 386235
+        },
+        "peak_rss": 4489216
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 2,
+        "writes": 6,
+        "emitted": 386291,
+        "copies": {
+          "inserted": 386235,
+          "swaps": 732,
+          "moved": 749568,
+          "stationary": 0,
+          "total": 1135803
+        },
+        "peak_rss": 4489216
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 2,
+        "writes": 15,
+        "emitted": 386291,
+        "copies": {
+          "inserted": 386235,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 4,
+          "total": 386235
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 4,
+          "pages": 755,
+          "segments": 755,
+          "submissions": 13,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 386235
+        },
+        "peak_rss": 4571136
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 2,
+        "writes": 9,
+        "emitted": 386291,
+        "copies": {
+          "inserted": 386235,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 4,
+          "total": 386235
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 4,
+          "pages": 755,
+          "segments": 368,
+          "submissions": 7,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 386235
+        },
+        "peak_rss": 4521984
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 2,
+        "writes": 7,
+        "emitted": 386291,
+        "copies": {
+          "inserted": 386235,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 4,
+          "total": 386235
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 4,
+          "pages": 755,
+          "segments": 237,
+          "submissions": 5,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 386235
+        },
+        "peak_rss": 4489216
+      }
+    },
+    "citations-v6/heavy-ordered": {
+      "auto": {
+        "policy": "1",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 724891,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 724835,
+          "moved": 49608,
+          "total": 774443
+        },
+        "peak_rss": 4472832
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 724891,
+        "copies": {
+          "inserted": 724835,
+          "swaps": 1385,
+          "moved": 1418240,
+          "stationary": 0,
+          "total": 2143075
+        },
+        "peak_rss": 4521984
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 3,
+        "writes": 28,
+        "emitted": 724891,
+        "copies": {
+          "inserted": 724835,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 6,
+          "total": 724835
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 6,
+          "pages": 1418,
+          "segments": 1418,
+          "submissions": 26,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 724835
+        },
+        "peak_rss": 4521984
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 3,
+        "writes": 16,
+        "emitted": 724891,
+        "copies": {
+          "inserted": 724835,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 6,
+          "total": 724835
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 6,
+          "pages": 1418,
+          "segments": 700,
+          "submissions": 14,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 724835
+        },
+        "peak_rss": 4505600
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 3,
+        "writes": 11,
+        "emitted": 724891,
+        "copies": {
+          "inserted": 724835,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 6,
+          "total": 724835
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 6,
+          "pages": 1418,
+          "segments": 356,
+          "submissions": 9,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 724835
+        },
+        "peak_rss": 4505600
+      }
+    },
+    "ontology-v6/local-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 9,
+        "writes": 20,
+        "emitted": 197118,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 197062,
+          "moved": 9936,
+          "total": 206998
+        },
+        "peak_rss": 4472832
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 197118,
+        "copies": {
+          "inserted": 197062,
+          "swaps": 356,
+          "moved": 364544,
+          "stationary": 3,
+          "total": 561606
+        },
+        "peak_rss": 4505600
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 5,
+        "writes": 16,
+        "emitted": 197118,
+        "copies": {
+          "inserted": 197062,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 197062
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 389,
+          "segments": 389,
+          "submissions": 14,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 197062
+        },
+        "peak_rss": 4751360
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 5,
+        "writes": 13,
+        "emitted": 197118,
+        "copies": {
+          "inserted": 197062,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 197062
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 389,
+          "segments": 145,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 197062
+        },
+        "peak_rss": 4505600
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 5,
+        "writes": 13,
+        "emitted": 197118,
+        "copies": {
+          "inserted": 197062,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 197062
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 389,
+          "segments": 144,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 197062
+        },
+        "peak_rss": 4489216
+      }
+    },
+    "ontology-v6/ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 9,
+        "writes": 20,
+        "emitted": 181148,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 181092,
+          "moved": 9936,
+          "total": 191028
+        },
+        "peak_rss": 4407296
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 181148,
+        "copies": {
+          "inserted": 181092,
+          "swaps": 324,
+          "moved": 331776,
+          "stationary": 3,
+          "total": 512868
+        },
+        "peak_rss": 4456448
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 5,
+        "writes": 15,
+        "emitted": 181148,
+        "copies": {
+          "inserted": 181092,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 181092
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 358,
+          "segments": 358,
+          "submissions": 13,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 181092
+        },
+        "peak_rss": 4489216
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 5,
+        "writes": 13,
+        "emitted": 181148,
+        "copies": {
+          "inserted": 181092,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 181092
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 358,
+          "segments": 141,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 181092
+        },
+        "peak_rss": 4489216
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 5,
+        "writes": 13,
+        "emitted": 181148,
+        "copies": {
+          "inserted": 181092,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 181092
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 358,
+          "segments": 141,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 181092
+        },
+        "peak_rss": 4505600
+      }
+    },
+    "ontology-v6/light-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 9,
+        "writes": 20,
+        "emitted": 195349,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 195293,
+          "moved": 9936,
+          "total": 205229
+        },
+        "peak_rss": 4423680
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 195349,
+        "copies": {
+          "inserted": 195293,
+          "swaps": 353,
+          "moved": 361472,
+          "stationary": 3,
+          "total": 556765
+        },
+        "peak_rss": 4505600
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 5,
+        "writes": 16,
+        "emitted": 195349,
+        "copies": {
+          "inserted": 195293,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 195293
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 386,
+          "segments": 386,
+          "submissions": 14,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 195293
+        },
+        "peak_rss": 4521984
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 5,
+        "writes": 13,
+        "emitted": 195349,
+        "copies": {
+          "inserted": 195293,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 195293
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 386,
+          "segments": 146,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 195293
+        },
+        "peak_rss": 4472832
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 5,
+        "writes": 13,
+        "emitted": 195349,
+        "copies": {
+          "inserted": 195293,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 10,
+          "total": 195293
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 10,
+          "pages": 386,
+          "segments": 144,
+          "submissions": 11,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 195293
+        },
+        "peak_rss": 4521984
+      }
+    },
+    "ontology-v6/heavy-ordered": {
+      "auto": null,
+      "pool": null,
+      "pages": null,
+      "adjacent": null,
+      "preserve": null
+    },
+    "compact-v6/local-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 78,
+        "writes": 158,
+        "emitted": 908317,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 888515,
+          "moved": 40248,
+          "total": 928763
+        },
+        "peak_rss": 5357568
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 908317,
+        "copies": {
+          "inserted": 900695,
+          "swaps": 1678,
+          "moved": 1718272,
+          "stationary": 15,
+          "total": 2618967
+        },
+        "peak_rss": 5472256
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 36,
+        "writes": 90,
+        "emitted": 908317,
+        "copies": {
+          "inserted": 900695,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 900695
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1785,
+          "segments": 1785,
+          "submissions": 72,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 900695
+        },
+        "peak_rss": 5455872
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 36,
+        "writes": 82,
+        "emitted": 908317,
+        "copies": {
+          "inserted": 900695,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 900695
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1785,
+          "segments": 1258,
+          "submissions": 64,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 900695
+        },
+        "peak_rss": 5783552
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 36,
+        "writes": 80,
+        "emitted": 908317,
+        "copies": {
+          "inserted": 900695,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 900695
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1785,
+          "segments": 972,
+          "submissions": 62,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 900695
+        },
+        "peak_rss": 5423104
+      }
+    },
+    "compact-v6/ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 77,
+        "writes": 156,
+        "emitted": 847276,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 826926,
+          "moved": 40248,
+          "total": 867174
+        },
+        "peak_rss": 5439488
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 847276,
+        "copies": {
+          "inserted": 839878,
+          "swaps": 1568,
+          "moved": 1605632,
+          "stationary": 15,
+          "total": 2445510
+        },
+        "peak_rss": 5292032
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 36,
+        "writes": 89,
+        "emitted": 847276,
+        "copies": {
+          "inserted": 839878,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 839878
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1667,
+          "segments": 1667,
+          "submissions": 71,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 839878
+        },
+        "peak_rss": 5652480
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 36,
+        "writes": 82,
+        "emitted": 847276,
+        "copies": {
+          "inserted": 839878,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 839878
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1667,
+          "segments": 1185,
+          "submissions": 64,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 839878
+        },
+        "peak_rss": 5390336
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 36,
+        "writes": 79,
+        "emitted": 847276,
+        "copies": {
+          "inserted": 839878,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 839878
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1667,
+          "segments": 934,
+          "submissions": 61,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 839878
+        },
+        "peak_rss": 5439488
+      }
+    },
+    "compact-v6/light-ordered": {
+      "auto": {
+        "policy": "8",
+        "runs": 77,
+        "writes": 156,
+        "emitted": 896556,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 875982,
+          "moved": 40248,
+          "total": 916230
+        },
+        "peak_rss": 5718016
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 896556,
+        "copies": {
+          "inserted": 888934,
+          "swaps": 1657,
+          "moved": 1696768,
+          "stationary": 15,
+          "total": 2585702
+        },
+        "peak_rss": 5390336
+      },
+      "pages": {
+        "policy": "pages",
+        "runs": 36,
+        "writes": 91,
+        "emitted": 896556,
+        "copies": {
+          "inserted": 888934,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 888934
+        },
+        "vector": {
+          "mode": "pages",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1762,
+          "segments": 1762,
+          "submissions": 73,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 888934
+        },
+        "peak_rss": 5472256
+      },
+      "adjacent": {
+        "policy": "adjacent",
+        "runs": 36,
+        "writes": 83,
+        "emitted": 896556,
+        "copies": {
+          "inserted": 888934,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 888934
+        },
+        "vector": {
+          "mode": "adjacent",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1762,
+          "segments": 1243,
+          "submissions": 65,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 888934
+        },
+        "peak_rss": 5373952
+      },
+      "preserve": {
+        "policy": "preserve",
+        "runs": 36,
+        "writes": 79,
+        "emitted": 896556,
+        "copies": {
+          "inserted": 888934,
+          "swaps": 0,
+          "moved": 0,
+          "stationary": 56,
+          "total": 888934
+        },
+        "vector": {
+          "mode": "preserve",
+          "limit": 64,
+          "scratch": 1024,
+          "spans": 56,
+          "pages": 1762,
+          "segments": 965,
+          "submissions": 61,
+          "interrupted": 0,
+          "partial": 0,
+          "fallback": 0,
+          "bytes": 888934
+        },
+        "peak_rss": 5357568
+      }
+    },
+    "compact-v6/heavy-ordered": {
+      "auto": null,
+      "pool": null,
+      "pages": null,
+      "adjacent": null,
+      "preserve": null
+    }
+  }
+}

@@ -1,5 +1,5 @@
 use super::*;
-use std::fs;
+use std::{fs, os::unix::fs::FileExt};
 
 fn replay(name: &str, order: &[usize], lengths: &[usize]) -> usize {
     let dir = std::env::temp_dir().join(format!("tl-pool-{name}-{}", std::process::id()));
