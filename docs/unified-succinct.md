@@ -2176,3 +2176,118 @@ Use the A45 reconstruction command with `--study a46`, a fresh
 output path and the `4ebe77d9` binaries. The immutable cache can be
 shared. `python3 "$U/fork_scan_panel.py" --study a46` audits the
 rotations and the per-query charges.
+
+## A47. Conditional coding of mixed projections
+
+[Barbay, Claude and Navarro, Section 5](https://arxiv.org/pdf/1201.3602#page=23)
+explicitly consider the three-symbol representation of a nonempty
+parent row. Its information bound is prior art. The study here
+tests a way to cost all three conditional orders and all packet cuts
+in advance, with no stored directories for the absent child planes.
+It measures the resulting inverse-select penalty as well as storage.
+
+```text
+Before    a parents → L[0..a], R[0..a] → stable children
+After     a parents → exception mask E → residual mask Q on exceptions
+                                         → derive L and R by rank or word
+```
+
+Let l and r count the two children, f count shared parents and
+`a = l + r − f`. The outcome counts are `a−r, a−l, f` for left
+only, right only and both. With those totals fixed, the number of
+possible assignments is the multinomial of these three counts.
+Designating one state as the default with e exceptions and k of the
+second exceptional type gives the same number
+`binom(a,e) binom(e,k)`. E marks all exceptions in parent order.
+Q selects the second type among just the exceptions. Raw planes then
+cost `V(a) + V(e)`, so the most frequent state minimizes bytes
+and `e ≤ floor(2a/3)`. Use A43's dual plane if rounding erases the
+saving. For two observed states one plane suffices.
+
+The existing extensible `TLSUCC13` level field distinguishes these
+cases. Older readers reject unknown tags. With `u=rank(E,i)` and
+`v=rank(Q,u)` the two relative cuts for the first i rows are
+
+| Tag | Default | Exceptional types in Q order | Left | Right |
+|---|---|---|---:|---:|
+| 3 | left only | right only, both | i−u+v | u |
+| 4 | right only | left only, both | u | i−u+v |
+| 5 | both | left only, right only | i−v | i−u+v |
+| 6 | left only | both | i | u |
+| 7 | right only | both | u | i |
+
+Add the total left length to any right cut. For a word of E, deposit
+the corresponding Q bits at E's set positions. The resulting three
+disjoint masks reconstruct both child words for A44–46. An inverse
+on a directly stored side uses ordinary select. For an implied side,
+find the last word boundary with relative cut no greater than the
+target, reconstruct its word and select within it. This takes
+`O(log ceil(a/64))` cut probes plus one word selection. The cost
+is visible even though both child ranks need at most two bit ranks.
+
+**Planning without building the tree.** Process object codes in PS
+row order. If x begins a row, every digit position j admits a new
+prefix ending at j. Otherwise x differs from its predecessor y
+first at the most significant set bit b of `x XOR y`. Precisely the
+digits `0..b` inclusive now end new prefixes. Every row is sorted,
+so a previous prefix cannot recur after a change. Mask x to that
+suffix and add the result to bit-sliced counters with independent
+carries per digit. Their final values are exactly the right-child
+counts. The same scan's first-difference histogram gives a and f
+as in A43. For D object digits, the number of updates reaching
+counter plane k is at most `min(n,nD/2^k)`. Summing gives
+`O(n log(D+1) + D log(n+1))` word operations including extraction
+of the counters. Word size must cover a code or a count. This planning
+algorithm does not improve the stable scatter cost of construction.
+
+[Thirty-two builds and four directional panels](../bench/vldb/unified/succinct/results/ternary-a47/)
+compare A43, a same-depth substitution and minimum-price ternary,
+all without terminal masks or replicas. The fixed-depth column uses
+h=2 for ontology because A43 normally declines there. Joint adds A37
+automatic support coding.
+
+| Input | A43 minimum | Same depth | Ternary minimum | h | Joint |
+|---|---:|---:|---:|---:|---:|
+| Ontology | 195624 | 193680 | 192968 | 1 | 175064 |
+| Citations | 630832 | 605440 | 598960 | 7 | 595472 |
+| 1M uniform | 2663504 | 2602560 | 2602560 | 2 | 2315224 |
+| 1M repeated | 4248 | 2296 | 2296 | 10 | 2192 |
+| 1M skew | 2783016 | 2731696 | 2725144 | 3 | 2605320 |
+| 1M tagged | 3375456 | 3375456 | 3375456 | 20 | 3094256 |
+| 1M sparse | 15759240 | 15759240 | 15759240 | 20 | 15759240 |
+| 10M split | 32390944 | 31654536 | 31298048 | 6 | 26877072 |
+
+The 10M joint image uses 2.69 bytes per triple for the identifier
+index. It took 1.77 s construction time and 810.1 MB process peak
+in one uncontrolled run with in-memory sorted input. This excludes
+all term dictionary costs. It saves 17.8% against A1's 32,695,584
+bytes. On citations it saves 26.1% against 805,456 bytes. Any
+comparison to a full RDF store must include the shared dictionary
+and the cost of assigning these identifiers.
+
+The speed losses persist even with all byte savings held fixed.
+Citations heavy POS COUNT per-round p50 medians were 470.17 µs for
+A43 rank and 82.90 for A44 Plan. With the same h=6 and ternary
+coding, Plan took 142.81 µs. At h=7 rank took 818.65 and Plan
+145.29. Native took 15.38. Reverse lower bounds went from 2.92 µs
+with A43 Plan to 4.67 at h=7. Heavy SPO COUNT rose from 22.69
+to 31.83. Ontology heavy POS COUNT also slowed from 39.94 µs at
+h=2 to 52.38 at the same depth, then 60.42 at the byte optimum.
+This is a size candidate with a measurable query penalty.
+
+The Python verifier reconstructs both child masks from tags and
+exception subsequences, then independently checks every PS pair on
+the real pilots. It recomputes all prices from the decoded full
+levels, checks A43 active counts and verifies that the signed and
+ordinary projections have identical bytes. The 112 tests include
+all five new mixed bases, every cut and all unaligned 64-bit windows
+of a 4,389-cell fixture, ordered-set answers and differential depth
+pricing. Five independent 262-case configurations passed. Use
+`TL_SUCCINCT_AXIS=ternary|ternary-2|ternary-price`, with A44–46
+traversals remaining separate opt-ins. Rebuild from `1073723a`.
+
+```sh
+python3 "$U/ternary_panel.py" --data "$D" --builder "$BUILDER" --driver "$REVERSE" --output NEW_ROTATIONS
+```
+
+Omit all flags to audit the archived results.
