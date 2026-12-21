@@ -317,3 +317,66 @@ cd bench/vldb/unified/radical
 rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
 python3 -B study/paired.py "$SOURCE" "$OUT/paths" | cmp - results/citations-demand.json
 ```
+
+## Stream construction and exact readback
+
+The [one-million ledger](ingest-1m.gz), [one-million summary](ingest-1m.json),
+[ten-million ledger](ingest-10m.gz) and [ten-million summary](ingest-10m.json)
+use revision a12cd885f8aefaedb733e68d506a8ad533bf8b06. All 42 smaller
+builds passed 252 complete order checks. In every dataset with a
+monolithic build the stitched image had its exact SHA-256 digest. Four
+additional ten-million builds passed 24 complete order checks, verifying
+240 million emitted rows independently of the timed construction.
+Only the smaller stage has a monolithic memory control. The subsequent
+stage uses the identical executable.
+
+The first table gives one-million throughput in millions of generated
+sorted triples per second including the final synchronized image write.
+Each rate uses the median elapsed time of two starts. Whole retains
+the input. Cut limits the block size and breaks runs at boundaries.
+Carry stitches them. RSS is the maximum of the two construction process
+peaks in MiB. No dictionary, RDF parser or initial SPO sort is included.
+
+| Graph | Whole rate | Cut rate | Carry rate | Whole RSS | Carry RSS | Continued runs |
+|---|---:|---:|---:|---:|---:|---:|
+| identical | 26.47 | 31.92 | 31.16 | 28.1 | 4.5 | 240 |
+| cluster | 19.83 | 17.75 | 14.09 | 44.2 | 9.4 | 210 |
+| stripe | 7.70 | 5.21 | 1.77 | 114.3 | 20.0 | 0 |
+| shift | 22.96 | 23.18 | 21.66 | 36.4 | 11.1 | 225 |
+| unique | 5.16 | 5.02 | 5.01 | 153.4 | 31.2 | 0 |
+| wide | 5.26 | 4.81 | 4.77 | 156.5 | 38.0 | 0 |
+
+The stripe outlier stays in the table. Its two stitched starts took
+195 and 933 ms wall time but only 0.16 and 0.17 seconds of process
+CPU. The host was shared. Even outside this case the approach usually
+slowed the build despite its lower peak memory. It imposes spill
+traffic where the whole-input version used no temporary disk.
+The 240 continuations on identical refer to sixteen distinct patched
+slots extended through fifteen boundaries. On the structural training
+inputs the block size left only a single continuation in GO-basic and
+zero in citations. No evaluated graph triggered a giant-star cut.
+
+The next table describes single ten-million observations. Peak resident
+memory covers the construction process alone. Verification uses a
+separate process, with the full query runtime and query workspace.
+The spill stays on disk beside the image until verification finishes.
+
+| Graph | Tokens | Spill bytes | Image bytes | RSS MiB | CPU s | Build ms | Write ms | Rate M/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| cluster | 1,285,000 | 30,840,000 | 15,889,973 | 61.8 | 0.44 | 431.8 | 31.0 | 21.61 |
+| shift | 588,250 | 14,118,000 | 7,978,437 | 45.1 | 0.33 | 323.0 | 37.0 | 27.78 |
+| unique | 10,000,000 | 240,000,000 | 97,890,893 | 219.0 | 3.58 | 3,518.8 | 136.3 | 2.74 |
+| wide | 10,000,000 | 240,000,000 | 147,890,893 | 260.4 | 3.79 | 4,000.6 | 337.0 | 2.31 |
+
+The unique and wide builds merge 153 temporary runs each. Their
+external label sort carries every row. At 14.79 B/t without a
+dictionary, wide misses the proposed total-space target on this
+synthetic graph. The largest measured allocation on disk was
+394,375,168 bytes for the wide temporary file plus image. The single
+ten-million observations do not establish a scalable ingestion speedup.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/ingest.py results/ingest-1m.gz | cmp - results/ingest-1m.json
+python3 -B study/ingest.py results/ingest-10m.gz | cmp - results/ingest-10m.json
+```
