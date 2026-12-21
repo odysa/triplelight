@@ -13,13 +13,27 @@ def load(name):
 class Ledger(TestCase):
     def test_pinned_public_claims(self):
         profile = load("profile")
-        for build, counts in (("depot1", (14, 1, 0)), ("depot2", (21, 11, 6))):
+        for build, counts in (("depot1", (14, 1, 0)), ("depot2", (21, 11, 6)),
+                              ("rescan1", (64, 38, 32))):
             table = validate(profile, build, load(build))
             self.assertEqual((table["ok"], table["memory_limit"], table["partial"]), counts)
             self.assertEqual((table["staged_lookups"], table["online_lookups"]), (3037703, 822))
         t = profile["totals"]
         self.assertEqual((t["packed"], t["run_packed"]), (17206840, 17301794))
         self.assertEqual((t["retained"], t["peak"]), (32 << 20, 38 << 20))
+
+    def test_rescan_evidence(self):
+        good = load("rescan1")
+        for key in ("rescan_default", "rescan_bytes", "rescan_exceptions", "prefix_nodes", "tape_bytes"):
+            ledger = deepcopy(good)
+            row = next(r for r in ledger["runs"] if r["arm"] == "meeting:fan-rescan")
+            row[key] = True if key == "rescan_default" else row[key] + 1
+            with self.assertRaises(ValueError):
+                validate(load("profile"), "rescan1", ledger)
+        ledger = deepcopy(good)
+        ledger["runs"].pop()
+        with self.assertRaises(ValueError):
+            validate(load("profile"), "rescan1", ledger)
 
     def test_corrupt_histogram(self):
         for key in ("tape_capacity", "nodes", "calls", "skipped", "wide", "paint"):

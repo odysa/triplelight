@@ -2,7 +2,9 @@
 //! Each center contributes a square of demands and exactly one tape
 //! record. An old trie prefix certifies that its ENTIRE square is
 //! already in the global demand table, even when no center ends there.
+mod selection;
 use super::{Record, Space, Table, TermId, UNBOUND, index::END};
+pub(super) use selection::Selection;
 
 #[derive(Copy, Clone, PartialEq, Eq)]
 pub(in crate::path) enum Plan {
@@ -122,6 +124,14 @@ impl Fan {
             skipped: 0,
             streamed: 0,
         }
+    }
+
+    /// A second PSO scan supplies every center. No tape was allocated.
+    pub(super) fn retire(self, space: &mut Space<'_>) -> (usize, [usize; 4]) {
+        let stats = self.summary();
+        assert_eq!(self.tape.size(), (0, 0));
+        self.nodes.discard(space);
+        stats
     }
 
     pub(super) fn summary(&self) -> (usize, [usize; 4]) {

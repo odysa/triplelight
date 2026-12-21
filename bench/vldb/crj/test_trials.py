@@ -110,10 +110,10 @@ class CheckTrials(unittest.TestCase):
 
     def test_prefixes_preserve_policy_and_do_not_admit_online_staged_arms(self):
         for policy in ("sink4", "solo1", "bid4-4", "cycle-reserve1", "cycle-priced4"):
-            for strategy in ("prefix", "bag"):
+            for strategy in ("prefix", "bag", "rescan", "rescan-all"):
                 self.assertEqual(controls(strategy + "-" + policy),
                                  dict(controls(policy), factor="fan-" + strategy))
-        for strategy in ("prefix", "bag", "online"):
+        for strategy in ("prefix", "bag", "online", "rescan", "rescan-all"):
             self.assertEqual(controls("fan-" + strategy),
                              dict(controls("meeting"), factor="fan-" + strategy))
         for bad in ("online-sink1", "fan-bag4", "prefix-guarded", "bag-bid1-3", "prefix-cycle2"):
