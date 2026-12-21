@@ -728,4 +728,61 @@ mod tests {
 mod sign_tests;
 
 #[cfg(test)]
+impl Loan<'_> {
+    /// Plant a complete or partial verdict fixture in directory order.
+    fn seed(&mut self, answer: impl Fn(usize) -> Option<bool>) -> usize {
+        for id in 0..self.table.len() {
+            if let Some(yes) = answer(id) {
+                self.table.commit(id as u32, yes);
+            }
+        }
+        self.table.len()
+    }
+
+    /// Rehearse dense-tail replay without moving or releasing any row.
+    /// Only this owner mutates the layout or restores spent weights.
+    /// Observers receive immutable inputs and the finished counters.
+    fn rehearse<T: Copy>(
+        &mut self,
+        space: &Space<'_>,
+        trials: impl IntoIterator<Item = (SlotMode, T)>,
+        expected: impl Fn(usize) -> bool,
+        mut prepare: impl FnMut(T, &[Row], &Table<Verdict>),
+        mut emit: impl FnMut(T, [usize; 6], u128),
+    ) {
+        let weights: Vec<_> = self.rows.iter().map(|row| row[self.target]).collect();
+        let tail = self.rows.len() - self.rows.len().div_ceil(32);
+        for (mode, trial) in trials {
+            self.mode = mode;
+            for (r, &weight) in self.rows.iter_mut().zip(&weights) {
+                r[self.target] = weight;
+            }
+            prepare(trial, self.rows, self.table);
+            let t = std::time::Instant::now();
+            let choice = self.choose(space).unwrap();
+            let marks = self.mark(&choice, space).unwrap();
+            std::hint::black_box(&self.rows);
+            let ns = t.elapsed().as_nanos();
+            for i in 0..self.rows.len() {
+                let mask = self.rows[tail + i / 32][self.target].0;
+                let marked = mask & (1 << (32 + i % 32)) != 0;
+                assert_eq!(marked ^ choice.complement, expected(i));
+            }
+            emit(
+                trial,
+                [
+                    choice.labels,
+                    marks.rows,
+                    marks.labels,
+                    marks.covered,
+                    marks.selected,
+                    marks.writes,
+                ],
+                ns,
+            );
+        }
+    }
+}
+
+#[cfg(test)]
 mod locality;
