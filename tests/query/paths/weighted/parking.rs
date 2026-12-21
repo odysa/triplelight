@@ -70,7 +70,7 @@ pub(super) fn shared_deadline(log: &Path) {
         check("pairs", if parked { pairs } else { pairs + 22 });
         if parked {
             check("park_count", 4);
-            check("park_bytes", if plan == "thread" { 0 } else { 128 });
+            check("park_bytes", if plan == "park" { 128 } else { 0 });
             check("park_skipped", skipped);
             check("park_resumed", resumed);
             check("park_negative", negative);

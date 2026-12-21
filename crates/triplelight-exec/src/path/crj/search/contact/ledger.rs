@@ -1,6 +1,9 @@
 //! A frozen order of nonempty rows coexists with ordinary deferred
 //! counts. For each label, emit rows from latest to earliest. Groups
 //! themselves are in decreasing order of their last occurrence.
+mod packing;
+pub(super) use packing::Packing;
+
 use super::{TermId, UNBOUND};
 use std::hash::{BuildHasher, RandomState};
 
