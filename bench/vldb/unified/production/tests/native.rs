@@ -97,6 +97,7 @@ fn one(root: &Path, name: &str) {
         .flat_map(|id| id.to_le_bytes())
         .collect();
     assert_eq!(fs::read(&dump).unwrap(), expected);
+    compare_probes(&dir, &dump, &rows);
     assert_eq!(receipt["dump_bytes"], expected.len());
     let total: u64 = fs::read_dir(&dir)
         .unwrap()
@@ -308,4 +309,59 @@ fn streams(dir: &Path, rows: &[Triple], sample: &Path) {
             assert!(receipt["sample_sha256"].is_null());
         }
     }
+}
+
+/// Validate the actual storage path and the independent sequential oracle
+/// on each base, including derived orders and the shared POS variants.
+fn compare_probes(dir: &Path, dump: &Path, rows: &[Triple]) {
+    use std::fs::File;
+    let binary = env!("CARGO_BIN_EXE_native-probes");
+    let trace = dump.with_extension("probes");
+    let mut data = Vec::new();
+    for i in [0, rows.len() / 3, rows.len() / 2, rows.len() - 1] {
+        let [s, p, o] = rows[i];
+        data.extend(
+            [s, p, o, o ^ (1 << 62)]
+                .into_iter()
+                .flat_map(u64::to_le_bytes),
+        );
+    }
+    fs::write(&trace, &data).unwrap();
+    let truth = Command::new(binary)
+        .arg("truth")
+        .arg(&trace)
+        .arg(rows.len().to_string())
+        .stdin(File::open(dump).unwrap())
+        .output()
+        .unwrap();
+    let disk = Command::new(binary)
+        .arg("disk")
+        .arg(&trace)
+        .arg(dir)
+        .output()
+        .unwrap();
+    let parse = |output: std::process::Output| {
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let mut observed = parse(disk);
+    for row in &mut observed {
+        assert!(
+            row.as_object_mut()
+                .unwrap()
+                .remove("ns")
+                .unwrap()
+                .is_number()
+        );
+    }
+    assert_eq!(observed.len(), 120);
+    assert_eq!(observed, parse(truth));
 }
