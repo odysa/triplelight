@@ -10,6 +10,7 @@ from prepare import digest
 
 EARLY = "4f8e296d3c7aba9f972e68018217c4f593dc7f16"
 REVISED = "5fb726bc8dbf9309d6bd26a6edef24455a36da2e"
+STRUCTURAL = "21b20ce9b388f4c7cdcbf27126a7e0c0274c3597"
 
 
 class Integration(unittest.TestCase):
@@ -50,3 +51,6 @@ class Integration(unittest.TestCase):
         before = load(ROOT / "matrix/fixed-embedded.json")
         after = load(ROOT / "integrated/embedded-matrix.json")
         self.assertEqual(before["modes"], after["modes"])
+
+    def test_full_release(self):
+        self.verify_release("full", STRUCTURAL, {"http", "ids", "owned"})
