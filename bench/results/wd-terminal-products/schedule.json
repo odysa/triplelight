@@ -1,0 +1,25 @@
+{
+  "attempts": 454,
+  "controls": [
+    "off",
+    "wide"
+  ],
+  "fresh_process": true,
+  "limits": {
+    "cache_mb": 64,
+    "grace": 2,
+    "max_bytes": 67108864,
+    "max_rows": 500000,
+    "memory_mb": 128,
+    "minimum_free": 16106127360,
+    "scratch": 67108864,
+    "startup_timeout": 60,
+    "stop_margin": 90,
+    "timeout": 3
+  },
+  "schedule": "b8433263787035c9fa5685367972b65a1148be4c880f1f881d925a56904fbe86",
+  "scope": "a88f751790597054ff94ec9d721e6f4a0d5bbb71c99578c8e87cc1449dbb0f66",
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "triples": 1253567798,
+  "worker": "e4c95bd43b6c0de2da6ca5a83c5f4943bfd0f2f8"
+}

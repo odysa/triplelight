@@ -1,0 +1,227 @@
+{
+  "aggregate": {
+    "sources": {
+      "control": 37,
+      "joint_refusal": 190
+    },
+    "totals": {
+      "eligible": 227,
+      "empty": 9,
+      "factors": 476,
+      "over_cap": 213
+    },
+    "widths": {
+      "i64": 225,
+      "u128_only": 1,
+      "u64_only": 1
+    }
+  },
+  "atoms": {
+    "2": {
+      "sources": {
+        "control": 36,
+        "joint_refusal": 171
+      },
+      "totals": {
+        "eligible": 207,
+        "empty": 8,
+        "factors": 414,
+        "over_cap": 194
+      },
+      "widths": {
+        "i64": 207
+      }
+    },
+    "3": {
+      "sources": {
+        "control": 1,
+        "joint_refusal": 17
+      },
+      "totals": {
+        "eligible": 18,
+        "empty": 1,
+        "factors": 54,
+        "over_cap": 17
+      },
+      "widths": {
+        "i64": 18
+      }
+    },
+    "4": {
+      "sources": {
+        "joint_refusal": 2
+      },
+      "totals": {
+        "eligible": 2,
+        "empty": 0,
+        "factors": 8,
+        "over_cap": 2
+      },
+      "widths": {
+        "u128_only": 1,
+        "u64_only": 1
+      }
+    }
+  },
+  "bits": [
+    [
+      0,
+      9
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      4,
+      1
+    ],
+    [
+      12,
+      1
+    ],
+    [
+      15,
+      1
+    ],
+    [
+      16,
+      1
+    ],
+    [
+      18,
+      2
+    ],
+    [
+      19,
+      1
+    ],
+    [
+      21,
+      3
+    ],
+    [
+      23,
+      2
+    ],
+    [
+      24,
+      5
+    ],
+    [
+      25,
+      5
+    ],
+    [
+      26,
+      11
+    ],
+    [
+      27,
+      12
+    ],
+    [
+      28,
+      13
+    ],
+    [
+      29,
+      7
+    ],
+    [
+      30,
+      17
+    ],
+    [
+      31,
+      13
+    ],
+    [
+      32,
+      7
+    ],
+    [
+      33,
+      8
+    ],
+    [
+      34,
+      12
+    ],
+    [
+      35,
+      15
+    ],
+    [
+      36,
+      12
+    ],
+    [
+      37,
+      14
+    ],
+    [
+      38,
+      14
+    ],
+    [
+      39,
+      12
+    ],
+    [
+      40,
+      2
+    ],
+    [
+      41,
+      3
+    ],
+    [
+      42,
+      8
+    ],
+    [
+      43,
+      2
+    ],
+    [
+      46,
+      1
+    ],
+    [
+      47,
+      5
+    ],
+    [
+      49,
+      1
+    ],
+    [
+      53,
+      1
+    ],
+    [
+      54,
+      2
+    ],
+    [
+      55,
+      1
+    ],
+    [
+      64,
+      1
+    ],
+    [
+      81,
+      1
+    ]
+  ],
+  "cap": 100000,
+  "cases": 681,
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "memory": "a67d737407528d43c6cebd5d597bd09796bee21684acd4b7f2b2ec6a6ad701dc",
+  "multiplicities": "ca3503d59ccd706f3b32a644ebe9bcca694f9de1836f2e28893cafbe9eef7ace",
+  "proofs": "28909332949acd243df87d696972f88c7241d0572dd4ea76fe05076357150aa9",
+  "store": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202"
+}
