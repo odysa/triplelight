@@ -174,3 +174,23 @@ so this check alone cannot compare cold latency. A moved handle registry
 contains only the selected predicate. Its retained count covers the edges
 there, while local access owns the original image and retains no extra
 handle records. Reported counters are logical work, separate from RSS.
+
+The optional layer access `paid-80` selects `Access::Paid(80)` with
+`neighbors` only. Errors during transfer stop the run. The unselected
+policies retain their previous choices.
+
+Run `relation-trial E verify-leaf SPO CAP` for a diagnostic on a sorted
+24-byte little-endian SPO input. Duplicate triples collapse first. Each
+contiguous run with a common predicate is split at CAP (1 to 256 rows).
+For each strip the verifier checks the original encoding and the two
+endpoint projections. It builds a separate sorted label map, compares both
+degree vectors with the input and the restored relation, then checks all
+six orders and strict continuations after the middle row. The reported
+leaf count is before the three variants. Read bytes count work on direct
+readers only. Reference sort, materialization and map costs make this a
+correctness test. Never include this command in query timings.
+
+The initial integration failed the warning gate on unused reader surfaces
+and an unchecked expansion result. The first comparison also missed the
+restored degree path. The live adapter now checks those APIs against
+independent input counts, and propagates expansion errors.

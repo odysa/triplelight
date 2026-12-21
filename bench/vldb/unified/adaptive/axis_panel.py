@@ -268,6 +268,7 @@ def replay(path):
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
+    pending_scan = pending_peek = None
     for row,expected in zip(rows,packet(head),strict=True):
         c,arm,k,task,rank=expected
         require(tuple(row[f] for f in ("case","layout","k","task","order"))==expected,"order")
@@ -292,10 +293,15 @@ def replay(path):
                 pair=ordered_check.Pair(build["walk"])
         if task=="scan_direct":
             direct,=row["events"]
-            pair.scan(rank,direct,e)
+            require(pending_scan is not None and pending_scan["order"] == rank, "missing paired scan")
+            pair.scan(rank,direct,pending_scan)
+            pending_scan = None
             continue
         if task=="peek_direct":
             require(row["image_sha256"]==build["image_sha256"],"changed direct archive")
+            require(pending_peek is not None, "missing paired prefix")
+            rec, prefix = pending_peek
+            pending_peek = None
             rec.update(pair.finish(row["events"],prefix))
             yield rec
             continue
@@ -321,6 +327,9 @@ def replay(path):
             peak_axis=max(peak_axis,e["peak_axis_bytes"])
             queued=max(queued,e["peak_pending_rows"])
             scan_ns+=e["ns"]
+            if head["format"]==ORDERED:
+                require(pending_scan is None, "unconsumed paired scan")
+                pending_scan = e
         if task!="peek":
             continue
         require(row["image_sha256"]==build["image_sha256"],"file changed")
@@ -360,9 +369,11 @@ def replay(path):
                 rec.update(patched=build["positions"]["patched"],moved=build["positions"].get("moved",0),
                            support=build["positions"]["support"])
         if head["format"]==ORDERED:
-            prefix=row["events"]
+            require(pending_peek is None, "unconsumed paired prefix")
+            pending_peek = rec, row["events"]
         else:
             yield rec
+    require(pending_scan is None and pending_peek is None, "incomplete pair")
 
 
 def main():

@@ -3,6 +3,8 @@
 #[path = "../adaptive/mod.rs"]
 pub mod adaptive;
 mod layer;
+#[path = "../adaptive/leaf_check.rs"]
+mod leaf_check;
 #[path = "../operations.rs"]
 mod operations;
 #[path = "../permutations.rs"]
@@ -161,6 +163,19 @@ fn main() -> io::Result<()> {
         ));
     }
     production::set_cache_budget_mb(128)?;
+    if args[0] == "E" && args[1] == "verify-leaf" {
+        let mut rows = read_sorted(Path::new(&args[2]))?;
+        rows.dedup();
+        let limit = args[3]
+            .parse()
+            .map_err(|_| invalid("expected leaf capacity"))?;
+        let (leaves, work) = leaf_check::verify(&rows, limit)?;
+        println!(
+            "{}",
+            json!({"verified": rows.len(), "leaves": leaves, "read_bytes": work.read_bytes})
+        );
+        return Ok(());
+    }
     if args[0] == "E" && args[1] == "layer" {
         return layer::run(&args);
     }

@@ -189,7 +189,8 @@ class Certificates(TestCase):
 
     def test_selective_registration_is_paid_by_local_index_reads(self):
         from pathlib import Path
-        import reach_panel, route_model
+        import reach_panel
+        import route_model
         for mode in ("auto","online"):
             log=Path(__file__).parent/"evidence"/("select-"+mode+"-v30.jsonl")
             rows=list(reach_panel.replay(log))

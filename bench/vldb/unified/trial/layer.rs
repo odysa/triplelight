@@ -27,6 +27,7 @@ impl Batch {
             "local" => Access::Local,
             "handles" => Access::Handles,
             "links" => Access::Links,
+            "paid-80" => Access::Paid(80),
             _ => return Err(invalid("unknown strip access")),
         };
         let expansion = match self.expansion.as_str() {
@@ -41,7 +42,7 @@ impl Batch {
         {
             return Err(invalid("handles require exact or neighbor expansion"));
         }
-        if access == Access::Links && expansion != Expansion::Neighbors {
+        if matches!(access, Access::Links | Access::Paid(_)) && expansion != Expansion::Neighbors {
             return Err(invalid("incident links require neighbor expansion"));
         }
         if !(1..=64).contains(&self.lanes.len()) {
@@ -124,7 +125,7 @@ fn compare(db: Relation, batch: Batch) -> io::Result<Value> {
         &mut step,
         &mut flow,
         &mut out,
-    );
+    )?;
     let masks = [hits(&out[0], &front[1]), hits(&out[1], &front[0])];
     let step_ns = now.elapsed().as_nanos();
     if masks != [yes; 2] {
