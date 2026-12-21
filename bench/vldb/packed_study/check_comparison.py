@@ -36,7 +36,7 @@ def digest(value):
     return bool(re.fullmatch("[0-9a-f]{64}", value))
 
 
-def check_inputs(manifest):
+def check_inputs(manifest, extra=None):
     UUID(manifest["boot"])
     require(manifest["kernel"] and manifest["host"], "missing environment")
     require(manifest["stats"] is False and manifest["rayon_threads"] == 4, "different reader settings")
@@ -51,7 +51,7 @@ def check_inputs(manifest):
                 "bad binary identity")
     require(all(binaries["main"][name] != binaries["candidate"][name] for name in layout.EXECUTABLES),
             "identical executables")
-    source, total, texts, answers = catalog(ITEMS, True)
+    source, total, texts, answers = catalog(ITEMS, True, extra)
     require(source == manifest["source_sha256"] == SOURCE and total == manifest["triples"] == TRIPLES,
             "wrong input")
     hashes = {name: sha256(" ".join(text.splitlines()).encode()).hexdigest() for name, text in texts.items()}
@@ -130,10 +130,10 @@ def timings(mode, rows):
     return result
 
 
-def check_calls(rows, answers):
+def check_calls(rows, answers, *, schedule=sessions, panels=PANELS, evict=True, controls=None):
     buckets = defaultdict(list)
     medians = defaultdict(list)
-    for ordinal, tag in enumerate(sessions()):
+    for ordinal, tag in enumerate(schedule()):
         mode = tag["mode"]
         expected = answers[tag["query"]]
         startup, resident, read = None, None, 0
@@ -144,23 +144,29 @@ def check_calls(rows, answers):
             require(row["status"] == "ok" and row["start"] == 1 and row["typed"] == expected
                     and row["bytes"] > 0, "failure or answer mismatch")
             key = "ids_ns" if mode == "ids" else "wall_ns"
-            require(0 < row[key] <= row["wall_ns"] and row["startup_ns"] > 0 and row["hwm_bytes"] > 0
-                    and row["read_bytes"] >= read and row["resident_bytes"] >= 0, "missing resources")
+            require(0 < row[key] <= row["wall_ns"] and row["startup_ns"] > 0, "missing clocks")
+            if evict:
+                require(row["hwm_bytes"] > 0 and row["read_bytes"] >= read
+                        and row["resident_bytes"] >= 0, "missing resources")
+            else:
+                require(row["resident_bytes"] is None, "residency on uncontrolled worker")
             if mode == "ids":
                 require(row["id_rows"] == expected[0], "ID cardinality mismatch")
             if not repeat:
                 startup, resident = row["startup_ns"], row["resident_bytes"]
             require((startup, resident) == (row["startup_ns"], row["resident_bytes"]), "worker changed")
-            phase = "warm" if repeat else ("first_residual" if resident else "cold")
+            first = ("first_residual" if resident else "cold") if evict else "uncontrolled"
+            phase = "warm" if repeat else first
             buckets[tag["panel"], mode, tag["arm"], phase].append(
-                dict(row, incremental_read_bytes=row["read_bytes"] - read))
-            read = row["read_bytes"]
+                dict(row, incremental_read_bytes=row.get("read_bytes", 0) - read))
+            read = row.get("read_bytes", 0)
             medians[tag["panel"], mode, phase, tag["arm"], tag["query"], tag["turn"]].append(row[key])
     by_arm = {"/".join(k): timings(k[1], v) for k, v in sorted(buckets.items())}
     pairs = {}
     for (panel, mode, arm, phase), _ in sorted(buckets.items()):
-        names, arms = PANELS[panel]
-        for control in dict.fromkeys(arms[:2] if arms[0] == "main" else arms[:1]):
+        names, arms = panels[panel]
+        baselines = controls(arms, arm) if controls else dict.fromkeys(arms[:2] if arms[0] == "main" else arms[:1])
+        for control in baselines:
             if arm == control:
                 continue
             deltas = {}

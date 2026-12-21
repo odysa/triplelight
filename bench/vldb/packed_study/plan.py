@@ -1,5 +1,6 @@
 """Frozen comparisons for the integrated join and physical-layout study."""
 
+VERSION = 1
 ITEMS = 262144
 TRIPLES = 1402467
 SOURCE = "4778d7f3f59367abd58ac399135bc89b9bbdaf2f40b20c791a50254c2ea58aff"

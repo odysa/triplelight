@@ -95,7 +95,7 @@ def answers(n, needles=False):
         "12-distinct": rows(False),
         "13-sparse": count(multiples(47)),
         "14-skew": count(multiples(23)),
-        "15-tiny": count(19),
+        "15-tiny": count((min(n, 37) + 1) // 2),
         "16-sparse-pair": count(multiples(47 * 53)),
         "17-mixed": count(multiples(4 * 47)),
         "18-sparse-three": count(multiples(4 * 47 * 53)),
@@ -254,7 +254,8 @@ def bench(args):
         query_sha256={k: hashlib.sha256(q.encode()).hexdigest() for k, q in suite},
         stats=True, cache_mib=6144, rayon_threads=os.environ.get("RAYON_NUM_THREADS"),
         cache_scope="fresh process per query" if args.isolated else "fresh process per suite",
-        os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "plain"),
+        os_pages="uncontrolled", packed_source=os.environ.get("TL_PACKED_SOURCE", "off"),
+        packed_gaps=os.environ.get("TL_PACKED_GAPS", "off"),
         bgp_seed=args.seed, filter_mode=args.filter, multi=args.multi, borrow=args.borrow, search=args.search, fetch=args.fetch, reference=info, attempts=[],
     )
     args.output.touch(exist_ok=False)
@@ -318,7 +319,8 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_progressive ", "packed_directory ", "packed_fetch "))
+                        checks[name] = events(("packed_access ", "packed_unary ", "packed_gap_mask ",
+                                               "packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_progressive ", "packed_directory ", "packed_fetch "))
                         save()
 
 

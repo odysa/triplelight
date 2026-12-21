@@ -11,7 +11,8 @@ import subprocess
 import time
 
 from catalog import catalog, packed_tail
-from plan import FRAME_WINDOWS, ITEMS, LIMITS, POLICIES, SOURCE, STORES, TRIPLES, sessions
+import plan
+from plan import FRAME_WINDOWS, ITEMS, LIMITS, SOURCE, STORES, TRIPLES
 import layout_trials as layout
 from layout_trials import require
 from run_queries import canonical
@@ -74,11 +75,11 @@ def trace(args, release, text, expected):
     return [line for line in result.stderr.decode().splitlines() if line.startswith("packed_")]
 
 
-def run_queries(args, manifest, releases, stores, texts, answers, emit):
+def run_queries(args, manifest, releases, stores, texts, answers, emit, protocol, diagnostic):
     failures = 0
     previous = None
     traces = {}
-    for ordinal, tag in enumerate(sessions()):
+    for ordinal, tag in enumerate(protocol.sessions()):
         require(boot_id() == manifest["boot"], "boot changed during queries")
         arm, query = tag["arm"], tag["query"]
         if (query, tag["mode"]) != previous:
@@ -86,7 +87,7 @@ def run_queries(args, manifest, releases, stores, texts, answers, emit):
             print("query", ordinal, tag["panel"], *previous, flush=True)
         # The two query interfaces receive exactly the same single-line text.
         text = texts[query]
-        name, policy = POLICIES[arm]
+        name, policy = protocol.POLICIES[arm]
         release = releases["main" if arm == "main" else "candidate"]
         attempted = 0
 
@@ -99,7 +100,8 @@ def run_queries(args, manifest, releases, stores, texts, answers, emit):
         try:
             with layout.controls("off", "off", args.work, policy):
                 layout.drain(args, release, stores[name], tag["mode"], text,
-                             dict(kind="query", ordinal=ordinal, **tag), answers, record)
+                             dict(kind="query", ordinal=ordinal, **tag), answers, record,
+                             evict_pages=manifest.get("evict", True))
         except Exception as error:
             failures += 1
             emit(dict(kind="error", ordinal=ordinal, **tag, exception=type(error).__name__))
@@ -114,34 +116,40 @@ def run_queries(args, manifest, releases, stores, texts, answers, emit):
         args.store = stores[name]
         try:
             with layout.controls("off", "off", args.work, {**policy, "TL_PACKED_TRACE": "1"}):
-                events = trace(args, release, text, answers[query])
-            emit(dict(kind="trace", arm=arm, query=query, events=events))
+                if diagnostic is None:
+                    events = trace(args, release, text, answers[query])
+                    emit(dict(kind="trace", arm=arm, query=query, events=events))
+                else:
+                    diagnostic(args, release, query, arm, texts, answers, emit)
         except Exception as error:
             failures += 1
             emit(dict(kind="trace_error", arm=arm, query=query, exception=type(error).__name__))
     return failures
 
 
-def compare(args):
+def compare(args, protocol=plan, diagnostic=None):
     args.output.mkdir()
     args.work.mkdir()
     args.expected_triples = TRIPLES
     packed_tail.prepare(args.work / "fixture", ITEMS, True)
     args.source = args.work / "fixture/input.nt"
-    source, triples, texts, answers = catalog(ITEMS, True)
+    source, triples, texts, answers = catalog(ITEMS, True, getattr(protocol, "extra", None))
     require((sha256(args.source), source, triples) == (SOURCE, SOURCE, TRIPLES), "fixture changed")
     texts = {name: " ".join(text.splitlines()) for name, text in texts.items()}
     releases = {"main": args.main, "candidate": args.candidate}
     commits = {"main": args.main_sha, "candidate": args.candidate_sha}
     manifest = setup(releases, commits, texts)
-    manifest.update(version=1, frame_windows=FRAME_WINDOWS, builds=list(STORES + STORES[::-1]), policies=POLICIES)
+    manifest.update(version=protocol.VERSION, frame_windows=FRAME_WINDOWS, builds=list(STORES + STORES[::-1]),
+                    policies=protocol.POLICIES)
+    if hasattr(args, "evict"):
+        manifest.update(evict=args.evict, system=platform.system())
     (args.output / "setup.json").write_text(json.dumps(manifest, indent=2) + "\n")
     with (args.output / "samples.jsonl").open("x") as log:
         def emit(row):
             print(json.dumps(row, separators=(",", ":")), file=log, flush=True)
 
         ledger, stores = build_stores(args, manifest, releases, emit)
-        failures = run_queries(args, manifest, releases, stores, texts, answers, emit)
+        failures = run_queries(args, manifest, releases, stores, texts, answers, emit, protocol, diagnostic)
     checks = layout.verify_samples(stores, FRAME_WINDOWS)
     (args.output / "frames.json").write_text(json.dumps(checks, indent=2) + "\n")
     for arm, path in stores.items():

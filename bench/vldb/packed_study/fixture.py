@@ -91,6 +91,8 @@ def evaluate(text, columns, leaves):
         _, predicate, obj = pattern.split()
         if predicate != ":leaf":
             keys.append(columns[predicate[1:]])
+        elif obj == ":first":
+            keys.append(columns["first"])
         elif obj == ":second":
             keys.append(columns["fourth"])
         else:
@@ -126,6 +128,8 @@ def ground_truth(n=N, needles=False, suite=()):
         rows += 1
         if p == "leaf":
             leaves[s].append(o)
+            if o == NS + "first":
+                columns["first"].add(s)
             if o == NS + "second":
                 columns["fourth"].add(s)
         else:
