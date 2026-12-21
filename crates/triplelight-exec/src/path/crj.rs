@@ -806,6 +806,42 @@ mod tests {
         assert_eq!(batch.test(TermId(1), TermId(5)), Some(true));
     }
 
+    // A denied doubling can be retried with 1.5x growth. An unlimited
+    // peak minus one byte can therefore still admit the entire search.
+    // Follow each strictly lower successful peak to an adjacent pair of
+    // budgets with opposite outcomes. This needs no monotonicity assumption.
+    fn replay_boundary(
+        graph: &Triples, cfg: &Config, inverse: bool, input: &[Row], expected: &[Row], mut peak: u64,
+    ) {
+        loop {
+            let limit = peak - 1;
+            let budget = MemoryBudget::new(limit);
+            let mut attempt = Crj::new(graph, link(inverse, false), cfg, Some(&budget), 0, None).unwrap();
+            let mut rows = input.to_vec();
+            let ok = attempt.filter(&mut rows, (0, 1)).is_some();
+            let charged = attempt.space.peak();
+            assert!(charged <= limit);
+            drop(attempt);
+            assert_eq!(budget.used(), 0);
+            if !ok {
+                assert_eq!(rows, input);
+                break
+            }
+            assert!(!matches!(frames::layout(), index::Layout::Hash | index::Layout::Ordered));
+            assert_eq!(rows, expected);
+            peak = charged;
+        }
+        for bytes in [1, 64, peak - 1, peak] {
+            let budget = MemoryBudget::new(bytes);
+            let attempt = Crj::new(graph, link(inverse, false), cfg, Some(&budget), 0, None).unwrap();
+            let mut rows = input.to_vec();
+            let success = attempt.replay(&mut rows, (0, 1), 0);
+            assert_eq!(success, bytes == peak);
+            assert_eq!(rows, if success { expected } else { input });
+            assert_eq!(budget.used(), 0);
+        }
+    }
+
     #[test]
     fn sink_cycle_steps_a_shared_role_once_per_round_or_rolls_back() {
         // The three sources form a cycle. Only source 11 has a final
@@ -823,14 +859,7 @@ mod tests {
             assert_eq!(rows, input);
             assert_eq!(batch.meter.components(), (2, 3, 4));
             assert_eq!(batch.meter.work(), (14, 5, 14, 14));
-            for bytes in [1, 64, batch.space.peak() - 1] {
-                let budget = MemoryBudget::new(bytes);
-                let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
-                let mut rows = input.clone();
-                assert!(!attempt.replay(&mut rows, (0,1), 0));
-                assert_eq!(rows, input);
-                assert_eq!(budget.used(), 0);
-            }
+            replay_boundary(&graph, &cfg, false, &input, &rows, batch.space.peak());
         }
     }
 
@@ -887,12 +916,7 @@ mod tests {
                             assert_eq!((unions,no,yes), (1,1,0));
                             if rule == Cycle::Both { assert_eq!((groups,closed), (1,1)) }
                         }
-                        let budget = MemoryBudget::new(batch.space.peak() - 1);
-                        let refused = Crj::new(&graph, link(inverse, false), &cfg, Some(&budget), 0, None).unwrap();
-                        let mut rows = input.clone();
-                        assert!(!refused.replay(&mut rows, (0,1), 0));
-                        assert_eq!(rows, input);
-                        assert_eq!(budget.used(), 0);
+                        replay_boundary(&graph, &cfg, inverse, &input, &rows, batch.space.peak());
                     }
                 }
             }
@@ -922,14 +946,7 @@ mod tests {
                 assert_eq!((shared, credit), (2, 70));
                 assert_eq!(batch.meter.components(), (7, 2, 3));
             }
-            for bytes in [64, batch.space.peak() - 1] {
-                let budget = MemoryBudget::new(bytes);
-                let attempt = Crj::new(&graph, link(false, false), &cfg, Some(&budget), 0, None).unwrap();
-                let mut rows = input.clone();
-                assert!(!attempt.replay(&mut rows, (0,1), 0));
-                assert_eq!(rows, input);
-                assert_eq!(budget.used(), 0);
-            }
+            replay_boundary(&graph, &cfg, false, &input, &rows, batch.space.peak());
         }
     }
 

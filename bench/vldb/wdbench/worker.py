@@ -125,6 +125,8 @@ def worker_env(args):
     env["TL_CRJ"] = args.crj
     if getattr(args, "frame", None):
         env["TL_CRJ_FRAME"] = args.frame
+        if getattr(args, "frontier", None):
+            env["TL_CRJ_FRONTIER"] = args.frontier
         if getattr(args, "frame_order", False):
             env["TL_CRJ_FRAME_ORDER"] = "1"
     for control in ("support", "closed", "bridge", "domain", "open"):

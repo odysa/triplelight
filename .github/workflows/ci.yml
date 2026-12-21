@@ -262,6 +262,9 @@ jobs:
           cmp bench/results/crj-frames-gcp/summary.json "$RUNNER_TEMP/frame-replay.json"
           python3 -B bench/vldb/crj/frame_effects.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-effects.json"
           cmp bench/results/crj-frames-gcp/effects.json "$RUNNER_TEMP/frame-effects.json"
+          python3 -B bench/vldb/crj/frontier_ledger.py bench/results/crj-frontiers > "$RUNNER_TEMP/crj-frontiers.json"
+          cmp bench/results/crj-frontiers/review.json "$RUNNER_TEMP/crj-frontiers.json"
+          TL_CRJ_FRAME=carry TL_CRJ_FRONTIER=adaptive cargo test --locked -p triplelight-exec --lib path::crj::
       - name: Verify open sequences and independent HDT receipts
         run: |
           for policy in witness overlap count pivot lazy compact chain cover recover reciprocal orbit; do

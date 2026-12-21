@@ -9,7 +9,7 @@ import tempfile
 
 from closed_probe import (TRIPLES, additions, cases, check_body, digest, graph, manifest,
                           session, typed_count)
-from dispatch import FRAME_POLICIES
+from dispatch import FRAME_POLICIES, FRONTIERS
 
 IDS = ("c2rpqs/124", "c2rpqs/127", "c2rpqs/234", "c2rpqs/143")
 REFERENCE = Path(__file__).resolve().parents[3] / "results/crj-reference/independent-v1.json"
@@ -23,6 +23,8 @@ def query(case):
 
 
 def run(args):
+    if args.frontier and args.policy not in ("meeting", "carry"):
+        raise ValueError("frontier requires frame meeting or carry")
     os.environ["RAYON_NUM_THREADS"] = "1"
     args.max_rows, args.max_bytes = 1, 4096
     args.cache_mb, args.memory_mb, args.timeout = 128, 1024, 60
@@ -43,6 +45,8 @@ def run(args):
                   policy=args.policy, ordered=args.verify_order, repeat=args.repeat, kernel=platform.release(), arch=platform.machine(),
                   binary_sha256=digest(args.binary.read_bytes()),
                   store_sha256=digest((args.store / "MANIFEST").read_bytes()))
+    if args.frontier:
+        header.update(frontier=args.frontier)
     with tempfile.TemporaryDirectory(prefix="frame-") as tmp, args.output.open("x") as stream:
         print(json.dumps(header, separators=(",", ":")), file=stream, flush=True)
         root = Path(tmp)
@@ -76,6 +80,7 @@ if __name__ == "__main__":
     for key in ("store", "source", "binary", "output"):
         ap.add_argument(key, type=Path)
     ap.add_argument("--policy", default="off", choices=("off", *FRAME_POLICIES))
+    ap.add_argument("--frontier", choices=FRONTIERS)
     ap.add_argument("--verify-order", action="store_true")
     ap.add_argument("--repeat", type=int, default=1, choices=range(1, 5))
     run(ap.parse_args())
