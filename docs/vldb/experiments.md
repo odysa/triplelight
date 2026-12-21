@@ -75,6 +75,54 @@ Frontier membership uses the unrounded point estimates for total bytes, build ra
 | lubm | coalesced | yes | 9.510 | 1,227,371 | 423.1 | 5.99× | 404.6 | 216.4 | 905.7 | 617.0 |
 | lubm | direct_coalesced | yes | 9.510 | 1,215,542 | 416.6 | 5.99× | 390.7 | 218.4 | 870.3 | 608.8 |
 
+## SP²Bench on four-order stores
+
+The [campaign](../../bench/results/system-sp2-v1/README.md) ran 17 variants on a shared M1 Max, with two mirrored builds per release. Timings are exploratory. The primary arms compare `3264a034` and `55fd50c1`. These queries lack variable-length paths.
+
+| Triples | Arm | B per triple | Build triples per s | Verified | Memory | Timeout | Unexpected |
+|---|---|---|---|---|---|---|---|
+| 10,303 | main | 21.2704 | 42,982 | 180 | 0 | 0 | 24 |
+| 10,303 | system | 17.0211 | 96,085 | 180 | 0 | 0 | 24 |
+| 100,019 | main | 19.8959 | 451,887 | 152 | 24 | 12 | 16 |
+| 100,019 | system | 16.4616 | 346,427 | 152 | 24 | 12 | 16 |
+| 1,000,206 | main | 20.4721 | 566,122 | 140 | 36 | 12 | 16 |
+| 1,000,206 | system | 17.2302 | 531,888 | 140 | 36 | 12 | 16 |
+
+Of 1,224 primary requests, 944 verified. Unexpected results retain ASK answers at SELECT-only embedded interfaces. The separate Boolean worker is excluded. Each repeat cell below shows the median of per-query system/main latency ratios with the number of verified pairs. A ratio above one means the system arm took longer.
+
+| Triples | IDs | Owned | HTTP |
+|---|---|---|---|
+| 10,303 | 0.961 (14) | 1.058 (14) | 0.864 (17) |
+| 100,019 | 0.781 (12) | 0.531 (12) | 0.715 (14) |
+| 1,000,206 | 1.241 (11) | 0.994 (11) | 0.933 (13) |
+
+### Attributing stored bytes on the largest graph
+
+A is adaptive encoding, S is shared POS and T is term packing. The factorial experiment holds the system source fixed. Each contribution subtracts the savings of all its proper subsets.
+
+| Contribution | Bytes saved |
+|---|---|
+| A | 2,687,520 |
+| S | 0 |
+| T | 482,487 |
+| AS | 72,631 |
+| AT | 0 |
+| ST | 0 |
+| AST | 0 |
+
+With adaptive coding, sharing requested 198,675 additional donor bytes. At 64 nominal bytes per call the single-pass charge rose by 204,892 byte-equivalents. This model omits OS caching.
+
+### Expression checks outside timing
+
+Count scalar decisions once per release because all three interfaces agreed. The two external references disagreed on the split column. Differences from consensus require semantic review. The two later corrections add no timing data to the primary study.
+
+| Release | Agree with consensus | Differ from consensus | Reference split |
+|---|---|---|---|
+| main | 336 | 208 | 68 |
+| system | 336 | 208 | 68 |
+| first | 432 | 112 | 68 |
+| second | 468 | 76 | 68 |
+
 ## All WDBench queries
 
 One attempt per query and arm limits causal interpretation. Latencies are nearest-rank percentiles of successful request clocks, in ms. The rate divides completed typed requests by total elapsed job time including failures. The arms use the same boot. See [the order and I/O analysis](../crj-corpus-meeting.md) before attributing changes to CRJ.
@@ -116,5 +164,9 @@ Four scheduled passes per arm repeat fifteen assignments per interface. The HTTP
 |---|---|
 | [vldb-wave48/import.json](../../bench/results/vldb-wave48/import.json) | `c4df99edf8f82570daa1455b07926aa24bd4f4cd253d22097acbe29676551da4` |
 | [shared-layout-v2/summary.json](../../bench/results/shared-layout-v2/summary.json) | `18316cdc27a1d257ccdb18d63bd7fbc55b9505fad9f7c8980f37555dad6ee0e7` |
+| [system-sp2-v1/summary.json](../../bench/results/system-sp2-v1/summary.json) | `d49cc0cffd972cabfcd59249ef5c76319db7842f071f3c37b955b3085c2625ca` |
+| [system-sp2-v1/factorial.json](../../bench/results/system-sp2-v1/factorial.json) | `f57f3a51b435984f90f5bc18cdc05e1f02092f2ff5da660b27fbe15a5a744be7` |
+| [system-sp2-v1/requests.json](../../bench/results/system-sp2-v1/requests.json) | `7ce6611f8a6bfe5003a8363a88d83bb511430ccb4ae84b4f7c3456d168c9ad9c` |
+| [system-sp2-v1/comparison.json](../../bench/results/system-sp2-v1/comparison.json) | `68e7f3e0078e87b788f5ca741b121bbc5499feec7cdf407fb8bdaa2f33cae39d` |
 | [crj-corpus/summary.json](../../bench/results/crj-corpus/summary.json) | `191d167caef037a8154edad714b489801d9bdba1288aa7edb9e6b06193e96f4d` |
 | [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |

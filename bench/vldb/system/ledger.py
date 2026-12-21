@@ -166,6 +166,111 @@ def subgroup(study):
     yield from table("API/Worker/Starts/HDT matches of 60/Incomplete/Other outcomes/Peak RSS MiB", rows)
 
 
+def sp2(summary, cube, requests, correction):
+    yield "## SP²Bench on four-order stores"
+    yield ""
+    yield ("The [campaign](../../bench/results/system-sp2-v1/README.md) ran 17 variants "
+           "on a shared M1 Max, with two mirrored builds per release. Timings are exploratory. "
+           "The primary arms compare `3264a034` and `55fd50c1`. These queries lack variable-length paths.")
+    yield ""
+    yield from _primary_panels(summary["panels"])
+    yield from _attribution(cube, requests, summary["panels"]["1000000"]["storage"])
+    yield from _expression_checks(correction["matrix"])
+
+
+def _primary_panels(panels):
+    rows, ratios = [], []
+    statuses = Counter()
+    require(set(panels) == {"10000", "100000", "1000000"}, "SP²Bench scales")
+    for scale in sorted(panels, key=int):
+        panel = panels[scale]
+        n = panel["triples"]
+        for arm in ("main", "system"):
+            store = panel["storage"][arm]
+            require(sum(store["files"].values()) == store["bytes"] and
+                    round(store["bytes"] / n, 4) == store["bytes_per_triple"], "SP²Bench storage")
+            outcomes = Counter()
+            for api in ("http", "ids", "owned"):
+                for phase in ("prime", "repeat"):
+                    record = panel["modes"][api][phase][arm]
+                    require(sum(record["statuses"].values()) == record["attempts"] == 34,
+                            "SP²Bench denominator")
+                    outcomes.update(record["statuses"])
+            require(not set(outcomes) - {"verified", "unexpected_result", "timeout", "memory_limit"},
+                    "SP²Bench status")
+            statuses.update(outcomes)
+            rows.append([f"{n:,}", arm, f'{store["bytes_per_triple"]:.4f}', f'{store["triples_per_s"]:,}',
+                         outcomes["verified"], outcomes["memory_limit"], outcomes["timeout"],
+                         outcomes["unexpected_result"]])
+        cells = []
+        for api in ("ids", "owned", "http"):
+            trials = panel["modes"][api]["repeat"]
+            comparison = trials["comparison"]
+            pairs = comparison["pairs"]
+            require(0 < pairs <= 17 and all(2 * pairs <= trials[arm]["statuses"]["verified"]
+                                             for arm in ("main", "system")), "SP²Bench pairs")
+            cells.append(f'{comparison["median_ratio"]:.3f} ({pairs})')
+        ratios.append([f"{n:,}", *cells])
+    yield from table("Triples/Arm/B per triple/Build triples per s/Verified/Memory/Timeout/Unexpected", rows)
+    yield (f'Of {statuses.total():,} primary requests, {statuses["verified"]:,} verified. '
+           "Unexpected results retain ASK answers at SELECT-only embedded interfaces. "
+           "The separate Boolean worker is excluded. Each repeat cell below shows the median "
+           "of per-query system/main latency ratios with the number of verified pairs. "
+           "A ratio above one means the system arm took longer.")
+    yield ""
+    yield from table("Triples/IDs/Owned/HTTP", ratios)
+
+
+def _attribution(cube, requests, largest):
+    yield "### Attributing stored bytes on the largest graph"
+    yield ""
+    files, terms = cube["files"], cube["bytes_saved"]
+    require(set(files) == {"off", "A", "S", "T", "AS", "AT", "ST", "AST"}
+            and set(terms) == set(files) - {"off"}, "SP²Bench factorial coverage")
+    for cell, data in files.items():
+        require(sum(v for k, v in data.items() if k != "total") == data["total"], "SP²Bench file sum")
+    for cell in terms:
+        for key, size in files["off"].items():
+            saving = sum(v[key] for subset, v in terms.items() if set(subset) <= set(cell))
+            require(saving == size - files[cell][key], "SP²Bench factorial interaction")
+    require(all(files[cell][key] == value for arm, cell in (("main", "off"), ("system", "AST"))
+                for key, value in largest[arm]["files"].items()), "SP²Bench independent builds")
+    yield ("A is adaptive encoding, S is shared POS and T is term packing. "
+           "The factorial experiment holds the system source fixed. "
+           "Each contribution subtracts the savings of all its proper subsets.")
+    yield ""
+    yield from table("Contribution/Bytes saved", [[k, f'{terms[k]["total"]:,}']
+                      for k in ("A", "S", "T", "AS", "AT", "ST", "AST")])
+    direct, shared = (requests["layout"][k] for k in ("A", "AS"))
+    debit = requests["debit"]
+    for entry in (direct, shared):
+        require(entry["payload"] + debit * entry["calls"] == entry["charged"], "SP²Bench request charge")
+    require(direct["pos_payload"] - shared["pos_payload"] == terms["AS"]["pos"] and
+            shared["payload"] - shared["pos_payload"] == requests["extra_bytes"] and
+            shared["calls"] - direct["calls"] == requests["extra_calls"] ==
+            cube["decoded"]["AS"]["references"], "SP²Bench donor traffic")
+    yield (f'With adaptive coding, sharing requested {requests["extra_bytes"]:,} additional donor bytes. '
+           f'At {debit} nominal bytes per call the single-pass charge rose by '
+           f'{shared["charged"] - direct["charged"]:,} byte-equivalents. This model omits OS caching.')
+    yield ""
+
+
+def _expression_checks(matrix):
+    yield "### Expression checks outside timing"
+    yield ""
+    rows = []
+    for release in ("main", "system", "first", "second"):
+        entry = matrix[release + "-http"]
+        require(sum(entry.values()) == 612 and all(matrix[release + "-" + api] == entry
+                                                   for api in ("ids", "owned")), "SP²Bench comparison")
+        rows.append([release, entry["agrees"], entry["differs"], entry["reference_split"]])
+    yield ("Count scalar decisions once per release because all three interfaces agreed. "
+           "The two external references disagreed on the split column. Differences from consensus "
+           "require semantic review. The two later corrections add no timing data to the primary study.")
+    yield ""
+    yield from table("Release/Agree with consensus/Differ from consensus/Reference split", rows)
+
+
 def ledger():
     sources = {}
 
@@ -195,6 +300,8 @@ def ledger():
     yield ""
     yield from unified(store)
     yield from layouts(read("shared-layout-v2/summary.json"))
+    yield from sp2(*(read(f"system-sp2-v1/{name}.json")
+                     for name in ("summary", "factorial", "requests", "comparison")))
     yield from coverage(read("crj-corpus/summary.json"))
     yield from subgroup(read("crj-corpus/extensions/summary.json"))
     yield "## Source manifests"
