@@ -1,0 +1,46 @@
+{
+  "contraction": {
+    "distance_drop": {
+      "0": 33950,
+      "2": 7648,
+      "4": 1974,
+      "6": 176,
+      "8": 2
+    },
+    "pairs": 43750,
+    "rules": 70
+  },
+  "grids": 1296,
+  "sweeps": {
+    "4": {
+      "beyond_fixed": 36,
+      "states": 6552,
+      "terminal": 1332,
+      "tie": 36
+    },
+    "6": {
+      "beyond_fixed": 1318,
+      "decrease": 136,
+      "increase": 56,
+      "states": 11450,
+      "terminal": 2614,
+      "tie": 1126
+    },
+    "8": {
+      "beyond_fixed": 2646,
+      "decrease": 240,
+      "increase": 120,
+      "states": 37299,
+      "terminal": 7286,
+      "tie": 2286
+    },
+    "16": {
+      "beyond_fixed": 1692,
+      "decrease": 84,
+      "increase": 404,
+      "states": 62942,
+      "terminal": 10655,
+      "tie": 1204
+    }
+  }
+}

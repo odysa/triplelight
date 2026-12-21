@@ -301,3 +301,5 @@ python3 -B -m "$proof.layer_checks" | cmp - "$out/layer-checks.json"
 The [prefix calculator](crj-layer-prices.md) gives a separate
 lower bound, the same orders on larger synthetic inputs, and a
 wide product verified without enumerating its billion cells.
+
+[Recover a probe allowance from retained prefixes](crj-prefix-debt.md) gives a conditional extension and a separate exhaustive finite check.
