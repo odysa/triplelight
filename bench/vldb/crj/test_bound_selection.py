@@ -42,3 +42,17 @@ class BoundSelection(unittest.TestCase):
         stream, = plan_summary([prefix + step.replace("probe", "path-membership").replace("out=6", "out=0")])
         self.assertEqual(stream["position"], "stream")
         plan_check(stream, False)
+
+    def test_witness_probes_are_bounded_and_explicit(self):
+        line = ("plan_trace strategy=greedy patterns=3 in=1 out=4 us=353 path_selection=lookahead "
+                "selection_probes=4 selection_choices=1 order=2,0,1 "
+                "| #2[?s private ?x] access=path-membership in=1 out=2 us=7 "
+                "| #0[?s private ?y] access=merge in=2 out=4 us=19 "
+                "| #1[?s private ?z] access=hash in=4 out=4 us=20")
+        plan, = plan_summary([line])
+        plan_check(plan, True)
+        with self.assertRaises(ValueError):
+            plan_check(plan, False)
+        for change in (dict(selection_probes=257), dict(selection_choices=0), dict(selection_choices=5)):
+            with self.assertRaises(ValueError):
+                plan_check(plan | change, True)
