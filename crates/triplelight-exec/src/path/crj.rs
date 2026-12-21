@@ -124,6 +124,14 @@ impl Earlier<'_> {
     }
 }
 
+/// A validated weighted axis has distinct keys. Its complete product
+/// can discharge each edge once, without a sparse graph or verdict table.
+#[derive(Clone, Copy)]
+enum Cells {
+    Ordinary,
+    Covered { reverse: bool },
+}
+
 /// One snapshot and closure. A speculative producer can issue demands in
 /// any order and replay its witnesses after every distinct test succeeds.
 /// A failed test invalidates the batch, never just the selected pair.
@@ -168,11 +176,34 @@ impl<'g> Crj<'g> {
 
     /// Retirement requires exact positive-length arrivals on each side.
     /// An ordinary row plan handles zero-length identities separately.
-    fn start_product(&mut self, explicit: bool) -> bool {
-        if self.product_orders().is_none() { return false }
-        if explicit { return !self.mode.staged() }
+    fn start_product(&mut self, explicit: bool, distinct: Option<[u64; 2]>) -> Option<Cells> {
+        self.product_orders()?;
+        if explicit {
+            if let Mode::Cover { reverse: tie } = self.mode {
+                let [n, m] = distinct?;
+                let started = self.meter.begin();
+                // A matching saturates the smaller shore of K(n,m).
+                // Choose it in the oriented axes, consulting the control
+                // only on ties. Neither weights nor posting prices vote.
+                let reverse = m < n || (m == n && tie);
+                self.meter.rectangle_cover([n.try_into().ok()?, m.try_into().ok()?], reverse, started);
+                return Some(Cells::Covered { reverse })
+            }
+            return (!self.mode.staged()).then_some(Cells::Ordinary)
+        }
         if self.cfg.mode == Mode::Auto { self.mode = Mode::Paired }
-        self.mode == Mode::Paired
+        (self.mode == Mode::Paired).then_some(Cells::Ordinary)
+    }
+
+    fn test_cell(&mut self, s: TermId, t: TermId, cells: Cells) -> Option<bool> {
+        let Cells::Covered { reverse } = cells else { return self.test(s, t) };
+        if self.calls.is_multiple_of(4096) { self.check() }
+        self.calls = self.calls.checked_add(1)?;
+        let pair = (s, t);
+        self.meter.demand(pair);
+        let proof = self.searches.covered(pair, reverse, &mut self.meter, &mut self.space)?;
+        self.meter.decide(pair, proof, &mut self.space)?;
+        Some(proof.yes())
     }
 
     fn check(&self) { self.space.check() }
@@ -516,7 +547,8 @@ impl<'g> Crj<'g> {
     pub(crate) fn finish(mut self, rows: usize) {
         self.space.check();
         let (sources, targets) = self.searches.finish(&mut self.meter);
-        let counts = self.meter.strip_counts().unwrap_or_else(|| Counts { sources, targets, pairs: self.verdicts.len() });
+        let pairs = if self.meter.is_rectangle_cover() { self.calls } else { self.verdicts.len() };
+        let counts = self.meter.strip_counts().unwrap_or(Counts { sources, targets, pairs });
         let reason = self.failure.unwrap_or("eligible");
         self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());
     }

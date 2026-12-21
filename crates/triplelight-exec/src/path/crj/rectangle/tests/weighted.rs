@@ -45,6 +45,16 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                 }
             }
             for sweep in [Sweep::Row, Sweep::Column] {
+                for reverse in [false, true] {
+                    let mut cfg = paired();
+                    cfg.mode = Mode::Cover { reverse };
+                    let batch = Crj::new(&graph, positive(inverse), &cfg, None, 0, None).unwrap();
+                    let w = Weighted::new([&x[..], &y[..]]).unwrap();
+                    assert_eq!(
+                        w.count(&graph, batch, sweep, Strategy::Cells, None, None),
+                        Some(expected)
+                    );
+                }
                 for (plan, cap) in [
                     (Strategy::Cells, None),
                     (Strategy::Retire, None),
@@ -128,6 +138,31 @@ fn refusal_releases_every_reservation_and_no_partial_sum_escapes() {
             }
             if limit == 1 << 20 || count.is_some() {
                 assert_eq!(count, Some(63))
+            }
+        }
+    }
+}
+
+#[test]
+fn weighted_cover_never_keeps_a_cartesian_verdict_table() {
+    let graph = Triples::new(&[[1, 8, 2]]);
+    for reverse in [false, true] {
+        let mut cfg = paired();
+        cfg.mode = Mode::Cover { reverse };
+        let a: Vec<_> = (1..=128).map(|i| (TermId(i), 2)).collect();
+        let b: Vec<_> = (1..=128).map(|i| (TermId(i), 5)).collect();
+        let reserve = reservation([128, 128], Strategy::Cells, None, Order::Directed).unwrap();
+        for sweep in [Sweep::Row, Sweep::Column] {
+            for (limit, answer) in [(reserve, None), (reserve + 32768, Some(10))] {
+                let budget = MemoryBudget::new(limit);
+                let batch =
+                    Crj::new(&graph, positive(false), &cfg, Some(&budget), 0, None).unwrap();
+                let w = Weighted::new([&a[..], &b[..]]).unwrap();
+                assert_eq!(
+                    w.count(&graph, batch, sweep, Strategy::Cells, None, None),
+                    answer
+                );
+                assert_eq!(budget.available(), limit);
             }
         }
     }
