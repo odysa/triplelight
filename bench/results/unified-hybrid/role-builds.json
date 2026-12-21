@@ -1,0 +1,951 @@
+{
+  "archive": {
+    "bytes": 917365,
+    "sha256": "1076a4b0815224310a914ffed90e951b7927a12a955c0fa080335f54dd401858"
+  },
+  "builds": {
+    "7": {
+      "binary": {
+        "bytes": 16672880,
+        "sha256": "91e8ce21b978948f1b782372ceb68efb03b49b6cb32e316cba4c797363acbdc8"
+      },
+      "graphs": {
+        "citations": {
+          "independent": [
+            {
+              "build_ns": 66157167,
+              "cpu_s": 0.07467,
+              "rss": 19382272,
+              "temporary": 0,
+              "wall_ns": 84206000
+            },
+            {
+              "build_ns": 65260500,
+              "cpu_s": 0.074528,
+              "rss": 19382272,
+              "temporary": 0,
+              "wall_ns": 83679917
+            }
+          ],
+          "objects": [
+            {
+              "build_ns": 65753500,
+              "cpu_s": 0.074295,
+              "rss": 19382272,
+              "temporary": 0,
+              "wall_ns": 85565875
+            },
+            {
+              "build_ns": 64915625,
+              "cpu_s": 0.073042,
+              "rss": 19415040,
+              "temporary": 0,
+              "wall_ns": 81590500
+            }
+          ],
+          "reference": [
+            {
+              "build_ns": 92937750,
+              "cpu_s": 0.102016,
+              "rss": 43433984,
+              "temporary": 0,
+              "wall_ns": 113369125
+            },
+            {
+              "build_ns": 92042750,
+              "cpu_s": 0.10112099999999999,
+              "rss": 43384832,
+              "temporary": 0,
+              "wall_ns": 113510209
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 65121792,
+              "cpu_s": 0.07345399999999999,
+              "rss": 19398656,
+              "temporary": 0,
+              "wall_ns": 83333500
+            },
+            {
+              "build_ns": 66708834,
+              "cpu_s": 0.075767,
+              "rss": 19415040,
+              "temporary": 0,
+              "wall_ns": 85922542
+            }
+          ]
+        },
+        "compact": {
+          "independent": [
+            {
+              "build_ns": 160320083,
+              "cpu_s": 0.172988,
+              "rss": 27033600,
+              "temporary": 0,
+              "wall_ns": 186234583
+            },
+            {
+              "build_ns": 154765291,
+              "cpu_s": 0.16507999999999998,
+              "rss": 27000832,
+              "temporary": 0,
+              "wall_ns": 176898125
+            }
+          ],
+          "objects": [
+            {
+              "build_ns": 160598292,
+              "cpu_s": 0.172479,
+              "rss": 20381696,
+              "temporary": 0,
+              "wall_ns": 190328416
+            },
+            {
+              "build_ns": 163717500,
+              "cpu_s": 0.175811,
+              "rss": 20905984,
+              "temporary": 0,
+              "wall_ns": 193592833
+            }
+          ],
+          "reference": [
+            {
+              "build_ns": 138255375,
+              "cpu_s": 0.14826,
+              "rss": 39174144,
+              "temporary": 0,
+              "wall_ns": 430198417
+            },
+            {
+              "build_ns": 131773584,
+              "cpu_s": 0.140957,
+              "rss": 37175296,
+              "temporary": 0,
+              "wall_ns": 153325209
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 145823042,
+              "cpu_s": 0.15840100000000001,
+              "rss": 27082752,
+              "temporary": 0,
+              "wall_ns": 170773167
+            },
+            {
+              "build_ns": 159713250,
+              "cpu_s": 0.170296,
+              "rss": 23298048,
+              "temporary": 0,
+              "wall_ns": 184191750
+            }
+          ]
+        },
+        "expanded": {
+          "independent": [
+            {
+              "build_ns": 572220166,
+              "cpu_s": 0.585124,
+              "rss": 82313216,
+              "temporary": 0,
+              "wall_ns": 607226584
+            },
+            {
+              "build_ns": 558696167,
+              "cpu_s": 0.567395,
+              "rss": 76955648,
+              "temporary": 0,
+              "wall_ns": 595497167
+            }
+          ],
+          "objects": [
+            {
+              "build_ns": 572390125,
+              "cpu_s": 0.58658,
+              "rss": 76152832,
+              "temporary": 0,
+              "wall_ns": 604474125
+            },
+            {
+              "build_ns": 568562542,
+              "cpu_s": 0.585649,
+              "rss": 75972608,
+              "temporary": 0,
+              "wall_ns": 601549875
+            }
+          ],
+          "reference": [
+            {
+              "build_ns": 434696542,
+              "cpu_s": 0.451812,
+              "rss": 118734848,
+              "temporary": 0,
+              "wall_ns": 465430375
+            },
+            {
+              "build_ns": 418112500,
+              "cpu_s": 0.43554299999999996,
+              "rss": 120160256,
+              "temporary": 0,
+              "wall_ns": 451665333
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 579337667,
+              "cpu_s": 0.589689,
+              "rss": 79462400,
+              "temporary": 0,
+              "wall_ns": 611038000
+            },
+            {
+              "build_ns": 559148125,
+              "cpu_s": 0.573819,
+              "rss": 73220096,
+              "temporary": 0,
+              "wall_ns": 591698500
+            }
+          ]
+        },
+        "ontology": {
+          "independent": [
+            {
+              "build_ns": 25979042,
+              "cpu_s": 0.030959999999999998,
+              "rss": 7946240,
+              "temporary": 0,
+              "wall_ns": 37855417
+            },
+            {
+              "build_ns": 26147125,
+              "cpu_s": 0.032285,
+              "rss": 7929856,
+              "temporary": 0,
+              "wall_ns": 40265792
+            }
+          ],
+          "objects": [
+            {
+              "build_ns": 25058959,
+              "cpu_s": 0.030882,
+              "rss": 7946240,
+              "temporary": 0,
+              "wall_ns": 38630459
+            },
+            {
+              "build_ns": 26150292,
+              "cpu_s": 0.031868,
+              "rss": 7946240,
+              "temporary": 0,
+              "wall_ns": 38878667
+            }
+          ],
+          "reference": [
+            {
+              "build_ns": 24622250,
+              "cpu_s": 0.030424,
+              "rss": 11747328,
+              "temporary": 0,
+              "wall_ns": 39187541
+            },
+            {
+              "build_ns": 23865792,
+              "cpu_s": 0.030806999999999998,
+              "rss": 11681792,
+              "temporary": 0,
+              "wall_ns": 39356875
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 25654666,
+              "cpu_s": 0.031431,
+              "rss": 7979008,
+              "temporary": 0,
+              "wall_ns": 38242500
+            },
+            {
+              "build_ns": 25138834,
+              "cpu_s": 0.030797999999999996,
+              "rss": 8224768,
+              "temporary": 0,
+              "wall_ns": 37928167
+            }
+          ]
+        },
+        "skew": {
+          "independent": [
+            {
+              "build_ns": 4667966291,
+              "cpu_s": 3.389505,
+              "rss": 488341504,
+              "temporary": 0,
+              "wall_ns": 4984966375
+            },
+            {
+              "build_ns": 4118971833,
+              "cpu_s": 3.69672,
+              "rss": 487063552,
+              "temporary": 0,
+              "wall_ns": 4342659959
+            }
+          ],
+          "objects": [
+            {
+              "build_ns": 3533621833,
+              "cpu_s": 3.459235,
+              "rss": 488046592,
+              "temporary": 0,
+              "wall_ns": 3732471125
+            },
+            {
+              "build_ns": 3360205791,
+              "cpu_s": 3.401847,
+              "rss": 487047168,
+              "temporary": 0,
+              "wall_ns": 3524043208
+            }
+          ],
+          "reference": [
+            {
+              "build_ns": 3666480583,
+              "cpu_s": 3.755798,
+              "rss": 1089601536,
+              "temporary": 0,
+              "wall_ns": 3820434958
+            },
+            {
+              "build_ns": 4390126458,
+              "cpu_s": 4.0861909999999995,
+              "rss": 1087881216,
+              "temporary": 0,
+              "wall_ns": 4706641375
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 4722136833,
+              "cpu_s": 3.441525,
+              "rss": 488210432,
+              "temporary": 0,
+              "wall_ns": 5167570667
+            },
+            {
+              "build_ns": 3833223292,
+              "cpu_s": 3.534414,
+              "rss": 486998016,
+              "temporary": 0,
+              "wall_ns": 4019247583
+            }
+          ]
+        }
+      },
+      "revision": "bab36863a4482187d0d8ce021fca2ccb2f918cd8"
+    },
+    "8": {
+      "binary": {
+        "bytes": 16743984,
+        "sha256": "a8a63a06b7368e5e997d3edec2b17be3773191785dea4ebb7cb430da7ce1af03"
+      },
+      "graphs": {
+        "citations": {
+          "refine": [
+            {
+              "build_ns": 79224875,
+              "cpu_s": 0.08606899999999999,
+              "rss": 21086208,
+              "temporary": 0,
+              "wall_ns": 96248625
+            },
+            {
+              "build_ns": 83347625,
+              "cpu_s": 0.091269,
+              "rss": 22839296,
+              "temporary": 0,
+              "wall_ns": 101568333
+            }
+          ],
+          "sparse": [
+            {
+              "build_ns": 86410000,
+              "cpu_s": 0.093557,
+              "rss": 21512192,
+              "temporary": 0,
+              "wall_ns": 102906083
+            },
+            {
+              "build_ns": 87654125,
+              "cpu_s": 0.09466699999999999,
+              "rss": 21200896,
+              "temporary": 0,
+              "wall_ns": 105305375
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 89292917,
+              "cpu_s": 0.096283,
+              "rss": 21069824,
+              "temporary": 0,
+              "wall_ns": 107139584
+            },
+            {
+              "build_ns": 91609250,
+              "cpu_s": 0.09843099999999999,
+              "rss": 23019520,
+              "temporary": 0,
+              "wall_ns": 108478417
+            }
+          ]
+        },
+        "compact": {
+          "refine": [
+            {
+              "build_ns": 106539833,
+              "cpu_s": 0.114018,
+              "rss": 26148864,
+              "temporary": 0,
+              "wall_ns": 124285375
+            },
+            {
+              "build_ns": 124892750,
+              "cpu_s": 0.130885,
+              "rss": 28147712,
+              "temporary": 0,
+              "wall_ns": 144772542
+            }
+          ],
+          "sparse": [
+            {
+              "build_ns": 131915125,
+              "cpu_s": 0.136347,
+              "rss": 29196288,
+              "temporary": 0,
+              "wall_ns": 155998375
+            },
+            {
+              "build_ns": 108194125,
+              "cpu_s": 0.115783,
+              "rss": 28540928,
+              "temporary": 0,
+              "wall_ns": 128019542
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 154799000,
+              "cpu_s": 0.155335,
+              "rss": 20611072,
+              "temporary": 0,
+              "wall_ns": 508045084
+            },
+            {
+              "build_ns": 115174542,
+              "cpu_s": 0.12247,
+              "rss": 22953984,
+              "temporary": 0,
+              "wall_ns": 133760875
+            }
+          ]
+        },
+        "expanded": {
+          "refine": [
+            {
+              "build_ns": 285101292,
+              "cpu_s": 0.298436,
+              "rss": 93143040,
+              "temporary": 0,
+              "wall_ns": 311394959
+            },
+            {
+              "build_ns": 264623250,
+              "cpu_s": 0.27700199999999997,
+              "rss": 94322688,
+              "temporary": 0,
+              "wall_ns": 289955500
+            }
+          ],
+          "sparse": [
+            {
+              "build_ns": 289050208,
+              "cpu_s": 0.30347799999999997,
+              "rss": 95289344,
+              "temporary": 0,
+              "wall_ns": 313528791
+            },
+            {
+              "build_ns": 284739875,
+              "cpu_s": 0.29684299999999997,
+              "rss": 95944704,
+              "temporary": 0,
+              "wall_ns": 312457458
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 450816750,
+              "cpu_s": 0.464622,
+              "rss": 73629696,
+              "temporary": 0,
+              "wall_ns": 481743583
+            },
+            {
+              "build_ns": 436195500,
+              "cpu_s": 0.44920299999999996,
+              "rss": 73891840,
+              "temporary": 0,
+              "wall_ns": 462518000
+            }
+          ]
+        },
+        "ontology": {
+          "refine": [
+            {
+              "build_ns": 22067875,
+              "cpu_s": 0.026678,
+              "rss": 8126464,
+              "temporary": 0,
+              "wall_ns": 34334333
+            },
+            {
+              "build_ns": 21983541,
+              "cpu_s": 0.026611999999999997,
+              "rss": 7831552,
+              "temporary": 0,
+              "wall_ns": 35382417
+            }
+          ],
+          "sparse": [
+            {
+              "build_ns": 24098708,
+              "cpu_s": 0.028657,
+              "rss": 8060928,
+              "temporary": 0,
+              "wall_ns": 36677333
+            },
+            {
+              "build_ns": 24513208,
+              "cpu_s": 0.02923,
+              "rss": 8749056,
+              "temporary": 0,
+              "wall_ns": 39406375
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 25443209,
+              "cpu_s": 0.030262999999999998,
+              "rss": 8585216,
+              "temporary": 0,
+              "wall_ns": 40568458
+            },
+            {
+              "build_ns": 25277625,
+              "cpu_s": 0.030097,
+              "rss": 7847936,
+              "temporary": 0,
+              "wall_ns": 38355791
+            }
+          ]
+        },
+        "skew": {
+          "refine": [
+            {
+              "build_ns": 1492224417,
+              "cpu_s": 1.577783,
+              "rss": 490799104,
+              "temporary": 0,
+              "wall_ns": 1596814542
+            },
+            {
+              "build_ns": 1552151625,
+              "cpu_s": 1.638669,
+              "rss": 489472000,
+              "temporary": 0,
+              "wall_ns": 1666851583
+            }
+          ],
+          "sparse": [
+            {
+              "build_ns": 2107463667,
+              "cpu_s": 2.193388,
+              "rss": 495960064,
+              "temporary": 0,
+              "wall_ns": 2212185542
+            },
+            {
+              "build_ns": 2148994583,
+              "cpu_s": 2.239614,
+              "rss": 498450432,
+              "temporary": 0,
+              "wall_ns": 2259804625
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 3437393833,
+              "cpu_s": 3.523503,
+              "rss": 486916096,
+              "temporary": 0,
+              "wall_ns": 3550335125
+            },
+            {
+              "build_ns": 3440477334,
+              "cpu_s": 3.5303199999999997,
+              "rss": 487899136,
+              "temporary": 0,
+              "wall_ns": 3554739875
+            }
+          ]
+        }
+      },
+      "revision": "6ea9cc475d504e7d933475da59c38772d91ceb62"
+    },
+    "9": {
+      "binary": {
+        "bytes": 16766288,
+        "sha256": "9979cbc4e8fb6b844be61cc15a6bd91f9d265e7302735c8b48216e2066c7f841"
+      },
+      "graphs": {
+        "citations": {
+          "bands": [
+            {
+              "build_ns": 38891959,
+              "cpu_s": 0.049229999999999996,
+              "rss": 19349504,
+              "temporary": 0,
+              "wall_ns": 69287416
+            },
+            {
+              "build_ns": 39169167,
+              "cpu_s": 0.049125,
+              "rss": 20201472,
+              "temporary": 0,
+              "wall_ns": 68881708
+            }
+          ],
+          "ranked": [
+            {
+              "build_ns": 41050959,
+              "cpu_s": 0.051588999999999996,
+              "rss": 20725760,
+              "temporary": 0,
+              "wall_ns": 72034917
+            },
+            {
+              "build_ns": 40847833,
+              "cpu_s": 0.051681,
+              "rss": 22724608,
+              "temporary": 0,
+              "wall_ns": 79119208
+            }
+          ],
+          "refine": [
+            {
+              "build_ns": 38053791,
+              "cpu_s": 0.048614,
+              "rss": 23003136,
+              "temporary": 0,
+              "wall_ns": 77011084
+            },
+            {
+              "build_ns": 37760792,
+              "cpu_s": 0.04919199999999999,
+              "rss": 20463616,
+              "temporary": 0,
+              "wall_ns": 67621708
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 51832417,
+              "cpu_s": 0.062292,
+              "rss": 21643264,
+              "temporary": 0,
+              "wall_ns": 76993292
+            },
+            {
+              "build_ns": 50629583,
+              "cpu_s": 0.061156999999999996,
+              "rss": 20185088,
+              "temporary": 0,
+              "wall_ns": 79844666
+            }
+          ]
+        },
+        "compact": {
+          "bands": [
+            {
+              "build_ns": 83751958,
+              "cpu_s": 0.094607,
+              "rss": 22544384,
+              "temporary": 0,
+              "wall_ns": 106732041
+            },
+            {
+              "build_ns": 78759375,
+              "cpu_s": 0.088824,
+              "rss": 23511040,
+              "temporary": 0,
+              "wall_ns": 114013459
+            }
+          ],
+          "ranked": [
+            {
+              "build_ns": 88161084,
+              "cpu_s": 0.09926,
+              "rss": 20856832,
+              "temporary": 0,
+              "wall_ns": 120894333
+            },
+            {
+              "build_ns": 83546334,
+              "cpu_s": 0.094525,
+              "rss": 20824064,
+              "temporary": 0,
+              "wall_ns": 116189375
+            }
+          ],
+          "refine": [
+            {
+              "build_ns": 103204416,
+              "cpu_s": 0.113212,
+              "rss": 28164096,
+              "temporary": 0,
+              "wall_ns": 136530667
+            },
+            {
+              "build_ns": 94629708,
+              "cpu_s": 0.104805,
+              "rss": 32686080,
+              "temporary": 0,
+              "wall_ns": 119977500
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 121750084,
+              "cpu_s": 0.13450199999999998,
+              "rss": 22052864,
+              "temporary": 0,
+              "wall_ns": 409381584
+            },
+            {
+              "build_ns": 110973125,
+              "cpu_s": 0.12139899999999999,
+              "rss": 25477120,
+              "temporary": 0,
+              "wall_ns": 140411042
+            }
+          ]
+        },
+        "expanded": {
+          "bands": [
+            {
+              "build_ns": 192055458,
+              "cpu_s": 0.202617,
+              "rss": 74973184,
+              "temporary": 0,
+              "wall_ns": 248348083
+            },
+            {
+              "build_ns": 172085584,
+              "cpu_s": 0.193674,
+              "rss": 74104832,
+              "temporary": 0,
+              "wall_ns": 216498291
+            }
+          ],
+          "ranked": [
+            {
+              "build_ns": 173559875,
+              "cpu_s": 0.199127,
+              "rss": 76120064,
+              "temporary": 0,
+              "wall_ns": 228115542
+            },
+            {
+              "build_ns": 159913167,
+              "cpu_s": 0.182008,
+              "rss": 74760192,
+              "temporary": 0,
+              "wall_ns": 210994000
+            }
+          ],
+          "refine": [
+            {
+              "build_ns": 268904500,
+              "cpu_s": 0.29179099999999997,
+              "rss": 94208000,
+              "temporary": 0,
+              "wall_ns": 315763334
+            },
+            {
+              "build_ns": 289510375,
+              "cpu_s": 0.313459,
+              "rss": 94388224,
+              "temporary": 0,
+              "wall_ns": 340072417
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 417154500,
+              "cpu_s": 0.439162,
+              "rss": 74268672,
+              "temporary": 0,
+              "wall_ns": 467724458
+            },
+            {
+              "build_ns": 435719083,
+              "cpu_s": 0.458829,
+              "rss": 74776576,
+              "temporary": 0,
+              "wall_ns": 483006375
+            }
+          ]
+        },
+        "ontology": {
+          "bands": [
+            {
+              "build_ns": 16127375,
+              "cpu_s": 0.021249999999999998,
+              "rss": 8683520,
+              "temporary": 0,
+              "wall_ns": 34533083
+            },
+            {
+              "build_ns": 16935459,
+              "cpu_s": 0.022691999999999997,
+              "rss": 8159232,
+              "temporary": 0,
+              "wall_ns": 46634584
+            }
+          ],
+          "ranked": [
+            {
+              "build_ns": 17065125,
+              "cpu_s": 0.022704999999999996,
+              "rss": 8667136,
+              "temporary": 0,
+              "wall_ns": 36189584
+            },
+            {
+              "build_ns": 16907708,
+              "cpu_s": 0.022437,
+              "rss": 8110080,
+              "temporary": 0,
+              "wall_ns": 36890292
+            }
+          ],
+          "refine": [
+            {
+              "build_ns": 16530792,
+              "cpu_s": 0.022219,
+              "rss": 7897088,
+              "temporary": 0,
+              "wall_ns": 33031375
+            },
+            {
+              "build_ns": 17168000,
+              "cpu_s": 0.022602,
+              "rss": 8650752,
+              "temporary": 0,
+              "wall_ns": 34510709
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 19443000,
+              "cpu_s": 0.024881999999999998,
+              "rss": 8421376,
+              "temporary": 0,
+              "wall_ns": 39873125
+            },
+            {
+              "build_ns": 21699250,
+              "cpu_s": 0.026823999999999997,
+              "rss": 8667136,
+              "temporary": 0,
+              "wall_ns": 42255209
+            }
+          ]
+        },
+        "skew": {
+          "bands": [
+            {
+              "build_ns": 1714324333,
+              "cpu_s": 1.97304,
+              "rss": 489684992,
+              "temporary": 0,
+              "wall_ns": 1991599250
+            },
+            {
+              "build_ns": 1585946500,
+              "cpu_s": 1.818849,
+              "rss": 490930176,
+              "temporary": 0,
+              "wall_ns": 1844942000
+            }
+          ],
+          "ranked": [
+            {
+              "build_ns": 1681359875,
+              "cpu_s": 1.899693,
+              "rss": 490602496,
+              "temporary": 0,
+              "wall_ns": 1934126875
+            },
+            {
+              "build_ns": 1678216375,
+              "cpu_s": 1.8998869999999999,
+              "rss": 490618880,
+              "temporary": 0,
+              "wall_ns": 1922085959
+            }
+          ],
+          "refine": [
+            {
+              "build_ns": 1811753375,
+              "cpu_s": 2.075516,
+              "rss": 490569728,
+              "temporary": 0,
+              "wall_ns": 2105398792
+            },
+            {
+              "build_ns": 1570501583,
+              "cpu_s": 1.791982,
+              "rss": 491585536,
+              "temporary": 0,
+              "wall_ns": 1822206375
+            }
+          ],
+          "subjects": [
+            {
+              "build_ns": 2858761250,
+              "cpu_s": 3.0767949999999997,
+              "rss": 488013824,
+              "temporary": 0,
+              "wall_ns": 3164003875
+            },
+            {
+              "build_ns": 2295504667,
+              "cpu_s": 2.50901,
+              "rss": 486932480,
+              "temporary": 0,
+              "wall_ns": 2540584542
+            }
+          ]
+        }
+      },
+      "revision": "251175856c05929454ac33df44da5f49dfffb465"
+    }
+  },
+  "entries": 1676,
+  "identities": 81,
+  "requests": {
+    "memory_limit": 36,
+    "ok": 4596
+  }
+}

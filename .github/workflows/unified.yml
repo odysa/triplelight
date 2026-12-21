@@ -46,7 +46,16 @@ jobs:
           cargo clippy --locked --manifest-path trial/Cargo.toml --features fiber --all-targets -- -D warnings
           TL_SHARED_POS=share TL_ADAPTIVE=all TL_CRJ=paired cargo test --locked --manifest-path bridge/Cargo.toml --test sparql
           cargo build --locked --manifest-path trial/Cargo.toml --features fiber
-          RELATION_TRIAL="$CARGO_TARGET_DIR/debug/relation-trial" python3 -B -m unittest discover -s trial -p 'test_matrix.py'
+          cargo build --locked --manifest-path production/Cargo.toml --bin reference-scans
+          export RELATION_TRIAL="$CARGO_TARGET_DIR/debug/relation-trial"
+          export REFERENCE_SCANS="$CARGO_TARGET_DIR/debug/reference-scans"
+          python3 -B -m unittest discover -s trial -p 'test_matrix.py'
+          python3 -B -m unittest discover -s trial -p 'test_scale*.py'
+          bash -n trial/scale_linux.sh
+      - name: Replay grouping builds and matched dictionary transitions
+        run: |
+          python3 -B -m unittest docs.vldb.test_role_components
+          python3 -B -m docs.vldb.role_history | cmp - bench/results/unified-hybrid/role-builds.json
       - name: Verify role-class prices and interrupted reachability on the trial binary
         run: |
           python3 -B -m unittest docs.vldb.test_role_prefixes docs.vldb.test_role_masks docs.vldb.test_role_prices docs.vldb.test_role_exposure docs.vldb.test_role_archive docs.vldb.test_role_retirement

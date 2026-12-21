@@ -5,6 +5,7 @@ from hashlib import file_digest, sha256
 import json
 from pathlib import Path
 import sys
+import zipfile
 
 VIEWS = ("compact", "expanded")
 IMAGES = ("D", "D-span", "G-role", "G-role-span", "G-joint", "G-joint-span")
@@ -23,8 +24,15 @@ def read(path):
 
 
 def pin(path):
+    if isinstance(path, zipfile.Path):
+        entry = path.root.getinfo(path.at)
+        if entry.comment == b"identity-only":
+            return read(path)
+        length = entry.file_size
+    else:
+        length = path.stat().st_size
     with path.open("rb") as stream:
-        return dict(bytes=path.stat().st_size, sha256=file_digest(stream, "sha256").hexdigest())
+        return dict(bytes=length, sha256=file_digest(stream, "sha256").hexdigest())
 
 
 def total(parts):
