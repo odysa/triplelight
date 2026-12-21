@@ -4,6 +4,8 @@
 pub mod contract;
 #[path = "../mod.rs"]
 pub mod radical;
+#[path = "../selection.rs"]
+mod selection;
 mod triples;
 use contract::{Index, Triple, Work, ORDERS};
 use radical::{Cover, JointGoal, Probe, Relation, Routing, Workload};
@@ -50,7 +52,14 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
     let f = Workload::Subjects(&outgoing);
     let r = Workload::Labels(&incoming);
     let route = Routing::Reverse;
-    let (db, tiles, expect) = if matches!(layout, "joint" | "reuse" | "peel") {
+    let directory = layout.strip_prefix("span-");
+    let (db, tiles, expect) = if let Some(name) = directory {
+        let build = selection::parse(name).ok_or_else(|| io::Error::other("unknown fold"))?;
+        let db = build(&rows);
+        let [heads, receivers, count] = db.incidence_dimensions();
+        println!("heads={heads} receivers={receivers} tiles={count}");
+        (db, count, None)
+    } else if matches!(layout, "joint" | "reuse" | "peel") {
         let limit = 1_000_000;
         let cache = if layout != "joint" { 65_536 } else { 0 };
         let goal = JointGoal {
@@ -118,6 +127,28 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
         size.replicas,
         size.framing
     );
+    if directory.is_some() {
+        let [s, t] = db.span_indexes();
+        println!(
+            "head_records={} receiver_records={} head_code={} receiver_code={}",
+            s.map_or(0, |(_, n)| n),
+            t.map_or(0, |(_, n)| n),
+            image[5] - b'0',
+            image[6] - b'0'
+        );
+        let predicate = rows.first().unwrap()[1];
+        let mut work = Work::default();
+        let witnesses = db
+            .witness_count(&[predicate, predicate], &mut work)
+            .unwrap();
+        let oracle = rows
+            .chunk_by(|a, b| a[0] == b[0])
+            .map(|star| (star.iter().filter(|r| r[1] == predicate).count() as u128).pow(2))
+            .sum::<u128>();
+        assert_eq!(witnesses, oracle);
+        assert_eq!(work.decoded, 0);
+        println!("witnesses={witnesses} star_read={}", work.read_bytes);
+    }
     drop(image);
     let mut forward = Work::default();
     let mut reverse = Work::default();
@@ -130,7 +161,7 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
     }
     println!("price={PRICE} outgoing={touches} incoming={incoming_count} f_cost={} r_cost={} f_read={} r_read={}",
         overhead+touches,overhead+incoming_count,forward.read_bytes,reverse.read_bytes);
-    for order in ORDERS {
+    for (ix, order) in ORDERS.into_iter().enumerate() {
         rows.sort_unstable_by_key(|row| order.map(|i| row[i]));
         let mut oracle = rows.iter();
         let mut work = Work::default();
@@ -140,6 +171,27 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
         });
         assert!(oracle.next().is_none());
         assert_eq!(work.decoded, rows.len() as u64);
+        if directory.is_some() {
+            let mut probe = Work::default();
+            let samples = 1024.min(rows.len());
+            for j in 0..samples {
+                let i = j * rows.len() / samples;
+                let row = rows[i];
+                let key = order.map(|k| row[k]);
+                assert_eq!(db.seek(order, &key[..2], key[2], &mut probe), Some(row));
+                if let Some(next) = key[2].checked_add(1) {
+                    let expected = rows
+                        .get(i + 1)
+                        .copied()
+                        .filter(|r| r[order[0]] == key[0] && r[order[1]] == key[1]);
+                    assert_eq!(db.seek(order, &key[..2], next, &mut probe), expected);
+                }
+            }
+            println!(
+                "scan{ix}={} seek{ix}={} found{ix}={}",
+                work.read_bytes, probe.read_bytes, probe.decoded
+            );
+        }
     }
     println!("verified=6");
     Ok(())

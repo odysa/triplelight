@@ -1,7 +1,7 @@
 //! Two views of the same incidence between production heads and labels.
 //! For a single mapping, recover group IDs from slot boundaries.
 use super::cycle::Shortcuts;
-use super::packed::{invalid, Column};
+use super::packed::{invalid, Body, Column};
 use crate::contract::Work;
 use std::io;
 
@@ -116,21 +116,20 @@ impl Map {
         }
     }
 
-    pub fn direct(&self) -> &Column {
-        &self.direct
+    pub fn payload<'a>(&'a self, body: &mut Body<'a>) {
+        body.payload([&self.direct]);
     }
 
-    pub fn append<'a>(&'a self, columns: &mut Vec<&'a Column>) {
+    /// A mirrored incidence duplicates the offsets and the local label
+    /// sequence. A cycle shortcut replicates only the sampled predecessors.
+    pub fn lookup<'a>(&'a self, body: &mut Body<'a>, offsets: &'a Column) {
         match &self.lookup {
-            Lookup::Mirrored(index) => columns.push(index),
-            Lookup::Forward(table) | Lookup::Reverse(table) => columns.extend(table.columns()),
-        }
-    }
-
-    pub fn replica_columns(&self) -> usize {
-        match &self.lookup {
-            Lookup::Mirrored(_) => 2,
-            _ => 1,
+            Lookup::Mirrored(index) => body.replicas([offsets, index]),
+            Lookup::Forward(table) | Lookup::Reverse(table) => {
+                let [marked, prefix, previous] = table.columns();
+                body.navigation([offsets, marked, prefix]);
+                body.replicas([previous]);
+            }
         }
     }
 

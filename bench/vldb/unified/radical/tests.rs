@@ -946,3 +946,80 @@ fn framed_core_closes_the_directional_gap_without_transfer_work() {
         }
     }
 }
+
+#[test]
+fn both_folded_axes_survive_serialization_joins_and_positive_reachability() {
+    let rows = (0..256)
+        .flat_map(|s| (0..2).map(move |j| [s, 9, (s / 2) * 2 + j]))
+        .collect::<Vec<_>>();
+    for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        for method in [SpanIndex::Search, SpanIndex::Rank] {
+            let db = Relation::rectangles(&rows, Cover::Minimum, route).fold_spans(method);
+            let db = roundtrip(db);
+            assert_eq!(db.span_indexes(), [Some((method, 1)); 2]);
+            let mut w = Work::default();
+            assert_eq!(db.witness_count(&[9, 9], &mut w), Some(1024));
+            let reach = db
+                .reach_count(
+                    9,
+                    &[(0, 1), (0, 3), (255, 2)],
+                    &[(1, 5), (3, 7), (255, 11)],
+                    &mut w,
+                )
+                .unwrap();
+            assert_eq!(reach.count, 42);
+            for order in ORDERS {
+                let mut oracle = rows.clone();
+                oracle.sort_unstable_by_key(|r| order.map(|i| r[i]));
+                assert_eq!(visit(&db, order, &[], 0, None), oracle);
+                for i in [0, 2, 126, 128, 254, 256, 510] {
+                    let key = order.map(|k| oracle[i][k]);
+                    for n in 1..3 {
+                        let want = oracle
+                            .iter()
+                            .copied()
+                            .filter(|r| order.map(|t| r[t]).starts_with(&key[..n]))
+                            .collect::<Vec<_>>();
+                        assert_eq!(visit(&db, order, &key[..n], 0, None), want);
+                        assert_eq!(db.count(order, &key[..n], &mut w), want.len() as u64);
+                    }
+                }
+            }
+            let left = ([0, 1, 2], [255, 9]);
+            let right = ([2, 1, 0], [254, 9]);
+            assert_eq!(db.intersect_count(left, right, &mut w), 2);
+            let mut full = vec![];
+            db.write(&mut full).unwrap();
+            for pos in [4, 5, 6, 7] {
+                let mut bad = full.clone();
+                bad[pos] = b'Q';
+                assert!(Relation::open(&bad).is_err());
+            }
+            assert!(Relation::open(&full[..full.len() - 1]).is_err());
+            // The final extent or rank-prefix population is checked on read.
+            *full.last_mut().unwrap() ^= 1;
+            assert!(Relation::open(&full).is_err());
+        }
+    }
+}
+
+#[test]
+fn the_one_exception_directory_cost_is_bounded() {
+    for k in [10, 12, 16] {
+        let n = 1u64 << k;
+        let rows: Vec<_> = (0..n).map(|t| [t.saturating_sub(1), 0, t]).collect();
+        let db = Relation::rectangles(&rows, Cover::Minimum, Routing::Reverse)
+            .fold_spans(SpanIndex::Search);
+        let db = roundtrip(db);
+        assert_eq!(db.span_indexes(), [None, Some((SpanIndex::Search, 2))]);
+        let mut image = vec![];
+        db.write(&mut image).unwrap();
+        assert_eq!(image.len() as u64, 329 + 3 * n * k / 8);
+        let mut base = vec![];
+        Relation::routed(&rows, Shape::Runs, Routing::Reverse)
+            .write(&mut base)
+            .unwrap();
+        assert!(base.len() > image.len());
+        assert_eq!(visit(&db, ORDERS[0], &[], 0, None), rows);
+    }
+}

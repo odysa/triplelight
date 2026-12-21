@@ -1,6 +1,6 @@
 //! Immutable packed columns. The header in the relation describes each column,
 //! so even a constant column occupies its base, length and width on disk.
-use crate::contract::Work;
+use crate::contract::{Size, Work};
 use std::io::{self, Read, Write};
 
 pub(super) const HEADER: u64 = 17;
@@ -146,5 +146,43 @@ impl Column {
             width,
             words,
         })
+    }
+}
+
+/// The serialized order and accounting come from the same registrations.
+/// The owner of each catalog declares its payload, navigation and replicas.
+#[derive(Default)]
+pub(super) struct Body<'a> {
+    columns: Vec<&'a Column>,
+    size: Size,
+}
+
+impl<'a> Body<'a> {
+    fn append(&mut self, columns: impl IntoIterator<Item = &'a Column>) -> u64 {
+        let mut payload = 0;
+        for c in columns {
+            self.columns.push(c);
+            self.size.framing += HEADER;
+            payload += c.bytes();
+        }
+        payload
+    }
+    pub fn payload(&mut self, columns: impl IntoIterator<Item = &'a Column>) {
+        self.size.payload += self.append(columns);
+    }
+    pub fn navigation(&mut self, columns: impl IntoIterator<Item = &'a Column>) {
+        self.size.navigation += self.append(columns);
+    }
+    pub fn replicas(&mut self, columns: impl IntoIterator<Item = &'a Column>) {
+        self.size.replicas += self.append(columns);
+    }
+    pub fn size(&self) -> Size {
+        self.size
+    }
+    pub fn write(self, out: &mut dyn Write) -> io::Result<()> {
+        for col in self.columns {
+            col.write(out)?;
+        }
+        Ok(())
     }
 }
