@@ -27,6 +27,7 @@ count-only arm to isolate the extra work of retaining lengths.
 | The output is likely to fit the paid slots | [Tentative final pass](runtime-tentative.md) | Drops all 260,208 primary replacement header bytes. In the 99 planted cases it rereads 332,504 bytes of records and fetches 389,264 additional bytes at weight zero. |
 | Expensive prefix replay after a trial overflow | [Probe checkpoint](runtime-checkpoint.md) | Seek past leading misses, then compare retention at fixed replacement price. Every rewind still rebuilds the table and can pay a higher reservation peak. |
 | A strict extra header budget | [Paid prefix](runtime-reprice.md) | The highest allowance buys 7,888 fewer encoded replay bytes with 80,400 more replacement header bytes. Retain the fixed-price control. |
+| Costly stretches of incompatible probe rows | [Observed checkpoint](runtime-observed.md) | Unit value saves 13,748 replay bytes for 2,688 extra header bytes on three planted internal gaps only. No gain across the original 19 cases. |
 
 ## Independent arms
 
@@ -52,6 +53,7 @@ the earlier controls unless explicitly replaced.
 | Tentative | Replace staged with `with_tentative_spill_growth(weight)` for weights 0, 1 and 4 |
 | Probe checkpoint | Replace staged with `with_checkpoint_spill_growth(weight, retain)` for weight 0 and both values of `retain` |
 | Paid prefix | Replace staged with `with_priced_checkpoint_spill_growth(weight, extra_bytes)` for weight 0 and allowances 0, 48 and 65,535 |
+| Observed checkpoint | Replace staged with `with_observed_checkpoint_spill_growth(weight, extra_bytes, value)` for weight 0, allowance 65,535 and values 1, 8, 32 and 128 |
 
 The codec also applies to other temporary sorts and grouping runs.
 The length-summary mode specializes only the streaming join writer.
