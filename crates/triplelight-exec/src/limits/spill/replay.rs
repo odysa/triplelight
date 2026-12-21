@@ -3,11 +3,13 @@
 //! Keep the actual descriptors across rollback. A changed directory entry
 //! must never redirect a repeat to different input.
 mod checkpoint;
+mod price;
 use super::{Encoding, Spill};
 use crate::MemoryBudget;
 use crate::limits::record::Frame;
 use crate::model::TermId;
 use checkpoint::Checkpoint;
+pub(crate) use price::{Prices, Trial};
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
 use std::time::SystemTime;
@@ -56,10 +58,6 @@ impl<'a> Pin<'a> {
         }))
     }
 
-    fn price(&self, peer: &Self, weight: u8) -> u128 {
-        (self.length as u128 + peer.length as u128) * weight as u128
-    }
-
     fn matches(&self, run: &Spill, part: usize) -> bool {
         std::ptr::eq(self.run, run) && self.part == part
     }
@@ -91,7 +89,17 @@ pub(crate) struct Replay<'a> {
     checkpoint: Checkpoint,
 }
 
+impl Drop for Replay<'_> {
+    fn drop(&mut self) {
+        self.checkpoint.report(self.budget);
+    }
+}
+
 impl<'a> Replay<'a> {
+    pub(crate) fn covered(&self) -> io::Result<usize> {
+        self.checkpoint.covered()
+    }
+
     /// The price is in units of new header bytes. This gate precedes
     /// every allocation specific to the speculative pass.
     pub(crate) fn pin(
@@ -99,9 +107,7 @@ impl<'a> Replay<'a> {
         build: &'a Spill,
         probe: &'a Spill,
         part: usize,
-        weight: u8,
-        price: u128,
-        keep: usize,
+        trial: Trial,
     ) -> io::Result<Option<Self>> {
         let Some(build) = Pin::open(build, part)? else {
             return Ok(None);
@@ -109,15 +115,16 @@ impl<'a> Replay<'a> {
         let Some(probe) = Pin::open(probe, part)? else {
             return Ok(None);
         };
-        if build.price(&probe, weight) > price {
+        if !trial.admitted(build.length, probe.length) {
             return Ok(None);
         }
         budget.trial_opened();
+        let (keep, observer) = trial.start(probe.length);
         Ok(Some(Self {
             input: [build, probe],
             budget,
             repeated: false,
-            checkpoint: Checkpoint::new(budget.spill_growth().checkpoint().map(|_| keep)),
+            checkpoint: Checkpoint::new(budget.spill_growth().checkpoint().map(|_| keep), observer),
         }))
     }
 

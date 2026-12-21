@@ -8,6 +8,7 @@ use super::{Layout, TermId};
 use super::{Row, Tag};
 #[cfg(test)]
 use crate::limits::SpillGrowth;
+use crate::limits::spill::Trial;
 use crate::{MemoryBudget, Reservation, limits::Replacement};
 use plan::LastPair;
 
@@ -106,7 +107,7 @@ pub(in super::super) fn trial(
     slots: usize,
     width: usize,
     current: (u64, u64, Option<u64>),
-) -> Option<(u8, u128, usize)> {
+) -> Option<Trial> {
     let policy = budget.spill_growth();
     let weight = policy.trial_weight()?;
     let available = budget.available() as u128;
@@ -118,18 +119,24 @@ pub(in super::super) fn trial(
         return None;
     }
     let second = path[1].map_or(0, |end| pair.charges(policy, rows, first as usize, end).0);
+    let price = headers as u128 + second as u128;
     let keep = if let Some((extra, protect)) = policy.header_allowance() {
         // Gate entry with the reference price. A higher allowance
         // affects only how much work survives an actual overflow.
         let goal = rows as u128 + current.0 as u128 * current.1 as u128;
-        pair.priced_retention(total, rows, slots, goal, path, extra, protect)
+        let prices = pair.prices(total, rows, slots, goal, path, extra, protect);
+        if let Some((value, grouped)) = policy.observation() {
+            let fixed = pair.retained(total, slots, path) - rows;
+            return Some(Trial::fixed(weight, price, fixed).observe(prices, value, grouped));
+        }
+        prices.maximum()
     } else if policy.checkpoint() == Some(true) {
         pair.retained(total, slots, path)
     } else {
         rows
     };
     debug_assert!(keep >= rows);
-    Some((weight, headers as u128 + second as u128, keep))
+    Some(Trial::fixed(weight, price, keep - rows))
 }
 
 pub(in super::super) fn apply(

@@ -2,7 +2,7 @@
 //! guarantees. No allocations or budget mutations in this planner.
 use super::super::super::super::{minimum_reader, reader_fixed, reader_window, ring_shape};
 use super::super::{Layout, TermId};
-use crate::limits::SpillGrowth;
+use crate::limits::{SpillGrowth, spill::Prices};
 
 pub(super) struct LastPair {
     layout: Layout,
@@ -158,7 +158,7 @@ impl LastPair {
     /// successful installation. The first step of a two-step plan
     /// may already be better than the old slots if step two fails.
     /// Charge both new arrays even if neither would need to grow.
-    pub(super) fn priced_retention(
+    pub(super) fn prices(
         &self,
         total: u128,
         rows: usize,
@@ -167,7 +167,7 @@ impl LastPair {
         path: [Option<u128>; 2],
         extra: u16,
         protect_pivot: bool,
-    ) -> usize {
+    ) -> Prices {
         let a = slots as u128;
         let m = rows as u128;
         let h = self.layout.headers();
@@ -196,32 +196,30 @@ impl LastPair {
             let larger = (total - h * x.max(y)) / (d + h);
             Some(both.min(larger).min(room.checked_div(d).unwrap_or(a)))
         };
-        bands
-            .into_iter()
-            .flatten()
-            .filter_map(|(lo, hi)| {
-                let keep = a.min(hi);
-                if let Some((p, q)) = pivot {
-                    if p + lo > budget {
-                        return None;
-                    }
-                    // max(p,r)+max(lo,r) fits the price cap.
-                    let limit = (budget / 2).min(budget - p.max(lo));
-                    Some(
-                        keep.min(q)
-                            .min(limit)
-                            .min(overlap(a, p)?)
-                            .min(overlap(p, lo)?),
-                    )
-                } else if lo <= budget {
-                    Some(keep.min(budget).min(overlap(a, lo)?))
-                } else {
-                    None
+        let priced = bands.map(|band| {
+            let (lo, hi) = band?;
+            let keep = a.min(hi);
+            if let Some((p, q)) = pivot {
+                if p + lo > budget {
+                    return None;
                 }
-            })
-            .max()
+                // max(p,r)+max(lo,r) fits the price cap.
+                let limit = (budget / 2).min(budget - p.max(lo));
+                Some(
+                    keep.min(q)
+                        .min(limit)
+                        .min(overlap(a, p)?)
+                        .min(overlap(p, lo)?),
+                )
+            } else if lo <= budget {
+                Some(keep.min(budget).min(overlap(a, lo)?))
+            } else {
+                None
+            }
             .filter(|r| *r >= m)
-            .expect("the original path remains affordable") as usize
+            .map(|through| (lo, through))
+        });
+        Prices::new(rows, h, pivot.map(|(p, _)| p), priced)
     }
 
     /// The cost of an edge is monotone in each endpoint. In any

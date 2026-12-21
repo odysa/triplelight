@@ -33,7 +33,7 @@ fn reprice_protects_every_installation_against_later_failure() {
     let scratch = Scratch::new("reprice");
     let mut count = 0;
     let mut failures = Vec::new();
-    let mut run = |profile: &str, n, m, late, order: &str, prices: &[u16]| {
+    let run = |profile: &str, n, m, late, order: &str, prices: &[u16]| {
         let (left, right) = fixture(profile, n, m, late, order);
         let expected = product(&left, &right);
         assert_eq!(expected.len(), m + late);
@@ -85,6 +85,40 @@ fn reprice_protects_every_installation_against_later_failure() {
             count += 1;
         }
     };
+    cases(run);
+    assert_eq!(count, 150);
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn reprice_does_not_buy_entry_to_a_tentative_scan() {
+    use super::super::super::{CAP, invoke};
+    let scratch = Scratch::new("reprice-gate");
+    let (left, right) = fixture("wide", 412, 258, 287, "back");
+    let expected = product(&left, &right);
+    for extra in [0, u16::MAX] {
+        let budget = scratch
+            .budget(CAP)
+            .with_inline_packed_spills()
+            .with_streaming_join_scratch(true, true)
+            .with_packed_join_index()
+            .with_priced_checkpoint_spill_growth(1, extra);
+        let rows = invoke(&budget, "narrow", &left, &right, true, || {});
+        assert!(
+            rows.iter()
+                .map(Vec::as_slice)
+                .eq(expected.iter().map(|r| r.as_slice()))
+        );
+        let r = budget.report().unwrap();
+        // The 16,480 file bytes exceed the 12,384 minimum header
+        // price even though full retention can buy 26,160 bytes.
+        assert_eq!(r.spill_trials, 0);
+        assert_eq!(r.spill_replacement_committed_bytes, 258 * 48);
+        scratch.clean(&budget);
+    }
+}
+
+pub(super) fn cases(mut run: impl FnMut(&str, usize, usize, usize, &str, &[u16])) {
     for (late, order) in [(270, "back"), (287, "back"), (288, "back"), (287, "front")] {
         run(
             "wide",
@@ -124,35 +158,5 @@ fn reprice_protects_every_installation_against_later_failure() {
     }
     for late in [249, 300] {
         run("via", 185, 399, late, "back", &[0, 48, 1152, 65535]);
-    }
-    assert_eq!(count, 150);
-    assert!(failures.is_empty(), "{failures:?}");
-}
-
-#[test]
-fn reprice_does_not_buy_entry_to_a_tentative_scan() {
-    use super::super::super::{CAP, invoke};
-    let scratch = Scratch::new("reprice-gate");
-    let (left, right) = fixture("wide", 412, 258, 287, "back");
-    let expected = product(&left, &right);
-    for extra in [0, u16::MAX] {
-        let budget = scratch
-            .budget(CAP)
-            .with_inline_packed_spills()
-            .with_streaming_join_scratch(true, true)
-            .with_packed_join_index()
-            .with_priced_checkpoint_spill_growth(1, extra);
-        let rows = invoke(&budget, "narrow", &left, &right, true, || {});
-        assert!(
-            rows.iter()
-                .map(Vec::as_slice)
-                .eq(expected.iter().map(|r| r.as_slice()))
-        );
-        let r = budget.report().unwrap();
-        // The 16,480 file bytes exceed the 12,384 minimum header
-        // price even though full retention can buy 26,160 bytes.
-        assert_eq!(r.spill_trials, 0);
-        assert_eq!(r.spill_replacement_committed_bytes, 258 * 48);
-        scratch.clean(&budget);
     }
 }

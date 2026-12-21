@@ -68,6 +68,9 @@ pub(crate) enum SpillGrowth {
     Tentative { weight: u8 },
     Checkpoint { weight: u8, retain: bool },
     Priced { weight: u8, extra: u16 },
+    Observed { weight: u8, extra: u16, value: u8 },
+    #[cfg(test)]
+    EveryPrice { value: u8 },
     #[cfg(test)]
     PriceFault { weak: bool, step: Option<usize>, tags: bool },
     #[cfg(test)]
@@ -109,9 +112,10 @@ impl SpillGrowth {
 
     pub(crate) fn trial_weight(self) -> Option<u8> {
         match self {
-            Self::Tentative { weight } | Self::Checkpoint { weight, .. } | Self::Priced { weight, .. } => Some(weight),
+            Self::Tentative { weight } | Self::Checkpoint { weight, .. } | Self::Priced { weight, .. }
+            | Self::Observed { weight, .. } => Some(weight),
             #[cfg(test)]
-            Self::RepackFault { trial: true, .. } | Self::PriceFault { .. } => Some(0),
+            Self::RepackFault { trial: true, .. } | Self::PriceFault { .. } | Self::EveryPrice { .. } => Some(0),
             _ => None,
         }
     }
@@ -128,9 +132,20 @@ impl SpillGrowth {
 
     pub(crate) fn header_allowance(self) -> Option<(u16, bool)> {
         match self {
-            Self::Priced { extra, .. } => Some((extra, true)),
+            Self::Priced { extra, .. } | Self::Observed { extra, .. } => Some((extra, true)),
+            #[cfg(test)]
+            Self::EveryPrice { .. } => Some((u16::MAX, true)),
             #[cfg(test)]
             Self::PriceFault { weak, .. } => Some((u16::MAX, !weak)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn observation(self) -> Option<(u8, bool)> {
+        match self {
+            Self::Observed { value, .. } => Some((value, true)),
+            #[cfg(test)]
+            Self::EveryPrice { value } => Some((value, false)),
             _ => None,
         }
     }
@@ -298,6 +313,16 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_priced_checkpoint_spill_growth(mut self, weight: u8, extra_bytes: u16) -> Self {
         self.spill_growth = SpillGrowth::Priced { weight, extra: extra_bytes };
+        self
+    }
+    /// Experimental. Choose the probe checkpoint during the trial.
+    /// One skipped encoded probe byte is worth `value` new header
+    /// bytes. Both prices are logical. Zero keeps the fixed-price
+    /// prefix. Requires streaming and explicit spill configuration.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_observed_checkpoint_spill_growth(mut self, weight: u8, extra_bytes: u16, value: u8) -> Self {
+        self.spill_growth = SpillGrowth::Observed { weight, extra: extra_bytes, value };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }

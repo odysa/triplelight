@@ -107,6 +107,20 @@ fn attempt(
             }),
             true,
         ),
+        name if name.starts_with("value") => (
+            packed().with_observed_checkpoint_spill_growth(0, u16::MAX, name[5..].parse().unwrap()),
+            true,
+        ),
+        "bounded1" => (
+            packed().with_observed_checkpoint_spill_growth(0, 672, 1),
+            true,
+        ),
+        "all1" | "all128" => (
+            packed().test_spill_growth(SpillGrowth::EveryPrice {
+                value: mode[3..].parse().unwrap(),
+            }),
+            true,
+        ),
         name if name.starts_with("pay65535_fail_") || name.starts_with("weak") => (
             packed().test_spill_growth(SpillGrowth::PriceFault {
                 weak: name.starts_with("weak"),
@@ -235,6 +249,17 @@ fn attempt(
             r.spill_skipped_probe_records,
             r.spill_skipped_probe_bytes,
             r.spill_checkpoint_matches
+        )
+    } else {
+        line
+    };
+    let line = if budget.spill_growth().observation().is_some() {
+        format!(
+            "{line} {} {} {} {}",
+            r.spill_price_positions,
+            r.spill_price_evaluations,
+            r.spill_price_selections,
+            r.spill_price_certificates
         )
     } else {
         line
