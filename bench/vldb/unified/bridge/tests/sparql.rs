@@ -1,4 +1,6 @@
 mod common;
+#[path = "transport/embedded.rs"]
+mod embedded;
 use common::{BAG, BOUND, COUNT, Fixture, LONG, QUERIES, answer};
 use std::sync::{
     Arc,

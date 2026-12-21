@@ -1,9 +1,11 @@
 //! Read-only TripleLight execution over a single experimental ID relation.
 //! Terms come from a separately verified, stripped dictionary directory.
 //! No native ordered index is opened by this crate.
+mod embedded;
 mod meter;
 mod ordered;
 
+pub use embedded::{Limits, run_ids, run_ids_measured, run_owned, run_owned_measured};
 use meter::Meter;
 pub use meter::Totals;
 use ordered::{Read, Relation};

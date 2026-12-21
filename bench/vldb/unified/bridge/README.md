@@ -117,3 +117,33 @@ derived order. Tests compare complete result bags, check witness
 multiplicities by hand, exercise all six ordered scans, run concurrent
 queries, interrupt execution and inspect a fresh worker's paired CRJ trace.
 The synthetic reader validates the adapter. It is not a competitor result.
+
+## Embedded workers
+
+`bridge::run_ids(&bridge, &limits, input, output)` and
+`bridge::run_owned(&bridge, &limits, input, output)` accept `BufRead`
+and `Write`. Supply a `bridge::Limits` with `timeout`, `memory_bytes`,
+`max_rows` and `max_bytes`. The WDBench framing is a `ready <triples>`
+line followed by one `<status> <engine_ns> <rows> <body_bytes>` line
+per single-line SELECT. Only success has a body, exactly the advertised
+number of SPARQL JSON bytes. Preserve every other status, including the
+explicit `unexpected_result` for non-SELECT forms. Use the full embedded
+query interface or HTTP to evaluate other forms.
+
+Each clock starts just before `query_with`. The ID clock includes consuming
+each ID row. The owned clock includes term materialization and consuming
+each row of owned terms. Both stop before validation serialization.
+A row limit failure still reports the known count. The ID serializer uses
+a bounded sink. The native owned serializer constructs the complete string
+before checking the byte ceiling. Charge its full wall time and peak
+process memory, including serialization, separately from engine time.
+Use the same allocator and supervisor limits in all worker binaries.
+
+For a separate serial diagnostic pass open with `.with_diagnostics()`.
+The functions `run_ids_measured` and `run_owned_measured` take a fifth
+`Write` argument. They emit one JSON line at request zero and one after
+each query, including errors. Subtract successive cumulative counters.
+The `startup` field repeats the opening cost and is never a query delta.
+Enable the native `TL_MEMORY_LOG` with an existing empty file to record
+the matching per-request executor reservations and spills. These
+diagnostics require no HTTP tracing. Keep both disabled in timed runs.
