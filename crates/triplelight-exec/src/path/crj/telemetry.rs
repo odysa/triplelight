@@ -35,7 +35,7 @@ struct Tiny {
 }
 
 impl Tiny {
-    fn write(&self, file: &Path, mode: Mode, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
+    fn write(&self, file: &Path, strategy: &str, plus: bool, inverse: bool, known: bool, cap: Option<&Cap>) -> io::Result<()> {
         let mut w = io::BufWriter::new(append(file)?);
         if let Some(c) = cap {
             write!(w, "{{\"v\":2,\"slots\":{},\"transposed\":{},\"strip_retire\":{},\"strips\":{:?},",
@@ -43,7 +43,7 @@ impl Tiny {
         } else {
             w.write_all(b"{\"v\":1,")?;
         }
-        write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", mode.name())?;
+        write!(w, "\"strategy\":\"{}\",\"plus\":{plus},\"inverse\":{inverse},\"predicate_known\":{known},\"pairs\":[", strategy)?;
         for (i, &((TermId(s), TermId(t)), _, _)) in self.decisions.iter().enumerate() {
             if i != 0 { w.write_all(b",")? }
             write!(w, "[{s},{t}]")?;
@@ -146,6 +146,7 @@ pub(super) struct Meter {
     filter_ns: u128,
     group_ns: u128,
     replay_ns: u128,
+    replay_bytes: Option<usize>,
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
@@ -194,6 +195,11 @@ impl Meter {
 
     pub(super) fn grouped(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.group_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn indexed(&mut self, started: Option<Instant>, bytes: usize) {
+        self.grouped(started);
+        self.replay_bytes = Some(bytes);
     }
 
     pub(super) fn replayed(&mut self, started: Option<Instant>) {
@@ -444,6 +450,10 @@ impl Meter {
                 write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
                     self.filter_ns, self.group_ns, self.replay_ns).unwrap();
             }
+            if let Some(bytes) = self.replay_bytes {
+                use std::fmt::Write;
+                write!(&mut product, ",\"replay_bytes\":{bytes}").unwrap();
+            }
             if self.factor_request != 0 {
                 use std::fmt::Write;
                 write!(&mut product, ",\"factor_request\":{},\"factor_bytes\":{}", self.factor_request, self.factor_bytes).unwrap();
@@ -534,7 +544,7 @@ impl Meter {
                  \"sources\":{sources},\"targets\":{targets},\"pairs\":{pairs},\"plus\":{plus},\"inverse\":{inverse},\
                  \"predicate_known\":{known},\"events\":{},\"seeks\":{},\"edges\":{},\"rounds\":{},\"scheduler_ns\":{},\
                  \"fallback\":{fallback},\"counts\":{},\"probe_ns\":{},\"peak_bytes\":{peak},\"pruned_edges\":{pruned_edges},\"gap_hits\":{gap_hits},\"walk_hits\":{walk_hits},\"trace_omitted\":{}{product}}}\n",
-                mode.name(), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
+                cfg.name(mode), self.events, self.seeks, self.edges, self.rounds, self.total_ns.saturating_sub(self.probe_ns),
                 self.counts, self.probe_ns, cfg.trace.is_some() && self.trace.is_none()
             );
             if let Err(e) = append(path).and_then(|mut f| f.write_all(line.as_bytes())) {
@@ -542,7 +552,7 @@ impl Meter {
             }
         }
         if !fallback && let (Some(path), Some(trace)) = (&cfg.trace, &self.trace)
-            && let Err(e) = trace.write(path, mode, plus, inverse, known, self.cap.as_ref())
+            && let Err(e) = trace.write(path, &cfg.name(mode), plus, inverse, known, self.cap.as_ref())
         {
             eprintln!("TL_CRJ_TRACE write failed: {e}");
         }
