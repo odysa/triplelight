@@ -6,6 +6,7 @@ mod bands;
 mod bits;
 mod codes;
 mod columns;
+pub mod feed;
 mod forest;
 mod image;
 mod quotient;

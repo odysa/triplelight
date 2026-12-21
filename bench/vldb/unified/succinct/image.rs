@@ -41,7 +41,34 @@ pub(super) struct Encoder<'a> {
     pub size: Size,
 }
 
-impl Encoder<'_> {
+impl<'a> Encoder<'a> {
+    fn new(out: Option<&'a mut dyn Write>) -> Self {
+        Self {
+            out,
+            check: SEED,
+            size: Size::default(),
+        }
+    }
+
+    pub(super) fn basic(
+        out: &'a mut dyn Write,
+        n: usize,
+        m: usize,
+        projected: bool,
+    ) -> io::Result<Self> {
+        let mut writer = Self::new(Some(out));
+        if projected {
+            writer.header(&[u64::from_le_bytes(*FORKS)])?;
+        }
+        writer.header(&[u64::from_le_bytes(*MAGIC), n as u64, m as u64])?;
+        Ok(writer)
+    }
+
+    pub(super) fn finish(mut self) -> io::Result<Size> {
+        self.header(&[self.check])?;
+        Ok(self.size)
+    }
+
     fn words(&mut self, words: &[u64]) -> io::Result<()> {
         if let Some(out) = &mut self.out {
             let mut bytes = [0; 4096];
@@ -110,11 +137,7 @@ impl Decoder<'_> {
 
 impl Relation {
     pub(super) fn encode(&self, out: Option<&mut dyn Write>) -> io::Result<Size> {
-        let mut writer = Encoder {
-            out,
-            check: SEED,
-            size: Size::default(),
-        };
+        let mut writer = Encoder::new(out);
         if let Some(mode) = self.bands.moved() {
             let tag = match mode {
                 Moved::Global => DETACHED,
@@ -165,8 +188,7 @@ impl Relation {
         if let Some(map) = &self.quotients {
             map.encode(&mut writer)?;
         }
-        writer.header(&[writer.check])?;
-        Ok(writer.size)
+        writer.finish()
     }
 
     pub(super) fn decode(bytes: &[u8]) -> io::Result<Self> {

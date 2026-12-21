@@ -3,7 +3,7 @@
 use production::{contract, Production};
 mod frontier;
 #[path = "mod.rs"]
-mod succinct;
+pub mod succinct;
 
 use contract::{Index, Order, Triple, Work};
 use std::collections::{BTreeMap, BTreeSet};

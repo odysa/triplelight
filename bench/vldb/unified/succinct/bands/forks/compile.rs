@@ -124,10 +124,30 @@ impl Bands {
         objects: usize,
         policy: Orientation,
     ) -> Self {
+        let starts = Bits::starts(input.len(), positions.into_iter());
+        Self::prepare(input, starts, objects, policy, true).1()
+    }
+
+    /// Decide the root type before the first header. Keep the priced
+    /// PSO stream intact while emitting the alphabets and SP hierarchy.
+    pub(in super::super::super) fn plan_marked(
+        input: Vec<u32>,
+        starts: Bits,
+        objects: usize,
+    ) -> (bool, impl FnOnce() -> Self) {
+        Self::prepare(input, starts, objects, Orientation::Ternary(None), false)
+    }
+
+    fn prepare<C: Code>(
+        input: Vec<C>,
+        starts: Bits,
+        objects: usize,
+        policy: Orientation,
+        allow_paths: bool,
+    ) -> (bool, impl FnOnce() -> Self) {
         let n = input.len();
         let bits = width(objects);
-        let rows = positions.len();
-        let starts = Bits::starts(n, positions.into_iter());
+        let rows = starts.ones();
         let nested = matches!(policy, Orientation::Ternary(_));
         let (sizes, rights) = if nested {
             ternary::profile(&input, &starts, bits)
@@ -139,50 +159,52 @@ impl Bands {
             Orientation::BranchDepth(d) | Orientation::Ternary(Some(d)) => d.min(bits),
             _ => bits,
         };
-        if depth == 0 {
-            return Self::assemble(input, starts, bits, 0, true);
-        }
-        let raw = matches!(policy, Orientation::Binary);
-        let suffix = bits - depth;
-        let mut split = Split {
-            values: input,
-            starts,
-        };
-        let levels = if paths::requested(depth, n) {
-            paths::build(&mut split, &sizes, suffix, raw, nested)
-        } else {
-            let mut scratch = vec![C::default(); n];
-            let mut levels = Vec::with_capacity(depth);
-            for rem in (suffix..bits).rev() {
-                let code = planes(sizes[rem + 1], sizes[rem], raw);
-                levels.push(split.partition(rem, code, &mut scratch, nested));
-                assert_eq!(split.starts.ones(), sizes[rem]);
+        (depth != 0, move || {
+            if depth == 0 {
+                return Self::assemble(input, starts, bits, 0, true);
             }
-            if suffix != 0 {
-                let mask = (1 << suffix) - 1;
-                for x in &mut split.values {
-                    *x = C::ordinal(x.value() & mask);
+            let raw = matches!(policy, Orientation::Binary);
+            let suffix = bits - depth;
+            let mut split = Split {
+                values: input,
+                starts,
+            };
+            let levels = if allow_paths && paths::requested(depth, n) {
+                paths::build(&mut split, &sizes, suffix, raw, nested)
+            } else {
+                let mut scratch = vec![C::default(); n];
+                let mut levels = Vec::with_capacity(depth);
+                for rem in (suffix..bits).rev() {
+                    let code = planes(sizes[rem + 1], sizes[rem], raw);
+                    levels.push(split.partition(rem, code, &mut scratch, nested));
+                    assert_eq!(split.starts.ones(), sizes[rem]);
                 }
+                if suffix != 0 {
+                    let mask = (1 << suffix) - 1;
+                    for x in &mut split.values {
+                        *x = C::ordinal(x.value() & mask);
+                    }
+                }
+                levels
+            };
+            let tree = Tree {
+                rows,
+                edges: n,
+                suffix,
+                levels,
+            };
+            if suffix == 0 {
+                return Self::forked(
+                    tree,
+                    Bits::starts(0, std::iter::empty()),
+                    C::finish(vec![], 1, false),
+                );
             }
-            levels
-        };
-        let tree = Tree {
-            rows,
-            edges: n,
-            suffix,
-            levels,
-        };
-        if suffix == 0 {
-            return Self::forked(
+            Self::forked(
                 tree,
-                Bits::starts(0, std::iter::empty()),
-                C::finish(vec![], 1, false),
-            );
-        }
-        Self::forked(
-            tree,
-            split.starts,
-            C::finish(split.values, 1 << suffix, false),
-        )
+                split.starts,
+                C::finish(split.values, 1 << suffix, false),
+            )
+        })
     }
 }

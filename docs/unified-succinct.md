@@ -3576,3 +3576,131 @@ the `transport::scale` subset with `TL_SUCCINCT_SWEEP=all`,
 `TL_SUCCINCT_FORK_SCAN=all`, `TL_SUCCINCT_WIDE=ordinal` and
 `TL_SUCCINCT_SWEEP_MIB` set first to 0 and then to 1792. These
 checks use small data to force the same width transitions.
+
+## A60 · Stable scatter from two ordered feeds
+
+The [stream builder](../bench/vldb/unified/succinct/feed.rs) targets the
+same unsigned ternary-priced image as A47. It removes the raw triple tape,
+unpacked group offsets and concurrent SP and object matrices from
+construction. It requires two readings of the same graph in different
+orders. Charge both producer passes and any sort or staging needed to
+obtain them. A relation sorted only in SPO order does not provide free POS.
+
+```text
+A59  resident SPO triples -> sorted alphabets -> SP + PSO offsets -> both matrices -> bytes
+A60  POS -> predicate ends + O keys
+          + SPO -> packed SP stream + marked PSO codes -> quote projection
+                                                        -> write maps
+                                                        -> write SP, drop
+                                                        -> write object hierarchy
+```
+
+**Contract.** Every record is three little-endian u64 IDs. The first feed
+is physical `[P,O,S]` in POS order. The optional final `--canonical-pos`
+changes its record layout to `[S,P,O]` and preserves POS sort priority.
+The second is always `[S,P,O]` in SPO order. Each may contain repetitions
+of adjacent records, which collapse independently. Declare the exact number
+`n` of distinct triples after collapse and an upper bound `s` on distinct
+subjects. The supported envelope is a 64-bit host, `0 ≤ n ≤ 2³¹`, at most
+32,768 predicates and any u64 IDs including 0 and `u64::MAX`. A zero graph
+accepts empty feeds and a zero subject bound. Nonempty input requires a
+positive bound. A larger bound than `n` is tightened to `n`. Missing or
+partial rows, decreasing order, excess declarations, exhausted subject
+space and inconsistent term inventories are errors.
+
+**Correctness.** On the first pass, adjacent distinct objects within each
+predicate suffice to form the union of the object alphabet. Sorting and
+deduplicating that union gives the same ordinals as the in-memory builder.
+The cumulative edge counts partition `[0,n)` into disjoint intervals
+in predicate order. SPO visits all occurrences of a fixed predicate
+in increasing `(S,O)` order. Stable successive writes to the predicate
+interval therefore reconstruct PSO. The high bit of each object code
+marks the first edge in an SP group. A second stream in SPO order stores
+one 15-bit predicate per group, with its high bit marking a new subject.
+Extracting these two bitplanes yields the same PS and S boundaries as
+the old vector of offsets. The first matrix uses the same stable LSD
+partitions. Before emitting the first header, the priced object
+projection is determined from the marked PSO stream. Delaying the
+partitions until after the first matrix is dropped changes neither the
+decision nor the image.
+
+The builder checks that predicate counts match, every object is used
+and a commutative 64-bit sum agrees across orders. This sum can collide.
+The construction proof assumes the same distinct graph in both feeds.
+Use native producer SHA-256 receipts and independent answer verification.
+No checksum in this format authenticates untrusted inputs. Bind the sample
+before sorting. Independently sampling the two orders by position does
+not in general select the same graph.
+
+**Space bound.** Write `V(n) = 8(⌈n/64⌉ + ⌈n/512⌉)`. The implementation
+checks the maximum of three simultaneous bulk array bounds before opening
+either reader. Each includes another 8 MiB for predicate tables, framing,
+the fragmented tape reader and small metadata.
+
+| Phase | Bytes before allowance | Reason |
+|---|---:|---|
+| Scatter and map emission | `14n + 8s + 5V(n)` | Up to `n` u64 object keys, `s` subject keys, `n` u32 object codes and `n` u16 predicate codes. |
+| SP | `12n + 16V(n)` | Marked PSO and at most two u32 SP arrays, one PS boundary vector and at most 15 predicate layers. |
+| Object projection | `8n + 38V(n)` | Two u32 arrays, retained prefix planes and the active split. |
+
+The temporary rank maps split the ordered alphabet by its four high
+bits. Contiguous intervals need no bitmaps. For spans at most twice
+their population, the bitmaps collectively occupy at most `2V(n)`
+plus rounding per tag. Sparse parts search the sorted keys directly.
+A coverage bitmap fits `V(n)`. These arrays die before map emission,
+when the PS marks and at most one bitmap of span `4n` coexist. For
+Elias–Fano the high plane is built first and the low plane is packed
+into the original allocation. At width below 64 the writer cannot
+overwrite an unread symbol. In the final phase the unprojected image
+is a candidate of at most `32V(n)` bytes. Each retained level is part of
+the chosen image. Six further vectors cover both versions of the start
+plane and an active pair of child planes and their ternary replacement.
+Construction here fixes the ordinary split builder, excluding the
+optional path counters.
+
+These estimates address live array capacities. The writer, allocator,
+binary, producer and OS are separate. At `s = 92,498,623` the 100M and
+1,253,567,798-row planning peaks are 2,218,690,112 and 19,179,741,644
+bytes respectively. Both admit a 22,528 MiB array grant within a separate
+24 GiB process cap. A 16,384 MiB grant refuses the larger input before
+any FIFO is opened. These are preflight decisions, with no claim of
+observed full-scale completion, RSS or throughput.
+
+Run in `bench/vldb/unified/succinct`. Supply two paths, or use `-` for
+one stdin source. The first reader is drained and closed before opening
+the second. `build` requires a new image path and syncs the completed
+file. Keep partial files from failed attempts separate from valid images.
+`compare` checks bytes against an existing image including exact EOF.
+
+```sh
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 stream.rs -o stream
+./stream preflight 100000000 92498623 22528
+./stream preflight 1253567798 92498623 22528
+./stream preflight 1253567798 92498623 16384  # expected refusal
+./stream build "$N" "$S" 22528 "$POS" "$SPO" "$NEW_IMAGE"
+./stream compare "$N" "$S" 22528 "$POS" "$SPO" "$A47_IMAGE"
+```
+
+**Small independent controls.** Build the resident harness from
+`74f198b83`, then run the following command from this revision for
+each ascending distinct SPO dump. The
+[checker](../bench/vldb/unified/succinct/feed_check.py) materializes
+and sorts the two orders independently in Python. It uses two FIFOs with
+fragmented writes, then a second pass with canonical POS over stdin. It
+also checks cardinalities, accounting, image identity and both large
+preflight cases. This is a correctness experiment with no timing claim.
+
+```sh
+python3 -B feed_check.py --stream ./stream --builder "$A59_MAIN" --rows "$SPO"
+```
+
+| Input | Distinct | SP rows | Bytes | A59 identity |
+|---|---:|---:|---:|---|
+| [Ontology](../bench/vldb/unified/succinct/results/feed-a60/ontology.json) | 71,496 | 51,694 | 192,968 | Exact |
+| [Citations](../bench/vldb/unified/succinct/results/feed-a60/citations.json) | 352,807 | 25,059 | 598,960 | Exact |
+
+Both selected a projected image. The combined 158-test suite also checks
+empty and flat images, all six sorted orders, all 16 tag regions, rank
+holes, Elias–Fano boundaries, asymmetric duplicates, mismatched feeds
+with equal marginals, the exact 32,768-predicate limit, short reads and
+interrupted reads. Both readers remain unopened on grant refusal.

@@ -80,6 +80,30 @@ impl Irregular {
     }
 }
 
+// With width < 64, at most one word becomes complete per input.
+// The destination never passes the most recently consumed source.
+fn recycle_words(mut ids: Vec<u64>, base: u64, width: usize, words: usize) -> Vec<u64> {
+    let mask = (1u64 << width) - 1;
+    let (mut pending, mut used, mut at) = (0u128, 0, 0);
+    for i in 0..ids.len() {
+        pending |= u128::from((ids[i] - base) & mask) << used;
+        used += width;
+        if used >= 64 {
+            ids[at] = pending as u64;
+            at += 1;
+            pending >>= 64;
+            used -= 64;
+        }
+    }
+    if used > 0 {
+        ids[at] = pending as u64;
+        at += 1;
+    }
+    debug_assert_eq!(at, words);
+    ids.truncate(words);
+    ids
+}
+
 impl Alphabet {
     /// During construction, rank against the full sorted keys to avoid
     /// paying for select during every pass. Drop them after compilation.
@@ -141,6 +165,16 @@ impl Alphabet {
     }
 
     pub fn compact(self) -> Self {
+        self.compress(false)
+    }
+
+    /// A streamed map dies immediately after encoding, so its input
+    /// allocation can become the low plane without a second large buffer.
+    pub(super) fn write_sorted(ids: Vec<u64>, writer: &mut Encoder) -> io::Result<()> {
+        Self::sorted(ids).compress(true).encode(writer)
+    }
+
+    fn compress(self, recycle: bool) -> Self {
         let Self::List(ids) = self else {
             return self;
         };
@@ -177,6 +211,14 @@ impl Alphabet {
                 .enumerate()
                 .map(|(i, &x)| i + ((x - base) >> width) as usize),
         );
+        if recycle {
+            return Self::EliasFano {
+                base,
+                width,
+                high,
+                low: recycle_words(ids, base, width, low_words),
+            };
+        }
         let mut low = vec![0; low_words];
         for (i, id) in ids.into_iter().enumerate() {
             let x = (id - base) & ((1 << width) - 1);

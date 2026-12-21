@@ -3,7 +3,7 @@
 #[path = "../contract.rs"]
 mod contract;
 #[path = "mod.rs"]
-mod succinct;
+pub mod succinct;
 
 use contract::{Index, Order, Triple, Work, ORDERS};
 use std::{
