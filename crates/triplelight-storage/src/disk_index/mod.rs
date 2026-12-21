@@ -909,6 +909,11 @@ where
             Some(f(&m[0].as_ref().unwrap().3))
         })
     }
+    /// Speculative reuse only. Never wait, load or change the CLOCK state.
+    fn peek_shared(&self, id: u64) -> Option<Arc<Vec<[TermId; N]>>> {
+        let shard = self.cache[(id as usize) % self.cache.len()].try_read().ok()?;
+        shard.entries.get(&id).map(|(rows, _)| Arc::clone(rows))
+    }
     pub(super) fn block(&self, id: u64) -> io::Result<Arc<Vec<[TermId; N]>>> {
         // Per-thread memo of recently used blocks: leapfrog seeks and index nested-loop probes hit the same few
         // blocks back to back from every rayon worker, and taking the shard mutex each time serialized them
