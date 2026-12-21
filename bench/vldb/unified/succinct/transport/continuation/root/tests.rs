@@ -43,6 +43,7 @@ fn relation(rows: &[Triple], axis: Orientation) -> Relation {
         None,
         Shape { axis, forest: None },
     )
+    .with_source_ranks()
     .write(&mut bytes)
     .unwrap();
     Relation::open_reader(&mut bytes.as_slice(), bytes.len(), 1 << 22).unwrap()

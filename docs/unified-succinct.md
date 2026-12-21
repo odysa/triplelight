@@ -4994,3 +4994,98 @@ rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
 python3 -B root_check.py --panel a71 --data "$DATA" --builder "$OUT/stream" \
   --driver "$OUT/rank-compare" --output "$OUT/a71"
 ```
+
+## A72 selective sampling on the source relation
+
+The previous two probes fix the source workload more tightly than
+a random-rank benchmark. Only source samples change in this
+experiment. The object matrix, role maps and payload bits stay
+unchanged. The reader still supports all six RDF orders.
+
+```text
+A71   SP boundaries and predicate layers -> 512-bit rank samples
+A72   same bits -> source mask -> 512-bit samples on unselected layers
+                                -> 2,048-bit samples on selected layers
+Both  source navigation -> same PS row -> unchanged object matrix
+```
+
+The layout uses the superblocks of
+[Zhou, Andersen and Kaminsky's Poppy](https://www.cs.cmu.edu/~dongz/papers/poppy.pdf).
+The design question here is which navigation directories can afford
+lower sample density under interruption and how to price the extra
+probes. Poppy and stable wavelet routing are established techniques.
+
+Set `TL_SUCCINCT_RANK` at **construction**. Both the index builder
+and A60 stream writer recognize the following arms on ordinary
+unsigned and projected relations with no forest, terminals or
+quotients. Other constructions retain their existing layouts.
+
+| Value | Selected vectors of length `m` (distinct SP groups) |
+|---|---|
+| `off`, absent or unknown | None |
+| `subject` | SP subject boundaries only |
+| `front5` | First five low-first predicate layers, or all if fewer |
+| `predicate` | Every predicate layer |
+| `support` | Boundaries and every predicate layer |
+
+For `m ≤ 2³²−1` and predicate width `b ≤ 32`, the reader can
+identify any subset via a little-endian word. Bit zero selects
+the boundaries and bit `d+1` selects predicate layer `d`.
+If the requested mask has `k` bits set, the exact savings in bytes
+after adding that word are
+
+```text
+8 k (ceil(m / 512) − ceil(m / 2048)) − 8.
+```
+
+Only strictly positive savings are accepted. Otherwise the writer
+retains the original bytes. On admission `TLSUCC19` and the mask
+replace `TLSUCC03`. An outer `TLSUCC13` header still means projection.
+The dense directory has one 64-bit sample per 512 bits. The new one
+uses one word per 2,048 bits. Its high 32 bits hold the population
+strictly before the region. Fields starting at bits 0, 10 and 20
+store the populations of the first three 512-bit lanes, with the
+last lane implicit. Partial tails have zero padding and bits 30–31
+are zero. The reader recomputes every sample from payload words,
+rejecting invalid headers, masks, padding, populations, checksums,
+lengths, over-budget stream reads and trailing bytes. This detects
+accidental corruption within the existing trusted-image model.
+Earlier readers reject the new magic.
+
+**Correctness and work.** Successive dense prefixes give the exact
+lane populations by subtraction. The build overwrites already
+consumed samples with their packed result. A rank adds the global
+prefix, completed lanes, up to seven local words and a partial word.
+A select locates the predecessor sample with at most two linear-guess
+checks followed by at most 21 binary-search steps, one possible
+initial sample read and up to eight payload words. For zeros use
+the complementary lane populations. The wanted occurrence lies in
+the true data, so a padded final lane cannot move it into a later
+lane. This gives the same rank and select as dense sampling.
+It also bounds a rank by 72 bytes and a select by 256 bytes.
+
+A70's SPO end allowance of 608 bytes increases by 32 if boundaries
+are sparse and 48 per sparse predicate layer, to at most 1,408 bytes
+for the 16-layer SPO limit. PSO already has the cut. No object
+suffix changes, so the A69–71 credit proofs apply to each fixed
+image with those revised allowances. In the A71 forward bound
+the term `32·(2^b−1)` can rise to `80·(2^b−1)` for `b ≤ 5`.
+No pointwise guarantee relates two different images.
+
+Build-time truncation retains the old allocation. The A60 array
+bound remains unchanged. Reopening reads the compact directory
+directly. Each in-memory bit vector now carries a flag, covered by
+the stream metadata allowance. Serialized savings imply neither
+a matching RSS reduction nor a CPU improvement.
+
+**Conditional ceiling.** At the A63 census bounds of 825,288,511
+groups and fourteen predicate layers there would be 1,611,892 dense
+or 402,973 compact samples per vector. The distances between
+the corresponding image ceilings are 9,671,344 bytes for subject,
+48,356,752 for front5, 135,398,920 for predicate and 145,070,272
+for support. For support, the minimum of the original size and
+the fully compact size plus the mask is nondecreasing in both
+group count and layer count. The resulting complete image ceiling
+is 8,812,184,568 bytes, or 11,898,361,990 bytes including the same
+lexical dictionary and manifest allowance as A63. These are upper
+bounds. The actual savings depend on the observed dimensions.

@@ -55,7 +55,8 @@ fn compare(mut rows: Vec<Triple>) -> bool {
             forest: None,
             axis: Orientation::Ternary(None),
         },
-    );
+    )
+    .with_source_ranks();
     let mut expected = vec![];
     let expected_size = classic.encode(Some(&mut expected)).unwrap();
     let mut sorted = rows.clone();

@@ -1,6 +1,7 @@
 //! Direct continuation over ordinary and projected unsigned images.
 //! Both source orders deliver increasing consecutive PS ordinals within
 //! each predicate. No sort, terminal bitmap or whole-relation prepass.
+use super::super::super::SupportRanks;
 #[cfg(feature = "frontier_trace")]
 use super::{Order, WindowMode};
 use super::{Plan, Relation, Source, Triple, Work};
@@ -58,9 +59,19 @@ impl Relation {
         }
         let by_subject = plan.order[0] == 0;
         let slots = if by_subject { self.domain[1].len() } else { 1 };
-        let mut ledger =
-            self.bands
-                .root_slots(slots, self.domain[2].len(), plan.budget, plan.window, w)?;
+        let profile = if by_subject {
+            SupportRanks::of(&self.subjects, &self.predicates)
+        } else {
+            SupportRanks::default()
+        };
+        let mut ledger = self.bands.root_slots(
+            slots,
+            self.domain[2].len(),
+            plan.budget,
+            plan.window,
+            profile.end_bound(),
+            w,
+        )?;
         let start = w.read_bytes;
         let Some((first, second)) = self.scope(plan, prefix, w) else {
             let mut trace = [0; 28];

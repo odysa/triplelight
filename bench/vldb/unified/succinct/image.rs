@@ -2,11 +2,12 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bands::Moved;
-use super::bits::{Bits, Matrix};
+use super::bits::SupportRanks;
 use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const SPARSE: &[u8; 8] = b"TLSUCC19";
 const SHIFT: &[u8; 8] = b"TLSUCC18";
 const PLANES: &[u8; 8] = b"TLSUCC17";
 const LANES: &[u8; 8] = b"TLSUCC16";
@@ -55,13 +56,36 @@ impl<'a> Encoder<'a> {
         n: usize,
         m: usize,
         projected: bool,
+        ranks: SupportRanks,
     ) -> io::Result<Self> {
         let mut writer = Self::new(Some(out));
         if projected {
             writer.header(&[u64::from_le_bytes(*FORKS)])?;
         }
-        writer.header(&[u64::from_le_bytes(*MAGIC), n as u64, m as u64])?;
+        writer.dimensions(MAGIC, n, m, ranks)?;
         Ok(writer)
+    }
+
+    fn dimensions(
+        &mut self,
+        kind: &[u8; 8],
+        n: usize,
+        m: usize,
+        ranks: SupportRanks,
+    ) -> io::Result<()> {
+        if ranks.mask() != 0 {
+            if kind != MAGIC {
+                return Err(malformed());
+            }
+            self.header(&[
+                u64::from_le_bytes(*SPARSE),
+                ranks.mask(),
+                n as u64,
+                m as u64,
+            ])
+        } else {
+            self.header(&[u64::from_le_bytes(*kind), n as u64, m as u64])
+        }
     }
 
     pub(super) fn finish(mut self) -> io::Result<Size> {
@@ -139,18 +163,19 @@ impl Relation {
         if cuts != 0 {
             writer.header(&[u64::from_le_bytes(*CHAIN), cuts])?;
         }
-        writer.header(&[
-            u64::from_le_bytes(match self.terminals.as_ref().map(Terminals::layout) {
-                Some(Layout::Pruned) => *PRUNED,
-                Some(Layout::Indexed) => *INDEXED,
-                Some(Layout::Signed) => *SIGNED,
-                Some(Layout::Dense) => *LEAVES,
-                None if self.forest.is_some() => *FOREST,
-                None => *MAGIC,
-            }),
-            self.bands.edges() as u64,
-            self.bands.axis().ones() as u64,
-        ])?;
+        writer.dimensions(
+            match self.terminals.as_ref().map(Terminals::layout) {
+                Some(Layout::Pruned) => PRUNED,
+                Some(Layout::Indexed) => INDEXED,
+                Some(Layout::Signed) => SIGNED,
+                Some(Layout::Dense) => LEAVES,
+                None if self.forest.is_some() => FOREST,
+                None => MAGIC,
+            },
+            self.bands.edges(),
+            self.bands.axis().ones(),
+            SupportRanks::of(&self.subjects, &self.predicates),
+        )?;
         for d in &self.domain {
             d.encode(&mut writer)?;
         }
@@ -212,7 +237,7 @@ impl Relation {
         let objects = &magic == OBJECTS;
         let paired = &magic == PAIRED;
         let forks = &magic == FORKS;
-        if streamed && !forks && &magic != MAGIC {
+        if streamed && !forks && !matches!(&magic, MAGIC | SPARSE) {
             return Err(malformed());
         }
         let moved = match &magic {
@@ -226,7 +251,9 @@ impl Relation {
         let detached = moved.is_some();
         if objects || paired || forks || detached {
             magic = reader.word()?.to_le_bytes();
-            if !matches!(&magic, MAGIC | FOREST) || (streamed && &magic != MAGIC) {
+            if !(matches!(&magic, MAGIC | FOREST) || (forks && &magic == SPARSE))
+                || (streamed && &magic == FOREST)
+            {
                 return Err(malformed());
             }
         }
@@ -243,8 +270,16 @@ impl Relation {
             }
             magic = reader.word()?.to_le_bytes();
         }
+        let mut sparse = 0;
         let layout = match &magic {
             MAGIC => None,
+            SPARSE if shift.is_none() && cuts == 0 => {
+                sparse = reader.word()?;
+                if sparse == 0 {
+                    return Err(malformed());
+                }
+                None
+            }
             FOREST if shift.is_none() && cuts == 0 => None,
             LEAVES => Some(Layout::Dense),
             SIGNED => Some(Layout::Signed),
@@ -275,11 +310,9 @@ impl Relation {
                 Forest::decode(&mut reader, domain[0].len(), domain[1].len(), m)?;
             (starts, matrix, Some(forest))
         } else {
-            let subjects = Bits::decode(&mut reader, m)?;
-            if !subjects.valid_starts(domain[0].len()) {
-                return Err(malformed());
-            }
-            let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
+            let profile = SupportRanks::checked(sparse, m, domain[1].len())?;
+            let (subjects, predicates) =
+                profile.restore(&mut reader, m, [domain[0].len(), domain[1].len()])?;
             (subjects, predicates, None)
         };
         let bands = if let Some(mode) = moved {
