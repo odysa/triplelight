@@ -228,3 +228,37 @@ fn impossible_capacity_cannot_wrap_even_under_a_maximum_budget() {
         assert_eq!(report.refusals, 1);
     }
 }
+
+#[test]
+fn one_partition_walks_build_chains_in_order_including_duplicate_bindings() {
+    let scratch = Scratch::new("ring");
+    let budget = scratch.budget(128 << 10);
+    let left = vec![pair(1, 0); 48];
+    let right = (0..48).map(|i| pair(1, 1 + i % 31)).collect::<Vec<_>>();
+    let expected = product(&left, &right);
+    let got = join(&budget, 2, &[0], left, right, || {});
+    assert_eq!(got, expected);
+    assert_eq!(budget.report().unwrap().refusals, 0);
+    scratch.clean(&budget);
+}
+
+#[test]
+fn a_fitting_direct_bound_survives_every_growth_including_exact_capacity() {
+    for width in [1, 3, 11] {
+        let per = size_of::<Row>() + width * size_of::<TermId>();
+        for maximum in 1..=96 {
+            for extra in [0, 1, maximum / 2] {
+                let budget = MemoryBudget::new(((maximum + extra) * per) as u64).with_accounting();
+                let mut out = super::Ordered::new(&budget, Some(maximum as u128));
+                for i in 0..maximum {
+                    out.push(i as u64, 0, vec![TermId(i as u64); width]);
+                }
+                assert_eq!(out.finish(|| {}).len(), maximum);
+                let report = budget.report().unwrap();
+                assert_eq!(report.reserved_bytes, 0);
+                assert!(report.peak_reserved_bytes <= budget.limit());
+                assert_eq!(report.refusals, 0);
+            }
+        }
+    }
+}
