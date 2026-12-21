@@ -176,3 +176,55 @@ cargo test --locked -p triplelight-storage --lib posting_
 TL_PACKED_SOURCE=all TL_PACKED_GAPS=words TL_PACKED_TRACE=1 \
   cargo test --locked -p triplelight-storage --lib packed -- --nocapture
 ```
+
+## Short endpoint lists
+
+The optional `TL_PACKED_MIN_ROWS` lowers the per-list threshold for
+complete posting construction. Set it to a decimal integer between
+32 and 512 inclusive. An absent or invalid value keeps the original
+threshold of 512. Read this setting when opening each packed pool.
+Only explicit packed access reaches this threshold on small inputs
+when the optimizer would otherwise choose cursors. The separate
+singleton stream, skew filter, progressive coverage and automatic
+cost policy keep their existing guards.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Complete posting candidate] --> B{At least 512 rows}
+    B -->|No| C[Cursor]
+    B -->|Yes| D[Dense or multi-frame sparse]
+  end
+  subgraph Lower_threshold
+    E[Exact nonempty range] --> F{At least the chosen floor}
+    F -->|No| G[Cursor before output]
+    F -->|Yes| H[Dense or sparse with single-frame slices]
+    H --> I{Span, skew and memory checks}
+    I -->|No| G
+    I -->|Yes| J[Checked build, intersection, count or sorted output]
+  end
+```
+
+A single sparse frame can now cover a complete prefix. Its selected
+rows may be a proper subrange. Let n be the exact number of selected
+rows. The ordinary 32-bit relative-span check still applies, so the
+sparse body needs at most 4n bytes plus the existing eight-byte read
+padding. Charge one lane header. There are no interior lanes. Reading
+the boundary uses the existing checksum, order and prefix checks.
+A full aligned frame also fits this bound. This case was unreachable
+when n had to exceed the 256-row frame size.
+
+Enable `TL_PACKED_TRACE=1` in a separate diagnostic process. A
+`packed_intersection inputs=3 rows=161` record certifies completion of
+a three-input posting fold with 161 common IDs. Building three postings
+is insufficient evidence for that conclusion. In a weighted COUNT the
+161 IDs still require witness weights and reachability checks. A short
+boundary slice may require full triple decoding even when the fold
+completes. Repeated admission on small lists also risks cache pollution
+and extra per-query work. Measure both first-use and retained costs.
+
+```sh
+TL_PACKED_TAIL=full TL_PACKED_LAYOUT=adaptive TL_PACKED_MIN_ROWS=32 \
+  TL_PACKED_SOURCE=all TL_PACKED_GAPS=words TL_PACKED_TRACE=1 \
+  cargo test --locked -p triplelight-storage --lib short_ -- --nocapture
+```
