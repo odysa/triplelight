@@ -1061,3 +1061,134 @@ python3 -B study/ingest.py "$OUT/ingest-10m.gz" --exe "$OUT/ingest" \
   --large --prerequisite "$OUT/ingest-1m.gz"
 python3 -B study/ingest.py "$OUT/ingest-10m.gz" > "$OUT/ingest-10m.json"
 ```
+
+## Factoring both axes
+
+The prior grammar groups consecutive subjects attached to one label.
+It can still spend one token for each label that shares the same
+neighborhood. Consider the binary matrix of the relation, with subjects
+as rows and ordered predicate-object labels as columns. Both axes use
+dictionary order restricted to the active catalog. No physical identifier
+is reassigned. Every rectangle is a pair of contiguous rank intervals.
+Its contribution is the Cartesian product of these intervals. Require
+an exact partition of the ones. This lets a weighted count multiply
+the interval lengths and a reverse probe enumerate each subject once.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Subject spans] --- B[One incidence per span and label] --- C[PO labels]
+  end
+  subgraph Proposed
+    D[Subject spans] --- E[One incidence per rectangle] --- F[Label spans]
+    F --- G[PO catalog]
+    G --- H[OP order]
+  end
+```
+
+### Receiver classes and their failure mode
+
+A first approach groups consecutive columns with **equal complete
+lists of maximal subject runs**. With the same list in every column of
+a group, each incoming run can be stored only once. This permits a
+binary search on the receiver boundaries. It also makes direct positive
+reachability simpler because every target for a fixed predicate inside
+one group has the same predecessors.
+
+One flipping subject breaks this exact class rule. Put m isolated
+persistent subjects in every column of a D-column block, plus an
+isolated outlier in alternating columns. Keep the intervening rows in
+the catalog by assigning them a shared filler label after the block.
+Every adjacent pair of signatures differs. Whole classes cost at
+least mD incidences on the block. Merging **individual** equal runs
+across columns instead costs m + ceil(D/2) on the block. The filler
+adds O(m) to each design. A signature test can miss an unbounded
+factor even if only one subject changes at each boundary.
+
+### Fixed-order geometric bound
+
+Merging maximal runs of equal extent on adjacent lines is the established
+generalized delta method for binary images. See
+[Spiliotis and Mertzios](https://utopia.duth.gr/spiliot/papers/j5.pdf)
+and [Suk et al., section 2](https://library.utia.cas.cz/separaty/2012/ZOI/suk-rectangular%20decomposition%20of%20binary%20images.pdf).
+Minimum rectangular partition is also a classical problem, including
+[matching-based methods for digitized regions](https://www.sciencedirect.com/science/article/pii/0734189X84901397).
+The following argument gives a self-contained reason to consider both
+directions for ordered RDF. No priority claim is made for either the
+geometric algorithm or its approximation properties.
+
+Let V merge identical maximal **vertical** intervals independently
+across consecutive columns. Let H do the transposed operation. Write
+Mᵥ and Mₕ for their rectangle counts and O for the minimum count among
+all disjoint all-one rectangle partitions with these fixed orders.
+Then
+
+```text
+max(Mᵥ, Mₕ) ≤ 3 O
+Mᵥ + Mₕ ≤ 4 O
+min(Mᵥ, Mₕ) ≤ 2 O.
+```
+
+These constants are tight as suprema. They concern rectangle counts.
+They do not bound bytes, runtime, arbitrary reorderings, signed covers
+or factorization into noncontiguous sets.
+
+**Run accounting.** Pad the grid by zeros. Let N be the number of ones,
+v and h the numbers of vertically and horizontally adjacent occupied
+pairs and Q the number of occupied 2×2 squares. Put χ = N − v − h + Q.
+At lattice vertices count C convex corners, one for exactly one occupied
+quadrant and two for diagonal contacts of two occupied quadrants. Count R
+reflex corners, one for exactly three occupied quadrants. Counting each
+cell at four vertices and each adjacent pair at two gives 4χ = C − R.
+This identity includes holes, point contacts and disconnected regions.
+
+There are N − v vertical runs. For each pair of consecutive columns
+consider the maximal segments of common ones. Each is the intersection
+of one overlapping pair of runs. There are h − Q such segments in
+total. At either endpoint, the two runs differ on the adjacent cell
+just beyond the segment exactly when the endpoint is reflex. Every
+reflex vertex occurs exactly once as such an endpoint. Let Aᵥ count
+segments with both endpoints reflex. A pair of runs is identical if
+neither endpoint is reflex, so precisely R − Aᵥ segments correspond to
+nonidentical pairs. Subtracting the identical pairs from the total runs
+gives Mᵥ = χ + R − Aᵥ. By transposition Mₕ = χ + R − Aₕ.
+
+**Charging corners.** Every tiling needs at least C + R rectangle
+corners. A reflex vertex requires at least one corner because a single
+rectangle cannot cover all three incident ones. Thus 4O ≥ C + R,
+O ≥ χ + R/2, O ≥ R/4 and χ + R ≤ 3O. This proves the first inequality.
+
+Now draw internal seams, taken as maximal straight contiguous segments
+of unit edges separating occupied cells in different rectangles. A seam
+continues straight through a crossing or the top bar of a T junction.
+Every reflex vertex is an endpoint of at least one seam. A seam ending
+at reflex vertices on both ends is a maximal common segment counted in
+A = Aᵥ + Aₕ. Both sides are occupied throughout and one side is absent
+just beyond each endpoint. At least R − 2A endpoints are consequently
+at nonreflex vertices. Each such endpoint requires two additional
+rectangle corners. With two adjacent occupied quadrants it splits a
+straight outer boundary. With four it is the stem of a T junction,
+since turning a seam with no straight continuation would put three
+quadrants in one rectangle. Diagonal contacts have no internal seams.
+Hence 4O ≥ C + R + 2(R − 2A), or O ≥ χ + R − A.
+Adding this to χ + R ≤ 3O gives Mᵥ + Mₕ ≤ 4O.
+
+**Tight examples.** Use three rows and 2m + 1 successive columns with
+bit patterns 101, 111, 101, 111, …, 101. Then Mᵥ = 3m + 2 and Mₕ = m + 2.
+The latter gives two horizontal bars and m isolated bridges. For the
+second bound put this block and its transpose diagonally, in disjoint
+row and column intervals. Both orientations use 4m + 4 rectangles.
+The separate bar partitions use 2m + 4. The ratios approach three
+and two respectively. These examples need no gaps in the active
+subject and label catalogs.
+
+**Independent check.** [The solver](../bench/vldb/unified/radical/study/bounds.py)
+chooses the first remaining one in column-major order. Any all-one
+rectangle covering it must start at that cell. Enumerate all such
+rectangles and recurse after removing one, retaining the minimum.
+Every step strictly reduces the remaining population. Memoization
+over 16-bit masks checks both run identities, both lower bounds on O
+and both orientation guarantees on the complete 4×4 domain.
+[The receipt](../bench/vldb/unified/radical/results/rect/partitions.json)
+also records the first witnesses for the largest observed ratios and
+the comb construction through 256 bridges.

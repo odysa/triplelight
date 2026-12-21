@@ -320,8 +320,8 @@ python3 -B study/paired.py "$SOURCE" "$OUT/paths" | cmp - results/citations-dema
 
 ## Stream construction and exact readback
 
-The [one-million ledger](ingest-1m.gz), [one-million summary](ingest-1m.json),
-[ten-million ledger](ingest-10m.gz) and [ten-million summary](ingest-10m.json)
+The [one-million ledger](ingest/ingest-1m.gz), [one-million summary](ingest/ingest-1m.json),
+[ten-million ledger](ingest/ingest-10m.gz) and [ten-million summary](ingest/ingest-10m.json)
 use revision a12cd885f8aefaedb733e68d506a8ad533bf8b06. All 42 smaller
 builds passed 252 complete order checks. In every dataset with a
 monolithic build the stitched image had its exact SHA-256 digest. Four
@@ -377,6 +377,24 @@ ten-million observations do not establish a scalable ingestion speedup.
 
 ```sh
 cd bench/vldb/unified/radical
-python3 -B study/ingest.py results/ingest-1m.gz | cmp - results/ingest-1m.json
-python3 -B study/ingest.py results/ingest-10m.gz | cmp - results/ingest-10m.json
+python3 -B study/ingest.py results/ingest/ingest-1m.gz | cmp - results/ingest/ingest-1m.json
+python3 -B study/ingest.py results/ingest/ingest-10m.gz | cmp - results/ingest/ingest-10m.json
+```
+
+## Fixed-order rectangle partitions
+
+The [exhaustive receipt](rect/partitions.json) covers every 4×4 binary
+matrix including holes, empty rows and diagonal contacts. Starting with
+vertical runs and merging equal intervals across columns yields a
+minimum-cardinality disjoint partition in 53,495 of the 65,536 cases.
+Choosing the smaller of the two orientations raises that count to
+64,114. The largest ratios were 5/3 and 4/3. The witness masks store
+columns consecutively from the least significant bit. Larger combs
+approach the general bounds of three and two. These counts concern
+rectangles alone. A rare subject can defeat sharing of whole signatures,
+and bytes also depend on interval endpoints and access directories.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/bounds.py | cmp - results/rect/partitions.json
 ```
