@@ -68,6 +68,9 @@ class Session:
                      boundary=len(saved), boundary_bytes=self.graph.bytes(saved))
         self.clock.counters.update(bytes=counts["payload_bytes"], reads=runs(data))
 
+    def groups(self, source, info):
+        return batches(source, *info["domain"], info["single"])
+
     def direct(self, stats, info, names):
         sides = dict(zip(names, info["projected"], strict=True))
         source = sides[names[0]]
@@ -75,7 +78,7 @@ class Session:
         order = list(names[1:])
         previous, selected = {}, {}
         work, eliminated = Counter(), Counter()
-        for step, group in enumerate(batches(source, *info["domain"], info["single"])):
+        for step, group in enumerate(self.groups(source, info)):
             if step and self.multi != "window":
                 first = order[0]
                 order.sort(key=lambda t: Fraction(1+eliminated[t], 1+work[t]), reverse=True)
@@ -130,14 +133,14 @@ class Session:
         return {k: v for k, v in stats.items() if v}
 
 
-def expectations(graph, cases):
+def expectations(graph, cases, model=Session):
     members = {name: frozenset(s.values) for name, s in graph.lists.items()}
     known = {}
     rows = []
     for stage, cache, panel, arm, i in schedule():
         if stage != "diagnostic":
             continue
-        session = Session(graph, members, cache, arm)
+        session = model(graph, members, cache, arm)
         group = []
         for letter in "abab":
             names = tuple(cases[panel][i][letter])
