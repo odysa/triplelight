@@ -1334,3 +1334,95 @@ python3 "$U/forest_panel.py" --driver "$SWEEP" \
   --split /tmp/new-off.image /tmp/new-positive.image /tmp/new-cover.image \
   --output /tmp/new-split.jsonl
 ```
+
+## A39. Subject order from the same signed programs
+
+The A38 source path pays for a permutation of all m PS owners. Its cost
+is easy to overlook when reporting only POS results. A39
+(`31dd10a6b81aacfdc6e322cfa37849f134090458`) instead uses the identity
+
+```text
+membership(p,s) = core(p,s) XOR atom(p,s).
+```
+
+For a positive core the two inputs are disjoint. For a negative one
+the atom is a subset of the core. These two invariants make the same
+Boolean circuit correct for both signs. Direct atoms have an empty core,
+and pure progressions read a constant zero atom.
+
+Restore T once to r incidence labels in subject order. Stream the unary
+markers and accumulate one 64-subject word per atom. For each predicate,
+a rolling progression cursor computes its next 64 bits using the current
+offset, a period mask and the number of remaining hits. Steps above 64
+have at most one hit per word. XOR the corresponding atom mask, then
+transpose every 64-by-64 square with six bit-exchange stages. Each
+stage exchanges one bit of the predicate and subject addresses. Thus
+after all stages, scanning the set bits in predicate-word order emits
+the exact predicates of each subject in ascending order. A per-predicate
+cursor in B now obtains its next nonempty row. SOP also sorts each
+subject's object–predicate pairs. The sum over predicates of their largest
+row sizes bounds every subject degree and is used to admit this scratch
+before any result.
+
+```mermaid
+flowchart LR
+    subgraph A38
+      R[Atom incidence owners] --> M[Expand m rows]
+      M --> C[Histogram and m-slot permutation]
+    end
+    subgraph A39
+      T[r subject-ordered incidences] --> A[64-subject atom masks]
+      P[Rolling progression masks] --> X[XOR]
+      A --> X
+      X --> Q[Transpose 64 by 64 blocks]
+    end
+    Q --> B[Next PS row of each predicate]
+    C --> B
+    B --> Y[Object stream]
+```
+
+Aside from restoring Y and visiting edges, the source work is
+`O(r(1+w(k)) + S + ceil(S/64) (k + 64 ceil(P/64) log₂ 64) + m)`.
+It uses `O(r+k+P)` slots apart from the Y array and the SOP pair buffer.
+The accounting includes a sort position per delivered membership,
+temporary mask writes and the one-time program loads. No PS row tape
+is needed. Very sparse inputs with many predicates can waste considerable
+work evaluating empty words. In particular A39 does not touch the root
+cause of the sparse image increase.
+
+[Four rotating 10M arms](../bench/vldb/unified/succinct/results/forest-a39-split.jsonl)
+passed ordered proofs separately on SPO and SOP, followed by four timed
+rotations of each arm. Median process CPU includes startup and reopen.
+Peak RSS is the median over timed invocations.
+
+| Arm | CPU s | Peak RSS B | SPO ms | SOP ms |
+|---|---:|---:|---:|---:|
+| Flat sweep | 1.155 | 147537920 | 538 | 664 |
+| Cover with cycles | 1.605 | 132579328 | 822 | 1054 |
+| Positive with XOR | 1.169 | 122929152 | 592 | 703 |
+| Cover with XOR | 1.158 | 121126912 | 589 | 644 |
+
+The XOR path brings the two-scan CPU total close to the flat sweep at
+17.9% lower peak RSS. SPO still trails that sweep. The nominal SOP
+read count falls from 94,134,136 to 58,058,216 bytes. This is the
+operator's logical counter and cannot establish a physical I/O reduction.
+The two traces have appreciable wall-clock jitter.
+
+[64 further checked processes](../bench/vldb/unified/succinct/results/forest-a39-pilot.jsonl)
+rotate the same arms on both real pilots, 1M uniform and 1M sparse.
+Median SPO times for flat versus cover-XOR were respectively 3.01 and
+3.47 ms on ontology, 14.25 and 15.49 ms on citations, 41.50 and
+41.45 ms on uniform, and 266.60 and 322.02 ms on sparse. Sparse was
+forced to expose the loss. The A37 byte guard declines this image.
+
+Replay both A38 commands with `--panel a39`, binaries rebuilt from A39
+and fresh output paths. Audit archived receipts with
+`python3 "$U/forest_panel.py" --panel a39`. Direct activation requires
+`TL_SUCCINCT_SOURCE=transpose` and a signed sweep. The 86-test suite
+checks every unit basis vector of the transpose, strides 1 to 131,
+partial words, exact scratch rejection, early termination and up to
+1,024 predicates. Five independent 262-case runs also passed. Boolean
+bitmap operations and bit matrix transposition are standard. The
+architectural observation here is that the same signed representation
+supporting weighted ordinal rank also permits this source-order circuit
+with no materialized inverse.
