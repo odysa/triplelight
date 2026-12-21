@@ -109,12 +109,19 @@ fn both_logical_fences_precede_publishing_a_continuation() {
         let mut ids = [TermId(0); ROWS];
         let mut series = Series::new(idx.osp.as_ref().unwrap(), idx.codec.unwrap(), KEY);
         let project = |i, series: &mut Series<'_>, ids: &mut [TermId; ROWS], idx: &DiskIndex<3>| {
-            idx.project_with(i, &descriptor(i), KEY, ids, Some(series))
+            idx.project_with(
+                i,
+                &descriptor(i),
+                KEY,
+                ids,
+                Some(series),
+                std::iter::empty(),
+            )
         };
         for wrong in [0, 1] {
             assert_eq!(
                 project(0, &mut series, &mut ids, &idx).unwrap(),
-                (Some(TailSource::Shared), 0)
+                (Some(TailSource::Shared), Credit::default())
             );
             let old = idx.last_keys[wrong][2];
             idx.last_keys[wrong][2].0 += 3;
@@ -123,14 +130,21 @@ fn both_logical_fences_precede_publishing_a_continuation() {
             assert!(series.next.is_none());
             assert_eq!(
                 project(2, &mut series, &mut ids, &idx).unwrap(),
-                (Some(TailSource::Shared), 0)
+                (Some(TailSource::Shared), Credit::default())
             );
         }
         let mut broken = descriptor(0);
         broken[8] ^= 1;
         assert!(
-            idx.project_with(0, &broken, KEY, &mut ids, Some(&mut series))
-                .is_err()
+            idx.project_with(
+                0,
+                &broken,
+                KEY,
+                &mut ids,
+                Some(&mut series),
+                std::iter::empty()
+            )
+            .is_err()
         );
         let mut other = lane(&source);
         assert!(project(0, &mut other, &mut ids, &idx).is_err());
@@ -200,6 +214,83 @@ fn mixed_final_donor_charges_reused_input_but_cannot_seed_a_suffix() {
                 .unwrap(),
             (false, 0)
         );
+    }
+}
+
+#[test]
+fn each_alignment_reuses_only_suffixes_from_successful_lanes() {
+    let data = osp_rows();
+    for version in VERSIONS {
+        let (source, _) = index(&data, version);
+        let origin = (&source.file, source.codec.unwrap(), KEY);
+        let mut ids = [TermId(0); ROWS];
+        for skip in 1..ROWS {
+            let mut subject = lane(&source);
+            subject.run = Some(Run::default());
+            let descriptors: [_; 4] =
+                std::array::from_fn(|i| source.reference((i * ROWS + skip) as u64, ROWS));
+            for block in 0..4 {
+                let plan = descriptors[block..].iter().map(|b| b.as_slice());
+                let raw = &descriptors[block];
+                let (complete, credit) =
+                    Series::project(origin, block, raw, &mut ids, Some(&mut subject), plan)
+                        .unwrap();
+                let expected = if block == 0 {
+                    0
+                } else {
+                    source.blocks[block].length as usize
+                };
+                let start = block * ROWS + skip;
+                assert!(complete);
+                assert!(
+                    ids.iter()
+                        .copied()
+                        .eq(data[start..start + ROWS].iter().map(|r| r[1]))
+                );
+                assert_eq!(
+                    credit,
+                    Credit {
+                        lane: expected,
+                        overlap: expected
+                    }
+                );
+                subject.commit(block, raw, ROWS);
+            }
+        }
+    }
+}
+
+#[test]
+fn mixed_lanes_keep_raw_bytes_but_cannot_prove_continuation() {
+    let mut data = osp_rows();
+    data[ROWS - 1][2] = TermId(4);
+    for version in VERSIONS {
+        let (source, _) = index(&data, version);
+        let origin = (&source.file, source.codec.unwrap(), KEY);
+        let mut ids = [TermId(0); ROWS];
+        let mut subject = lane(&source);
+        subject.run = Some(Run::default());
+        let descriptors: [_; 3] =
+            std::array::from_fn(|i| source.reference((i * ROWS + 1) as u64, ROWS));
+        for block in 0..3 {
+            let plan = descriptors[block..].iter().map(|b| b.as_slice());
+            let raw = &descriptors[block];
+            let (complete, credit) =
+                Series::project(origin, block, raw, &mut ids, Some(&mut subject), plan).unwrap();
+            let size = source.blocks[block].length as usize;
+            assert_eq!(complete, block != 0);
+            assert_eq!(credit.overlap, if block == 0 { 0 } else { size });
+            assert_eq!(credit.lane, if block == 2 { size } else { 0 });
+            if complete {
+                let start = block * ROWS + 1;
+                assert!(
+                    ids.iter()
+                        .copied()
+                        .eq(data[start..start + ROWS].iter().map(|r| r[1]))
+                );
+                subject.commit(block, raw, ROWS);
+            }
+        }
     }
 }
 

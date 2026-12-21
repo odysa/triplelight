@@ -1,7 +1,8 @@
 //! A complete POS block that borrows two full OSP donors consumes a
 //! prefix of the second. Prove an adjacent borrow starts at exactly the
 //! next position of that same donor before avoiding another read.
-use super::{REFERENCE, ROWS};
+use super::{HEADER, MAX_BYTES, REFERENCE, ROWS, invalid, read_exact_at_traced, visit_interval};
+use std::{fs::File, io, ops::Range};
 
 pub(in crate::disk_index) struct Seam {
     next: usize,
@@ -40,7 +41,7 @@ impl Seam {
     /// For an exact continuation, return a one-donor descriptor, how many
     /// of its rows to take and how many authenticated bytes were reused.
     pub(in crate::disk_index) fn resume(
-        self,
+        &self,
         block: usize,
         bytes: &[u8],
         n: usize,
@@ -60,6 +61,110 @@ impl Seam {
         next[9] = bytes[9];
         next[10..16].copy_from_slice(&bytes[16..]);
         Some((next, usize::from(self.skip), usize::from(reused)))
+    }
+}
+
+/// Raw, consecutive OSP bytes. This is never a certificate. In particular,
+/// a mixed pair can leave its neighbor in this buffer without publishing
+/// any continuation or skipping the neighbor's input validation.
+#[derive(Default)]
+pub(in crate::disk_index) struct Run {
+    ranks: Range<usize>,
+    start: u64,
+    raw: Vec<u8>,
+}
+
+fn lengths(bytes: &[u8]) -> Option<[usize; 2]> {
+    if !full_pair(bytes, ROWS) || offset(bytes) < HEADER {
+        return None;
+    }
+    let lens = [
+        usize::from(size(bytes)),
+        usize::from(u16::from_le_bytes(bytes[16..18].try_into().unwrap())),
+    ];
+    lens.iter()
+        .all(|n| (27..=MAX_BYTES).contains(n))
+        .then_some(lens)
+}
+
+impl Run {
+    pub(in crate::disk_index) const CAP: usize = 2 * MAX_BYTES;
+    const RANKS: usize = 16;
+
+    /// The iterator contains consecutive, CRC-checked logical descriptors
+    /// confined to this fold's current selected span and positional read.
+    /// Return the raw overlap when the current rank was already fetched.
+    pub(in crate::disk_index) fn stage<'a>(
+        &mut self,
+        file: &File,
+        rank: usize,
+        omit_first: bool,
+        mut descriptors: impl Iterator<Item = &'a [u8]>,
+    ) -> io::Result<usize> {
+        let Some(mut prev) = descriptors.next() else {
+            return Ok(0);
+        };
+        let Some([a, b]) = lengths(prev) else {
+            return Ok(0);
+        };
+        if self.ranks.contains(&rank) {
+            return Ok(a);
+        }
+        self.ranks = 0..0;
+        let Some(mut right) = offset(prev).checked_add(a as u64) else {
+            return Ok(0);
+        };
+        let start = if omit_first { right } else { offset(prev) };
+        let mut len = if omit_first { b } else { a + b };
+        let mut count = 1;
+        for next in descriptors.take(Self::RANKS - 1) {
+            let Some([left_len, right_len]) = lengths(next) else {
+                break;
+            };
+            if offset(next) != right
+                || prev[8] != next[8]
+                || prev[16..] != next[10..16]
+                || len + right_len > Self::CAP
+            {
+                break;
+            }
+            let Some(following) = right.checked_add(left_len as u64) else {
+                break;
+            };
+            right = following;
+            prev = next;
+            len += right_len;
+            count += 1;
+        }
+        if count == 1 || start.checked_add(len as u64).is_none() {
+            return Ok(0);
+        }
+        let end = rank
+            .checked_add(count)
+            .ok_or_else(|| invalid("OSP run rank overflow"))?;
+        if self.raw.is_empty() {
+            self.raw.reserve_exact(Self::CAP);
+        }
+        self.raw.resize(len, 0);
+        read_exact_at_traced(file, &mut self.raw, start, Some(4))?;
+        self.start = start;
+        self.ranks = rank..end;
+        Ok(0)
+    }
+
+    pub(in crate::disk_index) fn visit(
+        &self,
+        file: &File,
+        rank: usize,
+        descriptor: &[u8],
+        n: usize,
+        visit: impl FnMut(&[u8], usize, Range<usize>) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let loaded = self
+            .ranks
+            .contains(&rank)
+            .then_some((self.start, self.raw.as_slice()));
+        visit_interval(file, loaded, descriptor, n, visit)
     }
 }
 
@@ -111,5 +216,49 @@ mod tests {
                 .resume(31, &second, 256)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn raw_runs_obey_byte_caps_and_do_not_bypass_validation() {
+        // Three 4,114-byte donors fill the cap exactly. A prior verified
+        // lane can omit the first and fit one more pair in the same read.
+        const LEN: usize = 4114;
+        let path = std::env::temp_dir().join(format!("tl-seam-run-{}", std::process::id()));
+        File::create_new(&path)
+            .unwrap()
+            .set_len(HEADER + 8 * LEN as u64)
+            .unwrap();
+        let source = File::open(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let mut sig = [0u8; 6];
+        sig[..2].copy_from_slice(&(LEN as u16).to_le_bytes());
+        let refs: [_; 5] = std::array::from_fn(|i| pair(HEADER + (i * LEN) as u64, 14, sig, sig));
+        for omit in [false, true] {
+            let mut run = Run::default();
+            let plan = refs.iter().map(|b| b.as_slice());
+            assert_eq!(run.stage(&source, 30, omit, plan).unwrap(), 0);
+            assert_eq!(run.raw.len(), Run::CAP);
+            assert_eq!(run.ranks, 30..32 + usize::from(omit));
+            assert_eq!(run.start, HEADER + if omit { LEN as u64 } else { 0 });
+            let plan = refs[1..].iter().map(|b| b.as_slice());
+            assert_eq!(run.stage(&source, 31, false, plan).unwrap(), LEN);
+            let err = run
+                .visit(&source, 31, &refs[1], ROWS, |_, _, _| panic!())
+                .unwrap_err();
+            assert!(err.to_string().contains("checksum"));
+            let err = run
+                .visit(&source, 31, &refs[4], ROWS, |_, _, _| panic!())
+                .unwrap_err();
+            assert!(err.to_string().contains("outside donor run"));
+        }
+        for at in 0..16 {
+            let mut altered = refs;
+            altered[1][at] ^= 1;
+            let mut run = Run::default();
+            let plan = altered.iter().map(|b| b.as_slice());
+            assert_eq!(run.stage(&source, 30, false, plan).unwrap(), 0);
+            assert!(run.ranks.is_empty());
+            assert!(run.raw.is_empty());
+        }
     }
 }
