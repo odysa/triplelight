@@ -185,3 +185,5 @@ A successful import or deep verification must include all six unsigned
 process counters taken before reaping. The failure replay accepts an
 explicitly unavailable final observation. The publication replay rejects
 it. Counts from wait4 remain separate.
+
+[Mirrored experiment plan and independent gate receipts](../bench/results/hdt-mirror-v1/)
