@@ -1,0 +1,401 @@
+{
+  "arq": "5.4.0",
+  "cases": [
+    {
+      "label": "predicates",
+      "ordered": false,
+      "sha256": "b36d489a228bd780e72d5fbec0ac443165718b8bb9eb2efa4d36626dbb549ffe",
+      "status": "ok",
+      "typed": [
+        115,
+        "04316dd7bb92ce054b80ea6edfcbbad422b8364e1550d9015514beb9d8715b9c"
+      ]
+    },
+    {
+      "label": "root",
+      "ordered": false,
+      "sha256": "d47c9b1dc4823bec53da865af906be418b861f7b0739d055e761a94241de7b5f",
+      "status": "ok",
+      "typed": [
+        1,
+        "8d96adfde8fe21acaa9c2231bcca363670b2fd49ca1532b40a216f8d09f66d25"
+      ]
+    },
+    {
+      "label": "root-zero",
+      "ordered": false,
+      "sha256": "f2e6846d55331f9edec118844ff06f72207f4d512bc8c8fe6a28db6f45dd1ff8",
+      "status": "ok",
+      "typed": [
+        1,
+        "429199f2d4d49c6203a9e4319dbf68e6e424279bdea776dbb6a0567b582e702b"
+      ]
+    },
+    {
+      "label": "ancestors",
+      "ordered": false,
+      "sha256": "512c45dfcba9fbed74918050f0830cd5dea7f3f1318aecb986617a98928fdc8c",
+      "status": "ok",
+      "typed": [
+        3,
+        "00a941238d59ed6f3452dbdb2e4d9ee711c36f3251aaa12f68d67803c0fc6bb1"
+      ]
+    },
+    {
+      "label": "descendants",
+      "ordered": false,
+      "sha256": "bb52d44e942370065e6f06703256418c6809daa31b7a87138656230c41b53374",
+      "status": "ok",
+      "typed": [
+        17,
+        "0fb53f17f381ac316d50f168a206bc751114aa6897501bbb92c550a207e77eb4"
+      ]
+    },
+    {
+      "label": "ordered-airports",
+      "ordered": true,
+      "sha256": "26b51dfaa74bca10eb2e60ae93c198c92713577cbfad36c480e37bf8d5643b9e",
+      "status": "ok",
+      "typed": [
+        7,
+        "422039b1e509433337ecb136c7c6841208dd5ab2c54647322a90cab0f0642ec7"
+      ]
+    },
+    {
+      "label": "inverse-descendants",
+      "ordered": false,
+      "sha256": "1eb6080cab395398750088574b76adc2dbbd508a9a0b841945f120cd4c8e1246",
+      "status": "ok",
+      "typed": [
+        17,
+        "0fb53f17f381ac316d50f168a206bc751114aa6897501bbb92c550a207e77eb4"
+      ]
+    },
+    {
+      "label": "absent",
+      "ordered": false,
+      "sha256": "f78fb2229f19ce995e0b48a97f3fadabf90b821bafaa0a6d2edce2193ed8874d",
+      "status": "ok",
+      "typed": [
+        1,
+        "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+      ]
+    },
+    {
+      "label": "typed-targets",
+      "ordered": false,
+      "sha256": "6210067140c5c8ff7d37b7949c21ca454c5a507b0a077e68eb65187bb85db1b1",
+      "status": "ok",
+      "typed": [
+        1,
+        "129a1b55b62997864d751dac7b211bef90847ee4357d0a0fa206a9816723c415"
+      ]
+    },
+    {
+      "label": "births",
+      "ordered": false,
+      "sha256": "6d3b1a6c2d6f6484a8b232e431563acb8dc28f95c62f75ab15b6a4962fbeb357",
+      "status": "ok",
+      "typed": [
+        4305,
+        "6167041ee10ed1bcd61699b7c8b9e5ad847d936b598c01cedf31c838a31564a7"
+      ]
+    },
+    {
+      "label": "births-count",
+      "ordered": false,
+      "sha256": "f848a2b0c8755ad2e330478cb353e36de5576ea1ed54fc7b22520c480d728c87",
+      "status": "ok",
+      "typed": [
+        1,
+        "e599d530e9f7e54d6506acac0381965e393902e15070501332c88038f14b9970"
+      ]
+    },
+    {
+      "label": "birth-labels",
+      "ordered": false,
+      "sha256": "6ebf15e0258012e4669b714a6100d11c5e94f7bc0d98af6fc3ce4460fe7c9945",
+      "status": "ok",
+      "typed": [
+        1,
+        "f331999c0fab858834782ad24082c13673ea5448926cc061cdaca646fd6428e3"
+      ]
+    },
+    {
+      "label": "birth-nationalities",
+      "ordered": false,
+      "sha256": "84ad90ddc10f10694a69cdc17e86569467c7d2062dd14efa30197fad7e078cef",
+      "status": "ok",
+      "typed": [
+        1,
+        "cd9027a167c1f88ea71fc43ea4377857e481470c55067db4d28fbe5ebff28261"
+      ]
+    },
+    {
+      "label": "place-points",
+      "ordered": false,
+      "sha256": "36742827c66245f8a4b22d33b503350f0ebb171579990ebacb20fb736a534149",
+      "status": "ok",
+      "typed": [
+        3368,
+        "65d14db6af3d43357cb8df0d861030ce47e68ba27d3ed553b7ea0a005b30577f"
+      ]
+    },
+    {
+      "label": "place-names",
+      "ordered": false,
+      "sha256": "cb092359be5c709eac674f33b42a39ac480b4fac9c41cb47d1dee65632f8d294",
+      "status": "ok",
+      "typed": [
+        1,
+        "b5f44b896a2f6676af089bf9891e9b16c94bb976b96bbaa4950dcc3786774622"
+      ]
+    },
+    {
+      "label": "location",
+      "ordered": false,
+      "sha256": "db1c379558627d8287e1261f3a02f0a957072629c0d67e5c1311049635de3647",
+      "status": "ok",
+      "typed": [
+        316,
+        "7d3e28fc0385a28ca18f3e23c7384ecb64f54903b666d4ae8a14c9fe71e39a92"
+      ]
+    },
+    {
+      "label": "inverse-location",
+      "ordered": false,
+      "sha256": "47b0281c97839323dc4bdd9817e8ca94377cea2be8b5d30a565cef981f24ab0b",
+      "status": "ok",
+      "typed": [
+        316,
+        "7d3e28fc0385a28ca18f3e23c7384ecb64f54903b666d4ae8a14c9fe71e39a92"
+      ]
+    },
+    {
+      "label": "located",
+      "ordered": false,
+      "sha256": "1bd0baf19dead5f1b0bffa0c329174df66c142f5dd7084892e2e7e7c9f887a8c",
+      "status": "ok",
+      "typed": [
+        561,
+        "5aff2faf4e813eb3362d329669c70904a3660cfec6a4ff796081053f32c24b53"
+      ]
+    },
+    {
+      "label": "located-count",
+      "ordered": false,
+      "sha256": "41f5729f1a88fb81fd49d6f18ad0213ed9f2575c059e9e9b1a27193d5e00d2cc",
+      "status": "ok",
+      "typed": [
+        1,
+        "cb806210a6881a5c304bce88db210be2a4f87735184a8837603b935e7707f6c0"
+      ]
+    },
+    {
+      "label": "duplicates",
+      "ordered": false,
+      "sha256": "8d903d6b5e1828b9e1bc6f1d88b4f860f52dacd04e13a7bf3343d439af49f0a8",
+      "status": "ok",
+      "typed": [
+        12,
+        "dbcb0f4e1a3637caf1b1721b2b8f37cc427da0e9613bb20dfe78226fc59cf843"
+      ]
+    },
+    {
+      "label": "duplicates-count",
+      "ordered": false,
+      "sha256": "1aa82f0e52784e9a3284aefafd6a46e5efa88694ead7841c610f7b8317b4dc1f",
+      "status": "ok",
+      "typed": [
+        1,
+        "ca2d0825e2fda5d1f667d05518033c958702884e978d5a42fc64dba76ca2c51d"
+      ]
+    },
+    {
+      "label": "duplicates-inverse",
+      "ordered": false,
+      "sha256": "8db82cdd6d1f4f93772a80d84b43739a44202e746eebf09b13dc825296001a92",
+      "status": "ok",
+      "typed": [
+        12,
+        "dbcb0f4e1a3637caf1b1721b2b8f37cc427da0e9613bb20dfe78226fc59cf843"
+      ]
+    },
+    {
+      "label": "cycles",
+      "ordered": false,
+      "sha256": "18aa22af2f1b17ea1b0d48f351231817e0f9c61afd6d6feea83094cb544a31a6",
+      "status": "ok",
+      "typed": [
+        3,
+        "35ccdb15f47531cd9bf82b24d74837ef020ffa896b42c45b5c8216647d49844d"
+      ]
+    },
+    {
+      "label": "absent-cycle",
+      "ordered": false,
+      "sha256": "e5ce59e97b09d8cade4b7407d811d883a8d9eea9dce72839486fa08ca8b77fba",
+      "status": "ok",
+      "typed": [
+        1,
+        "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+      ]
+    },
+    {
+      "label": "capital-pairs",
+      "ordered": false,
+      "sha256": "87077e00f38064f9d4e34e5da3a17568db76a2054af7777244f6f1bd45709809",
+      "status": "ok",
+      "typed": [
+        1,
+        "1d39e5ae72d452053253c080b76a8aa9b2729a9db188ac036701645bcff581b4"
+      ]
+    },
+    {
+      "label": "capital-points",
+      "ordered": false,
+      "sha256": "c0280ccbce55c76a3c87954a1a5347a42c8b12518a3a41a0e46d25ea190c0ef3",
+      "status": "ok",
+      "typed": [
+        1,
+        "f9c06ad983ec15220e0ec24388e12f2518b9bf76d3bca4f57d60b14f1f3daa80"
+      ]
+    },
+    {
+      "label": "labels",
+      "ordered": false,
+      "sha256": "f6e304a92234af82233f3ea35ab091fc0af401994c9747f4e4d1f814636861cb",
+      "status": "ok",
+      "typed": [
+        4,
+        "b29f272f34ea2610bcf4655a806f40e9cd552c31384472c8620edef908e944e1"
+      ]
+    },
+    {
+      "label": "japanese",
+      "ordered": false,
+      "sha256": "d35b44f9a348a6ad319fce576b200ce9bf459198cee0743c326fcbd641d3380a",
+      "status": "ok",
+      "typed": [
+        1,
+        "3bf443df81d2160ddf594f81029b005b2d19105789af2a999e2a5d5a958e9592"
+      ]
+    },
+    {
+      "label": "label-targets",
+      "ordered": false,
+      "sha256": "8b8962ec3f741983a417c4f53672c214c9d17a83123ca768e884ec765398710c",
+      "status": "ok",
+      "typed": [
+        3,
+        "920a98e7b4c6ba5c9eee82f833b5d40ff3abe8d02be0804e37b97ffd39a4ffc4"
+      ]
+    },
+    {
+      "label": "label-inverse",
+      "ordered": false,
+      "sha256": "bcaa1f8e0cab484e9b083175773ee2921a49fa7d396eb5dd41652f4d480ca2fa",
+      "status": "ok",
+      "typed": [
+        3,
+        "920a98e7b4c6ba5c9eee82f833b5d40ff3abe8d02be0804e37b97ffd39a4ffc4"
+      ]
+    },
+    {
+      "label": "literal-identity",
+      "ordered": false,
+      "sha256": "a4b8174e6af39b618b91e8cc04808e66a359ac44bc918eb4aa981478bb76d1dd",
+      "status": "ok",
+      "typed": [
+        3,
+        "10989e5412b443e2f6e9a9d96c821948d37b6d8eb3dbecfaca9cf997c8ed9992"
+      ]
+    },
+    {
+      "label": "language-miss",
+      "ordered": false,
+      "sha256": "165e9d84a2b59082734068f08cd8e07cfc83909f9a2b25c33895baf432f87371",
+      "status": "ok",
+      "typed": [
+        0,
+        "f829276228788f01b27bba528108868082baeba67d87b778c856225c187d78c5"
+      ]
+    },
+    {
+      "label": "population",
+      "ordered": false,
+      "sha256": "83a284af0b7761d4a199b9ac687168bd1488aae39031fb4ff117fcde5ff68c16",
+      "status": "ok",
+      "typed": [
+        1,
+        "5f0f010e88b7d008b5e5647f0499d44876ae2fd0c72a905ac6adac4430e7cb98"
+      ]
+    },
+    {
+      "label": "large-population",
+      "ordered": false,
+      "sha256": "fc52ac9986addaa55aa8140d332b0a9325a32296834d2f78a6ea243f7b9f600b",
+      "status": "ok",
+      "typed": [
+        1,
+        "35306519658df23271f8badf71ec2a90ace942636f994edbc02fd37ef3f710c4"
+      ]
+    },
+    {
+      "label": "creation-date",
+      "ordered": false,
+      "sha256": "de2f96813ef9330daaf1aeebf9a0bb7d48bd858a85171d0317d31308f316dcba",
+      "status": "ok",
+      "typed": [
+        1,
+        "ec6db42d61e3022fec91f88e80cb4d990aa7f25ce5e16cf1ca26b175621fe694"
+      ]
+    },
+    {
+      "label": "offset-date",
+      "ordered": false,
+      "sha256": "1a24e95206bd7bbcb1247035e35a4a064a000baa5bc5414ae7878d83acece95a",
+      "status": "ok",
+      "typed": [
+        1,
+        "1ae1f3dbe00db8446a84567399f305079599b5a8cae6af1003c74b77c4b8656b"
+      ]
+    },
+    {
+      "label": "page-literals",
+      "ordered": false,
+      "sha256": "6157f657bedd47622e842805b01c41e3300433654357ce8a889c24a7ab254a13",
+      "status": "ok",
+      "typed": [
+        0,
+        "9affdadb9bff5546e53bf33a09795500eaa1e676f43bf312e66a48e31197fcdc"
+      ]
+    },
+    {
+      "label": "pages-after-path",
+      "ordered": false,
+      "sha256": "7f44a2c1a30c266add1b40791b13654e8e05fa1f9b535a9516614256739d9370",
+      "status": "ok",
+      "typed": [
+        1,
+        "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+      ]
+    }
+  ],
+  "exceptions": {
+    "arq": {
+      "literal-identity": "disagreement",
+      "typed-targets": "timeout"
+    },
+    "ox": {
+      "population": "disagreement"
+    }
+  },
+  "format": "yago-suite-v1",
+  "nt": "bfdf618c237b6cee359d1b9e321ba0a0a1f054d356fc298ea1c8339f24115ec2",
+  "pyoxigraph": "0.5.13",
+  "queries_sha256": "9c134198793c85f818789aab9c00154e3f640151fbf478d024fd6222132d4f56",
+  "reference_method": "direct graph equations confirmed by at least one of ARQ or PyOxigraph",
+  "reference_version": "yago-equations-v1",
+  "triples": 299694
+}

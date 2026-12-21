@@ -1,0 +1,154 @@
+{
+  "absent": [
+    1,
+    "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+  ],
+  "absent-cycle": [
+    1,
+    "6062332a76e3fc21f3327d364468b9f3e6af866680a519db6d2589e47994e94b"
+  ],
+  "ancestors": [
+    3,
+    "00a941238d59ed6f3452dbdb2e4d9ee711c36f3251aaa12f68d67803c0fc6bb1"
+  ],
+  "birth-labels": [
+    1,
+    "0c4443e82633ae2a41a3cbee6760ff2d9ca226f43e0d2b64e652dcd5596624e5"
+  ],
+  "birth-nationalities": [
+    1,
+    "cd9027a167c1f88ea71fc43ea4377857e481470c55067db4d28fbe5ebff28261"
+  ],
+  "births": [
+    4305,
+    "6167041ee10ed1bcd61699b7c8b9e5ad847d936b598c01cedf31c838a31564a7"
+  ],
+  "births-count": [
+    1,
+    "e599d530e9f7e54d6506acac0381965e393902e15070501332c88038f14b9970"
+  ],
+  "capital-pairs": [
+    1,
+    "1d39e5ae72d452053253c080b76a8aa9b2729a9db188ac036701645bcff581b4"
+  ],
+  "capital-points": [
+    1,
+    "f9c06ad983ec15220e0ec24388e12f2518b9bf76d3bca4f57d60b14f1f3daa80"
+  ],
+  "creation-date": [
+    1,
+    "ec6db42d61e3022fec91f88e80cb4d990aa7f25ce5e16cf1ca26b175621fe694"
+  ],
+  "cycles": [
+    3,
+    "35ccdb15f47531cd9bf82b24d74837ef020ffa896b42c45b5c8216647d49844d"
+  ],
+  "descendants": [
+    17,
+    "0fb53f17f381ac316d50f168a206bc751114aa6897501bbb92c550a207e77eb4"
+  ],
+  "duplicates": [
+    12,
+    "dbcb0f4e1a3637caf1b1721b2b8f37cc427da0e9613bb20dfe78226fc59cf843"
+  ],
+  "duplicates-count": [
+    1,
+    "ca2d0825e2fda5d1f667d05518033c958702884e978d5a42fc64dba76ca2c51d"
+  ],
+  "duplicates-inverse": [
+    12,
+    "dbcb0f4e1a3637caf1b1721b2b8f37cc427da0e9613bb20dfe78226fc59cf843"
+  ],
+  "inverse-descendants": [
+    17,
+    "0fb53f17f381ac316d50f168a206bc751114aa6897501bbb92c550a207e77eb4"
+  ],
+  "inverse-location": [
+    316,
+    "7d3e28fc0385a28ca18f3e23c7384ecb64f54903b666d4ae8a14c9fe71e39a92"
+  ],
+  "japanese": [
+    1,
+    "3bf443df81d2160ddf594f81029b005b2d19105789af2a999e2a5d5a958e9592"
+  ],
+  "label-inverse": [
+    4,
+    "caaae95e392b9f2ccc30ec4883604f592420a690631644952cb5d97e2da34db3"
+  ],
+  "label-targets": [
+    4,
+    "caaae95e392b9f2ccc30ec4883604f592420a690631644952cb5d97e2da34db3"
+  ],
+  "labels": [
+    314,
+    "38d67212df096186c0aa6a2667c7149cf7b534c5832209a62c65e814f5fe4753"
+  ],
+  "language-miss": [
+    0,
+    "f829276228788f01b27bba528108868082baeba67d87b778c856225c187d78c5"
+  ],
+  "large-population": [
+    1,
+    "35306519658df23271f8badf71ec2a90ace942636f994edbc02fd37ef3f710c4"
+  ],
+  "literal-identity": [
+    4,
+    "d9cd120c3317f1073a4f19dd9fc3c12981a7c8623486856cd99dd21389622166"
+  ],
+  "located": [
+    561,
+    "5aff2faf4e813eb3362d329669c70904a3660cfec6a4ff796081053f32c24b53"
+  ],
+  "located-count": [
+    1,
+    "cb806210a6881a5c304bce88db210be2a4f87735184a8837603b935e7707f6c0"
+  ],
+  "location": [
+    316,
+    "7d3e28fc0385a28ca18f3e23c7384ecb64f54903b666d4ae8a14c9fe71e39a92"
+  ],
+  "offset-date": [
+    1,
+    "1ae1f3dbe00db8446a84567399f305079599b5a8cae6af1003c74b77c4b8656b"
+  ],
+  "ordered-airports": [
+    7,
+    "422039b1e509433337ecb136c7c6841208dd5ab2c54647322a90cab0f0642ec7"
+  ],
+  "page-literals": [
+    348,
+    "4c0d5bfd59d6d3a44c245c5ccddd9a9ee551e215b93962a32a6416cbdcefa715"
+  ],
+  "pages-after-path": [
+    1,
+    "655e6da7f89e439b9533a4e2f98f87af50802c00347cc50244ef3899f299204b"
+  ],
+  "place-names": [
+    1,
+    "18f23fe05a976c3723cad53832c0ba08ea63e400b15271ff378cb870ca2130de"
+  ],
+  "place-points": [
+    3368,
+    "65d14db6af3d43357cb8df0d861030ce47e68ba27d3ed553b7ea0a005b30577f"
+  ],
+  "population": [
+    1,
+    "5f0f010e88b7d008b5e5647f0499d44876ae2fd0c72a905ac6adac4430e7cb98"
+  ],
+  "predicates": [
+    116,
+    "417e54d34db9cbad463fb430dc5868a17dc102d2d087ede3e4d75caec62afaed"
+  ],
+  "root": [
+    1,
+    "8d96adfde8fe21acaa9c2231bcca363670b2fd49ca1532b40a216f8d09f66d25"
+  ],
+  "root-zero": [
+    1,
+    "429199f2d4d49c6203a9e4319dbf68e6e424279bdea776dbb6a0567b582e702b"
+  ],
+  "typed-targets": [
+    1,
+    "129a1b55b62997864d751dac7b211bef90847ee4357d0a0fa206a9816723c415"
+  ]
+}
