@@ -201,3 +201,7 @@ MB with 15 GiB left free. OS file-size limits constrain the known
 This control-specific guard uses knowledge of the archived image.
 It must not be interpreted as a proportional storage bound on other
 graphs. Process peaks are diagnostic. Partial logs survive any failure.
+
+The [ordered verifier](replay.md) gives the predeclared size thresholds,
+the finer 13-column admission predicate and independent SPO, POS and OPS
+comparisons. The verifier runs separately from construction.
