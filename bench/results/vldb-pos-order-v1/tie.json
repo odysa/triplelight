@@ -1,0 +1,139 @@
+{
+  "binary": "2e698f0f669c950542e5197dd105b1094a78032f5e6148b4fd0c8a32f9609109",
+  "certificate": {
+    "fallback_lower": 524921000,
+    "fallback_upper": 525160000,
+    "fraction": [
+      523963000,
+      523724000
+    ],
+    "lower": 524921000,
+    "max_frame": 283,
+    "overflows": 1,
+    "runs": 1,
+    "upper": 525160000
+  },
+  "files": {
+    "independent": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "ac3d4f178c3e1dcc89b6a5935e643bc7b5203693963a6a161e390118f5133bc5"
+      },
+      "dictionary.unified": {
+        "bytes": 1306375,
+        "sha256": "fb212a0eb729102e0439d1662a928ccd59bfd25de46d020652dcb10352c86123"
+      },
+      "osp": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "pos": {
+        "bytes": 295769,
+        "sha256": "4a37b70f8cf6ed753245cb8cb8e754c222a537f7b3727dd3c02fec7153ef91b7"
+      },
+      "pso": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "spo": {
+        "bytes": 88121,
+        "sha256": "287e3301350748fdf4018f9993ce16d3550f9c5617022e3379058e23f30d3301"
+      }
+    },
+    "priced": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "ac3d4f178c3e1dcc89b6a5935e643bc7b5203693963a6a161e390118f5133bc5"
+      },
+      "dictionary.unified": {
+        "bytes": 1306375,
+        "sha256": "fb212a0eb729102e0439d1662a928ccd59bfd25de46d020652dcb10352c86123"
+      },
+      "osp": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "pos": {
+        "bytes": 295769,
+        "sha256": "4a37b70f8cf6ed753245cb8cb8e754c222a537f7b3727dd3c02fec7153ef91b7"
+      },
+      "pso": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "spo": {
+        "bytes": 88121,
+        "sha256": "287e3301350748fdf4018f9993ce16d3550f9c5617022e3379058e23f30d3301"
+      }
+    },
+    "shared": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "e4641c353486bd07bbe91f45d690b5551e9cce57c8c1260e3f8804d57912239c"
+      },
+      "dictionary.unified": {
+        "bytes": 1306375,
+        "sha256": "fb212a0eb729102e0439d1662a928ccd59bfd25de46d020652dcb10352c86123"
+      },
+      "osp": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "pos": {
+        "bytes": 53822,
+        "sha256": "52e2bf1ebcceb228fe91d58cc1b7095accf0d08ccc1115f73036b2337fa5b22f"
+      },
+      "pso": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "spo": {
+        "bytes": 88121,
+        "sha256": "287e3301350748fdf4018f9993ce16d3550f9c5617022e3379058e23f30d3301"
+      }
+    },
+    "witness": {
+      "MANIFEST": {
+        "bytes": 170,
+        "sha256": "da9eb74b94bfd032c7359a1f128bdc547e4c22cd469c97df436eee950c944a31"
+      },
+      "dictionary.unified": {
+        "bytes": 1306375,
+        "sha256": "fb212a0eb729102e0439d1662a928ccd59bfd25de46d020652dcb10352c86123"
+      },
+      "osp": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "pos": {
+        "bytes": 295508,
+        "sha256": "4804414b64a7e3473d020c5f312e9522fc2d1ec7956902e847b442f7e717831f"
+      },
+      "pso": {
+        "bytes": 295769,
+        "sha256": "a2593f79451e41da0a2e3d4838b0f696f7921891765024109562ad77a34ee213"
+      },
+      "spo": {
+        "bytes": 88121,
+        "sha256": "287e3301350748fdf4018f9993ce16d3550f9c5617022e3379058e23f30d3301"
+      }
+    }
+  },
+  "revision": "5b40ae905eef961b4dbcee5cfb9d0ba921b8ce25",
+  "source": "4fd57b6ca95aece0255518b44136b87e2df10be8ef19d9390c0c8d8aac3e36b5",
+  "verified": [
+    "independent",
+    "shared",
+    "priced",
+    "witness"
+  ],
+  "witness": {
+    "donor": 283,
+    "extents": 1,
+    "primary": 262080,
+    "references": 1,
+    "requests": 1,
+    "score": 524921000,
+    "stored": 262080
+  }
+}

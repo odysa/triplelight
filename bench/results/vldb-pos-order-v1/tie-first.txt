@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "bench/vldb/packed_study/pos_tie.py", line 108, in <module>
+    print(json.dumps(trial(args.release, args.fresh_work), indent=2, sort_keys=True))
+                     ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/packed_study/pos_tie.py", line 85, in trial
+    mixed(stores["independent"], stores["shared"], store)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/packed_study/pos_tie.py", line 63, in mixed
+    check = Index(target / "pos", stack)
+  File "bench/vldb/verify_frames.py", line 143, in __init__
+    check(checksum.digest() == data[-32:], f"{path} directory checksum mismatch")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "bench/vldb/verify_frames.py", line 32, in check
+    raise ValueError(message)
+ValueError: witness/pos directory checksum mismatch
