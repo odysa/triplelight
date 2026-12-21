@@ -279,3 +279,82 @@ fn overflow_and_constant_alphabets() {
         check_lookups(&index, &rows, order, rows[101]);
     }
 }
+
+#[test]
+fn weighted_boundaries_uneven_groups_and_reverse_joins() {
+    let mut rows = Vec::new();
+    for i in 0..1031u64 {
+        let s = i * 3;
+        rows.push([s, 7, 0]);
+        if i % 3 != 1 {
+            rows.push([s, 13, 2]);
+        }
+        if (50..1010).contains(&i) {
+            rows.push([s, 7, 2]);
+        }
+        if i % 23 == 0 {
+            rows.push([s, 19, 2]);
+        }
+        if i % 193 == 0 {
+            rows.push([s, 19, 1]);
+        }
+        for j in 0..(i % 9) {
+            rows.push([s, 13, 3 + j]);
+        }
+    }
+    rows.sort_unstable();
+    let index = Relation::open(&image(&rows)).unwrap();
+    let order = ORDERS[3];
+    let occ = |p, u| {
+        rows.iter()
+            .filter_map(|&[s, a, b]| (a == p && b == u).then_some(s))
+            .collect::<BTreeSet<_>>()
+    };
+    for a in [[7, 0], [7, 2], [13, 2], [19, 1], [19, 2], [19, 3]] {
+        let left = occ(a[0], a[1]);
+        for b in [[7, 0], [7, 2], [13, 2], [19, 1], [19, 2], [19, 3]] {
+            let right = occ(b[0], b[1]);
+            let mut work = Work::default();
+            let expected: Vec<_> = left.intersection(&right).copied().collect();
+            assert_eq!(
+                index.intersect_count((order, a), (order, b), &mut work),
+                expected.len() as u64
+            );
+            let mut actual = Vec::new();
+            index.intersect((order, a), (order, b), &mut work, &mut |v| {
+                actual.push(v);
+                true
+            });
+            assert_eq!(actual, expected);
+            assert_eq!((work.buffered, work.sorted, work.decoded), (0, 0, 0));
+        }
+        for start in [0, 1, 31, 92, 1000, 3090, u64::MAX] {
+            for end in [31, 3090, 3091, u64::MAX] {
+                let mut actual = Vec::new();
+                let expected: Vec<_> = left
+                    .iter()
+                    .copied()
+                    .filter(|&v| start <= v && v < end)
+                    .collect();
+                index.visit(
+                    order,
+                    &a,
+                    start,
+                    Some(end),
+                    &mut Work::default(),
+                    &mut |t| {
+                        actual.push(t[0]);
+                        true
+                    },
+                );
+                assert_eq!(actual, expected);
+            }
+        }
+    }
+    let mut work = Work::default();
+    assert_eq!(
+        index.seek(order, &[7, 0], 3089, &mut work),
+        Some([3090, 7, 0])
+    );
+    assert!(work.read_bytes < 16_384);
+}

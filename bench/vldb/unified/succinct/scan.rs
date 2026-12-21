@@ -1,12 +1,12 @@
 //! Endpoint navigation stays in ordinal space. Only emission translates
 //! selected columns back into external u64 IDs.
 use super::bits::Span;
-use super::Relation;
+use super::{reverse::Reverse, Relation};
 use crate::contract::{Order, Work};
 
 pub(super) enum Tail {
     Objects(Span),
-    Subjects(Span),
+    Subjects(Reverse),
     Predicates { subject: usize, object: usize },
 }
 
@@ -15,7 +15,7 @@ type IdSink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 
 impl Relation {
     /// Recover (s,p) without needing either label as a hint.
-    fn endpoints(&self, terminal: usize, w: &mut Work) -> (usize, usize) {
+    pub(super) fn endpoints(&self, terminal: usize, w: &mut Work) -> (usize, usize) {
         let (_, e) = self.objects.back(terminal, w);
         let r = self.edges.owner(e, w);
         self.label(r, w)
@@ -65,7 +65,11 @@ impl Relation {
         match col {
             0 => {
                 let edges = self.edges.expand(self.p_rows(p, w), w);
-                Some(Tail::Subjects(self.objects.map(edges, o, w)))
+                Some(Tail::Subjects(Reverse::new(
+                    p,
+                    o,
+                    self.objects.map(edges, o, w),
+                )))
             }
             1 => Some(Tail::Predicates {
                 subject: s,
@@ -78,7 +82,8 @@ impl Relation {
 
     pub(super) fn cardinality(&self, query: Tail, w: &mut Work) -> usize {
         match query {
-            Tail::Objects(r) | Tail::Subjects(r) => r.len(),
+            Tail::Objects(r) => r.len(),
+            Tail::Subjects(r) => r.len(),
             Tail::Predicates { .. } => {
                 let mut n = 0;
                 self.enumerate(query, 0..self.domain[1].len(), w, &mut |_, _| {
@@ -150,19 +155,7 @@ impl Relation {
     pub(super) fn enumerate(&self, q: Tail, band: Span, w: &mut Work, emit: &mut IdSink) -> bool {
         match q {
             Tail::Objects(r) => self.object_row(r, band, w, emit),
-            Tail::Subjects(r) => {
-                // Terminal occurrences of O within one P have stable S order.
-                for y in r {
-                    let (s, _) = self.endpoints(y, w);
-                    if s >= band.end {
-                        break;
-                    }
-                    if s >= band.start && !emit(s, w) {
-                        return false;
-                    }
-                }
-                true
-            }
+            Tail::Subjects(r) => self.reverse_band(r, band, w, emit),
             Tail::Predicates { subject, object } => {
                 self.predicates_between(subject, object, band, w, emit)
             }
@@ -253,13 +246,12 @@ impl Relation {
             [1, 2, 0] => {
                 let edges = self.edges.expand(self.p_rows(id, w), w);
                 return self.objects.leaves(edges, &band, w, &mut |o, occ, w| {
-                    for y in occ {
-                        let (s, _) = self.endpoints(y, w);
-                        if !emit([s, id, o], w) {
-                            return false;
-                        }
-                    }
-                    true
+                    self.reverse_band(
+                        Reverse::new(id, o, occ),
+                        0..self.domain[0].len(),
+                        w,
+                        &mut |s, w| emit([s, id, o], w),
+                    )
                 });
             }
             [2, 1, 0] => {
