@@ -77,6 +77,11 @@ fn select(mut mask: u64, n: usize) -> usize {
 }
 
 impl Stream {
+    pub(super) fn plane(&self, block: usize, bit: usize) -> u64 {
+        debug_assert!(bit < self.bits);
+        self.data[block * (self.bits + 1) + 1 + bit]
+    }
+
     /// Use the packed words in order. The scanner must own the
     /// boundary word across neighboring source bands.
     pub(super) fn blocks(&self) -> impl ExactSizeIterator<Item = &[u64]> {

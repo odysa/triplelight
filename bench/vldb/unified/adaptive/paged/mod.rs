@@ -6,6 +6,7 @@ mod read;
 #[cfg(test)]
 mod tests;
 pub(super) use build::{grid, write, Plan};
+pub(super) use read::reach::{reach, Proofs, Round, Search};
 pub(super) use read::{
     batch, endpoint_counts, Archive, Batch, Join, Query, Schedule, Sharing, Traffic, Witnesses,
 };

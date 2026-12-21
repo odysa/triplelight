@@ -4,6 +4,7 @@ mod deferred;
 pub(crate) use deferred::Join;
 mod join;
 mod merge;
+pub(crate) mod reach;
 use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::Relation,

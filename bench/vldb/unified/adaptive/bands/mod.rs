@@ -8,6 +8,8 @@ mod pruning;
 mod rectangle;
 mod selector;
 mod stream;
+mod transfer;
+pub(crate) use transfer::{Expansion, Flow};
 mod weights;
 use super::{
     image::{guard, Field, Input, Sink},

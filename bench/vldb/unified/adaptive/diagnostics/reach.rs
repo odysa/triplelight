@@ -1,0 +1,111 @@
+//! One weighted batch with explicit duplicate replay and layer receipts.
+use super::{Archive, Meter, Traffic};
+use crate::{
+    adaptive::{Expansion, Flow},
+    paged::{reach, Proofs, Round, Search},
+};
+use std::{
+    fs::{self, File},
+    io,
+    time::Instant,
+};
+
+fn number(bytes: &[u8]) -> u64 {
+    u64::from_le_bytes(bytes[..8].try_into().unwrap())
+}
+
+pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
+    let data = fs::read(trace)?;
+    assert!(data.len() >= 16);
+    let predicate = number(&data);
+    let star = match number(&data[8..]) {
+        0 => false,
+        1 => true,
+        _ => panic!("invalid closure"),
+    };
+    let (rows, tail) = data[16..].as_chunks::<24>();
+    assert!(tail.is_empty());
+    let pairs: Vec<_> = rows.iter().map(|r| [number(r), number(&r[8..])]).collect();
+    let expansion = match method {
+        "reach_neighbors" => Expansion::Neighbors,
+        "reach_split" => Expansion::Split,
+        "reach_exact" => Expansion::Exact,
+        "reach_density" | "reach_serial" => Expansion::Density,
+        _ => unreachable!(),
+    };
+    let search = Search {
+        predicate,
+        star,
+        expansion,
+        serial: method == "reach_serial",
+    };
+    let mut meter = Meter {
+        file: File::open(path)?,
+        bytes: 0,
+        reads: 0,
+        seeks: 0,
+    };
+    let mut t = Traffic::default();
+    let started = Instant::now();
+    let mut archive = Archive::open(&mut meter, &mut t)?;
+    let Proofs {
+        accepted,
+        rounds,
+        flow,
+    } = reach(&mut archive, search, &pairs, &mut t)?;
+    let mass: u128 = accepted
+        .iter()
+        .map(|&i| u128::from(number(&rows[i][16..])))
+        .sum();
+    let ns = started.elapsed().as_nanos();
+    let Meter {
+        bytes,
+        reads,
+        seeks,
+        ..
+    } = meter;
+    let Traffic {
+        directory,
+        images,
+        leaves,
+        local: w,
+        schedule,
+        ..
+    } = t;
+    assert_eq!(bytes, directory + images);
+    assert_eq!(seeks, leaves + schedule.directory_calls);
+    let Flow {
+        words,
+        budget,
+        terminals,
+        tested,
+        direct,
+        complete,
+        pruned,
+        thresholds,
+        entries,
+    } = flow;
+    let layers: usize = rounds.iter().map(|r| 2 * r.selected.len()).sum();
+    let count = rounds.len();
+    println!(
+        r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"layers":{layers},"rounds":{count},"mass":{mass},"accepted":{accepted:?},"words":{words},"budget":{budget},"terminals":{terminals},"tested":{tested},"direct":{direct},"complete":{complete},"pruned":{pruned},"thresholds":{thresholds},"entries":{entries},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}}}"#,
+        w.decoded, w.sorted, w.buffered, w.read_bytes
+    );
+    for Round {
+        selected,
+        frontier,
+        positions,
+        reached,
+        inserted,
+        exhausted,
+        bytes,
+        leaves,
+        blocks,
+    } in rounds
+    {
+        println!(
+            r#"{{"selected":{selected:?},"frontier":{frontier:?},"positions":{positions:?},"reached":{reached:?},"inserted":{inserted:?},"exhausted":{exhausted:?},"bytes":{bytes},"leaves":{leaves},"blocks":{blocks}}}"#
+        );
+    }
+    Ok(())
+}

@@ -501,6 +501,15 @@ fn main() {
     let arm = args.next().unwrap();
     if matches!(
         arm.as_str(),
+        "reach_neighbors" | "reach_split" | "reach_exact" | "reach_density" | "reach_serial"
+    ) {
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::reach::probe(&data, &arm, &trace).unwrap();
+        return;
+    }
+    if matches!(
+        arm.as_str(),
         "many_single"
             | "many_pages"
             | "many_stars"

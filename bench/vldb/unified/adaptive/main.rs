@@ -62,6 +62,18 @@ fn main() {
     );
     assert_eq!(found, repeated);
     assert!(shared.axis_charge + shared.leaf_charge <= shared.axis_floor);
+    let frontier = [[(0, 1)].into(), [(3, 2)].into()];
+    for mode in [
+        adaptive::Expansion::Neighbors,
+        adaptive::Expansion::Split,
+        adaptive::Expansion::Exact,
+        adaptive::Expansion::Density,
+    ] {
+        let mut discovered = Default::default();
+        let mut cost = adaptive::Flow::default();
+        loaded.expand(0, &frontier, mode, &mut work, &mut cost, &mut discovered);
+        assert_eq!(discovered, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
+    }
     loaded.endpoint_counts(1, [0, 0, 0], &mut work, |_, _, _| {
         panic!("expected no endpoint")
     });
