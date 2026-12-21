@@ -122,6 +122,13 @@ jobs:
           python3 -B -m unittest docs.vldb.test_rescore_full docs.vldb.test_role_prefixes
           python3 -B -m docs.vldb.rescore_full > "$RUNNER_TEMP/replay-completions.json"
           python3 -B -m docs.vldb.directory_four_check
+      - name: Check SPARQL binding scope, volatile evaluations and independent output bounds
+        run: |
+          for f in bench/results/wd-injection-bounds/SHA256SUMS bench/results/wd-injection-bounds/*/SHA256SUMS; do
+            sha256sum --quiet -c "$f"
+          done
+          python3 -B -m unittest docs.vldb.injection.test_scope docs.vldb.injection.test_matrix docs.vldb.injection.test_integrated
+          python3 -B -m unittest docs.vldb.injection.test_fresh docs.vldb.injection.test_injection docs.vldb.output_limits.test_injection_report
       - name: Replay WDBench full coverage against both Jena graphs
         run: |
           w=bench/vldb/wdbench

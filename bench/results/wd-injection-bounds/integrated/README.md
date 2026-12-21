@@ -27,6 +27,7 @@ flowchart LR
 | `4f8e296d3c7aba9f972e68018217c4f593dc7f16`, initial correction | IDs and owned, each | 47/47 | 1,092/1,092 |
 | `5fb726bc8dbf9309d6bd26a6edef24455a36da2e`, reorganized | IDs and owned, each | 47/47 | 1,092/1,092 |
 | `21b20ce9b388f4c7cdcbf27126a7e0c0274c3597`, structural | HTTP, IDs and owned, each | 47/47 | 1,092/1,092 |
+| `474dde0c41a6da0a47fcd615e8b4559ccaf54444`, expression scope | HTTP, IDs and owned, each | 47/47 | 1,092/1,092 |
 
 The embedded worker hashes change in the second release. Every scope
 receipt and complete ordered matrix digest agrees per interface.
@@ -37,10 +38,16 @@ These are exact deterministic synthetic checks without a timing or
 performance claim. A separate panel with fresh UUIDs and blank nodes
 still has 28 disagreements in 48 probes per interface on the third
 release. None of those probes enters these two denominators.
+The fourth release matches all 48 [fresh-expression probes](../fresh/README.md)
+on each interface while retaining both complete deterministic answer sequences.
+The measured build changed, so binary hashes must also change.
 
 Run at the repository root using `work`, `w3c` and a release folder
 `revised` as described in the [original protocol](../scope/README.md#replay).
 Use `full` for the third release built with the server feature.
+Use `volatile` for the fourth release with the same build settings.
+Run both full commands again with that release and a distinct output prefix
+to obtain [scope](volatile-scope.json) and [matrix](volatile-matrix.json).
 Use a fresh directory for each invocation. The `matrix_archive`
 reader reconstructs every individual result.
 

@@ -54,3 +54,10 @@ class Integration(unittest.TestCase):
 
     def test_full_release(self):
         self.verify_release("full", STRUCTURAL, {"http", "ids", "owned"})
+
+    def test_volatile_release(self):
+        self.verify_release("volatile", "474dde0c41a6da0a47fcd615e8b4559ccaf54444", {"http", "ids", "owned"})
+        for panel, field in (("matrix", "modes"), ("scope", "trials")):
+            base = load(ROOT / f"integrated/full-{panel}.json")
+            current = load(ROOT / f"integrated/volatile-{panel}.json")
+            self.assertEqual(current[field], base[field])

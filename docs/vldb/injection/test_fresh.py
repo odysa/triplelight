@@ -63,3 +63,16 @@ class Fresh(unittest.TestCase):
         self.assertEqual(disk["engine"]["revision"], "21b20ce9b388f4c7cdcbf27126a7e0c0274c3597")
         self.assertNotEqual(disk["engine"]["binaries"], old["engine"]["binaries"])
         self.assertEqual(disk["results"], old["results"])
+
+    def test_fresh_evaluation_scope(self):
+        disk = load(ROOT / "volatile.json")
+        full = load(ROOT.parent / "integrated/volatile-matrix.json")
+        self.assertEqual(disk["queries_sha256"], fresh_probe.PIN)
+        self.assertEqual(disk["graph_sha256"], digest(matrix.GRAPH_BYTES))
+        self.assertEqual(disk["engine"], full["controls"])
+        self.assertEqual(disk["engine"]["revision"], "474dde0c41a6da0a47fcd615e8b4559ccaf54444")
+        self.assertEqual(set(disk["results"]), {"http", "ids", "owned"})
+        reference = self.expected["results"]["reference"]
+        for summary in disk["results"].values():
+            self.assertEqual(summary, reference)
+            self.assertEqual(len(matrix_probe.archives(summary, self.items)), 48)

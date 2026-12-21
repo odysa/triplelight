@@ -95,6 +95,18 @@ agrees with the historical disk run on every result, including all
 Original native executable hashes, jar digests and the earlier scope packet
 remain unchanged.
 
+## Independent right operand
+
+At `474dde0c41a6da0a47fcd615e8b4559ccaf54444` all 48 controls agree
+per interface with the [reference sequence](volatile.json). The same
+release [preserves the deterministic cases](../integrated/README.md).
+A projected subquery can hide the names of outer variables and still
+evaluate a fresh expression too many times. Evaluating the inner bag
+once before matching preserves the generated term across copies. Moving
+the expression to the outer group must instead produce a fresh result
+per mapping. These cardinality tests use counts of terms and their
+distinct values. They cannot verify the randomness of an identifier.
+
 ## Replay
 
 Use the [tool and releases from the earlier panel](../scope/README.md#replay)
@@ -116,6 +128,8 @@ uv run --isolated --with pyoxigraph==0.5.13 python -B -m docs.vldb.injection.fre
 python3 -B -m docs.vldb.injection.fresh_probe "$work/disk" --release "$old" > "$work/disk.json"
 python3 -B -m docs.vldb.injection.fresh_probe "$work/structural" --release "$structural" > "$work/structural.json"
 python3 -B -m docs.vldb.injection.fresh_probe "$work/single" --binary "$revised/triplelight" > "$work/cli.json"
+# Set volatile to the fourth server-enabled release above.
+python3 -B -m docs.vldb.injection.fresh_probe "$work/volatile" --release "$volatile" > "$work/volatile.json"
 python3 -B -m unittest docs.vldb.injection.test_fresh
 shasum -a 256 -c bench/results/wd-injection-bounds/fresh/SHA256SUMS
 ```
