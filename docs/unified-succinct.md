@@ -435,3 +435,46 @@ The same executable ran with and without the new switch, both with A13 word inte
 | GO, PO common COUNT | 4,708 | 5,041 | 4,465,024 | 4,465,024 |
 
 Bytes cover all 128 synthetic or 512 graph probes for the operation. The repeated rectangle is a near-best case. Its 42 ns reaches the local timer increment. A14 runs experienced higher wall times on unrelated operations than previous panels on the same host. The table compares the new same-binary controls. This panel is a single local sequence with no interleaving. Reductions in charged work support narrower claims than timing alone.
+
+## A15 a jointly coded degree and candidate directory
+
+A15 (`f79b7dc1`) asks how much reverse-oriented extraction can help forward joins with one additional byte per participating subject. It currently applies to a signed cohort with K ≥ 4 distinct object keys, all at one predicate P. Let its local subject support be H and its sets be `S_j⊆H` in increasing object order. For a subject s let `B_s={j : s∈S_j}`. Its degree `d_s=|B_s|≥1`. There is still exactly one authoritative stored membership representation per row. The new directory stores a small conservative cover and an exact degree.
+
+```mermaid
+flowchart LR
+    T["Selected OP rows on H"] --> A["Before<br/>scan all K memberships for s and t"]
+    T --> B["After<br/>build subject profiles"]
+    B --> D["Allocate 256 codes<br/>across observed degrees"]
+    D --> C["One byte per s<br/>degree and cover"]
+    C --> F["SP count<br/>exact degree"]
+    C --> M["Common objects<br/>intersect covers"]
+    T --> V["Verify surviving memberships"]
+    M --> V
+    F --> R["Add residual weighted result"]
+    V --> R
+```
+
+**Feasibility.** Assign every observed degree d one resolution `t_d=2^l`. Use at most 16 bins and, for level l above zero, at least four rows per bin. Object row j maps to `⌊t_d j/K⌋`. Store the set of occupied bins. At most `min(d,t_d)` bins can be occupied. Reserve **all** nonempty patterns with this bound, even unused ones. The class consumes `c(d,l)=Σ_{i=1}^{min(d,t_d)} binom(t_d,i)` codes. The decoder orders classes by degree and patterns by numeric mask. Every code therefore identifies both degree and cover. Level zero costs one code per degree. More than 256 distinct degrees causes a fallback. All covers expand to a common 16-bit grid by replicating a coarse bit across its child bins.
+
+**Allocation proof.** Let `C_l(s)` contain every row in a bin occupied by s at level l, and let `V(d,l)=Σ_{s:d_s=d}|C_l(s)|`. Every true common neighbor lies in `C(s)∩C(t)`. For each fixed partner t, the sum of candidate row counts over all s is bounded above by `Σ_s|C(s)|`. For an ordered list of degrees, the least such upper bound at exact code cost b after class i is
+
+`F(i,b)=min_l {F(i−1,b−c(d_i,l))+V(d_i,l)}`.
+
+Set `F(0,0)=0` and all infeasible entries to infinity. Conditioning on the last class and using disjoint code ranges proves the recurrence by induction. Minimize the last row over b ≤ 256. The uniform control uses the finest single feasible level for every class. Hence the adaptive solution never has a larger **unilateral upper bound** than the uniform solution. It can have greater pair-specific work or elapsed time. No query traffic or held examples enter the objective. The solver takes `O(256·5·D)` transitions for D distinct degrees after the profile pass. A test enumerates all allocations for a five-degree graph. Additional tests exhaust every 16-bit mask at five unequal grid sizes.
+
+**Query proof.** Look up the exact degree for (s,P). For a pair of subjects, intersect the two expanded covers and verify both stored memberships of each surviving row. Bin i corresponds to `[⌈iK/16⌉,⌈(i+1)K/16⌉)`, so adjacent surviving bins can merge without missing rows. False positives only cost work. Different predicates cannot produce a selected common object because the selected object labels occur exclusively at P. The residual object alphabet is disjoint, so hot and cold cardinalities add. An empty cover intersection proves only the absence of common *selected* objects.
+
+**Space and limits.** The `TLSUCC06` directory adds `8+8⌈D/4⌉+8⌈|H|/8⌉` serialized bytes including padding. Each 16-bit descriptor stores degree minus one and the level. The derived decoder uses at most 256 four-byte entries. A lookup charges eight bytes for its containing code word and four for the decoder entry. The implementation reconstructs and checks every code against the authoritative memberships on open, with a transient 16-bit remaining-degree counter per subject. That time cost is substantial. More than one selected predicate declines this directory. Earlier image readers in this module remain available.
+
+**Context.** [gStore](https://www.vldb.org/pvldb/vol4/p482-zou.pdf) uses RDF graph signatures and verification. [Ding and König](https://arxiv.org/abs/1103.2409) study preprocessed in-memory intersection and [FESIA](https://users.ece.cmu.edu/~franzf/papers/icde2020_zhang.pdf) uses segmented bitmap filtering before exact intersection. [Characteristic sets](https://www.csd.uoc.gr/~hy561/papers/storageaccess/optimization/Characteristic%20Sets.pdf) group RDF subjects for cardinality estimation. Neither support filtering nor knapsack optimization alone is new. The candidate contribution under investigation is joint one-byte decoding of an exact selected degree and a nested interval cover, with the support-sensitive allocation bound and disjoint residual verification. Priority remains unestablished.
+
+**Ablation.** All [off](../bench/vldb/unified/succinct/results/a15-off/), [degree](../bench/vldb/unified/succinct/results/a15-degree/), [uniform](../bench/vldb/unified/succinct/results/a15-uniform/) and [adaptive](../bench/vldb/unified/succinct/results/a15-adaptive/) runs use the same executable, prior A14 switches, priced 256 and corresponding `TL_SUCCINCT_DIRECTORY` setting. The latter three used exactly the same bytes. On citations the image rose from 788,936 to 801,744 B, compared with the 805,456 B unextracted core. The ordinary SP prefix COUNT p50 fell from 11,625 to 417 ns with adaptive allocation.
+
+| Citation SP common COUNT | p50 ns | p95 ns | p99 ns | Nominal B per 512 calls | Image open ms |
+|---|---:|---:|---:|---:|---:|
+| Off | 11,542 | 19,959 | 24,333 | 8,586,776 | 0.47 |
+| Exact degree only | 11,541 | 16,208 | 18,458 | 8,599,136 | 4.25 |
+| Uniform | 6,000 | 18,459 | 22,750 | 6,192,664 | 5.06 |
+| Adaptive | 2,708 | 13,458 | 18,792 | 3,992,200 | 3.12 |
+
+These local diagnostic timings compare separate processes. Adaptive allocation gains little on repeated 1M because A14 already certifies the dominant rectangle. The directory adds 1,000 bytes there and open rose from 0.54 to 2.10 ms. GO declined the single-predicate directory. The tests include directory framing, incorrect degrees and candidate coverage checks.

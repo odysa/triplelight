@@ -22,6 +22,8 @@ SLICES = {
        for build in ("a14word", "a14")
        for policy in ("signed-64", "priced-256", "priced-4096")},
 }
+A15 = "f79b7dc148f9ab30d3780e617d6b92788dd666fc"
+DIRECTORIES = {f"a15-{policy}": A15 for policy in ("off", "degree", "uniform", "adaptive")}
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
@@ -33,6 +35,7 @@ REVISIONS = {
     "a10-64": "1fc1cd87d0b5fc69c51a25627ce35dda5f14c3a4",
     "a11-64": "349dd13b2895d15116029e258f2b22baff6d887b",
     **SLICES,
+    **DIRECTORIES,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -85,7 +88,7 @@ def audit(path, fixture, version):
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
-    leaves = version.endswith("-64") or version in SLICES
+    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
@@ -136,6 +139,14 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in DIRECTORIES:
+                target = "a15-off" if version == "a15-off" else "a15-degree"
+                expected_image, _ = read(RESULTS / target / path.name)
+                meta, _ = read(path)
+                require(all(meta[k] == expected_image[k] for k in ("image", "payload", "navigation", "framing")),
+                        (fixture, version, "code plan changed the byte budget"))
+                original, _ = read(RESULTS / "a14-priced-256" / path.name)
+                require(meta["payload"] == original["payload"], (fixture, version, "payload changed"))
             if version.startswith("a14"):
                 control = RESULTS / ("a12-" + version.split("-", 1)[1]) / path.name
                 meta, _ = read(path)
@@ -216,7 +227,12 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version in SLICES:
+            if version in DIRECTORIES:
+                env.update(TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SLICES="priced",
+                           TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused",
+                           TL_SUCCINCT_CERTIFICATES="rows", TL_SUCCINCT_INTERSECT="word",
+                           TL_SUCCINCT_DIRECTORY=version.split("-")[1])
+            elif version in SLICES:
                 build, variant, budget = version.split("-")
                 env.update(TL_SUCCINCT_LEAVES=budget, TL_SUCCINCT_SLICES=variant,
                            TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused")
