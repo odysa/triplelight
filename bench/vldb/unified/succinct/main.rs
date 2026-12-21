@@ -199,7 +199,9 @@ fn main() {
         let bytes = std::fs::read(filename).unwrap();
         assert_eq!(bytes.len() as u64, n * 24);
         let rows: Vec<Triple> = bytes
-            .chunks_exact(24)
+            .as_chunks::<24>()
+            .0
+            .iter()
             .map(|r| {
                 std::array::from_fn(|i| u64::from_le_bytes(r[i * 8..i * 8 + 8].try_into().unwrap()))
             })

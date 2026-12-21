@@ -5,6 +5,7 @@ use crate::contract::Work;
 use std::{io, ops::Range};
 
 pub(super) type Span = Range<usize>;
+type OrdinalSink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 
 #[inline]
 pub(super) fn inspect(a: &[u64], i: usize, w: &mut Work) -> u64 {
@@ -14,6 +15,20 @@ pub(super) fn inspect(a: &[u64], i: usize, w: &mut Work) -> u64 {
 
 const WORDS: usize = 8;
 const STEP: usize = 64 * WORDS;
+const FIELD: usize = 10;
+const SPREAD: u64 = 1 + (1 << FIELD) + (1 << (2 * FIELD));
+const GUARD: u64 = SPREAD << 9;
+const BOUNDARIES: u64 = 128 + (256 << FIELD) + (384 << (2 * FIELD));
+
+/// In an image with at most 2^32−1 bits, a sample has 32 spare bits.
+/// Three 9-bit partial counts and their guards fit in that space.
+fn subprefix(sample: u64, lane: usize) -> usize {
+    if lane == 0 {
+        0
+    } else {
+        ((sample >> ((lane - 1) * FIELD)) & 511) as usize
+    }
+}
 
 /// One sample at the start of every nonempty 512-bit block.
 pub(super) struct Bits {
@@ -29,9 +44,21 @@ impl Bits {
         let samples = words
             .chunks(WORDS)
             .map(|chunk| {
-                let acc = ones as u64;
-                ones += chunk.iter().map(|v| v.count_ones() as usize).sum::<usize>();
-                acc
+                let acc = ones;
+                if n > u32::MAX as usize {
+                    ones += chunk.iter().map(|v| v.count_ones() as usize).sum::<usize>();
+                    return acc as u64;
+                }
+                let mut sample = (acc as u64) << 32;
+                for lane in 0..4 {
+                    for value in chunk.iter().skip(2 * lane).take(2) {
+                        ones += value.count_ones() as usize;
+                    }
+                    if lane < 3 {
+                        sample |= ((ones - acc) as u64) << (lane * FIELD);
+                    }
+                }
+                sample
             })
             .collect();
         Self {
@@ -69,11 +96,20 @@ impl Bits {
 
     fn ones_before_word(&self, word: usize, w: &mut Work) -> usize {
         let block = word / WORDS;
-        let mut count = inspect(&self.samples, block, w) as usize;
-        for i in block * WORDS..word {
-            count += inspect(&self.words, i, w).count_ones() as usize;
+        let sample = inspect(&self.samples, block, w);
+        if self.n <= u32::MAX as usize {
+            let mut count = (sample >> 32) as usize + subprefix(sample, (word % WORDS) / 2);
+            if word % 2 == 1 {
+                count += inspect(&self.words, word - 1, w).count_ones() as usize;
+            }
+            count
+        } else {
+            let mut count = sample as usize;
+            for i in block * WORDS..word {
+                count += inspect(&self.words, i, w).count_ones() as usize;
+            }
+            count
         }
-        count
     }
 
     #[inline]
@@ -85,7 +121,7 @@ impl Bits {
             return 0;
         }
         let mut count = self.ones_before_word(i / 64, w);
-        if i % 64 != 0 {
+        if !i.is_multiple_of(64) {
             count +=
                 (inspect(&self.words, i / 64, w) & ((1 << (i % 64)) - 1)).count_ones() as usize;
         }
@@ -119,28 +155,76 @@ impl Bits {
     }
 
     pub(super) fn select(&self, one: bool, mut index: usize, w: &mut Work) -> usize {
+        let packed = self.n <= u32::MAX as usize;
         let prefix = |i: usize, w: &mut Work| {
-            let c = inspect(&self.samples, i, w) as usize;
-            if one {
-                c
+            let sample = inspect(&self.samples, i, w);
+            let count = if packed {
+                (sample >> 32) as usize
             } else {
-                i * STEP - c
-            }
+                sample as usize
+            };
+            (if one { count } else { i * STEP - count }, sample)
         };
         let (mut l, mut r) = (0, self.samples.len());
-        let mut skipped = 0;
+        let (mut skipped, mut sample) = (0, 0);
+        // A linear guess is checked by predecessor inequalities. At most
+        // two extra probes before deterministic binary search on skew.
+        if packed && r > 4 {
+            let total = if one { self.ones } else { self.n - self.ones };
+            let guess = ((index as u64 * self.n as u64) / (total as u64 * STEP as u64)) as usize;
+            let (c, v) = prefix(guess, w);
+            if c <= index {
+                l = guess;
+                skipped = c;
+                sample = v;
+                if l + 1 < r {
+                    let (next, v) = prefix(l + 1, w);
+                    if next > index {
+                        r = l + 1;
+                    } else {
+                        l += 1;
+                        skipped = next;
+                        sample = v;
+                    }
+                }
+            } else {
+                r = guess;
+                let (last, v) = prefix(r - 1, w);
+                if last <= index {
+                    l = r - 1;
+                    skipped = last;
+                    sample = v;
+                } else {
+                    r -= 1;
+                }
+            }
+        }
         while r - l > 1 {
             let mid = l + (r - l) / 2;
-            let count = prefix(mid, w);
+            let (count, v) = prefix(mid, w);
             if count > index {
                 r = mid;
             } else {
                 l = mid;
                 skipped = count;
+                sample = v;
             }
         }
         index -= skipped;
-        for j in l * WORDS..self.words.len() {
+        let mut first = l * WORDS;
+        if packed {
+            if l == 0 && sample == 0 {
+                sample = inspect(&self.samples, 0, w);
+            }
+            let partials = sample & 0x3fff_ffff;
+            let fields = if one { partials } else { BOUNDARIES - partials };
+            // Each guarded field is nonnegative independently. A set
+            // guard after subtraction means partial <= the residual rank.
+            let lane = ((((index as u64 * SPREAD) | GUARD) - fields) & GUARD).count_ones() as usize;
+            index -= subprefix(fields, lane);
+            first += 2 * lane;
+        }
+        for j in first..self.words.len() {
             let word = inspect(&self.words, j, w);
             let mut candidates = if one { word } else { !word };
             let pop = candidates.count_ones() as usize;
@@ -180,7 +264,7 @@ impl Bits {
 
     pub fn decode(reader: &mut Decoder, n: usize) -> io::Result<Self> {
         let bits = Self::from_words(n, reader.words(n.div_ceil(64))?);
-        if n % 64 != 0 && bits.words.last().unwrap() >> (n % 64) != 0 {
+        if !n.is_multiple_of(64) && bits.words.last().unwrap() >> (n % 64) != 0 {
             return Err(malformed());
         }
         for &expected in &bits.samples {
@@ -344,7 +428,7 @@ impl Matrix {
         a: Span,
         b: Span,
         w: &mut Work,
-        mut emit: Option<&mut dyn FnMut(usize, &mut Work) -> bool>,
+        mut emit: Option<&mut OrdinalSink>,
     ) -> u64 {
         debug_assert!(!self.lsd);
         fn descend(
@@ -353,7 +437,7 @@ impl Matrix {
             b: Span,
             base: usize,
             w: &mut Work,
-            emit: &mut Option<&mut dyn FnMut(usize, &mut Work) -> bool>,
+            emit: &mut Option<&mut OrdinalSink>,
             n: &mut u64,
         ) -> bool {
             if a.is_empty() || b.is_empty() {

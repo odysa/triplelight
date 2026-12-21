@@ -426,3 +426,32 @@ fn compact_opaque_id_maps_keep_order_and_invert() {
         assert_eq!(n, rows.len());
     }
 }
+
+#[test]
+fn directory_select_matches_expanded_bits_under_severe_skew() {
+    let mut w = Work::default();
+    for n in [
+        0, 1, 63, 64, 65, 127, 128, 129, 255, 256, 257, 383, 384, 385, 511, 512, 513, 32770, 131089,
+    ] {
+        for pattern in 0..7 {
+            let pred = |&i: &usize| match pattern {
+                0 => true,
+                1 => false,
+                2 => i >= n / 2,
+                3 => i % 8191 == 0,
+                4 => i % 8191 != 1,
+                5 => i % 3 == 1,
+                _ => i.wrapping_mul(0x9e37_79b9) % 127 < 17,
+            };
+            let bits = super::bits::Bits::starts(n, (0..n).filter(pred));
+            let mut count = [0usize; 2];
+            for i in 0..n {
+                let one = pred(&i);
+                assert_eq!(bits.rank(i, &mut w), count[1]);
+                assert_eq!(bits.select(one, count[one as usize], &mut w), i);
+                count[one as usize] += 1;
+            }
+            assert_eq!(bits.rank(n, &mut w), count[1]);
+        }
+    }
+}
