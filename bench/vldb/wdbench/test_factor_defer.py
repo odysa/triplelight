@@ -87,3 +87,38 @@ class Delayed(unittest.TestCase):
         self.assertEqual(result, {"transcripts": 29523, "equal": 401})
         stored = (FOLDER / "adversary.json").read_bytes()
         self.assertEqual((json.dumps(result, indent=2, sort_keys=True) + "\n").encode(), stored)
+
+    def test_frozen_synthetic_archive(self):
+        from factor_compressed_report import compact, reduce
+        from factor_defer_report import reduce as compare
+
+        archive = FOLDER / "trials.jsonl.gz"
+        report = FOLDER / "report.json"
+        audit = FOLDER / "consumers.json"
+        self.assertEqual(digest(archive.read_bytes()), "9d1bd2d90682d4184e49b082f31f6adf09e17e68eb19d4001384fe373fffd361")
+        self.assertEqual(digest(report.read_bytes()), "be1450895534e866a27d6f33f25852db6d56afea9a8145a584071be35c260cfb")
+        self.assertEqual(digest(audit.read_bytes()), "a9d94e7b1947996b7c592175505c8c26d748582d94f0a41ea13e6d1326130acc")
+        replay = compact(reduce(archive, WITH_DEFER))
+        self.assertEqual(replay["host"]["worker"]["revision"], "09689f67fdbb7281f0d06e391067beb90e9215e9")
+        self.assertEqual((json.dumps(replay, sort_keys=True, indent=2) + "\n").encode(), report.read_bytes())
+        measurements = compare(report)
+        self.assertEqual((json.dumps(measurements, sort_keys=True, indent=2) + "\n").encode(), audit.read_bytes())
+        for size, panel in replay["panels"].items():
+            self.assertEqual(panel["processes"], 8192)
+            self.assertEqual(panel["outcomes"], {"ok": 16384})
+            self.assertFalse(panel.get("incomplete"))
+            self.assertEqual(len(panel["cases"]), 16)
+            for phase in ("initial", "repeat"):
+                paired = measurements["panels"][size][phase]
+                self.assertEqual(paired["eligible"], 14)
+                for repeated in paired["repeated"].values():
+                    self.assertEqual(repeated, {"equal": 14 * 12})
+                for model in paired["contrast"]["probes"].values():
+                    fixed = model["comparisons"]["fixed"]
+                    self.assertLessEqual(fixed["max_ratio"], 1.5)
+                    self.assertEqual([fixed[k] for k in ("fewer", "equal", "more")], [1, 1, 12])
+                for model in paired["contrast"]["index_bytes"].values():
+                    self.assertEqual(model["comparisons"]["fixed"]["equal"], 14)
+        large = replay["panels"]["16384"]["cases"]["alternating_join"]
+        direct, ordered, eager, deferred = large["initial"]["probes"][2::4]
+        self.assertEqual((direct, ordered, eager, deferred), (32770, 32772, 49156, 49153))
