@@ -753,14 +753,24 @@ fn weighted_hit_uses_less_work_than_enumeration() {
 #[test]
 fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
     let check = |rows: &[Triple], budget: usize| {
-        let compile = |ranked| {
-            let relation = Relation::compile(rows, budget, ranked);
+        let compile = |relation: Relation| {
             let mut bytes = Vec::new();
             relation.write(&mut bytes).unwrap();
             (relation.decomposition(), bytes)
         };
-        let control = compile(false);
-        assert_eq!(control, compile(true));
+        let control = compile(Relation::compile::<usize>(rows, budget, false));
+        assert_eq!(
+            control,
+            compile(Relation::compile::<usize>(rows, budget, true))
+        );
+        assert_eq!(
+            control,
+            compile(Relation::compile::<u32>(rows, budget, false))
+        );
+        assert_eq!(
+            control,
+            compile(Relation::compile::<u32>(rows, budget, true))
+        );
         control.0
     };
     assert_eq!(check(&[], 1), [0; 3]);

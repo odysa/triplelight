@@ -13,7 +13,7 @@ mod tests;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
-use bits::{Bits, Matrix};
+use bits::{Bits, Code, Matrix};
 use scan::Tail;
 use std::io;
 use terminals::Terminals;
@@ -38,11 +38,16 @@ impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
     pub(super) fn construct(input: &[Triple], budget: usize) -> Self {
-        let ranked = std::env::var("TL_SUCCINCT_BUILD").as_deref() == Ok("ranked");
-        Self::compile(input, budget, ranked)
+        let mode = std::env::var("TL_SUCCINCT_BUILD").unwrap_or_default();
+        let ranked = matches!(mode.as_str(), "ranked" | "fused");
+        if matches!(mode.as_str(), "packed" | "fused") && u32::try_from(input.len()).is_ok() {
+            Self::compile::<u32>(input, budget, ranked)
+        } else {
+            Self::compile::<usize>(input, budget, ranked)
+        }
     }
 
-    fn compile(input: &[Triple], budget: usize, ranked: bool) -> Self {
+    fn compile<C: Code>(input: &[Triple], budget: usize, ranked: bool) -> Self {
         let preordered = ranked && budget != 0;
         let mut objects = Vec::new();
         if preordered {
@@ -97,13 +102,16 @@ impl Relation {
             *cursor = offset;
             offset += len;
         }
-        let predicates = Matrix::new(
-            labels.into_iter().map(|p| by_id(1, p)).collect(),
+        let predicates = C::finish(
+            labels
+                .into_iter()
+                .map(|p| C::ordinal(by_id(1, p)))
+                .collect(),
             domain[1].len(),
             true,
         );
         let mut positions = Vec::with_capacity(m);
-        let mut stream = vec![0; n];
+        let mut stream = vec![C::default(); n];
         let mut previous = None;
         for [s, p, o] in distinct(input, &removed) {
             let cursor = &mut freq[by_id(1, p)];
@@ -111,11 +119,11 @@ impl Relation {
                 positions.push(*cursor);
                 previous = Some((s, p));
             }
-            stream[*cursor] = by_id(2, o);
+            stream[*cursor] = C::ordinal(by_id(2, o));
             *cursor += 1;
         }
         let edges = Bits::starts(n, positions.into_iter());
-        let objects = Matrix::new(stream, domain[2].len(), false);
+        let objects = C::finish(stream, domain[2].len(), false);
         Self {
             domain: domain.map(Alphabet::compact),
             subjects,

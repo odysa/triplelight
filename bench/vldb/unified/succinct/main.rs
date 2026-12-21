@@ -189,8 +189,8 @@ fn probes(index: &Relation, rows: &[Triple], order: Order, label: &str, n: usize
 fn main() {
     let args: Vec<_> = env::args().collect();
     assert!(
-        args.len() == 4 || args.len() == 5,
-        "usage: succinct <uniform|repeated|skew|sparse|tagged|@rows.bin> <triples> <probes> [build]"
+        (4..=6).contains(&args.len()),
+        "usage: succinct <uniform|repeated|skew|sparse|tagged|@rows.bin> <triples> <probes> [build [new-image-file]]"
     );
     let n: u64 = args[2].parse().unwrap();
     let q: usize = args[3].parse().unwrap();
@@ -238,11 +238,18 @@ fn main() {
     let open = start.elapsed();
     assert_eq!(index.size(), size);
     println!("# image={} payload={} navigation={} replicas={} framing={} build_ns={} write_ns={} open_ns={}",bytes.len(),size.payload,size.navigation,size.replicas,size.framing,build.as_nanos(),write.as_nanos(),open.as_nanos());
-    drop(bytes);
     if let Some(mode) = args.get(4) {
         assert_eq!(mode, "build");
+        if let Some(path) = args.get(5) {
+            use std::io::Write;
+            std::fs::File::create_new(path)
+                .unwrap()
+                .write_all(&bytes)
+                .unwrap();
+        }
         return;
     }
+    drop(bytes);
     println!("operation,calls,matched,ns,p50_ns,p95_ns,p99_ns,read_bytes,decoded,sorted,buffered");
     for (order, name) in ORDERS
         .into_iter()

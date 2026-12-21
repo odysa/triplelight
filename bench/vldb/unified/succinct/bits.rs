@@ -1,6 +1,8 @@
 //! Stable binary partitions. The first matrix uses LSD ordering to induce
 //! true PS ranks. The second uses MSD ordering for numeric range descent.
 use super::image::{malformed, Decoder, Encoder};
+mod build;
+pub(super) use build::Code;
 mod lift;
 mod windows;
 use crate::contract::Work;
