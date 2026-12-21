@@ -7,7 +7,7 @@ use crate::{
     model::{Perm, TermId},
     pattern::Slot,
     plan_trace::Trace,
-    storage::{Probe, Snapshot},
+    storage::{PrefixProfile, Probe, Snapshot},
     storage_failure,
 };
 
@@ -70,6 +70,37 @@ impl Relation {
 
     pub(super) fn variables(&self) -> u64 {
         self.vars
+    }
+
+    /// A star has one common variable and only private witnesses. Feed the
+    /// directory entry used for each outer prefix to the cost model, with
+    /// a flag for edges whose witnesses can multiply the root multiplicity.
+    pub(super) fn star_profiles(
+        &self,
+        root: usize,
+        graph: &(impl Snapshot + ?Sized),
+        mut visit: impl FnMut(bool, Option<PrefixProfile>),
+    ) -> Option<()> {
+        let mut used = 0;
+        for a in &self.atoms {
+            let witness = a.vars & !(1 << root);
+            if witness == a.vars || witness & used != 0 {
+                return None;
+            }
+            used |= witness;
+            let p = a.predicate?;
+            let subject = a.subject == Slot::Var(root);
+            let other = if subject { a.object } else { a.subject };
+            let profile = match other {
+                Slot::Const(None) => return None,
+                Slot::Const(Some(c)) if subject => graph.prefix_profile(Perm::Pos, &[p, c]),
+                Slot::Const(Some(c)) => graph.prefix_profile(Perm::Spo, &[c, p]),
+                Slot::Var(_) if subject => graph.prefix_profile(Perm::Pso, &[p]),
+                Slot::Var(_) => graph.prefix_profile(Perm::Pos, &[p]),
+            };
+            visit(witness != 0, profile);
+        }
+        Some(())
     }
 
     /// Pick a cut vertex with many incident constraints. Always prefer
@@ -364,6 +395,9 @@ impl Evaluation<'_> {
                 .probe
                 .seek(&lane.key[..node.prefix_len], lower)
                 .unwrap_or_else(|e| storage_failure(e))?;
+            if found < lower {
+                storage_failure(std::io::Error::other("non-monotone factor seek"));
+            }
             if found > lower && used != 0 {
                 used = 0;
             } else {
@@ -457,7 +491,12 @@ impl Evaluation<'_> {
             };
             let mut accepted = Some(());
             let mut delivered = 0u64;
+            let mut previous = UNBOUND;
             let mut visit = |key| {
+                if key <= previous {
+                    storage_failure(std::io::Error::other("non-monotone tail intersection"));
+                }
+                previous = key;
                 if delivered.is_multiple_of(1024) {
                     check();
                 }
