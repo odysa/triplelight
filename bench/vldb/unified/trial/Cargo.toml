@@ -8,6 +8,9 @@ publish = false
 
 [workspace]
 
+[features]
+fiber = []
+
 [[bin]]
 name = "relation-trial"
 path = "main.rs"

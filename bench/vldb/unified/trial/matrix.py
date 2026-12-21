@@ -18,8 +18,32 @@ SUCCINCT = {
     "D-word": dict(SLICES, SEEK="pair", INTERSECT="word"),
     "D-rows": dict(SLICES, SEEK="pair", INTERSECT="word", CERTIFICATES="rows"),
 }
+CUTS = {
+    "D-span": "D",
+    "G-role-span": "G-role",
+    "G-joint-span": "G-joint",
+    "G-role-fold-span": "G-role-fold",
+    "G-joint-fold-span": "G-joint-fold",
+}
+WALKS = {
+    f"{name}-{walk}": (name, walk)
+    for name in ("G-role", "G-joint", "G-role-span", "G-joint-span")
+    for walk in ("page", "step", "both")
+}
+GAPS = {
+    f"{name}-{gap}": (name + "-both", gap)
+    for name in ("G-role-span", "G-joint-span")
+    for gap in ("bounded", "aliases", "owners")
+}
 ABLATIONS = (
+    *GAPS,
+    *WALKS,
+    *CUTS,
     *SUCCINCT,
+    "G-role",
+    "G-joint",
+    "G-role-fold",
+    "G-joint-fold",
     "E-anchors",
     "E-anchors-fold",
     "E-pruned",
@@ -34,12 +58,24 @@ ABLATIONS = (
 
 
 def engine(arm):
+    if arm in GAPS:
+        return engine(GAPS[arm][0])
+    if arm in WALKS:
+        return engine(WALKS[arm][0])
     if arm == "native":
         return "A"
-    return "D" if arm in SUCCINCT else arm
+    return "D" if arm in SUCCINCT else CUTS.get(arm, arm)
 
 
 def options(arm):
+    if arm in GAPS:
+        name, gap = GAPS[arm]
+        return dict(options(name), TL_FIBER_GAP=gap)
+    if arm in WALKS:
+        name, walk = WALKS[arm]
+        return dict(options(name), TL_FIBER_WALK=walk)
+    if arm in CUTS:
+        return {"TL_SUCCINCT_CUTS": "span"}
     return {("TL_SUCCINCT_" + k): v for k, v in SUCCINCT.get(arm, {}).items()}
 
 
