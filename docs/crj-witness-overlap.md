@@ -1120,3 +1120,11 @@ do
         --policy "$policy" | cmp - "$out/contact-$policy.json"
 done
 ```
+
+## Changing the cost unit
+
+The [physical sharing analysis](crj-shared-price.md) explains
+why counting distinct postings after a logical schedule can
+destroy a competitive guarantee. It gives a replacement rule,
+an exact finite oracle, a lower bound preserving all vertex
+degrees and per-case receipts for multiple eligible anchors.
