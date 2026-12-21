@@ -1,0 +1,107 @@
+# TripleLight experiment ledger
+
+Each section is a distinct campaign. No row combines the fastest observations from different binaries. Regenerate with `python3 -B bench/vldb/system/ledger.py`. See the [research roadmap](roadmap.md) for the registration of new experiments.
+
+## Billion-triple build
+
+The [dictionary-coded import](../perf-vldb-wave48.md) processed 1,253,567,798 triples of `derived-55-v1` at 577,740 triples/s. The six files, including the dictionary and manifest, occupied 26,451,598,094 bytes (21.101 B/triple). Peak RSS was 7.154 GiB. CPU time was 2,065.23 s. This receipt lacks a sampled temporary-disk peak.
+
+## Storage and execution on synthetic fixtures
+
+The completed rerun contains 102 builds and 2,856 independently checked answers. The [stopped attempt](../shared-layout-study.md) retains another 12 builds. Each dataset name below identifies a generated fixture.
+
+Frontier membership uses the unrounded point estimates for total bytes, build rate, peak RSS, sampled temporary disk and four sums of per-query medians. The last four columns give those sums in milliseconds with cold then warm measurements on each interface. The table includes the frozen control and every nondominated layout. Identical vectors may tie. Two builds cannot distinguish a small mean difference from machine variation.
+
+| Fixture | Arm | Frontier | B per triple | Triples per s | RSS MiB | Temp ÷ store | ID cold | ID warm | HTTP cold | HTTP warm |
+|---|---|---|---|---|---|---|---|---|---|---|
+| watdiv | main | yes | 12.060 | 1,515,600 | 299.9 | 4.29× | 110.4 | 56.6 | 197.7 | 133.5 |
+| watdiv | gap | yes | 9.581 | 1,555,532 | 289.7 | 5.40× | 103.3 | 59.5 | 187.8 | 123.7 |
+| watdiv | dictionary | yes | 12.059 | 1,554,226 | 270.0 | 4.29× | 104.1 | 60.0 | 185.5 | 127.7 |
+| watdiv | adaptive | yes | 9.581 | 1,545,027 | 304.2 | 5.40× | 106.0 | 60.6 | 187.4 | 127.9 |
+| watdiv | combined | yes | 8.157 | 1,526,348 | 271.5 | 6.35× | 103.6 | 60.3 | 191.9 | 129.9 |
+| watdiv | filtered | yes | 8.157 | 1,524,108 | 283.9 | 6.35× | 101.7 | 59.8 | 187.8 | 133.5 |
+| watdiv | budget | yes | 9.538 | 1,511,215 | 269.9 | 5.43× | 102.9 | 60.7 | 190.2 | 131.5 |
+| watdiv | balance | yes | 8.801 | 1,478,640 | 281.5 | 5.88× | 104.7 | 61.4 | 187.3 | 130.3 |
+| watdiv | codec | yes | 12.060 | 1,554,919 | 336.4 | 4.29× | 101.4 | 57.6 | 195.3 | 134.8 |
+| watdiv | codec_all | yes | 9.581 | 1,576,119 | 316.8 | 5.40× | 101.9 | 57.5 | 194.6 | 131.4 |
+| watdiv | sliced_plain | yes | 10.139 | 1,503,545 | 305.2 | 5.11× | 107.3 | 59.7 | 183.0 | 131.2 |
+| watdiv | sliced | yes | 8.389 | 1,515,580 | 301.7 | 6.17× | 106.6 | 58.9 | 185.5 | 127.1 |
+| watdiv | coalesced | yes | 8.389 | 1,513,257 | 291.7 | 6.17× | 107.2 | 57.9 | 187.5 | 130.9 |
+| watdiv | direct | yes | 8.389 | 1,514,698 | 318.0 | 6.17× | 103.7 | 57.7 | 187.2 | 130.4 |
+| watdiv | direct_coalesced | yes | 8.389 | 1,497,375 | 285.9 | 6.17× | 104.1 | 57.7 | 188.4 | 130.1 |
+| bsbm | main | yes | 13.353 | 1,561,476 | 291.5 | 4.49× | 478.3 | 182.5 | 446.6 | 181.8 |
+| bsbm | gap | yes | 10.921 | 1,602,181 | 303.8 | 5.49× | 333.5 | 179.6 | 324.9 | 181.8 |
+| bsbm | dictionary | yes | 12.914 | 1,574,697 | 293.7 | 4.65× | 478.5 | 180.5 | 455.7 | 185.5 |
+| bsbm | adaptive | yes | 10.482 | 1,586,637 | 299.2 | 5.72× | 336.6 | 178.9 | 335.4 | 180.0 |
+| bsbm | combined | yes | 9.616 | 1,560,652 | 295.9 | 4.99× | 372.7 | 180.3 | 360.0 | 182.3 |
+| bsbm | filtered | yes | 9.380 | 1,570,481 | 294.8 | 5.12× | 363.8 | 179.3 | 369.0 | 181.4 |
+| bsbm | budget | yes | 10.472 | 1,537,869 | 292.9 | 4.58× | 352.5 | 177.0 | 361.3 | 183.7 |
+| bsbm | balance | yes | 9.953 | 1,516,049 | 287.6 | 4.82× | 363.4 | 180.2 | 359.4 | 178.4 |
+| bsbm | codec | yes | 13.353 | 1,587,533 | 287.9 | 4.49× | 455.1 | 179.9 | 474.5 | 180.3 |
+| bsbm | codec_all | yes | 10.482 | 1,603,011 | 307.1 | 5.72× | 335.2 | 178.5 | 343.1 | 181.0 |
+| bsbm | unbuffered | yes | 9.953 | 1,483,719 | 292.1 | 4.82× | 360.3 | 176.0 | 371.8 | 185.9 |
+| bsbm | buffered | yes | 9.953 | 1,483,527 | 284.1 | 4.82× | 362.0 | 175.3 | 375.2 | 181.1 |
+| bsbm | sliced | yes | 9.580 | 1,541,315 | 298.4 | 5.01× | 385.7 | 171.7 | 360.4 | 179.7 |
+| bsbm | coalesced | yes | 9.580 | 1,546,377 | 292.5 | 5.01× | 356.6 | 172.7 | 361.4 | 179.4 |
+| bsbm | direct | yes | 9.580 | 1,552,215 | 298.4 | 5.01× | 348.7 | 175.2 | 354.8 | 182.4 |
+| bsbm | direct_coalesced | yes | 9.580 | 1,547,374 | 286.3 | 5.01× | 354.6 | 179.3 | 350.9 | 182.8 |
+| lubm | main | yes | 14.714 | 1,203,255 | 416.6 | 4.08× | 371.3 | 220.9 | 860.1 | 615.8 |
+| lubm | gap | yes | 12.231 | 1,237,376 | 434.2 | 4.91× | 360.5 | 223.0 | 841.9 | 618.0 |
+| lubm | dictionary | yes | 12.427 | 1,246,037 | 422.1 | 4.83× | 369.5 | 221.8 | 876.5 | 625.7 |
+| lubm | adaptive | yes | 9.953 | 1,249,787 | 451.9 | 6.03× | 370.1 | 222.5 | 890.8 | 621.3 |
+| lubm | combined | yes | 9.669 | 1,223,690 | 436.9 | 5.89× | 397.8 | 223.4 | 870.8 | 613.1 |
+| lubm | filtered | yes | 9.305 | 1,231,243 | 415.7 | 6.12× | 394.3 | 220.7 | 901.2 | 626.5 |
+| lubm | budget | yes | 9.931 | 1,217,279 | 432.5 | 5.73× | 374.9 | 224.5 | 850.3 | 623.5 |
+| lubm | balance | yes | 9.559 | 1,194,127 | 408.1 | 5.96× | 388.2 | 218.7 | 883.6 | 631.6 |
+| lubm | codec | yes | 14.714 | 1,240,278 | 427.3 | 4.08× | 366.7 | 217.9 | 867.9 | 627.8 |
+| lubm | codec_all | yes | 9.953 | 1,259,922 | 455.0 | 6.03× | 357.5 | 218.5 | 845.0 | 624.0 |
+| lubm | unbuffered | yes | 9.559 | 1,180,703 | 440.9 | 5.96× | 381.7 | 212.4 | 869.4 | 630.9 |
+| lubm | buffered | yes | 9.559 | 1,183,247 | 450.6 | 5.96× | 382.5 | 215.2 | 884.2 | 617.6 |
+| lubm | sliced_plain | yes | 13.642 | 1,203,768 | 414.6 | 4.17× | 388.4 | 214.5 | 887.9 | 599.9 |
+| lubm | sliced | yes | 9.510 | 1,226,542 | 425.2 | 5.99× | 381.4 | 216.0 | 868.3 | 626.0 |
+| lubm | coalesced | yes | 9.510 | 1,227,371 | 423.1 | 5.99× | 404.6 | 216.4 | 905.7 | 617.0 |
+| lubm | direct_coalesced | yes | 9.510 | 1,215,542 | 416.6 | 5.99× | 390.7 | 218.4 | 870.3 | 608.8 |
+
+## All WDBench queries
+
+One attempt per query and arm limits causal interpretation. Latencies are nearest-rank percentiles of successful request clocks, in ms. The rate divides completed typed requests by total elapsed job time including failures. The arms use the same boot. See [the order and I/O analysis](../crj-corpus-meeting.md) before attributing changes to CRJ.
+
+| Worker | Complete of 2,658 | Active complete | p50 | p95 | p99 | Typed per s | Starts | Cgroup GiB | Slower than control |
+|---|---|---|---|---|---|---|---|---|---|
+| crjmain-ids-base | 1,211 | 9/10 | 2.23 | 669.10 | 5117.98 | 0.433 | 1 | 12.00 | — |
+| crj1-ids-meeting | 1,211 | 9/10 | 1.54 | 606.99 | 3259.17 | 0.494 | 1 | 12.00 | 541 |
+| crjmain-http-base | 1,211 | 9/10 | 13.36 | 774.45 | 3728.81 | 0.218 | 532 | 7.59 | — |
+| crj1-http-meeting | 1,211 | 9/10 | 13.69 | 760.20 | 3012.95 | 0.223 | 533 | 7.53 | 728 |
+
+| Worker | Incomplete | All other outcomes |
+|---|---|---|
+| crjmain-ids-base | 1,447 | memory_limit 751, oversized_bytes 1, oversized_rows 645, timeout 6, unsupported_bnode 44 |
+| crj1-ids-meeting | 1,447 | memory_limit 752, oversized_bytes 1, oversized_rows 646, timeout 4, unsupported_bnode 44 |
+| crjmain-http-base | 1,447 | memory_limit 752, oversized_bytes 531, oversized_rows 116, timeout 4, unsupported_bnode 44 |
+| crj1-http-meeting | 1,447 | memory_limit 752, oversized_bytes 532, oversized_rows 116, timeout 3, unsupported_bnode 44 |
+
+The active column uses the earlier observer's frozen IDs. Agreement here compares two TripleLight builds. [Independent Jena checks](../perf-vldb-wave75.md) refer to the separate wave 75 executables. Keep these denominators separate.
+
+## Fifteen selected producer queries
+
+Four scheduled passes per arm repeat fifteen assignments per interface. The HTTP byte cap can force extra process starts. The selected timing panel is only part of the [850-assignment producer study](../crj-corpus-extensions-results.md). It excludes the interrupted prefix, replacement diagnostics and expanded output protocol. The full study retains them separately.
+
+| API | Worker | Starts | HDT matches of 60 | Incomplete | Other outcomes | Peak RSS MiB |
+|---|---|---|---|---|---|---|
+| ids | main | 4 | 36 | 24 | memory_limit 20, timeout 4 | 4077.2 |
+| ids | disabled | 4 | 36 | 24 | memory_limit 20, timeout 4 | 4146.5 |
+| ids | auto | 4 | 36 | 24 | memory_limit 20, oversized_rows 4 | 4031.5 |
+| ids | integrated | 4 | 52 | 8 | memory_limit 4, oversized_rows 4 | 4087.7 |
+| http | main | 4 | 36 | 24 | memory_limit 20, timeout 4 | 4199.2 |
+| http | disabled | 4 | 36 | 24 | memory_limit 20, timeout 4 | 4138.6 |
+| http | auto | 8 | 36 | 24 | memory_limit 20, oversized_bytes 4 | 3700.5 |
+| http | integrated | 8 | 52 | 8 | memory_limit 4, oversized_bytes 4 | 3704.4 |
+
+## Source manifests
+
+| Campaign input | SHA-256 |
+|---|---|
+| [vldb-wave48/import.json](../../bench/results/vldb-wave48/import.json) | `c4df99edf8f82570daa1455b07926aa24bd4f4cd253d22097acbe29676551da4` |
+| [shared-layout-v2/summary.json](../../bench/results/shared-layout-v2/summary.json) | `18316cdc27a1d257ccdb18d63bd7fbc55b9505fad9f7c8980f37555dad6ee0e7` |
+| [crj-corpus/summary.json](../../bench/results/crj-corpus/summary.json) | `191d167caef037a8154edad714b489801d9bdba1288aa7edb9e6b06193e96f4d` |
+| [crj-corpus/extensions/summary.json](../../bench/results/crj-corpus/extensions/summary.json) | `ed28c5d839de0f16b9eb11f3cd8126e6cba7167306fdb05d74b4e10d67d49b71` |
