@@ -54,7 +54,7 @@ def bounds(checkout):
                         fingerprint=digest(encoded(list(values.items()))))
 
 
-def add(sources, claims, identity_evidence):
+def add(sources, claims, evidence, *, name="identity"):
     """An exact reference must dominate the proof itself, even when both exceed the output cap."""
     require(claims.keys() <= set(sources.keys), "unknown target")
     proofs, _ = reference.reconcile(sources.keys, sources.batches, sources.thresholds)
@@ -69,9 +69,10 @@ def add(sources, claims, identity_evidence):
         exposure[labels[key]] += 1
         if n > costs.ROWS:
             additions.add(key)
-    recorded = dict(identity_evidence, prior=exposure)
+    require(name not in sources.evidence, "duplicate bound name")
+    recorded = dict(evidence, prior=exposure)
     return replace(sources, thresholds=sources.thresholds | additions,
-                   evidence=dict(sources.evidence, identity=recorded))
+                   evidence={**sources.evidence, name: recorded})
 
 
 def replay(checkout):
