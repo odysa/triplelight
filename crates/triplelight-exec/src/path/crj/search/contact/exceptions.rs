@@ -2,7 +2,7 @@
 //! freezes the original first arrivals, never a moving traversal label.
 //! Columns of one label may occupy many disjoint runs. Keep their
 //! order by linking either individual ordinals or contiguous ranges.
-use super::{END, Space, TermId, UNBOUND};
+use super::{END, Shore, Space, TermId, UNBOUND};
 use std::ops::RangeInclusive;
 
 struct Run {
@@ -158,7 +158,7 @@ impl Layout {
     pub(super) fn build(
         self,
         first: &[TermId],
-        weights: &[u64],
+        weights: Shore<'_>,
         ordinal: impl Fn(TermId) -> Option<usize>,
         space: &Space<'_>,
     ) -> Option<Index> {
@@ -190,11 +190,11 @@ impl Layout {
             let member = members.append(i as u32, i > 0 && first[i - 1] == label);
             let k = ordinal(label)?;
             if k == groups.len() {
-                groups.push(Group::start(label, member, weights[i]));
+                groups.push(Group::start(label, member, weights.weight(i)));
             } else {
                 groups
                     .get_mut(k)?
-                    .append(member, weights[i], &mut members)?;
+                    .append(member, weights.weight(i), &mut members)?;
             }
         }
         Some(Index { groups, members })
@@ -259,7 +259,7 @@ impl Group {
     fn residual(
         &mut self,
         next: &mut [u32],
-        weights: &[u64],
+        weights: Shore<'_>,
         sum: &mut u64,
         visit: &mut impl FnMut(usize) -> Option<(Value, bool)>,
     ) -> Option<bool> {
@@ -269,7 +269,7 @@ impl Group {
             let j = column as usize;
             let (value, closed) = visit(j)?;
             if closed {
-                self.mass = self.mass.checked_sub(weights[j])?;
+                self.mass = self.mass.checked_sub(weights.weight(j))?;
                 if prior == END {
                     self.head = next[j];
                 } else {
@@ -325,7 +325,7 @@ impl Active {
         &mut self,
         s: TermId,
         first: TermId,
-        weights: &[u64],
+        weights: Shore<'_>,
         prepaid: u64,
         mut visit: impl FnMut(usize) -> Option<(Value, bool)>,
     ) -> Option<u64> {

@@ -4,6 +4,7 @@
 mod cache;
 mod maxima;
 mod support;
+use super::super::Shore;
 use super::super::history::{Catalog, Ledger};
 use super::{END, Layer, Plan, Role, Row, Searches, Slot, Space, Stats, TermId, Visit};
 use cache::Memo;
@@ -193,7 +194,7 @@ impl Ranked {
     pub(super) fn restore(
         &mut self,
         history: &mut Ledger,
-        columns: &[TermId],
+        columns: Shore<'_>,
         slots: &[Slot],
         walks: &Searches<'_>,
         stats: &mut Stats,

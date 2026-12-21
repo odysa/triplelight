@@ -101,15 +101,15 @@ impl Product<'_> {
         space: &Space<'_>,
     ) -> Option<()> {
         let mut prepaid = 0;
-        let column = self.columns.keys[j];
+        let column = self.columns.key(j);
         for s in walks.arrivals(Some(column), !self.reverse, space) {
-            let Some(&k) = self.rows.rank.get(&s) else {
+            let Some(k) = self.rows.position(s) else {
                 continue;
             };
-            if k < from || walks.first_contact(s, self.reverse, space).is_none() {
+            if k < from || !self.trial.window.opened(k, s, self.reverse, walks, space) {
                 continue;
             }
-            ledger[k].mass = ledger[k].mass.checked_add(self.columns.mass[j])?;
+            ledger[k].mass = ledger[k].mass.checked_add(self.columns.weight(j))?;
             ledger[k].pairs += 1;
             prepaid += 1;
         }
@@ -129,10 +129,10 @@ impl Product<'_> {
     ) -> Option<u64> {
         let mut mass = 0u64;
         let mut count = 0;
-        let row = self.rows.keys[i];
+        let row = self.rows.key(i);
         for t in walks.arrivals(Some(row), self.reverse, space) {
-            if let Some(&j) = self.columns.rank.get(&t) {
-                mass = mass.checked_add(self.columns.mass[j])?;
+            if let Some(j) = self.columns.position(t) {
+                mass = mass.checked_add(self.columns.weight(j))?;
                 count += 1;
             }
         }
@@ -142,7 +142,7 @@ impl Product<'_> {
 
     pub(super) fn account(&mut self, walks: &Searches<'_>, space: &Space<'_>) -> Option<Progress> {
         Some(Progress {
-            ledger: credits(self.rows.keys.len(), space)?,
+            ledger: credits(self.rows.len(), space)?,
             sum: self.reverse_count(walks, space)?,
             next: 0,
         })
@@ -161,23 +161,23 @@ impl Product<'_> {
     ) -> Option<Linked> {
         let (rows, columns) = (self.rows, self.columns);
         let (mut ledger, mut sum, next) = progress.resume();
-        for (i, &s) in rows.keys.iter().enumerate().skip(next) {
+        for (i, s) in rows.entries().skip(next) {
             if i.is_multiple_of(4096) {
                 space.check()
             }
-            let Some(Some(first)) = walks.first_contact(s, self.reverse, space) else {
+            let Some(first) = self.trial.window.begin(i, s, self.reverse, walks, space)? else {
                 continue;
             };
-            let mass = active.row(s, first, columns.mass, ledger[i].mass, |j| {
-                if columns.keys[j] == first {
-                    return Some((Value::Cell(columns.mass[j]), false));
+            let mass = active.row(s, first, columns, ledger[i].mass, |j| {
+                if columns.key(j) == first {
+                    return Some((Value::Cell(columns.weight(j)), false));
                 }
                 let before = meter.contact_work()[0];
                 let answer = self.visit(walks, i, j, calls, meter, space)?;
                 if answer != 0 && self.trial.history.tracking() {
                     self.trial.history.nominate(
                         (s, first),
-                        (j, columns.keys[j]),
+                        (j, columns.key(j)),
                         meter.contact_work()[0] > before,
                         walks,
                         space,
@@ -200,10 +200,10 @@ impl Product<'_> {
                 };
                 Some((value, column))
             })?;
-            sum = sum.checked_add(rows.mass[i].checked_mul(mass)?)?;
+            sum = sum.checked_add(rows.contribution(i, mass)?)?;
             if self.trial.guard.watching()
                 && let Some(live) = self.trial.guard.consider(
-                    rows.keys.len(),
+                    rows.len(),
                     i + 1,
                     self.trial.retired.columns,
                     *calls,

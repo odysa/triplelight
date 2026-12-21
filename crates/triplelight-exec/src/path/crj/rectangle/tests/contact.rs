@@ -1,8 +1,9 @@
 mod activation;
 mod masks;
-mod rent;
 mod ranks;
+mod rent;
 mod transfer;
+mod window;
 
 use super::*;
 use crate::opt::representation::Sweep;
@@ -285,6 +286,9 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactReplay,
                 Strategy::ContactFull,
                 Strategy::ContactRestore,
+                Strategy::ContactSorted,
+                Strategy::ContactWindow,
+                Strategy::ContactCompact,
                 Strategy::ContactFrontier,
                 Strategy::ContactPivot,
                 Strategy::ContactDouble,
@@ -298,7 +302,17 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactFold,
                 Strategy::ContactSwitch,
             ] {
-                let denied = attempt(plan, upper);
+                let cap = if plan.ordered() {
+                    let admitted = attempt(plan, upper);
+                    assert!(admitted.contains(r#""contact_index_declined":false"#));
+                    assert_eq!(field(&admitted, "pairs"), 1);
+                    // Compare refusal at equal room left after the
+                    // factor arrays, preserving the original caps.
+                    upper - (field(&full, "factor_bytes") - field(&admitted, "factor_bytes"))
+                } else {
+                    upper
+                };
+                let denied = attempt(plan, cap);
                 assert!(denied.contains(r#""contact_index_declined":true"#));
                 assert_eq!(field(&denied, "pairs"), n * n);
                 assert_eq!(field(&denied, "contact_negative_pairs"), 0);

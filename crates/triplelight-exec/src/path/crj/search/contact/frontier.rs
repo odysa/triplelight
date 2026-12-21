@@ -9,8 +9,8 @@ use rank::Ranked;
 use witness::Witnesses;
 
 use super::{
-    END, Groups, Meter, Plan, Product, Role, Searches, Space, TermId, UNBOUND, exceptions::Active,
-    retire,
+    END, Groups, Meter, Plan, Product, Role, Searches, Shore, Space, TermId, UNBOUND,
+    exceptions::Active, retire,
 };
 use skip::Layer;
 use std::fmt::Write;
@@ -101,7 +101,7 @@ impl Groups {
     /// sizes. Place each live column once, preserving its order.
     fn frontier(
         &self,
-        keys: &[TermId],
+        columns: Shore<'_>,
         plan: Plan,
         reverse: bool,
         walks: &Searches<'_>,
@@ -135,7 +135,7 @@ impl Groups {
                 offsets.push((start, start + label.count));
             }
             let (next, after) = offsets.get_mut(group)?;
-            let cursor = walks.retained(!reverse, keys[j])?;
+            let cursor = walks.retained(!reverse, columns.key(j))?;
             slots[*next as usize] = Slot {
                 first,
                 cursor,
@@ -180,8 +180,7 @@ impl Order {
     fn from_links(
         links: &Active,
         (n, plan, width): (usize, Plan, usize),
-        keys: &[TermId],
-        weights: &[u64],
+        columns: Shore<'_>,
         reverse: bool,
         walks: &Searches<'_>,
         space: &Space<'_>,
@@ -194,8 +193,8 @@ impl Order {
                 return None;
             }
             let j = column as usize;
-            mass = mass.checked_add(weights[j])?;
-            let cursor = walks.retained(!reverse, keys[j])?;
+            mass = mass.checked_add(columns.weight(j))?;
+            let cursor = walks.retained(!reverse, columns.key(j))?;
             slots.push(Slot {
                 first,
                 cursor,
@@ -362,10 +361,10 @@ impl Product<'_> {
         space: &mut Space<'_>,
     ) -> Option<Option<Order>> {
         let groups = std::mem::take(&mut self.groups);
-        let charge = groups.frontier_charge(self.rows.keys.len(), self.plan);
+        let charge = groups.frontier_charge(self.rows.len(), self.plan);
         let retired = groups.payload();
         let order = space.exchange(groups, retired, charge, |g, space| {
-            g.frontier(self.columns.keys, self.plan, self.reverse, walks, space)
+            g.frontier(self.columns, self.plan, self.reverse, walks, space)
         })?;
         if order.is_some() {
             self.trial.index_bytes = charge
@@ -382,15 +381,14 @@ impl Product<'_> {
     ) -> Option<Result<Order, Active>> {
         let (plan, width) = self.trial.guard.recall().unwrap_or((Plan::Switch, live));
         let charge = Order::charge(live, plan, width);
-        let retained = (self.rows.keys.len() * size_of::<retire::Credit>()) as u64;
+        let retained = (self.rows.len() * size_of::<retire::Credit>()) as u64;
         let refund = self.trial.index_bytes.checked_sub(retained)?;
         self.trial.guard.request(charge);
         let mut order = space.upgrade(links, refund, charge, |old, space| {
             Order::from_links(
                 old,
                 (live, plan, width),
-                self.columns.keys,
-                self.columns.mass,
+                self.columns,
                 self.reverse,
                 walks,
                 space,
@@ -401,7 +399,7 @@ impl Product<'_> {
             if self.trial.history.tracking() {
                 index.rank.as_mut()?.restore(
                     &mut self.trial.history,
-                    self.columns.keys,
+                    self.columns,
                     &index.slots,
                     walks,
                     &mut self.trial.frontier,
@@ -448,11 +446,11 @@ impl Product<'_> {
             if walks.finished(slot.cursor) {
                 let j = slot.column as usize;
                 self.close_column(walks, next, j, &mut ledger, space)?;
-                order.erase(k as u32, columns.mass[j], space)?;
+                order.erase(k as u32, columns.weight(j), space)?;
                 self.trial.frontier.preclosed += 1;
             }
         }
-        for (i, &key) in rows.keys.iter().enumerate().skip(next) {
+        for (i, key) in rows.entries().skip(next) {
             if i.is_multiple_of(4096) {
                 space.check()
             }
@@ -510,11 +508,11 @@ impl Product<'_> {
                 order.observe(&visit, walks, &mut self.trial.frontier, space)?;
                 if answer == 0 {
                     self.trial.retired.negative();
-                    mass = mass.checked_sub(columns.mass[j])?;
+                    mass = mass.checked_sub(columns.weight(j))?;
                 }
                 if walks.finished(slot.cursor) {
                     self.close_column(walks, i + 1, j, &mut ledger, space)?;
-                    order.erase(k, columns.mass[j], space)?;
+                    order.erase(k, columns.weight(j), space)?;
                 }
                 if walks.finished(row.cursor) {
                     mass = self.close_row(walks, i, &ledger[i], space)?;
@@ -522,7 +520,7 @@ impl Product<'_> {
                 }
                 start = k + 1;
             }
-            sum = sum.checked_add(rows.mass[i].checked_mul(mass)?)?;
+            sum = sum.checked_add(rows.contribution(i, mass)?)?;
         }
         Some(sum)
     }

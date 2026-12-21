@@ -113,6 +113,7 @@ struct Matching {
 pub(super) struct Meter {
     matching: Option<Matching>,
     contact: Option<String>,
+    retained_roles: Option<(usize,usize)>,
     frames: super::frames::Trial,
     timed: bool,
     return_reuses: [u64; 2],
@@ -217,8 +218,13 @@ impl Meter {
 
     pub(super) fn contact_work(&self) -> [u64; 2] { [self.events, self.edges] }
 
-    pub(super) fn contact_report(&mut self, write: impl FnOnce(&mut String)) {
-        if self.timed && let Some(output) = &mut self.contact { write(output) }
+    /// A row-local worker can discard completed roots after the
+    /// opening phase. Preserve logical role counts on its receipt.
+    pub(super) fn contact_report(&mut self, roles: Option<(usize, usize)>, write: impl FnOnce(&mut String)) {
+        if self.timed && let Some(output) = &mut self.contact {
+            self.retained_roles = roles;
+            write(output);
+        }
     }
 
     pub(super) fn implicit_product(&self) -> bool {
@@ -586,6 +592,7 @@ impl Meter {
                 [sources, targets] = *roles;
             }
             if let Some(data) = &self.contact {
+                if let Some(roles) = self.retained_roles { (sources, targets) = roles; }
                 if data.is_empty() {
                     product.push_str(r#","contact":"refused","contact_events":0,"contact_edges":0"#);
                 } else {
