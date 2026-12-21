@@ -30,12 +30,18 @@ pub(super) fn count<S: Snapshot + ?Sized>(
         return rows.into();
     }
     let anchor = |correct| Route::new(star, first, rows, correct);
-    if matches!(mode, Mode::Race) && !star.optional.is_empty() {
+    if matches!(mode, Mode::Intersect | Mode::Union)
+        && let Some(answer) =
+            super::intersect::try_count(star, rows, matches!(mode, Mode::Union), work, check)
+    {
+        return answer;
+    }
+    if matches!(mode, Mode::Race | Mode::Intersect | Mode::Union) && !star.optional.is_empty() {
         return anchor(false).race(anchor(true), work, check);
     }
     let sparse = !star.optional.is_empty()
         && match mode {
-            Mode::Direct | Mode::Race => false,
+            Mode::Direct | Mode::Race | Mode::Intersect | Mode::Union => false,
             Mode::Exceptions => true,
             Mode::Auto => {
                 singleton
@@ -112,7 +118,7 @@ impl<'a, S: Snapshot + ?Sized> Route<'a, S> {
                     .roots
                     .get_or_insert_with(|| source.roots(self.star.graph));
                 if let Some((key, n)) = roots.next(work, check) {
-                    self.total = self.total.plus(self.star.correction(key, i, n, work));
+                    self.total = self.total.plus(self.star.correction(key, i, n, None, work));
                 } else {
                     self.roots = None;
                     self.phase = Phase::correction(self.star.optional, i + 1);

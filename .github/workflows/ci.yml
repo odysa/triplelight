@@ -471,6 +471,7 @@ jobs:
             python3 -B -m unittest discover -s "bench/vldb/crj/$suite"
           done
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_dispatch.py
+          python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_factor*.py'
           python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_http*.py'
           python3 -B bench/vldb/wdbench/http_drain_estimate.py report bench/results/crj-http-drain/observed.json.gz --verify bench/results/crj-http-drain/estimate.json
           python3 -B bench/vldb/wdbench/http_recycle_report.py bench/results/crj-http-recycle/ledger.json.gz --verify bench/results/crj-http-recycle/report.json

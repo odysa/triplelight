@@ -6,7 +6,7 @@ use crate::pattern::Slot;
 use crate::storage::{Probe, Snapshot};
 use crate::{UNBOUND, storage_failure};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 enum Prefix {
     Missing,
     Unary(Perm, [TermId; 2]),
@@ -35,6 +35,26 @@ impl Spoke {
 
     pub(super) fn can_repeat(self) -> bool {
         matches!(self.prefix, Prefix::Binary(..))
+    }
+
+    pub(super) fn same_posting(self, other: Self) -> bool {
+        self.can_repeat() && self.prefix == other.prefix
+    }
+
+    /// The union retains a single key per posting instead of a backend
+    /// cursor for every optional spoke.
+    pub(super) fn seek(
+        &self,
+        graph: &(impl Snapshot + ?Sized),
+        target: TermId,
+        work: &mut Work,
+    ) -> Option<TermId> {
+        let (perm, keys) = self.interval().expect("resolved posting");
+        work.seeks += 1;
+        let key = graph
+            .seek(perm, keys, target)
+            .unwrap_or_else(|e| storage_failure(e))?;
+        Some(checked(key, target))
     }
 
     fn interval(&self) -> Option<(Perm, &[TermId])> {
@@ -80,6 +100,13 @@ impl Spoke {
     }
 }
 
+fn checked(key: TermId, target: TermId) -> TermId {
+    if key < target || key == UNBOUND {
+        storage_failure(std::io::Error::other("invalid root seek"))
+    }
+    key
+}
+
 /// A suspended source owns a cursor and a key, never a witness vector.
 pub(super) struct Roots<'a> {
     cursor: Box<dyn Probe + 'a>,
@@ -89,16 +116,32 @@ pub(super) struct Roots<'a> {
 
 impl Roots<'_> {
     pub(super) fn next(&mut self, work: &mut Work, check: &dyn Fn()) -> Option<(TermId, u64)> {
-        let target = self.target?;
+        let root = self.seek(self.target?, work, check)?;
+        Some((root, self.degree(root, work)))
+    }
+
+    /// Seek distinct increasing roots. A common target lets the two
+    /// candidate streams skip intervals already known to be empty.
+    pub(super) fn seek(
+        &mut self,
+        target: TermId,
+        work: &mut Work,
+        check: &dyn Fn(),
+    ) -> Option<TermId> {
+        let target = target.max(self.target?);
         check();
         work.seeks += 1;
         let root = self
             .cursor
             .seek(self.keys, target)
             .unwrap_or_else(|e| storage_failure(e))?;
-        if root < target || root == UNBOUND {
-            storage_failure(std::io::Error::other("invalid root seek"))
-        }
+        let root = checked(root, target);
+        self.target = root.0.checked_add(1).map(TermId);
+        Some(root)
+    }
+
+    /// Read a degree only if the selected schedule needs this key.
+    pub(super) fn degree(&mut self, root: TermId, work: &mut Work) -> u64 {
         let degree = if let [p] = self.keys {
             work.counts += 1;
             self.cursor
@@ -110,7 +153,6 @@ impl Roots<'_> {
         if degree == 0 {
             storage_failure(std::io::Error::other("empty source after root seek"))
         }
-        self.target = root.0.checked_add(1).map(TermId);
-        Some((root, degree))
+        degree
     }
 }

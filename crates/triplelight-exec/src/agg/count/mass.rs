@@ -1,6 +1,7 @@
 //! A weighted count over independent mandatory stars with private
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
+mod intersect;
 mod route;
 mod shape;
 mod stream;
@@ -24,6 +25,8 @@ enum Mode {
     Exceptions,
     Auto,
     Race,
+    Intersect,
+    Union,
 }
 impl Mode {
     fn configured() -> Option<Self> {
@@ -32,6 +35,8 @@ impl Mode {
             Ok("exceptions") => Some(Self::Exceptions),
             Ok("auto") => Some(Self::Auto),
             Ok("race") => Some(Self::Race),
+            Ok("intersect") => Some(Self::Intersect),
+            Ok("union") => Some(Self::Union),
             _ => None,
         }
     }
@@ -47,6 +52,12 @@ struct Work {
     exceptions: usize,
     races: usize,
     abandoned: u128,
+    intersections: usize,
+    meetings: u128,
+    last_candidates: usize,
+    unions: usize,
+    sources: usize,
+    aliases: usize,
 }
 
 impl Work {
@@ -61,9 +72,19 @@ impl Work {
         t.note("counts", self.counts);
         t.note("repeated", self.repeated);
         t.note("corrections", self.corrections);
-        if matches!(mode, Mode::Race) {
+        if matches!(mode, Mode::Race | Mode::Intersect | Mode::Union) {
             t.note("races", self.races);
             t.note("abandoned", self.abandoned);
+        }
+        if matches!(mode, Mode::Intersect | Mode::Union) {
+            t.note("intersections", self.intersections);
+            t.note("meetings", self.meetings);
+            t.note("last_candidates", self.last_candidates);
+        }
+        if matches!(mode, Mode::Union) {
+            t.note("unions", self.unions);
+            t.note("sources", self.sources);
+            t.note("aliases", self.aliases);
         }
     }
 }
@@ -94,6 +115,18 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
     /// earlier degrees even after a zero in a conjunction. A failed arm
     /// may still contain the first repeated spoke of a different live arm.
     fn multiplier(&self, key: TermId, owner: Option<(usize, u64)>, work: &mut Work) -> Mass {
+        self.groups(|i, spoke| {
+            let degree = match owner {
+                Some((j, n)) if i == j => n,
+                _ => spoke.degree(self.graph, key, work),
+            };
+            (degree <= 1 || !owner.is_some_and(|(j, _)| i < j)).then_some(degree)
+        })
+    }
+
+    /// Fold groups in syntax order. An absent value indicates that
+    /// another occurrence already owns the complete key correction.
+    fn groups(&self, mut lookup: impl FnMut(usize, &Spoke) -> Option<u64>) -> Mass {
         let mut mass = Mass::ONE;
         let mut group = 0;
         let mut product = Mass::ONE;
@@ -103,13 +136,9 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
                 product = Mass::ONE;
                 group = spoke.group;
             }
-            let degree = match owner {
-                Some((j, n)) if i == j => n,
-                _ => spoke.degree(self.graph, key, work),
-            };
-            if degree > 1 && owner.is_some_and(|(j, _)| i < j) {
+            let Some(degree) = lookup(i, spoke) else {
                 return Mass::ONE;
-            }
+            };
             product = product.times(degree.into());
         }
         mass.times(product.padded())
@@ -124,16 +153,27 @@ impl<S: Snapshot + ?Sized> Star<'_, S> {
         }
     }
 
-    fn correction(&self, key: TermId, owner: usize, degree: u64, work: &mut Work) -> Mass {
+    fn correction(
+        &self,
+        key: TermId,
+        owner: usize,
+        degree: u64,
+        known_mandatory: Option<(usize, u64)>,
+        work: &mut Work,
+    ) -> Mass {
         if degree <= 1 {
             return Mass::ZERO;
         }
         work.repeated += 1;
-        let w = self.weight(key, None, work);
+        let w = self.weight(key, known_mandatory, work);
         if w == Mass::ZERO {
             return w;
         }
-        let extra = self.multiplier(key, Some((owner, degree)), work).excess();
+        Self::excess(w, self.multiplier(key, Some((owner, degree)), work), work)
+    }
+
+    fn excess(w: Mass, multiplier: Mass, work: &mut Work) -> Mass {
+        let extra = multiplier.excess();
         if extra != Mass::ZERO {
             work.corrections += 1;
         }
@@ -155,6 +195,33 @@ fn execute<S: Snapshot + ?Sized>(
         t.note("descriptor_bytes", bytes)
     }
     let _held = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
+    let mut selected = mode;
+    let heads = if matches!(mode, Mode::Union) {
+        intersect::workspace(proof.union_width())
+    } else {
+        0
+    };
+    // The scratch reservation remains live across all components.
+    // Failure selects the already charged two-cursor policy before
+    // compiling constants or consulting the snapshot.
+    let _scratch = if heads > 0 {
+        match budget.map(|b| b.try_charge(heads)).transpose() {
+            Ok(held) => held,
+            Err(_) => {
+                selected = Mode::Intersect;
+                None
+            }
+        }
+    } else {
+        None
+    };
+    if matches!(mode, Mode::Union)
+        && let Some(t) = trace
+    {
+        let refused = matches!(selected, Mode::Intersect);
+        t.note("heads_bytes", if refused { 0 } else { heads });
+        t.note("heads_refused", usize::from(refused));
+    }
     let mut buffer = Vec::with_capacity(proof.width());
     let mut work = Work::default();
     let mut count = Mass::ONE;
@@ -169,7 +236,7 @@ fn execute<S: Snapshot + ?Sized>(
             mandatory,
             optional,
         };
-        count = count.times(route::count(&star, mode, &mut work, check));
+        count = count.times(route::count(&star, selected, &mut work, check));
         count != Mass::ZERO
     });
     if let Some(t) = trace {

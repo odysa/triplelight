@@ -1,4 +1,7 @@
 //! Validate the work bound against calls observed at the snapshot boundary.
+mod intersection;
+mod union;
+
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
@@ -126,6 +129,17 @@ fn dense_sparse_and_disjoint_sources_across_all_widths() {
                 let direct = run(Mode::Direct).probes();
                 let extra = run(Mode::Exceptions).probes();
                 let race = run(Mode::Race);
+                let combined = run(Mode::Union);
+                if base == 1 && width > 2 {
+                    assert_eq!(
+                        (combined.unions, combined.sources, combined.aliases),
+                        (1, 1, width - 2)
+                    );
+                    assert!(combined.probes() <= direct);
+                    assert!(2 * combined.probes() <= 3 * extra);
+                } else {
+                    assert_eq!(combined.unions, 0);
+                }
                 assert_eq!(race.races, 1);
                 winners[race.exceptions] += 1;
                 assert!(race.probes() <= 2 * direct.min(extra) + width as u128 + 1);

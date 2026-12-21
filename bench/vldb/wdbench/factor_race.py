@@ -14,36 +14,61 @@ from factor_fixtures import fixtures, graph
 from factor_meter import Meter
 from factor_panel import build, environment, release, typed, work
 from factor_scope import digest, require
+from factor_union import additional
 from worker import DeadlineExceeded, deadline
 
 SIZES = (1024, 16384)
 ROUTES = ("direct", "exceptions", "auto", "race")
+INTERSECTION = ("direct", "exceptions", "race", "intersect")
+UNION = ("direct", "exceptions", "race", "union")
 REPETITIONS = 4
 CACHE = ("hits", "misses", "reads", "bytes", "evictions")
 REQUESTS = ("initial", "repeat")
 
 
-def schedule(size):
+def cases(size, routes):
+    yield from fixtures(size)
+    if routes == UNION:
+        yield from additional(size)
+
+
+def schedule(size, routes=ROUTES):
     for rep in range(REPETITIONS):
-        for j, item in enumerate(fixtures(size)):
-            shift = (rep + j) % len(ROUTES)
-            for route in ROUTES[shift:] + ROUTES[:shift]:
-                first = (ROUTES.index(route) + j + rep) % 2 == 0
+        for j, item in enumerate(cases(size, routes)):
+            shift = (rep + j) % len(routes)
+            for route in routes[shift:] + routes[:shift]:
+                first = (routes.index(route) + j + rep) % 2 == 0
                 for traced in [first, not first]:
                     yield dict(size=size, rep=rep, case=item.name, route=route, traced=traced), item
 
 
 def trace(raw, route):
-    if route != "race":
+    if route not in ("race", "intersect", "union"):
         return work(raw)
     lines = [s for s in raw.splitlines() if s.startswith(b"plan_trace strategy=optional-mass ")]
     if not lines:
         return None
     require(len(lines) == 1)
-    fields = re.fullmatch(rb"(.+) races=([0-9]+) abandoned=([0-9]+) outcome=accepted", lines[0])
+    row = lines[0]
+    counts = {}
+    if route == "union":
+        header = re.fullmatch(rb"(.+) heads_bytes=([0-9]+) heads_refused=([0-9]+) (.+)", row)
+        require(header)
+        counts.update(heads_bytes=int(header[2]), heads_refused=int(header[3]))
+        row = header[1] + b" " + header[4]
+        suffix = re.fullmatch(rb"(.+) unions=([0-9]+) sources=([0-9]+) aliases=([0-9]+) outcome=accepted", row)
+        require(suffix)
+        counts.update(unions=int(suffix[2]), sources=int(suffix[3]), aliases=int(suffix[4]))
+        row = suffix[1] + b" outcome=accepted"
+    if route in ("intersect", "union"):
+        suffix = re.fullmatch(rb"(.+) intersections=([0-9]+) meetings=([0-9]+) last_candidates=([0-9]+) outcome=accepted", row)
+        require(suffix)
+        counts.update(intersections=int(suffix[2]), meetings=int(suffix[3]), last_candidates=int(suffix[4]))
+        row = suffix[1] + b" outcome=accepted"
+    fields = re.fullmatch(rb"(.+) races=([0-9]+) abandoned=([0-9]+) outcome=accepted", row)
     require(fields)
     result = work(fields[1] + b" outcome=accepted")
-    return dict(**result, races=int(fields[2]), abandoned=int(fields[3]))
+    return dict(**result, races=int(fields[2]), abandoned=int(fields[3]), **counts)
 
 
 def difference(before, after):
@@ -127,7 +152,7 @@ def trial(program, store, count, meter, identity, item):
     return result
 
 
-def capture(destination, loader, folder, revision):
+def capture(destination, loader, folder, revision, routes=ROUTES):
     tool = release(folder, "factor_probe", revision)
     meter = Meter()
     host = dict(system=platform.system(), machine=platform.machine(), release=platform.release(),
@@ -140,10 +165,17 @@ def capture(destination, loader, folder, revision):
         for size in SIZES:
             with build(loader, b"".join(graph(size))) as (store, info):
                 save(dict(size=size, source=info))
-                for identity, item in schedule(size):
+                for identity, item in schedule(size, routes):
                     save(trial(folder / "factor_probe", store, info["triples"], meter, identity, item))
             require(release(folder, "factor_probe", revision) == tool)
         save(dict(complete=True))
+
+
+def controls(parser):
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--intersection", dest="routes", action="store_const", const=INTERSECTION)
+    options.add_argument("--union", dest="routes", action="store_const", const=UNION)
+    parser.set_defaults(routes=ROUTES)
 
 
 if __name__ == "__main__":
@@ -151,5 +183,6 @@ if __name__ == "__main__":
     for field in ("destination", "loader", "worker"):
         parser.add_argument(field, type=Path)
     parser.add_argument("revision")
+    controls(parser)
     args = parser.parse_args()
-    capture(args.destination, args.loader, args.worker, args.revision)
+    capture(args.destination, args.loader, args.worker, args.revision, args.routes)
