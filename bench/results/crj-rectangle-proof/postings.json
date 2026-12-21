@@ -1,0 +1,131 @@
+{
+  "equality": [
+    {
+      "m": 1,
+      "meeting": false,
+      "purchased": 20,
+      "r": 0,
+      "reduced_seal": 14,
+      "reduced_union": 15,
+      "seal": 22,
+      "union": 21
+    },
+    {
+      "m": 1,
+      "meeting": true,
+      "purchased": 20,
+      "r": 0,
+      "reduced_seal": 14,
+      "reduced_union": 15,
+      "seal": 22,
+      "union": 21
+    },
+    {
+      "m": 1,
+      "meeting": false,
+      "purchased": 32,
+      "r": 1,
+      "reduced_seal": 22,
+      "reduced_union": 25,
+      "seal": 38,
+      "union": 35
+    },
+    {
+      "m": 1,
+      "meeting": true,
+      "purchased": 32,
+      "r": 1,
+      "reduced_seal": 22,
+      "reduced_union": 25,
+      "seal": 38,
+      "union": 35
+    },
+    {
+      "m": 3,
+      "meeting": false,
+      "purchased": 116,
+      "r": 5,
+      "reduced_seal": 78,
+      "reduced_union": 111,
+      "seal": 182,
+      "union": 149
+    },
+    {
+      "m": 3,
+      "meeting": true,
+      "purchased": 116,
+      "r": 5,
+      "reduced_seal": 78,
+      "reduced_union": 111,
+      "seal": 182,
+      "union": 149
+    },
+    {
+      "m": 9,
+      "meeting": false,
+      "purchased": 272,
+      "r": 9,
+      "reduced_seal": 182,
+      "reduced_union": 353,
+      "seal": 614,
+      "union": 443
+    },
+    {
+      "m": 9,
+      "meeting": true,
+      "purchased": 272,
+      "r": 9,
+      "reduced_seal": 182,
+      "reduced_union": 353,
+      "seal": 614,
+      "union": 443
+    },
+    {
+      "m": 31,
+      "meeting": false,
+      "purchased": 932,
+      "r": 31,
+      "reduced_seal": 622,
+      "reduced_union": 2575,
+      "seal": 4838,
+      "union": 2885
+    },
+    {
+      "m": 31,
+      "meeting": true,
+      "purchased": 932,
+      "r": 31,
+      "reduced_seal": 622,
+      "reduced_union": 2575,
+      "seal": 4838,
+      "union": 2885
+    },
+    {
+      "m": 101,
+      "meeting": false,
+      "purchased": 3032,
+      "r": 101,
+      "reduced_seal": 2022,
+      "reduced_union": 22525,
+      "seal": 44038,
+      "union": 23535
+    },
+    {
+      "m": 101,
+      "meeting": true,
+      "purchased": 3032,
+      "r": 101,
+      "reduced_seal": 2022,
+      "reduced_union": 22525,
+      "seal": 44038,
+      "union": 23535
+    }
+  ],
+  "tiny": {
+    "cases": 8192,
+    "cuts": 397,
+    "fewer": 326,
+    "more": 0,
+    "same": 7866
+  }
+}
