@@ -2,28 +2,29 @@ use super::*;
 use crate::{Interrupt, MemoryBudget};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-const MODES: [SlotMode; 6] = [
+const fn chunks(rule: WeightRule) -> SlotMode {
+    SlotMode::Chunks {
+        rule,
+        retain: false,
+    }
+}
+
+const MODES: [SlotMode; 12] = [
     SlotMode::Negative,
-    SlotMode::Chunks {
-        rule: WeightRule::Stride,
-        retain: false,
-    },
-    SlotMode::Chunks {
-        rule: WeightRule::Anchored,
-        retain: false,
-    },
-    SlotMode::Chunks {
-        rule: WeightRule::Priced,
-        retain: false,
-    },
-    SlotMode::Chunks {
-        rule: WeightRule::Certified,
-        retain: false,
-    },
+    chunks(WeightRule::Stride),
+    chunks(WeightRule::Anchored),
+    chunks(WeightRule::Priced),
+    chunks(WeightRule::Certified),
     SlotMode::Chunks {
         rule: WeightRule::Certified,
         retain: true,
     },
+    chunks(WeightRule::MaskPrice),
+    chunks(WeightRule::MaskCertified),
+    chunks(WeightRule::MaskPrefix),
+    chunks(WeightRule::MaskBudget),
+    chunks(WeightRule::MaskInterleave),
+    chunks(WeightRule::MaskEager),
 ];
 
 fn binding(i: usize, id: usize) -> Row {
@@ -65,34 +66,43 @@ fn exercise(input: &[Row], yes: impl Fn(usize) -> bool, mode: SlotMode) -> (Choi
         let flip = match mode {
             SlotMode::Negative => true,
             SlotMode::Chunks {
-                rule: WeightRule::Priced | WeightRule::Certified,
+                rule: WeightRule::Stride | WeightRule::Anchored,
                 ..
-            } => a > b,
-            _ => p > n - p,
+            } => p > n - p,
+            SlotMode::Chunks { .. } => a > b,
+            _ => unreachable!(),
         };
         assert_eq!(choice.complement, flip);
         assert_eq!(marks.labels, if flip { d - positive } else { positive });
         assert_eq!(marks.rows, if flip { n - p } else { p });
-        if let Some([reads, chunks]) = choice.weighed {
+        if let Some([reads, words]) = choice.weighed {
+            let SlotMode::Chunks { rule, .. } = mode else {
+                unreachable!()
+            };
             let w = d / 32;
-            assert!(reads * 2 <= d - w && chunks <= w);
+            assert_eq!(marks.writes, choice.labels / 32);
+            if matches!(
+                rule,
+                WeightRule::MaskBudget | WeightRule::MaskInterleave | WeightRule::MaskEager
+            ) {
+                assert!(reads <= d && words <= 2 * w);
+            } else {
+                let known = w + if rule.uses_masks() { d.div_ceil(32) } else { 0 };
+                assert!(2 * reads <= d - known && words <= w);
+            }
             assert!(choice.mass[0] <= n - p && choice.mass[1] <= p);
-            if let SlotMode::Chunks {
-                rule: WeightRule::Priced | WeightRule::Certified,
-                ..
-            } = mode
-            {
+            if rule != WeightRule::Anchored {
                 let oracle = d + 2 * n.div_ceil(32) + a.min(b);
-                let total = oracle + reads + 3 * w + chunks;
+                let total = oracle + reads + 3 * marks.writes + words;
                 assert!(64 * total <= 77 * oracle);
-                if matches!(
-                    mode,
-                    SlotMode::Chunks {
-                        rule: WeightRule::Certified,
-                        ..
-                    }
-                ) {
+                if rule.certifies() {
                     assert!(1153 * total <= 1387 * oracle);
+                }
+                if rule.uses_masks() {
+                    assert!(94 * total <= 113 * oracle);
+                    if rule.certifies() {
+                        assert!(565 * total <= 679 * oracle);
+                    }
                 }
             }
         }
@@ -220,5 +230,122 @@ fn retention_interrupt_before_or_after_ownership_transfer_exposes_no_ordinal() {
             assert!(rows.is_empty());
         }
         assert_eq!(budget.used(), 0);
+    }
+}
+
+#[test]
+fn a_mask_can_certify_the_heavy_label_before_the_first_sign_word() {
+    for yes in [false, true] {
+        let mut rows: Vec<_> = (0..1025).map(|i| binding(i, i)).collect();
+        for _ in 0..3071 {
+            rows.push(binding(rows.len(), 0));
+        }
+        for rule in [WeightRule::MaskPrefix, WeightRule::MaskBudget] {
+            let (choice, marks) = exercise(&rows, |id| (id == 0) == yes, chunks(rule));
+            assert_eq!(choice.labels, 31);
+            assert_eq!(choice.weighed, Some([0, 0]));
+            assert_eq!(choice.complement, yes);
+            assert_eq!((marks.rows, marks.labels, marks.writes), (1024, 1024, 0));
+        }
+    }
+}
+
+#[test]
+fn two_observed_ends_attain_the_complete_and_limiting_certified_bounds() {
+    for m in [1, 2, 3, 7, 16, 64] {
+        let mut rows: Vec<_> = (0..32 * m).map(|i| binding(i, i)).collect();
+        let yes = |i: usize| (1..=15).contains(&(i % 32));
+        let (full, marks) = exercise(&rows, yes, chunks(WeightRule::MaskPrice));
+        assert_eq!(full.weighed, Some([15 * m, m]));
+        assert_eq!(
+            (marks.labels, marks.rows, marks.writes),
+            (15 * m, 15 * m, m)
+        );
+        for _ in 0..8 * m / 3 + 1 {
+            rows.push(binding(rows.len(), 30));
+        }
+        for rule in [
+            WeightRule::MaskCertified,
+            WeightRule::MaskPrefix,
+            WeightRule::MaskBudget,
+        ] {
+            let (choice, marks) = exercise(&rows, yes, chunks(rule));
+            assert_eq!(choice.weighed, Some([15 * m, m]));
+            assert_eq!(
+                (marks.labels, marks.rows, marks.writes),
+                (15 * m, 15 * m, m)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_free_count_can_hurt_and_the_earlier_probe_order_can_fit_the_budget() {
+    let rows: Vec<_> = [0, 1, 2, 3, 3, 3, 4]
+        .into_iter()
+        .enumerate()
+        .map(|(i, id)| binding(i, id))
+        .collect();
+    let reads = |rule| exercise(&rows, |id| id < 3, chunks(rule)).0.weighed;
+    assert_eq!(reads(WeightRule::Certified), Some([1, 0]));
+    assert_eq!(reads(WeightRule::MaskCertified), Some([2, 0]));
+    assert_eq!(reads(WeightRule::MaskBudget), Some([1, 0]));
+}
+
+#[test]
+fn a_failed_trial_pays_for_every_reread_before_switching_sides() {
+    let m = 32;
+    let yes = |id: usize| (1..=15 + usize::from(id / 32 < m / 2)).contains(&(id % 32));
+    for heavy in [1, 43, 1007, 1022] {
+        let mut rows: Vec<_> = (0..32 * m).map(|i| binding(i, i)).collect();
+        for _ in 0..4 * m / 3 + 1 {
+            rows.push(binding(rows.len(), heavy));
+        }
+        let reads = |rule| exercise(&rows, yes, chunks(rule)).0.weighed;
+        if heavy == 1 {
+            assert_eq!(reads(WeightRule::Certified), Some([1, 1]));
+            assert_eq!(reads(WeightRule::MaskPrefix), Some([464, 32]));
+            assert_eq!(reads(WeightRule::MaskBudget), Some([1, 1]));
+        } else {
+            // The first two words cover 26 positive probes. Then
+            // all 32 words and 464 negative probes are needed.
+            assert_eq!(reads(WeightRule::MaskBudget), Some([490, 34]));
+        }
+    }
+}
+
+#[test]
+fn eager_probes_skip_whole_positive_prefixes_without_reweighing() {
+    for (copies, expected_words) in [(33, 15), (34, 14), (128, 0)] {
+        let rows: Vec<_> = (0..512 * copies).map(|i| binding(i, i % 512)).collect();
+        let (choice, marks) = exercise(&rows, |id| id % 2 == 0, chunks(WeightRule::MaskEager));
+        assert_eq!(choice.weighed, Some([240, expected_words]));
+        assert_eq!((marks.rows, marks.labels), (256 * copies, 256));
+        assert!(!choice.complement);
+    }
+}
+
+#[test]
+fn one_protected_word_pass_attains_the_regret_bound_on_a_hidden_excess() {
+    let m = 32;
+    let yes = |id: usize| (1..=15 + usize::from(id / 32 < m / 2)).contains(&(id % 32));
+    for (heavy, expected) in [
+        (1, [1, 1]),
+        (30, [30, 1]),
+        (43, [41, 2]),
+        (45, [492, 32]),
+        (1022, [492, 32]),
+    ] {
+        let mut rows: Vec<_> = (0..32 * m).map(|i| binding(i, i)).collect();
+        for _ in 0..4 * m / 3 + 1 {
+            rows.push(binding(rows.len(), heavy));
+        }
+        let reads = |rule| exercise(&rows, yes, chunks(rule)).0.weighed.unwrap();
+        assert_eq!(reads(WeightRule::MaskInterleave), expected);
+        if heavy == 45 {
+            let [old, words] = reads(WeightRule::Certified);
+            assert_eq!((old, words), (29, 2));
+            assert_eq!(expected[0] + expected[1] - old - words, 493);
+        }
     }
 }

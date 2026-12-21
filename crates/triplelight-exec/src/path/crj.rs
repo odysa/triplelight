@@ -423,23 +423,7 @@ mod tests {
 
     fn options(mode: Mode) -> Config { Config::new(mode) }
 
-    use super::protocol::{Layout, SignRule, SlotMode, WeightRule};
-    const LAYOUTS: [Option<Layout>; 20] = [None, Some(Layout::Plain), Some(Layout::Suffix),
-        Some(Layout::Slot(SlotMode::Direct)), Some(Layout::Slot(SlotMode::Bits)),
-        Some(Layout::Slot(SlotMode::Linked)), Some(Layout::Slot(SlotMode::Minority)),
-        Some(Layout::Slot(SlotMode::Prefix(SignRule::Exact))),
-        Some(Layout::Slot(SlotMode::Prefix(SignRule::Twice))),
-        Some(Layout::Slot(SlotMode::Prefix(SignRule::Guard))),
-        Some(Layout::Slot(SlotMode::List { early: false })),
-        Some(Layout::Slot(SlotMode::List { early: true })),
-        Some(Layout::Slot(SlotMode::Bitmap { early: false })),
-        Some(Layout::Slot(SlotMode::Bitmap { early: true })),
-        Some(Layout::Slot(SlotMode::Negative)),
-        Some(Layout::Slot(SlotMode::Chunks { rule: WeightRule::Stride, retain: false })),
-        Some(Layout::Slot(SlotMode::Chunks { rule: WeightRule::Anchored, retain: false })),
-        Some(Layout::Slot(SlotMode::Chunks { rule: WeightRule::Priced, retain: false })),
-        Some(Layout::Slot(SlotMode::Chunks { rule: WeightRule::Certified, retain: false })),
-        Some(Layout::Slot(SlotMode::Chunks { rule: WeightRule::Certified, retain: true }))];
+    use super::protocol::Layout;
 
     #[test]
     fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
@@ -476,7 +460,7 @@ mod tests {
                         Mode::Cycle { wide, rule: Cycle::Anchor },
                         Mode::Cycle { wide, rule: Cycle::Reserve },
                     ]).chain([Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched]);
-                    for (mode, replay) in staged.flat_map(|m| LAYOUTS.map(|r| (m,r))) {
+                    for (mode, replay) in staged.flat_map(Layout::cases) {
                         let cfg = Config { replay, ..options(mode) };
                         let budget = MemoryBudget::new(64 << 10);
                         let mut batch = Crj::new(&graph, link(inverse, zero), &cfg, Some(&budget), 0, None).unwrap();
@@ -769,7 +753,7 @@ mod tests {
             .map(|(s,t)| vec![TermId(s),TermId(t)]).collect();
         let expected = [&input[0], &input[1], &input[5]].map(Clone::clone);
         let modes = [Mode::Cover { reverse: false }, Mode::Cover { reverse: true }, Mode::Matched];
-        for (mode, replay) in modes.into_iter().flat_map(|m| LAYOUTS.map(|r| (m, r))) {
+        for (mode, replay) in modes.into_iter().flat_map(Layout::cases) {
             let cfg = Config { replay, ..options(mode) };
             let mut rows = input.clone();
             let mut batch = Crj::new(&graph, link(false, false), &cfg, None, 0, None).unwrap();
@@ -810,7 +794,7 @@ mod tests {
         let graph = Triples::new(&edges);
         let plans = [(false,false),(true,false),(false,true),(true,true)];
         for (mode, replay) in plans.into_iter().flat_map(|(wide, solo)| {
-            LAYOUTS.map(|r| (Mode::Sink { wide, solo }, r))
+            Layout::cases(Mode::Sink { wide, solo })
         }) {
             let cfg = Config { replay, ..options(mode) };
             let input: Vec<_> = [10,11,12,11].map(|v| vec![TermId(v), TermId(16)]).into();

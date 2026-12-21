@@ -243,70 +243,79 @@ impl<'a> Loan<'a> {
         (old >> 32) as usize
     }
 
-    /// Index one verdict bit per label. A complete chunk ends at 32c+31.
-    /// Replacing that head's high word reveals the old weight while leaving
-    /// its low occurrence pointer intact. Row mask c will occupy row 32c.
+    /// Preserve the final label's head on every complete sign-word write.
+    /// Moving a row-mask clear here also reveals the first label's weight.
+    /// No ordinal or occurrence link is overwritten by either operation.
     fn anchored(&mut self, rule: WeightRule, space: &Space<'_>) -> Option<Choice> {
         let n = self.rows.len();
         let labels = self.table.len();
         let mut partial = 0u32;
         let mut weights = weights::Weights::default();
+        let prefix = matches!(
+            rule,
+            WeightRule::MaskPrefix
+                | WeightRule::MaskBudget
+                | WeightRule::MaskInterleave
+                | WeightRule::MaskEager
+        );
+        let eager = rule.eager(n, labels);
+        let mut reads = 0;
+        let mut known_until = 0;
+        let choice = |partial, labels, reads, chunks, (complement, mass)| Choice {
+            index: Some(SignIndex::Bitmap(partial)),
+            weighed: Some([reads, chunks]),
+            complement,
+            labels,
+            mass,
+        };
         for id in 0..labels {
             if id.is_multiple_of(4096) {
                 space.check()
             }
             let yes = self.table.answer(id as u32)?;
             partial |= u32::from(yes) << (id % 32);
-            let known = if id % 32 == 31 {
-                let count = self.store(id, partial);
-                partial = 0;
-                Some(count)
-            } else {
-                None
-            };
-            weights.label(yes, known);
+            match id % 32 {
+                0 if rule.uses_masks() => weights.mask(yes, self.store(id, 0)),
+                31 => {
+                    weights.label(yes, Some(self.store(id, partial)));
+                    partial = 0;
+                }
+                _ if yes && reads < eager => {
+                    let count = (self.rows[id][self.target].0 >> 32) as usize;
+                    weights.label(true, Some(count));
+                    reads += 1;
+                    known_until = id + 1;
+                }
+                _ => weights.label(yes, None),
+            }
+            // A decision at any earlier point in this chunk would use
+            // the same number of index words. Keep the last 31 bits in
+            // the scalar and validate the remaining suffix during marking.
+            if prefix
+                && id % 32 == 30
+                && id + 1 < labels
+                && let Some(result) = weights.prefix(n, labels)
+            {
+                return Some(choice(partial, id + 1, reads, 0, result));
+            }
         }
 
-        let mut reads = 0;
-        let mut chunks = 0;
-        let positives = weights.weigh_positives();
-        let certified = rule == WeightRule::Certified;
-        'weigh: for c in 0..labels.div_ceil(32) {
-            if c.is_multiple_of(128) {
-                space.check()
-            }
-            if certified && weights.choose(n, rule).is_some() {
-                break;
-            }
-            let count = (labels - c * 32).min(32);
-            let signs = if count == 32 {
-                chunks += 1;
-                (self.rows[32 * c + 31][self.target].0 >> 32) as u32
-            } else {
-                partial
-            };
-            // Skip the already measured last label of a complete chunk.
-            let wanted = if positives { signs } else { !signs };
-            let mut remaining = wanted & (u32::MAX >> (32 - count.min(31)));
-            while remaining != 0 {
-                let id = c * 32 + remaining.trailing_zeros() as usize;
-                let actual = (self.rows[id][self.target].0 >> 32) as usize;
-                reads += 1;
-                weights.reveal(positives, actual);
-                if certified && weights.choose(n, rule).is_some() {
-                    break 'weigh;
-                }
-                remaining &= remaining - 1;
-            }
-        }
-        let (complement, mass) = weights.choose(n, rule)?;
-        Some(Choice {
-            index: Some(SignIndex::Bitmap(partial)),
-            weighed: Some([reads, chunks]),
-            complement,
+        let [additional, chunks] = weights.weigh(
+            n,
+            rule,
+            partial,
+            known_until,
+            |id| (self.rows[id][self.target].0 >> 32) as u32,
+            || space.check(),
+        );
+        reads += additional;
+        Some(choice(
+            partial,
             labels,
-            mass,
-        })
+            reads,
+            chunks,
+            weights.choose(n, rule)?,
+        ))
     }
 
     fn choose(&mut self, space: &Space<'_>) -> Option<Choice> {
@@ -398,9 +407,14 @@ impl<'a> Loan<'a> {
         let target = self.target;
         let tail = self.rows.len() - self.rows.len().div_ceil(32);
         let positions = Positions::new(self.rows.len(), self.mode);
+        let cleared = match self.mode {
+            SlotMode::Chunks { rule, .. } if rule.uses_masks() => choice.labels.div_ceil(32),
+            _ => 0,
+        };
         for (i, row) in self.rows[positions.base..]
             .iter_mut()
             .step_by(positions.step)
+            .skip(cleared)
             .enumerate()
         {
             if i.is_multiple_of(4096) {

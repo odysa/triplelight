@@ -52,7 +52,9 @@ class CheckTrials(unittest.TestCase):
                        "minority-exact", "minority-twice", "minority-guard",
                        "minority-list", "minority-list-exact", "minority-bitmap", "minority-bitmap-exact",
                        "linked-negative", "minority-stride", "minority-anchored", "minority-priced",
-                       "minority-certified", "minority-certified-retain"):
+                       "minority-certified", "minority-certified-retain",
+                       "minority-mask-price", "minority-mask-certified",
+                       "minority-mask-prefix", "minority-mask-budget", "minority-mask-interleave", "minority-mask-eager"):
             for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4",
                          "-cover", "-cover-reverse", "-matched"):
                 arm = layout+name
