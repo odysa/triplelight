@@ -1,6 +1,7 @@
 //! Charge one actual vector transition at a time. Full ID buffers belong
 //! to existing rows and stay in place. A compatible input being emitted
 //! still has its separate reader-workspace charge.
+pub(super) mod contract;
 mod future;
 mod layout;
 use super::{Row, Tag, over_budget};

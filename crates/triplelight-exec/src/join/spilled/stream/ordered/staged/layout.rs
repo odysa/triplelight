@@ -21,7 +21,19 @@ impl Layout {
     }
 
     pub(super) fn slot(&self) -> u128 {
-        self.ids + self.large + self.small
+        self.ids + self.headers()
+    }
+
+    pub(super) fn headers(&self) -> u128 {
+        self.large + self.small
+    }
+
+    /// The payload limit and the tighter of the two movement limits.
+    /// The old capacity must fit independently.
+    pub(super) fn ceilings(&self, n: u128, space: u128) -> (u128, u128) {
+        let by_first = (space - self.slot() * n) / self.large;
+        let by_second = (space - (self.ids + self.small) * n) / self.headers();
+        (space / self.slot(), by_first.min(by_second))
     }
 
     /// Reserve the maximum requested payload over the two possible
@@ -51,10 +63,8 @@ impl Layout {
         }
         // Invert each term in peak. If even one slot fails, ask for
         // that transition so the normal ledger records the refusal.
-        let by_first = (space - self.slot() * n) / self.large;
-        let by_second = (space - (self.ids + self.small) * n) / headers;
-        let by_full = space / self.slot();
-        let largest = by_first.min(by_second).min(by_full).max(n + 1);
+        let (by_full, by_moves) = self.ceilings(n, space);
+        let largest = by_full.min(by_moves).max(n + 1);
         end.min(largest)..=largest
     }
 }

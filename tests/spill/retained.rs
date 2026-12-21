@@ -184,15 +184,20 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
     );
     let mut failures = Vec::new();
     for codec in 0..3 {
-        for dense in [false, true] {
+        for policy in ["bits", "dense", "contract"] {
+            let dense = policy == "dense";
             for raw_ids in [false, true] {
                 let budget = MemoryBudget::new(1 << 20)
                     .with_scratch_dir(&scratch.0)
                     .with_spill_rows(1)
                     .with_streaming_join_scratch(true, true)
                     .with_packed_join_index()
-                    .with_spill_length_growth(dense)
                     .with_accounting();
+                let budget = if policy == "contract" {
+                    budget.with_contracting_spill_growth()
+                } else {
+                    budget.with_spill_length_growth(dense)
+                };
                 let budget = match codec {
                     0 => budget,
                     1 => budget.with_packed_spills(),
@@ -216,8 +221,18 @@ fn both_length_encodings_preserve_owned_and_raw_answers_for_real_partitioned_que
                     && r.cleanup_failures == 0
                     && r.aborted_spill_bytes == 0
                     && scratch.entries() == 0;
-                let line = format!("{codec} {dense} {raw_ids} {} {valid}", expected.len());
-                eprintln!("length-sparql {line}");
+                let line = if policy == "contract" {
+                    format!(
+                        "contract-sparql {codec} {raw_ids} {} {valid}",
+                        expected.len()
+                    )
+                } else {
+                    format!(
+                        "length-sparql {codec} {dense} {raw_ids} {} {valid}",
+                        expected.len()
+                    )
+                };
+                eprintln!("{line}");
                 if !valid {
                     failures.push(line)
                 }

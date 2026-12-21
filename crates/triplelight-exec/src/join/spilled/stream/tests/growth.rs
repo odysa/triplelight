@@ -37,7 +37,11 @@ fn attempt(
         "staged_packed" => (packed().with_staged_spill_growth(), true),
         "staged_packed_open" => (packed().with_staged_spill_growth(), false),
         "terminal" => (packed().with_certified_spill_growth(false), true),
-        "bits" => (packed().with_spill_length_growth(false), true),
+        "bits" | "fixed" => (packed().with_spill_length_growth(false), true),
+        "contract" => (packed().with_contracting_spill_growth(), true),
+        "shrink" => (packed().test_spill_growth(SpillGrowth::Shrink), true),
+        "deny_rows" => (packed().test_spill_growth(SpillGrowth::DenyRows), true),
+        "deny_tags" => (packed().test_spill_growth(SpillGrowth::DenyTags), true),
         "dense" => (packed().with_spill_length_growth(true), true),
         "smaller" => (packed().test_spill_growth(SpillGrowth::Smaller), true),
         "certified" => (packed().with_certified_spill_growth(true), true),
@@ -82,7 +86,7 @@ fn attempt(
     };
     let r = budget.report().unwrap();
     let line = format!(
-        "{mode} {status} {rows} {} {} {} {} {} {} {} {} {} {}",
+        "{mode} {status} {rows} {} {} {} {} {} {} {} {} {}",
         r.peak_reserved_bytes,
         r.spill_bytes,
         r.aborted_spill_bytes,
@@ -92,19 +96,31 @@ fn attempt(
         r.packed_index_selections,
         r.packed_index_fallbacks,
         r.packed_index_bytes,
-        u8::from(valid)
     );
+    let transaction = mode == "fixed" || budget.spill_growth().contracts();
+    let line = if transaction {
+        format!(
+            "{line} {} {} {} {}",
+            r.spill_replacement_requested_bytes,
+            r.spill_replacement_committed_bytes,
+            r.spill_replacement_denied_bytes,
+            r.spill_replacement_failed_bytes,
+        )
+    } else {
+        line
+    };
     scratch.clean(&budget);
     if status == "limit"
-        && matches!(
-            mode,
-            "certified" | "terminal" | "bits" | "dense" | "smaller"
-        )
+        && (transaction
+            || matches!(
+                mode,
+                "certified" | "terminal" | "bits" | "dense" | "smaller"
+            ))
     {
         super::recover(&budget);
         scratch.clean(&budget);
     }
-    (status == "ok", valid, line)
+    (status == "ok", valid, format!("{line} {}", u8::from(valid)))
 }
 
 #[test]

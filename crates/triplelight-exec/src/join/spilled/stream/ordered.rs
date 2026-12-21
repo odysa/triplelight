@@ -41,10 +41,27 @@ impl<'a> Ordered<'a> {
     pub(super) fn begin_pair(
         &mut self,
         width: usize,
+        build: (u64, Option<u64>),
         remaining: impl Iterator<Item = (u64, Option<u64>)>,
+        check: &impl Fn(),
     ) {
-        if matches!(self.order, Order::Tagged(_)) {
-            self.future = staged::Future::plan(self.budget, self.held.bytes(), width, remaining);
+        let Order::Tagged(tags) = &mut self.order else {
+            return;
+        };
+        self.future = staged::Future::plan(self.budget, self.held.bytes(), width, remaining);
+        if self.budget.spill_growth().contracts()
+            && matches!(self.future, staged::Future::Last)
+            && self.rows.len() < self.slots
+        {
+            self.slots = staged::contract::apply(
+                self.budget,
+                &mut self.held,
+                (&mut self.rows, tags),
+                self.slots,
+                width,
+                build,
+                check,
+            );
         }
     }
 
