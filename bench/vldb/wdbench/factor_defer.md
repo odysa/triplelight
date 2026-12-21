@@ -243,3 +243,88 @@ individual metric. This minimum is an after-the-fact comparator.
 Keep the full earlier overlapping denominator in a separate
 [replay check](factor_defer_report.py). Report projected frames,
 posting bytes and whole-query index bytes separately.
+
+## Observations from the synthetic run
+
+Every one of the 32,768 requests returned the expected typed count.
+The [archive](../../results/optional-defer/trials.jsonl.gz)
+regenerates the [report](../../results/optional-defer/report.json)
+and [matched comparisons](../../results/optional-defer/consumers.json).
+The fourteen original cases across twelve earlier policies, two
+scales and two phases give 672 overlapping observations. Each
+reproduced the prior probe count, index bytes, index reads and
+dictionary bytes. Two new cases and the fourth consumer enter
+only the new comparison. The two ineligible controls remain
+in the archive and outside the 14 eligible cases per scale.
+
+The table sums probes across eligible cases. Repeated requests
+reproduced the initial counts. The cursor control reproduced
+scalar costs, and auto reproduced packed costs. The minimum
+sums the cheaper of direct and ordered separately on each case.
+
+| Roots | Source | Direct | Ordered | Eager | Delayed | Minimum |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | Scalar | 36,895 | 40,068 | 34,504 | 34,497 | 33,919 |
+| 1,024 | Packed | 15,476 | 18,649 | 13,085 | 13,078 | 12,500 |
+| 16,384 | Scalar | 591,295 | 641,028 | 550,504 | 550,497 | 542,239 |
+| 16,384 | Packed | 247,316 | 297,049 | 206,525 | 206,518 | 198,260 |
+
+Delayed positioning used more probes than the minimum on 12
+cases, tied on one and used fewer on one, at both scales. It
+beat eager reads on four cases and tied on ten, saving seven
+probes in total on each panel. The main benefit here is the
+worst-case guarantee. On the large alternating case with packed
+roots, delayed positioning used 49,153 probes versus 32,770 direct,
+32,772 ordered and 49,156 eager, a ratio of 1.49994 against the
+better fixed policy. On the large sparse case the 93 delayed
+probes cost 27 more than ordered and 32,677 fewer than direct.
+On the large duplicate-group case delay saved 16,367 probes
+against either fixed comparator.
+
+### Physical counters and limitations
+
+The same source produced identical index bytes for all four
+consumers on each case, phase and scale. Packed access succeeded
+on eleven cases and declined three before output at each scale.
+At 1,024 roots the initial packed source reduced index reads
+from 203 to 172, increasing bytes from 103,913 to 136,789.
+At 16,384 roots it reduced reads from 2,602 to 1,371, increasing
+bytes from 1,164,906 to 1,241,486. The large packed projection
+read 434,982 payload bytes with 355,840 masked and 9,216 decoded
+rows. Initial dictionary bytes were 40,313 and 40,353 respectively
+at the two scales. Repeated requests recorded zero index and
+dictionary bytes across the eligible cases. Five process intervals
+showed any disk reads, 24,576 bytes in total, with no page-ins.
+The OS file cache was shared across starts.
+
+On the large packed panel, median CPU times summed over the
+fourteen cases were 37.88 ms for delay and 33.71 ms for the
+per-case direct or ordered CPU minimum on first access. Repeats
+gave 29.55 and 25.31 ms. The highest individual ratio on that
+repeat panel was 1.719. The probe bound does not apply to CPU
+time. Median traced to plain CPU ratios over the four scale
+and phase panels ranged from 1.16 to 2.42. These process counters
+come from a shared host. They support a check of instrumentation
+cost only.
+
+## Reproduction
+
+Use the [same loader and probe setup](factor_race.md) with worker
+revision `09689f67fdbb7281f0d06e391067beb90e9215e9`.
+Use two separate empty output directories for replay and collection.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-defer
+python3 -B "$B/factor_defer.py" > "$OUT/reference.json"
+python3 -B "$B/factor_defer_adversary.py" > "$OUT/adversary.json"
+python3 -B "$B/factor_compressed_report.py" --defer "$P/trials.jsonl.gz" "$OUT/report.json"
+python3 -B "$B/factor_defer_report.py" "$OUT/report.json" "$OUT/consumers.json"
+for file in reference adversary report consumers
+do
+  cmp "$P/$file.json" "$OUT/$file.json"
+done
+python3 -B -m unittest discover -s "$B" -p test_factor_defer.py
+nice -n 10 python3 -B "$B/factor_compressed.py" --defer "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+```
