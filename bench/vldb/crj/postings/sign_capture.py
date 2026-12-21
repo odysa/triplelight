@@ -21,9 +21,9 @@ CLOCKS = ("group_ns", "replay_ns", "filter_ns")
 PREFIX = ("sign_prefix_labels", "sign_prefix_no", "sign_prefix_yes", "sign_prefix_ns")
 
 
-def blocks(policies=POLICIES):
+def blocks(policies=POLICIES, cases=CASES):
     """One order audit, then every cyclic policy order and its mirror."""
-    arms, keys = list(policies), list(CASES)
+    arms, keys = list(policies), list(cases)
     yield 0, arms, keys
     for i in range(len(arms)):
         order = arms[i:]+arms[:i]
@@ -37,10 +37,10 @@ def source(graph, pool, revision=REVISION):
                 queries={key: digest(case.query) for key, case in pool.items()})
 
 
-def capture(args, policies=POLICIES):
+def capture(args, policies=POLICIES, cases=CASES):
     audit.setup()
     args.private.mkdir(mode=0o700)
-    graph, pool = fixture()
+    graph, pool = fixture(cases)
     metadata = source(graph, pool, args.revision)
     metadata.update(host=args.host, system=platform.system(), machine=platform.machine(),
                     builder_sha256=digest(args.builder.read_bytes()),
@@ -52,7 +52,7 @@ def capture(args, policies=POLICIES):
     path, store = args.private / "graph.nt", args.private / "store"
     path.write_bytes(graph)
     subprocess.run([args.builder, "build-disk", path, store, "--build-external"], check=True)
-    for block, arms, keys in blocks(policies):
+    for block, arms, keys in blocks(policies, cases):
         cfg = argparse.Namespace(private=args.private / str(block), store=store,
                                  binary=args.binary, revision=args.revision, stop_before=None)
         audit.capture(cfg, pool, graph.count(b"\n"),
@@ -61,10 +61,10 @@ def capture(args, policies=POLICIES):
         raise ValueError("boot changed during diagnostic")
 
 
-def project(private, policies=POLICIES, extra=(), optional=()):
+def project(private, policies=POLICIES, extra=(), optional=(), cases=CASES):
     metadata = json.loads((private / "source.json").read_bytes())
     yield metadata
-    for block, arms, keys in blocks(policies):
+    for block, arms, keys in blocks(policies, cases):
         root = private / str(block)
         if json.loads((root / "origin.json").read_bytes()) != {k: metadata[k] for k in ("revision", "worker_sha256")}:
             raise ValueError("worker changed between blocks")
@@ -88,7 +88,7 @@ def project(private, policies=POLICIES, extra=(), optional=()):
                 yield row
 
 
-def main(revision=REVISION, policies=POLICIES, extra=(), optional=()):
+def main(revision=REVISION, policies=POLICIES, extra=(), optional=(), cases=CASES):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("builder", type=Path)
     parser.add_argument("binary", type=Path)
@@ -96,9 +96,9 @@ def main(revision=REVISION, policies=POLICIES, extra=(), optional=()):
     parser.add_argument("--revision", choices=[revision], required=True)
     parser.add_argument("--host", choices=["shared-host", "gcp-diagnostic"], required=True)
     args = parser.parse_args()
-    capture(args, policies)
+    capture(args, policies, cases)
     with (args.private / "runs.jsonl").open("x") as stream:
-        for row in project(args.private, policies, extra, optional):
+        for row in project(args.private, policies, extra, optional, cases):
             print(json.dumps(row, sort_keys=True, separators=(",", ":")), file=stream)
 
 

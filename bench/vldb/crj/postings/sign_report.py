@@ -15,8 +15,8 @@ def is_count(value):
     return type(value) is int and value >= 0
 
 
-def check_source(meta, revision=REVISION):
-    expected = source(*fixture(), revision)
+def check_source(meta, revision=REVISION, cases=CASES):
+    expected = source(*fixture(cases), revision)
     hashes = {"worker_sha256", "builder_sha256"}
     if meta.get("host") == "gcp-diagnostic":
         hashes.add("boot_sha256")
@@ -28,7 +28,7 @@ def check_source(meta, revision=REVISION):
         raise ValueError("unrecognized source")
 
 
-def check(row, expected, answer, plan):
+def check(row, expected, answer, plan, cases=CASES):
     block, arm, key = expected
     fields = {"block", "arm", "id", "status", "start", "peak_reserved_bytes"}
     if (not is_count(row["block"]) or row["block"] != block or row["arm"] != arm or row["id"] != key
@@ -39,7 +39,7 @@ def check(row, expected, answer, plan):
             raise ValueError("unrecognized failure")
         return False
     fields |= {"typed", "ordered_raw", "ids_ns", *CLOCKS, *COUNTERS}
-    if arm != "linked":
+    if arm not in ("linked", "negative"):
         fields.update(PREFIX)
     if not block:
         fields.add("demand_sha256")
@@ -47,7 +47,7 @@ def check(row, expected, answer, plan):
     if (set(row) != fields or not all(is_count(row[k]) for k in numbers)
             or row["start"] != 1 or row["typed"] != answer or not is_count(row["typed"][0])
             or not audit.signature(row["ordered_raw"]) or not block and not audit.signature(row["demand_sha256"])
-            or row["rows"] != sum(map(abs, CASES[key])) or row["pairs"] != len(CASES[key])
+            or row["rows"] != sum(map(abs, cases[key])) or row["pairs"] != len(cases[key])
             or row["retained_rows"] != answer[0] or row["replay_bytes"]
             or row["peak_bytes"] > row["peak_reserved_bytes"] or row["edges"] > row["events"]
             or not row.get("sign_prefix_ns", 0) <= row["replay_ns"] <= row["filter_ns"] <= row["ids_ns"]
