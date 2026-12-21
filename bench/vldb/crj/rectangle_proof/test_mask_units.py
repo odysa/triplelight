@@ -1,11 +1,20 @@
 """Probe the graceful degradation boundaries independently of native logs."""
 import unittest
 
+from .fold_checks import grid
 from .mask_units import predict, sparse
 from .rank_checks import _cost
 
 
 class MaskPressure(unittest.TestCase):
+    def test_grid_emits_numeric_counts(self):
+        modes = grid(8, 2)["strategies"]
+        limited = [m["mask_limited"] for m in modes.values() if "mask_limited" in m]
+        self.assertTrue(limited)
+        for n in limited:
+            self.assertIs(type(n), int)
+            self.assertEqual(n, 0)
+
     def test_sparse_controls(self):
         (g, a, b), opt = sparse(7)
         self.assertEqual(_cost(g, a, b), opt)
