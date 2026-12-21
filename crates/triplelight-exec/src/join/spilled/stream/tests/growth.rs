@@ -3,6 +3,7 @@
 use super::super::{Spill, charge, probe_pairs};
 use super::{OverBudgetStop, Scratch, TermId, catch_unwind};
 use crate::{UNBOUND, limits::SpillGrowth};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 mod certified;
 
 const CAP: u64 = 64089;
@@ -38,7 +39,26 @@ fn attempt(
         "staged_packed_open" => (packed().with_staged_spill_growth(), false),
         "terminal" => (packed().with_certified_spill_growth(false), true),
         "bits" | "fixed" => (packed().with_spill_length_growth(false), true),
-        "contract" => (packed().with_contracting_spill_growth(), true),
+        "contract" | "prior" => (packed().with_contracting_spill_growth(), true),
+        "single" | "single_credit" | "double" | "double_credit" => (
+            packed()
+                .with_repacking_spill_growth(mode.starts_with("double"), mode.ends_with("_credit")),
+            true,
+        ),
+        "fail_rows_first" | "fail_tags_first" | "fail_rows_second" | "fail_tags_second" => (
+            packed().test_spill_growth(SpillGrowth::RepackFault {
+                step: usize::from(mode.ends_with("_second")),
+                tags: mode.starts_with("fail_tags"),
+            }),
+            true,
+        ),
+        "unguarded" | "unguarded_fail" => (
+            packed().test_spill_growth(SpillGrowth::Unguarded {
+                fail: mode == "unguarded_fail",
+            }),
+            true,
+        ),
+        "uncapped" => (packed().test_spill_growth(SpillGrowth::Uncapped), true),
         "shrink" => (packed().test_spill_growth(SpillGrowth::Shrink), true),
         "deny_rows" => (packed().test_spill_growth(SpillGrowth::DenyRows), true),
         "deny_tags" => (packed().test_spill_growth(SpillGrowth::DenyTags), true),
@@ -52,6 +72,8 @@ fn attempt(
         "strict" => (packed().test_spill_growth(SpillGrowth::NoGrowth), true),
         _ => panic!("unknown layout"),
     };
+    let repack = mode == "prior" || budget.spill_growth().repack().is_some();
+    let first_request = AtomicU64::new(0);
     let result = catch_unwind(|| {
         let _metadata = charge(&budget, 40);
         let (a, b) = {
@@ -71,7 +93,17 @@ fn attempt(
             };
             (write(left), write(right))
         };
-        probe_pairs(&budget, 3, &[0], &a, &b, protect, || {})
+        probe_pairs(&budget, 3, &[0], &a, &b, protect, || {
+            // Each transfer polls before moving its first element.
+            // The first cumulative request thus identifies the first
+            // candidate independently of the final outcome.
+            if repack && first_request.load(Relaxed) == 0 {
+                first_request.store(
+                    budget.report().unwrap().spill_replacement_requested_bytes,
+                    Relaxed,
+                );
+            }
+        })
     });
     let (status, rows, valid) = match result {
         Ok(rows) => (
@@ -97,7 +129,7 @@ fn attempt(
         r.packed_index_fallbacks,
         r.packed_index_bytes,
     );
-    let transaction = mode == "fixed" || budget.spill_growth().contracts();
+    let transaction = mode == "fixed" || budget.spill_growth().replaces_headers();
     let line = if transaction {
         format!(
             "{line} {} {} {} {}",
@@ -106,6 +138,17 @@ fn attempt(
             r.spill_replacement_denied_bytes,
             r.spill_replacement_failed_bytes,
         )
+    } else {
+        line
+    };
+    let line = if repack {
+        let first = first_request.load(Relaxed);
+        let first = if first == 0 {
+            r.spill_replacement_requested_bytes
+        } else {
+            first
+        };
+        format!("{line} {} {first}", r.admitted_bytes)
     } else {
         line
     };

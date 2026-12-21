@@ -41,7 +41,7 @@ impl<'a> Ordered<'a> {
     pub(super) fn begin_pair(
         &mut self,
         width: usize,
-        build: (u64, Option<u64>),
+        current: (u64, u64, Option<u64>),
         remaining: impl Iterator<Item = (u64, Option<u64>)>,
         check: &impl Fn(),
     ) {
@@ -49,9 +49,9 @@ impl<'a> Ordered<'a> {
             return;
         };
         self.future = staged::Future::plan(self.budget, self.held.bytes(), width, remaining);
-        if self.budget.spill_growth().contracts()
+        if self.budget.spill_growth().replaces_headers()
             && matches!(self.future, staged::Future::Last)
-            && self.rows.len() < self.slots
+            && self.slots > 0
         {
             self.slots = staged::contract::apply(
                 self.budget,
@@ -59,7 +59,7 @@ impl<'a> Ordered<'a> {
                 (&mut self.rows, tags),
                 self.slots,
                 width,
-                build,
+                current,
                 check,
             );
         }

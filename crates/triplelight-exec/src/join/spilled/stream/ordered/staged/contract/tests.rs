@@ -1,3 +1,4 @@
+mod paths;
 use super::{LastPair, Layout, Row, SpillGrowth, Tag, TermId, apply};
 use crate::{Interrupt, MemoryBudget, limits::Interrupted};
 use std::{
@@ -71,7 +72,10 @@ fn logarithmic_plan_agrees_with_every_capacity_on_a_grid_around_both_clamps() {
                                     best = Some(c);
                                 }
                             }
-                            let answer = pair.choose(rows, slots, available);
+                            let answer =
+                                pair.path(SpillGrowth::Contract, rows, slots, available, 0);
+                            assert!(answer[1].is_none());
+                            let answer = answer[0];
                             assert_eq!(
                                 answer,
                                 best.or(ideal),
@@ -95,7 +99,10 @@ fn a_larger_reader_can_make_an_interior_target_strictly_better_than_either_endpo
     let pair = LastPair::new(64049, 3, (185, None)).unwrap();
     assert_eq!(pair.reach(514), 535);
     assert_eq!(pair.reach(258), 694);
-    assert_eq!(pair.choose(258, 514, 64049 - 72 * 514), Some(298));
+    assert_eq!(
+        pair.path(SpillGrowth::Contract, 258, 514, 64049 - 72 * 514, 0)[0],
+        Some(298)
+    );
     assert_eq!(pair.reach(297), 698);
     assert_eq!(pair.reach(298), 699);
     assert!(LastPair::new(u64::MAX as u128, usize::MAX, (u64::MAX, None)).is_none());
@@ -136,7 +143,7 @@ fn refused_or_failed_replacements_retain_both_original_arrays_and_payloads() {
                 (&mut rows, &mut tags),
                 slots,
                 3,
-                (index, None),
+                (index, index, None),
                 &|| {},
             );
             let r = budget.report().unwrap();
@@ -177,7 +184,7 @@ fn refused_or_failed_replacements_retain_both_original_arrays_and_payloads() {
 }
 
 #[test]
-fn interruption_after_four_thousand_moves_releases_all_three_reservations() {
+fn interruption_after_four_thousand_moves_releases_output_and_metadata() {
     let budget = MemoryBudget::new(1_600_000)
         .with_accounting()
         .with_contracting_spill_growth();
@@ -193,7 +200,7 @@ fn interruption_after_four_thousand_moves_releases_all_three_reservations() {
             (&mut rows, &mut tags),
             16384,
             3,
-            (185, None),
+            (185, 185, None),
             &|| {
                 if budget.report().unwrap().spill_replacement_requested_bytes > 0 {
                     polls.set(polls.get() + 1);
