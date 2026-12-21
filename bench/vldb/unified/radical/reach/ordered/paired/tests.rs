@@ -133,6 +133,46 @@ fn checked(db: Relation, data: &[Triple], left: &[Endpoint], right: &[Endpoint])
             .total(&db, P, left, right, LIMIT, &mut scalar)
             .unwrap();
         assert_eq!(total, count);
+        if let Some(serial) = policy.serial() {
+            let mut sw = Work::default();
+            let proof = serial.product(&db, P, left, right, LIMIT, &mut sw).unwrap();
+            assert_eq!(proof.count(), count);
+            assert_eq!(spell(&proof), spell(&product));
+            assert_eq!(proof.stats().expanded, product.stats().expanded);
+            assert_eq!(proof.stats().contacts, product.stats().contacts);
+            assert_eq!(proof.stats().reached, product.stats().reached);
+            assert_eq!(sw.read_bytes, w.read_bytes);
+            let mut tw = Work::default();
+            let (number, summary) = serial.total(&db, P, left, right, LIMIT, &mut tw).unwrap();
+            assert_eq!(number, count);
+            assert_eq!(tw.read_bytes, scalar.read_bytes);
+            if let Some(cost) = &proof.stats().retired {
+                let active = usize::from(cost.backward);
+                let other = 1 - active;
+                let vertices = proof.stats().reached[other] as usize + cost.longest;
+                let slots = cost.links as usize + cost.roots as usize;
+                assert_eq!(cost.probes, proof.stats().rectangles as u64 + cost.links);
+                assert!(cost.cleared <= proof.stats().reached[active]);
+                assert_eq!(summary.retired.as_ref().unwrap().probes, 0);
+                assert_eq!(
+                    proof.stats().paging.unwrap().populated,
+                    vertices * 20 + slots * 12
+                );
+                assert!(slots <= proof.stats().reached[active] as usize);
+                assert_eq!(summary.paging.unwrap().populated, vertices * 8);
+                assert!(cost.longest <= db.heads());
+                assert_eq!(
+                    sw.sorted,
+                    w.sorted
+                        + if cost.backward {
+                            proof.stats().rectangles as u64
+                        } else {
+                            0
+                        }
+                );
+            }
+        }
+
         let mut logged = Work::default();
         let paged = policy
             .plan(true)
@@ -531,4 +571,107 @@ fn admission_widths_covered_before_large_replay() {
         size_of::<Vec<usize>>(),
         size_of::<usize>()
     );
+}
+
+#[test]
+fn retired_chains_cross_pages_and_can_alias_an_earlier_suffix() {
+    let mut rows = (0..530).map(|x| [x, P, (x + 1) % 530]).collect::<Vec<_>>();
+    rows.extend((0..530).map(|x| [x, P + 1, x]));
+    rows.sort_unstable();
+    let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+    let left = [(0, 2), (1, 1), (2, 5), (50, 1), (300, 11), (399, 1)];
+    let right = [(3, 4), (260, 3), (261, 2), (310, 7), (450, 5), (500, 2)];
+    for policy in [Policy::Forward, Policy::Reverse] {
+        let serial = policy.serial().unwrap();
+        let mut w = Work::default();
+        let expected = policy
+            .plan(true)
+            .product(&db, P, &left, &right, LIMIT, &mut w)
+            .unwrap();
+        let go = |limit| serial.product(&db, P, &left, &right, limit, &mut Work::default());
+        let actual = go(LIMIT).unwrap();
+        assert_eq!(spell(&expected), spell(&actual));
+        let bill = actual.stats().retired.as_ref().unwrap();
+        assert!(bill.longest > 256 && bill.cleared > 0 && bill.links > 0);
+        assert!(bill.links < actual.witnesses().map(|x| x.edges() as u64 - 1).sum());
+        let n = actual.stats().reserved;
+        assert_eq!(go(n).unwrap().count(), actual.count());
+        assert!(matches!(go(n - 1), Err(Failure::Budget { .. })));
+    }
+    assert!(Policy::Credit.serial().is_none());
+    assert!(Policy::Paired.serial().is_none());
+    checked(db, &rows, &left, &right);
+}
+
+#[test]
+fn retiring_a_single_complete_cycle_costs_an_extra_trace() {
+    let n = 1025u64;
+    let rows = (0..n).map(|i| [i, P, (i + 1) % n]).collect::<Vec<_>>();
+    let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+    let bag = [(0, 3), (0, 2)];
+    for policy in [Policy::Forward, Policy::Reverse] {
+        let run = |plan: Plan| {
+            plan.product(&db, P, &bag, &bag, LIMIT, &mut Work::default())
+                .unwrap()
+        };
+        let before = run(policy.plan(true));
+        let after = run(policy.serial().unwrap());
+        assert_eq!(spell(&before), spell(&after));
+        assert_eq!(after.count(), 25);
+        let bill = after.stats().retired.as_ref().unwrap();
+        assert_eq!(
+            (bill.longest, bill.links, bill.roots),
+            (n as usize, n - 1, 1)
+        );
+        assert!(before.stats().reserved < after.stats().reserved);
+        println!(
+            "cycle policy={policy:?} heads={} before={} after={}",
+            db.heads(),
+            before.stats().reserved,
+            after.stats().reserved
+        );
+    }
+}
+
+#[test]
+fn direct_hits_retire_without_a_trace_and_unsupported_dual_is_refused() {
+    let rows = [[0, P, 1], [0, P, 2], [3, P, 1], [3, P, 2]];
+    let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+    for policy in [Policy::Forward, Policy::Reverse] {
+        let plan = policy.serial().unwrap();
+        let p = plan
+            .product(
+                &db,
+                P,
+                &[(0, 2), (3, 1)],
+                &[(1, 4), (2, 5)],
+                LIMIT,
+                &mut Work::default(),
+            )
+            .unwrap();
+        let b = p.stats().retired.as_ref().unwrap();
+        assert_eq!((b.links, b.roots, b.probes), (0, 0, 1));
+        assert_eq!(p.count(), 27);
+        assert_eq!(spell(&p).len(), 4);
+        let m = u64::MAX;
+        assert!(matches!(
+            plan.product(
+                &db,
+                P,
+                &[(0, m), (0, m)],
+                &[(1, m)],
+                LIMIT,
+                &mut Work::default()
+            ),
+            Err(Failure::Overflow)
+        ));
+    }
+    for duel in [
+        Policy::Paired,
+        Policy::Credit,
+        Policy::Sliced,
+        Policy::Funded,
+    ] {
+        assert!(duel.serial().is_none());
+    }
 }

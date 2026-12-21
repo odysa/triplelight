@@ -17,6 +17,7 @@ pub(super) enum Log<R: Record> {
     Paged {
         blocks: Vec<Box<R::Page>>,
         len: usize,
+        occupied: usize,
     },
 }
 
@@ -26,6 +27,7 @@ impl<R: Record> Log<R> {
             Self::Paged {
                 blocks: Vec::new(),
                 len: 0,
+                occupied: 0,
             }
         } else {
             Self::Flat(Vec::new())
@@ -35,19 +37,34 @@ impl<R: Record> Log<R> {
     pub fn push(&mut self, record: R, budget: &mut Budget) -> Result<(), Failure> {
         match self {
             Self::Flat(v) => budget.push(v, record),
-            Self::Paged { blocks, len } => {
+            Self::Paged {
+                blocks,
+                len,
+                occupied,
+            } => {
                 let offset = *len % SLOTS;
-                budget.record(
-                    size_of::<R::Page>() / SLOTS,
-                    if offset == 0 { SLOTS } else { 0 },
-                )?;
-                if offset == 0 {
-                    budget.push(blocks, Box::new(R::EMPTY))?;
+                let fresh = offset == 0 && *len / SLOTS == blocks.len();
+                if fresh {
+                    let page = budget.slab(R::EMPTY, SLOTS)?;
+                    budget.push(blocks, page)?;
                 }
-                record.write(blocks.last_mut().unwrap(), offset);
+                record.write(&mut blocks[*len / SLOTS], offset);
                 *len += 1;
+                if *len > *occupied {
+                    *occupied = *len;
+                    budget.record(size_of::<R::Page>() / SLOTS);
+                } else {
+                    budget.overwrite(1);
+                }
                 Ok(())
             }
+        }
+    }
+
+    pub fn clear(&mut self) {
+        match self {
+            Self::Flat(v) => v.clear(),
+            Self::Paged { len, .. } => *len = 0,
         }
     }
 
@@ -61,7 +78,7 @@ impl<R: Record> Log<R> {
     pub fn at(&self, i: usize) -> R {
         match self {
             Self::Flat(v) => v[i],
-            Self::Paged { blocks, len } => {
+            Self::Paged { blocks, len, .. } => {
                 assert!(i < *len);
                 R::read(&blocks[i / SLOTS], i % SLOTS)
             }

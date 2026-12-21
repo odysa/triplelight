@@ -4008,3 +4008,22 @@ Before   FIFO and predecessor arrays → replace both on growth
 After    pointer directories → stable 256-record pages
                             ↳ depth and predecessor use head bounds
 ```
+
+## Retiring independent endpoint searches
+
+When the opposite endpoints stay passive, the other searches cannot
+change a clock's input sequence. The [serial layout](../bench/vldb/unified/radical/study/fixtures/head_pairs/serial.md)
+completes each active clock, copies just the ancestors of its winning
+chains and clears the occupied keys before serving the next one. The
+expired visited table doubles as a compact-rank dictionary.
+
+```text
+Earlier   independent endpoint banks → all predecessor records
+Serial    one active clock + passive seeds → expired ranks → witness union
+                    ↑_________________________reset___________|
+```
+
+Forward preserves packed address order. Reverse can change that order
+and needs to sort returned rectangles. Both retain the same nominal
+packed work and witness chains. A singleton return through an entire
+cycle can pay more because the live trace and retained chain overlap.

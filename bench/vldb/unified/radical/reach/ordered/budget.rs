@@ -69,19 +69,25 @@ impl Budget {
         Ok(())
     }
 
-    /// Every discovery writes one compressed record. The first record
-    /// on a page also pays for the entire (zeroed) page, slack included.
-    pub fn record(&mut self, width: usize, slots: usize) -> Result<(), Failure> {
-        let bytes = width * slots;
-        if bytes != 0 {
-            self.reserve(bytes)?;
-        }
+    /// Reserve the full discovery slab before allocation. Even a
+    /// rejected directory growth can leave initialization work behind.
+    pub fn slab<T>(&mut self, value: T, slots: usize) -> Result<Box<T>, Failure> {
+        self.allocate::<T>(1)?;
         let bill = self.ledger.as_mut().unwrap();
-        bill.pages += usize::from(bytes != 0);
-        bill.page_bytes += bytes;
-        bill.populated += width;
-        self.writes += 1 + slots as u64;
-        Ok(())
+        bill.pages += 1;
+        bill.page_bytes += size_of::<T>();
+        self.writes += slots as u64;
+        Ok(Box::new(value))
+    }
+
+    pub fn record(&mut self, width: usize) {
+        self.ledger.as_mut().unwrap().populated += width;
+        self.writes += 1;
+    }
+
+    /// Reusing an existing slot never increases the occupied volume.
+    pub fn overwrite(&mut self, count: usize) {
+        self.writes += count as u64;
     }
 
     pub fn finish(self, w: &mut crate::contract::Work) -> usize {
