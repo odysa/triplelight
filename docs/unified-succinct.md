@@ -633,3 +633,22 @@ Set `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair` and independently vary `TL_S
 | SP common COUNT p99 µs | 10.08 | 12.17 | 14.96 |
 
 These [flat](../bench/vldb/unified/succinct/results/a18-core-off/), [one-cut](../bench/vldb/unified/succinct/results/a18-core-one/) and optimal query runs were separate diagnostics with 512 probes per operation. Only construction used balanced rotations here. Optimal charged 2,861,336 nominal bytes for the forward common counts vs flat 1,492,600. Reverse adjacency's lower median still hides expensive positive lists. At 256 extracted rows combined optimal reverse adjacency p99 was 168 µs. Shared-only flat remained faster for SP COUNT intersections. This is a storage improvement with a substantial point-query penalty.
+
+## A19 restoring direct successor descent
+
+`db864b25` adds two orthogonal controls to the image from A18. With `TL_SUCCINCT_ROUTING=near` a singleton parent span buys its first child boundary by select and searches the next one or two words for the next set bit. Success is the exact adjacent boundary. Failure buys the original second select. An empty span needs just one select. This bounds extra reads on a very long row. With `route` an SP lower-bound descent retains both the number of smaller digits and the matching digit's terminal address, if present. An exact digit descends directly into the child row for its remaining suffix. If that fails, advance once to the next higher digit and follow first children. A missing digit similarly starts at its lower rank. This is exact since each row is sorted, all descendants of an earlier digit precede the next digit, and each retained digit has a nonempty child. `fused` enables both. Neither modifies the image. Tests force long gaps, word boundaries, missing labels, exhausted child rows and arbitrary starting bounds.
+
+The [core SP](../bench/vldb/unified/succinct/results/frontier/a19-core-spo/), [core PO](../bench/vldb/unified/succinct/results/frontier/a19-core-pos/), [shared SP](../bench/vldb/unified/succinct/results/frontier/a19-shared-spo/) and [shared PO](../bench/vldb/unified/succinct/results/frontier/a19-shared-pos/) panels use `7dc84586`. Audit via `reverse_panel.py --study frontier-a19-core-spo` and substitute the appropriate base and axis. Each panel loads the flat and optimal A18 images, pinned against the construction hashes. The optimal image is opened four times, once per routing arm. Full runs across both pilot graphs completed 12,017,664 checked calls including primers. Each group rotates twice through all eight seek/degree or nine COUNT positions. The direction-specific galloping control applies only to COUNT. Shared retains A17's pruned directory and shared-only envelopes.
+
+| Citations, median p50 µs | Native | Array | Dense | Flat | Optimal | Near | Route | Fused |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Core SP seek hit | 0.67 | 0.25 | 0.25 | 1.08 | 2.00 | 1.67 | 1.60 | 1.31 |
+| Core SP seek bound | 0.58 | 0.29 | 0.33 | 1.17 | 1.83 | 1.56 | 1.56 | 1.38 |
+| Core PO seek hit | 0.75 | 0.29 | 0.25 | 1.04 | 1.54 | 1.29 | 1.52 | 1.29 |
+| Core SP common edge | 6.73 | 0.67 | 0.73 | 2.60 | 6.08 | 4.65 | 6.19 | 4.96 |
+| Core PO common heavy | 17.08 | 4.54 | 0.29 | 543.10 | 677.69 | 615.90 | 671.35 | 609.98 |
+| Shared SP common edge | 6.75 | 0.71 | 0.77 | 3.31 | 6.83 | 5.19 | 6.69 | 5.29 |
+| Shared PO common edge | 9.60 | 0.92 | 0.79 | 29.33 | 35.29 | 33.69 | 35.15 | 33.02 |
+| Shared PO common heavy | 18.33 | 5.13 | 0.33 | 1.21 | 1.21 | 1.21 | 1.21 | 1.21 |
+
+Core SP seek hits charged 822,936 B before both improvements and 507,432 B after, compared with flat's 468,680 B. Core SP edge COUNT p99 remained worse at 20.00 µs vs flat 12.63 and native 17.52. Generic reverse heavy intersection remained very slow and p99 rose from optimal 3.81 to fused 5.19 ms in this run. Routing only changes SP seeks, so differences between near and fused on this group are noise. Shared heavy PO queries bypass these changes entirely, reading identical bytes in all five experimental arms. Shared PO edge COUNT p99 remained 239 µs vs native 48. The extracted-rows choice is critical, and neither routing trick by itself closes the cost gap.
