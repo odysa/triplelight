@@ -98,7 +98,7 @@ fn stage(log: &[String]) -> &str {
         .unwrap_or_else(|| panic!("{log:?}"))
 }
 
-fn equivalence(snap: &MemSnap, active: bool, called: bool) {
+fn equivalence(snap: &MemSnap, active: bool, called: bool, direct: bool) {
     let alias = "OPTIONAL { ?k <urn:p> ?v }";
     let mut cases = vec![
         (format!("{BASE} {P} {alias}"), 11, 3),
@@ -153,7 +153,15 @@ fn equivalence(snap: &MemSnap, active: bool, called: bool) {
         let (log, calls) = check(snap, Access::Ordered, &body, n);
         let line = stage(&log);
         assert_eq!(calls, usize::from(called) * 2, "{line}");
-        assert!(line.contains(&format!("live={d} ")), "{line}");
+        if active || !direct {
+            assert!(line.contains(&format!("live={d} ")), "{line}");
+        } else {
+            assert!(!line.contains("joined="));
+        }
+        if direct {
+            assert!(line.contains("exceptions=0 "), "{line}");
+            assert!(!line.contains("heads_bytes="));
+        }
         if active {
             assert!(line.contains("root_requests=1 "), " {line}");
             assert!(
@@ -257,7 +265,7 @@ fn recovery(snap: &MemSnap) {
     }
 }
 
-fn limits(snap: &MemSnap) {
+fn limits(snap: &MemSnap, direct: bool) {
     let body = format!("{BASE} {P} {Q}");
     let query = scalar(&body);
     let (log, _) = check(snap, Access::Ordered, &body, 8);
@@ -270,9 +278,15 @@ fn limits(snap: &MemSnap) {
             .unwrap()
     };
     let plan = bytes("descriptor_bytes=");
-    let full = plan + bytes("heads_bytes=");
-    assert!(full > plan);
-    for limit in [full - 1, full] {
+    // The direct consumer uses exactly the descriptor charge even
+    // when its root producer calls into the posting reader.
+    let full = if direct {
+        plan
+    } else {
+        plan + bytes("heads_bytes=")
+    };
+    assert_eq!(full > plan, !direct);
+    for limit in (full - u64::from(!direct))..=full {
         let reader = Reader::new(snap, Access::Ordered, None);
         let budget = MemoryBudget::new(limit).with_accounting();
         let opts = Options {
@@ -289,7 +303,11 @@ fn limits(snap: &MemSnap) {
             if limit == full { full } else { plan }
         );
         assert_eq!(report.refusals, u64::from(limit < full));
-        assert!(stage(&log).contains(&format!("heads_refused={} ", usize::from(limit < full))));
+        if direct {
+            assert!(!stage(&log).contains("heads_refused="));
+        } else {
+            assert!(stage(&log).contains(&format!("heads_refused={} ", usize::from(limit < full))));
+        }
     }
 }
 
@@ -331,7 +349,7 @@ fn live_roots() {
     const CHILD: &str = "TL_TEST_OPTIONAL_ROOTS";
     let Ok(choice) = std::env::var(CHILD) else {
         let name = std::thread::current().name().unwrap().to_owned();
-        for mode in ["joined", "follow"] {
+        for mode in ["direct", "joined", "follow"] {
             for choice in ["scalar", "cursor", "packed"] {
                 let output = Command::new(std::env::current_exe().unwrap())
                     .args(["--exact", &name, "--nocapture"])
@@ -365,10 +383,11 @@ fn live_roots() {
         return;
     };
     let snap = graph();
-    equivalence(&snap, choice != "scalar", choice == "packed");
+    let direct = std::env::var("TL_OPTIONAL_MASS").as_deref() == Ok("direct");
+    equivalence(&snap, choice != "scalar", choice == "packed", direct);
     if choice == "packed" {
         recovery(&snap);
-        limits(&snap);
+        limits(&snap, direct);
         overflow();
     }
 }

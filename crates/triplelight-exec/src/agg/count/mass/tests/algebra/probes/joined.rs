@@ -74,6 +74,10 @@ fn aliases_failed_groups_and_maximum_mandatory_key() {
         let w = run(Mode::Joined);
         assert_eq!((w.joined, w.live, w.meetings, w.corrections), (1, 3, 3, 3));
         assert_eq!((w.unions, w.sources, w.aliases), (1, 2, 1));
+        let same_source = run(Mode::DirectPacked);
+        assert_eq!(same_source.root_requests, 0);
+        assert_eq!(same_source.probes(), d);
+        assert_eq!(same_source.base_probes, w.base_probes);
         assert_eq!(w.base_probes + 4 * w.live, d);
         assert!(w.probes() <= e && 5 * w.probes() <= 6 * d);
     }
@@ -187,6 +191,26 @@ fn tail_intersection_keeps_optional_work_through_max_and_refuses_width_nine() {
             graph.match_log(&work);
             work
         };
+        let direct = run(Mode::Direct);
+        let packed_direct = run(Mode::DirectPacked);
+        let baseline = run(Mode::Joined);
+        assert_eq!(packed_direct.live, 3);
+        assert_eq!(direct.probes() - baseline.base_probes, 6);
+        assert_eq!(packed_direct.probes() - packed_direct.base_probes, 6);
+        if width <= 8 {
+            assert_eq!(
+                (
+                    packed_direct.root_requests,
+                    packed_direct.root_declines,
+                    packed_direct.root_keys
+                ),
+                (1, 0, 3)
+            );
+            assert_eq!(packed_direct.base_probes, u128::from(width));
+        } else {
+            assert_eq!(packed_direct.root_requests, 0);
+            assert_eq!(packed_direct.probes(), direct.probes());
+        }
         for (scalar, packed) in [
             (Mode::Joined, Mode::JoinedPacked),
             (Mode::Follow, Mode::FollowPacked),

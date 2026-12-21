@@ -5,23 +5,31 @@ import json
 from pathlib import Path
 import re
 
-from factor_compressed_cases import graph, schedule
+from factor_compressed_cases import ARMS, WITH_DIRECT, graph, schedule
 from factor_race import SIZES, collect, policy, trace
 from factor_scope import require
 from run import unique_object
 
 ROOT_FIELDS = ("root_requests", "root_lists", "root_declines", "root_keys")
 ROOT_SUFFIX = re.compile(rb" root_requests=([0-9]+) root_lists=([0-9]+) root_declines=([0-9]+) root_keys=([0-9]+)")
+LIVE_FIELDS = ("joined", "live", "base_probes")
+LIVE_SUFFIX = re.compile(rb" joined=([0-9]+) live=([0-9]+) base_probes=([0-9]+)(?= outcome=accepted)")
 STORAGE = re.compile(r"packed_[a-z_]+(?: [a-z0-9_]+=[a-z0-9_]+)+")
 
 
 def inspect(raw, mode, planned, decisions):
     """Keep physical accounting apart from the logical plan."""
     extended = ROOT_SUFFIX.findall(raw)
-    logical = trace(ROOT_SUFFIX.sub(b"", raw), mode)
+    body = ROOT_SUFFIX.sub(b"", raw)
+    direct = mode == "direct" and planned
+    live = LIVE_SUFFIX.findall(body) if direct else []
+    logical = trace(LIVE_SUFFIX.sub(b"", body) if direct else body, mode)
     if logical is None:
         return None
     require(len(extended) == int(planned))
+    if direct:
+        require(len(live) == 1)
+        logical.update(zip(LIVE_FIELDS, map(int, live[0]), strict=True))
     if planned:
         logical.update(zip(ROOT_FIELDS, map(int, extended[0]), strict=True))
     events, choices = telemetry(raw, decisions)
@@ -61,8 +69,13 @@ def configure(identity, folder):
     return flags, read
 
 
-def capture(destination, loader, worker, revision):
-    panels = ((size, graph(size), schedule(size)) for size in SIZES)
+def controls(parser):
+    parser.add_argument("--direct", dest="arms", action="store_const", default=ARMS, const=WITH_DIRECT,
+                        help="Include the matched direct consumer on all four root sources.")
+
+
+def capture(destination, loader, worker, revision, arms=ARMS):
+    panels = ((size, graph(size), schedule(size, arms)) for size in SIZES)
     collect(destination, loader, worker, revision, panels, configure)
 
 
@@ -71,5 +84,6 @@ if __name__ == "__main__":
     for field in ("destination", "loader", "worker"):
         parser.add_argument(field, type=Path)
     parser.add_argument("revision")
+    controls(parser)
     args = parser.parse_args()
-    capture(args.destination, args.loader, args.worker, args.revision)
+    capture(args.destination, args.loader, args.worker, args.revision, args.arms)
