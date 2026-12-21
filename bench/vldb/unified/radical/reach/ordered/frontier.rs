@@ -1,6 +1,6 @@
 //! A queue entry has one predecessor and one concrete bridge ID.
 //! Persistent witness chains share the retained prefixes of the BFS tree.
-use super::{budget::Visits, neighbors::Exploration, support::Targets, Budget, Failure};
+use super::{budget::Pages, neighbors::Exploration, support::Targets, Budget, Failure};
 use crate::contract::Work;
 
 const NIL: usize = usize::MAX;
@@ -54,7 +54,7 @@ pub struct Search {
 }
 
 pub(super) struct Frontier {
-    visited: Visits,
+    visited: Pages<usize>,
     found: Vec<usize>,
     answers: Vec<(usize, usize)>,
     queue: Vec<Node>,
@@ -64,7 +64,7 @@ pub(super) struct Frontier {
 impl Frontier {
     pub fn new(n: usize, t: usize, budget: &mut Budget) -> Result<Self, Failure> {
         Ok(Self {
-            visited: Visits::new(n, budget)?,
+            visited: Pages::new(n, NIL, budget)?,
             found: budget.blank(t, NIL)?,
             answers: Vec::new(),
             queue: Vec::new(),
@@ -109,7 +109,13 @@ impl Frontier {
         epoch: usize,
         starts: &[usize],
         targets: &Targets,
-        mut follow: impl FnMut(usize, &mut dyn FnMut(usize, u64) -> bool, &mut Exploration, &mut Work),
+        mut follow: impl FnMut(
+            usize,
+            &mut dyn FnMut(usize, u64, &mut Budget) -> bool,
+            &mut Exploration,
+            &mut Budget,
+            &mut Work,
+        ) -> Result<(), Failure>,
         budget: &mut Budget,
         w: &mut Work,
     ) -> Result<(), Failure> {
@@ -128,13 +134,14 @@ impl Frontier {
             self.work.expanded += 1;
             follow(
                 self.queue[i].h,
-                &mut |h, x| {
+                &mut |h, x, budget| {
                     status = self.offer(epoch, h, i, x, targets, budget);
                     status.is_ok() && self.answers.len() < targets.active()
                 },
                 &mut stats,
+                budget,
                 w,
-            );
+            )?;
             status?;
             i += 1;
         }

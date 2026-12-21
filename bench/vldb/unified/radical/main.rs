@@ -70,11 +70,12 @@ fn main() -> io::Result<()> {
             let db = Relation::open(&std::fs::read(path)?)?;
             verify(load(input)?, &db);
         }
-        [task,path,p,l,r] if task=="proof" => {
+        [task,path,p,l,r] if task=="proof" || task=="shared" => {
             let db=Relation::open(&std::fs::read(path)?)?;
             let mut w=Work::default();
             let p=p.parse::<u64>().map_err(io::Error::other)?;
-            let proof=radical::reach::ordered::Advance::Certified.solve(&db,p,&weighted(l)?,&weighted(r)?,radical::reach::DEFAULT_BUDGET,&mut w)
+            let advance=if task=="shared" {radical::reach::ordered::Advance::Shared} else {radical::reach::ordered::Advance::Certified};
+            let proof=advance.solve(&db,p,&weighted(l)?,&weighted(r)?,radical::reach::DEFAULT_BUDGET,&mut w)
                 .map_err(|e|io::Error::other(format!("{e:?}")))?;
             println!("count={} {:?} {w:?}",proof.count(),proof.metrics());
             println!("sources={:?} targets={:?}",proof.sources(),proof.targets());
@@ -127,7 +128,7 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "(build|flat|local|runs|stride|stride:D|splice|splice:D|classes|vertical|horizontal|best|minimum)[-forward|-reverse][-search|-rank] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | (reach|proof) IMAGE P LEFT.tsv RIGHT.tsv",
+                "(build|flat|local|runs|stride|stride:D|splice|splice:D|classes|vertical|horizontal|best|minimum)[-forward|-reverse][-search|-rank] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | (reach|proof|shared) IMAGE P LEFT.tsv RIGHT.tsv",
             ))
         }
     }

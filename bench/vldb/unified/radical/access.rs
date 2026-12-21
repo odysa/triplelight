@@ -225,6 +225,23 @@ impl Relation {
         start..end
     }
 
+    /// Local receiver intervals clipped to one ordered terminal range.
+    /// Adjacency for a given head is disjoint and sorted in this order.
+    pub(super) fn local_spans(
+        &self,
+        h: usize,
+        labels: &Range<usize>,
+        mut emit: impl FnMut(Range<usize>) -> bool,
+        w: &mut Work,
+    ) {
+        for slot in self.local(h, labels, w) {
+            let span = self.local_range(slot, w);
+            if !emit(span.start.max(labels.start)..span.end.min(labels.end)) {
+                break;
+            }
+        }
+    }
+
     /// First label rank in the requested window contributed by a
     /// particular subject head. Each local group can span many labels.
     pub(super) fn first_local(

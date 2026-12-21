@@ -33,6 +33,26 @@ fn checked(db: Relation, rows: &[Triple], left: &[Endpoint], right: &[Endpoint])
     let literal = Advance::Every
         .solve(&db, P, left, right, LIMIT, &mut w)
         .unwrap();
+    let shared = Advance::Shared
+        .solve(&db, P, left, right, LIMIT, &mut w)
+        .unwrap();
+    assert_eq!(w.decoded, 0);
+    assert_eq!(shared.count(), literal.count());
+    assert_eq!(shared.witnesses().len(), literal.witnesses().len());
+    let cache = shared.metrics();
+    let reference = literal.metrics();
+    assert_eq!(cache.search.scheduled, reference.search.scheduled);
+    assert_eq!(cache.search.expanded, reference.search.expanded);
+    assert_eq!(cache.links, reference.links);
+    if let Some(info) = &cache.reuse {
+        let observed = &cache.search.exploration;
+        let original = &reference.search.exploration;
+        assert_eq!(observed.probes + info.skipped, original.probes);
+        assert!(info.successors <= rows.len() as u64);
+        assert!(info.ranges <= info.slots && info.slots <= rows.len() as u64);
+        assert!(observed.transitions <= original.transitions);
+        assert!(observed.transitions <= rows.len() as u64 * cache.subject_classes as u64);
+    }
     assert_eq!(got.count(), literal.count());
     assert_eq!(got.witnesses().len(), literal.witnesses().len());
     let sorted = |input: &[Endpoint]| {
@@ -48,7 +68,13 @@ fn checked(db: Relation, rows: &[Triple], left: &[Endpoint], right: &[Endpoint])
     let shortest = l.iter().map(|x| lengths(rows, x.0)).collect::<Vec<_>>();
     let mut pairs = vec![vec![false; r.len()]; l.len()];
     let mut last = None;
-    for (witness, other) in got.witnesses().zip(literal.witnesses()) {
+    for ((witness, other), reuse) in got
+        .witnesses()
+        .zip(literal.witnesses())
+        .zip(shared.witnesses())
+    {
+        assert_eq!(witness.rectangle(), reuse.rectangle());
+        assert_eq!(witness.terminal_head(), reuse.terminal_head());
         let (a, b) = witness.rectangle();
         assert_eq!(other.rectangle(), (a.clone(), b.clone()));
         assert_eq!(witness.terminal_head(), other.terminal_head());
@@ -71,6 +97,9 @@ fn checked(db: Relation, rows: &[Triple], left: &[Endpoint], right: &[Endpoint])
                 assert!(witness.path(i, j, &mut chain));
                 let mut second = vec![];
                 assert!(other.path(i, j, &mut second));
+                assert_eq!(chain, second);
+                second.clear();
+                assert!(reuse.path(i, j, &mut second));
                 assert_eq!(chain, second);
                 assert_eq!(chain[0], l[i].0);
                 assert_eq!(*chain.last().unwrap(), r[j].0);
@@ -286,5 +315,97 @@ fn one_bridge_can_induce_more_transitions_than_physical_triples() {
         assert_eq!(info.scheduled, 2 * r + 1);
         assert_eq!(info.expanded, 2 * r + 1);
         assert_eq!(info.exploration.transitions, r * r + r);
+        let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+        let proof = Advance::Shared
+            .solve(
+                &db,
+                P,
+                &[(0, 1)],
+                &[(3 * y, 1)],
+                LIMIT,
+                &mut Work::default(),
+            )
+            .unwrap();
+        assert_eq!(proof.metrics().search.exploration.transitions, 2 * r);
+        let factored = proof.metrics().reuse.as_ref().unwrap();
+        assert_eq!(factored.skipped, r - 1);
+        assert_eq!(factored.objects, 2 * r + 1);
+        assert_eq!(factored.successors, 2 * r);
+    }
+}
+
+#[test]
+fn touched_pages_and_successor_compression_reuse_only_structure_across_epochs() {
+    let (r, d) = (40, 600);
+    let mut rows = vec![[900, P, 2], [900, P, 4], [999, P, 9999]];
+    for i in 1..=r {
+        let x = 2 * i;
+        rows.extend([[0, P, x], [x + 1, P + 1, 20]]);
+        rows.extend((0..d).map(|j| [x, P, 1000 + j]));
+    }
+    rows.sort_unstable();
+    let left = [(0, 2), (900, 3)];
+    let right = [(9999, 4)];
+    for db in [
+        Relation::routed(&rows, Shape::Runs, Routing::Reverse),
+        Relation::rectangles(&rows, Cover::Minimum, Routing::Mirrored),
+    ] {
+        let mut w = Work::default();
+        let proof = Advance::Shared
+            .solve(&db, P, &left, &right, LIMIT, &mut w)
+            .unwrap();
+        assert_eq!(proof.count(), 0);
+        let m = proof.metrics();
+        let seen = m.reuse.as_ref().unwrap();
+        assert_eq!(seen.objects, r + d);
+        assert_eq!(seen.successors, r);
+        assert_eq!(seen.skipped, r * d);
+        assert!(seen.hops <= 2 * d + r);
+        assert_eq!(m.search.exploration.probes, r + 2 * d + 2);
+        assert_eq!(m.search.exploration.transitions, r + 2);
+        let bound = m.allocation_bound;
+        assert!(matches!(
+            Advance::Shared.solve(&db, P, &left, &right, bound - 1, &mut w),
+            Err(Failure::Budget { .. })
+        ));
+        assert_eq!(
+            Advance::Shared
+                .solve(&db, P, &left, &right, bound, &mut w)
+                .unwrap()
+                .count(),
+            0
+        );
+    }
+}
+
+#[test]
+fn a_single_early_witness_can_make_eager_interval_capture_expensive() {
+    for n in [128u64, 4096] {
+        let mut rows = (0..2 * n).map(|j| [j % 2, P, 10 + j]).collect::<Vec<_>>();
+        rows.push([10, P, u64::MAX]);
+        rows.sort_unstable();
+        let db = Relation::routed(&rows, Shape::Runs, Routing::Reverse);
+        let mut a = Work::default();
+        let mut b = Work::default();
+        let left = [(0, 1)];
+        let right = [(u64::MAX, 1)];
+        let simple = Advance::Every
+            .solve(&db, P, &left, &right, LIMIT, &mut a)
+            .unwrap();
+        let shared = Advance::Shared
+            .solve(&db, P, &left, &right, LIMIT, &mut b)
+            .unwrap();
+        assert_eq!(simple.count(), 1);
+        assert_eq!(shared.count(), 1);
+        let m = shared.metrics();
+        assert_eq!(m.search.exploration.probes, 1);
+        assert_eq!(m.reuse.as_ref().unwrap().ranges, n);
+        assert!(b.read_bytes > a.read_bytes);
+        assert!(m.allocation_bound > simple.metrics().allocation_bound);
+        let cap = simple.metrics().allocation_bound;
+        assert!(matches!(
+            Advance::Shared.solve(&db, P, &left, &right, cap, &mut b),
+            Err(Failure::Budget { .. })
+        ));
     }
 }

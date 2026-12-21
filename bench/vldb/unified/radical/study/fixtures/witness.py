@@ -73,6 +73,8 @@ def campaign(args):
         machine=platform.machine(),
         conditions="one worker, in-memory, shared CPU and caches, no timings",
     )
+    if args.shared:
+        meta.update(schema="ordered-shared-1", control=digest(args.shared))
     with args.out.open("x") as stream:
 
         def save(record):
@@ -81,7 +83,8 @@ def campaign(args):
         save(meta)
         failed = 0
         for graph, layout, sample in trials:
-            result = attempt(args.exe, layout, sample)
+            variant = "shared-" + layout if args.shared else layout
+            result = attempt(args.exe, variant, sample)
             failed += int("error" in result)
             save(dict(graph=graph, layout=layout, **result))
             print(graph, layout, result.get("error", "ok"), flush=True)
@@ -91,7 +94,8 @@ def campaign(args):
 def verify(args):
     with args.out.open() as stream:
         meta, *events, footer = map(json.loads, stream)
-    if meta["schema"] != "ordered-positive-1" or footer != {
+    schema = "ordered-shared-1" if args.shared else "ordered-positive-1"
+    if meta["schema"] != schema or footer != {
         "failed": 0,
         "unchanged": True,
     }:
@@ -131,6 +135,24 @@ def verify(args):
             and digest(args.rows) != source["input"]
         ):
             raise ValueError("saved-image identity mismatch")
+    if args.shared:
+        if meta.get("control") != digest(args.shared):
+            raise ValueError("unrecognized proof baseline")
+        previous = argparse.Namespace(
+            **(vars(args) | dict(shared=None, out=args.shared, exe=None))
+        )
+        verify(previous)
+        with args.shared.open() as stream:
+            earlier, *observations, _ = map(json.loads, stream)
+        if earlier["source"] != source:
+            raise ValueError("changed data")
+        for old, e in zip(observations, events, strict=True):
+            if any(
+                old[k] != e[k]
+                for k in old
+                if not k.startswith("jump_") and k != "process_peak_bytes"
+            ):
+                raise ValueError("literal search changed under sharing")
     accepted = 0
     for e in events:
         if (
@@ -141,7 +163,7 @@ def verify(args):
             or e["limit"] != 256 << 20
         ):
             raise ValueError("query or memory failure")
-        for tag in ("each", "jump"):
+        for tag in ("each", "memo" if args.shared else "jump"):
             done = e[f"{tag}_accepted"]
             if done not in (0, 1) or done != int(e[f"{tag}_bound"] <= e["limit"]):
                 raise ValueError("invalid refusal")
@@ -153,6 +175,10 @@ def verify(args):
                 or not 1 <= e[f"{tag}_matches"] <= e["pairs"]
             ):
                 raise ValueError("invalid head search")
+        if args.shared:
+            if e["memo_accepted"]:
+                check_shared(e)
+            continue
         if e["each_accepted"] != e["jump_accepted"]:
             raise ValueError("different budget outcome")
         if e["each_accepted"] and (
@@ -180,12 +206,45 @@ def verify(args):
     )
 
 
+def check_shared(e):
+    if (
+        not 0 <= e["memo_ranges"] <= e["memo_slots"] <= e["predicate_edges"]
+        or not 0
+        <= e["memo_objects"]
+        <= e["memo_probes"]
+        <= e["memo_sources"] * e["predicate_edges"]
+        or not 0 <= e["memo_successors"] <= e["n"]
+        or e["memo_transitions"] > e["n"] * e["memo_sources"]
+        or not 0 <= e["memo_heads"] <= e["memo_expanded"]
+        or e["memo_jumps"]
+    ):
+        raise ValueError("violated transition or space bound")
+    if e["each_accepted"] and (
+        any(
+            e[f"each_{k}"] != e[f"memo_{k}"]
+            for k in (
+                "sources",
+                "targets",
+                "matches",
+                "links",
+                "scheduled",
+                "expanded",
+                "sort",
+            )
+        )
+        or e["memo_probes"] + e["memo_skipped"] != e["each_probes"]
+        or e["memo_transitions"] > e["each_transitions"]
+    ):
+        raise ValueError("projection changed queue, proof or candidate accounting")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("out", type=Path)
     p.add_argument("--exe", type=Path)
     p.add_argument("--baseline", type=Path)
     p.add_argument("--sources", type=Path)
+    p.add_argument("--shared", type=Path)
     p.add_argument("--rows", type=Path)
     p.add_argument("--image", type=Path)
     p.add_argument("--predicate", type=int)

@@ -51,6 +51,21 @@ impl Relation {
         }
     }
 
+    /// Keep order exactly as in direct head enumeration. Absence of
+    /// the subject role yields an empty successor list.
+    pub(super) fn successors(
+        &self,
+        t: usize,
+        mut emit: impl FnMut(usize) -> bool,
+        w: &mut Work,
+    ) -> u64 {
+        let x = self.o.get(t, w);
+        if let Some(rank) = self.subject(x, w) {
+            self.subject_heads(rank, w, |h, _, _| emit(h));
+        }
+        x
+    }
+
     fn next_start(&self, s: usize, w: &mut Work) -> usize {
         let k = partition(0..self.heads(), |h| self.ranges.span(h, w).start <= s);
         if k == self.heads() {

@@ -23,10 +23,10 @@ impl Budget {
         self.used
     }
 
-    fn page(&mut self) -> Result<Box<[usize; PAGE]>, Failure> {
-        self.allocate::<usize>(PAGE)?;
+    fn page<T: Copy>(&mut self, initial: T) -> Result<Box<[T; PAGE]>, Failure> {
+        self.allocate::<T>(PAGE)?;
         self.writes += PAGE as u64;
-        Ok(Box::new([usize::MAX; PAGE]))
+        Ok(Box::new([initial; PAGE]))
     }
 
     fn allocate<T>(&mut self, n: usize) -> Result<(), Failure> {
@@ -55,20 +55,34 @@ impl Budget {
 
 const PAGE: usize = 256;
 
-/// One tiny directory for the query. A per-head epoch is physically
-/// allocated only on the first visit to any member of its page.
-pub(super) struct Visits(Vec<Option<Box<[usize; PAGE]>>>);
-impl Visits {
-    pub fn new(n: usize, budget: &mut Budget) -> Result<Self, Failure> {
-        Ok(Self(budget.blank(n.div_ceil(PAGE), None)?))
+/// A page is allocated only when one of its elements is written.
+pub(super) struct Pages<T> {
+    slots: Vec<Option<Box<[T; PAGE]>>>,
+    initial: T,
+}
+impl<T: Copy> Pages<T> {
+    pub fn new(n: usize, initial: T, budget: &mut Budget) -> Result<Self, Failure> {
+        Ok(Self {
+            slots: budget.blank(n.div_ceil(PAGE), None)?,
+            initial,
+        })
     }
-
-    pub fn first(&mut self, h: usize, epoch: usize, budget: &mut Budget) -> Result<bool, Failure> {
-        let page = &mut self.0[h / PAGE];
+    pub fn read(&self, i: usize) -> T {
+        self.slots[i / PAGE]
+            .as_ref()
+            .map_or(self.initial, |p| p[i % PAGE])
+    }
+    pub fn write(&mut self, i: usize, budget: &mut Budget) -> Result<&mut T, Failure> {
+        let page = &mut self.slots[i / PAGE];
         if page.is_none() {
-            *page = Some(budget.page()?);
+            *page = Some(budget.page(self.initial)?);
         }
-        let seen = &mut page.as_mut().unwrap()[h % PAGE];
+        Ok(&mut page.as_mut().unwrap()[i % PAGE])
+    }
+}
+impl Pages<usize> {
+    pub fn first(&mut self, h: usize, epoch: usize, budget: &mut Budget) -> Result<bool, Failure> {
+        let seen = self.write(h, budget)?;
         let fresh = *seen != epoch;
         *seen = epoch;
         Ok(fresh)

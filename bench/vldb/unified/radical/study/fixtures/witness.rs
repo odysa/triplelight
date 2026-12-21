@@ -144,6 +144,9 @@ impl Demand {
                 let f = &s.exploration;
                 println!("{tag}_accepted=1 {tag}_bound={} {tag}_sources={} {tag}_targets={} {tag}_matches={} {tag}_links={} {tag}_scheduled={} {tag}_expanded={} {tag}_probes={} {tag}_transitions={} {tag}_jumps={} {tag}_count={}",
                     m.allocation_bound,m.subject_classes,m.object_classes,proof.witnesses().len(),m.links,s.scheduled,s.expanded,f.probes,f.transitions,f.jumps,proof.count());
+                if let Some(c) = &m.reuse {
+                    println!("memo_heads={} memo_slots={} memo_ranges={} memo_objects={} memo_successors={} memo_skipped={} memo_hops={}",c.heads,c.slots,c.ranges,c.objects,c.successors,c.skipped,c.hops);
+                }
                 Some(proof)
             }
             Err(Failure::Budget { bound, .. }) => {
@@ -177,6 +180,8 @@ fn main() -> io::Result<()> {
             "LAYOUT SHAPE N | LAYOUT file SPO.bin [IMAGE [P]]",
         ));
     };
+    let shared = layout.strip_prefix("shared-");
+    let layout = shared.unwrap_or(layout);
     let mut rows = triples::load(shape, input)?;
     rows.dedup();
     let image = if let Some(path) = extra.first() {
@@ -210,9 +215,13 @@ fn main() -> io::Result<()> {
     };
     let request = Demand::sample(&rows, p);
     let a = request.probe(Advance::Every, "each", &db, &rows);
-    let b = request.probe(Advance::Certified, "jump", &db, &rows);
-    if let (Some(literal), Some(boundary)) = (a, b) {
-        compare(&literal, &boundary);
+    let b = if shared.is_some() {
+        request.probe(Advance::Shared, "memo", &db, &rows)
+    } else {
+        request.probe(Advance::Certified, "jump", &db, &rows)
+    };
+    if let (Some(literal), Some(alternative)) = (a, b) {
+        compare(&literal, &alternative);
     }
     println!("verified=1");
     Ok(())
