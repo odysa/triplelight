@@ -2,10 +2,11 @@
 //! truncation/corruption. Images from untrusted sources are outside this API.
 use super::alphabet::Alphabet;
 use super::bits::{Bits, Matrix};
-use super::{quotient, terminals::Layout, Bands, Quotients, Relation, Terminals};
+use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Terminals};
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const FOREST: &[u8; 8] = b"TLSUCC10";
 const CHAIN: &[u8; 8] = b"TLSUCC08";
 const PRUNED: &[u8; 8] = b"TLSUCC07";
 const INDEXED: &[u8; 8] = b"TLSUCC06";
@@ -147,13 +148,17 @@ impl Relation {
                 Some(Layout::Indexed) => *INDEXED,
                 Some(Layout::Signed) => *SIGNED,
                 Some(Layout::Dense) => *LEAVES,
+                None if self.forest.is_some() => *FOREST,
                 None => *MAGIC,
             }),
             self.bands.edges() as u64,
-            self.subjects.len() as u64,
+            self.bands.starts().ones() as u64,
         ])?;
         for d in &self.domain {
             d.encode(&mut writer)?;
+        }
+        if let Some(forest) = &self.forest {
+            forest.encode(&mut writer)?;
         }
         self.subjects.encode(&mut writer)?;
         self.predicates.encode(&mut writer)?;
@@ -185,6 +190,7 @@ impl Relation {
         }
         let layout = match &magic {
             MAGIC => None,
+            FOREST if shift.is_none() && cuts == 0 => None,
             LEAVES => Some(Layout::Dense),
             SIGNED => Some(Layout::Signed),
             INDEXED => Some(Layout::Indexed),
@@ -201,8 +207,18 @@ impl Relation {
             Alphabet::decode(&mut reader, m)?,
             Alphabet::decode(&mut reader, n)?,
         ];
-        let subjects = Bits::decode(&mut reader, m)?;
-        let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
+        let (subjects, predicates, forest) = if &magic == FOREST {
+            let (starts, matrix, forest) =
+                Forest::decode(&mut reader, domain[0].len(), domain[1].len(), m)?;
+            (starts, matrix, Some(forest))
+        } else {
+            let subjects = Bits::decode(&mut reader, m)?;
+            if !subjects.valid_starts(domain[0].len()) {
+                return Err(malformed());
+            }
+            let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
+            (subjects, predicates, None)
+        };
         let bands = Bands::decode(&mut reader, n, m, domain[2].len(), cuts)?;
         let terminals = layout
             .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
@@ -210,7 +226,7 @@ impl Relation {
         let quotients = shift
             .map(|s| Quotients::decode(&mut reader, s, domain[0].len(), n))
             .transpose()?;
-        if !reader.exhausted() || !subjects.valid_starts(domain[0].len()) {
+        if !reader.exhausted() {
             return Err(malformed());
         }
         Ok(Self {
@@ -218,6 +234,8 @@ impl Relation {
             subjects,
             predicates,
             bands,
+            forest,
+            alignment: Default::default(),
             terminals,
             quotients,
         })

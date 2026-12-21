@@ -6,6 +6,7 @@ mod bands;
 mod bits;
 mod codes;
 mod columns;
+mod forest;
 #[cfg(feature = "fiber")]
 #[path = "../hybrid/mod.rs"]
 pub mod hybrid;
@@ -22,6 +23,7 @@ use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
 use bands::Bands;
 use bits::{Bits, Code, Matrix};
+use forest::Forest;
 use quotient::Quotients;
 use scan::Tail;
 use std::io;
@@ -32,6 +34,8 @@ pub struct Relation {
     subjects: Bits,
     predicates: Matrix,
     bands: Bands,
+    forest: Option<Forest>,
+    alignment: reverse::Alignment,
     terminals: Option<Terminals>,
     quotients: Option<Quotients>,
 }
@@ -77,7 +81,20 @@ impl Relation {
         let (terminals, removed, expected) =
             Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
         let initial = preordered.then_some(objects);
-        let relation = Self::residual::<C>(input, terminals, removed, initial, chain, quotient);
+        let forest = if budget == 0 && quotient.is_none() && chain == "off" {
+            std::env::var("TL_SUCCINCT_FOREST").ok()
+        } else {
+            None
+        };
+        let relation = Self::residual::<C>(
+            input,
+            terminals,
+            removed,
+            initial,
+            chain,
+            quotient,
+            forest.as_deref(),
+        );
         if let Some(price) = expected {
             let size = relation.size();
             assert_eq!(
@@ -98,7 +115,7 @@ impl Relation {
     fn selected(input: &[Triple], removed: &[u64]) -> Self {
         assert_eq!(removed.len(), input.len().div_ceil(64));
         assert!(u32::try_from(input.len()).is_ok());
-        Self::residual::<u32>(input, None, removed, None, "off", None)
+        Self::residual::<u32>(input, None, removed, None, "off", None, None)
     }
 
     /// The A20 planner prices before optional role span cuts. This
@@ -115,6 +132,7 @@ impl Relation {
         initial: Option<Vec<u64>>,
         chain: &str,
         quotient: Option<usize>,
+        forest_mode: Option<&str>,
     ) -> Self {
         let removed = removed.as_ref();
         let preordered = initial.is_some();
@@ -147,7 +165,9 @@ impl Relation {
                 Alphabet::distinct(objects)
             },
         ];
-        let subjects = Bits::starts(m, starts.into_iter());
+        let ordinary = forest_mode
+            .is_none()
+            .then(|| Bits::starts(m, std::mem::take(&mut starts).into_iter()));
         let direct = if codes::Direct::enabled("emit") {
             [
                 None,
@@ -171,14 +191,23 @@ impl Relation {
             *cursor = offset;
             offset += len;
         }
-        let predicates = C::finish(
-            labels
-                .into_iter()
-                .map(|p| C::ordinal(by_id(1, p)))
-                .collect(),
-            domain[1].len(),
-            true,
-        );
+        let labels: Vec<_> = labels
+            .into_iter()
+            .map(|p| C::ordinal(by_id(1, p)))
+            .collect();
+        let sigma = domain[1].len();
+        let compiled = forest_mode.and_then(|mode| Forest::build(&starts, &labels, sigma, mode));
+        let (subjects, predicates, forest) = if let Some((a, x, f)) = compiled {
+            drop(starts);
+            drop(labels);
+            (a, x, Some(f))
+        } else {
+            (
+                ordinary.unwrap_or_else(|| Bits::starts(m, starts.into_iter())),
+                C::finish(labels, sigma, true),
+                None,
+            )
+        };
         let mut positions = Vec::with_capacity(m);
         let mut stream = vec![C::default(); n];
         let mut previous = None;
@@ -201,6 +230,8 @@ impl Relation {
             subjects,
             predicates,
             bands,
+            forest,
+            alignment: Default::default(),
             terminals,
             quotients,
         }
@@ -225,11 +256,21 @@ impl Relation {
         self
     }
 
+    pub(super) fn with_alignment(mut self, mode: &str) -> Self {
+        self.alignment = reverse::Alignment::from(mode);
+        self
+    }
+
     fn configure(self) -> Self {
-        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
-            self.with_routing(&policy)
+        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ALIGN") {
+            self.with_alignment(&policy)
         } else {
             self
+        };
+        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
+            configured.with_routing(&policy)
+        } else {
+            configured
         };
         let configured = if std::env::var("TL_SUCCINCT_LIVE").as_deref() == Ok("1") {
             configured.with_occupancy()
@@ -502,7 +543,12 @@ impl Relation {
         if lo == 0 && hi.is_none() && self.try_transport(order, prefix, work, emit) {
             return;
         }
-        if prefix.is_empty() && lo == 0 && hi.is_none() && self.use_columns() {
+        if self.forest.is_none()
+            && prefix.is_empty()
+            && lo == 0
+            && hi.is_none()
+            && self.use_columns()
+        {
             self.columns(order, work, emit);
         } else {
             self.scalar(order, prefix, lo, hi, work, emit);

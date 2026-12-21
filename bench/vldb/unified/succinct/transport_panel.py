@@ -103,10 +103,12 @@ def spec(slot, query):
     return f"{slot}:3:{p}"
 
 
-def execute(binary, image, mode, settings, arguments):
+def execute(binary, image, mode, settings, arguments, *, source=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
     for key, value in zip(("SWEEP", "ROUTE", "SPILL", "POS", "TILE", "STEP", "OWNERS", "SELECT"), settings):
         env[f"TL_SUCCINCT_{key}"] = value
+    if source is not None:
+        env["TL_SUCCINCT_SOURCE"] = source
     with tempfile.TemporaryFile("w+t") as stdout, tempfile.TemporaryFile("w+t") as stderr:
         start = time.monotonic_ns()
         process = subprocess.Popen([binary, image, mode, *arguments],

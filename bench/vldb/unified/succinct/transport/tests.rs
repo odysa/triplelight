@@ -5,8 +5,12 @@ fn check(mut rows: Vec<Triple>) {
     rows.sort_unstable();
     let index = Relation::construct(&rows, 0);
     rows.dedup();
+    check_index(&rows, &index);
+}
+
+fn check_index(rows: &[Triple], index: &Relation) {
     let n = rows.len();
-    let m = index.subjects.len();
+    let m = index.bands.starts().ones();
     // First budget forces one-sided partitions on both majorities.
     for budget in [footprint(n).max(n + footprint(m)), SLOTS] {
         let sweep = index.sweep(budget).unwrap();
@@ -265,4 +269,103 @@ fn wide_tags_when_combined_role_width_exceeds_a_word() {
         &mut Work::default(),
         &mut |_, _| panic!("u64 tags exceed budget")
     ));
+}
+
+#[test]
+fn signed_programs_restore_all_orders_within_the_dispatch_budget() {
+    let mut rows = Vec::new();
+    for s in 0..2117u64 {
+        for p in 0..8 {
+            let present = match p {
+                0 => s % 17 != 2,
+                1 | 2 => s % 13 < 3,
+                3 => s % 5 == 2 || s < 54,
+                4 => s % 17 == 2,
+                5 => s > 150 && s < 605 || s % 17 == 2,
+                6 => !(64..=2110).contains(&s),
+                _ => true,
+            };
+            if present {
+                rows.extend([[s, p, 0], [s, p, s % 19 + 1]]);
+            }
+        }
+    }
+    for mode in ["direct", "positive", "strip", "cover"] {
+        let index = Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some(mode));
+        check_index(&rows, &index);
+        let mut w = Work::default();
+        assert!(!index
+            .sweep(1)
+            .unwrap()
+            .scan(ORDERS[0], &[], 1, &mut w, &mut |_, _| panic!("no space")));
+    }
+    let one: Vec<_> = (0..300).map(|i| [i, 0, 0]).collect();
+    let index = Relation::residual::<u32>(&one, None, vec![], None, "off", None, Some("cover"));
+    check_index(&one, &index);
+}
+
+#[test]
+fn transpose_scan_obeys_budget_order_and_early_stop() {
+    for (subjects, predicates) in [
+        (1u64, 1u64),
+        (63, 65),
+        (64, 127),
+        (65, 128),
+        (129, 257),
+        (191, 1024),
+    ] {
+        let mut rows = Vec::new();
+        for s in 0..subjects {
+            for p in 0..predicates {
+                let seen = match p % 5 {
+                    0 => s % 13 != 5,
+                    1 => s % 11 < 3 || s == subjects - 1,
+                    2 => s % (p + 2) == 0,
+                    3 => s == subjects / 2 || s.is_multiple_of(4),
+                    _ => true,
+                };
+                if seen {
+                    rows.extend([[s, p, s % 36], [s, p, u64::MAX - (p % 17)]]);
+                }
+            }
+        }
+        for mode in ["positive", "strip", "cover"] {
+            let index =
+                Relation::residual::<u32>(&rows, None, vec![], None, "off", None, Some(mode));
+            let mut w = Work::default();
+            for (sop, order) in [(false, ORDERS[0]), (true, ORDERS[1])] {
+                let mut expected = rows.clone();
+                expected.sort_unstable_by_key(|t| order.map(|i| t[i]));
+                let exact = footprint(rows.len()).max(
+                    rows.len()
+                        + predicates as usize
+                        + index.forest.as_ref().unwrap().transpose_slots()
+                        + if sop {
+                            index.sweep(SLOTS).unwrap().sop_bound(&mut w)
+                        } else {
+                            0
+                        },
+                );
+                assert!(!index.sweep(exact - 1).unwrap().transpose_scan(
+                    sop,
+                    &mut w,
+                    &mut |_, _| panic!("budget")
+                ));
+                for stop in [1, 85, usize::MAX] {
+                    let mut output = Vec::new();
+                    assert!(index.sweep(exact).unwrap().transpose_scan(
+                        sop,
+                        &mut w,
+                        &mut |codes, w| {
+                            output.push(std::array::from_fn(|j| {
+                                index.domain[j].get(codes[j] as usize, w)
+                            }));
+                            output.len() < stop
+                        }
+                    ));
+                    assert_eq!(output, expected[..stop.min(expected.len())]);
+                }
+            }
+        }
+    }
 }

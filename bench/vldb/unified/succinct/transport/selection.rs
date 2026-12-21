@@ -7,6 +7,7 @@ use std::sync::OnceLock;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Method {
     Identity,
+    Program,
     Mask,
     Cached,
     Walk,
@@ -25,6 +26,8 @@ impl Selection {
         static METHOD: OnceLock<Method> = OnceLock::new();
         let method = if rows.len() == index.index.domain[0].len() {
             Method::Identity
+        } else if index.index.forest.is_some() {
+            Method::Program
         } else {
             *METHOD.get_or_init(|| match std::env::var("TL_SUCCINCT_SELECT").as_deref() {
                 Ok("cached") => Method::Cached,
@@ -61,6 +64,15 @@ impl Selection {
             }
             return;
         }
+        if self.method == Method::Program {
+            index
+                .index
+                .forest
+                .as_ref()
+                .unwrap()
+                .support(index.index, self.p, tags, w);
+            return;
+        }
         let subjects = &index.index.subjects;
         let labels = &index.index.predicates;
         let m = subjects.len();
@@ -93,7 +105,7 @@ impl Selection {
                     take,
                 );
             }
-            Method::Identity => unreachable!(),
+            Method::Identity | Method::Program => unreachable!(),
         }
         debug_assert_eq!(next, tags.len());
     }

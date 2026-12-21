@@ -217,7 +217,8 @@ impl Relation {
 
     pub(in super::super) fn want_lift(&self, a: usize, b: usize) -> bool {
         // Do not displace either empty or dense-domain certificates.
-        if self.bands.flat().is_none()
+        if self.forest.is_some()
+            || self.bands.flat().is_none()
             || a.min(b) == 0
             || a.max(b) == self.domain[0].len()
             || self.bands.starts().len() > 1 << 24

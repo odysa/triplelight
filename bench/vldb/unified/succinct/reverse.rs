@@ -3,6 +3,8 @@
 //! boundaries, without enumerating either inverse permutation.
 use super::{bits::Span, Relation};
 use crate::contract::Work;
+mod aligned;
+pub(super) use aligned::Alignment;
 
 #[derive(Clone)]
 pub(super) struct Reverse {
@@ -30,8 +32,7 @@ impl Reverse {
     /// X_p maps SP group cuts to PS group cuts. The expansion B must
     /// occur between X_p and Y_o. Ranks count groups before B, edges after.
     fn boundary(&self, index: &Relation, s: usize, w: &mut Work) -> usize {
-        let group = index.subjects.cut(s, w);
-        let row = index.predicates.boundary(group, self.p, w);
+        let row = index.p_cut(self.p, s, w);
         let edge = index.bands.starts().cut(row, w);
         index.bands.boundary(edge, self.o, w)
     }
@@ -128,6 +129,13 @@ impl Relation {
         let mut result = Matches { sink, count: 0 };
         let subjects = self.domain[0].len();
         let bypass = a.span == b.span || a.len().max(b.len()) == subjects;
+        if !bypass
+            && self.alignment != Alignment::Off
+            && a.len().min(b.len()) != 0
+            && self.try_aligned(a, b, w, &mut result)
+        {
+            return result.count;
+        }
         match &self.quotients {
             Some(map) if !bypass => {
                 map.intersect(a.span.clone(), b.span.clone(), w, |left, right, band, w| {

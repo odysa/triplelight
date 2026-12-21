@@ -50,12 +50,50 @@ impl Relation {
     }
 
     pub(super) fn label(&self, r: usize, w: &mut Work) -> (usize, usize) {
+        if let Some(f) = &self.forest {
+            return f.label(self, r, w);
+        }
         let (p, g) = self.predicates.back(r, w);
         (self.subjects.owner(g, w), p)
     }
 
     pub(super) fn p_rows(&self, p: usize, w: &mut Work) -> Span {
+        if let Some(f) = &self.forest {
+            return f.rows(p, self.bands.starts().ones(), w);
+        }
         self.predicates.map(0..self.subjects.len(), p, w)
+    }
+
+    pub(super) fn p_cut(&self, p: usize, s: usize, w: &mut Work) -> usize {
+        if let Some(f) = &self.forest {
+            return f.cut(self, p, s, w);
+        }
+        self.predicates.boundary(self.subjects.cut(s, w), p, w)
+    }
+
+    fn p_band(&self, p: usize, band: Span, w: &mut Work) -> Span {
+        if let Some(f) = &self.forest {
+            return f.range(self, p, band, w);
+        }
+        self.predicates.map(self.subjects.expand(band, w), p, w)
+    }
+
+    /// Ordinary ordinals address SP rows. Program ordinals are predicate
+    /// candidates whose membership is decided by two adjacent cuts.
+    fn candidates(&self, s: usize, w: &mut Work) -> Span {
+        if self.forest.is_some() {
+            0..self.domain[1].len()
+        } else {
+            self.subjects.group(s, w)
+        }
+    }
+
+    fn candidate(&self, s: usize, id: usize, w: &mut Work) -> Option<(usize, usize)> {
+        if let Some(f) = &self.forest {
+            let range = f.range(self, id, s..s + 1, w);
+            return (!range.is_empty()).then_some((id, range.start));
+        }
+        Some(self.predicates.route(id, w))
     }
 
     fn o_occurrences(&self, o: usize, w: &mut Work) -> Span {
@@ -63,16 +101,14 @@ impl Relation {
     }
 
     fn sp(&self, s: usize, p: usize, w: &mut Work) -> Option<Span> {
-        let groups = self.subjects.group(s, w);
-        let selected = self.predicates.map(groups, p, w);
+        let selected = self.p_band(p, s..s + 1, w);
         (!selected.is_empty()).then(|| self.bands.starts().group(selected.start, w))
     }
 
     /// The two adjacent weighted cuts test the candidate without an
     /// inverse walk. Only an actual greater successor needs selection.
     fn subject_successor(&self, s: usize, p: usize, o: usize, w: &mut Work) -> Option<usize> {
-        let groups = self.subjects.group(s, w);
-        let selected = self.predicates.map(groups, p, w);
+        let selected = self.p_band(p, s..s + 1, w);
         let start = if selected.is_empty() {
             self.bands
                 .boundary(self.bands.starts().cut(selected.start, w), o, w)
@@ -87,7 +123,7 @@ impl Relation {
         if s + 1 == self.domain[0].len() {
             return None;
         }
-        let end = self.predicates.boundary(self.subjects.len(), p, w);
+        let end = self.p_cut(p, self.domain[0].len(), w);
         let last = self.bands.boundary(self.bands.starts().cut(end, w), o, w);
         (start < last).then(|| self.endpoints(start, w).0)
     }
@@ -133,11 +169,10 @@ impl Relation {
     pub(super) fn degree(&self, col: usize, id: usize, w: &mut Work) -> usize {
         match col {
             0 => self
-                .subjects
-                .group(id, w)
-                .map(|i| {
-                    let (_, r) = self.predicates.route(i, w);
-                    self.bands.weight(self.bands.starts().group(r, w), w)
+                .candidates(id, w)
+                .filter_map(|i| {
+                    let (_, r) = self.candidate(id, i, w)?;
+                    Some(self.bands.weight(self.bands.starts().group(r, w), w))
                 })
                 .sum(),
             1 => self
@@ -192,11 +227,13 @@ impl Relation {
         w: &mut Work,
         emit: &mut IdSink,
     ) -> bool {
-        let groups = self.subjects.group(s, w);
+        let groups = self.candidates(s, w);
         let occurrences = self.o_occurrences(o, w);
         if groups.len() <= occurrences.len() {
             for g in groups {
-                let (p, r) = self.predicates.route(g, w);
+                let Some((p, r)) = self.candidate(s, g, w) else {
+                    continue;
+                };
                 if p >= band.end {
                     break;
                 }
@@ -252,8 +289,10 @@ impl Relation {
     ) -> bool {
         let mut pairs = Vec::new();
         if leading == 0 {
-            for g in self.subjects.group(id, w) {
-                let (p, r) = self.predicates.route(g, w);
+            for g in self.candidates(id, w) {
+                let Some((p, r)) = self.candidate(id, g, w) else {
+                    continue;
+                };
                 self.object_row(
                     self.bands.starts().group(r, w),
                     band.clone(),
@@ -300,8 +339,10 @@ impl Relation {
     ) -> bool {
         match order {
             [0, 1, 2] => {
-                for g in self.subjects.group(id, w) {
-                    let (p, r) = self.predicates.route(g, w);
+                for g in self.candidates(id, w) {
+                    let Some((p, r)) = self.candidate(id, g, w) else {
+                        continue;
+                    };
                     if p >= band.end {
                         break;
                     }
@@ -319,9 +360,12 @@ impl Relation {
                 }
             }
             [1, 0, 2] => {
-                let groups = self.subjects.expand(band, w);
-                for r in self.predicates.map(groups, id, w) {
-                    let (s, _) = self.label(r, w);
+                for r in self.p_band(id, band, w) {
+                    let s = if let Some(f) = &self.forest {
+                        f.select(self, id, r, w)
+                    } else {
+                        self.label(r, w).0
+                    };
                     if !self.object_row(
                         self.bands.starts().group(r, w),
                         0..self.domain[2].len(),
