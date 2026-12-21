@@ -1,5 +1,6 @@
 //! Full, untimed, instrumented BFS for the ordered 17-by-17 panel.
 //! Input: sorted, unique little-endian [subject, predicate, object] u64s.
+//! Usage: role-events SPO.bin [predicate] [--joint]
 //! The Python driver solves checked prefix cuts on these witness staircases.
 use std::collections::HashMap;
 use std::io;
@@ -221,22 +222,27 @@ fn main() -> io::Result<()> {
     drop(bytes);
     assert!(rows.windows(2).all(|p| p[0] < p[1]));
     assert!(rows.len() * 3 < u32::MAX as usize);
-    let p = args
-        .next()
+    let mut options = args.collect::<Vec<_>>();
+    let refine = options.last().is_some_and(|s| s == "--joint");
+    if refine {
+        options.pop();
+    }
+    assert!(options.len() <= 1);
+    let p = options
+        .first()
         .map_or(rows[0][1], |s| s.parse().expect("predicate ID"));
-    assert!(args.next().is_none());
     let (left, right) = sample(&rows, p);
     let mut terms = rows.iter().flat_map(|r| [r[0], r[2]]).collect::<Vec<_>>();
     terms.sort_unstable();
     terms.dedup();
     let n = terms.len();
     let ranks: HashMap<_, _> = terms.into_iter().enumerate().map(|(i, x)| (x, i)).collect();
-    let outgoing = Axis::new(&rows, &ranks, p);
+    let mut outgoing = Axis::new(&rows, &ranks, p);
     for row in &mut rows {
         row.swap(0, 2);
     }
     rows.sort_unstable();
-    let incoming = Axis::new(&rows, &ranks, p);
+    let mut incoming = Axis::new(&rows, &ranks, p);
     drop(rows);
     let mut ordered: Vec<usize> = (0..n).collect();
     let key = |i: usize| (outgoing.owner[i], incoming.owner[i]);
@@ -244,6 +250,21 @@ fn main() -> io::Result<()> {
     let mut joint = vec![false; n];
     for cell in ordered.chunk_by(|&u, &v| key(u) == key(v)) {
         joint[cell[0]] = true;
+    }
+    if refine {
+        // Each occupied joint cell has its own minimum in every active role.
+        // A missing role remains the common empty continuation, even for twins.
+        let mut head = n;
+        for &x in &ordered {
+            if joint[x] {
+                head = x;
+            }
+            for axis in [&mut outgoing, &mut incoming] {
+                if axis.owner[x] != n {
+                    axis.owner[x] = head;
+                }
+            }
+        }
     }
     drop(ordered);
     for mode in [
