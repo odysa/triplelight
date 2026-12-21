@@ -641,15 +641,12 @@ unrestricted meeting optimum.
 
 ### 5.4 The costs of sharing and replay
 
-An oriented vertex and its previous neighbor or start marker identify
-one immutable neighbor or end within a query. Let $U^*$ minimize
-the union of these cells across feasible prefixes. A
-[cache-aware schedule](../crj-posting-oracle.md) delivers cached
-events until a verdict or two misses. Buying both missing cells
-then costs at most $2U^*$ overall. Every feasible solution must
-extend at least one of the two prefixes and use its next cell.
-Without eviction these pairs are disjoint. One cell may still
-supply many deliveries.
+An oriented vertex and previous neighbor or start marker identify
+one immutable next cell. Minimize their union over feasible prefixes,
+obtaining $U^*$. A [cache-aware schedule](../crj-posting-oracle.md)
+delivers hits until a verdict or two misses, then buys both missing
+cells. Every solution needs at least one of each pair. Without
+eviction the pairs are disjoint, giving at most $2U^*$ purchases.
 
 **Live searches.** With $K\ge2$ cursors, split the smaller factor
 into $q$ [strips](../crj-strips.md) of at most $K-1$ columns and
@@ -658,22 +655,31 @@ global optimum spends $U_c$ on columns and $U_r$ on rows, apply
 Proposition 1 to its restriction in each strip. This costs at most
 $2(U_c+qU_r)$ events. A single cursor can visit the whole graph.
 
-**Query records.** Charge factors, cursors, queues, reached and
-discovered keys, meeting IDs, row marks and pending aliases, including
-[transient exposure](role-exposure.md) on resumption. Finish each
-one-way root separately for minimum peak. Every order must reach
-its last required direct threshold. In paired row order let $P_i$
-be peak records in row $i$ and $F_i$ its final forward records.
-[Retiring](role-retirement.md) each forward cursor after its last
-use gives peak $\max_i(P_i-\sum_{j<i}F_j)$ on a positive-length
-product with one occurrence per source class.
+**Query records.** Charge factors, cursors, queues, keys, meeting
+IDs, marks and aliases, including [resumption](role-exposure.md).
+One-way search minimizes peak by finishing one root at a time.
+In paired row order, let $P_i$ be peak records during row $i$,
+$F_i$ its final forward records. With one occurrence per source
+class and positive-length paths, [retiring](role-retirement.md)
+finished rows gives peak $\max_i(P_i-\sum_{j<i}F_j)$.
 
-Direct hits need only cover [unserved endpoints](role-support.md).
-An exhausted reverse cursor identifies every remaining success.
-So does one that hit every remaining source. Credit those weights
-once and close the column. Retain discovery keys and witnesses
-until closing. A [seed](role-seed.md) in the cursor header needs
-no map entry until a positive arrival, including an alias return.
+Visit every cell of a dense product once, preserving partner
+order on both axes. Deterministic local visits to disjoint pairs
+commute. Let reservations grow monotonically until last use.
+Charge both increments before either terminal refund. The offline
+problem reduces to [convex budget minimization](https://arxiv.org/pdf/1905.13740#page=16).
+Online, serve the corner of the first unfinished row and column.
+Extend the row if prior row retentions plus later column charges
+cost no more than the symmetric sum. Otherwise extend the column.
+With charges revealed only after choosing each cell, this
+[rule](https://github.com/odysa/triplelight/blob/e68e708594c001a6c09bab9b8bf9fae10b4eff36/docs/crj-lifetime-balance.md)
+costs at most twice the minimum peak. This is sharp for deterministic
+policies and excludes temporary workspace.
+
+Outside this model, a reverse cursor can [close](role-support.md)
+once exhausted or after reaching every remaining source. Credit
+those weights once, then release its witnesses. A [seed](role-seed.md)
+needs no map entry until a positive arrival, including an alias return.
 
 **Retained events.** In a separate replay model,
 every request in a fixed stream must have a live certificate when
@@ -1169,8 +1175,9 @@ ratio, 1.319 for the degree heuristic, included a ratio of
 1.308 outside the nine. If all ten observed cases took zero
 time and every other control clock stayed fixed, typed p99 could
 fall only to 3.417 s for IDs and 3.062 s for HTTP. Meeting fell
-below both [floors](attribution.md), so clocks outside the ten
-changed. One sweep per policy cannot establish why.
+below both [floors](attribution.md). Reproducing all three exact
+typed quantiles requires changing at least 39 other ID times and
+three other HTTP times. One sweep per policy cannot establish why.
 
 A [wide replay](https://github.com/odysa/triplelight/blob/6178647dce6993ab8e6a47678ee02f2952796d75/bench/vldb/crj/bounded_replay.md)
 outside these caps exposes why counts alone are unsafe. For
@@ -1308,18 +1315,15 @@ for four predicates. Labels differ on compact C and expanded E.
 | Location | 91 | 182 | 57 | 114 | 57 | 114 |
 | Neighbors | 209 | 418 | 196 | 392 | 172 | 344 |
 
-For each of [thirteen panels](role-refinement.md), select sixteen
-equally spaced edges of the tested predicate, repeat the first
-and form the weighted $17\times17$ product. Reverse BFS on
-original IDs supplies positive distances. A separate profiler
-reproduces all answers and supplies independently verifiable
-prefix allocations and matching lower bounds. Moving from
-joint to separate classes strictly lowered the minimum on
-nine panels and paired work on eight. On all ten YAGO panels
-direct proofs alone gave the same separate-role minimum and
-paired cost as meetings. Expanded label even switched the
-better one-way direction. Forward and reverse took 2,252 and
-48 raw events, then 32 and 34 filtered events.
+Each of [thirteen panels](role-refinement.md) takes sixteen equally
+spaced edges of one predicate and repeats the first, giving a
+weighted $17\times17$ product. Reverse BFS checks positive distances
+on original IDs. An independent profiler gives feasible prefixes
+and matching lower bounds. Separate classes beat joint classes
+on nine minima and eight paired costs. On all ten YAGO panels
+direct proofs alone tied meetings for both separate-role costs.
+Expanded label flipped the better direction. Forward and reverse
+took 2,252 and 48 raw events, then 32 and 34 filtered.
 
 The [first reader](role-refinement.md) completed 240 of 250
 attempts, the [positional reader](role-exposure.md) 1,056 of
@@ -1338,15 +1342,13 @@ tied on 24, yet conversion exposed 16 higher peaks. These
 
 **Does delayed direct evidence matter?** On a weighted
 two-by-two [stress case](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-forecast.md)
-raw search took 130 paired rounds. The class model predicted
-257 with immediate credit. Theorem 2 restored 130 in the reader.
-On a second star product, nine class cells needed 17 tests
-and nine meeting rounds. Falling back to raw on any collision
-needed 8,536 rounds for the same count of 113,476. A first
-release changed five reuse counts by processing targets before
-sources in reverse-only search. Preserving each shared cursor's
-order corrected all five in a [48-job replay](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-order.md).
-No event total or answer changed.
+the model predicted 257 paired rounds with immediate credit.
+Theorem 2 matched raw search at 130 in the reader. On a star
+product, 17 tests over nine class cells took nine meeting rounds
+against 8,536 with raw fallback, both counting 113,476.
+Restoring partner order corrected five reverse-only reuse counts
+in a [48-job replay](https://github.com/odysa/triplelight/blob/2572a3d0386668da9d79388d2c21f46e546a9f22/docs/vldb/role-guard-order.md)
+without changing event totals or answers.
 
 An [embedded experiment](https://github.com/odysa/triplelight/blob/71e1a41d1e7567f2569d7a20c9f98ba5ddb75388/bench/results/system-yago-v7/README.md)
 instead varies query options on fixed native snapshots.

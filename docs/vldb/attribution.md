@@ -460,6 +460,32 @@ using prefix sums of distance to the interval. It leaves exactly
 the eligible count of slots free. The last interval may be
 truncated at the largest input or prescribed time.
 
+**Why two different minima?** For a four-point control
+$(0,0,0,2)$ with no free observations, prescribe ranks two and
+four as 1 and 5. This fixes p50, p95 and p99, with both high
+percentiles at rank four. Keeping a zero and the two gives
+$(0,1,2,5)$ with two changes and displacement six. Any two-change
+solution must keep these values. The cheapest displacement is
+five, attained by $(0,1,1,5)$ with three changes. A statement
+that both lower bounds hold is weaker than a claim that one
+reconstruction attains both.
+
+The change objective is a version of the
+[inverse sensitivity distance](https://proceedings.neurips.cc/paper_files/paper/2020/file/a267f936e54d7c10a2bb70dbe6ad7a89-Paper.pdf#page=2)
+with a designated set of free coordinates. The matching step
+specializes [Glover's interval matching](https://onlinelibrary.wiley.com/doi/abs/10.1002/nav.3800140304).
+[JointExp](https://proceedings.mlr.press/v139/gillenwater21a/gillenwater21a.pdf#page=3)
+also scores several quantiles together using adjacent interval
+populations. Here a stated rank must equal the recorded value.
+In particular merely getting the count below it right need not
+place any observation on that value. For displacement,
+[Il Idrissi et al., Propositions 1–2](https://arxiv.org/pdf/2209.11539#page=13)
+study projections under multiple quantile constraints with
+quadratic transport costs. Our audit uses absolute time changes,
+integer observation slots and a known number of free jobs. It
+requires no distributional assumptions and offers no inference
+about what caused a change.
+
 ## Historical warm controls
 
 These [external comparisons](../perf-vldb-wave50.md) predate the
