@@ -60,14 +60,31 @@ impl Relation {
             objects.extend(distinct(input, &[]).map(|[_, _, o]| o));
             objects.sort_unstable();
         }
-        let (terminals, removed) = Terminals::factor(input, budget, preordered.then_some(&objects));
-        if preordered {
-            objects.dedup();
-            if let Some(leaves) = &terminals {
-                leaves.exclude_objects(&mut objects);
-            }
-            objects.shrink_to_fit();
+        let (terminals, removed, expected) =
+            Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
+        let initial = preordered.then_some(objects);
+        let relation = Self::residual::<C>(input, terminals, removed, initial, chain);
+        if let Some(price) = expected {
+            let size = relation.size();
+            assert_eq!(
+                price,
+                u128::from(size.payload + size.replicas + size.navigation + size.framing),
+                "joint image prediction"
+            );
         }
+        relation
+    }
+
+    fn residual<C: Code>(
+        input: &[Triple],
+        terminals: Option<Terminals>,
+        removed: Vec<u64>,
+        initial: Option<Vec<u64>>,
+        chain: &str,
+    ) -> Self {
+        let preordered = initial.is_some();
+        let mut objects = initial.unwrap_or_default();
+        objects.shrink_to_fit();
         let mut subjects = Vec::new();
         let mut starts = Vec::new();
         let mut labels = Vec::new();

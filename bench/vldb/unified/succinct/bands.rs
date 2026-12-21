@@ -47,6 +47,10 @@ fn head(mask: u64) -> usize {
 }
 
 impl Bands {
+    pub(super) fn quote(sizes: &[usize]) -> (u128, u64) {
+        plan::quote(sizes, false)
+    }
+
     pub(super) fn build<C: Code>(
         input: Vec<C>,
         positions: Vec<usize>,

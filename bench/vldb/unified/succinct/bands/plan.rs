@@ -42,8 +42,11 @@ pub(super) fn valid(mut width: usize, mut cuts: u64) -> bool {
     true
 }
 
-fn solve(sizes: &[usize], single: bool) -> u64 {
+pub(super) fn quote(sizes: &[usize], single: bool) -> (u128, u64) {
     let width = sizes.len() - 1;
+    if width == 0 {
+        return (bytes(sizes[0], 0), 0);
+    }
     let mut plans = vec![(0u128, 0u64); width + 1];
     for hi in 1..=width {
         let flat = bytes(sizes[0], hi);
@@ -69,9 +72,9 @@ fn solve(sizes: &[usize], single: bool) -> u64 {
     }
     let (cost, cuts) = plans[width];
     if cost + EXTRA_BYTES < bytes(sizes[0], width) {
-        cuts
+        (cost + EXTRA_BYTES, cuts)
     } else {
-        0
+        (bytes(sizes[0], width), 0)
     }
 }
 
@@ -80,7 +83,7 @@ pub(super) fn choose<C: Code>(input: &[C], starts: &Bits, width: usize, policy: 
         return 0;
     }
     match policy {
-        "one" | "optimal" => solve(&sizes(input, starts, width), policy == "one"),
+        "one" | "optimal" => quote(&sizes(input, starts, width), policy == "one").1,
         _ => {
             let mut cuts = 0u64;
             for item in policy.split(',') {
@@ -135,7 +138,8 @@ mod tests {
                 }
             };
             for single in [true, false] {
-                let answer = solve(&count, single);
+                let (price, answer) = quote(&count, single);
+                assert_eq!(price, cost(answer));
                 assert!(valid(width, answer));
                 let expected = (0..1u64 << (width - 1))
                     .map(|m| m << 1)
