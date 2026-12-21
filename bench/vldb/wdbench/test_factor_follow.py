@@ -6,6 +6,7 @@ import unittest
 from factor_follow import additional, alternating, base, check_joined, check_single, single
 from factor_follow_panel import coupled
 from factor_race import FOLLOW, SIZES, cases, schedule, source_graph, trace
+from factor_race_report import compact, reduce
 from factor_scope import digest
 from test_factor_panel import explicit
 
@@ -81,3 +82,22 @@ class Follow(unittest.TestCase):
                 16384: "6726e046555b9c7e00f6c68730272ab50b877d1677220cd491a26214fa2bc494",
             }
             self.assertEqual(digest(text), expected[size])
+
+    def test_preserved_capture(self):
+        report = compact(reduce(FOLDER / "trials.jsonl.gz", FOLLOW), FOLLOW)
+        self.assertEqual(json.dumps(report, sort_keys=True, indent=2) + "\n", (FOLDER / "report.json").read_text())
+        self.assertEqual(report["source"], "66de9db0876d98104e46b8dd65fc2f4506c92f6182eee3f7e3e7a2f87d19f28a")
+        self.assertEqual(report["host"]["worker"]["revision"], "b5abbe41f6eb871dcf5391640e591e7d81d79e49")
+        for panel in report["panels"].values():
+            self.assertEqual(panel["outcomes"], {"ok": 1920})
+            self.assertEqual(len(panel["cases"]), 30)
+            self.assertEqual(panel["follow"]["cases"], 28)
+            for case in panel["cases"].values():
+                totals = case["probes"]
+                self.assertLessEqual(totals["follow"], case["bound"])
+                self.assertEqual(totals["follow"] + case["point_hits"], totals["joined"] + case["point_misses"])
+            alternating_case = panel["cases"]["alternating_join"]
+            self.assertGreater(alternating_case["probes"]["follow"], alternating_case["probes"]["joined"])
+            dense_case = panel["cases"]["joined_aligned"]
+            self.assertLess(dense_case["probes"]["follow"], dense_case["probes"]["joined"])
+            self.assertGreater(dense_case["probes"]["follow"], dense_case["probes"]["direct"])

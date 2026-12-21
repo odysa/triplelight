@@ -181,3 +181,88 @@ observations, preserving ties, losses, process CPU, transport,
 tracing overhead, index and process I/O. Follow the [same limits
 and collection protocol](factor_race.md) on a shared host with one
 low-priority worker. Timing has diagnostic value only.
+
+## Paired diagnostic
+
+The [capture](../../results/optional-follow/trials.jsonl.gz)
+contains 3,840 correct typed scalars over 1,920 starts. The
+[reduced report](../../results/optional-follow/report.json)
+retains both inactive controls. Those follow the forced exception
+baseline exactly. Old probe totals matched for all 24 prior cases.
+
+At both scales 24 of 28 active cases attempted point reads.
+Compared with W, ten used fewer probes, four tied and fourteen
+used more. Total probes fell because a few dense joins saved
+many seeks. Against direct, nineteen cases used fewer, one tied
+and eight used more. Against the better forced method, twelve
+used fewer, one tied and fifteen used more.
+
+| Roots | Direct | Exceptions | Ordered | Follow | Hits | Misses |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 96,385 | 155,681 | 55,598 | 46,531 | 11,260 | 2,193 |
+| 16,384 | 1,540,225 | 2,467,361 | 869,678 | 722,371 | 180,220 | 32,913 |
+
+On the larger graph the dense joined case saved 32,734 probes,
+leaving 65,477 against 65,475 direct. With two independent uses
+of the same dense posting the count fell from 65,539 to 49,156
+probes. The alternating joined case instead paid 16,384 misses
+and no hits. Its 81,925 probes against 65,541 ordered approach
+the 1.25 bound for n = q = 2. The dense single posting with
+degree one had no credit. It paid 49,154 probes against 32,770
+under both forced methods.
+
+At each scale and in every active case both ordered schedules
+read identical index byte counts. Initial totals were 167,217
+and 1,546,495 bytes. Every repeat read zero new index bytes.
+On the large graph the worst initial ratio versus the smaller
+forced byte count was 1.939. The OS attributed no disk reads
+or page-ins. These observations concern the shared cache state.
+
+Each cell below gives the lower median and maximum paired ratios
+over 28 active cases using plain workers. The first two compare
+with the ordered schedule and the third with the cheaper forced
+method by CPU.
+
+| Roots | Request | CPU vs W | Elapsed vs W | CPU vs cheaper forced |
+| ---: | --- | ---: | ---: | ---: |
+| 1,024 | Initial | 0.976 / 1.218 | 0.979 / 1.293 | 1.023 / 1.308 |
+| 1,024 | Repeat | 0.934 / 1.931 | 0.930 / 1.899 | 1.046 / 1.872 |
+| 16,384 | Initial | 0.985 / 1.403 | 1.011 / 1.425 | 1.012 / 1.509 |
+| 16,384 | Repeat | 0.966 / 1.975 | 0.968 / 2.053 | 0.991 / 1.794 |
+
+For the large single dense nonunit posting, 16,383 fewer logical
+probes still cost 2,451,833 ns of repeat CPU against 1,557,417 ns
+ordered. The ordinary paired cursor can reuse its position for the
+degree call. A point read through the snapshot can pay a different
+physical cost. Median transport CPU was 8,708 and 8,167 ns.
+Median traced-to-plain CPU ratios over the 112 case and mode
+pairs were 1.157 and 1.147 on small initial and repeat requests,
+then 1.033 and 1.023 on the larger graph. The largest elapsed
+tracing ratio was 3.113. These shared-host results justify
+keeping the experiment separate from the default policy.
+
+## Reproduction
+
+Build `factor_probe` at `b5abbe41f6eb871dcf5391640e591e7d81d79e49`
+using the [original recipe](factor_race.md). Replay the aggregate
+from the evidence revision. Set `OUT` to an empty directory.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-follow
+python3 -B "$B/factor_follow.py" > "$OUT/reference.json"
+cmp "$P/reference.json" "$OUT/reference.json"
+python3 -B "$B/factor_race_report.py" --follow "$P/trials.jsonl.gz" "$OUT/report.json"
+cmp "$P/report.json" "$OUT/report.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_follow.py
+```
+
+For a new shared-host diagnostic on Darwin use another empty
+output directory. The loader, worker and measurement settings
+follow the [same protocol](factor_race.md).
+
+```sh
+nice -n 10 python3 -B "$B/factor_race.py" --follow "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+python3 -B "$B/factor_race_report.py" --follow "$NEW/trials.jsonl.gz" "$NEW/report.json"
+```

@@ -58,4 +58,8 @@ def check(item, text, plans):
         result.update(mandatory=n, occurrences=m, postings=q, bound=bound)
     else:
         require(not result["active"] and hits == misses == active["credits"] == 0)
+        # With no repeatable OPTIONAL, both candidates take the
+        # forced baseline. Include its bound in all-case summaries.
+        require(new == old == extra <= direct)
+        result["bound"] = extra
     return result
