@@ -141,3 +141,80 @@ python3 -B "$S" reduce "$CHECKOUT" "$R" "$OUT/report.json" \
   --comparison bench/results/optional-compressed-verified/report.json
 python3 -B -m unittest discover -s "$B" -p test_factor_defer_verified.py
 ```
+
+## Recorded replay
+
+Every completed result in the
+[full report](../../results/optional-defer-verified/report.json)
+was one canonical integer binding equal to the independent HDT
+cardinality. Two reductions gave SHA-256
+`b42a73c9ffc38bfc01396cd833545c1ec68f1d5ca10bec9d3d027790cd7c7190`.
+The report also commits to the native binary and private archive.
+Hashes of sampled memory and fresh workers can vary on another
+run. Keep all 752 assignments when comparing reports.
+
+| Earlier evidence for the original SELECT | Cases | Assignments | HDT matches | Timeouts | All sixteen complete |
+|---|---:|---:|---:|---:|---:|
+| Typed Jena bags | 26 | 416 | 416 | 0 | 26 |
+| Blank-node lengths | 3 | 48 | 48 | 0 | 3 |
+| Native lengths | 11 | 176 | 151 | 25 | 8 |
+| Memory refusals | 7 | 112 | 112 | 0 | 7 |
+| Total | 47 | 752 | 727 | 25 | 44 |
+
+All three partial cases came from the eleven native lengths.
+Their completed controls agreed. The earlier 423 assignments
+contribute 407 identical matches on the captured answer, actual
+source, logical probes and projection events. Sixteen timed out
+on replay. Leave these gaps open. No successful earlier receipt
+is substituted.
+
+| Timeouts in 47 attempts | Scalar | Cursor | Packed | Auto |
+|---|---:|---:|---:|---:|
+| Direct | 3 | 2 | 2 | 3 |
+| Ordered | 3 | 3 | 3 | 2 |
+| Eager | 1 | 1 | 0 | 0 |
+| Delayed | 1 | 0 | 0 | 1 |
+
+### Matched work
+
+For each producer policy, 38 nonempty and three empty active
+domains gave a complete direct, ordered and delayed comparison.
+Three inactive and three incomplete cases stay outside the
+work table. The minimum column adds the smaller of direct and
+ordered **per case**. Each number is a logical scalar probe
+count. Packed posting work is separate. Pooling the 47 raw
+per-mode totals would compare different completed subsets.
+
+| Producer policy | Direct | Ordered | Per-case minimum | Delayed |
+|---|---:|---:|---:|---:|
+| Scalar | 13,159,117 | 13,794,447 | 13,069,645 | 12,817,353 |
+| Cursor | 13,159,117 | 13,794,447 | 13,069,645 | 12,817,353 |
+| Packed | 13,070,441 | 13,705,771 | 12,980,969 | 12,728,677 |
+| Auto | 13,070,441 | 13,705,771 | 12,980,969 | 12,728,677 |
+
+The aggregate hides frequent losses. In each row delayed used
+more probes than the per-case minimum on **24 of 41**, tied
+seven and used fewer on ten. The lower median ratio was 1.000896
+and the largest 1.104839, rounded up. The 252,292 aggregate
+saving comes from the magnitude of the gains. Against ordered
+alone, delayed used fewer on 34 and tied seven. Against direct,
+it won 13, tied four and lost 24. The seven earlier memory
+refusals contribute 8,563,970 delayed scalar probes and only
+1,670 savings against their per-case minimum. These derived
+counts leave the large SELECT delivery costs intact.
+
+### Memory and physical controls
+
+For the delayed consumer the paired scalar and packed controls
+have 46 complete pairs. Four used fewer probes and 42 tied.
+The packed reader accepted four, declined 40 and was ineligible
+on three of its 47 assignments. The paired saving of 88,676
+scalar probes leaves the measured query reservation unchanged
+in all 46 comparisons. Sampled peak RSS increased on 33, tied
+one and decreased on twelve. Sampled growth increased on 38,
+tied one and decreased on seven. Across all assignments 14,267
+process samples were available with no missing samples. The
+largest observed RSS was 1,114,390,528 bytes and the largest
+query reservation was 720 bytes. The worker and its mapped
+pages dominate these distinct scopes. These observations cannot
+establish a runtime or physical-byte improvement.
