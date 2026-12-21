@@ -22,7 +22,7 @@ from run_queries import canonical
 
 # Registering a research mode must not silently expand a frozen comparison.
 DEFAULT_POLICIES = ("main", "disabled", "forward", "reverse", "heuristic", "independent", "paired", "meeting")
-POLICIES = ("main", "disabled", *STRATEGIES[1:-1])
+POLICIES = ("main", "disabled", *(s for s in STRATEGIES[1:-1] if s != "observe-order"))
 FACTORS = {"filter": "1", "retire": "retire", "hub": "hub", "matching": "matching",
            "two": "two", "two_matched": "two_matched"}
 BOOT = Path("/proc/sys/kernel/random/boot_id")

@@ -290,8 +290,8 @@ def main(argv=None):
         parser.error("--http-drain requires a worker cgroup on the corpus")
     if args.dispatch_log and (not args.crj or (args.http and args.ids)):
         parser.error("--dispatch-log needs --crj and one mode")
-    if args.crj == "observe" and not args.dispatch_log:
-        parser.error("use --dispatch-log with --crj observe")
+    if args.crj in ("observe", "observe-order") and not args.dispatch_log:
+        parser.error("use --dispatch-log with a CRJ observer")
     if not (args.http or args.ids):
         parser.error("provide --http and/or --ids")
     if not (args.store / "MANIFEST").is_file() or (args.store / "CURRENT").exists():
