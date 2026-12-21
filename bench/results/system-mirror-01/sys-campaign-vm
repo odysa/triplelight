@@ -1,0 +1,83 @@
+set -euo pipefail
+label="$1"; mode="$2"; path="$HOME/$label"
+[[ "$label" =~ ^system-mirror-[0-9a-z]+$ ]]
+cd "$path"
+boot_guard(){
+    echo "9384d36d-f88a-4864-9529-5b2fd12be749" | cmp - /proc/sys/kernel/random/boot_id
+}
+boot_guard
+a="$HOME/bench/sysref1"
+b="$HOME/bench/sys1"
+for d in "$a" "$b";do (cd "$d";sha256sum --quiet -c checksums);done
+for k in triplelight wdbench-ids wdbench-owned wdbench-probe wdbench-burst;do
+    LC_ALL=C grep -aFq 'TL_CRJ_SELECT' "$b/$k"
+done
+[[ $(df --output=avail -B1 .|tail -1) -gt 2400000000 ]]
+export PYTHONPATH="$PWD/bench/vldb/system:$PWD/bench/vldb:$PWD/bench/vldb/wdbench"
+driver="$PWD/bench/vldb/system"
+if [[ $mode == plan ]];then
+    echo "$3  driver.tar.gz"|sha256sum --quiet -c -
+    tar -xzf driver.tar.gz
+    sha256sum -c --quiet release-pair
+    python3 -B -m unittest test_experiment
+    mkdir -p schedules
+    uname -a
+    cat /proc/sys/kernel/random/boot_id
+    lscpu
+fi
+for n in 257 1025;do
+    if (( n==257 ));then
+        params=(--size "$n" --runs 3 --iterations 12 --panels reference cross paths pricing storage throughput contact)
+    else
+        params=(--size "$n" --runs 2 --iterations 5 --panels reference cross paths contact throughput)
+    fi
+    if [[ $mode == plan ]];then
+        python3 -B "$driver/experiment.py" "$a" "$b" "$path/schedules/$n" --family clustered --plan "${params[@]}"
+        continue
+    fi
+    pin=$(python3 -B -c 'import json,sys;print(json.load(open(sys.argv[1]))["fingerprint"])' "schedules/$n/contract.json")
+    if [[ $mode == train ]];then
+        families=(clustered interleaved sparse dense skew overlap disjoint)
+        if (( n==1025 ));then families=(clustered interleaved);fi
+        salt=()
+    elif [[ $mode == held ]];then
+        [[ "$3" =~ ^[0-9a-f]{64}$ ]]
+        [[ -f train.sha256 ]]
+        families=(braid)
+        salt=(--salt "$3")
+    else
+        exit 1
+    fi
+    mkdir -p "$mode"
+    for family in "${families[@]}"; do
+        boot_guard
+        folder="$path/$mode/$family-$n"
+        test ! -e "$folder"
+        echo "Start $family $n $pin $(date -u)"
+        ok=yes
+        python3 -B "$driver/experiment.py" "$a" "$b" "$folder" --family "$family" --freeze "$pin" "${salt[@]}" "${params[@]}" || ok=no
+        if [[ -s "$folder/complete.json" ]];then
+            python3 -B "$driver/system_report.py" "$folder" >"$folder.json" || ok=no
+        else
+            ok=no
+        fi
+        if [[ $ok = yes ]];then
+            python3 -B - "$folder.json" <<'PY'
+import json,sys
+r=json.load(open(sys.argv[1]))
+print({k:r[k] for k in ("workload","workers","requests","priming")})
+PY
+        else
+            echo "Preserve failed experiment $family $n"
+        fi
+        echo "End $family $n $(date -u)"
+    done
+done
+boot_guard
+if [[ $mode == plan ]];then
+    tar -czf plan.tar.gz schedules
+else
+    tar -czf "$mode.tar.gz" "$mode"
+fi
+sha256sum "$mode.tar.gz" |tee "$mode.sha256"
+df -B1 .
