@@ -331,6 +331,7 @@ jobs:
           python3 -B -m docs.vldb.evidence
           python3 -B -m docs.vldb.chasing
           python3 -B -m docs.vldb.sweep
+          python3 -B -m docs.vldb.navigation
       - name: Check SP2Bench references, isolated ASK and storage factorial
         run: |
           python3 -B -m unittest discover -s bench/vldb/sp2

@@ -6,6 +6,19 @@ Each section is a distinct campaign. No row combines the fastest observations fr
 
 The [dictionary-coded import](../perf-vldb-wave48.md) processed 1,253,567,798 triples of `derived-55-v1` at 577,740 triples/s. The six files, including the dictionary and manifest, occupied 26,451,598,094 bytes (21.101 B/triple). Peak RSS was 7.154 GiB. CPU time was 2,065.23 s. This receipt lacks a sampled temporary-disk peak.
 
+## Level 4 storage budgets
+
+These are conditional budgets for the [registered comparison](roadmap.md), derived from the same import. Its 3,086,177,252-byte dictionary and 170-byte manifest leave 23,365,420,672 bytes of index (18.639 B/triple). Keeping those two files and SPO unchanged costs 10,802,506,248 bytes (8.617 B/triple). The last column gives the remaining budget for every other byte in that case. A negative entry rules out that particular reuse strategy.
+
+| Goal | Total byte cap | B per triple | Reduction | After dictionary and manifest | After SPO too |
+|---|---|---|---|---|---|
+| 40% smaller | 15,870,958,856 | 12.661 | 40.00% | 12,784,781,434 | +5,068,452,608 |
+| 12 B/triple | 15,042,813,576 | 12.000 | 43.13% | 11,956,636,154 | +4,240,307,328 |
+| 60% smaller | 10,580,639,237 | 8.440 | 60.00% | 7,494,461,815 | -221,867,011 |
+| 8 B/triple | 10,028,542,384 | 8.000 | 62.09% | 6,942,364,962 | -773,963,864 |
+
+Doubling the historical coded-input rate would require 1,155,479.2 triples/s. A throughput comparison still needs a matched current control. The sorted-ID prototype boundary excludes input sorting and dictionary construction. These targets contain no prototype measurements.
+
 ## Storage and execution on synthetic fixtures
 
 The completed rerun contains 102 builds and 2,856 independently checked answers. The [stopped attempt](../shared-layout-study.md) retains another 12 builds. Each dataset name below identifies a generated fixture.

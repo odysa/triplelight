@@ -41,6 +41,39 @@ def pareto(panel):
     return {name for name, row in vectors.items() if not any(dominates(x, row) for x in vectors.values())}
 
 
+def unified(store):
+    """Budget arithmetic on a complete historical build, without a prototype observation."""
+    files = store["files_bytes"]
+    require(files.keys() == {"MANIFEST", "dictionary.unified", "spo", "pso", "pos", "osp"}
+            and all(type(size) is int and size > 0 for size in files.values())
+            and sum(files.values()) == store["bytes"], "complete file charges")
+    n = store["triples"]
+    total = store["bytes"]
+    metadata = files["dictionary.unified"] + files["MANIFEST"]
+    retained = metadata + files["spo"]
+    yield "## Level 4 storage budgets"
+    yield ""
+    yield ("These are conditional budgets for the [registered comparison](roadmap.md), derived "
+           f'from the same import. Its {files["dictionary.unified"]:,}-byte dictionary and '
+           f'{files["MANIFEST"]:,}-byte manifest leave {total - metadata:,} bytes of index '
+           f'({(total - metadata) / n:.3f} B/triple). Keeping those two files and SPO '
+           f"unchanged costs {retained:,} bytes ({retained / n:.3f} B/triple). "
+           "The last column gives the remaining budget for every other byte in that case. "
+           "A negative entry rules out that particular reuse strategy.")
+    yield ""
+    rows = []
+    for label, cap in (("40% smaller", total * 60 // 100), ("12 B/triple", 12 * n),
+                       ("60% smaller", total * 40 // 100), ("8 B/triple", 8 * n)):
+        rows.append([label, f"{cap:,}", f"{cap / n:.3f}", f"{100 * (total - cap) / total:.2f}%",
+                     f"{cap - metadata:,}", f"{cap - retained:+,}"])
+    yield from table("Goal/Total byte cap/B per triple/Reduction/After dictionary and manifest/After SPO too", rows)
+    yield (f'Doubling the historical coded-input rate would require {2 * n / store["build"]["wall_s"]:,.1f} '
+           "triples/s. A throughput comparison still needs a matched current control. "
+           "The sorted-ID prototype boundary excludes input sorting and dictionary construction. "
+           "These targets contain no prototype measurements.")
+    yield ""
+
+
 def layouts(study):
     yield "## Storage and execution on synthetic fixtures"
     yield ""
@@ -160,6 +193,7 @@ def ledger():
            f'{build["peak_rss_kib"] / (1 << 20):.3f} GiB. CPU time was '
            f'{build["user_s"] + build["sys_s"]:,.2f} s. This receipt lacks a sampled temporary-disk peak.')
     yield ""
+    yield from unified(store)
     yield from layouts(read("shared-layout-v2/summary.json"))
     yield from coverage(read("crj-corpus/summary.json"))
     yield from subgroup(read("crj-corpus/extensions/summary.json"))
