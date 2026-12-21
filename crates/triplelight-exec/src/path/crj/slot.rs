@@ -234,9 +234,20 @@ impl<'a> Loan<'a> {
     fn discard_rejected(&mut self, space: &Space<'_>) {
         // Only negative rows still hold ordinals. Drop them together
         // without fetching the original source of each rejected row.
-        self.rows.truncate(self.pending.start);
-        self.pending.end = self.pending.start;
-        space.check();
+        loop {
+            // Dropping a large rejected suffix may free millions of row
+            // buffers. Keep the rollback range exact before every poll.
+            self.pending.end = self
+                .pending
+                .end
+                .saturating_sub(4096)
+                .max(self.pending.start);
+            self.rows.truncate(self.pending.end);
+            space.check();
+            if self.pending.is_empty() {
+                break;
+            }
+        }
     }
 }
 
@@ -315,6 +326,34 @@ mod tests {
         .unwrap_err();
         assert!(error.is::<crate::limits::Interrupted>());
         assert_eq!(rows, input);
+        assert_eq!(budget.used(), 0);
+    }
+
+    #[test]
+    fn cancelled_negative_drops_restore_only_the_remaining_loan() {
+        let input = vec![vec![TermId(1), TermId(2)]; 8193];
+        let mut rows = input.clone();
+        let interrupt = Interrupt::new();
+        let budget = MemoryBudget::new(1 << 20);
+        let error = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut table = Table::new();
+            let mut space = Space::new(Some(&budget), 0, Some(&interrupt)).unwrap();
+            let mut loan = Loan::group(
+                &mut rows,
+                (0, 1),
+                &mut table,
+                &mut space,
+                SlotMode::Minority,
+            )
+            .unwrap();
+            loan.table.commit(0, false);
+            assert_eq!(loan.mark(false, &space), Some(0));
+            interrupt.cancel();
+            loan.discard_rejected(&space);
+        }))
+        .unwrap_err();
+        assert!(error.is::<crate::limits::Interrupted>());
+        assert_eq!(rows, input[..4097]);
         assert_eq!(budget.used(), 0);
     }
 
