@@ -95,7 +95,10 @@ def _triples(family, size, salt):
             yield "urn:wide", EDGE, target
         else:
             bins[group].append(target)
-        if family != "disjoint" and (i == 1 or (i % 7 == 1 and family != "skew")):
+        # Keep the wide and two-route graphs from becoming a single
+        # quadratic strongly connected component via many back edges.
+        back_edge = i == 1 or (i % 7 == 1 and family not in ("skew", "braid"))
+        if family != "disjoint" and back_edge:
             yield target, EDGE, source
         if unseen:
             # A second, independently routed hub changes the graph class,
@@ -180,6 +183,7 @@ class _Oracle:
         typed = signature(variables, self._solutions(kind, result))
         result["expected_count"] = typed[0]
         if kind == "star":
+            result["right_witnesses"] = sum(self.degree["urn:star"][s] for s in self.sources)
             result["rows"] = typed[0]
         return variables, typed, result
 
@@ -231,7 +235,12 @@ def generate(root, family, size, split="train", salt=None):
     cases = list(_cases(oracle, folder))
     for case in cases:
         case.update(family=family, n=size)
-    result = dict(format="system-fixtures-v1", split=split, family=family, size=size,
+    weighted = next(x for x in cases if x["id"] == "weighted-count")
+    demand = dict(sources=weighted["sources"], targets=weighted["targets"], product=weighted["pairs"],
+                  left_witnesses=weighted["left_witnesses"], right_witnesses=weighted["right_witnesses"],
+                  weighted_product=weighted["rows"], positive_distinct=weighted["positive_distinct"],
+                  weighted_count=weighted["expected_count"])
+    result = dict(format="system-fixtures-v1", split=split, family=family, size=size, demand=demand,
                   salt_sha256=_digest(seed) if seed else None, predicate=EDGE,
                   graph_sha256=digest.hexdigest(), triples=oracle.triples,
                   edge_count=sum(map(len, oracle.forward.values())),
