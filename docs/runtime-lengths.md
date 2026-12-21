@@ -176,6 +176,11 @@ worse of the two fixed cases. A fair mixture of the two observed
 policies attains one half. Allowing a deferred output or a different
 storage layout changes the model.
 
+A [separate experiment](runtime-contraction.md) permits one
+rollback-safe contraction after the ambiguous probe. It recovers
+both cases under a byte budget that covers both new arrays before
+either original array is released.
+
 ## Evidence and limitations
 
 The [86 join predictions](../bench/results/runtime-accounting/stream/lengths-plan.tsv)

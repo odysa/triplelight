@@ -1,0 +1,606 @@
+{
+  "cohorts": {
+    "boundaries": {
+      "contract": {
+        "calls": 20,
+        "committed_bytes": 172368,
+        "committed_calls": 7,
+        "completed": 15,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "wide",
+            256,
+            513,
+            16
+          ],
+          [
+            "wide",
+            412,
+            257,
+            289
+          ],
+          [
+            "wide",
+            445,
+            513,
+            14
+          ],
+          [
+            "wide",
+            468,
+            513,
+            2
+          ],
+          [
+            "wide",
+            469,
+            513,
+            1
+          ]
+        ],
+        "fixed": 14,
+        "gained": [
+          [
+            "wide",
+            185,
+            513,
+            23
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      },
+      "shrink": {
+        "calls": 20,
+        "committed_bytes": 443232,
+        "committed_calls": 18,
+        "completed": 7,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "wide",
+            256,
+            513,
+            2
+          ],
+          [
+            "wide",
+            256,
+            513,
+            16
+          ],
+          [
+            "wide",
+            257,
+            513,
+            2
+          ],
+          [
+            "wide",
+            269,
+            513,
+            2
+          ],
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            412,
+            257,
+            289
+          ],
+          [
+            "wide",
+            445,
+            513,
+            13
+          ],
+          [
+            "wide",
+            445,
+            513,
+            14
+          ],
+          [
+            "wide",
+            468,
+            513,
+            1
+          ],
+          [
+            "wide",
+            468,
+            513,
+            2
+          ],
+          [
+            "wide",
+            469,
+            513,
+            1
+          ]
+        ],
+        "fixed": 14,
+        "gained": [
+          [
+            "wide",
+            185,
+            513,
+            23
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [
+          [
+            "wide",
+            256,
+            513,
+            2
+          ],
+          [
+            "wide",
+            257,
+            513,
+            2
+          ],
+          [
+            "wide",
+            269,
+            513,
+            2
+          ],
+          [
+            "wide",
+            270,
+            513,
+            2
+          ],
+          [
+            "wide",
+            354,
+            513,
+            2
+          ],
+          [
+            "wide",
+            355,
+            513,
+            2
+          ],
+          [
+            "wide",
+            445,
+            513,
+            13
+          ],
+          [
+            "wide",
+            468,
+            513,
+            1
+          ]
+        ],
+        "lower_peak": 0
+      }
+    },
+    "edge": {
+      "contract": {
+        "calls": 3,
+        "committed_bytes": 49392,
+        "committed_calls": 3,
+        "completed": 2,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "edge",
+            412,
+            258,
+            288
+          ]
+        ],
+        "fixed": 0,
+        "gained": [
+          [
+            "edge",
+            412,
+            258,
+            287
+          ],
+          [
+            "edge",
+            469,
+            513,
+            0
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      },
+      "shrink": {
+        "calls": 3,
+        "committed_bytes": 49392,
+        "committed_calls": 3,
+        "completed": 2,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "edge",
+            412,
+            258,
+            288
+          ]
+        ],
+        "fixed": 0,
+        "gained": [
+          [
+            "edge",
+            412,
+            258,
+            287
+          ],
+          [
+            "edge",
+            469,
+            513,
+            0
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      }
+    },
+    "exact": {
+      "contract": {
+        "calls": 2,
+        "committed_bytes": 24624,
+        "committed_calls": 1,
+        "completed": 2,
+        "denied_bytes": 0,
+        "failed": [],
+        "fixed": 1,
+        "gained": [
+          [
+            "exact",
+            185,
+            513,
+            23
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      },
+      "shrink": {
+        "calls": 2,
+        "committed_bytes": 24624,
+        "committed_calls": 1,
+        "completed": 2,
+        "denied_bytes": 0,
+        "failed": [],
+        "fixed": 1,
+        "gained": [
+          [
+            "exact",
+            185,
+            513,
+            23
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      }
+    },
+    "fan": {
+      "contract": {
+        "calls": 7,
+        "committed_bytes": 100176,
+        "committed_calls": 7,
+        "completed": 5,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "fan",
+            185,
+            258,
+            444
+          ],
+          [
+            "fan",
+            185,
+            298,
+            402
+          ]
+        ],
+        "fixed": 0,
+        "gained": [
+          [
+            "fan",
+            185,
+            258,
+            435
+          ],
+          [
+            "fan",
+            185,
+            258,
+            438
+          ],
+          [
+            "fan",
+            185,
+            258,
+            441
+          ],
+          [
+            "fan",
+            185,
+            297,
+            402
+          ],
+          [
+            "fan",
+            185,
+            299,
+            399
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      },
+      "shrink": {
+        "calls": 7,
+        "committed_bytes": 92448,
+        "committed_calls": 7,
+        "completed": 2,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "fan",
+            185,
+            258,
+            438
+          ],
+          [
+            "fan",
+            185,
+            258,
+            441
+          ],
+          [
+            "fan",
+            185,
+            258,
+            444
+          ],
+          [
+            "fan",
+            185,
+            297,
+            402
+          ],
+          [
+            "fan",
+            185,
+            298,
+            402
+          ]
+        ],
+        "fixed": 0,
+        "gained": [
+          [
+            "fan",
+            185,
+            258,
+            435
+          ],
+          [
+            "fan",
+            185,
+            299,
+            399
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      }
+    },
+    "price": {
+      "contract": {
+        "calls": 6,
+        "committed_bytes": 73008,
+        "committed_calls": 3,
+        "completed": 3,
+        "denied_bytes": 73440,
+        "failed": [
+          [
+            "price",
+            64,
+            507,
+            171
+          ],
+          [
+            "price",
+            64,
+            510,
+            123
+          ],
+          [
+            "price",
+            64,
+            510,
+            162
+          ]
+        ],
+        "fixed": 2,
+        "gained": [
+          [
+            "price",
+            64,
+            507,
+            168
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      },
+      "shrink": {
+        "calls": 6,
+        "committed_bytes": 73008,
+        "committed_calls": 3,
+        "completed": 3,
+        "denied_bytes": 73440,
+        "failed": [
+          [
+            "price",
+            64,
+            507,
+            171
+          ],
+          [
+            "price",
+            64,
+            510,
+            123
+          ],
+          [
+            "price",
+            64,
+            510,
+            162
+          ]
+        ],
+        "fixed": 2,
+        "gained": [
+          [
+            "price",
+            64,
+            507,
+            168
+          ]
+        ],
+        "higher_peak": 0,
+        "largest_increase": 0,
+        "lost": [],
+        "lower_peak": 0
+      }
+    },
+    "primary": {
+      "contract": {
+        "calls": 20,
+        "committed_bytes": 24768,
+        "committed_calls": 2,
+        "completed": 19,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "wide",
+            412,
+            257,
+            290
+          ]
+        ],
+        "fixed": 19,
+        "gained": [],
+        "higher_peak": 1,
+        "largest_increase": 61,
+        "lost": [],
+        "lower_peak": 0
+      },
+      "shrink": {
+        "calls": 20,
+        "committed_bytes": 207264,
+        "committed_calls": 11,
+        "completed": 17,
+        "denied_bytes": 0,
+        "failed": [
+          [
+            "wide",
+            412,
+            257,
+            290
+          ],
+          [
+            "wide",
+            412,
+            513,
+            1
+          ],
+          [
+            "wide",
+            412,
+            513,
+            2
+          ]
+        ],
+        "fixed": 19,
+        "gained": [],
+        "higher_peak": 1,
+        "largest_increase": 61,
+        "lost": [
+          [
+            "wide",
+            412,
+            513,
+            1
+          ],
+          [
+            "wide",
+            412,
+            513,
+            2
+          ]
+        ],
+        "lower_peak": 0
+      }
+    }
+  },
+  "faults": {
+    "bytes_failed": 494400,
+    "calls": 36,
+    "denied": 6,
+    "injected": 28,
+    "recovered": 2,
+    "skipped": 2
+  },
+  "grid": {
+    "denied": 9240,
+    "interior": 14585,
+    "replacement": 23147,
+    "states": 54686
+  },
+  "previous": 42,
+  "public": 6
+}
