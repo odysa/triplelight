@@ -22,8 +22,9 @@ def main():
             '[package]\nname="bidirectional"\nversion="0.0.0"\nedition="2021"\n'
             '[[bin]]\nname="adaptive"\npath="adaptive/main.rs"\n'
             '[[bin]]\nname="panel"\npath="adaptive/panel.rs"\n'
+            '[[bin]]\nname="conformance"\npath="adaptive/conformance.rs"\n'
         )
-        # The sandbox is outside the checkout and its toolchain override.
+        # This temporary workspace lives outside the checkout's toolchain override.
         env = dict(os.environ, RUSTUP_TOOLCHAIN="1.100.0", NO_COLOR="1", CARGO_BUILD_JOBS="1",
                    CARGO_TARGET_DIR=str(root / "target"), CARGO_INCREMENTAL="0")
         result = subprocess.run(["deslop-please"], cwd=root, env=env,

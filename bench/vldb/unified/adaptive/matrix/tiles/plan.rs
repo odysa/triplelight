@@ -2,34 +2,13 @@
 //! endpoint either probes only relevant groups of eight owner masks or
 //! reads an explicit copy of its missing neighbors. All three decisions
 //! share one capacitated cut, with no vertex per edge.
-use super::super::cut::{Network, HARD};
-use super::super::packed::ones;
+use crate::adaptive::cut::{Network, HARD};
+use crate::adaptive::packed::ones;
 
 pub(super) type Masks = [[u64; 64]; 2];
 pub(super) type Demand = [[u16; 64]; 2];
 
-#[derive(Clone, Copy, Debug)]
-pub struct Prices {
-    pub stored_byte: u16,
-    pub build_record: u16,
-    pub read_byte: u16,
-    pub decode_word: u16,
-    pub cache_line: u16,
-    pub page_io: u16,
-}
-
-impl Default for Prices {
-    fn default() -> Self {
-        Self {
-            stored_byte: 32,
-            build_record: 8,
-            read_byte: 1,
-            decode_word: 4,
-            cache_line: 16,
-            page_io: 0,
-        }
-    }
-}
+use crate::adaptive::Prices;
 
 #[derive(Clone, Copy)]
 struct Bill {
@@ -39,14 +18,14 @@ struct Bill {
     group: u64,
 }
 
-impl Prices {
-    fn bill(self, probes: u16) -> Bill {
+impl Bill {
+    fn new(prices: Prices, probes: u16) -> Self {
         let n = u64::from(probes);
-        let byte = u64::from(self.stored_byte);
-        let build = u64::from(self.build_record);
-        let read = u64::from(self.read_byte);
-        let decode = u64::from(self.decode_word);
-        let miss = u64::from(self.cache_line) + u64::from(self.page_io);
+        let byte = u64::from(prices.stored_byte);
+        let build = u64::from(prices.build_record);
+        let read = u64::from(prices.read_byte);
+        let decode = u64::from(prices.decode_word);
+        let miss = u64::from(prices.cache_line) + u64::from(prices.page_io);
         let owner = 8 * byte + build + n * (8 * read + decode + miss);
         let residual = byte + build + n * (read + miss);
         Bill {
@@ -126,7 +105,7 @@ impl Plan {
                     &mut net,
                     side == 0,
                     all[side][i],
-                    prices.bill(probes[side][i]),
+                    Bill::new(prices, probes[side][i]),
                     copies,
                 );
             }
@@ -177,7 +156,7 @@ impl Plan {
         let mut total = 0;
         for side in 0..2 {
             for i in 0..64 {
-                let b = prices.bill(probes[side][i]);
+                let b = Bill::new(prices, probes[side][i]);
                 let own = self.owned[side][i];
                 if own != 0 {
                     total += b.owner;

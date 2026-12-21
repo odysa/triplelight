@@ -1,4 +1,5 @@
 use super::*;
+use crate::adaptive::RunOrder;
 use crate::paged::atlas::{Envelope, Header};
 
 fn coded(rows: &[Triple], k: usize, plan: Plan, h: usize) -> Vec<u8> {
@@ -20,7 +21,7 @@ fn read(
     batch: usize,
     stop: usize,
 ) -> io::Result<(Vec<Triple>, Traffic)> {
-    reader(image, query, batch, stop, false)
+    reader(image, query, batch, stop, None)
 }
 
 fn reader(
@@ -28,10 +29,13 @@ fn reader(
     query: Query<'_>,
     batch: usize,
     stop: usize,
-    direct: bool,
+    direct: Option<RunOrder>,
 ) -> io::Result<(Vec<Triple>, Traffic)> {
     let mut t = Traffic::default();
-    t.schedule.traversal = direct.then(Default::default);
+    t.schedule.traversal = direct.map(|order| crate::adaptive::Traversal {
+        order,
+        ..Default::default()
+    });
     let mut a = Archive::open(Cursor::new(image), &mut t)?;
     let mut got = Vec::new();
     a.buffered(query, batch, &mut t, &mut |r| {
@@ -332,25 +336,33 @@ fn projected_occurrences_preserve_all_orders_costs_and_early_stops() {
                         for (batch, stop) in [(3, 1), (11, 511), (k, usize::MAX)] {
                             let (expected, base) = read(&local, q, batch, stop).unwrap();
                             let (got, t) = read(&image, q, batch, stop).unwrap();
-                            let (streamed, reader) = reader(&image, q, batch, stop, true).unwrap();
-                            assert_eq!(streamed, expected);
-                            assert_eq!(t.images, reader.images);
-                            assert_eq!(t.directory, reader.directory);
-                            assert_eq!(t.schedule.reopened, reader.schedule.reopened);
-                            assert_eq!(t.schedule.peak_rows, reader.schedule.peak_rows);
-                            assert_eq!(
-                                t.schedule.peak_queue_bytes,
-                                reader.schedule.peak_queue_bytes
-                            );
-                            assert_eq!(reader.schedule.synthesis.rows, 0);
-                            let walk = reader.schedule.traversal.unwrap();
-                            assert_eq!(walk.slots, t.schedule.synthesis.rows);
-                            assert_eq!(walk.parts, t.schedule.synthesis.parts);
-                            slots += walk.slots;
-                            if walk.slots > 0 {
-                                reopens += reader.schedule.reopened;
-                                shared += reader.schedule.projection.pages;
-                                paused |= walk.chosen > walk.native + walk.reverse;
+                            for direction in [
+                                RunOrder::Stored,
+                                RunOrder::Rotated,
+                                RunOrder::Minimum,
+                                RunOrder::Forward,
+                            ] {
+                                let (streamed, reader) =
+                                    reader(&image, q, batch, stop, Some(direction)).unwrap();
+                                assert_eq!(streamed, expected);
+                                assert_eq!(t.images, reader.images);
+                                assert_eq!(t.directory, reader.directory);
+                                assert_eq!(t.schedule.reopened, reader.schedule.reopened);
+                                assert_eq!(t.schedule.peak_rows, reader.schedule.peak_rows);
+                                assert_eq!(
+                                    t.schedule.peak_queue_bytes,
+                                    reader.schedule.peak_queue_bytes
+                                );
+                                assert_eq!(reader.schedule.synthesis.rows, 0);
+                                let walk = reader.schedule.traversal.unwrap();
+                                assert_eq!(walk.slots, t.schedule.synthesis.rows);
+                                assert_eq!(walk.parts, t.schedule.synthesis.parts);
+                                slots += walk.slots;
+                                if walk.slots > 0 {
+                                    reopens += reader.schedule.reopened;
+                                    shared += reader.schedule.projection.pages;
+                                    paused |= walk.chosen > walk.native + walk.reverse;
+                                }
                             }
                             assert_eq!(got, expected);
                             assert_eq!(t.schedule.peak_rows, base.schedule.peak_rows);

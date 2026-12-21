@@ -1,0 +1,298 @@
+"""Independently certify clipped runs and physical skips from raw adjacency lists."""
+from bisect import bisect_left, bisect_right
+from itertools import pairwise
+import struct
+
+import natural_check
+from panel import require
+
+MODES=("rotated","minimum")
+FIELDS=("peers","natural","splits","jumps","followed","jump_reads","span","steps",
+        "table_reads","table_entries","setup_reads","peak_table_bytes")
+PATTERNS={
+    # The two four-edge gadgets have equal degrees and alphabets.
+    "split":((2,),(0,3),(1,)),
+    "idle":((1,),(0,2),(3,)),
+    # Neither of the two interior peers repairs the whole chain alone.
+    "chain":((4,),(2,5),(0,3),(1,),(6,),(7,)),
+}
+
+
+def write(out,name):
+    pattern=PATTERNS[name]
+    width=sum(map(len,pattern))
+    for block in range(32768//width):
+        for i,values in enumerate(pattern):
+            for j in values:
+                out.write(struct.pack("<3Q",block*len(pattern)+i,13,(width*block+j)*65537))
+
+
+def rotations(values):
+    """Left-to-right greedy rotation under the current minimum last value."""
+    threshold=0
+    cuts=[]
+    for group in values:
+        pivot=bisect_left(group,threshold)%len(group)
+        cuts.append(pivot)
+        threshold=group[pivot-1]
+    return cuts
+
+
+def options(values):
+    """Search forward independently from every feasible starting boundary.
+    A longer interval with the same start cannot improve the score.
+    """
+    edges={}
+    for i,left in enumerate(values):
+        threshold=left[-1]
+        cuts=[]
+        for j in range(i+1,len(values)):
+            right=values[j]
+            if values[j-1][-1]<=right[0]:
+                break
+            pivot=bisect_left(right,threshold)
+            if pivot==len(right):
+                break
+            if not pivot:
+                require(cuts,"empty repair")
+                edges[i]=(j,cuts)
+                break
+            cuts.append(pivot)
+            threshold=right[pivot-1]
+    return edges
+
+
+def optimum(values,arcs):
+    """Forward DP with explicit paths. Maximize repairs, then minimize
+    jumps, then prefer the latest list of starts among ties.
+    """
+    scores=[(0,0,()) for _ in values]
+    for i in range(len(values)-1):
+        scores[i+1]=max(scores[i+1],scores[i])
+        if i in arcs:
+            j=arcs[i][0]
+            saved,budget,starts=scores[i]
+            scores[j]=max(scores[j],(saved+1,budget+i-j,starts+(i,)))
+    cuts=[0]*len(values)
+    for i in scores[-1][2]:
+        j,chain=arcs[i]
+        cuts[i+1:j]=chain
+    return cuts
+
+
+def runs(groups,cuts):
+    """Position triples contain selected ordinal, physical slot and ID."""
+    result=[]
+    for group,k in zip(groups,cuts,strict=True):
+        for row in group[k:]+group[:k]:
+            if not result or row[2]<result[-1][-1][2]:
+                result.append([])
+            result[-1].append(row)
+    return result
+
+
+def hops(chains):
+    return sum(a[0]+1!=b[0] for run in chains for a,b in pairwise(run))
+
+
+def capacity(n):
+    return max(4,1<<(n-1).bit_length())
+
+
+def tables(groups,values,arcs,width,n,chains,jumps,natural):
+    """Price the Rust sweep by crossing counts, without building its
+    successor/pivot arrays. Right lists stop at the first value at
+    least as large as the preceding maximum.
+    """
+    size=len(values)
+    cost=extra=0
+    for i,(left,right) in enumerate(pairwise(values)):
+        stop=min(len(right),bisect_left(right,left[-1])+1)
+        cost+=sum(price(index,width) for _,index,_ in groups[i])
+        cost+=sum(price(index,width) for _,index,_ in groups[i+1][:stop])
+        if i+2<size and right[-1]>values[i+2][0]:
+            extra+=bisect_right(left,right[-1])-bisect_right(left,right[0])
+    cost+=sum(price(run[0][1],width) for run in chains)
+    table=10*(size-1)+extra+3*len(arcs)+4*size+size-1-jumps+natural-len(chains)
+    scratch=3*capacity(size)+2*n+3*size
+    return table,cost,scratch
+
+
+def price(slot,width):
+    return 9+8*int(slot*width%64+width>64)
+
+
+def token_price(values,n,natural,r,cuts):
+    """Calculate retained starts by projecting all prior thresholds at
+    once. Equal projected thresholds only need the latest token. The
+    final value of a list remains in a register outside this set.
+    """
+    maximum=[0,0]
+    tokens={}
+    probes=pushes=0
+    has_link=False
+    number=0
+    for i,row in enumerate(values):
+        next_tokens={}
+        if i and values[i-1][-1]>row[0]:
+            boundary=values[i-1][-1]
+            number+=1
+            probes+=min(len(tokens),1+sum(x<=row[-1] for x in tokens))
+            for x,start in (*tokens.items(),(boundary,number-1)):
+                pivot=bisect_left(row,x)
+                if 0<pivot<len(row):
+                    key=row[pivot-1]
+                    next_tokens[key]=max(next_tokens.get(key,-1),start)
+            has_link|=any(number>start+1 for start in next_tokens.values())
+        tokens=next_tokens
+        pushes+=len(tokens)
+        maximum[i%2]=max(maximum[i%2],len(tokens))
+        require((len(tokens)+1)*(len(tokens)+2)<=2*n,"impossible frontier width")
+    require(number+1==natural,"token boundaries")
+    saved=natural-r
+    splits=sum(bool(k) for k in cuts)
+    reads=12*probes
+    if saved:
+        reads+=2*(natural-1-splits)+(splits-saved)+18*natural
+    entries=pushes+n*(int(has_link)+int(bool(saved)))+saved
+    memory=n*(int(has_link)+2*int(bool(saved)))+16*sum(capacity(v) for v in maximum if v)
+    return reads,entries,memory
+
+def account(bill,part,edges,selected,mode):
+    side=part.carrier//2
+    physical=sorted(edges,key=lambda e:(e[1-side],e[side]))
+    chosen=None if selected is None else {i for chain in selected[0] for _,i in chain}
+    bill["parts"]+=1
+    bill["slots"]+=part.n
+    bill["runs"]+=part.runs
+    bill["packed_reads"]+=13+part.words
+    groups=[]
+    peer=None
+    count=0
+    for i,edge in enumerate(physical):
+        if chosen is not None and i not in chosen:
+            continue
+        if peer!=edge[1-side]:
+            groups.append([])
+            peer=edge[1-side]
+        groups[-1].append((count,i,edge[side]))
+        count+=1
+    if count==0:
+        return
+    values=[[x for _,_,x in group] for group in groups]
+    width=(max(e[side] for e in edges)-min(e[side] for e in edges)).bit_length()
+    m=len(groups)
+    natural=1+sum(a[-1]>b[0] for a,b in pairwise(values))
+    if mode=="rotated":
+        cuts=rotations(values)
+    else:
+        arcs=options(values)
+        cuts=optimum(values,arcs)
+    chains=runs(groups,cuts)
+    r=len(chains)
+    jumps=hops(chains)
+    require(r<=natural<=2*r-1 and jumps<=2*r,"rotation bound")
+    if mode in ("minimum","forward"):
+        require(jumps==sum(bool(a or b) for a,b in pairwise(cuts)),"unprofitable cut")
+        if mode=="minimum":
+            table,setup,peak=tables(groups,values,arcs,width,part.n,chains,jumps,natural)
+            entries=2*m+2*part.n
+        else:
+            table,entries,peak=token_price(values,part.n,natural,r,cuts)
+            setup=0
+            old,extra,_=tables(groups,values,arcs,width,part.n,chains,jumps,natural)
+            require(table<old+extra and table<=20*count,"logical planning bound")
+        bill["table_entries"]+=entries
+        bill["table_reads"]+=table
+        bill["setup_reads"]+=setup
+        bill["peak_table_bytes"]=max(bill["peak_table_bytes"],peak)
+        bill["packed_reads"]+=setup
+        bill["cache_reads"]+=table
+        bill["held"]+=entries
+    bill["peers"]+=m
+    bill["natural"]+=natural
+    bill["splits"]+=sum(bool(c) for c in cuts)
+    bill["jumps"]+=jumps
+    bill["followed"]+=jumps
+    spans=sum(chain[-1][1]+1-chain[0][1] for chain in chains)
+    require(count<=spans<=2*part.n,"physical interval overlap")
+    bill["span"]+=spans
+    bill["steps"]+=spans-r
+    lookups=4*(count-r) if jumps else 0
+    bill["jump_reads"]+=lookups
+    bill["chosen"]+=count
+    bill["intervals"]+=r
+    bill["trees"]+=1
+    bill["reverse"]+=count
+    bill["refills"]+=count-r
+    updates,duels=natural_check.tournament([[x for _,_,x in g] for g in chains])
+    bill["comparisons"]+=duels
+    bill["updates"]+=updates
+    bill["packed_reads"]+=sum(price(i,width) for g in chains for _,i,_ in g[1:])
+    bill["cache_reads"]+=11*count+spans-r+lookups+4*updates+16*duels
+    bill["ordered"]+=count*int(r>1)
+    bill["held"]+=count+2*r-1
+    bill["cursor_bytes"]+=16*capacity(natural if mode=="forward" else r)+4*r+(part.n+3)//4
+
+
+def combine(total,bill):
+    maximum=max(total["peak_table_bytes"],bill["peak_table_bytes"])
+    total.update(bill)
+    total["peak_table_bytes"]=maximum
+    total["peak_cursor_bytes"]=max(total["peak_cursor_bytes"],bill["cursor_bytes"])
+
+
+def reconcile(record):
+    for task in ("scan","peek"):
+        old=record[task]
+        rotated=record["rotated"][task]
+        minimum=record["minimum"][task]
+        require(rotated["intervals"]==minimum["intervals"]<=old["intervals"],"nonminimal runs")
+        require(minimum["jumps"]<=rotated["jumps"],"unnecessary jumps")
+        for trial in (rotated,minimum):
+            for key in ("slots","chosen","runs","native","reverse","after_decoded"):
+                require(old[key]==trial[key],"changed event set "+key)
+        if "forward" in record:
+            single=record["forward"][task]
+            require(single["setup_reads"]==0,"reread packed values")
+            for key in ("slots","chosen","runs","intervals","trees","native","reverse","refills",
+                        "comparisons","updates","peers","natural","splits","jumps","followed",
+                        "jump_reads","span","steps","after_decoded","after_sorted"):
+                require(single[key]==minimum[key],"different chosen path "+key)
+            require(single["packed_reads"]+minimum["setup_reads"]==minimum["packed_reads"],
+                    "hidden packed probes")
+            require(single["after_buffered"]-single["table_entries"]==
+                    minimum["after_buffered"]-minimum["table_entries"],"hidden planning buffers")
+            require(single["after_local_read_bytes"]-single["table_reads"]==
+                    minimum["after_local_read_bytes"]-minimum["table_reads"]-minimum["setup_reads"],
+                    "unexplained logical traffic")
+
+
+def compare(records,control,variants):
+    """Count paired differences for requests, before aggregating layouts."""
+    from collections import Counter
+
+    base={}
+    results={(task,v):Counter() for v in variants for task in ("scan","peek")}
+    for row in records:
+        task,_,mode=row.get("task","").partition("_")
+        if task not in ("scan","peek"):
+            continue
+        if mode==control:
+            base[task]=row
+            continue
+        if mode not in variants:
+            continue
+        prior=base[task]
+        require(all(row[k]==prior[k] for k in ("case","k","layout","order")),"alignment")
+        out=results[task,mode]
+        for x,y in zip(row["events"],prior["events"],strict=True):
+            require(all(x.get(k)==y.get(k) for k in ("kind","sample","order","hash","rows")),"different request")
+            out["calls"]+=1
+            out["active"]+=int(x["walk_natural"]>0)
+            out["less"]+=int(x["local_read_bytes"]<y["local_read_bytes"])
+            out["more"]+=int(x["local_read_bytes"]>y["local_read_bytes"])
+            out["intervals"]+=int(x["walk_intervals"]<y["walk_intervals"])
+            out["cursor_growth"]+=int(x["walk_peak_cursor_bytes"]>y["walk_peak_cursor_bytes"])
+            out["table_growth"]+=int(x["walk_peak_table_bytes"]>y.get("walk_peak_table_bytes",0))
+    return results

@@ -18,6 +18,7 @@ import panel
 import stream_panel
 import grid_model
 import natural_check
+import route_check
 from panel import require
 
 HERE = Path(__file__).resolve().parent
@@ -204,10 +205,10 @@ def inputs(args, tmp):
             import position_check
             path=tmp/(name+".bin")
             info=position_check.fixture(path,name)
-        elif name in natural_check.RUNS:
+        elif name in natural_check.RUNS or name in route_check.PATTERNS:
             path=tmp/(name+".bin")
             with path.open("xb") as out:
-                natural_check.write_runs(out,name)
+                (natural_check.write_runs if name in natural_check.RUNS else route_check.write)(out,name)
             info=dict(pattern=name,rows=path.stat().st_size//24,dump_sha256=sha(path))
         elif name == "wide":
             path = tmp / "wide.bin"

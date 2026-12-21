@@ -48,7 +48,7 @@ impl Probe {
         digest
     }
 
-    fn scan(&self, image: &str, batch: usize, ordered: bool) -> io::Result<(Digest, String)> {
+    fn scan(&self, image: &str, batch: usize, arm: &str) -> io::Result<(Digest, String)> {
         let (prefix, lo, hi) = self.bounds();
         let request = Query::new(self.order, prefix, lo, hi)?;
         let mut meter = Meter {
@@ -58,7 +58,7 @@ impl Probe {
             seeks: 0,
         };
         let mut t = Traffic::default();
-        t.schedule.traversal = ordered.then(Default::default);
+        t.schedule.traversal = super::variant(arm);
         let mut d = Digest::default();
         let mut previous = None;
         let clock = Instant::now();
@@ -140,9 +140,9 @@ pub(super) fn answers(trace: &str, rank: usize, rows: &[Triple]) -> io::Result<(
     })
 }
 
-pub(crate) fn probe(image: &str, batch: usize, trace: &str, ordered: bool) -> io::Result<()> {
+pub(crate) fn probe(image: &str, batch: usize, trace: &str, arm: &str) -> io::Result<()> {
     for rank in 0..6 {
-        walk(trace, rank, |task| task.scan(image, batch, ordered))?;
+        walk(trace, rank, |task| task.scan(image, batch, arm))?;
     }
     Ok(())
 }

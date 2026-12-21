@@ -1,7 +1,7 @@
 //! Exact one-strip comparisons for the adaptive CLI and the shared adapter.
 //! Only the verifier sorts a reference copy. It never supplies a query answer.
 use crate::{
-    adaptive::{Natural, OrderedRequest, Projection, Relation, Traversal},
+    adaptive::{Natural, OrderedRequest, Projection, Relation, RunOrder, Traversal},
     contract::{Index, Triple, Work, ORDERS},
 };
 use std::{collections::BTreeMap, io};
@@ -32,7 +32,8 @@ fn check(bytes: &[u8], rows: &mut [Triple], work: &mut Work) -> io::Result<()> {
         return Err(mismatch());
     }
     // Cross-check the ordinary reconstructed axes as well as the direct
-    // occurrence reader. Only the latter contributes to the reported work.
+    // occurrence reader. Charge only the original direct reader so that
+    // added conformance paths leave the common accounting unchanged.
     let restored = Relation::open(bytes)?;
     let mut baseline = Work::default();
     let rectangle = restored.rectangle(p, &mut baseline).ok_or_else(mismatch)?;
@@ -48,15 +49,29 @@ fn check(bytes: &[u8], rows: &mut [Triple], work: &mut Work) -> io::Result<()> {
         let pivot = rows.len() / 2;
         let after = order.map(|i| rows[pivot][i]);
         for (lower, skip) in [(None, 0), (Some(after), pivot + 1)] {
-            let mut gold = rows[skip..].iter();
-            let complete = OrderedRequest::new(order, &[], 0, None, lower)?.visit(
-                bytes,
-                work,
-                &mut Traversal::default(),
-                &mut |row| gold.next() == Some(&row),
-            )?;
-            if !complete || gold.next().is_some() {
-                return Err(mismatch());
+            let request = OrderedRequest::new(order, &[], 0, None, lower)?;
+            for plan in [
+                RunOrder::Stored,
+                RunOrder::Rotated,
+                RunOrder::Minimum,
+                RunOrder::Forward,
+            ] {
+                let mut gold = rows[skip..].iter();
+                let charge = if plan == RunOrder::Stored {
+                    &mut *work
+                } else {
+                    &mut baseline
+                };
+                let mut traversal = Traversal {
+                    order: plan,
+                    ..Default::default()
+                };
+                let complete = request.visit(bytes, charge, &mut traversal, &mut |row| {
+                    gold.next() == Some(&row)
+                })?;
+                if !complete || gold.next().is_some() {
+                    return Err(mismatch());
+                }
             }
         }
     }
