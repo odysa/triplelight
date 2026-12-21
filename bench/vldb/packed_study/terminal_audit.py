@@ -37,7 +37,7 @@ def ranges(pages, size):
     return output
 
 
-def audit(trace, groups, mode, ledger):
+def audit(trace, groups, mode, ledger, choose=None):
     """Use ordinary bytes for both payload and entries, a shared arena and positional writes."""
     arena = memoryview(bytearray(PAGE*PAGES))
     seen = bytearray(len(trace.sizes))
@@ -65,8 +65,9 @@ def audit(trace, groups, mode, ledger):
             require((complete+511)//512 == len(pages), "wrong number of granted pages")
             staged = ranges(pages, complete)
             prefix = ranges(pages, prior)
-            passthrough = candidate
-            if candidate and g.copied and mode != "unguarded" and len(prefix)//64 >= (len(staged)+63)//64:
+            passthrough = candidate if choose is None else choose(g, side)
+            if (choose is None and candidate and g.copied and mode != "unguarded"
+                    and len(prefix)//64 >= (len(staged)+63)//64):
                 refused += 1
                 dropped += suffix
                 passthrough = False
