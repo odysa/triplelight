@@ -6138,3 +6138,364 @@ do
     python3 -B "$d/degree_panel.py" "$name" --replay
 done
 ```
+
+
+## Revision 37. When the two endpoint orders determine every edge
+
+The gap between all-or-nothing descriptor proofs and a full
+matrix motivated a separate experiment at the fragment level.
+Can the two degree sequences, together with a constant-size
+witness, support ordered neighborhoods in both directions?
+The answer depends on **how occurrences align**, even among
+relations with identical local labels and degrees.
+
+```text
+Before (auto)
+  rank strip -> per-predicate sorted S and O labels
+             -> occupancy cells -> row or column stripe
+
+After (opt-in)
+  same strip -> same two label sets, one possibly projected
+             -> one of four kinds of evidence
+                dense cells        -> mask by cell position
+                n positions        -> runs + opposite rank planes
+                product or fringe  -> clipped integer interval
+                two run orders     -> offset and orientation
+             -> one temporary stripe mask, ordered on either axis
+             -> existing prefix, intersection and marginal consumers
+```
+
+The [selector](../bench/vldb/unified/adaptive/matrix/position/shape.rs)
+operates after the existing rank cuts and predicate split. Each
+nonempty fragment has n distinct edges using a active subjects
+and b active objects. All ranks start at zero. Let
+L = ⌈n/8⌉, w(d) = ⌈log₂ d⌉, and u(X) be 1 when the degrees
+on side X differ, 0 otherwise. A run lane marks the last
+position of each label in its expanded occurrence list.
+The marked-byte order is little endian within each block,
+with the first slot at the low bit. A missing lane means
+every run has length n/d and requires divisibility. All
+unused high bits are zero. Rows and columns are nonempty.
+
+| Tag | Relation body | Body bytes |
+|---|---|---:|
+| 8 | All ab pairs | 0 |
+| 9, 10 | Consecutive ranks in row or column order | 1 |
+| 11 | Row-major bitmap | ⌈ab/8⌉ |
+| 12–15 | Major-side run lane if needed, then planes naming opposite ranks | L (u(major) + w(other)) |
+| 16–31 | Optional shift byte, then S and O run lanes as needed | [t ≠ 0] + L (u(S) + u(O)) |
+
+In tags 12–15 bit 0 chooses O as major and bit 1 marks an
+irregular major. The low plane names the low bit of the
+opposite rank. Equal-major positions retain increasing
+opposite ranks in either orientation by stable placement of
+the sorted input. A major query selects its run and reads
+the opposing ranks. A minor query intersects bitplanes by
+the target code, then takes the number of ends strictly
+before each surviving position. Major degree uses just run
+boundaries, minor degree just the filtered population.
+The dense alternative and the two positions alternatives
+compete by exact body length under `positions`.
+
+`products` also tries both lexicographic orders. A simple
+relation with n = ab fills the product. Otherwise, if the
+largest rank minus the smallest is n−1, distinctness forces
+the interval [z,z+n). Its start z is in the first major
+row, hence below the opposite dimension and encodable in
+one byte. Given a major id, clip the global interval to
+its row of width d. Given a minor id y, solve
+z ≤ xd+y < z+n for x by ceiling division. Each direction
+needs a single interval. Dense rectangular graphs can have
+only fringes at strip boundaries.
+
+### Ordered occurrence alignment
+
+`aligned` adds a fourth representation. In tags 16–31 the
+low two bits identify S and O run lanes. Bit 2 reflects
+the order and bit 3 stores a nonzero offset t. The
+subject slot i corresponds to object slot
+
+```text
+f(i) = t+i       (mod n)    forward
+f(i) = t−1−i     (mod n)    reflected.
+```
+
+Pair each subject with the object owning its mapped
+position. The inverse map subtracts t in the forward
+case, and reflection is self-inverse. For a run [l,h),
+the image is a circular interval of h−l slots starting
+at t+l or t−h respectively. All slots of that run must
+visit different opposing labels. In increasing slot order,
+they therefore visit **successive** ranks modulo the
+opposite dimension. One opposite rank query at the
+interval start and the known degree give at most two
+ordered output intervals. This applies in both directions.
+An archive reader validates all runs, offsets and padding
+and checks that no row spans more than b slots or has two
+consecutive mapped slots with the same object. The latter
+two conditions imply distinct labels, since the ordered
+circle returns to a label after at least b changes.
+
+For construction, check that each requested pair's two
+occurrence intervals intersect under the proposed map.
+This suffices even if the map could have produced
+multiplicities. A map always gives n occurrences and n
+different requested pairs require at least one each.
+The test uses the endpoints of the two arcs, splitting
+at zero when necessary. Multiplicities or extraneous
+pairs would leave at least one request uncovered.
+
+**Candidate lemma.** For a,b > 1, at most two trials per
+orientation suffice for exact admission. Reject when
+n > a+b, since the n−a internal steps within subject runs
+must each cross one of the b object boundaries.
+
+1. If a row has degree r with 1 < r < b, its neighbors
+   must be a proper circular interval of ranks. Look in
+   sorted order for the sole break, including the wrap.
+   Otherwise reject. In the forward orientation, the
+   first subject slot must map to the last occurrence of
+   the first object after the break. The next slot must
+   change label. The reflected case starts at the first
+   occurrence of the last object before the break.
+2. If some row visits all b columns, some column repeats
+   globally because at least one other row is nonempty.
+   Its occurrence within that full row must be the first
+   or the last slot. An interior occurrence would have
+   equal neighbors on at least one side. The repeated
+   column's outward boundary is therefore prescribed by
+   the chosen end and direction. Try both.
+3. Otherwise every row has degree one. The first observed
+   transition to a different object forces an object-run
+   boundary in each direction.
+
+Each forced slot fixes the shift. The [detector](../bench/vldb/unified/adaptive/matrix/position/fit.rs)
+checks all pairs for each candidate and prefers zero
+shift on equal feasibility. Thus the best admitted
+alignment costs linear work and O(a+b) scratch after
+ranking. Products with a singleton dimension use tag 8.
+All newly admitted forms pay one tag byte. Selection
+minimizes total bytes **within this family**. There is
+no guarantee against the older tile grammar. Fragments
+above 256 edges revert to the old grammar. The campaign
+requires K ≤ 256 so every measured part uses the new
+grammar. Old readers do not understand the new tags.
+The default writer is unchanged.
+
+### Costs and precedents
+
+A local strip costs 28 bytes plus, for each predicate
+part, 15 framing bytes, 24 bytes of first S, first O
+and predicate, padded gap words, and the selected body.
+The existing directory and optional page charges from
+§34–35 still apply. `maplate` and `mapstrict` apply the
+unconstrained and zero-price guarded label plans to the
+same aligned file. Neither affects active rank orders.
+In the absence of degree information a simple a × b
+relation of n edges allowing unused labels has
+C(ab,n) possibilities. Conditioning on both positive
+degree sequences gives at most n! / (∏ rᵢ! ∏ cⱼ!)
+simple matrices, since each simple matrix has exactly
+∏ rᵢ! ∏ cⱼ! assignments of labeled occurrence slots.
+This is an upper bound on the cardinality, hence no
+universal bit lower bound. The aligned family covers
+at most 2n such matrices for fixed margins. A uniform
+margin can omit even its lane. Codes that identify an
+ordered neighborhood from degree alone cannot represent
+all graphs with those degrees.
+
+A temporary mask uses four u64 words. Let m = ⌈n/64⌉ ≤ 4.
+Marked rank or select reads at most m words and may clear
+up to 63 low bits in the final select word. With uniform
+degrees it uses arithmetic. Alignment needs one select,
+one rank and at most two interval fills. A plane-major
+stripe of degree r takes a select and O(r w(other)) bit
+checks. A plane-minor stripe takes O(m w(other)) word
+intersections plus one major-rank computation per
+survivor. A dense stripe can inspect every opposing label.
+Degree counts avoid enumeration on all but dense bodies.
+The opening validator includes a full structure check,
+so a cold point lookup can still inspect a complete
+fragment. Bitplane writing touches at most eight planes
+per edge here. The strip builder still pays local sorting
+and rank assignment, and a page policy may retain 64
+strips. No page or body change bounds the outer pending
+queue in a hostile order. The ledger charges all of it.
+
+Known components include [product factorization](https://www.cs.ox.ac.uk/dan.olteanu/papers/oz-icdt12.pdf#page=2),
+[uniform binary regions](https://users.dcc.uchile.cl/~gnavarro/ps/spire13.3.pdf#page=4),
+[BitWeaving/V](https://15721.courses.cs.cmu.edu/spring2018/papers/22-vectorization2/li-sigmod2013.pdf#page=8),
+[compact binary relations](https://www.sciencedirect.com/science/article/pii/S0890540113001144)
+and [compressed permutations with runs](https://barbay.cl/Publications/2013-TCS-OnCompressingPermutationsAndAdaptiveSorting-BarbayNavarro.pdf#page=5).
+[Circularly compatible ones](https://www.tandfonline.com/doi/pdf/10.1016/j.akcej.2015.06.007#page=7)
+also studies circular rank intervals. The specific hypothesis
+here is stronger than interval-shaped rows. Both ordered
+degree expansions must agree under the **same** phase and
+direction. We test the candidate lemma and its direct
+two-sided emission rule, without claiming a first result
+for circular graphs or any primitive.
+
+### Paired measurements and limitations
+
+Source `7e0579f041a3b66fedf74d55e6d60666f1635754`.
+The single-worker macOS executable SHA-256 was
+`b1ac9eb8212b3b0131d4750789e11a04c6e801945be88b062ae074036c86fac1`.
+The [independent reader](../bench/vldb/unified/adaptive/position_check.py)
+reconstructs every active label, local edge, shape and
+physical body length from each new archive and the raw
+input. It checks simultaneous shifts by intersecting
+n-bit sets, independently of the candidate lemma. All
+measurements use shared training data or fully specified
+generated relations, in ascending SPO order. These are
+index-only sizes over the existing numeric identifiers.
+The aligned and positions layers change the physical
+matrix grammar, including 37 fewer framing bytes per
+predicate part. The comparison between `products` and
+`aligned` isolates the incremental alignment effect.
+
+| K = 128 | Edges | Auto | Positions | Products | Aligned | Mapstrict | Aligned rows |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [Ontology](../bench/vldb/unified/adaptive/evidence/positions-real-128-v37.jsonl) | 71,496 | 397,608 | 296,442 | 296,442 | 296,442 | 255,758 | 0 |
+| Citations | 352,807 | 1,604,860 | 1,152,595 | 1,152,595 | 1,152,595 | 1,003,630 | 0 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/positions-skew-128-v37.jsonl) | 1,000,000 | 8,018,188 | 4,781,395 | 4,781,335 | 4,764,845 | 4,369,011 | 40,301 |
+| [Cube](../bench/vldb/unified/adaptive/evidence/positions-cube-128-v37.jsonl) | 884,736 | 7,098,028 | 2,536,737 | 2,407,324 | 2,407,324 | 2,407,324 | 0 |
+| [Braid](../bench/vldb/unified/adaptive/evidence/positions-braid-128-v37.jsonl) | 983,040 | 4,769,444 | 2,726,564 | 2,726,564 | 1,989,284 | 1,989,284 | 983,040 |
+| [Thin](../bench/vldb/unified/adaptive/evidence/positions-thin-128-v37.jsonl) | 819,200 | 1,849,764 | 906,964 | 800,164 | 800,164 | 800,164 | 0 |
+| [Wide](../bench/vldb/unified/adaptive/evidence/positions-wide-128-v37.jsonl) | 1,000,000 | 11,241,744 | 9,265,074 | 9,265,074 | 9,265,074 | 8,679,903 | 0 |
+| [Cycle](../bench/vldb/unified/adaptive/evidence/positions-toy-128-v37.jsonl) | 65,536 | 197,156 | 112,676 | 112,676 | 64,036 | 64,036 | 65,536 |
+| Switch | 65,536 | 197,156 | 112,676 | 112,676 | 112,676 | 112,676 | 0 |
+| Shuffle | 65,536 | 197,156 | 112,676 | 112,676 | 112,676 | 112,676 | 0 |
+
+The last column counts edges represented by tags 16–31,
+including ties with other formats. In the braid the rank
+orders are identical on 15,360 parts. The resulting zero
+matrix-body bytes still leave a 1,989,284-byte archive.
+Cube used products on 714,444 edges and fringes on the
+remaining 170,292. Thin changed from 6,400 fringes to
+3,200 complete products [at K = 256](../bench/vldb/unified/adaptive/evidence/positions-thin-256-v37.jsonl).
+
+Each equal-degree graph comprises 512 disjoint 64-subject
+blocks with p = 13. Subject i has local neighbors i and
+(i+1) mod 64. Switch exchanges the destinations of
+(0,0) and (32,33). Shuffle relabels every object j by
+(5j+3) mod 64. All endpoint lists and degrees remain
+identical. One offset byte per block suffices on cycle,
+versus 96 body bytes on switch and shuffle. With [K = 256](../bench/vldb/unified/adaptive/evidence/positions-toy-256-v37.jsonl),
+each strip covers two cycles. No alignment qualifies on
+any of the three graphs. The matrix body rises to 57,344
+bytes, with whole files of 89,124 bytes. This is a loss
+against K = 128 on cycle and an improvement on the two
+negative controls.
+
+At [K = 256 on training inputs](../bench/vldb/unified/adaptive/evidence/positions-real-256-v37.jsonl),
+five ontology edges qualify, saving two bytes, and none
+qualify on citations. On [seeded skew](../bench/vldb/unified/adaptive/evidence/positions-skew-256-v37.jsonl)
+the aligned population falls to 4,296 edges. All six
+scan times summed at K = 128 were 78.46 ms for auto
+and 93.08 ms for aligned on ontology, 365.06 and
+463.73 ms on citations. The aligned build on skew took
+277.55 ms against 175.71 for positions. The shared host
+and single executions allow only diagnostic timing.
+
+The 102 build processes verified complete SPO equality.
+All 612 disk scans matched the independent raw order
+digests and all 12,240 prefix events matched including
+negative lookups. Queued rows matched the local policy
+throughout. Relative to aligned, mapstrict improved byte
+traffic on 704 of 2,040 requests and never read more.
+It increased seeks on 648. Maplate raised bytes on 545
+and reduced them on 227. This reproduces the payment
+problem with an independent relation grammar.
+
+### Composition with endpoint-count joins
+
+The [degree packet](../bench/vldb/unified/adaptive/evidence/margins-real-128-v37.jsonl)
+uses the same traces and five modes as revision 36. For
+the inference plan the table sums file and logical local
+reads across all requests and takes peak queued bytes.
+Logical local reads count accesses to compressed structure,
+including repeated accesses. They exclude the file parser's
+internal validation. These counters measure different work.
+
+| K = 128 | Layout | File bytes | Seeks | Local read bytes | Peak queue |
+|---|---|---:|---:|---:|---:|
+| Ontology | auto | 3,030,848 | 4,506 | 54,243,330 | 224,000 |
+| Ontology | aligned | 2,272,878 | 4,506 | 17,723,519 | 224,000 |
+| Ontology | mapstrict | 1,633,427 | 6,480 | 17,259,797 | 595,872 |
+| Citations | auto | 9,111,664 | 16,326 | 180,927,051 | 832,496 |
+| Citations | aligned | 6,461,392 | 16,326 | 60,334,881 | 832,496 |
+| Citations | mapstrict | 5,110,992 | 22,908 | 59,385,834 | 2,267,864 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/margins-skew-128-v37.jsonl) | auto | 16,292,544 | 34,982 | 219,376,276 | 590,416 |
+| Skew | positions | 11,368,706 | 34,982 | 51,262,911 | 590,416 |
+| Skew | aligned | 11,368,226 | 34,982 | 51,257,626 | 590,416 |
+| Skew | mapstrict | 8,352,317 | 44,549 | 49,186,710 | 1,475,928 |
+| [Wide](../bench/vldb/unified/adaptive/evidence/margins-wide-128-v37.jsonl) | auto | 78,713,968 | 55,594 | 62,012,289 | 909,824 |
+| Wide | aligned | 64,875,782 | 55,594 | 96,319,338 | 909,824 |
+| Wide | mapstrict | 31,964,906 | 55,596 | 69,773,956 | 8,654,336 |
+
+In [the equal-degree packet](../bench/vldb/unified/adaptive/evidence/margins-toy-128-v37.jsonl)
+the aligned cycle used 310,272 local bytes compared to
+9,747,456 for positions. Both switched and shuffled
+graphs stayed at 9,747,456. Wide reverses the general
+local-read gain from positions on training graphs. The
+absence of replicas leaves some reverse degree queries
+paying repeated vertical filters. The queue cost of
+external labels also survives this change. Direct
+marginal evaluation still accesses endpoint labels.
+
+Across 78 independently reconstructed join builds and
+390 processes the oracle checked 2,280 ordered answers.
+The 456 row-control queries decoded 163,377,408 triples,
+and the 1,824 direct queries decoded zero. Every query
+matched the structure-based file and inference forecast.
+On the [gap graph](../bench/vldb/unified/adaptive/evidence/margins-degree-128-v37.jsonl)
+512 reflected blocks and the final singleton used no
+matrix body. The 57,344 bytes of label gaps remained.
+The inference packet read 724,464 bytes and spent
+285,696 local bytes. The latter equaled the older auto
+grammar because counts were available without matrix
+access for the relevant saturated components.
+
+The [Rust tests](../bench/vldb/unified/adaptive/matrix/position/tests.rs)
+enumerate every nonempty 4 × 4 subset, compact inactive
+ranks and compare the detector with explicit assignment
+under all 2n maps when both dimensions exceed one.
+They reopen both positions and aligned files and check
+both directional stripes and degrees. Separate tests
+exercise width boundaries through 256 and internally
+inconsistent, rechecksummed fragments. The 69 panel and
+42 standalone Rust tests include shared cases. The source
+run passed 72 Python tests. Standalone Clippy, standalone
+structure checks and repository deslop passed after a
+diagnostic on iteration inside the word mask was fixed.
+The implementation has no HTTP path, external dictionary
+builder, host-cache control or end-to-end SPARQL engine.
+Only the raw numeric streams, ordered archive APIs and
+specified packet semantics are covered here.
+
+Use fresh output files and the registered training dumps.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel38"
+for tag in toy real skew cube braid thin wide degree
+do
+    packet=("$tag")
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = degree ]; then packet=(gap diagonal rectangle); fi
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    if [ "$tag" != degree ]; then
+        caps=(128)
+        case "$tag" in toy|real|skew|thin) caps+=(256);; esac
+        for k in "${caps[@]}"
+        do
+            name="$new/positions-$tag-$k-v37.jsonl"
+            nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel38" --positions --caps "$k" --cases "${packet[@]}"
+            python3 -B "$d/axis_panel.py" "$name" --replay
+        done
+    fi
+    name="$new/margins-$tag-128-v37.jsonl"
+    nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel38" --positions --cap 128 --cases "${packet[@]}"
+    python3 -B "$d/degree_panel.py" "$name" --replay
+done
+```

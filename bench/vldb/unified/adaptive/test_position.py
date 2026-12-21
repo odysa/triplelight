@@ -70,6 +70,35 @@ class Positions(unittest.TestCase):
                 self.assertEqual(positions.costs(pairs,(64,64),"aligned"),
                                  1 if case=="cycle" else 96)
 
+    def test_registered_counts_and_regressions(self):
+        import axis_panel
+        import degree_panel
+        root=Path(__file__).resolve().parent/"evidence"
+        cases={}
+        for packet in sorted(root.glob("positions-*-v37.jsonl")):
+            for row in axis_panel.replay(packet):
+                key=row["case"],row["layout"],row["k"]
+                self.assertNotIn(key,cases)
+                cases[key]=row
+        self.assertEqual(len(cases),102)
+        def body(name,k):
+            return cases[name,"aligned",k]["body"]
+        self.assertEqual(body("braid",128),0)
+        self.assertEqual(body("cycle",128),512)
+        self.assertEqual(body("switch",128),49152)
+        self.assertEqual(body("shuffle",128),49152)
+        self.assertEqual(body("cycle",256),57344)
+        self.assertEqual(cases["citations","aligned",128]["coupled"],0)
+        counts=[]
+        direct=0
+        for packet in sorted(root.glob("margins-*-v37.jsonl")):
+            for row in degree_panel.replay(packet):
+                counts.append(row["queries"])
+                if row["task"]!="rows":
+                    self.assertEqual(row["decoded"],0)
+                    direct+=row["queries"]
+        self.assertEqual((len(counts),sum(counts),direct),(390,2280,1824))
+
 
 if __name__=="__main__":
     unittest.main()
