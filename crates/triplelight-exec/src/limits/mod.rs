@@ -67,6 +67,7 @@ pub struct MemoryBudget {
     spill_rows: Option<usize>,
     stream_join_spill: Option<(bool, bool)>,
     spill_encoding: record::Encoding,
+    packed_join_index: bool,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -76,7 +77,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: None, spill_encoding: record::Encoding::Raw, packed_join_index: false, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -120,6 +121,13 @@ impl MemoryBudget {
     #[doc(hidden)]
     #[must_use]
     pub fn with_inline_packed_spills(mut self) -> Self { self.spill_encoding = record::Encoding::Inline; self }
+    /// Experimental. For a streaming join with a packed run codec, retain
+    /// the build file verbatim only if it fits the flat ID array's charge.
+    /// This switch alone neither requests a spill nor changes its encoding.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_packed_join_index(mut self) -> Self { self.packed_join_index = true; self }
+    pub(crate) fn try_packed_index(&self) -> bool { self.packed_join_index }
     /// A workspace could not be represented by the allocator or byte ledger.
     /// Record one sentinel refusal even if the nominal budget is u64::MAX.
     pub(crate) fn oversized_workspace(&self) -> ! {

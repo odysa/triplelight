@@ -382,3 +382,114 @@ fn cancelled_packed_reader_and_rejected_output_release_scratch_before_retry() {
     recover(&budget);
     scratch.clean(&budget);
 }
+
+#[test]
+fn retained_payloads_preserve_multiple_keys_slots_and_duplicate_occurrences() {
+    let scratch = Scratch::new("retained-product");
+    let rows = |n: u64| {
+        (0..n)
+            .map(|i| {
+                vec![
+                    TermId(i % 13 + 1),
+                    if i % 5 == 0 {
+                        UNBOUND
+                    } else {
+                        TermId(0xf100000000000078)
+                    },
+                    TermId(i % 3 + 1),
+                    if i % 7 == 0 {
+                        UNBOUND
+                    } else {
+                        TermId(i % 3 + 15)
+                    },
+                ]
+            })
+            .collect::<Vec<_>>()
+    };
+    for (left, right) in [(rows(84), rows(211)), (rows(211), rows(84))] {
+        let expected = product(&left, &right);
+        assert!(!expected.is_empty());
+        for reuse in [false, true] {
+            for codec in 0..3 {
+                let budget = scratch
+                    .budget(1 << 20)
+                    .with_streaming_join_scratch(reuse, reuse)
+                    .with_packed_join_index();
+                let budget = match codec {
+                    1 => budget.with_packed_spills(),
+                    2 => budget.with_inline_packed_spills(),
+                    _ => budget,
+                };
+                let got = join(&budget, 4, &[0, 2], left.clone(), right.clone(), || {});
+                assert_eq!(got, expected);
+                let r = budget.report().unwrap();
+                assert!(r.packed_index_selections + r.packed_index_fallbacks > 0);
+                if codec == 0 {
+                    assert_eq!(r.packed_index_selections, 0);
+                }
+                if codec == 2 {
+                    assert!(r.packed_index_selections > 0);
+                }
+                assert_eq!(r.packed_index_selections > 0, r.packed_index_bytes > 0);
+                scratch.clean(&budget);
+            }
+        }
+    }
+}
+
+#[test]
+fn interruption_and_short_reads_abandon_the_packed_index_and_allow_retry() {
+    let scratch = Scratch::new("retained-stop");
+    for stop in [0, 1, 6] {
+        let budget = scratch
+            .budget(4 << 20)
+            .with_inline_packed_spills()
+            .with_packed_join_index();
+        let interrupt = Interrupt::new();
+        let checks = Cell::new(0);
+        let stopped = catch_unwind(AssertUnwindSafe(|| {
+            join(
+                &budget,
+                2,
+                &[0],
+                vec![pair(1, 2); 8193],
+                vec![pair(1, 3); 8193],
+                || {
+                    if budget.used() > 300_000 {
+                        checks.set(checks.get() + 1);
+                        if stop == 0 && checks.get() == 1 {
+                            // After file measurement, before the first byte of the build is read.
+                            for dir in fs::read_dir(&scratch.0).unwrap() {
+                                for entry in fs::read_dir(dir.unwrap().path()).unwrap() {
+                                    let path = entry.unwrap().path();
+                                    if fs::metadata(&path).unwrap().len() > 0 {
+                                        fs::write(path, []).unwrap();
+                                    }
+                                }
+                            }
+                        } else if checks.get() == stop {
+                            interrupt.cancel();
+                        }
+                    }
+                    interrupt.check()
+                },
+            )
+        }));
+        let error = stopped.unwrap_err();
+        if stop == 0 {
+            assert!(error.is::<StorageFailure>());
+        } else {
+            assert!(error.is::<Interrupted>());
+        }
+        let report = budget.report().unwrap();
+        let file = 32 * 3 + 8160 * 6 + 9;
+        assert_eq!(report.packed_index_selections, 1);
+        assert_eq!(report.packed_index_fallbacks, 0);
+        assert_eq!(report.packed_index_bytes, if stop == 6 { file } else { 0 });
+        assert_eq!(report.aborted_spill_bytes, 2 * file);
+        assert!(report.unwound_bytes > 300_000);
+        scratch.clean(&budget);
+        recover(&budget);
+        scratch.clean(&budget);
+    }
+}

@@ -42,6 +42,12 @@ pub struct MemoryReport {
     pub peak_spill_bytes: u64,
     /// Bytes in runs dropped before finalization or during unwinding.
     pub aborted_spill_bytes: u64,
+    /// Build files passing the byte gate before workspace reservation.
+    pub packed_index_selections: u64,
+    /// Build files examined but ineligible for packed retention.
+    pub packed_index_fallbacks: u64,
+    /// Cumulative bytes of fully loaded, validated packed build files.
+    pub packed_index_bytes: u64,
     /// Scratch directories whose cleanup failed.
     pub cleanup_failures: u64,
     /// At least one cumulative counter overflowed and was clamped.
@@ -63,6 +69,9 @@ pub(super) struct Ledger {
     live: AtomicU64,
     peak: AtomicU64,
     aborted: AtomicU64,
+    selected: AtomicU64,
+    fallback: AtomicU64,
+    retained: AtomicU64,
     cleanup_failures: AtomicU64,
     saturated: AtomicBool,
 }
@@ -122,6 +131,9 @@ impl MemoryBudget {
             live_spill_bytes: log.live.load(Relaxed),
             peak_spill_bytes: log.peak.load(Relaxed),
             aborted_spill_bytes: log.aborted.load(Relaxed),
+            packed_index_selections: log.selected.load(Relaxed),
+            packed_index_fallbacks: log.fallback.load(Relaxed),
+            packed_index_bytes: log.retained.load(Relaxed),
             cleanup_failures: log.cleanup_failures.load(Relaxed),
             saturated: log.saturated.load(Relaxed),
         })
@@ -144,6 +156,25 @@ impl MemoryBudget {
                 &log.flat_bytes,
                 (ids * size_of::<crate::model::TermId>()) as u64,
             );
+        }
+    }
+
+    pub(crate) fn index_decision(&self, selected: bool) {
+        if let Some(log) = &self.ledger {
+            log.add(
+                if selected {
+                    &log.selected
+                } else {
+                    &log.fallback
+                },
+                1,
+            );
+        }
+    }
+
+    pub(crate) fn retained_index(&self, bytes: u64) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.retained, bytes);
         }
     }
 

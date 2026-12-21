@@ -1,7 +1,8 @@
 //! Opt-in compatible-mapping joins over a pair of partitioned runs.
-//! Retain only the smaller side as flat IDs and bucket chains. Sequence
+//! Retain the smaller side as flat IDs or packed file bytes. Sequence
 //! tags restore the original order even when the build side changes.
 mod ordered;
+mod retained;
 #[cfg(test)]
 mod tests;
 
@@ -31,52 +32,47 @@ fn charge(budget: &MemoryBudget, bytes: u128) -> Reservation<'_> {
 
 const END: usize = usize::MAX;
 
-struct Index<'a> {
+/// Both representations use the same ring order. A flat entry names
+/// its input ordinal, a packed entry its offset in the retained file.
+struct Ring<'a> {
     keys: &'a [usize],
     seed: IdState,
     tails: Vec<usize>,
     links: Vec<(u64, usize)>,
-    ids: Vec<TermId>,
     _held: Reservation<'a>,
 }
 
-impl<'a> Index<'a> {
-    fn new(budget: &'a MemoryBudget, keys: &'a [usize], n: u64, width: usize) -> Self {
-        let n = usize::try_from(n).unwrap_or_else(|_| budget.oversized_workspace());
+impl<'a> Ring<'a> {
+    fn new(budget: &'a MemoryBudget, keys: &'a [usize], n: usize, payload: u128) -> Self {
         let buckets = n
             .checked_next_power_of_two()
-            .unwrap_or_else(|| budget.oversized_workspace());
-        let cells = n
-            .checked_mul(width)
             .unwrap_or_else(|| budget.oversized_workspace());
         let held = charge(
             budget,
             buckets as u128 * size_of::<usize>() as u128
                 + n as u128 * size_of::<(u64, usize)>() as u128
-                + cells as u128 * size_of::<TermId>() as u128,
+                + payload,
         );
         Self {
             keys,
             seed: IdState::default(),
             tails: vec![END; buckets],
             links: Vec::with_capacity(n),
-            ids: Vec::with_capacity(cells),
             _held: held,
         }
     }
 
-    fn bucket(&self, row: &[TermId]) -> usize {
+    fn bucket(&self, mut at: impl FnMut(usize) -> u64) -> usize {
         let mut h = self.seed.build_hasher();
         for &i in self.keys {
-            h.write_u64(row[i].0);
+            h.write_u64(at(i));
         }
         h.finish() as usize & (self.tails.len() - 1)
     }
 
-    fn insert(&mut self, seq: u64, row: &[TermId]) {
-        let slot = self.bucket(row);
-        // One tail pointer per bucket. Insert after the tail in a ring
-        // so a matching probe visits build rows in original file order.
+    fn insert(&mut self, slot: usize, token: u64) {
+        // Inserting after the old tail and advancing it preserves
+        // the file order even for keys that share a bucket.
         let i = self.links.len();
         let tail = std::mem::replace(&mut self.tails[slot], i);
         let first = if tail == END {
@@ -84,26 +80,66 @@ impl<'a> Index<'a> {
         } else {
             std::mem::replace(&mut self.links[tail].1, i)
         };
-        self.links.push((seq, first));
-        self.ids.extend_from_slice(row);
+        self.links.push((token, first));
     }
 
-    /// Return every bucket member, including collisions, so the caller can
-    /// poll for cancellation even on a long chain without a single match.
-    fn chain(&self, row: &[TermId]) -> impl Iterator<Item = (u64, &[TermId])> {
-        let width = row.len();
-        let last = self.tails[self.bucket(row)];
+    /// Return collisions too so long chains cannot block cancellation.
+    fn chain(&self, slot: usize) -> impl Iterator<Item = (usize, u64)> {
+        let last = self.tails[slot];
         let mut i = if last == END { END } else { self.links[last].1 };
         std::iter::from_fn(move || {
             if i == END {
                 return None;
             }
-            let begin = i * width;
-            let (seq, next) = self.links[i];
+            let index = i;
+            let (token, next) = self.links[i];
             i = if i == last { END } else { next };
-            Some((seq, &self.ids[begin..begin + width]))
+            Some((index, token))
         })
     }
+}
+
+struct Index<'a> {
+    ids: Vec<TermId>,
+    ring: Ring<'a>,
+}
+
+impl<'a> Index<'a> {
+    fn new(budget: &'a MemoryBudget, keys: &'a [usize], n: u64, width: usize) -> Self {
+        let n = usize::try_from(n).unwrap_or_else(|_| budget.oversized_workspace());
+        let cells = n
+            .checked_mul(width)
+            .unwrap_or_else(|| budget.oversized_workspace());
+        let ring = Ring::new(budget, keys, n, cells as u128 * size_of::<TermId>() as u128);
+        Self {
+            ids: Vec::with_capacity(cells),
+            ring,
+        }
+    }
+
+    fn insert(&mut self, seq: u64, row: &[TermId]) {
+        let slot = self.ring.bucket(|i| row[i].0);
+        self.ring.insert(slot, seq);
+        self.ids.extend_from_slice(row);
+    }
+
+    fn chain(&self, row: &[TermId]) -> impl Iterator<Item = (u64, &[TermId])> {
+        let width = row.len();
+        let slot = self.ring.bucket(|i| row[i].0);
+        self.ring.chain(slot).map(move |(index, seq)| {
+            let start = index * width;
+            (seq, &self.ids[start..start + width])
+        })
+    }
+}
+
+// Both representations keep the same conservative reader charge.
+// This isolates the payload choice from changes to admission policy.
+fn reader(budget: &MemoryBudget, width: usize) -> (usize, Reservation<'_>) {
+    let read = (budget.available() / 8).clamp(4096, 65536) as usize;
+    let row = 24 + width as u128 * size_of::<TermId>() as u128;
+    let held = charge(budget, read as u128 + 8 * (width as u128 + 1) + 2 * row);
+    (read, held)
 }
 
 /// A failed candidate remains private scratch. Success transfers that
@@ -208,11 +244,28 @@ pub(super) fn join(
         }
         let flipped = l.rows(p) < r.rows(p);
         let (build, probe) = if flipped { (&l, &r) } else { (&r, &l) };
+        if budget.try_packed_index() {
+            let plan = spill::packed::Plan::measure(build, probe, p)
+                .unwrap_or_else(|e| storage_failure(e));
+            budget.index_decision(plan.is_some());
+            if let Some(plan) = plan {
+                retained::join(
+                    budget,
+                    key,
+                    width,
+                    build.rows(p),
+                    plan,
+                    flipped,
+                    &mut output,
+                    &check,
+                );
+                continue;
+            }
+        }
         let mut index = Index::new(budget, key, build.rows(p), width);
         // One buffered reader + record bytes, one decoded row, one
         // transient compatible mapping. Build and probe readers never overlap.
-        let read = (budget.available() / 8).clamp(4096, 65536) as usize;
-        let _reader = charge(budget, read as u128 + 8 * (width as u128 + 1) + 2 * row);
+        let (read, _reader) = reader(budget, width);
         visit(build, p, read, reuse_reader, &check, |seq, ids| {
             index.insert(seq, ids)
         });

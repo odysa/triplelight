@@ -1,6 +1,8 @@
 //! Ephemeral spill records. A nonempty file is decoded with the format
 //! of its owning run. The query budget opts in before the run is written.
+mod packed;
 use crate::model::{TermId, id_tag};
+pub(crate) use packed::{Archive, Frame};
 use std::io::{self, BufRead};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -97,28 +99,9 @@ impl Encoding {
             ids.extend(words.map(TermId));
             return Ok(seq);
         }
-        file.read_exact(&mut buf[..1])?;
-        let lane = usize::from(buf[0] & 7) + 1;
-        let n = (buf.len() / 8) * lane;
-        file.read_exact(&mut buf[1..n])?;
-        let mut words = buf[..n].chunks_exact(lane).map(|part| {
-            let mut bytes = [0; 8];
-            bytes[..lane].copy_from_slice(part);
-            u64::from_le_bytes(bytes)
-        });
-        let head = words.next().unwrap();
-        let mut occupied = head;
-        ids.extend(words.map(|code| {
-            occupied |= code;
-            self.unfold(code)
-        }));
-        if bytes(occupied) != lane || last && !file.fill_buf()?.is_empty() {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "invalid packed spill framing",
-            ));
-        }
-        Ok(head >> 3)
+        let frame = Frame::read(file, buf, last)?;
+        ids.extend(frame.codes().map(|code| self.unfold(code)));
+        Ok(frame.seq())
     }
 }
 

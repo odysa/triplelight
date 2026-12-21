@@ -6,6 +6,7 @@
 //! A fresh run directory belongs to `Spill` until drop, including cancellation or budget unwinding. A process that
 //! is killed cannot remove it, so each directory holds a `LOCK` file locked by its owner for as long as it exists, and
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
+pub(crate) mod packed;
 use super::{MemoryBudget, accounting::Run, record::Encoding};
 use crate::model::TermId;
 use std::fs::File;

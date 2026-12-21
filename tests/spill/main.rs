@@ -1,6 +1,7 @@
 //! Blocked execution under query limits. Each suite tests spill cleanup and error behavior.
 mod join;
 mod packed;
+mod retained;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
