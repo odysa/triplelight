@@ -150,7 +150,7 @@ impl Discovery {
         }
     }
 
-    pub(super) fn bytes(&self, direct: &HashSet<Key>) -> [usize; 4] {
+    pub(super) fn bytes(&self, direct: [usize; 2]) -> [usize; 4] {
         let n = size_of::<Key>();
         let [used, capacity] = match &self.store {
             Store::Full { seen, literals } => [
@@ -159,12 +159,7 @@ impl Discovery {
             ],
             Store::Least(index) => index.bytes(),
         };
-        [
-            direct.len() * n + used,
-            direct.capacity() * n + capacity,
-            used,
-            capacity,
-        ]
+        [direct[0] + used, direct[1] + capacity, used, capacity]
     }
 
     fn contains(&self, key: Key) -> bool {

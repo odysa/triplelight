@@ -24,6 +24,7 @@ pub(super) struct Factor {
 #[derive(Clone, Copy)]
 pub(super) struct Endpoint<'a> {
     axis: &'a Factor,
+    pub(super) literal: u64,
     rank: usize,
 }
 
@@ -72,7 +73,7 @@ impl Factor {
         weight: u64,
         budget: &mut Budget,
         stats: &mut Stats,
-    ) -> Result<(), Failure> {
+    ) -> Result<usize, Failure> {
         let member = match self.by_class.entry(key) {
             Entry::Vacant(slot) => {
                 budget.add(2, stats)?;
@@ -90,7 +91,7 @@ impl Factor {
             .mass
             .checked_add(weight.into())
             .ok_or(Failure::Overflow)?;
-        Ok(())
+        Ok(member.rank)
     }
 
     pub(super) fn settle(&mut self, key: Key) {
@@ -104,7 +105,15 @@ impl Factor {
     }
 
     pub(super) fn at(&self, rank: usize) -> Endpoint<'_> {
-        Endpoint { axis: self, rank }
+        Endpoint {
+            axis: self,
+            rank,
+            literal: 0,
+        }
+    }
+
+    pub(super) fn rank(&self, key: Key) -> usize {
+        self.by_class[&key].rank
     }
 
     pub(super) fn mass(&self, key: Key) -> u128 {
