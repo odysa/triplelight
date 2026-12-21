@@ -104,6 +104,9 @@ jobs:
           python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
           python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/mirrors.json
           python3 -B bench/vldb/crj/corpus_age.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/worker-age/summary.json
+          python3 -B bench/vldb/crj/corpus_extended.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/extensions/summary.json
+          python3 -B bench/vldb/crj/corpus_trial_tables.py bench/results/crj-corpus/extensions/summary.json --verify bench/results/crj-corpus/extensions/tables.md
+          python3 -B bench/vldb/crj/corpus_interrupted.py bench/results/crj-corpus --verify bench/results/crj-corpus/extensions/interrupted/summary.json
           python3 -B bench/vldb/crj/corpus_mirror_balance.py --verify bench/results/crj-corpus/cohorts/balance.json
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-bridges > "$RUNNER_TEMP/crj-bridges.json"
           cmp bench/results/crj-bridges/summary.json "$RUNNER_TEMP/crj-bridges.json"
