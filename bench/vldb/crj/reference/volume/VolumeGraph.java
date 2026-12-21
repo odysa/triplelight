@@ -13,7 +13,7 @@ import static org.rdfhdt.hdt.enums.TripleComponentRole.*;
  * terms distinct so that an anchored zero-length path can bind one. */
 final class VolumeGraph {
     record Link(int predicate, boolean inverse) {}
-    record Route(PathBlock.Operation kind, Link[] links) {
+    record Route(PathBlock.Operation kind, Link[] links, PathBlock.Pair pair) {
         boolean direct() { return kind == PathBlock.Operation.DIRECT; }
     }
 
@@ -78,7 +78,7 @@ final class VolumeGraph {
                 if (pred > predicates) throw new IllegalStateException("unknown predicate ID");
                 return new Link(pred, step.inverse());
             }).toArray(Link[]::new);
-            return new Route(p.kind(), links);
+            return new Route(p.kind(), links, p.pair());
         });
     }
 

@@ -5,7 +5,7 @@ import json
 import unittest
 
 from . import volume_acquire, volume_arq, volume_cases, volume_comparison, volume_fixtures
-from . import volume_io, volume_packet, volume_peer, volume_probe, volume_w3c
+from . import volume_io, volume_packet, volume_peer, volume_plan, volume_probe, volume_w3c
 from .capture import canonical
 from audit_pack import parse
 from prepare import digest
@@ -18,9 +18,29 @@ class Boundaries(unittest.TestCase):
         plan = volume_acquire.registration()
         self.assertEqual([len(plan[k]) for k in ("controls", "focus", "secondary", "roster")],
                          [24, 306, 151, 481])
-        self.assertEqual(Counter(plan["syntax"][k][0] for k in plan["focus"]), {"ready": 304, "nested": 2})
+        self.assertEqual(Counter(plan["syntax"][k][0] for k in plan["focus"]), {"ready": 306})
         self.assertEqual(Counter(x[0] for x in plan["syntax"].values()),
-                         {"ready": 1167, "nested": 10, "cycle": 19, "no_seed": 3})
+                         {"ready": 1174, "nested": 3, "cycle": 19, "no_seed": 3})
+
+    def test_real_control_labels_and_anchors(self):
+        keys = volume_acquire.registration()["controls"]
+        _, base = volume_plan.prior()
+        anchors, *_ = volume_plan.report.anchors()
+        # Only check historical input agreement. A missing fresh control fails closed.
+        result = volume_comparison.gate(keys, base, anchors, {})
+        self.assertEqual(result["passed"], 0)
+        self.assertEqual(len(result["failures"]), 24)
+
+    def test_frozen_change(self):
+        before = parse((volume_io.EVIDENCE / "precursor/registration.json").read_bytes())
+        after = volume_acquire.registration()
+        self.assertEqual([k for k in before if after[k] != before[k]],
+                         ["java_sha256", "syntax", "syntax_sha256"])
+        changes = set(k for k, v in before["syntax"].items() if after["syntax"][k] != v)
+        self.assertEqual(len(changes), 7)
+        self.assertEqual(len(changes.intersection(before["focus"])), 2)
+        for k in changes:
+            self.assertEqual([before["syntax"][k][0], after["syntax"][k][0]], ["nested", "ready"])
 
     def test_numeric_workers(self):
         fixtures = parse((TINY / "fixtures.json").read_bytes())
@@ -30,7 +50,7 @@ class Boundaries(unittest.TestCase):
             self.assertEqual(entry["source_sha256"], native[label]["source_sha256"])
             self.assertEqual(entry["arq"]["graph"]["status"], "match")
             self.assertEqual([r["i"] for r in entry["arq"]["differences"]],
-                             [] if label == "masks" else [105, 106])
+                             [] if label in ("masks", "paired") else [105, 106])
             self.assertEqual(entry["workers"]["uncached"]["totals"]["hits"], 0)
             self.assertGreater(entry["workers"]["fixture"]["totals"]["hits"], 0)
             for group in entry["workers"].values():
@@ -121,7 +141,7 @@ class Boundaries(unittest.TestCase):
         for mode in volume_probe.MODES:
             receipt = parse((TINY / f"{mode}.json").read_bytes())
             self.assertEqual(receipt["mode"], mode)
-            for label, total, diff in zip(volume_cases.SUITES, (302, 302, 11789), (44, 16, 907), strict=True):
+            for label, total, diff in zip(volume_cases.SUITES, (302, 302, 11789, 18548), (44, 16, 907, 16), strict=True):
                 row = receipt["suites"][label]
                 self.assertEqual(modes.setdefault(label, row), row)
                 self.assertEqual(row["graph"]["status"], "match")

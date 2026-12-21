@@ -8,15 +8,26 @@ part of this syntax registration.
 
 | Cohort | Assigned | Admitted | Declined |
 |---|---:|---:|---:|
-| All path and C2RPQ syntax | 1,199 | 1,167 | 32 |
+| All path and C2RPQ syntax | 1,199 | 1,174 | 25 |
 | Historical typed controls | 24 | 24 | 0 |
-| Historical count-only focus | 306 | 304 | 2 |
+| Historical count-only focus | 306 | 306 | 0 |
 | Secondary without a count | 151 | 143 | 8 |
 
 The accepted syntax is an upper bound on what this worker can verify.
-The complete registration preserves 19 cyclic, 10 nested and 3 seedless
+The complete registration preserves 19 cyclic, 3 nested and 3 seedless
 refusals. Each numeric count has to survive the independent control checks
 and all runtime limits.
+
+## Revision before graph access
+
+The [first registration](precursor/registration.json) admitted 1,167
+of 1,199 syntax cases and 304 of the 306 focus cases. The two-state
+extension admits exactly seven additional cases. The query text,
+controls, selection, slot order, deadlines and graph identity are unchanged.
+The remaining refusals and all original receipts are retained. The
+[precursor checksums](precursor/original-checksums.txt) describe the
+repository at revision `4c7850dd5c4680e2ce2923c35bd219ff8f7e9e3e`.
+They are historical, separate from the current verification command.
 
 ## Reproduction
 

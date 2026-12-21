@@ -95,14 +95,35 @@ sequences. Quantified alternatives remain separate controls.
 
 The TripleLight revision was `6970eab1b94a4c56be38da709698a2d6f0930c3f`.
 The [three-interface probe](native.json) verifies 33 of 33 typed answers on
-each interface. The [ID](ids.json), [owned](owned.json) and [HTTP](http.json)
-sweeps verify 12,393 of 12,393 each plus all three full graphs. Each sweep
+each interface. The original [ID](../precursor/ids.json), [owned](../precursor/owned.json)
+and [HTTP](../precursor/http.json) sweeps verified 12,393 of 12,393 each
+plus all three full graphs. Each sweep
 built its own temporary disk stores. Workers ran serially, one low-priority
 local process with one Rayon worker, no experimental controls, 8 MiB cache
 and 128 MiB query memory. These are local correctness results only.
 The [additional W3C replay](w3c-native.json) uses the in-memory CLI.
 The [PyOxigraph W3C replay](w3c-oxigraph.json) fails only the four empty
 constant cases. Keep these non-equivalent cases visible in comparisons.
+
+### Two-state extension
+
+The [extended comparison](fixtures.json) adds 36 repeated-pair probes for
+each of the 512 three-vertex masks and each of three anchors on the
+canonical typed fixture. Eight connected free or diagonal probes complete
+this panel. It has 18,548 requests over one disjoint 6,165-triple graph.
+The two counters agree with every explicit size and ARQ-HDT matches every
+typed result in the added panel. PyOxigraph loaded the full graph but
+returned zero bindings on 16 additional tests where the explicit missing
+endpoint contributes one zero-length match. The [peer receipt](oxigraph-full.json.gz)
+includes all 16 disagreements. Its first three suites are unchanged
+relative to the [original](../precursor/oxigraph-full.json.gz).
+
+Replaying all four suites through [ID](ids.json), [owned](owned.json) and
+[HTTP](http.json) gives 30,941 of 30,941 matching typed bags per interface,
+plus four full graph checks each. Each published interface receipt covers
+both the original and added suites. Prefixing the original total a second
+time would double count the first three suites. The Java negative panel now
+has eleven cases, including three deliberate nested-expression refusals.
 
 ## Replay the public cases
 
@@ -158,7 +179,7 @@ ordinary alternative multiplicities. On the [nine W3C cases](w3c-arq.json)
 only `values_and_path` diverges. These are observations on this pinned
 version and configuration.
 
-Over the broader suite the [mapped ARQ results](fixtures.json) match every
+Over the original suite the [mapped ARQ results](../precursor/fixtures.json) match every
 full input graph and 12,389 of 12,393 answer bags. Indices 105 and 106
 in each 302-query suite reproduce the absent endpoint sequence and join
 differences. All 11,789 three-vertex cases match. The two numeric

@@ -7,6 +7,7 @@ final class VolumeReach {
     private final VolumeGraph graph;
     private final VolumeMeter meter;
     private final long[] seen;
+    private long[] interior;
     private final int[][] pages = new int[MAX_LIVE / PAGE][];
     private int size;
     private int root;
@@ -22,14 +23,19 @@ final class VolumeReach {
 
     private boolean marked(int code) { return (seen[code >>> 6] & (1L << (code & 63))) != 0; }
 
+    // A positive entry is a path endpoint. A negative entry is the same
+    // physical term in the interior of a two-link regular expression.
     private void enqueue(int code) {
-        if (marked(code)) return;
+        if (code < 0 && interior == null) interior = new long[seen.length];
+        long[] marks = code < 0 ? interior : seen;
+        int id = Math.abs(code);
+        if ((marks[id >>> 6] & (1L << (id & 63))) != 0) return;
         if (size == MAX_LIVE) throw new VolumeMeter.Refused("frontier");
         meter.discover(size + 1);
         if (pages[size >> SHIFT] == null) pages[size >> SHIFT] = new int[PAGE];
         pages[size >> SHIFT][size & (PAGE - 1)] = code;
         size++;
-        seen[code >>> 6] |= 1L << (code & 63);
+        marks[id >>> 6] |= 1L << (id & 63);
     }
 
     private long append(int a, int b) {
@@ -38,10 +44,34 @@ final class VolumeReach {
         return 0;
     }
 
+    private long enter(int a, int b) {
+        enqueue(-b);
+        return 0;
+    }
+
+    private void advance(VolumeGraph.Route route, int state) {
+        var links = route.links();
+        if (route.pair() == PathBlock.Pair.NONE) {
+            for (var link : links) graph.scan(link, state, 0, this::append);
+        } else if (state > 0) {
+            // E -> I via the first link (or epsilon for p*/q).
+            if (route.pair() == PathBlock.Pair.LEADING) enqueue(-state);
+            else graph.scan(links[0], state, 0, this::enter);
+        } else if (route.pair() == PathBlock.Pair.TRAILING) {
+            // p/q* allows an exit without a q. Entering I already used p.
+            append(-state, -state);
+            graph.scan(links[1], -state, 0, this::enter);
+        } else {
+            if (route.pair() == PathBlock.Pair.LEADING) graph.scan(links[0], -state, 0, this::enter);
+            graph.scan(links[1], -state, 0, this::append);
+        }
+    }
+
     private void unmark(int first) {
         for (int i = first; i < size; i++) {
-            int code = at(i);
-            seen[code >>> 6] &= ~(1L << (code & 63));
+            int code = at(i), id = Math.abs(code);
+            long[] marks = code < 0 ? interior : seen;
+            marks[id >>> 6] &= ~(1L << (id & 63));
         }
     }
 
@@ -60,8 +90,7 @@ final class VolumeReach {
             try {
                 enqueue(x);
                 for (int i = first; i < size; i++) {
-                    int node = at(i);
-                    for (var link : route.links()) graph.scan(link, node, 0, this::append);
+                    advance(route, at(i));
                     if (route.kind() == PathBlock.Operation.MAYBE) break;
                 }
                 if (y != 0) return (x == y ? loop : marked(y)) ? 1 : 0;
@@ -69,10 +98,13 @@ final class VolumeReach {
             } finally {
                 unmark(first);
             }
-            if (weight == null) return size - start;
+            if (weight == null && route.pair() == PathBlock.Pair.NONE) return size - start;
             long total = 0;
             int stop = size;
-            for (int i = start; i < stop; i++) total = addExact(total, weight.value(x, at(i)));
+            for (int i = start; i < stop; i++) {
+                int yCode = at(i);
+                if (yCode > 0) total = addExact(total, weight == null ? 1 : weight.value(x, yCode));
+            }
             return total;
         } finally {
             size = first;

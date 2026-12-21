@@ -9,7 +9,7 @@ from .capture import canonical
 from audit_pack import parse, require, same
 from prepare import digest
 
-PIN = "7426c43cd8ca76abb58205c8af086bbb3cef997400d7b3147d044337f010e7c8"
+PIN = "f94ce55ddc292c36695a332a856de8d9f64d76d5ce681eab8f257fd29c77c081"
 
 
 def registration():

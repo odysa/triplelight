@@ -60,6 +60,27 @@
         "match": 11789
       }
     },
+    "paired": {
+      "differences": [],
+      "graph": {
+        "expected": {
+          "rows": 6165,
+          "sha256": "4b708a811c64e4e70cde3afb9464880db297b54d0d5840cd40198a1d9ff92bd9"
+        },
+        "i": -1,
+        "peer": {
+          "rows": 6165,
+          "sha256": "4b708a811c64e4e70cde3afb9464880db297b54d0d5840cd40198a1d9ff92bd9"
+        },
+        "query_sha256": "dab3891081bcd39898fa154675c0d147665f9b3a5aae251f3dfa296b697ef999",
+        "status": "match"
+      },
+      "records_sha256": "ade28f5200b983b7797b3fe3086969061f4c7d851f33a40b5c73a0502e0a2c31",
+      "source_sha256": "8c25b0277142ac013bd43b5f93af9ca11f4e931232adb3968a62dee6764e672c",
+      "statuses": {
+        "match": 18548
+      }
+    },
     "typed": {
       "differences": [],
       "graph": {
