@@ -132,10 +132,10 @@ def container(docker, port, args, env=None):
         subprocess.run([*docker, "stop", cid], check=True, timeout=60, stdout=subprocess.DEVNULL)
 
 
-def qlever(docker, nt, work, info, profile):
+def qlever(docker, nt, work, info, profile, *, collect=None, limits=()):
     index = work / "index"
     index.mkdir()
-    common = ["--user", "0:0", "-v", f"{index}:/index"]
+    common = [*limits, "--user", "0:0", "-v", f"{index}:/index"]
     prefix = ["-i", f"/index/{nt.stem}"]
     cidfile = work / "index.cid"
     cmd = [*docker, "run", "--rm", "--pull=never", "--network=none", "--cidfile", cidfile, *common,
@@ -155,18 +155,21 @@ def qlever(docker, nt, work, info, profile):
         flags = PRESSURE if mode == "pressure" else []
         args = [*common, "--entrypoint", "/qlever/qlever-server", QLEVER, *prefix,
                 "-p", "7001", "-m", "12G", "-s", "150s", "-n", "true", *flags]
-        with container(docker, 7001, args) as (_, url):
+        with container(docker, 7001, args) as (cid, url):
+            if collect is not None:
+                collect(url + "/", cid=cid, clear=mode != "replay")
+                continue
             label = "qlever" if flags else f"qlever-{mode}"
             drain(work.parent, label, url + "/", dict(info, cache_args=flags, replay=mode == "replay"),
                   clear=mode != "replay")
 
 
-def virtuoso(docker, nt, work, info):
+def virtuoso(docker, nt, work, info, *, collect=None, limits=()):
     db = work / "database"
     db.mkdir()
     graph = f"http://bench/{nt.stem}"
     settings = [arg for setting in VIRT_SETTINGS for arg in ("-e", "VIRT_" + setting)]
-    args = ["-e", "DBA_PASSWORD", *settings, "-v", f"{db}:/database",
+    args = [*limits, "-e", "DBA_PASSWORD", *settings, "-v", f"{db}:/database",
             "-v", f"{nt}:/import/{nt.name}:ro", VIRTUOSO]
     with container(docker, 8890, args, env=dict(os.environ, DBA_PASSWORD=secrets.token_hex(16))) as (cid, url):
         def sql(statement, timeout=3600):
@@ -194,10 +197,12 @@ def virtuoso(docker, nt, work, info):
             # Some images already grant SELECT. The subsequent ASK must still succeed.
             info["grant_warning"] = "GRANT failed"
         params = urllib.parse.urlencode({"default-graph-uri": graph, "format": "application/sparql-results+json"})
+        if collect is not None:
+            return collect(url + "/sparql?" + params, cid=cid)
         return drain(work.parent, "virtuoso", url + "/sparql?" + params, info)
 
 
-def native(engine, tools, nt, work, info, optimized):
+def native(engine, tools, nt, work, info, optimized, *, collect=None, leaf=None):
     db = work / "database"
     env = os.environ.copy()
     with socket.socket() as sock:
@@ -233,9 +238,14 @@ def native(engine, tools, nt, work, info, optimized):
     label = engine + ("-optimized" if optimized else "")
     info["store_mb"] = store_mb(db)
     with (work / "server.log").open("wb") as log:
+        if leaf:
+            serve = leaf.command(serve)
         proc = subprocess.Popen(serve, cwd=work, env=env, stdout=log, stderr=log, start_new_session=True)
         try:
-            return drain(work.parent, label, f"http://127.0.0.1:{port}{endpoint}", info, proc=proc)
+            url = f"http://127.0.0.1:{port}{endpoint}"
+            if collect is not None:
+                return collect(url, proc=proc)
+            return drain(work.parent, label, url, info, proc=proc)
         finally:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGTERM)

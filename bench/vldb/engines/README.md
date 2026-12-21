@@ -14,6 +14,9 @@ images only. It does not install packages, invoke sudo or pull images.
 | Jena 6.4.0 `jena-core-6.4.0.jar` | `cdb59a9a2a1bd64e606b1f03753d78272c658331d8c67a72235f73c2ebb89a33` |
 | Fuseki 6.4.0 `fuseki-server.jar` | `c1cb72b0594597271d45445b755d2753ff1abb142a301ac212cc22c92ce773da` |
 
+The [six-server training panel](../system/peers.md) uses these same pins
+with a separate schedule and per-request answer archive.
+
 Images are pinned by digest. Native artifact hashes go into the run metadata
 so local rebuilds can be distinguished. Use fresh scratch space for both the
 generator and each run. The generator downloads source archives and builds
