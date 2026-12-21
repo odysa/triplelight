@@ -31,6 +31,12 @@ prior-art review. Priority remains open.
 | [COTTAS, ISWC 2025](https://sferrada.com/publication/2025-iswc-arenas-guerrero-cottas/2025-iswc-arenas-guerrero-cottas.pdf) and [FastLanes, PVLDB 2025](https://www.vldb.org/pvldb/vol18/p4629-afroozeh.pdf) | Columnar RDF, dictionary and run encodings, vectorized decoding and multi-column compression are established. | Charge exact payload bytes after candidate screening. Separate byte-compatible packing from new codecs, new codecs from sharing and source translation from sorting. | Sampling can skip useful encodings. Report full builds, external scratch, startup and random probe costs even when sampled index bytes improve. |
 | [CliffGuard, SIGMOD 2015](https://doi.org/10.1145/2723372.2749454), [Bertsimas and Sim, Mathematical Programming 2003, Theorem 3](https://www.mit.edu/~dbertsim/papers/Robust%20Optimization/Robust%20Discrete%20optimization%20and%20Network%20Flows.pdf#page=8) and [Wu et al., INFORMS Journal on Computing 2022](https://pubsonline.informs.org/doi/10.1287/ijoc.2022.1189) | Robust physical design, converting budgeted uncertainty to nominal choices and dual substitutions for regret all have precedents. | [Price an informed comparator](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/docs/pos-regret.md) in a menu with zero, one or two additional calls per frame. Check the error bound against integer allocations. | A lower modeled loss on a sampled set of frame options gives no bound for the complete store, observed cache misses or wall time. |
 
+[The Ring, Lemma 3.5](https://aidanhogan.com/docs/ring-graph-wco.pdf#page=11)
+already proves that stably promoting any one attribute to the front
+preserves the order of the others. This covers SPO to PSO or OSP and
+OSP to POS. Attribute any distinction to the physical implementation,
+including bounds on temporary storage and lookup amplification.
+
 Evidence so far includes [one billion-scale import](../perf-vldb-wave48.md),
 [adaptive lane checks](../adaptive-frames-v1/README.md) and a
 [17-layout experiment](../shared-layout-study.md). On a BSBM-like fixture,
@@ -89,6 +95,14 @@ integer controller in §5.5 avoids the logarithm of the fractional bound,
 updates only the two frontier heights on ordinary steps and uses a
 global decrement to reverse direction. It still leaves a factor linear
 in inverse slack between the lower and upper bounds.
+
+For the integer sweep itself, [a fixed stream](sweep.md) forces
+quadratic inverse slack even when every demand uses two empty lists.
+The controller reloads while the same anchors cover the repeated
+passes. A matching certifies the offline cost independently. This
+obstruction relies on the controller's coupled height increments,
+threshold order and restart rule. A different update rule, a retained
+verdict cache or a graph-wide absence index needs its own comparison.
 
 The [independent trace checker](../crj-prefix-inspection.md) obtained
 exact optima for both families on the ten observed batches after increasing

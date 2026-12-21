@@ -154,27 +154,27 @@ flowchart TB
     end
 ```
 
-The [external builder](../../crates/triplelight-storage/src/external_build/mod.rs)
-and [index reader](../../crates/triplelight-storage/src/disk_index/mod.rs)
-own byte interpretation. The [count dispatch](../../crates/triplelight-exec/src/agg/count.rs)
-selects an eligible producer. The [path operator](../../crates/triplelight-exec/src/path/crj.rs)
-consumes pairs, while the [rectangle counter](../../crates/triplelight-exec/src/path/crj/rectangle.rs)
-can consume two factors. At `897c25df`, the
+The [builder](../../crates/triplelight-storage/src/external_build/mod.rs)
+and [reader](../../crates/triplelight-storage/src/disk_index/mod.rs)
+interpret bytes. The [count dispatch](../../crates/triplelight-exec/src/agg/count.rs)
+chooses a producer. The [path operator](../../crates/triplelight-exec/src/path/crj.rs)
+accepts pairs or [two factors](../../crates/triplelight-exec/src/path/crj/rectangle.rs).
+At `897c25df` the
 [rectangle recognizer](../../crates/triplelight-exec/src/path/source/factors.rs)
 requires two unary triple patterns, two distinct endpoint slots, a known
 single-predicate positive closure, one empty seed and an ungrouped
 non-distinct `COUNT(*)`. It recognizes the final simplified example.
-The richer example specifies the weighted interface and exercises the
-reference algorithm. Its full fused route is outside that revision.
+The richer example exercises the weighted reference algorithm.
+Its full fused route is outside that revision.
 The [packed join prototype](../packed-joint-gcp.md) has its own measured
-revision. Enabling a storage format by itself makes no inference about
-which query operators ran.
+revision. Operator dispatch must be checked separately.
 
 ## 3. Sharing an ordered relation
 
 ### 3.1 Construction and reconstruction
 
-In OSP order all triples of a given predicate $p$ occur in nondecreasing
+We use [The Ring's stable sorting identity](https://doi.org/10.1145/3644824),
+Lemma 3.5. In OSP order all triples of a predicate $p$ occur in nondecreasing
 $(o,s)$ order. Restricting POS to $p$ gives exactly that sequence.
 Let $b_p$ be the number of triples whose predicate precedes $p$.
 PSO supplies predicate counts and hence these starting ranks.
@@ -658,6 +658,25 @@ this gives a lower bound of $K/(K-h+1)$ and leaves a linear factor
 in $1/\epsilon$ open. The bound depends on requiring live proof for
 every occurrence.
 
+**Proposition 5 (cost of this sweep).** Proposition 4 is tight in its
+dependence on $\epsilon$ for this controller. Take even $n\ge4$,
+$h=2n$ and $K=m=2n+1$. All requested lists are empty. Either list
+end proves a negative. A triangular sequence of requests sets up
+exactly one token of each height $0,\ldots,m-1$ in each role. Every
+threshold now selects $m-1$ tokens. Request a pair sitting one below
+the two cutoffs. Both increments would make the load $m+1$, forcing
+the scan onward. Successive thresholds force a lowering and
+reversal after $m$ repairs. A carefully chosen root can advance again
+at the next threshold. This rotates the assignment of heights to
+roots without changing their distribution after a pass.
+
+The [fixed rotations](sweep.md) force $n^2$ passes at $m-1$ purchases
+each while the same $2n$ offline tokens cover every request after
+setup. Requests with fresh endpoints extend a matching to the
+offline schedule's cost $m+n$. Thus $W/D_h\ge n^2(m-1)/(m+n)$ with
+$\epsilon=1/(2n)$. This obstruction exploits the sweep's update order.
+The gap for other deterministic policies remains open.
+
 ### 5.6 Independent oracle
 
 Each monotone decision predicate has finitely many maximal false
@@ -696,12 +715,9 @@ Independent answers check the graph and result separately.
 
 ## 6. Evaluation
 
-We ask whether a smaller index makes a query cheaper, whether the join
-can avoid materializing demand, and how much traversal work survives
-an end-to-end cost accounting. The following experiments have different
-graphs, binary revisions and resource limits. We identify the comparison
-unit in each table. A ratio above one favors the treatment when the
-numerator is the control.
+We distinguish changes to storage, intermediate bindings and search
+from their effect on complete answers. A control-to-treatment time
+ratio above one favors the treatment.
 
 ### 6.1 Inputs, clocks and validation
 
@@ -730,13 +746,11 @@ materializes terms where that interface is measured. A worker restart
 can change later cache history. Independent process starts form the
 replication units in repeated studies. A single sweep supports a census.
 
-The typed comparison checks binding names, term kinds, lexical forms,
-datatypes, languages, unbound slots and multiplicities. Order-sensitive
-results need a sequence check that respects permissible ties. Blank-node
-identity can require graph-isomorphic comparisons. The full sweeps
-classify unsupported blank-node outputs separately. Neither a row
-count nor agreement between two APIs of the same executor establishes
-independent equivalence.
+Typed comparison checks names, term kinds, lexical forms, datatypes,
+languages, unbound slots and multiplicities. Ordered answers require
+sequence checks allowing ties. The full sweeps separate unsupported
+blank-node answers. Agreement between two APIs of the same executor
+cannot establish independent equivalence.
 
 For §2 a [training suite](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/bench/vldb/system/oxigraph.md) crosses
 seven graph families with four sizes and nine queries. PyOxigraph
@@ -947,9 +961,8 @@ It delivered 83,006 events on those streams against a summed optimum
 of 30,978 and abandoned 5,836 events elsewhere. The largest individual
 ratio was $57/11$. The paired reset policy completed 2,632 streams,
 including all 2,076 with finite $D_2$. Its 45,192 successful and
-12,776 abandoned events describe a different population. These small
-exact checks test the accounting. Process memory and latency need
-separate experiments.
+12,776 abandoned events describe a different population.
+These checks price logical events only.
 
 The separate integer sweep check (`docs/crj-heights.md`) covers
 six capacity pairs across the same 5,392 instances. Of the 32,352
@@ -962,6 +975,12 @@ all 4,096 graph streams at these capacities, 76 refusals discarded
 reversed. On 2,076 feasible graph streams the sweep used 32,940
 events against 29,030 for `near`. These finite checks do not estimate
 how often a production workload would favor each policy.
+
+For Proposition 5 with 65 online slots and 64 offline, the sweep
+bought 67,824 events on 68,769 requests. The exact offline cost
+was 97. The [checker](sweep.py) verifies all purchases, service
+decisions and matching endpoints on eight instances, including
+replicated streams with up to 727 slots.
 
 ### 6.6 What reaches the operator on WDBench?
 
