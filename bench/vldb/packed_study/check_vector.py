@@ -23,7 +23,7 @@ class Scatter(Store):
         super().__init__(n)
         require(mode in VECTORS, "unknown vector mode")
         self.mode = mode
-        self.segments = self.requests = self.pages = 0
+        self.segments = self.requests = self.pages = self.longest = 0
 
     def release(self, chain):
         require(chain, "empty vector span")
@@ -31,8 +31,12 @@ class Scatter(Store):
             b != a + 1 for a, b in pairwise(chain))
         self.pages += len(chain)
         self.segments += count
+        self.longest = max(self.longest, count)
         self.requests += (count + WIDTH - 1) // WIDTH
         self.still += 1
+        self.recycle(chain)
+
+    def recycle(self, chain):
         self.free.extend(reversed(chain) if self.mode == "preserve" else chain)
 
     def expected(self, pool, events):
@@ -51,12 +55,12 @@ class Scatter(Store):
                     interrupted=interrupted, partial=partial, fallback=fallback, bytes=self.inserted)
 
 
-def simulate(row, spec, layouts):
+def simulate(row, spec, layouts, *, writer=None, diagnostics=()):
     mode = row["mode"]
     _, files, common, _, trace, model, emitted = spec
-    if not files or mode not in VECTORS:
+    if not files or mode not in VECTORS and writer is None:
         return predict(row, spec, layouts)
-    writer = Scatter(mode)
+    writer = writer or Scatter(mode)
     pool, copies = pooled(trace, store=writer)
     require(pool == model[0], "changed pool schedule")
     memory = observed_layout(row["events"], layouts)
@@ -67,7 +71,7 @@ def simulate(row, spec, layouts):
               line("pool", dict(scenario="configured", page=PAGE, pages=PAGES, intervals=SLOTS,
                                 **memory, **pool)),
               line("choice", dict(scenario="configured", slots="pool", runs=pool["runs"])),
-              line("vector", vector), line("copies", copies), line("emitted", emitted),
+              line("vector", vector), *diagnostics, line("copies", copies), line("emitted", emitted),
               line("writes", dict(payload_directory=2*pool["runs"], header_footer=2))]
     require(events == row["events"], f"wrong vector events for {row['graph']} {row['case']} {mode}")
     writes = 2 + 2*pool["direct"] + vector["submissions"] + vector["fallback"]

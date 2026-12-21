@@ -1,0 +1,323 @@
+{
+  "outputs": 546,
+  "vetoes": 78,
+  "metadata": {
+    "interval": 20,
+    "controller": 2016,
+    "metadata": 8168
+  },
+  "totals": {
+    "auto": {
+      "runs": 1035,
+      "writes": 2112,
+      "emitted": 20381604,
+      "wall_ns": 1817761083,
+      "issue_ns": 0,
+      "emit_ns": 0,
+      "inserted": 20189566,
+      "moved": 2177064,
+      "total": 22366630,
+      "peak_rss": 5734400
+    },
+    "pool": {
+      "runs": 521,
+      "writes": 1084,
+      "emitted": 20381604,
+      "wall_ns": 1445218252,
+      "issue_ns": 0,
+      "emit_ns": 0,
+      "inserted": 20321102,
+      "moved": 39255040,
+      "total": 59576142,
+      "peak_rss": 5816320
+    },
+    "pages": {
+      "runs": 521,
+      "writes": 1467,
+      "emitted": 20381604,
+      "wall_ns": 1394813916,
+      "issue_ns": 23591774,
+      "emit_ns": 23966839,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "pages": 40141,
+      "spans": 898,
+      "segments": 40141,
+      "submissions": 1281,
+      "partial": 0,
+      "interrupted": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "longest": 464,
+      "peak_rss": 5881856
+    },
+    "adjacent": {
+      "runs": 521,
+      "writes": 1347,
+      "emitted": 20381604,
+      "wall_ns": 1421796458,
+      "issue_ns": 25996892,
+      "emit_ns": 26413717,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "pages": 40141,
+      "spans": 898,
+      "segments": 32602,
+      "submissions": 1161,
+      "partial": 0,
+      "interrupted": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "longest": 464,
+      "peak_rss": 5898240
+    },
+    "preserve": {
+      "runs": 521,
+      "writes": 1299,
+      "emitted": 20381604,
+      "wall_ns": 1369933921,
+      "issue_ns": 15677210,
+      "emit_ns": 16078505,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "pages": 40141,
+      "spans": 898,
+      "segments": 28983,
+      "submissions": 1113,
+      "partial": 0,
+      "interrupted": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "longest": 271,
+      "peak_rss": 5832704
+    },
+    "first": {
+      "runs": 521,
+      "writes": 1238,
+      "emitted": 20381604,
+      "wall_ns": 1447605000,
+      "issue_ns": 30331769,
+      "emit_ns": 30748703,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "pages": 40141,
+      "spans": 898,
+      "segments": 24106,
+      "submissions": 1052,
+      "partial": 0,
+      "interrupted": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "longest": 180,
+      "peak_rss": 5865472
+    },
+    "dyadic": {
+      "runs": 521,
+      "writes": 1084,
+      "emitted": 20381604,
+      "wall_ns": 1437273080,
+      "issue_ns": 27677327,
+      "emit_ns": 28036121,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "pages": 40141,
+      "spans": 898,
+      "segments": 7967,
+      "submissions": 898,
+      "partial": 0,
+      "interrupted": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "longest": 58,
+      "peak_rss": 5865472
+    },
+    "deferred": {
+      "runs": 521,
+      "writes": 1084,
+      "emitted": 20381604,
+      "wall_ns": 1485556251,
+      "issue_ns": 19004464,
+      "emit_ns": 19369204,
+      "inserted": 20321102,
+      "moved": 0,
+      "total": 20321102,
+      "pages": 40141,
+      "spans": 898,
+      "segments": 8265,
+      "submissions": 898,
+      "partial": 0,
+      "interrupted": 0,
+      "fallback": 0,
+      "bytes": 20321102,
+      "longest": 55,
+      "peak_rss": 5718016
+    }
+  },
+  "comparisons": {
+    "auto": {
+      "wins": 0,
+      "losses": 0
+    },
+    "pool": {
+      "wins": 17,
+      "losses": 1
+    },
+    "pages": {
+      "wins": 17,
+      "losses": 4
+    },
+    "adjacent": {
+      "wins": 17,
+      "losses": 3
+    },
+    "preserve": {
+      "wins": 17,
+      "losses": 3
+    },
+    "first": {
+      "wins": 17,
+      "losses": 1
+    },
+    "dyadic": {
+      "wins": 17,
+      "losses": 1
+    },
+    "deferred": {
+      "wins": 17,
+      "losses": 1
+    }
+  },
+  "repeated": {
+    "preserve": {
+      "issue_ns": [
+        205797460,
+        18539615,
+        153173503,
+        25907399,
+        113559286,
+        26525972
+      ],
+      "emit_ns": [
+        206268343,
+        19000616,
+        153621177,
+        26336051,
+        114004155,
+        27391505
+      ],
+      "wall_ns": [
+        1906611668,
+        1610119002,
+        1887754502,
+        1718053002,
+        1699190250,
+        1849772248
+      ],
+      "submissions": [
+        1113,
+        1113,
+        1113,
+        1113,
+        1113,
+        1113
+      ],
+      "bytes": [
+        20321102,
+        20321102,
+        20321102,
+        20321102,
+        20321102,
+        20321102
+      ]
+    },
+    "dyadic": {
+      "issue_ns": [
+        291436291,
+        18028659,
+        112224920,
+        28699581,
+        119494794,
+        16953380
+      ],
+      "emit_ns": [
+        291966620,
+        18374171,
+        112597459,
+        29050240,
+        119860956,
+        17531538
+      ],
+      "wall_ns": [
+        1907158542,
+        1832748585,
+        1788131166,
+        1619518292,
+        1712553457,
+        1782122502
+      ],
+      "submissions": [
+        898,
+        898,
+        898,
+        898,
+        898,
+        898
+      ],
+      "bytes": [
+        20321102,
+        20321102,
+        20321102,
+        20321102,
+        20321102,
+        20321102
+      ]
+    },
+    "deferred": {
+      "issue_ns": [
+        154851925,
+        15986021,
+        116392336,
+        25775589,
+        112327286,
+        20210982
+      ],
+      "emit_ns": [
+        155234980,
+        16336396,
+        116761166,
+        26235149,
+        112699093,
+        20624128
+      ],
+      "wall_ns": [
+        1730102751,
+        1700465499,
+        1830023628,
+        1569368541,
+        1713069748,
+        1775861290
+      ],
+      "submissions": [
+        898,
+        898,
+        898,
+        898,
+        898,
+        898
+      ],
+      "bytes": [
+        20321102,
+        20321102,
+        20321102,
+        20321102,
+        20321102,
+        20321102
+      ]
+    }
+  }
+}
