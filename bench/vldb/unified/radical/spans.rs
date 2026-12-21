@@ -1,0 +1,240 @@
+//! Start-ordered rule spans. Laminar ranges follow their nearest active
+//! parent. Otherwise an implicit interval tree prunes by largest end.
+use super::packed::{invalid, Column};
+use crate::contract::Work;
+use std::cmp::Reverse;
+use std::io;
+use std::ops::Range;
+
+pub(super) struct Spans {
+    starts: Column,
+    lengths: Column,
+    links: Column,
+    crossing: bool,
+}
+
+fn maxima(
+    block: Range<usize>,
+    range: &mut impl FnMut(usize) -> Range<usize>,
+    links: &mut [u64],
+) -> usize {
+    if block.is_empty() {
+        return 0;
+    }
+    let mid = block.start + block.len() / 2;
+    let end = range(mid).end;
+    let left = maxima(block.start..mid, range, links);
+    let right = maxima(mid + 1..block.end, range, links);
+    let furthest = end.max(left).max(right);
+    links[mid] = (furthest - end) as u64;
+    furthest
+}
+
+fn navigation(n: usize, mut range: impl FnMut(usize) -> Range<usize>) -> (bool, Vec<u64>) {
+    let mut path: Vec<(usize, usize)> = Vec::new();
+    let mut links = vec![0; n];
+    for i in 0..n {
+        let span = range(i);
+        while path.last().is_some_and(|&(_, e)| e <= span.start) {
+            path.pop();
+        }
+        if let Some(&(parent, end)) = path.last() {
+            if span.end > end {
+                drop(path);
+                maxima(0..n, &mut range, &mut links);
+                return (true, links);
+            }
+            links[i] = (i - parent) as u64;
+        }
+        path.push((i, span.end));
+    }
+    (false, links)
+}
+
+impl Spans {
+    pub fn build(starts: &[u64], lengths: &[u64]) -> Self {
+        let (starts, lengths) = if lengths.iter().all(|&l| l == 1) {
+            (&[][..], &[][..])
+        } else {
+            (starts, lengths)
+        };
+        let (crossing, links) = navigation(starts.len(), |h| {
+            starts[h] as usize..(starts[h] + lengths[h]) as usize
+        });
+        Self::open(
+            Column::new(starts),
+            Column::new(lengths),
+            Column::new(&links),
+            crossing,
+        )
+    }
+
+    pub fn open(starts: Column, lengths: Column, links: Column, crossing: bool) -> Self {
+        Self {
+            starts,
+            lengths,
+            links,
+            crossing,
+        }
+    }
+
+    pub fn columns(&self) -> [&Column; 3] {
+        [&self.starts, &self.lengths, &self.links]
+    }
+
+    pub fn implicit(&self) -> bool {
+        self.starts.len() == 0
+    }
+
+    /// Call only on constructed or validated spans. A canonical parent
+    /// column with no bits must be constant zero because the first is zero.
+    pub fn partitioned(&self) -> bool {
+        !self.crossing && self.links.bytes() == 0
+    }
+
+    pub fn crossing(&self) -> bool {
+        self.crossing
+    }
+
+    pub fn validate(&self, subjects: usize, heads: usize) -> io::Result<()> {
+        if self.starts.len() != self.lengths.len() || self.links.len() != self.starts.len() {
+            return Err(invalid());
+        }
+        if self.starts.len() == 0 {
+            return if heads == subjects && !self.crossing {
+                Ok(())
+            } else {
+                Err(invalid())
+            };
+        }
+        if self.starts.len() != heads {
+            return Err(invalid());
+        }
+        let mut w = Work::default();
+        let mut previous = None;
+        let mut covered = 0;
+        for i in 0..heads {
+            let start = self.starts.get(i, &mut w) as usize;
+            let len = self.lengths.get(i, &mut w) as usize;
+            if start > covered || start >= subjects || len == 0 || len > subjects - start {
+                return Err(invalid());
+            }
+            let end = start + len;
+            if previous.is_some_and(|p| p >= (start, Reverse(end))) {
+                return Err(invalid());
+            }
+            previous = Some((start, Reverse(end)));
+            covered = covered.max(end);
+        }
+        let (crossing, links) = navigation(heads, |i| self.span(i, &mut w));
+        if covered != subjects || self.crossing != crossing || self.links != Column::new(&links) {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+
+    pub fn span(&self, id: usize, w: &mut Work) -> Range<usize> {
+        if self.starts.len() == 0 {
+            return id..id + 1;
+        }
+        let start = self.starts.get(id, w) as usize;
+        start..start + self.lengths.get(id, w) as usize
+    }
+
+    /// The boolean given to the visitor certifies a singleton result when
+    /// known. Crossing ranges can require merging several label lists.
+    pub fn covering(
+        &self,
+        rank: usize,
+        w: &mut Work,
+        mut emit: impl FnMut(usize, bool, &mut Work) -> bool,
+    ) -> bool {
+        if self.starts.len() == 0 {
+            return emit(rank, true, w);
+        }
+        if self.crossing {
+            return self.stab(0..self.starts.len(), rank, w, &mut emit);
+        }
+        let (mut low, mut high) = (0, self.starts.len());
+        while high - low > 1 {
+            let mid = low + (high - low) / 2;
+            if self.starts.get(mid, w) <= rank as u64 {
+                low = mid;
+            } else {
+                high = mid;
+            }
+        }
+        let mut first = true;
+        loop {
+            let delta = self.links.get(low, w) as usize;
+            if self.span(low, w).end > rank {
+                if !emit(low, first && delta == 0, w) {
+                    return false;
+                }
+                first = false;
+            }
+            if delta == 0 {
+                return true;
+            }
+            low -= delta;
+        }
+    }
+
+    /// Visit each overlapping interval once. Those beginning at the
+    /// left boundary are already included by the point query.
+    pub fn intersecting(
+        &self,
+        window: Range<usize>,
+        w: &mut Work,
+        mut emit: impl FnMut(usize, Range<usize>, &mut Work),
+    ) {
+        if window.is_empty() {
+            return;
+        }
+        if self.implicit() {
+            for i in window {
+                emit(i, i..i + 1, w);
+            }
+            return;
+        }
+        self.covering(window.start, w, |i, _, w| {
+            let end = self.span(i, w).end.min(window.end);
+            emit(i, window.start..end, w);
+            true
+        });
+        let start = super::partition(0..self.starts.len(), |i| {
+            self.starts.get(i, w) <= window.start as u64
+        });
+        for i in start..self.starts.len() {
+            let span = self.span(i, w);
+            if span.start >= window.end {
+                break;
+            }
+            emit(i, span.start..span.end.min(window.end), w);
+        }
+    }
+
+    fn stab(
+        &self,
+        block: Range<usize>,
+        rank: usize,
+        w: &mut Work,
+        emit: &mut impl FnMut(usize, bool, &mut Work) -> bool,
+    ) -> bool {
+        if block.is_empty() {
+            return true;
+        }
+        let mid = block.start + block.len() / 2;
+        let here = self.span(mid, w);
+        if here.end + self.links.get(mid, w) as usize <= rank {
+            return true;
+        }
+        if here.start > rank {
+            return self.stab(block.start..mid, rank, w, emit);
+        }
+        if here.end > rank && !emit(mid, false, w) {
+            return false;
+        }
+        self.stab(block.start..mid, rank, w, emit) && self.stab(mid + 1..block.end, rank, w, emit)
+    }
+}

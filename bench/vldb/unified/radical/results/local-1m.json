@@ -1,0 +1,4269 @@
+{
+  "sha256": "0658ad38473e8f9ebf46b98145f2581ebb35b79a1cd56b4177845c9a173ba0fb",
+  "processes": 48,
+  "cases": {
+    "identical": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 16,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 2000064,
+          "navigation": 8,
+          "replicas": 656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 2656531,
+          "index_bpt": 2.65653,
+          "build_ns": 65515833.5,
+          "encode_ns": 1356312.0,
+          "open_ns": 6933042.0,
+          "process_peak_bytes": 94879744,
+          "process_cpu_s": 0.52
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 46880,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 354.5,
+            "p95_ns": 1166,
+            "p99_ns": 1542
+          },
+          "forward": {
+            "sum": 508,
+            "read": 88312,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 500,
+            "p99_ns": 542
+          },
+          "prefix_count": {
+            "sum": 7937500,
+            "read": 127025376,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 142312.5,
+            "p95_ns": 145041,
+            "p99_ns": 439833
+          },
+          "reverse": {
+            "sum": 7937500,
+            "read": 190525376,
+            "decoded": 7937500,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 378041.5,
+            "p95_ns": 389458,
+            "p99_ns": 399292
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 119320,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 500,
+            "p99_ns": 1000
+          },
+          "common": {
+            "sum": 7937500,
+            "read": 254053824,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 396646.0,
+            "p95_ns": 869250,
+            "p99_ns": 1289542
+          },
+          "intersection": {
+            "sum": 7937500,
+            "read": 317553824,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 531312.5,
+            "p95_ns": 1199750,
+            "p99_ns": 2036292
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 49501632,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 6276750.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 50750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 12018229.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 50750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 15914229.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 24001104,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 21766396.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 24001088,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 5723604.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 24003168,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 13834041.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 24001344,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 5401583.5
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 16,
+          "rules": 1,
+          "tokens": 16,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 16,
+          "navigation": 8,
+          "replicas": 16,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 243,
+          "index_bpt": 0.00024,
+          "build_ns": 16513896.0,
+          "encode_ns": 3249.5,
+          "open_ns": 270083.0,
+          "process_peak_bytes": 27901952,
+          "process_cpu_s": 0.275
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 31328,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 125.0,
+            "p95_ns": 250,
+            "p99_ns": 333
+          },
+          "forward": {
+            "sum": 508,
+            "read": 92888,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 166.0,
+            "p95_ns": 208,
+            "p99_ns": 333
+          },
+          "prefix_count": {
+            "sum": 7937500,
+            "read": 25880,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 42.0,
+            "p95_ns": 83,
+            "p99_ns": 125
+          },
+          "reverse": {
+            "sum": 7937500,
+            "read": 63525880,
+            "decoded": 7937500,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 185542.0,
+            "p95_ns": 529208,
+            "p99_ns": 858625
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 123896,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 167.0,
+            "p95_ns": 209,
+            "p99_ns": 250
+          },
+          "common": {
+            "sum": 7937500,
+            "read": 55344,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 83.0,
+            "p95_ns": 125,
+            "p99_ns": 125
+          },
+          "intersection": {
+            "sum": 7937500,
+            "read": 63555344,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 154125.0,
+            "p95_ns": 155500,
+            "p99_ns": 159125
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 2448,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 15,
+            "calls": 6,
+            "median_ns": 395.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 53000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 13196021.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 53000000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 17377312.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 8001168,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 16669687.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 8001152,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 2484562.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 8003232,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 8577146.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 8001408,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 4489958.5
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 16,
+          "rules": 1,
+          "tokens": 16,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 16,
+          "navigation": 8,
+          "replicas": 16,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 243,
+          "index_bpt": 0.00024,
+          "build_ns": 22782333.0,
+          "encode_ns": 7417.0,
+          "open_ns": 269687.5,
+          "process_peak_bytes": 28540928,
+          "process_cpu_s": 0.26
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 31328,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 83.0,
+            "p95_ns": 125,
+            "p99_ns": 167
+          },
+          "forward": {
+            "sum": 508,
+            "read": 92888,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 167.0,
+            "p95_ns": 209,
+            "p99_ns": 292
+          },
+          "prefix_count": {
+            "sum": 7937500,
+            "read": 25880,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 42.0,
+            "p95_ns": 83,
+            "p99_ns": 84
+          },
+          "reverse": {
+            "sum": 7937500,
+            "read": 63525880,
+            "decoded": 7937500,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 185500.0,
+            "p95_ns": 522500,
+            "p99_ns": 655709
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 123896,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 167.0,
+            "p95_ns": 209,
+            "p99_ns": 250
+          },
+          "common": {
+            "sum": 7937500,
+            "read": 55344,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 83.0,
+            "p95_ns": 125,
+            "p99_ns": 167
+          },
+          "intersection": {
+            "sum": 7937500,
+            "read": 63555344,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 154000.0,
+            "p95_ns": 155542,
+            "p99_ns": 157458
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 2448,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 15,
+            "calls": 6,
+            "median_ns": 437.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 53000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 8982604.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 53000000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 14239645.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 8001168,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 13853354.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 8001152,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 2480250.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 8003232,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 7948896.5
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 8001408,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 2486500.0
+          }
+        }
+      }
+    },
+    "cluster": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 128500,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 2690704,
+          "navigation": 273064,
+          "replicas": 2281256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 5245227,
+          "index_bpt": 5.24523,
+          "build_ns": 76127584.0,
+          "encode_ns": 3009646.0,
+          "open_ns": 13811187.5,
+          "process_peak_bytes": 105725952,
+          "process_cpu_s": 0.56
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 94272,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 250.0,
+            "p95_ns": 833,
+            "p99_ns": 1292
+          },
+          "forward": {
+            "sum": 508,
+            "read": 206632,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 584.0,
+            "p95_ns": 792,
+            "p99_ns": 1250
+          },
+          "prefix_count": {
+            "sum": 27766,
+            "read": 526440,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 916,
+            "p99_ns": 1000
+          },
+          "reverse": {
+            "sum": 27766,
+            "read": 748568,
+            "decoded": 27766,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1542.0,
+            "p95_ns": 4334,
+            "p99_ns": 4958
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 128456,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 562.0,
+            "p95_ns": 917,
+            "p99_ns": 1041
+          },
+          "common": {
+            "sum": 27766,
+            "read": 1111128,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2083.0,
+            "p95_ns": 4334,
+            "p99_ns": 4500
+          },
+          "intersection": {
+            "sum": 27766,
+            "read": 1333256,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2458.0,
+            "p95_ns": 5125,
+            "p99_ns": 5125
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54006912,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4308396.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 9430313.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 23828354.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 31004392,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 92352333.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 33059256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 6893604.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 112635552,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 46968271.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 35372256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 10850375.0
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 128500,
+          "rules": 64212,
+          "tokens": 152496,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 1108024,
+          "navigation": 337280,
+          "replicas": 460512,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 1906019,
+          "index_bpt": 1.90602,
+          "build_ns": 34169583.5,
+          "encode_ns": 872062.5,
+          "open_ns": 7708125.0,
+          "process_peak_bytes": 59260928,
+          "process_cpu_s": 0.545
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 97696,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 3125,
+            "p99_ns": 7708
+          },
+          "forward": {
+            "sum": 508,
+            "read": 260824,
+            "decoded": 508,
+            "sorted": 508,
+            "buffered": 508,
+            "calls": 254,
+            "median_ns": 1604.5,
+            "p95_ns": 2708,
+            "p99_ns": 3916
+          },
+          "prefix_count": {
+            "sum": 27766,
+            "read": 122896,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 437.5,
+            "p95_ns": 959,
+            "p99_ns": 1291
+          },
+          "reverse": {
+            "sum": 27766,
+            "read": 345024,
+            "decoded": 27766,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1042.0,
+            "p95_ns": 2708,
+            "p99_ns": 2750
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 175760,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 127,
+            "calls": 254,
+            "median_ns": 667.0,
+            "p95_ns": 1000,
+            "p99_ns": 1167
+          },
+          "common": {
+            "sum": 27766,
+            "read": 249768,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 708.5,
+            "p95_ns": 1167,
+            "p99_ns": 1209
+          },
+          "intersection": {
+            "sum": 27766,
+            "read": 471896,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1000.0,
+            "p95_ns": 2292,
+            "p99_ns": 2333
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 41480256,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 577914,
+            "calls": 6,
+            "median_ns": 3676625.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 78481216,
+            "decoded": 1000000,
+            "sorted": 995968,
+            "buffered": 995968,
+            "calls": 2,
+            "median_ns": 23360041.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 78481216,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 24091854.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 22259960,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 61948062.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 24314824,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 5075541.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 103891120,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 41164853.5
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 26627824,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 5412979.0
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 128500,
+          "rules": 63720,
+          "tokens": 142220,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 1069928,
+          "navigation": 336784,
+          "replicas": 437632,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 1844547,
+          "index_bpt": 1.84455,
+          "build_ns": 50286646.0,
+          "encode_ns": 840833.5,
+          "open_ns": 8651187.5,
+          "process_peak_bytes": 59424768,
+          "process_cpu_s": 0.565
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 96464,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 1000,
+            "p99_ns": 1208
+          },
+          "forward": {
+            "sum": 508,
+            "read": 260976,
+            "decoded": 508,
+            "sorted": 508,
+            "buffered": 508,
+            "calls": 254,
+            "median_ns": 916.0,
+            "p95_ns": 1500,
+            "p99_ns": 2083
+          },
+          "prefix_count": {
+            "sum": 27766,
+            "read": 108784,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 500,
+            "p99_ns": 625
+          },
+          "reverse": {
+            "sum": 27766,
+            "read": 330912,
+            "decoded": 27766,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 958.0,
+            "p95_ns": 1000,
+            "p99_ns": 1083
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 175768,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 127,
+            "calls": 254,
+            "median_ns": 416.0,
+            "p95_ns": 500,
+            "p99_ns": 666
+          },
+          "common": {
+            "sum": 27766,
+            "read": 219064,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 458,
+            "p99_ns": 583
+          },
+          "intersection": {
+            "sum": 27766,
+            "read": 441192,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 916.0,
+            "p95_ns": 959,
+            "p99_ns": 1042
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 40931832,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 573486,
+            "calls": 6,
+            "median_ns": 3207896.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 78472600,
+            "decoded": 1000000,
+            "sorted": 999840,
+            "buffered": 999840,
+            "calls": 2,
+            "median_ns": 23409167.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 78472600,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 24156500.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 21702456,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 70107562.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 23757320,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 8169166.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 103333616,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 41176479.5
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 26070320,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 5284479.0
+          }
+        }
+      }
+    },
+    "stripe": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 128500,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 2690704,
+          "navigation": 273064,
+          "replicas": 2281256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 5245227,
+          "index_bpt": 5.24523,
+          "build_ns": 75813562.5,
+          "encode_ns": 3685875.0,
+          "open_ns": 22208270.5,
+          "process_peak_bytes": 109576192,
+          "process_cpu_s": 0.5700000000000001
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 94048,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 1417,
+            "p99_ns": 1708
+          },
+          "forward": {
+            "sum": 508,
+            "read": 206688,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1000.0,
+            "p95_ns": 1292,
+            "p99_ns": 1958
+          },
+          "prefix_count": {
+            "sum": 27766,
+            "read": 526072,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 875.0,
+            "p95_ns": 2042,
+            "p99_ns": 2084
+          },
+          "reverse": {
+            "sum": 27766,
+            "read": 748200,
+            "decoded": 27766,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1584.0,
+            "p95_ns": 4125,
+            "p99_ns": 4166
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 128456,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 479.0,
+            "p95_ns": 750,
+            "p99_ns": 834
+          },
+          "common": {
+            "sum": 27766,
+            "read": 1116464,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2104.0,
+            "p95_ns": 4250,
+            "p99_ns": 4417
+          },
+          "intersection": {
+            "sum": 27766,
+            "read": 1338592,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2459.0,
+            "p95_ns": 5291,
+            "p99_ns": 6000
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54006912,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4209792.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 10020854.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 16644312.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 31004392,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 81502437.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 33059256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 6977688.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 112635552,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 44494520.5
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 35372256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 7425020.5
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 128500,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 2690704,
+          "navigation": 273064,
+          "replicas": 2281256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 5245227,
+          "index_bpt": 5.24523,
+          "build_ns": 86266166.5,
+          "encode_ns": 2498021.0,
+          "open_ns": 12463750.0,
+          "process_peak_bytes": 103235584,
+          "process_cpu_s": 0.585
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 94048,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 917,
+            "p99_ns": 1958
+          },
+          "forward": {
+            "sum": 508,
+            "read": 206688,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 584.0,
+            "p95_ns": 1084,
+            "p99_ns": 2042
+          },
+          "prefix_count": {
+            "sum": 27766,
+            "read": 526072,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 917,
+            "p99_ns": 1917
+          },
+          "reverse": {
+            "sum": 27766,
+            "read": 748200,
+            "decoded": 27766,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1542.0,
+            "p95_ns": 1625,
+            "p99_ns": 1666
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 128456,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 292.0,
+            "p95_ns": 417,
+            "p99_ns": 500
+          },
+          "common": {
+            "sum": 27766,
+            "read": 1116464,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2000.0,
+            "p95_ns": 2167,
+            "p99_ns": 3209
+          },
+          "intersection": {
+            "sum": 27766,
+            "read": 1338592,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2375.0,
+            "p95_ns": 2500,
+            "p99_ns": 2583
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54006912,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4412604.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 11942708.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 17530021.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 31004392,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 82565417.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 33059256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 7012250.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 112635552,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 45280521.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 35372256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 13462625.0
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 128500,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 2690704,
+          "navigation": 273064,
+          "replicas": 2281256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 5245227,
+          "index_bpt": 5.24523,
+          "build_ns": 97756729.5,
+          "encode_ns": 2547041.5,
+          "open_ns": 12290250.0,
+          "process_peak_bytes": 104103936,
+          "process_cpu_s": 0.585
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 94048,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 875,
+            "p99_ns": 1500
+          },
+          "forward": {
+            "sum": 508,
+            "read": 206688,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 584.0,
+            "p95_ns": 833,
+            "p99_ns": 1333
+          },
+          "prefix_count": {
+            "sum": 27766,
+            "read": 526072,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 875,
+            "p99_ns": 958
+          },
+          "reverse": {
+            "sum": 27766,
+            "read": 748200,
+            "decoded": 27766,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1542.0,
+            "p95_ns": 1625,
+            "p99_ns": 1708
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 128456,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 333.0,
+            "p95_ns": 417,
+            "p99_ns": 459
+          },
+          "common": {
+            "sum": 27766,
+            "read": 1116464,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2000.0,
+            "p95_ns": 2125,
+            "p99_ns": 2250
+          },
+          "intersection": {
+            "sum": 27766,
+            "read": 1338592,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 2375.0,
+            "p95_ns": 2458,
+            "p99_ns": 2500
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54006912,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4397853.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 14350104.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 55250504,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 17073146.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 31004392,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 75408729.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 33059256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 6937562.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 112635552,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 49126271.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 35372256,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 9682729.0
+          }
+        }
+      }
+    },
+    "five": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 200000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 3000008,
+          "navigation": 450000,
+          "replicas": 2406256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 5856467,
+          "index_bpt": 5.85647,
+          "build_ns": 68035896.0,
+          "encode_ns": 2936729.5,
+          "open_ns": 15247666.5,
+          "process_peak_bytes": 102891520,
+          "process_cpu_s": 0.635
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 90240,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 458.0,
+            "p95_ns": 2209,
+            "p99_ns": 6000
+          },
+          "forward": {
+            "sum": 508,
+            "read": 206928,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 791,
+            "p99_ns": 1292
+          },
+          "prefix_count": {
+            "sum": 635,
+            "read": 95584,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 666,
+            "p99_ns": 875
+          },
+          "reverse": {
+            "sum": 635,
+            "read": 100664,
+            "decoded": 635,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 250,
+            "p99_ns": 417
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 127448,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 334.0,
+            "p95_ns": 459,
+            "p99_ns": 542
+          },
+          "common": {
+            "sum": 635,
+            "read": 190592,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 750,
+            "p99_ns": 917
+          },
+          "intersection": {
+            "sum": 635,
+            "read": 195672,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 417,
+            "p99_ns": 459
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54757200,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4578104.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 10721625.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 17278437.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 34801120,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 94140667.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 38000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 7616750.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 165362856,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 66148229.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 41600000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 13565645.5
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 200000,
+          "rules": 31552,
+          "tokens": 504832,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 1992560,
+          "navigation": 450000,
+          "replicas": 1210816,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 3653579,
+          "index_bpt": 3.65358,
+          "build_ns": 64064812.5,
+          "encode_ns": 2980229.0,
+          "open_ns": 21191146.0,
+          "process_peak_bytes": 75612160,
+          "process_cpu_s": 0.67
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 95968,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 1167,
+            "p99_ns": 1458
+          },
+          "forward": {
+            "sum": 508,
+            "read": 243576,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 750.0,
+            "p95_ns": 1167,
+            "p99_ns": 1792
+          },
+          "prefix_count": {
+            "sum": 635,
+            "read": 101552,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 292.0,
+            "p95_ns": 667,
+            "p99_ns": 834
+          },
+          "reverse": {
+            "sum": 635,
+            "read": 106632,
+            "decoded": 635,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 250.0,
+            "p95_ns": 292,
+            "p99_ns": 334
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 164048,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 458.0,
+            "p95_ns": 584,
+            "p99_ns": 709
+          },
+          "common": {
+            "sum": 635,
+            "read": 202616,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 791,
+            "p99_ns": 875
+          },
+          "intersection": {
+            "sum": 635,
+            "read": 207696,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 416.0,
+            "p95_ns": 500,
+            "p99_ns": 500
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 30770400,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 283974,
+            "calls": 6,
+            "median_ns": 2295000.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 72740040,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 15623729.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 72740040,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 22700604.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 44016512,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 87521437.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 47215392,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 9682375.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 174578248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 76192313.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 50815392,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 10693562.0
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 200000,
+          "rules": 14136,
+          "tokens": 226176,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 1304392,
+          "navigation": 450000,
+          "replicas": 540712,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 2295307,
+          "index_bpt": 2.29531,
+          "build_ns": 116771916.5,
+          "encode_ns": 1505645.5,
+          "open_ns": 13495583.5,
+          "process_peak_bytes": 59965440,
+          "process_cpu_s": 0.66
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 93104,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 1750,
+            "p99_ns": 4000
+          },
+          "forward": {
+            "sum": 508,
+            "read": 241264,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 1083.0,
+            "p95_ns": 1792,
+            "p99_ns": 2750
+          },
+          "prefix_count": {
+            "sum": 635,
+            "read": 92536,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 458.0,
+            "p95_ns": 1083,
+            "p99_ns": 1209
+          },
+          "reverse": {
+            "sum": 635,
+            "read": 97616,
+            "decoded": 635,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 395.5,
+            "p95_ns": 584,
+            "p99_ns": 1042
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 161736,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 541.0,
+            "p95_ns": 667,
+            "p99_ns": 916
+          },
+          "common": {
+            "sum": 635,
+            "read": 184464,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 833,
+            "p99_ns": 958
+          },
+          "intersection": {
+            "sum": 635,
+            "read": 189544,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 458,
+            "p99_ns": 500
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 13758048,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 127230,
+            "calls": 6,
+            "median_ns": 1047750.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 71625648,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 16669979.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 71625648,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 22970291.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 29953408,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 95440812.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 33152288,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 6809562.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 160515144,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 66462583.5
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 36752288,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 7541166.5
+          }
+        }
+      }
+    },
+    "hub": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 750258,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 5845088,
+          "navigation": 1875648,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 10377195,
+          "index_bpt": 10.3772,
+          "build_ns": 118648937.5,
+          "encode_ns": 8089541.0,
+          "open_ns": 59119249.5,
+          "process_peak_bytes": 207634432,
+          "process_cpu_s": 1.3450000000000002
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 102264,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 459.0,
+            "p95_ns": 2583,
+            "p99_ns": 3791
+          },
+          "forward": {
+            "sum": 508,
+            "read": 225192,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 1000,
+            "p99_ns": 2000
+          },
+          "prefix_count": {
+            "sum": 945408,
+            "read": 15220976,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 750.0,
+            "p95_ns": 143042,
+            "p99_ns": 144209
+          },
+          "reverse": {
+            "sum": 945408,
+            "read": 22784240,
+            "decoded": 945408,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 584.0,
+            "p95_ns": 352583,
+            "p99_ns": 367750
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 127624,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 708.0,
+            "p95_ns": 833,
+            "p99_ns": 958
+          },
+          "common": {
+            "sum": 945408,
+            "read": 145100944,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 203688.0,
+            "p95_ns": 402292,
+            "p99_ns": 828375
+          },
+          "intersection": {
+            "sum": 945408,
+            "read": 152664208,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 237791.0,
+            "p95_ns": 610792,
+            "p99_ns": 915875
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007824,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4269604.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 54937512,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 13876708.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 54937512,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 23242854.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 64890336,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 139586521.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 76893200,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 15266187.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 613313368,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 276642354.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 90397840,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19255896.0
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 750258,
+          "rules": 62501,
+          "tokens": 875002,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 5751328,
+          "navigation": 2000656,
+          "replicas": 2343768,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 10095955,
+          "index_bpt": 10.09596,
+          "build_ns": 113344979.0,
+          "encode_ns": 4993270.5,
+          "open_ns": 64689291.5,
+          "process_peak_bytes": 197115904,
+          "process_cpu_s": 1.385
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 106520,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 167.0,
+            "p95_ns": 1375,
+            "p99_ns": 3083
+          },
+          "forward": {
+            "sum": 508,
+            "read": 273680,
+            "decoded": 508,
+            "sorted": 508,
+            "buffered": 508,
+            "calls": 254,
+            "median_ns": 1000.0,
+            "p95_ns": 1541,
+            "p99_ns": 2542
+          },
+          "prefix_count": {
+            "sum": 945408,
+            "read": 474824,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 395.5,
+            "p95_ns": 3709,
+            "p99_ns": 6792
+          },
+          "reverse": {
+            "sum": 945408,
+            "read": 8038088,
+            "decoded": 945408,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 292.0,
+            "p95_ns": 185667,
+            "p99_ns": 186500
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 173752,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 127,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 750,
+            "p99_ns": 875
+          },
+          "common": {
+            "sum": 945408,
+            "read": 948600,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 333.0,
+            "p95_ns": 7209,
+            "p99_ns": 7292
+          },
+          "intersection": {
+            "sum": 945408,
+            "read": 8511864,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 334.0,
+            "p95_ns": 154542,
+            "p99_ns": 157042
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 60008232,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562515,
+            "calls": 6,
+            "median_ns": 4532625.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 77638976,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 28375937.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 77638976,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 53649917.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 90890432,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 186173916.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 102893296,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 21582312.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 639313464,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 355878646.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 116397936,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 28079416.5
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 750258,
+          "rules": 62501,
+          "tokens": 875002,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 5751328,
+          "navigation": 2000656,
+          "replicas": 2343768,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 10095955,
+          "index_bpt": 10.09596,
+          "build_ns": 119533520.5,
+          "encode_ns": 5330521.0,
+          "open_ns": 75779937.5,
+          "process_peak_bytes": 197820416,
+          "process_cpu_s": 1.3900000000000001
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 106520,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 2916,
+            "p99_ns": 5875
+          },
+          "forward": {
+            "sum": 508,
+            "read": 273680,
+            "decoded": 508,
+            "sorted": 508,
+            "buffered": 508,
+            "calls": 254,
+            "median_ns": 1166.0,
+            "p95_ns": 2833,
+            "p99_ns": 6209
+          },
+          "prefix_count": {
+            "sum": 945408,
+            "read": 474824,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 3750,
+            "p99_ns": 7250
+          },
+          "reverse": {
+            "sum": 945408,
+            "read": 8038088,
+            "decoded": 945408,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 187292,
+            "p99_ns": 205958
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 173752,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 127,
+            "calls": 254,
+            "median_ns": 667.0,
+            "p95_ns": 792,
+            "p99_ns": 1167
+          },
+          "common": {
+            "sum": 945408,
+            "read": 948600,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 417.0,
+            "p95_ns": 7291,
+            "p99_ns": 7375
+          },
+          "intersection": {
+            "sum": 945408,
+            "read": 8511864,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 541.5,
+            "p95_ns": 154417,
+            "p99_ns": 348167
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 60008232,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562515,
+            "calls": 6,
+            "median_ns": 4841458.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 77638976,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 30660979.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 77638976,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 32252688.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 90890432,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 149640396.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 102893296,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 17987979.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 639313464,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 260457625.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 116397936,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 21652333.5
+          }
+        }
+      }
+    },
+    "random": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 1000000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 4750000,
+          "navigation": 2500000,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 9906459,
+          "index_bpt": 9.90646,
+          "build_ns": 116690166.5,
+          "encode_ns": 4889166.5,
+          "open_ns": 57879208.0,
+          "process_peak_bytes": 223428608,
+          "process_cpu_s": 1.5
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 98320,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 395.5,
+            "p95_ns": 1250,
+            "p99_ns": 1917
+          },
+          "forward": {
+            "sum": 508,
+            "read": 225296,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 2625,
+            "p99_ns": 5875
+          },
+          "prefix_count": {
+            "sum": 127,
+            "read": 93904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 333.5,
+            "p95_ns": 875,
+            "p99_ns": 1000
+          },
+          "reverse": {
+            "sum": 127,
+            "read": 94920,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 209.0,
+            "p95_ns": 292,
+            "p99_ns": 375
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 127768,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 541.0,
+            "p95_ns": 708,
+            "p99_ns": 792
+          },
+          "common": {
+            "sum": 127,
+            "read": 187888,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 875,
+            "p99_ns": 1000
+          },
+          "intersection": {
+            "sum": 127,
+            "read": 188904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 416.0,
+            "p95_ns": 500,
+            "p99_ns": 542
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007896,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4274229.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 13131937.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 26530562.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 58001248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 171713979.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 74000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 16918104.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 792250904,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 335387333.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 92000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19450833.5
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 1000000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 4750000,
+          "navigation": 2500000,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 9906459,
+          "index_bpt": 9.90646,
+          "build_ns": 119512562.5,
+          "encode_ns": 5116458.0,
+          "open_ns": 61520000.0,
+          "process_peak_bytes": 225361920,
+          "process_cpu_s": 1.51
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 98320,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 395.5,
+            "p95_ns": 1250,
+            "p99_ns": 1667
+          },
+          "forward": {
+            "sum": 508,
+            "read": 225296,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 2042,
+            "p99_ns": 2750
+          },
+          "prefix_count": {
+            "sum": 127,
+            "read": 93904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 312.5,
+            "p95_ns": 833,
+            "p99_ns": 1000
+          },
+          "reverse": {
+            "sum": 127,
+            "read": 94920,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 209.0,
+            "p95_ns": 291,
+            "p99_ns": 334
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 127768,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 541.0,
+            "p95_ns": 667,
+            "p99_ns": 750
+          },
+          "common": {
+            "sum": 127,
+            "read": 187888,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 584.0,
+            "p95_ns": 834,
+            "p99_ns": 959
+          },
+          "intersection": {
+            "sum": 127,
+            "read": 188904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 416.0,
+            "p95_ns": 500,
+            "p99_ns": 542
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007896,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4281270.5
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 14242541.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 23831624.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 58001248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 181059875.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 74000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 16943104.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 792250904,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 324795563.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 92000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19946813.0
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 1000000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 4750000,
+          "navigation": 2500000,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 9906459,
+          "index_bpt": 9.90646,
+          "build_ns": 129607187.0,
+          "encode_ns": 5431437.5,
+          "open_ns": 70481833.0,
+          "process_peak_bytes": 228884480,
+          "process_cpu_s": 1.545
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 98320,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 458.5,
+            "p95_ns": 1292,
+            "p99_ns": 1833
+          },
+          "forward": {
+            "sum": 508,
+            "read": 225296,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 791.0,
+            "p95_ns": 1834,
+            "p99_ns": 4541
+          },
+          "prefix_count": {
+            "sum": 127,
+            "read": 93904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 312.5,
+            "p95_ns": 833,
+            "p99_ns": 1042
+          },
+          "reverse": {
+            "sum": 127,
+            "read": 94920,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 209.0,
+            "p95_ns": 292,
+            "p99_ns": 334
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 127768,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 542.0,
+            "p95_ns": 667,
+            "p99_ns": 750
+          },
+          "common": {
+            "sum": 127,
+            "read": 187888,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 625.0,
+            "p95_ns": 916,
+            "p99_ns": 1084
+          },
+          "intersection": {
+            "sum": 127,
+            "read": 188904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 416.0,
+            "p95_ns": 459,
+            "p99_ns": 500
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007896,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4422646.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 17071833.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 54750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 33986521.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 58001248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 179948792.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 74000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 17323875.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 792250904,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 339628646.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 92000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19173375.0
+          }
+        }
+      }
+    },
+    "wide": {
+      "flat": {
+        "info": {
+          "subjects": 62500,
+          "labels": 1000000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 10250000,
+          "navigation": 2500000,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 15406459,
+          "index_bpt": 15.40646,
+          "build_ns": 108349375.0,
+          "encode_ns": 7825416.5,
+          "open_ns": 60019625.0,
+          "process_peak_bytes": 236027904,
+          "process_cpu_s": 1.3800000000000001
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 92928,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 395.5,
+            "p95_ns": 1375,
+            "p99_ns": 2709
+          },
+          "forward": {
+            "sum": 508,
+            "read": 213800,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 1000,
+            "p99_ns": 1833
+          },
+          "prefix_count": {
+            "sum": 127,
+            "read": 89152,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 250.0,
+            "p95_ns": 833,
+            "p99_ns": 959
+          },
+          "reverse": {
+            "sum": 127,
+            "read": 90168,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 291,
+            "p99_ns": 334
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 123384,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 625,
+            "p99_ns": 792
+          },
+          "common": {
+            "sum": 127,
+            "read": 178432,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 667.0,
+            "p95_ns": 1042,
+            "p99_ns": 1167
+          },
+          "intersection": {
+            "sum": 127,
+            "read": 179448,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 459,
+            "p99_ns": 542
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007488,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4239833.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 52750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 17847979.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 52750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 30133645.5
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 56001248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 154533416.0
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 72000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 17340791.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 752348464,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 268074958.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 90000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19779562.5
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 62500,
+          "labels": 1000000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 10250000,
+          "navigation": 2500000,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 15406459,
+          "index_bpt": 15.40646,
+          "build_ns": 122184750.0,
+          "encode_ns": 9226417.0,
+          "open_ns": 66566895.5,
+          "process_peak_bytes": 237404160,
+          "process_cpu_s": 1.42
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 92928,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 1834,
+            "p99_ns": 7042
+          },
+          "forward": {
+            "sum": 508,
+            "read": 213800,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 833.0,
+            "p95_ns": 1000,
+            "p99_ns": 2042
+          },
+          "prefix_count": {
+            "sum": 127,
+            "read": 89152,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 270.5,
+            "p95_ns": 875,
+            "p99_ns": 1041
+          },
+          "reverse": {
+            "sum": 127,
+            "read": 90168,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 292,
+            "p99_ns": 334
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 123384,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 541.0,
+            "p95_ns": 667,
+            "p99_ns": 791
+          },
+          "common": {
+            "sum": 127,
+            "read": 178432,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 708.0,
+            "p95_ns": 1083,
+            "p99_ns": 1208
+          },
+          "intersection": {
+            "sum": 127,
+            "read": 179448,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 500,
+            "p99_ns": 542
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007488,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4272083.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 52750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 18558771.0
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 52750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 30725375.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 56001248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 167914895.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 72000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 16751874.5
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 752348464,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 276549083.0
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 90000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 20073395.5
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 62500,
+          "labels": 1000000,
+          "rules": 62500,
+          "tokens": 1000000,
+          "index": "radical",
+          "metered": "true",
+          "source": 1000000,
+          "n": 1000000,
+          "predicates": 4,
+          "payload": 10250000,
+          "navigation": 2500000,
+          "replicas": 2656256,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 15406459,
+          "index_bpt": 15.40646,
+          "build_ns": 127645791.5,
+          "encode_ns": 7944437.5,
+          "open_ns": 63280354.0,
+          "process_peak_bytes": 236486656,
+          "process_cpu_s": 1.42
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 92928,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 416.5,
+            "p95_ns": 1458,
+            "p99_ns": 2084
+          },
+          "forward": {
+            "sum": 508,
+            "read": 213800,
+            "decoded": 508,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 792.0,
+            "p95_ns": 959,
+            "p99_ns": 2166
+          },
+          "prefix_count": {
+            "sum": 127,
+            "read": 89152,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 250.0,
+            "p95_ns": 833,
+            "p99_ns": 1042
+          },
+          "reverse": {
+            "sum": 127,
+            "read": 90168,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 208.0,
+            "p95_ns": 292,
+            "p99_ns": 333
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 123384,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 500.0,
+            "p95_ns": 625,
+            "p99_ns": 709
+          },
+          "common": {
+            "sum": 127,
+            "read": 178432,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 667.0,
+            "p95_ns": 1042,
+            "p99_ns": 1125
+          },
+          "intersection": {
+            "sum": 127,
+            "read": 179448,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 254,
+            "median_ns": 375.0,
+            "p95_ns": 459,
+            "p99_ns": 500
+          },
+          "star": {
+            "sum": 3000000,
+            "read": 54007488,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 562506,
+            "calls": 6,
+            "median_ns": 4364833.0
+          },
+          "spo": {
+            "sum": 1000000,
+            "read": 52750000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19717604.5
+          },
+          "sop": {
+            "sum": 1000000,
+            "read": 52750000,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 30583625.0
+          },
+          "pso": {
+            "sum": 1000000,
+            "read": 56001248,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 164542270.5
+          },
+          "pos": {
+            "sum": 1000000,
+            "read": 72000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 16724334.0
+          },
+          "osp": {
+            "sum": 1000000,
+            "read": 752348464,
+            "decoded": 1000000,
+            "sorted": 1000000,
+            "buffered": 1000000,
+            "calls": 2,
+            "median_ns": 267394437.5
+          },
+          "ops": {
+            "sum": 1000000,
+            "read": 90000000,
+            "decoded": 1000000,
+            "sorted": 0,
+            "buffered": 0,
+            "calls": 2,
+            "median_ns": 19899770.5
+          }
+        }
+      }
+    },
+    "ontology": {
+      "flat": {
+        "info": {
+          "subjects": 38089,
+          "labels": 24252,
+          "rules": 38089,
+          "tokens": 71496,
+          "index": "radical",
+          "metered": "true",
+          "source": 71496,
+          "n": 71496,
+          "predicates": 5,
+          "payload": 258632,
+          "navigation": 45480,
+          "replicas": 210240,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 514555,
+          "index_bpt": 7.19698,
+          "dictionary_bytes": 219531,
+          "with_dictionary_bpt": 10.26751,
+          "native_total_bpt": 15.40464
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 83264,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "forward": {
+            "sum": 231,
+            "read": 173896,
+            "decoded": 231,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "prefix_count": {
+            "sum": 1679,
+            "read": 94928,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "reverse": {
+            "sum": 1679,
+            "read": 121792,
+            "decoded": 1679,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 53064,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "common": {
+            "sum": 1261,
+            "read": 216904,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "intersection": {
+            "sum": 1261,
+            "read": 237080,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "star": {
+            "sum": 22635,
+            "read": 13629552,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 342807
+          },
+          "spo": {
+            "sum": 71496,
+            "read": 5702040,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "sop": {
+            "sum": 71496,
+            "read": 5702040,
+            "decoded": 71496,
+            "sorted": 54737,
+            "buffered": 71496
+          },
+          "pso": {
+            "sum": 71496,
+            "read": 3453120,
+            "decoded": 71496,
+            "sorted": 71496,
+            "buffered": 71496
+          },
+          "pos": {
+            "sum": 71496,
+            "read": 3846064,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "osp": {
+            "sum": 71496,
+            "read": 12062432,
+            "decoded": 71496,
+            "sorted": 71496,
+            "buffered": 71496
+          },
+          "ops": {
+            "sum": 71496,
+            "read": 4276544,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 38089,
+          "labels": 24252,
+          "rules": 38071,
+          "tokens": 66432,
+          "index": "radical",
+          "metered": "true",
+          "source": 71496,
+          "n": 71496,
+          "predicates": 5,
+          "payload": 348448,
+          "navigation": 69280,
+          "replicas": 195952,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 613883,
+          "index_bpt": 8.58626,
+          "dictionary_bytes": 219531,
+          "with_dictionary_bpt": 11.65679,
+          "native_total_bpt": 15.40464
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 91040,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "forward": {
+            "sum": 231,
+            "read": 215200,
+            "decoded": 231,
+            "sorted": 41,
+            "buffered": 43
+          },
+          "prefix_count": {
+            "sum": 1679,
+            "read": 141328,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "reverse": {
+            "sum": 1679,
+            "read": 168192,
+            "decoded": 1679,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 94640,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 19
+          },
+          "common": {
+            "sum": 1261,
+            "read": 356112,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "intersection": {
+            "sum": 1261,
+            "read": 376288,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "star": {
+            "sum": 22635,
+            "read": 17866104,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 342645
+          },
+          "spo": {
+            "sum": 71496,
+            "read": 18016736,
+            "decoded": 71496,
+            "sorted": 12937,
+            "buffered": 12937
+          },
+          "sop": {
+            "sum": 71496,
+            "read": 18016736,
+            "decoded": 71496,
+            "sorted": 54737,
+            "buffered": 71496
+          },
+          "pso": {
+            "sum": 71496,
+            "read": 5530944,
+            "decoded": 71496,
+            "sorted": 71496,
+            "buffered": 71496
+          },
+          "pos": {
+            "sum": 71496,
+            "read": 5923888,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "osp": {
+            "sum": 71496,
+            "read": 14140256,
+            "decoded": 71496,
+            "sorted": 71496,
+            "buffered": 71496
+          },
+          "ops": {
+            "sum": 71496,
+            "read": 6354368,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 38089,
+          "labels": 24252,
+          "rules": 38407,
+          "tokens": 62025,
+          "index": "radical",
+          "metered": "true",
+          "source": 71496,
+          "n": 71496,
+          "predicates": 5,
+          "payload": 340520,
+          "navigation": 69488,
+          "replicas": 188320,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 598531,
+          "index_bpt": 8.37153,
+          "dictionary_bytes": 219531,
+          "with_dictionary_bpt": 11.44207,
+          "native_total_bpt": 15.40464
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 91024,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "forward": {
+            "sum": 231,
+            "read": 216632,
+            "decoded": 231,
+            "sorted": 83,
+            "buffered": 92
+          },
+          "prefix_count": {
+            "sum": 1679,
+            "read": 136000,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "reverse": {
+            "sum": 1679,
+            "read": 162864,
+            "decoded": 1679,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 96400,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 44
+          },
+          "common": {
+            "sum": 1261,
+            "read": 339024,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "intersection": {
+            "sum": 1261,
+            "read": 359200,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "star": {
+            "sum": 22635,
+            "read": 17773824,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 345669
+          },
+          "spo": {
+            "sum": 71496,
+            "read": 18384688,
+            "decoded": 71496,
+            "sorted": 25685,
+            "buffered": 25685
+          },
+          "sop": {
+            "sum": 71496,
+            "read": 18384688,
+            "decoded": 71496,
+            "sorted": 54737,
+            "buffered": 71496
+          },
+          "pso": {
+            "sum": 71496,
+            "read": 5317672,
+            "decoded": 71496,
+            "sorted": 71496,
+            "buffered": 71496
+          },
+          "pos": {
+            "sum": 71496,
+            "read": 5710616,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "osp": {
+            "sum": 71496,
+            "read": 13926984,
+            "decoded": 71496,
+            "sorted": 71496,
+            "buffered": 71496
+          },
+          "ops": {
+            "sum": 71496,
+            "read": 6141096,
+            "decoded": 71496,
+            "sorted": 0,
+            "buffered": 0
+          }
+        }
+      }
+    },
+    "citations": {
+      "flat": {
+        "info": {
+          "subjects": 25059,
+          "labels": 23180,
+          "rules": 25059,
+          "tokens": 352807,
+          "index": "radical",
+          "metered": "true",
+          "source": 352807,
+          "n": 352807,
+          "predicates": 1,
+          "payload": 797632,
+          "navigation": 43464,
+          "replicas": 721040,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 1562339,
+          "index_bpt": 4.42831,
+          "dictionary_bytes": 155204,
+          "with_dictionary_bpt": 4.86822,
+          "native_total_bpt": 10.23868
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 74768,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "forward": {
+            "sum": 5213,
+            "read": 357184,
+            "decoded": 5213,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "prefix_count": {
+            "sum": 14579,
+            "read": 314288,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "reverse": {
+            "sum": 14579,
+            "read": 562040,
+            "decoded": 14579,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 264728,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "common": {
+            "sum": 1719,
+            "read": 922968,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "intersection": {
+            "sum": 1719,
+            "read": 952192,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "star": {
+            "sum": 34686525,
+            "read": 5751456,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 225537
+          },
+          "spo": {
+            "sum": 352807,
+            "read": 16668520,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "sop": {
+            "sum": 352807,
+            "read": 16668520,
+            "decoded": 352807,
+            "sorted": 350358,
+            "buffered": 352807
+          },
+          "pso": {
+            "sum": 352807,
+            "read": 13519896,
+            "decoded": 352807,
+            "sorted": 352807,
+            "buffered": 352807
+          },
+          "pos": {
+            "sum": 352807,
+            "read": 13705216,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "osp": {
+            "sum": 352807,
+            "read": 25708208,
+            "decoded": 352807,
+            "sorted": 352807,
+            "buffered": 352807
+          },
+          "ops": {
+            "sum": 352807,
+            "read": 14116656,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          }
+        }
+      },
+      "balanced": {
+        "info": {
+          "subjects": 25059,
+          "labels": 23180,
+          "rules": 25721,
+          "tokens": 350302,
+          "index": "radical",
+          "metered": "true",
+          "source": 352807,
+          "n": 352807,
+          "predicates": 1,
+          "payload": 847600,
+          "navigation": 53112,
+          "replicas": 717920,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 1618835,
+          "index_bpt": 4.58844,
+          "dictionary_bytes": 155204,
+          "with_dictionary_bpt": 5.02836,
+          "native_total_bpt": 10.23868
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 88608,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "forward": {
+            "sum": 5213,
+            "read": 399136,
+            "decoded": 5213,
+            "sorted": 1305,
+            "buffered": 1305
+          },
+          "prefix_count": {
+            "sum": 14579,
+            "read": 784736,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "reverse": {
+            "sum": 14579,
+            "read": 1032488,
+            "decoded": 14579,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 306680,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 11
+          },
+          "common": {
+            "sum": 1719,
+            "read": 2431728,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "intersection": {
+            "sum": 1719,
+            "read": 2460952,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "star": {
+            "sum": 34686525,
+            "read": 8542776,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 231495
+          },
+          "spo": {
+            "sum": 352807,
+            "read": 24946784,
+            "decoded": 352807,
+            "sorted": 36807,
+            "buffered": 36807
+          },
+          "sop": {
+            "sum": 352807,
+            "read": 24946784,
+            "decoded": 352807,
+            "sorted": 350358,
+            "buffered": 352807
+          },
+          "pso": {
+            "sum": 352807,
+            "read": 25285808,
+            "decoded": 352807,
+            "sorted": 352807,
+            "buffered": 352807
+          },
+          "pos": {
+            "sum": 352807,
+            "read": 25471128,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "osp": {
+            "sum": 352807,
+            "read": 37474120,
+            "decoded": 352807,
+            "sorted": 352807,
+            "buffered": 352807
+          },
+          "ops": {
+            "sum": 352807,
+            "read": 25882568,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          }
+        }
+      },
+      "local": {
+        "info": {
+          "subjects": 25059,
+          "labels": 23180,
+          "rules": 26650,
+          "tokens": 347040,
+          "index": "radical",
+          "metered": "true",
+          "source": 352807,
+          "n": 352807,
+          "predicates": 1,
+          "payload": 846792,
+          "navigation": 53464,
+          "replicas": 714008,
+          "framing": 203,
+          "verified": 6,
+          "image_bytes": 1614467,
+          "index_bpt": 4.57606,
+          "dictionary_bytes": 155204,
+          "with_dictionary_bpt": 5.01597,
+          "native_total_bpt": 10.23868
+        },
+        "ops": {
+          "member": {
+            "sum": 64,
+            "read": 88744,
+            "decoded": 64,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "forward": {
+            "sum": 5213,
+            "read": 399728,
+            "decoded": 5213,
+            "sorted": 1684,
+            "buffered": 1684
+          },
+          "prefix_count": {
+            "sum": 14579,
+            "read": 765528,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "reverse": {
+            "sum": 14579,
+            "read": 1013280,
+            "decoded": 14579,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "predicates": {
+            "sum": 127,
+            "read": 307272,
+            "decoded": 127,
+            "sorted": 0,
+            "buffered": 22
+          },
+          "common": {
+            "sum": 1719,
+            "read": 2378416,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "intersection": {
+            "sum": 1719,
+            "read": 2407640,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "star": {
+            "sum": 34686525,
+            "read": 8914680,
+            "decoded": 0,
+            "sorted": 0,
+            "buffered": 239856
+          },
+          "spo": {
+            "sum": 352807,
+            "read": 25068792,
+            "decoded": 352807,
+            "sorted": 81956,
+            "buffered": 81956
+          },
+          "sop": {
+            "sum": 352807,
+            "read": 25068792,
+            "decoded": 352807,
+            "sorted": 350358,
+            "buffered": 352807
+          },
+          "pso": {
+            "sum": 352807,
+            "read": 25228120,
+            "decoded": 352807,
+            "sorted": 352807,
+            "buffered": 352807
+          },
+          "pos": {
+            "sum": 352807,
+            "read": 25413440,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          },
+          "osp": {
+            "sum": 352807,
+            "read": 37416432,
+            "decoded": 352807,
+            "sorted": 352807,
+            "buffered": 352807
+          },
+          "ops": {
+            "sum": 352807,
+            "read": 25824880,
+            "decoded": 352807,
+            "sorted": 0,
+            "buffered": 0
+          }
+        }
+      }
+    }
+  }
+}

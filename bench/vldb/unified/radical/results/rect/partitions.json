@@ -1,0 +1,62 @@
+{
+  "exhaustive": {
+    "size": 4,
+    "tested": 65536,
+    "first_exact": 53495,
+    "best_exact": 64114,
+    "maximum": [
+      {
+        "ratio": "5/3",
+        "witness_mask": 1397
+      },
+      {
+        "ratio": "4/3",
+        "witness_mask": 381
+      }
+    ]
+  },
+  "combs": [
+    {
+      "bridges": 1,
+      "fixed": 5,
+      "fixed_feasible": 3,
+      "dual": 8,
+      "dual_feasible": 6
+    },
+    {
+      "bridges": 2,
+      "fixed": 8,
+      "fixed_feasible": 4,
+      "dual": 12,
+      "dual_feasible": 8
+    },
+    {
+      "bridges": 5,
+      "fixed": 17,
+      "fixed_feasible": 7,
+      "dual": 24,
+      "dual_feasible": 14
+    },
+    {
+      "bridges": 17,
+      "fixed": 53,
+      "fixed_feasible": 19,
+      "dual": 72,
+      "dual_feasible": 38
+    },
+    {
+      "bridges": 64,
+      "fixed": 194,
+      "fixed_feasible": 66,
+      "dual": 260,
+      "dual_feasible": 132
+    },
+    {
+      "bridges": 256,
+      "fixed": 770,
+      "fixed_feasible": 258,
+      "dual": 1028,
+      "dual_feasible": 516
+    }
+  ]
+}
