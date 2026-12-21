@@ -1,0 +1,340 @@
+{
+  "dependency": "b532ec34fb944fe8141f526c3517a3237729bd7fc813aa2f2dd957c14ebe75fb",
+  "graph_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "queries": [
+    [
+      "empty/test/duplicate/bag",
+      "SELECT ?x ?y WHERE { VALUES ?x { <urn:a> <urn:a> } { SELECT DISTINCT ?y WHERE { VALUES ?y { <urn:b> } } } }",
+      {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:b"
+              }
+            },
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:b"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      "empty/test/optional/bag",
+      "SELECT ?x ?y WHERE { VALUES ?x { <urn:a> } { VALUES (?x ?y) { (UNDEF <urn:b>) } OPTIONAL { VALUES ?x { <urn:c> } } } }",
+      {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": []
+        }
+      }
+    ],
+    [
+      "empty/test/filter/bag",
+      "SELECT ?x WHERE { VALUES ?x { <urn:a> } { VALUES ?x { UNDEF } FILTER(!BOUND(?x)) } }",
+      {
+        "head": {
+          "vars": [
+            "x"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:a"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      "empty/test/bind/bag",
+      "SELECT ?x ?y ?z WHERE { VALUES ?x { <urn:a> } OPTIONAL { VALUES (?x ?y) { (UNDEF <urn:b>) } BIND(IF(BOUND(?x), <urn:a>, <urn:c>) AS ?z) } }",
+      {
+        "head": {
+          "vars": [
+            "x",
+            "y",
+            "z"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:b"
+              },
+              "z": {
+                "type": "uri",
+                "value": "urn:c"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      "empty/test/flat/bag",
+      "SELECT ?x ?y WHERE { VALUES ?x { <urn:a> } VALUES (?x ?y) { (UNDEF <urn:b>) } OPTIONAL { VALUES ?x { <urn:c> } } }",
+      {
+        "head": {
+          "vars": [
+            "x",
+            "y"
+          ]
+        },
+        "results": {
+          "bindings": [
+            {
+              "x": {
+                "type": "uri",
+                "value": "urn:a"
+              },
+              "y": {
+                "type": "uri",
+                "value": "urn:b"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    [
+      "empty/test/outer-filter/bag",
+      "SELECT ?x WHERE { VALUES ?x { <urn:a> } VALUES ?x { UNDEF } FILTER(!BOUND(?x)) }",
+      {
+        "head": {
+          "vars": [
+            "x"
+          ]
+        },
+        "results": {
+          "bindings": []
+        }
+      }
+    ]
+  ],
+  "trials": {
+    "default": {
+      "calls": 6,
+      "failed_operations": {
+        "test": 5
+      },
+      "failed_projections": {
+        "bag": 5
+      },
+      "failed_shapes": {
+        "bind": 1,
+        "duplicate": 1,
+        "filter": 1,
+        "optional": 1,
+        "outer-filter": 1
+      },
+      "failures": {
+        "empty/test/bind/bag": [
+          "different",
+          [
+            1,
+            "cc40405e37e88bdb4a7b5287425220bc17809d9fef4832deff109fee8581ee8f"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "y",
+                "z"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:a"
+                  },
+                  "y": {
+                    "type": "uri",
+                    "value": "urn:b"
+                  },
+                  "z": {
+                    "type": "uri",
+                    "value": "urn:a"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "empty/test/duplicate/bag": [
+          "different",
+          [
+            1,
+            "c4306fa9d28c30c36d02946195747220fb554a3740f7cc9ce4edad55fd6673a8"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "y"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:a"
+                  },
+                  "y": {
+                    "type": "uri",
+                    "value": "urn:b"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "empty/test/filter/bag": [
+          "different",
+          [
+            0,
+            "cd65ea2c2ad99e94a85b1b6df72efef9cb2ed0ae933a60c32ce16317f7d7d6aa"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": []
+            }
+          }
+        ],
+        "empty/test/optional/bag": [
+          "different",
+          [
+            1,
+            "c4306fa9d28c30c36d02946195747220fb554a3740f7cc9ce4edad55fd6673a8"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x",
+                "y"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:a"
+                  },
+                  "y": {
+                    "type": "uri",
+                    "value": "urn:b"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "empty/test/outer-filter/bag": [
+          "different",
+          [
+            1,
+            "dd66b8bdcb583395248301335d6d5a32a435970484f7643d433216d3f4b1918e"
+          ],
+          {
+            "head": {
+              "vars": [
+                "x"
+              ]
+            },
+            "results": {
+              "bindings": [
+                {
+                  "x": {
+                    "type": "uri",
+                    "value": "urn:a"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "sequence_sha256": "1348e7df6c5cd0612c6ad739957359091c7341bab9fb7da6fd379c0e4add271d",
+      "statuses": {
+        "different": 5,
+        "match": 1
+      }
+    },
+    "disabled": {
+      "calls": 6,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "edafef408ae8b9bff7c1b27b8d978155505f0f265487ad44a1f84d01319fd40d",
+      "statuses": {
+        "match": 6
+      }
+    },
+    "index-off": {
+      "calls": 6,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "edafef408ae8b9bff7c1b27b8d978155505f0f265487ad44a1f84d01319fd40d",
+      "statuses": {
+        "match": 6
+      }
+    },
+    "reference": {
+      "calls": 6,
+      "failed_operations": {},
+      "failed_projections": {},
+      "failed_shapes": {},
+      "failures": {},
+      "sequence_sha256": "edafef408ae8b9bff7c1b27b8d978155505f0f265487ad44a1f84d01319fd40d",
+      "statuses": {
+        "match": 6
+      }
+    }
+  }
+}

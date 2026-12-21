@@ -1,0 +1,12 @@
+{
+  "empty": 68,
+  "expected_sha256": "9c1d72f5b3539c3b21f9c262810478c6be65717213f0049a209d3c991136d2dc",
+  "format": "scope-compatibility-v1",
+  "graph_sha256": "2af97dbf6d94a70bf9515be91f89853b3d79077ab614f990e5f714884d989e3c",
+  "inputs": 7,
+  "max_rows": 16,
+  "operands": 24,
+  "requests": 1092,
+  "rows": 1362,
+  "select": 546
+}
