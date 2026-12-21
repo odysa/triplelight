@@ -19,10 +19,12 @@ def enclose(side, lo, hi):
     return replace(side, start=start, end=end, values=side.values[start-side.start:end-side.start])
 
 
-def batches(source, lo, hi, single):
+def batches(source, lo, hi, single, *, on_frame=None):
     """Split only at physical frame boundaries, merging duplicate word fragments."""
     words, live = set(), []
     for i, value in enumerate(source.values, source.start + 1):
+        if on_frame is not None and not (i-1) % 256:
+            on_frame((i-1)//256)
         if lo <= value <= hi:
             words.add(value >> 6)
             live.append(value)
