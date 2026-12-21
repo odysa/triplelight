@@ -538,7 +538,7 @@ impl Meter {
     ) -> Option<()> {
         self.events += 1;
         self.edges += u64::from(neighbor.is_some());
-        self.frames.event(self.rounds, reverse, k, neighbor, exhausted);
+        self.frames.event(pair, self.rounds, reverse, k, neighbor, exhausted);
         if self.events > 65536 { self.trace = None }
         if let Some(t) = &mut self.trace {
             let n = t.events.len();

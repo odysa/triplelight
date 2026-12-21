@@ -1,4 +1,4 @@
-//! Retire only after a full positive-length traversal. A reversed
+//! Retire a column when its tape settles every future row. A reversed
 //! arrival can credit an unopened future *position* only when its row
 //! cursor exists. The prelude already settled all unstarted cursors.
 use super::{
@@ -7,11 +7,7 @@ use super::{
 };
 use std::fmt::Write;
 
-#[derive(Default, Clone)]
-pub(super) struct Credit {
-    pub(super) mass: u64,
-    pairs: u32,
-}
+pub(super) use super::ledger::Credit;
 
 #[derive(Default)]
 pub(super) struct Totals {
@@ -32,7 +28,7 @@ impl Totals {
     fn row(&mut self, prior: &Credit, count: u64) {
         self.rows += 1;
         self.forward += count;
-        self.replaced += u64::from(prior.pairs);
+        self.replaced += prior.pairs();
     }
 
     pub(super) fn negative(&mut self) {
@@ -109,8 +105,7 @@ impl Product<'_> {
             if k < from || !self.trial.window.opened(k, s, self.reverse, walks, space) {
                 continue;
             }
-            ledger[k].mass = ledger[k].mass.checked_add(self.columns.weight(j))?;
-            ledger[k].pairs += 1;
+            ledger[k].add(self.columns.weight(j))?;
             prepaid += 1;
         }
         self.trial.history.close(j);
@@ -161,6 +156,16 @@ impl Product<'_> {
     ) -> Option<Linked> {
         let (rows, columns) = (self.rows, self.columns);
         let (mut ledger, mut sum, next) = progress.resume();
+        if self.plan.suffix() {
+            debug_assert_eq!(next, 0);
+            self.trial.suffix.prepare(
+                self.plan,
+                columns.len(),
+                &mut ledger,
+                &self.trial.window,
+                space,
+            );
+        }
         for (i, s) in rows.entries().skip(next) {
             if i.is_multiple_of(4096) {
                 space.check()
@@ -168,7 +173,10 @@ impl Product<'_> {
             let Some(first) = self.trial.window.begin(i, s, self.reverse, walks, space)? else {
                 continue;
             };
-            let mass = active.row(s, first, columns, ledger[i].mass, |j| {
+            if self.plan.grouped_suffix() {
+                self.trial.suffix.enter(&mut ledger[i])?;
+            }
+            let mass = active.row(s, first, columns, ledger[i].mass(), |j| {
                 if columns.key(j) == first {
                     return Some((Value::Cell(columns.weight(j)), false));
                 }
@@ -190,15 +198,33 @@ impl Product<'_> {
                     debug_assert!(row || column);
                     self.trial.retired.negative();
                 }
-                if column {
-                    self.close_column(walks, i + 1, j, &mut ledger, space)?;
+                let saturated = !column
+                    && self.plan.suffix()
+                    && self.saturated(walks, i + 1, j, &ledger, space)?;
+                let closed = column || saturated;
+                if closed {
+                    if saturated && self.plan.grouped_suffix() {
+                        let due = self.trial.suffix.prepay(columns.weight(j))?;
+                        self.trial.retired.column(due);
+                    } else {
+                        self.close_column(walks, i + 1, j, &mut ledger, space)?;
+                    }
+                    if self.plan.collects() {
+                        walks.release_column(
+                            !self.reverse,
+                            columns.key(j),
+                            saturated,
+                            &mut self.trial.reclamation,
+                            space,
+                        )?;
+                    }
                 }
                 let value = if row {
                     Value::Row(self.close_row(walks, i, &ledger[i], space)?)
                 } else {
                     Value::Cell(answer)
                 };
-                Some((value, column))
+                Some((value, closed))
             })?;
             sum = sum.checked_add(rows.contribution(i, mass)?)?;
             if self.trial.guard.watching()

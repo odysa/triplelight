@@ -8,8 +8,11 @@
 mod exceptions;
 mod frontier;
 mod history;
+mod ledger;
+mod reclaim;
 mod rent;
 mod retire;
+mod saturation;
 mod window;
 
 use super::{END, Meter, Pair, Proof, Searches, Side, Space, TermId, UNBOUND};
@@ -31,6 +34,13 @@ pub(in crate::path::crj) enum Plan {
     Sorted,
     Window,
     Compact,
+    Reclaim,
+    Stream,
+    Trim,
+    Saturate,
+    Points,
+    Labels,
+    Mixed,
     Recover,
     Frontier,
     Pivot,
@@ -47,8 +57,24 @@ pub(in crate::path::crj) enum Plan {
 }
 
 impl Plan {
+    fn grouped_suffix(self) -> bool {
+        matches!(self, Self::Points | Self::Labels | Self::Mixed)
+    }
+
+    fn suffix(self) -> bool {
+        self == Self::Saturate || self.grouped_suffix()
+    }
+
+    fn streamed(self) -> bool {
+        matches!(self, Self::Stream | Self::Trim) || self.suffix()
+    }
+
+    fn collects(self) -> bool {
+        matches!(self, Self::Reclaim | Self::Trim) || self.suffix()
+    }
+
     fn windowed(self) -> bool {
-        matches!(self, Self::Window | Self::Compact | Self::Recover)
+        self.streamed() || matches!(self, Self::Window | Self::Compact | Self::Reclaim | Self::Recover)
     }
 
     fn linked(self) -> bool {
@@ -101,6 +127,13 @@ impl Plan {
             Self::Sorted => "sorted",
             Self::Window => "window",
             Self::Compact => "compact",
+            Self::Reclaim => "reclaim",
+            Self::Stream => "stream",
+            Self::Trim => "trim",
+            Self::Saturate => "saturate",
+            Self::Points => "points",
+            Self::Labels => "labels",
+            Self::Mixed => "mixed",
             Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
@@ -354,6 +387,8 @@ struct Trial {
     guard: rent::Decision,
     history: history::Ledger,
     window: window::Frozen,
+    reclamation: reclaim::Garbage,
+    suffix: saturation::Suffix,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -391,6 +426,8 @@ impl Trial {
                 self.frontier.record(s);
             }
             if plan.windowed() {self.window.record(s);}
+            if plan.collects() {self.reclamation.record(s);}
+            if plan.suffix() {self.suffix.record(s, plan);}
             if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }
@@ -657,6 +694,17 @@ impl<'a> Product<'a> {
         true
     }
 
+    /// Matched roles are always opened. The spare prepaid tag records
+    /// extra rows skipped by the streamed opening, independently of
+    /// whether a probe's first answer was a neighbor or an empty end.
+    fn staged_key(&self, i: usize, s: TermId) -> Option<TermId> {
+        let n = self.columns.len();
+        if self.plan.streamed() && i >= n && self.prepaid.get(i).is_none_or(|&v| v as usize == n) {
+            return None;
+        }
+        Some(s)
+    }
+
     fn open(
         &mut self,
         walks: &mut Searches<'_>,
@@ -665,6 +713,12 @@ impl<'a> Product<'a> {
     ) -> Option<()> {
         let n = self.columns.len();
         self.groups.prepare(n)?;
+        if self.plan.streamed() {
+            if n >= END as usize {
+                return None;
+            }
+            self.trial.window.reserve_opening(self.rows.len(), space);
+        }
         for i in 0..n {
             let pivot = walks.contact_pivot(self.pair(i, i), self.reverse, space)?;
             meter.round(space);
@@ -672,12 +726,19 @@ impl<'a> Product<'a> {
             let first = walks.contact_step(pivot, true, meter, space)?;
             self.groups.add(first, self.columns.weight(i))?;
             self.trial.matched += 1;
+            if self.plan.streamed() {
+                self.trial.window.suspend(i, self.rows.key(i), self.reverse, walks, space)?;
+            }
         }
         if n == self.rows.len() || self.groups.cardinalities()[1] == 0 {
             return Some(());
         }
         self.prepaid.try_reserve_exact(self.rows.len()).ok()?;
-        self.prepaid.resize(self.rows.len(), END);
+        // Column indices are below n. For a longer row shore, n is
+        // itself below END. During streamed opening use that spare tag
+        // to distinguish a skipped extra from a paid empty row.
+        let vacant = if self.plan.streamed() { n as u32 } else { END };
+        self.prepaid.resize(self.rows.len(), vacant);
         if self.plan != Plan::Sample {
             self.candidates.prepare(n)?;
         }
@@ -708,6 +769,9 @@ impl<'a> Product<'a> {
             meter.round(space);
             let row = walks.contact_step(pivot, false, meter, space)?;
             self.trial.probes += 1;
+            if self.plan.streamed() {
+                self.prepaid[i] = END;
+            }
             if walks
                 .contact_proof(pivot, Some([row, None]), space)
                 .is_some_and(Proof::yes)
@@ -724,6 +788,9 @@ impl<'a> Product<'a> {
                     }
                     meter.round(space);
                 }
+            }
+            if self.plan.streamed() {
+                self.trial.window.suspend(i, self.rows.key(i), self.reverse, walks, space)?;
             }
         }
         Some(())
@@ -745,7 +812,7 @@ impl<'a> Product<'a> {
                 let Some(i) = self.rows.position(s) else {
                     continue;
                 };
-                if walks.first_contact(s, self.reverse, space).is_none() {
+                if self.trial.window.opening(i, self.staged_key(i, s), self.reverse, walks, space).is_none() {
                     weight = weight
                         .checked_add(self.rows.weight(i).checked_mul(self.columns.weight(j))?)?;
                     self.trial.reverse_pairs += 1;
@@ -765,7 +832,7 @@ impl<'a> Product<'a> {
             if i.is_multiple_of(4096) {
                 space.check()
             }
-            let first = match walks.first_contact(s, self.reverse, space) {
+            let first = match self.trial.window.opening(i, self.staged_key(i, s), self.reverse, walks, space) {
                 Some(None) => continue,
                 None if self.plan != Plan::Sample => {
                     self.trial.skipped += 1;
@@ -975,6 +1042,10 @@ impl<'a> Product<'a> {
         }
         let mut sum = 0u64;
         for i in 0..self.rows.len() {
+            if self.plan.streamed() {
+                let key = self.staged_key(i, self.rows.key(i));
+                self.trial.window.resume_unindexed(i, key, self.reverse, walks, space)?;
+            }
             for j in 0..self.columns.len() {
                 let mass = self.visit(walks, i, j, calls, meter, space)?;
                 sum = sum.checked_add(self.rows.contribution(i, mass)?)?;

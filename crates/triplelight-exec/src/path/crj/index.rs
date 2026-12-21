@@ -154,6 +154,11 @@ impl<T: Record> Table<T> {
     fn rehash(&mut self, first: usize, space: &mut Space<'_>) -> Option<()> {
         let capacity = self.slots.len().checked_mul(2)?.max(8);
         space.grow(&mut self.slots, capacity)?;
+        self.reindex(first, capacity, space);
+        Some(())
+    }
+
+    fn reindex(&mut self, first: usize, capacity: usize, space: &Space<'_>) {
         self.slots.clear();
         for _ in 0..capacity.div_ceil(4096) {
             space.check();
@@ -164,7 +169,39 @@ impl<T: Record> Table<T> {
             let slot = self.slot(self.records[i].key());
             self.slots[slot] = i as u32;
         }
-        Some(())
+    }
+
+    /// Stable in-place filtering for one closed set of ordinal users.
+    /// A callback may relink the current record into the rebuilt prefix.
+    /// No code may retain an old ordinal across a successful sweep.
+    fn reclaim(
+        &mut self,
+        first: &mut usize,
+        dead: usize,
+        space: &Space<'_>,
+        mut retain: impl FnMut(u32, u32, &mut [T], &mut T) -> Option<bool>,
+    ) -> Option<(usize, usize)> {
+        let n = self.len();
+        if dead > n { return None }
+        if dead == 0 || dead < self.records.capacity().div_ceil(4) {
+            return Some((0, 0))
+        }
+        let (mut written, mut sorted) = (0usize, 0usize);
+        for i in 0..n {
+            if i.is_multiple_of(4096) { space.check() }
+            let (past, tail) = self.records.split_at_mut(i);
+            if retain(i as u32, written as u32, &mut past[..written], &mut tail[0])? {
+                if i < *first { sorted += 1 }
+                if i != written { self.records.swap(i, written) }
+                written += 1;
+            }
+        }
+        if n - written != dead { return None }
+        self.records.truncate(written);
+        *first = sorted;
+        let slots = self.slots.len();
+        self.reindex(sorted, slots, space);
+        Some((n, slots))
     }
 
     /// Match intern_tail's load test and append's preferred growth.
@@ -294,6 +331,17 @@ pub(super) struct Discoveries<T> {
 impl<T: Record> Discoveries<T> where T::Key: Ord {
     pub(super) fn new(layout: Layout) -> Self {
         Self { entries: Table::new(), sorted: 0, layout }
+    }
+
+    /// Only a consumer without externally held ordinals can request
+    /// compaction. The prefix and hash tail keep their relative order.
+    pub(super) fn reclaim(
+        &mut self,
+        dead: usize,
+        space: &Space<'_>,
+        retain: impl FnMut(u32, u32, &mut [T], &mut T) -> Option<bool>,
+    ) -> Option<(usize, usize)> {
+        self.entries.reclaim(&mut self.sorted, dead, space, retain)
     }
 
     pub(super) fn get(&self, id: u32) -> &T { self.entries.get(id) }

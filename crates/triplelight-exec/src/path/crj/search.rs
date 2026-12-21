@@ -296,6 +296,12 @@ impl<'g> Side<'g> {
         let id = self.open(root, false, space)?;
         let c = self.roots.edit(id);
         c.work = 1;
+        if first == UNBOUND {
+            // The unindexed fallback revisits even paid empty rows.
+            // Reconstruct their exhausted cursor with no new read.
+            c.node = UNBOUND;
+            return Some(());
+        }
         c.last = first;
         Self::append_arrival(&mut self.seen, c, id, first, space)
     }
@@ -500,11 +506,15 @@ impl<'g> Searches<'g> {
     }
 
     pub(super) fn recycle(&mut self, reverse: bool, space: &mut Space<'_>) {
-        if reverse { self.reverse.recycle(space) } else { self.forward.recycle(space) }
+        self.side_mut(reverse).recycle(space)
     }
 
     fn side(&self, reverse: bool) -> &Side<'g> {
         if reverse { &self.reverse } else { &self.forward }
+    }
+
+    fn side_mut(&mut self, reverse: bool) -> &mut Side<'g> {
+        if reverse { &mut self.reverse } else { &mut self.forward }
     }
 
     pub(super) fn exhausted(&self, s: TermId, t: TermId) -> (bool, bool) {
