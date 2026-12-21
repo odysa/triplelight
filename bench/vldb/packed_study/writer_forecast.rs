@@ -1,6 +1,7 @@
 //! Replay every physical placement from anonymous rank and length
 //! records. This verifier is standalone and makes no engine calls.
 mod pages;
+mod pressure;
 mod price;
 
 use super::{Journal, PAGE, SCENARIOS};
@@ -108,7 +109,13 @@ impl Schedule {
         self.runs += 1;
     }
 
-    fn schedule(&mut self, journal: &Journal, rank: usize, width: usize) {
+    fn schedule(
+        &mut self,
+        journal: &Journal,
+        rank: usize,
+        width: usize,
+        trial: &mut pressure::Trial<'_>,
+    ) {
         let terminal = journal
             .ranks
             .get(rank + 1)
@@ -134,16 +141,12 @@ impl Schedule {
             }
             let delta = after - before;
             if self.live + delta > MAX_PAGES || self.wanted.len() == SLOTS && pending.is_none() {
-                let victim = *self
-                    .wanted
-                    .keys()
-                    .max_by_key(|&&k| {
-                        (
-                            self.waiting[self.wanted[&k]].used(),
-                            journal.ranks[k].arrival,
-                        )
-                    })
-                    .unwrap();
+                let Some(victim) = trial.evict(journal, self, rank) else {
+                    assert!(pending.is_none() && !terminal);
+                    self.runs += 1;
+                    self.direct += 1;
+                    return;
+                };
                 self.pressure += 1;
                 let slot = self.wanted.remove(&victim).unwrap();
                 self.retire(slot);
@@ -211,6 +214,31 @@ pub(super) fn departures(journal: &Journal) {
     }
 }
 
+pub(super) fn admission(journal: &Journal, inline_only: bool) {
+    for (name, mask, _, _) in arms().take(if inline_only { 1 } else { SCENARIOS.len() + 1 }) {
+        pressure::report(journal, &journal.widths(mask), name);
+    }
+}
+
+pub(super) fn page_prices(journal: &Journal, inline_only: bool) {
+    // The 64 possible joint decisions form an exact equivalence relation.
+    // Identical arms share the expensive price search, preserving all rows.
+    let seen = journal.ranks.iter().fold(0u64, |s, f| s | (1 << f.mask));
+    let mut cache = BTreeMap::new();
+    for (name, mask, _, _) in arms().take(if inline_only { 1 } else { SCENARIOS.len() + 1 }) {
+        let signature = (0u8..64)
+            .filter(|d| d & mask != 0)
+            .fold(0u64, |s, d| s | (1 << d))
+            & seen;
+        let report = cache
+            .entry(signature)
+            .or_insert_with(|| price::rounded::summary(journal, &journal.widths(mask)));
+        for line in report.iter() {
+            println!("page_price scenario={name} {line}");
+        }
+    }
+}
+
 pub(super) fn report(journal: &Journal) {
     let base = journal.price(0, false);
     for (name, mask, q, c) in arms() {
@@ -220,8 +248,14 @@ pub(super) fn report(journal: &Journal) {
         let bound = price::bound(journal, &lengths);
         bound.print(name);
         let mut plan = Schedule::new();
+        let mut trial = pressure::Trial::baseline(&lengths);
         for &rank in &journal.order {
-            plan.schedule(journal, rank as usize, usize::from(lengths[rank as usize]));
+            plan.schedule(
+                journal,
+                rank as usize,
+                usize::from(lengths[rank as usize]),
+                &mut trial,
+            );
         }
         plan.print(name, &bound);
     }

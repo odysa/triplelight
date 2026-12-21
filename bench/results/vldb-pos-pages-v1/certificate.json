@@ -1,0 +1,149 @@
+{
+  "frames": 4896750,
+  "chains": 96,
+  "idle": 18,
+  "scanned": 2646,
+  "direct": {
+    "lower": [
+      {
+        "beta": 7,
+        "lengths": 464,
+        "nine": 4261,
+        "ten": 5230,
+        "slope": 969,
+        "ticket": 4460,
+        "budget": 2428796928,
+        "pairs": 519318
+      },
+      {
+        "beta": 8,
+        "lengths": 464,
+        "nine": 4261,
+        "ten": 5230,
+        "slope": 969,
+        "ticket": 4460,
+        "budget": 2428796928,
+        "pairs": 519318
+      },
+      {
+        "beta": 9,
+        "lengths": 464,
+        "nine": 4260,
+        "ten": 5230,
+        "slope": 970,
+        "ticket": 4470,
+        "budget": 2428796928,
+        "pairs": 519251
+      }
+    ],
+    "schedule": {
+      "period": 47,
+      "stride": 26,
+      "step": 5,
+      "offset": 5,
+      "peak_direct": 496,
+      "peak_staged": 497,
+      "pairs": 521016,
+      "calls": 1042034,
+      "inserted": 2397902232,
+      "grants": 4896730,
+      "lengths": {
+        "1": 20,
+        "2": 20,
+        "3": 21,
+        "4": 20,
+        "5": 21,
+        "6": 20,
+        "7": 20,
+        "8": 20,
+        "9": 312518,
+        "10": 208336
+      }
+    },
+    "stationary_ceiling": {
+      "pairs": 519318,
+      "nines": 296430,
+      "tens": 222888,
+      "slack": 4458,
+      "ticket": 4460,
+      "slope": 969
+    },
+    "replay": {
+      "peak_slots": 86,
+      "staged_overflows": 104135,
+      "direct_overflows": 0
+    }
+  },
+  "staged": {
+    "lower": [
+      {
+        "beta": 7,
+        "lengths": 463,
+        "nine": 4270,
+        "ten": 5239,
+        "slope": 969,
+        "ticket": 4451,
+        "budget": 2428796928,
+        "pairs": 520368
+      },
+      {
+        "beta": 8,
+        "lengths": 463,
+        "nine": 4270,
+        "ten": 5240,
+        "slope": 970,
+        "ticket": 4460,
+        "budget": 2428796928,
+        "pairs": 520415
+      },
+      {
+        "beta": 9,
+        "lengths": 463,
+        "nine": 4270,
+        "ten": 5240,
+        "slope": 970,
+        "ticket": 4460,
+        "budget": 2428796928,
+        "pairs": 520415
+      }
+    ],
+    "schedule": {
+      "period": 121,
+      "stride": 14,
+      "step": 13,
+      "offset": 16,
+      "peak_direct": 494,
+      "peak_staged": 495,
+      "pairs": 526182,
+      "calls": 1052366,
+      "inserted": 2683408040,
+      "grants": 5422892,
+      "lengths": {
+        "1": 20,
+        "2": 21,
+        "3": 20,
+        "4": 21,
+        "5": 21,
+        "6": 20,
+        "7": 20,
+        "8": 21,
+        "9": 364169,
+        "10": 161849
+      }
+    },
+    "stationary_ceiling": {
+      "pairs": 520415,
+      "nines": 307400,
+      "tens": 213015,
+      "slack": 328,
+      "ticket": 4460,
+      "slope": 970
+    },
+    "replay": {
+      "peak_slots": 86,
+      "staged_overflows": 0,
+      "direct_overflows": 0
+    }
+  },
+  "input_sha256": "ac9675a3c0dbb413173f886df3bb0042bfaaa6d39dc4eda79c0d73a11537d1f5"
+}

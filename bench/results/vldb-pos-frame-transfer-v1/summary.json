@@ -1,0 +1,751 @@
+{
+  "synthetic-v5": {
+    "inline": {
+      "admitted": true,
+      "bytes": 25,
+      "feasible": 31,
+      "direct": [
+        13,
+        25,
+        21
+      ],
+      "staged": [
+        13,
+        25,
+        21
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 24,
+      "feasible": 31,
+      "direct": [
+        12,
+        25,
+        19
+      ],
+      "staged": [
+        12,
+        25,
+        19
+      ]
+    },
+    "light": {
+      "admitted": true,
+      "bytes": 24,
+      "feasible": 30,
+      "direct": [
+        12,
+        25,
+        20
+      ],
+      "staged": [
+        12,
+        25,
+        20
+      ]
+    },
+    "heavy": {
+      "admitted": true,
+      "bytes": 25,
+      "feasible": 32,
+      "direct": [
+        13,
+        25,
+        20
+      ],
+      "staged": [
+        13,
+        25,
+        20
+      ]
+    },
+    "highcall": {
+      "admitted": true,
+      "bytes": 25,
+      "feasible": 31,
+      "direct": [
+        13,
+        25,
+        21
+      ],
+      "staged": [
+        13,
+        25,
+        21
+      ]
+    },
+    "light_transfer": {
+      "admitted": true,
+      "bytes": 24,
+      "feasible": 31,
+      "direct": [
+        12,
+        25,
+        19
+      ],
+      "staged": [
+        12,
+        25,
+        19
+      ]
+    },
+    "transfer": {
+      "admitted": true,
+      "bytes": 25,
+      "feasible": 32,
+      "direct": [
+        13,
+        25,
+        20
+      ],
+      "staged": [
+        13,
+        25,
+        20
+      ]
+    }
+  },
+  "synthetic-v6": {
+    "inline": {
+      "admitted": true,
+      "bytes": 11,
+      "feasible": 16,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 11,
+      "feasible": 15,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    },
+    "light": {
+      "admitted": true,
+      "bytes": 11,
+      "feasible": 16,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    },
+    "heavy": {
+      "admitted": false,
+      "bytes": 11,
+      "feasible": 16,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    },
+    "highcall": {
+      "admitted": false,
+      "bytes": 11,
+      "feasible": 16,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    },
+    "light_transfer": {
+      "admitted": true,
+      "bytes": 11,
+      "feasible": 16,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    },
+    "transfer": {
+      "admitted": false,
+      "bytes": 11,
+      "feasible": 16,
+      "direct": [
+        10,
+        11,
+        10
+      ],
+      "staged": [
+        10,
+        11,
+        10
+      ]
+    }
+  },
+  "sp2-v6": {
+    "inline": {
+      "admitted": true,
+      "bytes": 48,
+      "feasible": 56,
+      "direct": [
+        46,
+        48,
+        46
+      ],
+      "staged": [
+        46,
+        48,
+        46
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 47,
+      "feasible": 53,
+      "direct": [
+        45,
+        47,
+        45
+      ],
+      "staged": [
+        45,
+        47,
+        45
+      ]
+    },
+    "light": {
+      "admitted": true,
+      "bytes": 48,
+      "feasible": 52,
+      "direct": [
+        45,
+        48,
+        46
+      ],
+      "staged": [
+        45,
+        48,
+        46
+      ]
+    },
+    "heavy": {
+      "admitted": true,
+      "bytes": 48,
+      "feasible": 56,
+      "direct": [
+        46,
+        48,
+        46
+      ],
+      "staged": [
+        46,
+        48,
+        46
+      ]
+    },
+    "highcall": {
+      "admitted": false,
+      "bytes": 48,
+      "feasible": 56,
+      "direct": [
+        46,
+        48,
+        46
+      ],
+      "staged": [
+        46,
+        48,
+        46
+      ]
+    },
+    "light_transfer": {
+      "admitted": true,
+      "bytes": 48,
+      "feasible": 53,
+      "direct": [
+        45,
+        48,
+        46
+      ],
+      "staged": [
+        45,
+        48,
+        46
+      ]
+    },
+    "transfer": {
+      "admitted": true,
+      "bytes": 48,
+      "feasible": 56,
+      "direct": [
+        46,
+        48,
+        46
+      ],
+      "staged": [
+        46,
+        48,
+        46
+      ]
+    }
+  },
+  "citations-v6": {
+    "inline": {
+      "admitted": true,
+      "bytes": 3,
+      "feasible": 4,
+      "direct": [
+        4,
+        4,
+        4
+      ],
+      "staged": [
+        4,
+        4,
+        4
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 1,
+      "feasible": 1,
+      "direct": [
+        1,
+        1,
+        1
+      ],
+      "staged": [
+        1,
+        1,
+        1
+      ]
+    },
+    "light": {
+      "admitted": true,
+      "bytes": 2,
+      "feasible": 2,
+      "direct": [
+        2,
+        2,
+        2
+      ],
+      "staged": [
+        2,
+        2,
+        2
+      ]
+    },
+    "heavy": {
+      "admitted": true,
+      "bytes": 3,
+      "feasible": 3,
+      "direct": [
+        3,
+        3,
+        3
+      ],
+      "staged": [
+        3,
+        3,
+        3
+      ]
+    },
+    "highcall": {
+      "admitted": true,
+      "bytes": 3,
+      "feasible": 4,
+      "direct": [
+        4,
+        4,
+        4
+      ],
+      "staged": [
+        4,
+        4,
+        4
+      ]
+    },
+    "light_transfer": {
+      "admitted": true,
+      "bytes": 1,
+      "feasible": 1,
+      "direct": [
+        1,
+        1,
+        1
+      ],
+      "staged": [
+        1,
+        1,
+        1
+      ]
+    },
+    "transfer": {
+      "admitted": true,
+      "bytes": 1,
+      "feasible": 1,
+      "direct": [
+        1,
+        1,
+        1
+      ],
+      "staged": [
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "ontology-v6": {
+    "inline": {
+      "admitted": true,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    },
+    "light": {
+      "admitted": true,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    },
+    "heavy": {
+      "admitted": false,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    },
+    "highcall": {
+      "admitted": false,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    },
+    "light_transfer": {
+      "admitted": true,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    },
+    "transfer": {
+      "admitted": false,
+      "bytes": 5,
+      "feasible": 5,
+      "direct": [
+        5,
+        5,
+        5
+      ],
+      "staged": [
+        5,
+        5,
+        5
+      ]
+    }
+  },
+  "compact-v6": {
+    "inline": {
+      "admitted": true,
+      "bytes": 35,
+      "feasible": 36,
+      "direct": [
+        34,
+        35,
+        34
+      ],
+      "staged": [
+        34,
+        35,
+        34
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 34,
+      "feasible": 36,
+      "direct": [
+        34,
+        34,
+        34
+      ],
+      "staged": [
+        34,
+        34,
+        34
+      ]
+    },
+    "light": {
+      "admitted": true,
+      "bytes": 35,
+      "feasible": 36,
+      "direct": [
+        34,
+        35,
+        34
+      ],
+      "staged": [
+        34,
+        35,
+        34
+      ]
+    },
+    "heavy": {
+      "admitted": false,
+      "bytes": 35,
+      "feasible": 36,
+      "direct": [
+        34,
+        35,
+        34
+      ],
+      "staged": [
+        34,
+        35,
+        34
+      ]
+    },
+    "highcall": {
+      "admitted": false,
+      "bytes": 35,
+      "feasible": 36,
+      "direct": [
+        34,
+        35,
+        34
+      ],
+      "staged": [
+        34,
+        35,
+        34
+      ]
+    },
+    "light_transfer": {
+      "admitted": true,
+      "bytes": 35,
+      "feasible": 36,
+      "direct": [
+        34,
+        35,
+        34
+      ],
+      "staged": [
+        34,
+        35,
+        34
+      ]
+    },
+    "transfer": {
+      "admitted": true,
+      "bytes": 35,
+      "feasible": 36,
+      "direct": [
+        34,
+        35,
+        34
+      ],
+      "staged": [
+        34,
+        35,
+        34
+      ]
+    }
+  },
+  "synthetic-96x512": {
+    "inline": {
+      "admitted": true,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    },
+    "unpriced": {
+      "admitted": true,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    },
+    "light": {
+      "admitted": false,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    },
+    "heavy": {
+      "admitted": false,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    },
+    "highcall": {
+      "admitted": false,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    },
+    "light_transfer": {
+      "admitted": false,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    },
+    "transfer": {
+      "admitted": false,
+      "bytes": 451583,
+      "feasible": 526558,
+      "direct": [
+        10560,
+        464969,
+        517913
+      ],
+      "staged": [
+        10656,
+        465886,
+        518581
+      ]
+    }
+  }
+}

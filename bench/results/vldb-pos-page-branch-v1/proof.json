@@ -1,0 +1,270 @@
+{
+  "synthetic-v6.inline.direct": {
+    "arm": "Future",
+    "nodes": 240,
+    "intervals": 2493244,
+    "visited": 240,
+    "events": 55040,
+    "branches": 24,
+    "price": 216
+  },
+  "synthetic-v6.inline.staged": {
+    "arm": "Future",
+    "nodes": 200,
+    "intervals": 2480019,
+    "visited": 200,
+    "events": 46205,
+    "branches": 20,
+    "price": 180
+  },
+  "synthetic-v6.light.direct": {
+    "arm": "Future",
+    "nodes": 180,
+    "intervals": 2466071,
+    "visited": 180,
+    "events": 42307,
+    "branches": 18,
+    "price": 162
+  },
+  "synthetic-v6.light.staged": {
+    "arm": "Future",
+    "nodes": 180,
+    "intervals": 2465957,
+    "visited": 180,
+    "events": 42338,
+    "branches": 18,
+    "price": 162
+  },
+  "sp2-v6.inline.direct": {
+    "arm": "Ordered",
+    "nodes": 580,
+    "intervals": 1074058,
+    "visited": 574,
+    "events": 49370,
+    "branches": 108,
+    "price": 271,
+    "capacity": 137,
+    "count": 58
+  },
+  "sp2-v6.inline.staged": {
+    "arm": "Ordered",
+    "nodes": 426,
+    "intervals": 1057250,
+    "visited": 426,
+    "events": 42573,
+    "branches": 85,
+    "price": 260,
+    "capacity": 75,
+    "count": 6
+  },
+  "sp2-v6.unpriced.direct": {
+    "arm": "Ordered",
+    "nodes": 11645,
+    "intervals": 1492479,
+    "visited": 11580,
+    "events": 418957,
+    "branches": 1851,
+    "price": 2007,
+    "capacity": 3316,
+    "count": 4406
+  },
+  "sp2-v6.unpriced.staged": {
+    "arm": "Ordered",
+    "nodes": 15162,
+    "intervals": 1583533,
+    "visited": 15010,
+    "events": 566331,
+    "branches": 2397,
+    "price": 2695,
+    "capacity": 4487,
+    "count": 5431
+  },
+  "sp2-v6.light.direct": {
+    "arm": "Future",
+    "nodes": 869,
+    "intervals": 1092043,
+    "visited": 839,
+    "events": 59340,
+    "branches": 146,
+    "price": 374,
+    "capacity": 163,
+    "count": 156
+  },
+  "sp2-v6.light.staged": {
+    "arm": "Future",
+    "nodes": 849,
+    "intervals": 1084520,
+    "visited": 819,
+    "events": 56712,
+    "branches": 144,
+    "price": 351,
+    "capacity": 160,
+    "count": 164
+  },
+  "sp2-v6.heavy.direct": {
+    "arm": "Ordered",
+    "nodes": 380,
+    "intervals": 1052737,
+    "visited": 380,
+    "events": 37925,
+    "branches": 73,
+    "price": 237,
+    "capacity": 65,
+    "count": 5
+  },
+  "sp2-v6.heavy.staged": {
+    "arm": "Ordered",
+    "nodes": 344,
+    "intervals": 1049456,
+    "visited": 344,
+    "events": 33724,
+    "branches": 65,
+    "price": 232,
+    "capacity": 41,
+    "count": 6
+  },
+  "sp2-v6.light_transfer.direct": {
+    "arm": "Ordered",
+    "nodes": 1135,
+    "intervals": 1140072,
+    "visited": 1135,
+    "events": 85408,
+    "branches": 193,
+    "price": 704,
+    "capacity": 232,
+    "count": 6
+  },
+  "sp2-v6.light_transfer.staged": {
+    "arm": "Ordered",
+    "nodes": 809,
+    "intervals": 1112398,
+    "visited": 809,
+    "events": 65200,
+    "branches": 137,
+    "price": 520,
+    "capacity": 146,
+    "count": 6
+  },
+  "sp2-v6.transfer.direct": {
+    "arm": "Ordered",
+    "nodes": 396,
+    "intervals": 1053382,
+    "visited": 396,
+    "events": 39107,
+    "branches": 76,
+    "price": 240,
+    "capacity": 75,
+    "count": 5
+  },
+  "sp2-v6.transfer.staged": {
+    "arm": "Ordered",
+    "nodes": 370,
+    "intervals": 1049675,
+    "visited": 370,
+    "events": 35884,
+    "branches": 71,
+    "price": 228,
+    "capacity": 65,
+    "count": 6
+  },
+  "compact-v6.inline.direct": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 178495,
+    "visited": 27,
+    "events": 981,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.inline.staged": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 178167,
+    "visited": 27,
+    "events": 981,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.unpriced.direct": {
+    "arm": "Future",
+    "nodes": 28,
+    "intervals": 184366,
+    "visited": 28,
+    "events": 1101,
+    "branches": 2,
+    "price": 11,
+    "capacity": 15
+  },
+  "compact-v6.unpriced.staged": {
+    "arm": "Future",
+    "nodes": 28,
+    "intervals": 183973,
+    "visited": 28,
+    "events": 1100,
+    "branches": 2,
+    "price": 11,
+    "capacity": 15
+  },
+  "compact-v6.light.direct": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 179832,
+    "visited": 27,
+    "events": 1003,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.light.staged": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 179565,
+    "visited": 27,
+    "events": 1004,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.light_transfer.direct": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 179900,
+    "visited": 27,
+    "events": 1009,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.light_transfer.staged": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 179634,
+    "visited": 27,
+    "events": 1010,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.transfer.direct": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 178683,
+    "visited": 27,
+    "events": 982,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  },
+  "compact-v6.transfer.staged": {
+    "arm": "Future",
+    "nodes": 27,
+    "intervals": 178356,
+    "visited": 27,
+    "events": 982,
+    "branches": 2,
+    "price": 10,
+    "capacity": 15
+  }
+}
