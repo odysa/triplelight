@@ -56,11 +56,17 @@ def capture(root, stores):
     description, kernel = (root / "case").read_text().splitlines()
     labels = dict(pair.split("=") for pair in description.split())
     binaries = {"main": {}, "candidate": {}}
+    if labels["case"] == "multi":
+        labels["legacy"] = "mix12"
+        binaries["legacy"] = {}
     for line in (root / "bins").read_text().splitlines():
         digest, path = line.split()
         parts = Path(path).parts
         arm = next(a for a in binaries if labels[a] in parts)
-        binaries[arm]["/".join(parts[parts.index(labels[arm]) + 1:])] = digest
+        executable = "/".join(parts[parts.index(labels[arm]) + 1:])
+        if executable in binaries[arm]:
+            raise ValueError("repeated executable")
+        binaries[arm][executable] = digest
     return dict(format="packed-campaign-v1", checksums_sha256=sha256(checksums).hexdigest(),
                 boot=(root / "boot").read_text().strip(), kernel=kernel, build=labels,
                 source=(root / "source").read_text().split()[0], binaries=binaries,

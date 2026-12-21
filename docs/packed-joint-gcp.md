@@ -143,3 +143,7 @@ incomplete experiment. Timing, boot and binary identities will differ
 between hosts. The frozen measurements cover a synthetic default graph.
 Named graphs, concurrency, sustained ingestion and cold storage each
 need their own controls.
+
+The [five follow-up campaigns](packed-followups.md) add BGP seeds,
+skewed probes, multi-list feedback and mixed encodings, including the
+cases where a faster suite hid slower individual joins.
