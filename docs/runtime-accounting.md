@@ -114,6 +114,16 @@ the 20 observed requests, every worker released all reservations and cleaned
 up every run. The small cap still failed the wide query after a full spill.
 A spill alone cannot guarantee completion.
 
+A [second 30-request run](../bench/results/runtime-accounting/repeat.jsonl)
+closed the pipe with EOF and waited for the diagnostic worker to exit before
+reading its log. This prevents termination racing the final sidecar write.
+All statuses, signatures, row counts and spill sizes repeated. The two
+runs differed in admitted and peak reservation bytes on spilled wide groups.
+The group operator uses a freshly seeded hash for partition assignment.
+In the observed 3 MiB arm, the peak changed from 3,114,792 to 3,126,904 bytes.
+Exact peak repetition is therefore a poor criterion even with identical
+binaries and graph manifests.
+
 ## Reproduction
 
 Run from the repository root in a clean checkout. Use the receipt revision for

@@ -1,12 +1,13 @@
+import json
 import os
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from budget_report import FIELDS, validate
+from budget_report import FIELDS, finish, validate
 from worker import worker_env
-from runtime_probe import LARGE, SMALL, check_spill
+from runtime_probe import LARGE, SMALL, check_spill, verify
 
 
 class RuntimeProbe(unittest.TestCase):
@@ -62,3 +63,34 @@ class RuntimeProbe(unittest.TestCase):
             for field in row:
                 with self.assertRaises(ValueError):
                     check_spill(row | {field: row[field] + 8}, case, failed, force)
+
+    def test_diagnostic_eof_precedes_process_reap(self):
+        proc = Mock()
+        proc.wait.side_effect = lambda timeout: 0 if proc.stdin.close.called else 1
+        finish(SimpleNamespace(proc=proc))
+        proc.stdin.close.assert_called_once()
+        proc.wait.assert_called_once_with(timeout=10)
+        for child in (None, Mock()):
+            with self.assertRaises(ValueError):
+                finish(SimpleNamespace(proc=child))
+
+    def test_repeated_trial_preserves_outcomes_and_spill_sizes(self):
+        root = Path(__file__).resolve().parents[2] / "results/runtime-accounting"
+        first = json.loads((root / "receipt.json").read_bytes())
+        header, *rows = map(json.loads, (root / "repeat.jsonl").read_bytes().splitlines())
+        for key, value in header.items():
+            self.assertEqual(first[key], value)
+        repeated = dict(header, runs=[])
+        samples = iter(rows)
+        for run in first["runs"]:
+            arm = {k: run[k] for k in ("mode", "memory_mib")}
+            trial = []
+            for old in run["samples"]:
+                row = next(samples)
+                self.assertEqual({k: row.pop(k) for k in arm}, arm)
+                trial.append(row)
+                self.assertEqual({k: old[k] for k in old if k != "memory"},
+                                 {k: row[k] for k in row if k != "memory"})
+            repeated["runs"].append(dict(arm, samples=trial))
+        self.assertIsNone(next(samples, None))
+        verify(repeated)

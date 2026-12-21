@@ -33,3 +33,18 @@ def records(path, count, memory_mib, force=None):
     for i, row in enumerate(rows, 1):
         validate(row, i, memory_mib, force)
     return rows
+
+
+def finish(worker):
+    """Drain an untimed pipe worker before the session's normal termination.
+
+    A flushed status or a large body can arrive before the budget record.
+    EOF lets the worker finish that record. Aborted requests still fail
+    verification and remain in the caller's private attempt file.
+    """
+    proc = worker.proc
+    if proc is None:
+        raise ValueError("diagnostic worker stopped early")
+    proc.stdin.close()
+    if proc.wait(timeout=10):
+        raise ValueError("diagnostic worker failed at shutdown")
