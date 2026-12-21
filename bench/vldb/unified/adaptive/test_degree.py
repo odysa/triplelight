@@ -85,6 +85,31 @@ class Degree(unittest.TestCase):
             with self.assertRaises(ValueError):
                 degree_panel.check(bad,0,sample,"infer",plan)
 
+    def test_all_registered_packets_and_counterexamples(self):
+        root=Path(__file__).resolve().parent/"evidence"
+        total=0
+        for tag in ("toy","real","skew","cube","braid","thin","wide"):
+            records=degree_panel.replay(root/f"degrees-{tag}-128-v36.jsonl")
+            rows={(r["case"],r["layout"],r["task"]):r for r in records}
+            total+=sum(r["queries"] for r in rows.values())
+            if tag=="toy":
+                once=rows["gap","auto","once"]
+                split=rows["gap","auto","overlap"]
+                self.assertGreaterEqual(once["peak_pairs"],65_537)
+                self.assertLessEqual(split["peak_pairs"],256)
+                self.assertGreater(split["bytes"],once["bytes"])
+                self.assertEqual(rows["diagonal","auto","once"]["bytes"],
+                                 rows["diagonal","auto","overlap"]["bytes"])
+                self.assertEqual(rows["rectangle","strict","infer"]["leaves"],0)
+            if tag=="real":
+                for c in ("ontology","citations"):
+                    base=rows[c,"auto","overlap"]
+                    shared=rows[c,"pooled","infer"]
+                    self.assertLess(shared["bytes"],base["bytes"])
+                    self.assertGreater(shared["peak_queue_bytes"],base["peak_queue_bytes"])
+                    self.assertLess(base["peak_pairs"],rows[c,"auto","once"]["peak_pairs"])
+        self.assertEqual(total,960)
+
 
 if __name__=="__main__":
     unittest.main()

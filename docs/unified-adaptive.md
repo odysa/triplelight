@@ -5775,3 +5775,366 @@ do
     done
 done
 ```
+
+## Revision 36. Count joins with shared pages and bounded live state
+
+The [count operator](../bench/vldb/unified/adaptive/paged/read/degree.rs)
+has two legs. Each fixes one predicate and chooses S or O
+for a common variable x. The remaining endpoints are separate
+variables. There are no equality filters between them. Results
+are multiset counts over distinct input triples. For example,
+the path (?a p ?x) (?x q ?b) has multiplicity
+
+```text
+d₁(x) = |{a : (a,p,x) in R}|
+d₂(x) = |{b : (x,q,b) in R}|
+COUNT(*) = Σₓ d₁(x) d₂(x).
+```
+
+The four choices include both star directions and both path
+orientations. Reusing p on both sides is legal. Two occurrences
+of the same leg contribute a square, including assigning the
+same edge to both patterns. The operator reports all ascending
+(x,d₁,d₂) with positive total mass, even if only one side
+contributes, plus exact row totals, the number of common keys
+and the join count. Products and their sum fit u128 because
+Σₓ d₁(x)d₂(x) ≤ |R₁||R₂| ≤ (2⁶⁴−1)². It does not enumerate
+joined bindings or support arbitrary SPARQL.
+
+Grouping before joining has substantial precedent. See
+[Moerkotte and Neumann on Groupjoin](https://www.vldb.org/pvldb/vol4/p843-moerkotte.pdf#page=1)
+and the pairwise aggregate indexes in
+[RDF-3X, §3.3](https://cs.uwaterloo.ca/~gweddell/cs848/papers/RDF-3X.pdf).
+The experiment asks when two different physical orders may
+share one access without losing a bound on retained state,
+and when the existing endpoint pages and corners determine
+both marginals. There is no persisted degree sequence.
+
+```text
+Before    two predicate-leading scans → two materialized degree lists
+                                       → ordered merge and dot product
+
+After     one tree directory → describe, split or share each child
+                                  ├─ rectangle proof → dense counts
+                                  ├─ endpoint proof  → uniform counts
+                                  └─ local matrix    → weighted keys
+                     lower bounds and exact heads → ordered sum
+                                                   → dot product
+```
+
+### Exact marginals without enumerating triples
+
+The [shared directory parser](../bench/vldb/unified/adaptive/paged/read/directory.rs)
+returns an ordinary child, or a group of pure-predicate
+children with an unopened axis page. Each child has its
+exact row count n from its rank and height. The parser is
+also used by the six-order cursor. Nothing changes on disk.
+
+In a matrix the degree is a stripe count. If the selected
+axis has n distinct labels in that predicate part, every
+degree is one. Every eligible matrix contributes one sorted
+list per requested role, or just one list with a two-leg
+mask for identical requests. A missing predicate contributes
+nothing. If only the opposite axis was moved, stripe counts
+are invariant under its unknown order-preserving relabeling.
+The page need not be fetched for that leg. If a requested
+side was moved, its local rank recovers the corresponding
+global label from the shared page.
+
+Three exact shortcuts apply only when the child predicate
+is constant and matches the request.
+
+* A constant chosen endpoint has degree n. If n is the product
+  of the two integer spans, both endpoints have dense degree
+  sequences with weights equal to the opposite span. The
+  distinctness of the RDF edges forces every cell to occur.
+  This works even for a whole subtree.
+* If the requested axis page supplies d labels and d = n,
+  their weights are all one even with arbitrary label gaps.
+* If n = dw for opposite integer span w, all d labels have
+  degree w and the opposite side is dense with weight d.
+  Every possible distinct pair is present. Both leg lists
+  follow from one page without the matrix.
+
+Integer spans include endpoints, so an extreme pair can
+span 2⁶⁴. Rust tests divisibility and compares the quotient
+to the other span in u128. It never multiplies two potentially
+full-domain spans. Missing one edge can break the saturation
+proof. The operator does not speculate by fetching a page
+solely to learn d when just the opposite side is requested.
+The tests and meter include this missed opportunity.
+Correctness assumes valid immutable trees. An unread block
+is not subjected to a checksum test.
+
+### Scheduling different orders
+
+A heap item is either an unopened subtree at a lower bound
+on its possible keys, a dense count range, a shared-label
+list with one uniform weight, or a sorted array of weighted
+keys. Expanding a subtree filters the predicates by their
+intervals, applies any allowed inference, then queues the
+remaining children. The lower bound is the smaller requested
+endpoint minimum. Advancing a list inserts its next exact
+key. Both operations introduce no key below the key just
+removed. Counting heads precede unopened heads at ties.
+Among unopened items, the deeper item goes first. All
+contributions at a key can therefore be accumulated and
+emitted as soon as a strictly greater priority key appears,
+with a final flush at exhaustion. This includes many fragments
+contributing to just one endpoint.
+
+The `rows` control scans both predicate ranges using the
+ordered reader, retains run-length lists separately, and
+merges them. `separate` shares an open handle and footer but
+issues two independent compressed root requests. `once`
+combines both requests wherever possible. `overlap` allows
+a shared child visit only if the two closed endpoint intervals
+intersect. Otherwise it submits two visits with one leg each.
+`infer` adds the three proofs to `overlap`. Every split
+partitions the remaining legs. Each node and each page is
+read at most twice. A shared visit requires at most the union
+of the reads of the two individual visits.
+
+For each of bytes, seeks, body reads and axis pages this gives
+
+```text
+once ≤ overlap ≤ separate ≤ rows
+infer ≤ overlap.
+```
+
+Here the ordered baseline uses a batch at least K. For
+`strict` transfer the page price of revision 35 is paid by a
+body that would have been opened in `auto`. On `infer`, the
+descriptor-only prunings match before a transfer can incur any
+page cost. Extra inference may remove body reads. Thus file
+bytes are still at most those of `auto` for each matched plan.
+This argument does not imply an improvement in elapsed time
+or local work.
+
+### A bound that distinguishes shared reads from bounded memory
+
+At level j above the leaves, include a node once per leg whose
+predicate its bounds can contain. For each included occurrence
+with distinct minimum and maximum on the requested endpoint,
+place the corresponding closed interval on the key line.
+Let Δⱼ be the maximum overlap depth, counting both copies if
+legs are identical. The [independent calculation](../bench/vldb/unified/adaptive/degree_check.py)
+sweeps signed events, including an event at 2⁶⁴ when needed.
+
+Consider `overlap`, `infer` or `separate`. For a nonroot
+node each actual visit covers a connected union of its one or
+two requested intervals. At the current popped key x, an
+already expanded visit with any pending output or unopened
+descendant started at or before x and extends at least to x.
+Connectedness puts x inside its union. If the visit has a
+nonconstant interval, at least one such interval contains x.
+Charge it to that node and leg occurrence, used by no other
+visit. If all intervals are constant, they are identical at x.
+Ties drain all known contributions and deeper expansions at x
+before another visit at this level. Only one such constant
+visit per level can be contributing pending state. The root
+starts at zero and is charged separately.
+
+A leaf contributes at most 2K allocated weighted pairs, or
+at most two for a constant visit. Count the entire list
+including consumed prefixes up to its last pop. Each internal
+visit creates at most 128 new heads, two per child. Retained
+axis arrays arise only when a first-level visit expands its
+up to 64 children. Root visits together have at most two legs.
+For a tree with at least two leaves and height h this yields
+the following conservative simultaneous bounds.
+
+```text
+allocated pair slots A ≤ 2KΔ₀ + 2
+allocated label slots B ≤ 128K(Δ₁ + 1)
+heap heads            H ≤ 2 + 2(Δ₀ + 1) + 128 Σⱼ₌₁…ₕ (Δⱼ + 1)
+```
+
+The last term overcounts the root if its depth is nonzero.
+Heads include inline dense ranges. Pending positions count
+each dense range once, all unconsumed weighted keys and
+uniform IDs, and IDs waiting for body reads. This count is
+at most A + B + H. `peak_queue_bytes` measures the actual
+reserved heap array plus the separately allocated 16A and
+8B bytes, with each value evaluated at that heap update.
+It excludes temporary page decoders, callback state, the
+current matrix and the allocator. Process RSS is separate.
+
+For revision 17 rank windows, a mixed S interval covering x
+at the leaf level is in one of at most two source windows,
+hence at most 2U candidates per leg. For O the mixed bound
+is 2G + C by the OSP analysis. At higher levels charge at
+most F−1 nodes crossing source windows. Within a window
+the same S argument applies. In a direct POS window with
+t predicates, at most t−1 nodes cross predicate boundaries
+and at most two mixed O nodes per predicate cover x. A
+subdivided window has at most one crossing per band boundary
+and at most two mixed O nodes per band. If a window contains
+fewer strips than the respective bounds, charge all its
+strips. Thus Δⱼ is O(U+G) at every level, preserving the
+revision 17 sublinear bound on live data slots plus
+O((U+G) log(L+1)) heads. The algorithm uses one heap operation
+per inserted item and one per removal, each O(log(H+1)), in
+addition to directory work, endpoint decoding, local matrix
+opening and stripe counts.
+
+A counterexample to applying this bound to `once` is
+(S = i, P = 13, O = 2⁶⁴−1−2i) with 0 ≤ i < N < 2⁶².
+On the local layout each leaf spans consecutive source ranks
+in reverse O order. Every S precedes every O. Reading both
+directions together accumulates all N opposite contributions
+before the first can be settled. Here Δ₀ = 1 for the crossed
+query when K ≥ 2 and N ≥ K. Splitting reads allows a second
+pass in the opposite order. This lower example concerns
+the explicit one-read list algorithm. It rules out no
+algorithm that retains the unresolved answers in compressed
+form.
+
+### What the measurements include
+
+Each process handles one layout and one plan on a packet.
+A query opens a new file handle. Its timer starts after the
+handle is open and covers footer validation, all traversal,
+aggregation and digest updates. The process RSS includes
+trace loading, all queries and teardown. The file meter wraps
+Read and Seek and reports directory bytes (including owner
+pages), body bytes and calls. The kernel's storage reads and
+cache misses are unobserved. The logical local work counts
+matrix stripe and endpoint accesses separately from file bytes.
+The compressed plans charge every projected label decoded,
+including unused lists, all marginal pairs appended, and
+every heap insertion to buffering. Heap insertions are also
+sorting work. Decoding counts assembled triples and excludes
+individual labels, positions and degree values. The row
+control's two arrays have a separate materialized-byte charge
+equal to the sum of their final allocated capacities.
+
+The raw oracle independently counts endpoint incidence by
+predicate. It uses the two most frequent predicates p and q,
+breaking ties by numeric ID, or the only one p. It checks
+all four directions with (p,p) and, when available, (p,q).
+It compares both leg totals, the join count, the size of
+the key union and intersection, and a rolling digest of
+the entire ordered vector of degree pairs. A digest can
+collide. Small Rust tests also compare actual lists. A
+separate traversal of every persisted archive reconstructs
+the original unprojected file digest, derives each physical
+node and predicts every query byte, seek, body and page
+count and every inference mass from that structure. Replay
+checks the measured fields against the recorded forecasts.
+
+### Results at K = 128
+
+Source `885a4d8bebb6872d50c3209baa2562243a3017ec`.
+The macOS executable SHA-256 was
+`67127a9e8cbbbd53f4724d4a4b455c4b7487532c5b31a4d1bb4bdc9391a73ed8`.
+The [three small controls](../bench/vldb/unified/adaptive/evidence/degrees-toy-128-v36.jsonl)
+use p = 13. The gap and diagonal each have 65,537 edges.
+The rectangle has 16,384 odd subjects each joined to 0,1,2,3.
+The gap example's O-to-S query joins zero times and still
+reports 131,074 distinct one-sided keys. It exercises the
+ordered marginal interface even if a count-only implementation
+could reject the join from disjoint global bounds.
+
+| Gap, local axes | File bytes | Seeks | Allocated pairs | Queue bytes |
+|---|---:|---:|---:|---:|
+| Separate compressed walks | 599,564 | 1,047 | 128 | 12,288 |
+| Read once | 299,796 | 524 | 65,664 | 1,132,544 |
+| Overlap | 599,052 | 1,046 | 128 | 12,288 |
+| Infer | 598,684 | 1,042 | 128 | 12,288 |
+
+All three measured depths were one, so the pair bound was
+258. The unrestricted one-read case exceeded it by more than
+two orders of magnitude. The row control used 4,194,304
+additional bytes for its two materialized arrays. On the
+diagonal, overlap matched the one-read byte count. For the
+rectangle under `strict`, inference answered all four queries
+without a matrix read. It used 1,536 page reads and inferred
+262,144 leg contributions from descriptors plus 262,144
+from owner counts.
+
+The [real training graphs](../bench/vldb/unified/adaptive/evidence/degrees-real-128-v36.jsonl)
+and [seeded skew](../bench/vldb/unified/adaptive/evidence/degrees-skew-128-v36.jsonl)
+show the limitations. Each row sums bytes and seeks over its
+packet and takes maxima for retained pair slots and queue
+bytes. Citations uses four queries. Ontology and skew use
+eight each.
+
+| Graph | Layout | Plan | File bytes | Seeks | Pairs | Queue bytes |
+|---|---|---|---:|---:|---:|---:|
+| Ontology | local | separate | 4,058,768 | 5,840 | 13,572 | 227,392 |
+| Ontology | local | once | 2,680,960 | 3,948 | 23,600 | 459,520 |
+| Ontology | local | overlap | 3,030,848 | 4,506 | 8,880 | 224,000 |
+| Ontology | pooled | infer | 2,311,759 | 4,317 | 7,822 | 595,872 |
+| Ontology | strict | infer | 2,334,093 | 6,480 | 7,822 | 595,872 |
+| Citations | local | separate | 12,838,768 | 22,420 | 14,748 | 775,840 |
+| Citations | local | once | 6,419,440 | 11,212 | 91,779 | 1,796,144 |
+| Citations | local | overlap | 9,111,664 | 16,326 | 11,071 | 832,496 |
+| Citations | pooled | infer | 7,697,047 | 16,614 | 11,071 | 2,221,896 |
+| Citations | strict | infer | 7,760,841 | 22,908 | 11,071 | 2,267,864 |
+| Skew | local | separate | 20,524,464 | 44,952 | 26,356 | 663,552 |
+| Skew | local | once | 14,921,712 | 31,956 | 198,914 | 3,510,304 |
+| Skew | local | overlap | 16,292,544 | 34,982 | 26,098 | 590,416 |
+| Skew | pooled | infer | 12,894,388 | 34,451 | 21,159 | 1,526,464 |
+| Skew | strict | infer | 13,033,185 | 44,549 | 21,159 | 1,475,928 |
+
+Under `pooled`, the saturation proofs eliminated 336 body
+reads on ontology, 1,530 on skew and only three on citations.
+There the count shortcut saved 912 bytes over overlap.
+Most of the change relative to the local separate walks came
+from sharing requests and omitting labels for the opposite
+side. The lower pair counts miss the storage of label
+vectors. On citations `strict` with inference retained
+1,472,048 label bytes on its largest such queue, more than
+the entire peak local overlap queue. Its child RSS was
+6,225,920 versus 4,014,080 bytes for local overlap.
+
+The local cube, braid and thin controls gained nothing from
+saturation, despite the underlying density in cube and thin.
+A rank cut need not produce complete integer rectangles.
+On thin the overlap plan's 1,640 pairs versus 20,322 for
+`once` still coincided with a slightly larger total queue
+(678,192 versus 677,840 bytes). On skew, pooled inference
+took 691 ms for the packet versus 583 ms for pooled overlap,
+despite the saved body reads. These are single-worker
+shared-host diagnostics, without a timing claim.
+
+Wide IDs are a stronger warning. The strict inference plan
+proved 3,999,616 of 8,000,000 leg contributions from page
+counts. Relative to local overlap it reduced reads from
+78,713,968 to 38,886,280 bytes and pairs from 15,904 to
+4,096, yet total queued storage rose from 909,824 to
+8,654,336 bytes. The peak retained labels alone were
+7,998,976 bytes. The first-level bound permits this
+practical result at these dimensions. Eagerly loading all
+labels for an expanding first-level directory is costly
+even when separate body requests have excellent locality.
+
+All 30 builds compared the entire SPO sequence to raw
+input. The 150 query processes checked 960 answers and
+the physical forecasts. The 192 ordered-scan controls
+decoded 76,970,112 triples. The 768 direct queries decoded
+zero. The matched strict byte bound and all overlap
+bounds held. The suite includes 65 panel and 38 standalone
+Rust tests with some shared cases, plus independent
+Python tests. Clippy, standalone and repository structure
+checks passed. The first standalone structure check had
+found a cycle through the new group descriptor and the
+archive. The final reader owns all seeks. A descriptor
+only supplies physical ranges to that reader.
+
+Use the registered training directory and fresh output files.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel37"
+for tag in toy real skew cube braid thin wide
+do
+    packet=("$tag")
+    if [ "$tag" = toy ]; then packet=(gap diagonal rectangle); fi
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    name="$new/degrees-$tag-128-v36.jsonl"
+    nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel37" --cap 128 --cases "${packet[@]}"
+    python3 -B "$d/degree_panel.py" "$name" --replay
+done
+```
