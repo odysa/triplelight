@@ -901,7 +901,7 @@ impl Loan<'_> {
         self.table.len()
     }
 
-    /// Rehearse dense-tail replay without moving or releasing any row.
+    /// Rehearse indexed replay without moving or releasing any row.
     /// Only this owner mutates the layout or restores spent weights.
     /// Observers receive immutable inputs and the finished counters.
     fn rehearse<T: Copy>(
@@ -913,9 +913,9 @@ impl Loan<'_> {
         mut emit: impl FnMut(T, [usize; 6], u128),
     ) {
         let weights: Vec<_> = self.rows.iter().map(|row| row[self.target]).collect();
-        let tail = self.rows.len() - self.rows.len().div_ceil(32);
         for (mode, trial) in trials {
             self.mode = mode;
+            let positions = Positions::new(self.rows.len(), mode);
             for (r, &weight) in self.rows.iter_mut().zip(&weights) {
                 r[self.target] = weight;
             }
@@ -926,7 +926,7 @@ impl Loan<'_> {
             std::hint::black_box(&self.rows);
             let ns = t.elapsed().as_nanos();
             for i in 0..self.rows.len() {
-                let mask = self.rows[tail + i / 32][self.target].0;
+                let mask = self.rows[positions.mask(i / 32)][self.target].0;
                 let marked = mask & (1 << (32 + i % 32)) != 0;
                 assert_eq!(marked ^ choice.complement, expected(i));
             }
