@@ -79,7 +79,8 @@ be uniform in that key with strictly increasing subjects. Every batch
 fits $K=16$ ranks and 12,342 distinct donor bytes fetched by this call.
 Each planned batch must fit one logical and physical primary
 extent even before imposing the primary byte cap. A single isolated
-reference uses the ordinary whole-donor read.
+reference uses the ordinary whole-donor read. A carried pair still
+needs its second donor, so every donor batch fetches fresh bytes.
 Across batches on one uninterrupted chain either reread the common
 donor or retain it. We test both. The latter matches the ability to
 carry a checked lane in [the staged reader](https://github.com/odysa/triplelight/blob/277d036aadda85b91f7982d08c1be358a22bfc94/crates/triplelight-storage/src/disk_index/shared/seam.rs).
@@ -313,8 +314,10 @@ preserves the entire donor schedule. We also reprice the alternative
 of ordinary primary reads followed by forced donor splits.
 
 Let $M'$ bound a locked unit or a single selected primary frame and let
-$U$ be the peak sum of weights on a rank that is not the last rank of
-its primary extent. Every group ending in an overflow holds at least
+$U$ be the maximum over ranks of the sum of weights of extents
+containing that rank strictly before their last position. A rank can
+be final in one extent and charged for continuation in another.
+Every group ending in an overflow holds at least
 $C-M'+1$ bytes that can pay for its following call. Their weighted sum
 is at most both $U$ times stored POS bytes and all weighted primary
 bytes. Every rank in a group closed by capacity precedes a later
