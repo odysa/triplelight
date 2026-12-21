@@ -318,7 +318,11 @@ fn a_failed_trial_pays_for_every_reread_before_switching_sides() {
 fn eager_probes_skip_whole_positive_prefixes_without_reweighing() {
     for (copies, expected_words) in [(33, 15), (34, 14), (128, 0)] {
         let rows: Vec<_> = (0..512 * copies).map(|i| binding(i, i % 512)).collect();
-        let (choice, marks) = exercise(&rows, |id| id % 2 == 0, chunks(WeightRule::MaskEager));
+        let (choice, marks) = exercise(
+            &rows,
+            |id| id.is_multiple_of(2),
+            chunks(WeightRule::MaskEager),
+        );
         assert_eq!(choice.weighed, Some([240, expected_words]));
         assert_eq!((marks.rows, marks.labels), (256 * copies, 256));
         assert!(!choice.complement);
