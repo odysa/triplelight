@@ -1,0 +1,49 @@
+{
+  "archive_sha256": "a25f0bee7674071cb0bc3abdc017a19235c44c1637c7a2b6f8004ba136721dbd",
+  "driver": {
+    "revision": "19015bae4da09631cda95c481e3814417367c3ff",
+    "driver_tar_sha256": "8dadbc95fa8707342df809f1cdef301a277b27745fb635f2d9f328412b3f0649"
+  },
+  "programs": {
+    "main": {
+      "revision": "198e542090339656f5ed3cd02a8e35851b1cff90",
+      "worker_tar_sha256": "bbe5ca65ed4431ddb3366fe8bbff5f001422695cdf5c2bb8f01f1face7fc8452",
+      "tag": "crj6"
+    },
+    "adaptive": {
+      "revision": "a3355c414d33707af89d88dd52d65820e8cde149",
+      "worker_tar_sha256": "ebe67907c01a861dc1c0052d37299aab08468c758a205fe03c1e16fcd102f0d5",
+      "tag": "mix6"
+    },
+    "codec": {
+      "revision": "34002a85eb62d30e1fbc92cc5e3af83cf22da167",
+      "worker_tar_sha256": "dfec9871af3a2d0bf75f9bdde79e72880ba766265a370e2e34034e23141b2c68",
+      "tag": "mix9"
+    },
+    "chunks": {
+      "revision": "a81e000615660d1d3caf0b12a69154c24d323c50",
+      "worker_tar_sha256": "df210201f235bd3917a0f302d5e2fc304857d7d5154866fb304a6767223ea79d",
+      "tag": "mix10"
+    },
+    "slice": {
+      "revision": "d75ab79df39114cbb78099b02612bc6127359666",
+      "worker_tar_sha256": "1f4ba8aaceeee0cac14198db9be5bc7aaa1cab3d63a3bbd2531a453bcf3e5bdd",
+      "tag": "mix11"
+    },
+    "direct": {
+      "revision": "78912e40c8aecef429feadb2ed55f821af66c201",
+      "worker_tar_sha256": "71606a2d40ffd6afb695e67fa6d26d7cfe4e31916116551086bc280645c1015f",
+      "tag": "mix13"
+    }
+  },
+  "partial": {
+    "revision": "2ace490881849ffcf7a9d9c98eb0b70dec89aeb5",
+    "driver_tar_sha256": "55cd259844b75b5f0a82d0e5871397c56d350b20661de269c183daa10913598d",
+    "last_error": "RuntimeError: buffered altered a byte-equivalent store",
+    "files": {
+      "samples.jsonl": "f86ee6a06a0ffaa526ab6c7a4ad24fbb5185269b4fd008b6c1969e25fb696589",
+      "setup.json": "890e154e2afe647e2b1a1794983a0673e3d3fa7d34aeb1ef00078c597bd0d3b3"
+    }
+  },
+  "checksums_sha256": "4d06cf2f81fc891c6f85008f43a0f304df93137f122de600780d0da339d00649"
+}

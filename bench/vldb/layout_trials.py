@@ -38,13 +38,33 @@ NAMES = {
     "dictionary": ("adaptive", "off", "dict"),
     "adaptive": ("adaptive", "off", "all"),
     "combined": ("adaptive", "share", "all"),
+    "filtered": ("adaptive", "filter", "all"),
+    "budget": ("adaptive", "budget", "all"),
+    "balance": ("adaptive", "balance", "all"),
+    "codec": ("codec", "off", "off"),
+    "codec_all": ("codec", "off", "all"),
+    "unbuffered": ("chunks", "balance", "all"),
+    "buffered": ("chunks", "balance", "all"),
+    "sliced_plain": ("slice", "slice", "off"),
+    "sliced": ("slice", "slice", "all"),
+    "coalesced": ("slice", "slice", "all"),
+    "direct": ("direct", "slice", "all"),
+    "direct_coalesced": ("direct", "slice", "all"),
 }
 
 
 def settings(arm):
-    """Use the same switch at build time and when a fresh reader opens the index."""
+    """Pin packer and reader switches separately on physically identical stores."""
     value = "1" if arm == "packing" else "0"
-    return {stage: {"TL_FAST_V5": value} for stage in ("build", "query")}
+    switches = {"TL_FAST_V5": value}
+    if NAMES[arm][1] in {"budget", "balance", "slice"}:
+        switches["TL_POS_READS_PER_K"] = "1000"
+    if arm in {"unbuffered", "buffered"}:
+        switches["TL_POS_GROUP_KIB"] = "64" if arm == "buffered" else "0"
+    read = {"TL_FAST_V5": value}
+    if NAMES[arm][1] == "slice":
+        read["TL_POS_COALESCE_BYTES"] = "128" if arm in {"coalesced", "direct_coalesced"} else "0"
+    return {"build": switches, "query": read}
 
 
 def formats(arm):
@@ -52,17 +72,18 @@ def formats(arm):
     magic = "RDFIDX05" if adaptive == "off" else "RDFIDX06"
     versions = dict.fromkeys(FILES[2:], magic)
     if share != "off":
-        versions["pos"] = "RDFPOS01" if adaptive == "off" else "RDFPOS02"
+        first = {"share": 1, "transpose": 1, "filter": 3, "budget": 3, "balance": 5, "slice": 7}[share]
+        versions["pos"] = f"RDFPOS{first + int(adaptive != 'off'):02}"
     return versions
 
 
 def check_pair(releases):
+    for row in releases.values():
+        require(set(row) == set(EXECUTABLES) and all(len(bytes.fromhex(h)) == 32 for h in row.values()),
+                "missing worker identity")
     if "packing_control" in releases:
         require("packing" in releases, "missing fast V5 arm")
         pair = releases["packing_control"]
-        for row in releases.values():
-            require(set(row) == set(EXECUTABLES) and all(len(bytes.fromhex(h)) == 32 for h in row.values()),
-                    "missing worker identity")
         require(all(releases["main"][exe] != pair[exe] for exe in EXECUTABLES), "main must be a separate build")
         for arm, hashes in releases.items():
             if NAMES[arm][0] in ("fast", "adaptive"):
@@ -144,6 +165,29 @@ def monitor(directory, interval, finished):
                         peak_temporary_bytes=temp)
 
 
+def logical_pos(path):
+    """Commit to every directory entry and payload in logical frame order."""
+    from contextlib import ExitStack
+    from verify_frames import DIRECTORY, HEADER, Index
+    with ExitStack() as stack:
+        index = Index(path, stack)
+        require(index.magic == b"RDFPOS06", "unexpected grouped POS format")
+        digest = hash_bytes(index.data[:HEADER.size])
+        for ordinal, offset in enumerate(index.offsets):
+            entry = index.entry(ordinal)
+            length = entry[-1] & 0xffffffff
+            digest.update(DIRECTORY.pack(*entry))
+            digest.update(index.data[offset:offset + length])
+        return digest.hexdigest()
+
+
+def receipts(arm, target):
+    files = store_files(target, 4)
+    if arm in ("balance", "unbuffered", "buffered"):
+        files["pos"]["logical_sha256"] = logical_pos(target / "pos")
+    return files
+
+
 def build(args, directory, release, arm):
     binary = release / "triplelight"
     target = directory / "db"
@@ -158,7 +202,7 @@ def build(args, directory, release, arm):
             done.set()
         result.update(observer.result())
     result["verify"] = measure(arm, [binary, "verify", target, f"--scratch={directory}"])
-    files = store_files(target, 4)
+    files = receipts(arm, target)
     cardinalities = set()
     versions = {}
     for name in ("spo", "pso", "osp", "pos"):
@@ -179,12 +223,28 @@ def parity(ledger, name, files):
     if "main" in ledger:
         baseline = ledger["main"]
         require(files["dictionary.unified"] == baseline["dictionary.unified"], "dictionary drift")
-        if name in ("control", "packing_control", "packing"):
+        if name in ("control", "packing_control", "packing", "codec"):
             require(baseline == files, "lossless arm changed files")
-        if name in ("shared", "transpose"):
+        if name in ("shared", "transpose", "sliced_plain"):
             for perm in ("spo", "pso", "osp"):
                 require(baseline[perm] == files[perm], f"unexpected {perm} drift")
-    if "adaptive" in ledger and name == "combined":
+    for reference, family in [
+        ("adaptive", ("codec_all",)), ("balance", ("unbuffered",)),
+        ("direct", ("direct_coalesced",)),
+        ("sliced", ("coalesced", "direct", "direct_coalesced")),
+    ]:
+        if name in family and reference in ledger:
+            require(files == ledger[reference], f"{name} altered a byte-equivalent store")
+    if name == "buffered":
+        require("unbuffered" in ledger, "missing immediate-flush control")
+        ref = ledger["unbuffered"]
+        require(all(files[k] == ref[k] for k in FILES[1:-1]), "grouping changed an unrelated file")
+        require(all(files[k]["bytes"] == ref[k]["bytes"] for k in ("pos", "MANIFEST")),
+                "grouping changed storage size")
+        digest = files["pos"].get("logical_sha256")
+        require(isinstance(digest, str) and len(bytes.fromhex(digest)) == 32
+                and digest == ref["pos"].get("logical_sha256"), "grouping changed a logical frame")
+    if "adaptive" in ledger and NAMES[name][2] == "all":
         for perm in ("spo", "pso", "osp"):
             require(ledger["adaptive"][perm] == files[perm], f"unexpected adaptive {perm} drift")
 
@@ -314,7 +374,7 @@ def trial(args):
             checks = verify_samples(snapshots, args.frame_windows)
             (args.output / "frames.json").write_text(json.dumps(checks, indent=2) + "\n")
         for arm, db in snapshots.items():
-            require(ledger[arm] == store_files(db, 4), "base changed during run")
+            require(ledger[arm] == receipts(arm, db), "base changed during run")
     require(boot_id() == boot, "boot changed")
     require(manifest["source_sha256"] == sha256(args.source), "source changed")
     for arm, files in manifest["releases"].items():
@@ -330,7 +390,7 @@ def main():
     p.add_argument("expected_triples", type=int)
     p.add_argument("output", type=Path)
     p.add_argument("--frame-windows", type=int, default=0, help="check two-frame windows after timing")
-    for name in ("main", "share", "fast", "adaptive", "work"):
+    for name in sorted({kind for kind, _, _ in NAMES.values()} | {"work"}):
         p.add_argument("--" + name, type=Path)
     p.add_argument("--arms", nargs="+", choices=NAMES, required=True)
     for field, default in [("builders", 4), ("blocks", 1), ("query-blocks", 1), ("interval", 25),

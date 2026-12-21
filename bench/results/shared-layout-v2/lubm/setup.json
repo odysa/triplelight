@@ -1,0 +1,422 @@
+{
+  "format": "layout-ablation-v1",
+  "boot": "9384d36d-f88a-4864-9529-5b2fd12be749",
+  "kernel": "7.0.0-1021-gcp",
+  "timestamp": "2026-12-20T20:14:01Z",
+  "source_sha256": "6c5ca5435ba345da61db8200d4cd64b2056568d57c94b4e9cc8c24e0d7f87ac2",
+  "triples": 9720000,
+  "releases": {
+    "main": {
+      "triplelight": "2ed6857b0b11eab47ca47fa46745c3d3b9eb0914fc9d60c0487b62bf6ebdee5d",
+      "wdbench-ids": "ac90a35ee1968a0a092c3714ca7e2bc8088951b2ea8350a27a9613d1cad1bc5d"
+    },
+    "gap": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "dictionary": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "adaptive": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "combined": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "filtered": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "budget": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "balance": {
+      "triplelight": "bc000c9564115e7e2d53093f877e6f70c8a5f09a897983cad4c70744e5e70d49",
+      "wdbench-ids": "bcb741fa537f6b5969fb1cf8f913e92a2e45f348de5bce3196d9d0a016d5b0aa"
+    },
+    "codec": {
+      "triplelight": "3603e831037acbe06adaaa239616fc0ad832318a45a9f78bc707ee6704b27f78",
+      "wdbench-ids": "673ad8555f1b31715ce688f566b00048111b7c305964078a82e36b20c7e00b07"
+    },
+    "codec_all": {
+      "triplelight": "3603e831037acbe06adaaa239616fc0ad832318a45a9f78bc707ee6704b27f78",
+      "wdbench-ids": "673ad8555f1b31715ce688f566b00048111b7c305964078a82e36b20c7e00b07"
+    },
+    "unbuffered": {
+      "triplelight": "8403fcacc154711ccb55ce7fe9758a14c4d8eb92e45667c3414224deb334b664",
+      "wdbench-ids": "713f34e2347136577b86f8b389f715e96bc9c0c03ce75e544eedaa1d2547a021"
+    },
+    "buffered": {
+      "triplelight": "8403fcacc154711ccb55ce7fe9758a14c4d8eb92e45667c3414224deb334b664",
+      "wdbench-ids": "713f34e2347136577b86f8b389f715e96bc9c0c03ce75e544eedaa1d2547a021"
+    },
+    "sliced_plain": {
+      "triplelight": "2e1a0e620d1c9a83c1d39852c084584b547b9a93ea66377b5bc1db7bc1433b9b",
+      "wdbench-ids": "8050a259738a8a44fc6850fb93a513356f533545f9789a8566b98e049ed37934"
+    },
+    "sliced": {
+      "triplelight": "2e1a0e620d1c9a83c1d39852c084584b547b9a93ea66377b5bc1db7bc1433b9b",
+      "wdbench-ids": "8050a259738a8a44fc6850fb93a513356f533545f9789a8566b98e049ed37934"
+    },
+    "coalesced": {
+      "triplelight": "2e1a0e620d1c9a83c1d39852c084584b547b9a93ea66377b5bc1db7bc1433b9b",
+      "wdbench-ids": "8050a259738a8a44fc6850fb93a513356f533545f9789a8566b98e049ed37934"
+    },
+    "direct": {
+      "triplelight": "3f7ae1ee653ed06affe2a92dd12d90ac56db9d2f704f60c3f2c236cd9bf52283",
+      "wdbench-ids": "1a3956c016ec46a12bda69c082f605a01951482449af4b783fe2c8cff0b95cb2"
+    },
+    "direct_coalesced": {
+      "triplelight": "3f7ae1ee653ed06affe2a92dd12d90ac56db9d2f704f60c3f2c236cd9bf52283",
+      "wdbench-ids": "1a3956c016ec46a12bda69c082f605a01951482449af4b783fe2c8cff0b95cb2"
+    }
+  },
+  "policies": {
+    "main": [
+      "main",
+      "off",
+      "off"
+    ],
+    "gap": [
+      "adaptive",
+      "off",
+      "gap"
+    ],
+    "dictionary": [
+      "adaptive",
+      "off",
+      "dict"
+    ],
+    "adaptive": [
+      "adaptive",
+      "off",
+      "all"
+    ],
+    "combined": [
+      "adaptive",
+      "share",
+      "all"
+    ],
+    "filtered": [
+      "adaptive",
+      "filter",
+      "all"
+    ],
+    "budget": [
+      "adaptive",
+      "budget",
+      "all"
+    ],
+    "balance": [
+      "adaptive",
+      "balance",
+      "all"
+    ],
+    "codec": [
+      "codec",
+      "off",
+      "off"
+    ],
+    "codec_all": [
+      "codec",
+      "off",
+      "all"
+    ],
+    "unbuffered": [
+      "chunks",
+      "balance",
+      "all"
+    ],
+    "buffered": [
+      "chunks",
+      "balance",
+      "all"
+    ],
+    "sliced_plain": [
+      "slice",
+      "slice",
+      "off"
+    ],
+    "sliced": [
+      "slice",
+      "slice",
+      "all"
+    ],
+    "coalesced": [
+      "slice",
+      "slice",
+      "all"
+    ],
+    "direct": [
+      "direct",
+      "slice",
+      "all"
+    ],
+    "direct_coalesced": [
+      "direct",
+      "slice",
+      "all"
+    ]
+  },
+  "settings": {
+    "main": {
+      "build": {},
+      "query": {}
+    },
+    "gap": {
+      "build": {},
+      "query": {}
+    },
+    "dictionary": {
+      "build": {},
+      "query": {}
+    },
+    "adaptive": {
+      "build": {},
+      "query": {}
+    },
+    "combined": {
+      "build": {},
+      "query": {}
+    },
+    "filtered": {
+      "build": {},
+      "query": {}
+    },
+    "budget": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {}
+    },
+    "balance": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {}
+    },
+    "codec": {
+      "build": {},
+      "query": {}
+    },
+    "codec_all": {
+      "build": {},
+      "query": {}
+    },
+    "unbuffered": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_GROUP_KIB": "0"
+      },
+      "query": {}
+    },
+    "buffered": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000",
+        "TL_POS_GROUP_KIB": "64"
+      },
+      "query": {}
+    },
+    "sliced_plain": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "0"
+      }
+    },
+    "sliced": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "0"
+      }
+    },
+    "coalesced": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "128"
+      }
+    },
+    "direct": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "0"
+      }
+    },
+    "direct_coalesced": {
+      "build": {
+        "TL_POS_READS_PER_K": "1000"
+      },
+      "query": {
+        "TL_POS_COALESCE_BYTES": "128"
+      }
+    }
+  },
+  "frame_windows": 1024,
+  "builds": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "gap"
+    ],
+    [
+      0,
+      "dictionary"
+    ],
+    [
+      0,
+      "adaptive"
+    ],
+    [
+      0,
+      "combined"
+    ],
+    [
+      0,
+      "filtered"
+    ],
+    [
+      0,
+      "budget"
+    ],
+    [
+      0,
+      "balance"
+    ],
+    [
+      0,
+      "codec"
+    ],
+    [
+      0,
+      "codec_all"
+    ],
+    [
+      0,
+      "unbuffered"
+    ],
+    [
+      0,
+      "buffered"
+    ],
+    [
+      0,
+      "sliced_plain"
+    ],
+    [
+      0,
+      "sliced"
+    ],
+    [
+      0,
+      "coalesced"
+    ],
+    [
+      0,
+      "direct"
+    ],
+    [
+      0,
+      "direct_coalesced"
+    ],
+    [
+      0,
+      "direct_coalesced"
+    ],
+    [
+      0,
+      "direct"
+    ],
+    [
+      0,
+      "coalesced"
+    ],
+    [
+      0,
+      "sliced"
+    ],
+    [
+      0,
+      "sliced_plain"
+    ],
+    [
+      0,
+      "buffered"
+    ],
+    [
+      0,
+      "unbuffered"
+    ],
+    [
+      0,
+      "codec_all"
+    ],
+    [
+      0,
+      "codec"
+    ],
+    [
+      0,
+      "balance"
+    ],
+    [
+      0,
+      "budget"
+    ],
+    [
+      0,
+      "filtered"
+    ],
+    [
+      0,
+      "combined"
+    ],
+    [
+      0,
+      "adaptive"
+    ],
+    [
+      0,
+      "dictionary"
+    ],
+    [
+      0,
+      "gap"
+    ],
+    [
+      0,
+      "main"
+    ]
+  ],
+  "query_blocks": 1,
+  "runs": 5,
+  "threads": 4,
+  "builders": 4,
+  "cache_mib": 6144,
+  "memory_mib": 2048,
+  "build_mib": 256,
+  "stats": false,
+  "max_bytes": 536870912,
+  "max_rows": 2000000,
+  "timeout_s": 120,
+  "grace_s": 2,
+  "suite": "synthetic:lubm",
+  "query_sha256": {
+    "lubm_q9_triangle_wcoj": "fe4e88a4c87d6d94212646a8633ee2435a7d9fd033b5ac50a1e0dbe418a6704b",
+    "lubm_q14_large_scan": "139a9ad23619e544772c925aa4005a28afb17cc924cb09c1b0db670996c591d1",
+    "lubm_agg_dept_score": "3f1dfeb120b3d2c272f71f128a7e21930e832b319160fb6e7a8a93b3d0e578b8"
+  }
+}

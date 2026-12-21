@@ -51,6 +51,42 @@ class FrameReaderTests(unittest.TestCase):
                 self.assertEqual(len(logical), min(3 * samples, blocks))
                 self.assertTrue(all(i < blocks for i in logical))
 
+    def test_interrupted_single_frame_projection(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            projected = root / "shared"
+            projected.mkdir()
+            # Selecting one predicate from 1,2,1 gives subjects 1 and 3.
+            # The two-byte suffix encodes two-bit subject offsets
+            # and one-bit predicate offsets on separate byte boundaries.
+            osp = struct.pack("<QQQBBB", 2, 1, 1, 0, 2, 1) + bytes([0x24, 0x02])
+            write_index(projected / "osp", b"RDFIDX05", 3, [(0, (2, 3, 1), osp)])
+            ref = struct.pack("<QBBHIHIH", 24, 0, 2, len(osp), frames.crc32c(osp), 0, 0, 3)
+            write_index(projected / "pos", b"RDFPOS03", 3, [(0, (1, 2, 3), ref)])
+            with frames.ExitStack() as stack:
+                index = frames.Index(projected / "pos", stack)
+                self.assertEqual(index.project(ref, 2), [(1, 2, 1), (1, 2, 3)])
+                for count in [1, 3]:
+                    with self.assertRaises(ValueError):
+                        index.project(ref, count)
+                with self.assertRaises(ValueError):
+                    index.project(ref[:-2] + b"\2\0", 1)
+
+    def test_sliced_span_selection_tracks_the_source_predicate(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            osp = struct.pack("<QQQBBB", 2, 1, 1, 0, 2, 1) + bytes([0x24, 0x02])
+            write_index(root / "osp", b"RDFIDX05", 3, [(0, (2, 3, 1), osp)])
+            piece = struct.pack("<QQIBBBB", 51, 1, frames.crc32c(b"\x24"), 2, 2, 0, 0)
+            payload = piece + bytes([253, 0, 1, 0b101])
+            write_index(root / "pos", b"RDFPOS07", 3, [(0, (1, 2, 3), payload)])
+            with frames.ExitStack() as stack:
+                index = frames.Index(root / "pos", stack)
+                self.assertEqual(index.splice(payload, 2, (1, 2, 3)), [(1, 2, 1), (1, 2, 3)])
+                for bad in (0, 3, 6, 7, 133):
+                    with self.assertRaisesRegex(ValueError, "selection"):
+                        index.splice(payload[:-1] + bytes([bad]), 2, (1, 2, 3))
+
     def test_two_part_projection_in_reverse_physical_order(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -77,6 +113,42 @@ class FrameReaderTests(unittest.TestCase):
                 result = frames.compare(baseline, projected, "pos", selection)
                 self.assertTrue(result["full"])
                 self.assertEqual(result["checked_rows"], 257)
+                # The first selected gap is based at subject 2. A FOR
+                # slice retains the original base and skips one byte.
+                first_body = head[28:60] if adaptive else head[28:283]
+                piece = struct.pack("<QQIBBBB", 52, 2 if adaptive else 1, frames.crc32c(first_body),
+                                    254, width, 1, 0)
+                second = struct.pack("<QQIBBBB", 24 + len(head) + 27, 257, 0, 0, 0, 0, 0)
+                sliced = piece + bytes([253, 0, 2]) + second
+                write_index(projected / "pos", b"RDFPOS08" if adaptive else b"RDFPOS07", 257,
+                            [(0, (1, 2, 257), sliced), (1, (2, 2, 1), tail)])
+                self.assertEqual(frames.compare(baseline, projected, "pos", selection)["checked_rows"], 257)
+                with frames.ExitStack() as stack:
+                    index = frames.Index(projected / "pos", stack)
+                    for at in (0, 8, 16, 20, 21, 22, 23, 26, 27, 35, 43, 47, 48, 49, 50):
+                        damaged = bytearray(sliced)
+                        damaged[at] ^= 1
+                        with self.assertRaises(ValueError):
+                            index.splice(bytes(damaged), 256, (1, 2, 257))
+                # The same logical frame can keep the final subject inline
+                # or borrow only that subject from the short final donor.
+                prefix = struct.pack("<QQQBBB", 1, 2, 257, 254, 0, 0)
+                prefix += struct.pack("<QBBHIB", 24, 1, 255, len(head), frames.crc32c(head), 255)
+                suffix = struct.pack("<QQQBBB", 1, 2, 2, 255, 0, 8) + bytes(range(255))
+                suffix += struct.pack("<QBBHIB", 24 + len(head), 0, 0, len(end), frames.crc32c(end), 1)
+                for data in (prefix, suffix):
+                    write_index(projected / "pos", b"RDFPOS06" if adaptive else b"RDFPOS05", 257,
+                                [(0, (1, 2, 257), data), (1, (2, 2, 1), tail)])
+                    self.assertEqual(frames.compare(baseline, projected, "pos", selection)["checked_rows"], 257)
+                    with frames.ExitStack() as stack:
+                        index = frames.Index(projected / "pos", stack)
+                        for j in (-17, -9, -8, -7, -4, -1):
+                            damaged = bytearray(data)
+                            damaged[j] ^= 1
+                            with self.assertRaises(ValueError):
+                                index.combine(bytes(damaged), 256)
+                write_index(projected / "pos", b"RDFPOS02" if adaptive else b"RDFPOS01", 257,
+                            [(1, (2, 2, 1), tail), (0, (1, 2, 257), ref)])
                 with (projected / "osp").open("r+b") as source:
                     source.seek(24 + len(head) - 32)
                     source.write(b"\0")

@@ -9,7 +9,7 @@ import unittest
 from tempfile import TemporaryDirectory
 
 from layout_report import read_samples, report, sequence, validate_frames
-from layout_trials import EXECUTABLES, FILES, NAMES, controls, formats, parity, schedule, settings
+from layout_trials import EXECUTABLES, FILES, NAMES, controls, formats, logical_pos, parity, schedule, settings
 from worker import worker_env
 
 
@@ -18,7 +18,7 @@ class LayoutReceipt(unittest.TestCase):
         names = ["main", "control", "shared"]
         order = [list(item) for item in schedule(names, 1)]
         self.meta = dict(policies={name: list(NAMES[name]) for name in names},
-                         releases={name: name == "main" for name in names}, builds=order,
+                         releases={name: dict.fromkeys(EXECUTABLES, ("a" if name == "main" else "b")*64) for name in names}, builds=order,
                          query_blocks=1, runs=1, triples=12, max_rows=5, query_sha256={"sample": "0" * 64})
         self.ledger = []
         for n, arm in order:
@@ -96,6 +96,44 @@ class LayoutReceipt(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 validate_frames(changed, meta, 1)
 
+    def test_layout_controls_do_not_cross_workers(self):
+        with patch.dict(os.environ, {"TL_POS_GROUP_KIB":"3", "TL_PACKED_TAIL":"full", "TL_CRJ":"paired"}):
+            with controls("off", "off", ".", settings("coalesced")["query"]):
+                self.assertEqual(os.environ["TL_POS_COALESCE_BYTES"], "128")
+                for key in ("TL_POS_GROUP_KIB", "TL_PACKED_TAIL", "TL_CRJ"):
+                    self.assertNotIn(key, os.environ)
+            self.assertEqual(os.environ["TL_POS_GROUP_KIB"], "3")
+        with self.assertRaisesRegex(RuntimeError, "byte-equivalent"):
+            parity({"sliced":{"pos":"original"}}, "direct", {"pos":"changed"})
+
+    def test_grouping_preserves_the_complete_logical_directory_and_all_payloads(self):
+        from test_verify_frames import write_index
+        with TemporaryDirectory() as work:
+            path = Path(work) / "pos"
+            a = (0, (1, 2, 3), b"x" * 27)
+            b = (1, (2, 3, 4), b"y" * 27)
+            write_index(path, b"RDFPOS06", 512, [a, b])
+            before = path.read_bytes()
+            key = logical_pos(path)
+            write_index(path, b"RDFPOS06", 512, [b, a])
+            self.assertNotEqual(before, path.read_bytes())
+            self.assertEqual(key, logical_pos(path))
+            plain = deepcopy(self.ledger[0]["files"])
+            plain["pos"]["logical_sha256"] = key
+            grouped = deepcopy(plain)
+            grouped["pos"]["sha256"] = "b" * 64
+            grouped["MANIFEST"]["sha256"] = "c" * 64
+            parity({"unbuffered":plain}, "buffered", grouped)
+            for mutation in [(0, (1, 2, 3), b"z" * 27), (0, (1, 2, 4), b"x" * 27)]:
+                write_index(path, b"RDFPOS06", 512, [b, mutation])
+                changed = deepcopy(grouped)
+                changed["pos"]["logical_sha256"] = logical_pos(path)
+                with self.assertRaisesRegex(RuntimeError, "logical frame"):
+                    parity({"unbuffered":plain}, "buffered", changed)
+            del grouped["pos"]["logical_sha256"]
+            with self.assertRaisesRegex(RuntimeError, "logical frame"):
+                parity({"unbuffered":plain}, "buffered", grouped)
+
     def test_separates_worker_reads_and_startup(self):
         results = self.run_check()
         self.assertEqual(results["ids_cold"]["main"]["read_bytes"], 20)
@@ -123,13 +161,69 @@ class LayoutReceipt(unittest.TestCase):
             self.run_check()
 
     def test_substituted_tool_or_layout(self):
-        self.meta["releases"]["control"] = "different"
+        self.meta["releases"]["control"] = dict.fromkeys(EXECUTABLES, "c"*64)
         with self.assertRaisesRegex(RuntimeError, "substitution"):
             self.run_check()
-        self.meta["releases"]["control"] = False
+        self.meta["releases"]["control"] = self.meta["releases"]["shared"]
         self.ledger[1]["files"]["pos"]["sha256"] = "c" * 64
         with self.assertRaisesRegex(RuntimeError, "lossless"):
             self.run_check()
+
+    def test_legacy_switch_keeps_frame_and_environment_controls(self):
+        names = ["main", "adaptive", "coalesced"]
+        meta = dict(self.meta, policies={a: list(NAMES[a]) for a in names},
+                    settings={a: settings(a) for a in names}, builds=[list(i) for i in schedule(names, 1)],
+                    releases={a: dict.fromkeys(EXECUTABLES, "d"*64) for a in names},
+                    frame_windows=1024)
+        self.assertEqual(sequence(meta), names)
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta, pre_gate=True)
+        for stages in meta["settings"].values():
+            for stage in stages.values():
+                del stage["TL_FAST_V5"]
+        self.assertEqual(sequence(meta, pre_gate=True), names)
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta)
+        with self.assertRaisesRegex(RuntimeError, "pre-gate"):
+            sequence(dict(meta, frame_windows=0), pre_gate=True)
+        meta["settings"]["coalesced"]["query"]["TL_POS_COALESCE_BYTES"] = "0"
+        with self.assertRaisesRegex(RuntimeError, "environment"):
+            sequence(meta, pre_gate=True)
+
+    def test_compressed_stream_keeps_the_original_seal(self):
+        import gzip
+        from layout_report import samples
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stream = b"record"
+            (root / "samples.jsonl.gz").write_bytes(gzip.compress(stream))
+            self.assertEqual(samples(root), stream)
+            (root / "samples.jsonl").write_bytes(stream)
+            with self.assertRaisesRegex(RuntimeError, "ambiguous"):
+                samples(root)
+
+    def test_reference_uses_typed_columns_including_duplicates(self):
+        from layout_oracle import iri, number, signature, single
+        from run_queries import canonical
+        body = dict(head={"vars": ["item", "cost"]}, results={"bindings": [
+            {"item": {"type": "uri", "value": "urn:a"},
+             "cost": {"type": "literal", "datatype": "http://www.w3.org/2001/XMLSchema#float", "value": "2.0"}}
+            for _ in range(2)]})
+        key = signature(["cost", "item"], [[single(2), iri("urn:a")]] * 2)
+        self.assertEqual(canonical(json.dumps(body).encode(), True), key)
+        self.assertNotEqual(key, signature(["cost", "item"], [[number("decimal", "2.0"), iri("urn:a")]] * 2))
+
+    def test_two_launch_win_requires_strict_progress_in_every_position(self):
+        from layout_study import controls
+        build = {"main": {"store_bytes": 10}, "other": {"store_bytes": 7}}
+        measurements = {"main": {"service": [3, 5]}, "other": {"service": [2, 5]}}
+        self.assertFalse(controls(build, measurements)["other"]["improves_every_pair"])
+        measurements["other"]["service"][1] = 6
+        row = controls(build, measurements)["other"]
+        self.assertFalse(row["improves_every_pair"])
+        self.assertEqual(row["metrics"]["service"]["paired_deltas"], [-1, 1])
+        measurements["other"]["service"][1] = 4
+        self.assertTrue(controls(build, measurements)["other"]["improves_every_pair"])
 
     def test_changed_seal(self):
         with TemporaryDirectory() as tmp:
