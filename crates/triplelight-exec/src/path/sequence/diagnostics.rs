@@ -18,6 +18,11 @@ impl Diagnostics {
         Self::start(&LOG, "TL_CRJ_OPEN_LOG")
     }
 
+    pub(super) fn factor() -> Option<Self> {
+        static LOG: OnceLock<Option<PathBuf>> = OnceLock::new();
+        Self::start(&LOG, "TL_FACTOR_PATH_LOG")
+    }
+
     fn start(log: &'static OnceLock<Option<PathBuf>>, key: &str) -> Option<Self> {
         let trace = plan_trace::enabled().then(|| plan_trace::Trace::new(&[], 1));
         let log = log

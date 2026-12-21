@@ -31,6 +31,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if first.is_some() { return None }
         if let Some(rows) = self.closed_prefix(patterns, right, &input[0]) { return Some(rows) }
         if let Some(rows) = self.demand_bgp(patterns, right, input) { return Some(rows) }
+        if let Some(rows) = self.factor_unary(patterns, subject, path, object) { return Some(rows) }
         let (key, test) = self.membership_test(subject, path, object)?;
         if !patterns.iter().any(|t| self.slots(t).contains(&Slot::Var(key))) { return None }
         if let Some(rows) = self.path_product(patterns, input, key, right) { return Some(rows) }

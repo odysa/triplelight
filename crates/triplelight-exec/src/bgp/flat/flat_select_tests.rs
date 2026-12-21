@@ -2,6 +2,7 @@
 //! and reader. Their query fixtures and answer oracles are independent.
 mod fixture;
 mod grounded;
+mod weighted_path;
 use super::*;
 use fixture::{MemSnap, int, iri};
 
