@@ -1,0 +1,262 @@
+//! The research image is little-endian. A final checksum detects accidental
+//! truncation/corruption. Images from untrusted sources are outside this API.
+use super::alphabet::Alphabet;
+use super::bits::{Bits, Matrix};
+use super::{terminals::Layout, Relation, Terminals};
+use crate::contract::Size;
+use std::io::{self, Write};
+
+const PRUNED: &[u8; 8] = b"TLSUCC07";
+const INDEXED: &[u8; 8] = b"TLSUCC06";
+const SIGNED: &[u8; 8] = b"TLSUCC05";
+const LEAVES: &[u8; 8] = b"TLSUCC04";
+const MAGIC: &[u8; 8] = b"TLSUCC03";
+const SEED: u64 = 0xfead_beef_2734_1001;
+
+pub(super) fn malformed() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, "invalid succinct index")
+}
+
+fn update(check: u64, value: u64) -> u64 {
+    (check ^ value)
+        .rotate_left(13)
+        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
+}
+
+/// Size categories are charged by the same writer that produces the bytes.
+pub(super) struct Encoder<'a> {
+    out: Option<&'a mut dyn Write>,
+    check: u64,
+    pub size: Size,
+}
+
+impl Encoder<'_> {
+    fn words(&mut self, words: &[u64]) -> io::Result<()> {
+        if let Some(out) = &mut self.out {
+            let mut bytes = [0; 4096];
+            for chunk in words.chunks(512) {
+                for (slot, &v) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(chunk) {
+                    self.check = update(self.check, v);
+                    slot.copy_from_slice(&v.to_le_bytes());
+                }
+                out.write_all(&bytes[..chunk.len() * 8])?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn header(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.framing += 8 * words.len() as u64;
+        self.words(words)
+    }
+
+    pub fn payload(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.payload += 8 * words.len() as u64;
+        self.words(words)
+    }
+
+    pub fn directory(&mut self, words: &[u64]) -> io::Result<()> {
+        self.size.navigation += 8 * words.len() as u64;
+        self.words(words)
+    }
+}
+
+pub(super) struct Decoder<'a>(&'a [u8]);
+
+impl Decoder<'_> {
+    fn take(&mut self, n: usize) -> io::Result<&[u8]> {
+        let (bytes, tail) = self
+            .0
+            .split_at_checked(n.checked_mul(8).ok_or_else(malformed)?)
+            .ok_or_else(malformed)?;
+        self.0 = tail;
+        Ok(bytes)
+    }
+
+    pub fn word(&mut self) -> io::Result<u64> {
+        Ok(u64::from_le_bytes(self.take(1)?.try_into().unwrap()))
+    }
+
+    pub fn number(&mut self) -> io::Result<usize> {
+        usize::try_from(self.word()?).map_err(|_| malformed())
+    }
+
+    pub fn words(&mut self, n: usize) -> io::Result<Vec<u64>> {
+        Ok(self
+            .take(n)?
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|v| u64::from_le_bytes(*v))
+            .collect())
+    }
+}
+
+impl Relation {
+    pub(super) fn encode(&self, out: Option<&mut dyn Write>) -> io::Result<Size> {
+        let mut writer = Encoder {
+            out,
+            check: SEED,
+            size: Size::default(),
+        };
+        writer.header(&[
+            u64::from_le_bytes(match self.terminals.as_ref().map(Terminals::layout) {
+                Some(Layout::Pruned) => *PRUNED,
+                Some(Layout::Indexed) => *INDEXED,
+                Some(Layout::Signed) => *SIGNED,
+                Some(Layout::Dense) => *LEAVES,
+                None => *MAGIC,
+            }),
+            self.edges.len() as u64,
+            self.subjects.len() as u64,
+        ])?;
+        for d in &self.domain {
+            d.encode(&mut writer)?;
+        }
+        self.subjects.encode(&mut writer)?;
+        self.predicates.encode(&mut writer)?;
+        self.edges.encode(&mut writer)?;
+        self.objects.encode(&mut writer)?;
+        if let Some(leaf) = &self.terminals {
+            leaf.encode(&mut writer)?;
+        }
+        writer.header(&[writer.check])?;
+        Ok(writer.size)
+    }
+
+    pub(super) fn decode(bytes: &[u8]) -> io::Result<Self> {
+        if bytes.len() < 32 || !bytes.len().is_multiple_of(8) {
+            return Err(malformed());
+        }
+        let (payload, tail) = bytes.split_at(bytes.len() - 8);
+        let check = payload
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .fold(SEED, |state, v| update(state, u64::from_le_bytes(*v)));
+        if tail != check.to_le_bytes() {
+            return Err(malformed());
+        }
+        let mut reader = Decoder(payload);
+        let magic = reader.word()?.to_le_bytes();
+        let layout = match &magic {
+            MAGIC => None,
+            LEAVES => Some(Layout::Dense),
+            SIGNED => Some(Layout::Signed),
+            INDEXED => Some(Layout::Indexed),
+            PRUNED => Some(Layout::Pruned),
+            _ => return Err(malformed()),
+        };
+        let n = reader.number()?;
+        let m = reader.number()?;
+        if m > n || (m == 0) != (n == 0) || n > bytes.len().saturating_mul(8) {
+            return Err(malformed());
+        }
+        let domain = [
+            Alphabet::decode(&mut reader, m)?,
+            Alphabet::decode(&mut reader, m)?,
+            Alphabet::decode(&mut reader, n)?,
+        ];
+        let subjects = Bits::decode(&mut reader, m)?;
+        let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
+        let edges = Bits::decode(&mut reader, n)?;
+        let objects = Matrix::decode(&mut reader, n, domain[2].len(), false)?;
+        let terminals = layout
+            .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
+            .transpose()?;
+        if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
+        {
+            return Err(malformed());
+        }
+        Ok(Self {
+            domain,
+            subjects,
+            predicates,
+            edges,
+            objects,
+            terminals,
+        })
+    }
+}
+
+#[cfg(test)]
+mod signed_tests {
+    use super::*;
+
+    #[test]
+    fn reject_pruned_codes_with_missing_labels_or_inconsistent_degrees() {
+        // First row excludes only subject zero. The others are universal.
+        let mut words = vec![4u64, 63, 1, 63, 0, 0, 5, (1 << 63) | 1, 0];
+        for o in 1..4 {
+            words.extend([o, 5, 1 << 63]);
+        }
+        let first_code = words.len();
+        words.extend([0; 8]);
+        let valid = |values: &[u64]| {
+            let data: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+            let mut input = Decoder(&data);
+            Terminals::decode(&mut input, data.len() * 8, Layout::Pruned).is_ok()
+                && input.0.is_empty()
+        };
+        assert!(!valid(&words));
+        words[first_code] = 1;
+        assert!(valid(&words));
+        words[first_code] = 2;
+        assert!(!valid(&words));
+        words[first_code] = 1;
+        *words.last_mut().unwrap() = 1 << 56;
+        assert!(!valid(&words));
+    }
+
+    #[test]
+    fn reject_directory_lies_even_with_valid_framing() {
+        let mut words = vec![4u64, 64, 1, 64, 0];
+        for o in 0..4 {
+            words.extend([o, 7, 1 << 63]);
+        }
+        // Four universal rows, one degree-four class, eight code words.
+        words.extend([1, 48]);
+        words.extend([0; 8]);
+        let valid = |words: &[u64]| {
+            let data: Vec<_> = words.iter().flat_map(|v| v.to_le_bytes()).collect();
+            let mut input = Decoder(&data);
+            Terminals::decode(&mut input, data.len() * 8, Layout::Indexed).is_ok()
+                && input.0.is_empty()
+        };
+        assert!(valid(&words));
+        for (index, value) in [
+            (17, 0),
+            (17, 257),
+            (18, 16),
+            (18, 49),
+            (18, 1 << 16),
+            (19, 1),
+            (6, 9),
+        ] {
+            let mut bad = words.clone();
+            bad[index] = value;
+            assert!(!valid(&bad), "{index} {value}");
+        }
+        assert!(!valid(&words[..words.len() - 1]));
+    }
+
+    #[test]
+    fn reject_corrupt_packed_membership_even_with_valid_framing() {
+        // One row on local IDs 0..127. Its base, key, tag and payload are
+        // explicit here to exercise validation below the outer checksum.
+        let read = |tag, word| {
+            let values = [1u64, 128, 1, 128, 0, 7, 9, tag, word];
+            let data: Vec<_> = values.into_iter().flat_map(u64::to_le_bytes).collect();
+            let mut d = Decoder(&data);
+            Terminals::decode(&mut d, data.len() * 8, Layout::Signed).is_ok() && d.0.is_empty()
+        };
+        assert!(read(2, 1 | (127 << 8)));
+        assert!(read((1 << 63) | 2, 1 | (127 << 8)));
+        assert!(!read(2, 1 | (1 << 8)));
+        assert!(!read(2, 3 | (2 << 8)));
+        assert!(!read(2, 1 | (128 << 8)));
+        assert!(!read(2, 1 | (3 << 8) | (7 << 16)));
+        assert!(!read(9, 0x0807060504030201));
+        assert!(!read(u64::MAX, 0));
+    }
+}
