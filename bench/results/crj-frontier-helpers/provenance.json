@@ -1,0 +1,37 @@
+{
+  "main": {
+    "source": "adf1826bb29dd4ffcf7e0fd0198b901e267dfd56",
+    "archive_sha256": "eaa1fbe1c48e086b7c5160e68f9ea5d3711be442a9920760597ee017c4138745"
+  },
+  "release": {
+    "source": "7d456ca5bd6c2421136f30ee3a35fc0224905c5d",
+    "archive_sha256": "076ab26d7f5eea38b7afcf927658702779a0d8f62a5f4e4a8484527e1b7bb96f"
+  },
+  "campaign": {
+    "driver_sha256": "873db220f1befbddf26f690a623885593294276f2acf201be8c685dae4c018c2",
+    "driver_source": "7d456ca5bd6c2421136f30ee3a35fc0224905c5d",
+    "protocol_sha256": "1ef1c3b4d9c14af70b1c979f276995427ccc434c0282cdf7e725e10208901b68",
+    "archive_sha256": "f99f43d98c607e81d523a4976f5d0e2bd0de644e8966cb83a5debff57723c493",
+    "checksum_list_sha256": "d2de33d21acb8bbfd5e30e8c630cf2c453932f9ee66b27912cdec09752e0847e",
+    "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+    "manifest": "3f08c07969df353ed0388f807e82bce3efa35464e2a8622cef4ef556527af75a"
+  },
+  "trials": {
+    "tiny-ids-diagnostic": "6b224c66b11a80f6637e725e419f14368c814e2d29c488d4c663fcfe8ad1e344",
+    "tiny-http-diagnostic": "2abf4ac93bc90119f0ce19e2307d75c8c8021d261f6458d05840561198ce8c39",
+    "train-ids-diagnostic": "b9084978f994ab38cccba6f91feaea2367a7703ca94e3ab627fadb3ec7491558",
+    "train-http-diagnostic": "e6d0e9ee924667ad2bceb4009f8688bbc3401a040ef5b5b6577a6ccd1184bb00",
+    "held-ids-diagnostic": "f8fef11a475f18683462400ccc7bff820641e84c597db7b4d6e8441a4d6a0d92",
+    "held-http-diagnostic": "96057c99a00fabcc7ec0f14d9199faa0e9190cfb367ab6b2fb578470281154f5",
+    "held-ids-timed": "cf1a62059c4349afd58214f93cce80292cf15326b0c0f7dac1b0ed6b42d2adaf",
+    "held-http-timed": "f7c0fd5066a34f7d7182f11dc48667e28c73984f3cac211c9e0f097178f036e5",
+    "residuals-ids-diagnostic": "cabaaf540f811a928bc8971a3c0e386055505f14cf39776f72f573384a4f7f40",
+    "residuals-http-diagnostic": "bd35e7bcf064c0e155b9e433ab36d22cb76334079ef13a04134859a319f4b9e0",
+    "residuals-ids-timed": "ff3015ad49e9199bc6d9e5b4a310e8c2777313c22bfb270e5ae69aedfeb19657",
+    "residuals-http-timed": "14e68bac48db26c4179617d2ddf0ba52625c557d6f2a5051c5b250a163a8295f",
+    "assistance-ids-diagnostic": "c1d37f651354a5467b86bd7661d2f0a25c6b1e142970ff97c14c0a43d42e0dfb",
+    "assistance-http-diagnostic": "cdd73edddbcfae934e29f0eac3e4cad2386c04ea897da55763c46cc2aa1fb283",
+    "assistance-ids-timed": "71ae29a3705df1afd4a1d175f1d891d3b95e47cae0a49daaa7242651d5a1220d",
+    "assistance-http-timed": "feb465ff9ea35148a542e8d12b5456951a9eb6dfd0bb995fdbe8a4d9a2f5acef"
+  }
+}

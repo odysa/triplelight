@@ -1,0 +1,113 @@
+{
+  "format": "crj-campaign-v1",
+  "binaries": {
+    "http": {
+      "main": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495",
+      "release": "08b9833813a243edf4e6bbf2d500ead1aa52e6358d9850cec2c53033d5517f5e"
+    },
+    "ids": {
+      "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+      "release": "34ef1c0d377e6572264efa791a7170e40e7cb4fe0a376922c65e268fc6114ac9"
+    }
+  },
+  "fixtures": {
+    "tiny": {
+      "split": "tiny",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "relay-meeting",
+        "frontier4",
+        "frontier16",
+        "assist-meeting",
+        "assist-quarter",
+        "guarded",
+        "guarded4",
+        "guarded16"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "train": {
+      "split": "train",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "relay-meeting",
+        "frontier4",
+        "frontier16",
+        "assist-meeting",
+        "assist-quarter",
+        "guarded",
+        "guarded4",
+        "guarded16"
+      ],
+      "phases": [
+        "diagnostic"
+      ]
+    },
+    "held": {
+      "split": "held",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "relay-meeting",
+        "frontier4",
+        "frontier16",
+        "assist-meeting",
+        "assist-quarter",
+        "guarded",
+        "guarded4",
+        "guarded16"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "residuals": {
+      "split": "residuals",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "relay-meeting",
+        "frontier4",
+        "frontier16",
+        "assist-meeting",
+        "assist-quarter",
+        "guarded",
+        "guarded4",
+        "guarded16"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    },
+    "assistance": {
+      "split": "assistance",
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "relay-meeting",
+        "frontier4",
+        "frontier16",
+        "assist-meeting",
+        "assist-quarter",
+        "guarded",
+        "guarded4",
+        "guarded16"
+      ],
+      "phases": [
+        "diagnostic",
+        "timed"
+      ]
+    }
+  }
+}

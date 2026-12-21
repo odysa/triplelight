@@ -1,0 +1,373 @@
+{
+  "format": "crj-trials-v1",
+  "dataset": {
+    "split": "assistance",
+    "workload_sha256": "4cae17e2e6c5ce070d4848a668480a305d4acddb7d9911f98295a8c11cd0113f",
+    "graph_sha256": "531ceb0c1ad005177692f78a16729a09d505983da1c8cc41647b1d12e9f9cab0"
+  },
+  "expected_triples": 15223,
+  "query_sha256": {
+    "helper-late-8": "cda9d001a8597201320101b2be273aa4f3cb9aed85940db1da3f9ce2eb5d0b7a",
+    "helper-early-8": "33776f00d120784c19de2b6c801f97d5dba115e2bfdc31e0e86eb5caf24925b8",
+    "helper-transpose-8": "f93f7004f47ad964c1fa62f964f42576b35122e3b535e9e51d68b85b296d34a0",
+    "helper-misled-8": "f3227406f7f7a79d4562abbee3654796b0218e8bcff630250724e0f8c540e34d",
+    "helper-pace-8": "e55e973a2a02458edd6334c354e103266ad0444e267461f8a1fb323a2bd8e760",
+    "helper-amortized-8": "519bd46d2012e131f4f54832476b031651ecaa053ff74321fd7b30493a0023a0",
+    "helper-width-1-8": "8b3476e3f46030b04f92b71581faf30e572b3711b48936210409b924cbea9b36",
+    "helper-width-2-8": "5deacb4359f5f40fed850232dd725ca2c6c450d7e1d7f471ced38646e54c4598",
+    "helper-width-4-8": "ba9358f0821f17c2194ff69bc98d2c3898e8a6a8d80a7c669f46efff0976f1de",
+    "helper-late-64": "8c4922b1d2cb86b446fc6065c9e7201faaca502adfa628d21fdf89d11ac91e84",
+    "helper-early-64": "1f838de5a40b8e2107302ed2737207f977f1503e1e36ab18ad145357bcb12d07",
+    "helper-transpose-64": "b3cfa859482ce8ea0e4df95ba50c194f3ccbd810b704505fb2e2fff2a1280f99",
+    "helper-misled-64": "9e417b3f517308c967b8192618e498eabfea854a428666e2644932f28d76e377",
+    "helper-pace-64": "67d2d73e5186db3b3af722c0185e49312da4d9ee68ec6093578dac3205d74de4",
+    "helper-amortized-64": "bbb3b1c9180d05d209ac820db6794599db01374508ea33bbd97f84aecbc8c2df",
+    "helper-width-1-64": "437ebacc1cbe9ad609df3124356e0138ed7470854e514931c5d45af16b1f6498",
+    "helper-width-2-64": "2626de0b5d429af9315e008884e4fb17a1fde50a459b24322ca78603523efd7d",
+    "helper-width-4-64": "4e768452b933af6eff0fcfa5b00fbd07990a818260b43adfd3f15563a1a29345",
+    "helper-late-512": "9de3cfed56e0481868c10eb0aaccade72c121ddc431295430f6e32e40afe2ee0",
+    "helper-early-512": "ddceef3fc04872d84af6773a9afcb408485edc9decd264920971dd373a2e3de2",
+    "helper-transpose-512": "0238e80e7e5d3ee03b93e83117d1c9121d3fec5871119d52800e5f1875932849",
+    "helper-misled-512": "00bcb4ee3f415195943ee72b92b69addbcd89e6459c633ca72866cf5918e5e1a",
+    "helper-pace-512": "74c1b7f9ce3d3713703766caa179c452c1a8eead964c8a20068fef1b33143f75",
+    "helper-amortized-512": "a7d217c0b346d2f14db1bc1ced013a9ea0f0e00ad595467f39c79e396a12a4e4",
+    "helper-width-1-512": "5031726ab8af2d601b25b7ea1d4f2a13ae046f3f4df5bf598126b20fbb29873c",
+    "helper-width-2-512": "fecb6d3f707466afaa6144a1949906355b712911686aecb10253165750864960",
+    "helper-width-4-512": "ecf34f5633a8d24516f09f5540623e0eae4db44cde4e9048c5c0654ad58071bf"
+  },
+  "boot_sha256": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984",
+  "kernel": "7.0.0-1021-gcp",
+  "mode": "ids",
+  "binaries": {
+    "main": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+    "release": "34ef1c0d377e6572264efa791a7170e40e7cb4fe0a376922c65e268fc6114ac9"
+  },
+  "store": "d1c3b0eab3b7c3b77b90bd9d0bd16a112322933dae9d72fe9a39f3a0eaa2bf50",
+  "cache_mib": 128,
+  "memory_mib": 256,
+  "stats": false,
+  "threads": 4,
+  "max_rows": 100000,
+  "max_bytes": 33554432,
+  "timeout_s": 10,
+  "grace_s": 2,
+  "tick_hz": 100,
+  "cgroup_v2": null,
+  "timestamp": "2026-12-21T12:09:14Z",
+  "runs": 3,
+  "warmups": 1,
+  "diagnostics": false,
+  "schedule": [
+    [
+      0,
+      "main"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "relay-meeting"
+    ],
+    [
+      0,
+      "frontier4"
+    ],
+    [
+      0,
+      "frontier16"
+    ],
+    [
+      0,
+      "assist-meeting"
+    ],
+    [
+      0,
+      "assist-quarter"
+    ],
+    [
+      0,
+      "guarded"
+    ],
+    [
+      0,
+      "guarded4"
+    ],
+    [
+      0,
+      "guarded16"
+    ],
+    [
+      0,
+      "guarded16"
+    ],
+    [
+      0,
+      "guarded4"
+    ],
+    [
+      0,
+      "guarded"
+    ],
+    [
+      0,
+      "assist-quarter"
+    ],
+    [
+      0,
+      "assist-meeting"
+    ],
+    [
+      0,
+      "frontier16"
+    ],
+    [
+      0,
+      "frontier4"
+    ],
+    [
+      0,
+      "relay-meeting"
+    ],
+    [
+      0,
+      "meeting"
+    ],
+    [
+      0,
+      "disabled"
+    ],
+    [
+      0,
+      "main"
+    ],
+    [
+      1,
+      "disabled"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "relay-meeting"
+    ],
+    [
+      1,
+      "frontier4"
+    ],
+    [
+      1,
+      "frontier16"
+    ],
+    [
+      1,
+      "assist-meeting"
+    ],
+    [
+      1,
+      "assist-quarter"
+    ],
+    [
+      1,
+      "guarded"
+    ],
+    [
+      1,
+      "guarded4"
+    ],
+    [
+      1,
+      "guarded16"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "main"
+    ],
+    [
+      1,
+      "guarded16"
+    ],
+    [
+      1,
+      "guarded4"
+    ],
+    [
+      1,
+      "guarded"
+    ],
+    [
+      1,
+      "assist-quarter"
+    ],
+    [
+      1,
+      "assist-meeting"
+    ],
+    [
+      1,
+      "frontier16"
+    ],
+    [
+      1,
+      "frontier4"
+    ],
+    [
+      1,
+      "relay-meeting"
+    ],
+    [
+      1,
+      "meeting"
+    ],
+    [
+      1,
+      "disabled"
+    ]
+  ],
+  "policy_controls": {
+    "main": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "disabled": {
+      "crj": null,
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "meeting": {
+      "crj": "meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "relay-meeting": {
+      "crj": "relay-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "frontier4": {
+      "crj": "frontier4",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "frontier16": {
+      "crj": "frontier16",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "assist-meeting": {
+      "crj": "assist-meeting",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "assist-quarter": {
+      "crj": "assist-quarter",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "guarded": {
+      "crj": "guarded",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "guarded4": {
+      "crj": "guarded4",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    },
+    "guarded16": {
+      "crj": "guarded16",
+      "factor": null,
+      "diagonal": null,
+      "strip": null,
+      "strip_retire": false,
+      "open": null,
+      "support": null,
+      "closed": null,
+      "bridge": null,
+      "domain": null
+    }
+  },
+  "factor_policy": {}
+}
