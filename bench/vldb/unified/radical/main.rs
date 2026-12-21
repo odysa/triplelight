@@ -70,6 +70,22 @@ fn main() -> io::Result<()> {
             let db = Relation::open(&std::fs::read(path)?)?;
             verify(load(input)?, &db);
         }
+        [task,path,p,l,r] if task=="proof" => {
+            let db=Relation::open(&std::fs::read(path)?)?;
+            let mut w=Work::default();
+            let p=p.parse::<u64>().map_err(io::Error::other)?;
+            let proof=radical::reach::ordered::Advance::Certified.solve(&db,p,&weighted(l)?,&weighted(r)?,radical::reach::DEFAULT_BUDGET,&mut w)
+                .map_err(|e|io::Error::other(format!("{e:?}")))?;
+            println!("count={} {:?} {w:?}",proof.count(),proof.metrics());
+            println!("sources={:?} targets={:?}",proof.sources(),proof.targets());
+            let mut path=Vec::new();
+            for witness in proof.witnesses(){
+                let (a,b)=witness.rectangle();
+                path.clear();
+                assert!(witness.path(a.start,b.start,&mut path));
+                println!("left={a:?} right={b:?} head={} example={path:?}",witness.terminal_head());
+            }
+        }
         [task,path,p,l,r] if task=="reach" => {
             let db=Relation::open(&std::fs::read(path)?)?;
             let mut w=Work::default();
@@ -111,7 +127,7 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "(build|flat|local|runs|stride|stride:D|splice|splice:D|classes|vertical|horizontal|best|minimum)[-forward|-reverse][-search|-rank] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | reach IMAGE P LEFT.tsv RIGHT.tsv",
+                "(build|flat|local|runs|stride|stride:D|splice|splice:D|classes|vertical|horizontal|best|minimum)[-forward|-reverse][-search|-rank] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | (reach|proof) IMAGE P LEFT.tsv RIGHT.tsv",
             ))
         }
     }

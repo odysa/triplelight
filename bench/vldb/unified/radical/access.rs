@@ -225,6 +225,18 @@ impl Relation {
         start..end
     }
 
+    /// First label rank in the requested window contributed by a
+    /// particular subject head. Each local group can span many labels.
+    pub(super) fn first_local(
+        &self,
+        h: usize,
+        labels: Range<usize>,
+        w: &mut Work,
+    ) -> Option<usize> {
+        let first = self.local(h, &labels, w).next()?;
+        Some(labels.start.max(self.local_range(first, w).start))
+    }
+
     /// Priorities (P,O) are native to the local slots. Other local orders
     /// explicitly meter reordering. Only a subject's degree is exposed.
     fn star(
