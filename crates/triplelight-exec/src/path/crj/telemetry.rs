@@ -157,6 +157,7 @@ pub(super) struct Meter {
     group_ns: u128,
     replay_ns: u128,
     replay_bytes: Option<usize>,
+    ordinal_order: Option<([u32; 3], [u32; 3])>,
     total_ns: u128,
     probe_ns: u128,
     trace: Option<Tiny>,
@@ -230,6 +231,10 @@ impl Meter {
 
     pub(super) fn grouped(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.group_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn observe_order(&mut self, order: &mut [u32], key: impl Fn(u32) -> Pair, poll: impl FnMut()) {
+        self.ordinal_order = Some(super::replay::forecast(order, key, poll));
     }
 
     pub(super) fn indexed(&mut self, started: Option<Instant>, bytes: usize) {
@@ -537,6 +542,10 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"filter_ns\":{},\"group_ns\":{},\"replay_ns\":{}",
                     self.filter_ns, self.group_ns, self.replay_ns).unwrap();
+            }
+            if let Some((positions, latest)) = self.ordinal_order {
+                use std::fmt::Write;
+                write!(&mut product, ",\"first_rows\":{positions:?},\"latest_rows\":{latest:?}").unwrap();
             }
             if let Some(bytes) = self.replay_bytes {
                 use std::fmt::Write;

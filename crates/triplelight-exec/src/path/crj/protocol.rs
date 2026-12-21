@@ -77,7 +77,7 @@ pub(super) enum Mode {
     Cycle { wide: bool, rule: Cycle },
     Bid { wide: bool, tariff: Tariff },
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
-    Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
+    Observe, ObserveOrder, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
     Cover { reverse: bool }, Matched,
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
@@ -122,6 +122,7 @@ impl Mode {
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "observe" => Self::Observe,
+            "observe-order" => Self::ObserveOrder,
             "forward" => Self::Forward,
             "reverse" => Self::Reverse,
             "heuristic" => Self::Heuristic,
@@ -214,6 +215,7 @@ impl Mode {
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Observe => "observe",
+            Self::ObserveOrder => "observe-order",
             Self::Bid { wide: false, tariff: Tariff::Events } => "bid1-events",
             Self::Bid { wide: false, tariff: Tariff::Items } => "bid1-items",
             Self::Bid { wide: false, tariff: Tariff::Equal } => "bid1-1",

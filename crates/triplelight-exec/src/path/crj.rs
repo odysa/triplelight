@@ -46,7 +46,8 @@ fn columns(
 /// Sort only row indices. Even for duplicate-heavy input this uses four
 /// extra bytes per binding. No mutable reference to an input row is held.
 fn count(
-    rows: &[Row], (a, b): (usize, usize), input: u64, budget: Option<&MemoryBudget>, check: impl Fn(),
+    rows: &[Row], (a, b): (usize, usize), input: u64, budget: Option<&MemoryBudget>,
+    observe_order: Option<&mut Meter>, check: impl Fn(),
 ) -> Option<Counts> {
     let n = u32::try_from(rows.len()).ok()?;
     let charge = input.checked_add(4 * u64::from(n))?;
@@ -66,16 +67,7 @@ fn count(
         let r = &rows[i as usize];
         (r[a], r[b])
     };
-    order.sort_unstable_by_key(|&i| { poll(); key(i) });
     let mut counts = Counts::default();
-    let mut previous = (UNBOUND, UNBOUND);
-    for &i in &order {
-        poll();
-        let pair = key(i);
-        counts.sources += usize::from(pair.0 != previous.0);
-        counts.pairs += usize::from(pair != previous);
-        previous = pair;
-    }
     order.sort_unstable_by_key(|&i| { poll(); key(i).1 });
     let mut last = UNBOUND;
     for &i in &order {
@@ -84,6 +76,16 @@ fn count(
         counts.targets += usize::from(y != last);
         last = y;
     }
+    order.sort_unstable_by_key(|&i| { poll(); key(i) });
+    let mut previous = (UNBOUND, UNBOUND);
+    for &i in &order {
+        poll();
+        let pair = key(i);
+        counts.sources += usize::from(pair.0 != previous.0);
+        counts.pairs += usize::from(pair != previous);
+        previous = pair;
+    }
+    if let Some(meter) = observe_order { meter.observe_order(&mut order, key, poll) }
     Some(counts)
 }
 
@@ -543,7 +545,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// producer must discard any partial output if a test returns None.
     pub(crate) fn crj_pairs(&self, path: &Ppe) -> Option<super::Crj<'_>> {
         let cfg = config()?;
-        if cfg.mode == Mode::Observe { return None }
+        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) { return None }
         let walk = Walk::from_path(&self.resolve_path(path), false)?;
         if walk.once { return None }
         on_data!(self, |g| Crj::new(g, walk, cfg, self.budget, 0, self.interrupt))
@@ -587,10 +589,12 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             meter.report((cfg, cfg.mode), Some(w), n, result.unwrap_or_default(), why, space.peak());
             return ok
         }
-        if cfg.mode == Mode::Observe {
-            let counts = count(rows, slots, input, self.budget, || self.check());
+        if matches!(cfg.mode, Mode::Observe | Mode::ObserveOrder) {
+            let mut meter = Meter::default();
+            let order = (cfg.mode == Mode::ObserveOrder).then_some(&mut meter);
+            let counts = count(rows, slots, input, self.budget, order, || self.check());
             let reason = if counts.is_some() { "eligible" } else { "observe_capacity" };
-            report(reason, counts.unwrap_or_default());
+            meter.report((cfg, cfg.mode), walk.as_ref(), n, counts.unwrap_or_default(), reason, 0);
             return false
         }
         // A declined strip plan must not retry with unlimited root retention.
@@ -1520,10 +1524,10 @@ mod tests {
         let classify = |input: &[Row]| columns(Endpoint::Column(0), Endpoint::Column(1), walk.as_ref(), input, false, || {});
         let slots = classify(&rows).unwrap();
         let budget = MemoryBudget::new(220);
-        let c = count(&rows, slots, 200, Some(&budget), || {}).unwrap();
+        let c = count(&rows, slots, 200, Some(&budget), Some(&mut Meter::default()), || {}).unwrap();
         assert_eq!((c.sources, c.targets, c.pairs), (3, 2, 4));
         assert_eq!(rows[0], rows[2]);
-        assert!(count(&rows, slots, 201, Some(&budget), || {}).is_none());
+        assert!(count(&rows, slots, 201, Some(&budget), None, || {}).is_none());
         assert_eq!(budget.used(), 0);
         rows.last_mut().unwrap()[1] = UNBOUND;
         assert_eq!(classify(&rows), Err("unbound"));
