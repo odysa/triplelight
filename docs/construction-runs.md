@@ -42,7 +42,7 @@ flowchart TD
 | `TL_BUILD_TERMS=stitch` | Front-coded term runs and direct dictionary construction for dictionary-coded inputs | Replay into the ordinary text sorter on a recursive term or excessive merge width |
 | `TL_BUILD_RUNS=plain` | Generate sorted SPO scratch with checksummed raw pages, then replay that file for other orders | Existing external builder for wide IDs and staging budgets below 1 MiB |
 | `TL_BUILD_RUNS=packed` | Same as plain with adaptive raw or bit-packed pages | Raw page on cost ties or expansion |
-| `TL_BUILD_TRACE=1` | Diagnostic run counts, chain counts, encoded bytes and fallback decisions on stderr | Leave unset in timing runs |
+| `TL_BUILD_TRACE=1` | Translation width, run counts, chain counts, encoded bytes and fallback decisions on stderr | Leave unset for uninstrumented timings. Use consistently and disclose instrumented runs |
 
 Unset and unknown strategy values keep the existing paths. Graph-first
 quad sorts retain full width. A requested POS transpose or projection

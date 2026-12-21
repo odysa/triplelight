@@ -169,6 +169,12 @@ impl Input<'_> {
         if budget < bitmap || self.count > (budget - bitmap) / width {
             return Err(bad("source dictionary translation exceeds build budget"));
         }
+        if std::env::var_os("TL_BUILD_TRACE").is_some() {
+            eprintln!(
+                "[build codes] count={} width={width} bitmap={bitmap} budget={budget}",
+                self.count
+            );
+        }
         if self.compact {
             Ok(Translation::Compact(zeroes(self.count)?))
         } else {
