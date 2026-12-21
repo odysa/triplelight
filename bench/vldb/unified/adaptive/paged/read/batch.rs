@@ -1,6 +1,8 @@
 //! Joint covers for a batch of (s,p,q,r) endpoint-count requests.
 //! Every extracted (s,p) star is also a complete middle row for
 //! any request whose q=p and whose witnesses include s.
+mod signatures;
+
 use super::{
     deferred::{Anchors, Join, Middle, Pending},
     Archive, Entry, Relation, Traffic,
@@ -17,6 +19,14 @@ use std::{
 pub(crate) enum Sharing {
     Pages,
     Stars,
+    Classes,
+    Cut,
+}
+
+impl Sharing {
+    fn reuse(self) -> bool {
+        !matches!(self, Self::Pages)
+    }
 }
 
 #[derive(Default)]
@@ -27,12 +37,40 @@ pub(crate) struct Batch {
     pub(crate) cross_hits: u64,
     pub(crate) row_labels: u64,
     pub(crate) column_labels: u64,
+    pub(crate) baseline: u64,
+    pub(crate) shared_classes: u64,
+    pub(crate) route_writes: u64,
+    pub(crate) vertices: u64,
+    pub(crate) arcs: u64,
+}
+
+impl Batch {
+    fn charge(&mut self, cost: signatures::Cost) {
+        let signatures::Cost {
+            baseline,
+            calls,
+            rows,
+            columns,
+            shared,
+            routes,
+            vertices,
+            arcs,
+        } = cost;
+        self.join.projected += calls;
+        self.row_labels += rows;
+        self.column_labels += columns;
+        self.baseline += baseline;
+        self.shared_classes += shared;
+        self.route_writes += routes;
+        self.vertices += vertices;
+        self.arcs += arcs;
+    }
 }
 
 struct Registry {
     rows: BTreeMap<[u64; 2], Vec<u64>>,
     owners: BTreeMap<u64, u64>,
-    reuse: bool,
+    sharing: Sharing,
 }
 
 impl Registry {
@@ -53,7 +91,7 @@ impl Registry {
         Ok(Self {
             rows,
             owners,
-            reuse: matches!(sharing, Sharing::Stars),
+            sharing,
         })
     }
 
@@ -77,6 +115,7 @@ impl Registry {
         Group {
             requests,
             owners: &self.owners,
+            sharing: self.sharing,
             stats,
         }
     }
@@ -92,7 +131,7 @@ impl Registry {
         let mut counts = vec![0u64; ys.len()];
         w.buffered += ys.len() as u64;
         let mut rest = None;
-        if self.reuse && !ys.is_empty() {
+        if self.sharing.reuse() && !ys.is_empty() {
             for (index, &x) in xs.iter().enumerate() {
                 if let Some(row) = self.rows.get(&[x, q]) {
                     rest.get_or_insert_with(|| xs[..index].to_vec());
@@ -142,7 +181,9 @@ impl Anchors for Registry {
 
     fn possible(&self, e: Entry) -> bool {
         self.owners.range(e.low[1]..=e.high[1]).any(|(&q, _)| {
-            !self.reuse || e.low[0] != e.high[0] || !self.rows.contains_key(&[e.low[0], q])
+            !self.sharing.reuse()
+                || e.low[0] != e.high[0]
+                || !self.rows.contains_key(&[e.low[0], q])
         })
     }
 
@@ -181,6 +222,7 @@ fn indices(mut mask: u64) -> impl Iterator<Item = usize> {
 struct Group<'a> {
     requests: Vec<Request<'a>>,
     owners: &'a BTreeMap<u64, u64>,
+    sharing: Sharing,
     stats: Batch,
 }
 
@@ -209,6 +251,34 @@ impl Middle for Group<'_> {
             let Some(rectangle) = leaf.rectangle(q, w) else {
                 continue;
             };
+            if matches!(self.sharing, Sharing::Classes | Sharing::Cut) {
+                self.stats.join.axis_checks += 4 * u64::from(mask.count_ones());
+                let mut tasks: Vec<signatures::Window<'_>> = self
+                    .requests
+                    .iter_mut()
+                    .enumerate()
+                    .filter_map(|(i, r)| {
+                        if mask & (1u64 << i) == 0 {
+                            return None;
+                        }
+                        let rows = clip(e, &r.xs, 0);
+                        let cols = clip(e, r.ys, 2);
+                        if rows.is_empty() || cols.is_empty() {
+                            return None;
+                        }
+                        Some((&r.xs[rows], &r.ys[cols.clone()], &mut r.counts[cols]))
+                    })
+                    .collect();
+                w.buffered += tasks.len() as u64;
+                let cost = signatures::project(
+                    &mut tasks,
+                    matches!(self.sharing, Sharing::Cut),
+                    w,
+                    |xs, ys, out, w| rectangle.add(xs, ys, out, w),
+                );
+                self.stats.charge(cost);
+                continue;
+            }
             for i in indices(mask) {
                 let r = &mut self.requests[i];
                 let rows = clip(e, &r.xs, 0);
@@ -218,6 +288,7 @@ impl Middle for Group<'_> {
                     continue;
                 }
                 self.stats.join.projected += 1;
+                self.stats.baseline += (1 + rows.len() + cols.len()) as u64;
                 self.stats.row_labels += rows.len() as u64;
                 self.stats.column_labels += cols.len() as u64;
                 rectangle.add(&r.xs[rows], &r.ys[cols.clone()], &mut r.counts[cols], w);

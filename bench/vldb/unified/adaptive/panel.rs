@@ -499,7 +499,10 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
-    if matches!(arm.as_str(), "many_single" | "many_pages" | "many_stars") {
+    if matches!(
+        arm.as_str(),
+        "many_single" | "many_pages" | "many_stars" | "many_classes" | "many_cut"
+    ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
         scan_meter::group::probe(&data, &arm, &trace).unwrap();

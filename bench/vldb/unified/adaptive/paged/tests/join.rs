@@ -172,7 +172,13 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
         }
     }
     reference.truncate(stop);
-    for mode in [Sharing::Pages, Sharing::Stars] {
+    let mut limit = u64::MAX;
+    for mode in [
+        Sharing::Pages,
+        Sharing::Stars,
+        Sharing::Classes,
+        Sharing::Cut,
+    ] {
         let mut source = fresh();
         let mut t = Traffic::default();
         let mut reader = Archive::open(&mut source, &mut t).unwrap();
@@ -191,7 +197,15 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
             cross_hits,
             row_labels,
             column_labels,
+            baseline,
+            ..
         } = stats;
+        let price = join.projected + row_labels + column_labels;
+        match mode {
+            Sharing::Pages | Sharing::Stars => assert_eq!(price, baseline),
+            Sharing::Classes => limit = price,
+            Sharing::Cut => assert!(price <= baseline.min(limit)),
+        }
         assert!(unique_stars <= 2 * queries.len());
         assert!(cross_hits == 0 || known_rows > 0);
         assert!(row_labels >= join.projected && column_labels >= join.projected);
