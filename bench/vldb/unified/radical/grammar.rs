@@ -1,6 +1,5 @@
 //! Bottom-up factoring in subject order. A parent takes just the labels
 //! shared by both children. Residuals belong to their respective children.
-use super::{Column, Relation};
 use crate::contract::Triple;
 
 type Label = [u64; 2];
@@ -76,7 +75,11 @@ fn factor(
     Rule::merge(left, right, rules)
 }
 
-pub(super) fn build(rows: &[Triple]) -> Relation {
+/// A production owns a sorted set of labels on one half-open subject range.
+/// The emitter guarantees parent-before-child interval order. It has no
+/// knowledge of the eventual packed image or either navigation direction.
+pub(super) type Production = (std::ops::Range<usize>, Vec<[u64; 2]>);
+pub(super) fn factorize(rows: &[Triple]) -> (Vec<u64>, impl Iterator<Item = Production>) {
     let mut subjects = Vec::new();
     let mut bounds = Vec::new();
     for (i, &[s, _, _]) in rows.iter().enumerate() {
@@ -91,69 +94,10 @@ pub(super) fn build(rows: &[Triple]) -> Relation {
         factor(rows, &bounds, 0, subjects.len(), &mut rules).save(&mut rules);
     }
     rules.sort_unstable_by_key(|r| (r.from, std::cmp::Reverse(r.end)));
-    assemble(&subjects, rules)
-}
-
-/// The label-major incidence is canonical. Its transpose is measured as
-/// redundant information even though it contains only label numbers.
-fn assemble(subjects: &[u64], rules: Vec<Rule>) -> Relation {
-    let mut total = 0;
-    let mut path: Vec<(usize, usize)> = Vec::new();
-    let mut starts = Vec::new();
-    let mut lengths = Vec::new();
-    let mut parents = Vec::new();
-    let mut offsets = vec![0];
-    let mut tokens = Vec::new();
-    for (id, rule) in rules.into_iter().enumerate() {
-        let Rule { from, end, labels } = rule;
-        while path.last().is_some_and(|&(_, e)| e <= from) {
-            path.pop();
-        }
-        parents.push(path.last().map_or(0, |&(parent, _)| (id - parent) as u64));
-        path.push((id, end));
-        starts.push(from as u64);
-        lengths.push((end - from) as u64);
-        total += (end - from) as u64 * labels.len() as u64;
-        tokens.extend(labels.into_iter().map(|x| (x, id)));
-        offsets.push(tokens.len() as u64);
-    }
-    if lengths.iter().all(|&n| n == 1) {
-        starts.clear();
-        lengths.clear();
-        parents.clear();
-    }
-    let by_subject = Column::increasing(&offsets);
-    tokens.sort_unstable();
-    let mut owners = Vec::with_capacity(tokens.len());
-    let mut inverse = vec![0; tokens.len()];
-    let mut labels = Vec::new();
-    let mut p = Vec::new();
-    let mut o = Vec::new();
-    for ([a, b], id) in tokens {
-        if p.last() != Some(&a) || o.last() != Some(&b) {
-            labels.push(owners.len() as u64);
-            p.push(a);
-            o.push(b);
-        }
-        owners.push(id as u64);
-        inverse[offsets[id] as usize] = (p.len() - 1) as u64;
-        offsets[id] += 1;
-    }
-    labels.push(owners.len() as u64);
-    let mut reversed = (0..p.len() as u64).collect::<Vec<_>>();
-    reversed.sort_unstable_by_key(|&i| (o[i as usize], p[i as usize]));
-    Relation {
-        total,
-        subjects: Column::increasing(subjects),
-        starts: Column::new(&starts),
-        lengths: Column::new(&lengths),
-        parents: Column::new(&parents),
-        p: Column::new(&p),
-        o: Column::new(&o),
-        by_label: Column::increasing(&labels),
-        owners: Column::new(&owners),
-        by_subject,
-        inverse: Column::new(&inverse),
-        reversed: Column::new(&reversed),
-    }
+    (
+        subjects,
+        rules
+            .into_iter()
+            .map(|rule| (rule.from..rule.end, rule.labels)),
+    )
 }
