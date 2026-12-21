@@ -510,3 +510,8 @@ nice -n19 python3 -B -m "$proof.two_ends_checks" | cmp - "$out/two-ends-checks.j
 nice -n19 python3 -B -m "$proof.two_ends_panel" | cmp - "$out/two-ends-panel.jsonl"
 nice -n19 python3 -B -m "$proof.two_ends_panel" --wide | cmp - "$out/two-ends-wide.jsonl"
 ```
+
+The [changing-slot extension](crj-changing-witnesses.md)
+replaces a selected label only when the new observed
+product justifies the transfer cost. It measures exact
+fallback and a quadratic obstruction to frozen labels.
