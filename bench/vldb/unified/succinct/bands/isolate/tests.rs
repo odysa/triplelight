@@ -482,3 +482,96 @@ fn check_functional(axis: Orientation, magic: &[u8; 8]) {
         }
     }
 }
+
+#[test]
+fn shifted_columns_cover_variable_degrees_and_cross_predicate_ranges() {
+    let mut rows = Vec::new();
+    for row in 0..1033u64 {
+        let s = if row == 1032 { u64::MAX } else { row * 17 };
+        for p in [0, u64::MAX] {
+            for lane in 0..3u64 {
+                if lane == 0 && [1, 62, 63, 256, 1032].contains(&row) {
+                    continue;
+                }
+                if lane == 1 && [0, 63, 1010].contains(&row) {
+                    continue;
+                }
+                let digit = (row + lane + u64::from(p > 0)) % 7;
+                let copies = if lane == 0 && [0, 64, 255].contains(&row) {
+                    3
+                } else if lane == 1 && row == 65 {
+                    2
+                } else {
+                    1
+                };
+                for j in 0..copies {
+                    rows.extend([[s, p, 100 * (3 * ((digit + j) % 7) + lane)]; 2]);
+                }
+            }
+            rows.push([
+                s,
+                p,
+                if row == 1032 {
+                    u64::MAX
+                } else {
+                    10001 + 2 * row + u64::from(p > 0)
+                },
+            ]);
+        }
+    }
+    rows.sort_unstable();
+    let axis = Orientation::Shift {
+        toll: 0,
+        guard: false,
+    };
+    for forest in [None, Some("cover")] {
+        let base = image(
+            &rows,
+            Orientation::Planes {
+                toll: 0,
+                guard: false,
+            },
+            forest,
+        );
+        let raw = image(&rows, axis, forest);
+        assert_eq!(&raw[..8], b"TLSUCC18");
+        assert!(raw.len() < base.len());
+        let rel = Relation::open(&raw).unwrap().with_alignment("fork-merge");
+        let d = rel.bands.detached().unwrap();
+        assert_eq!(d.lanes.count(), 3);
+        let probes = [
+            [0, 0, 0],
+            [0, 0, 300],
+            [0, 0, 200],
+            [17, 0, 10003],
+            [34, u64::MAX, 600],
+            [63 * 17, u64::MAX, 100],
+            [64 * 17, 0, 1200],
+            [u64::MAX, u64::MAX, u64::MAX],
+        ];
+        for order in ORDERS {
+            let wanted = sorted(&rows, order);
+            let mut got = vec![];
+            rel.visit(order, &[], 0, None, &mut Work::default(), &mut |t| {
+                got.push(t);
+                true
+            });
+            assert_eq!(got, wanted);
+            for q in probes {
+                check_lookups(&rel, &wanted, order, q);
+            }
+        }
+        check_intersections_with_budget(&rel, &rows, &probes, 6);
+        let mut w = Work::default();
+        let n = rel.intersect_count((ORDERS[3], [0, 0]), (ORDERS[3], [0, 300]), &mut w);
+        assert!(n > 0);
+        assert_eq!((w.decoded, w.buffered, w.sorted), (0, 0, 0));
+        let (labels, cuts, _) = rel.bands.restore_forks(1 << 20, &mut w).unwrap();
+        assert_eq!(cuts.ones(), 2066);
+        let expected = sorted(&rows, ORDERS[2]);
+        assert_eq!(labels.len(), expected.len());
+        for (&x, r) in labels.iter().zip(expected) {
+            assert_eq!(rel.domain[2].get(x as usize, &mut w), r[2]);
+        }
+    }
+}

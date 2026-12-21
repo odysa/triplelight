@@ -251,6 +251,25 @@ impl Vertical {
         self.layout.n
     }
 
+    /// Return up to 64 equality bits starting at an arbitrary offset.
+    /// A window crossing a tile boundary pays for both loads.
+    pub(super) fn equality(&self, x: usize) -> impl Fn(usize, usize, &mut Work) -> u64 + '_ {
+        let target = flips(x);
+        move |pos, len, w| {
+            debug_assert!(len > 0 && len <= 64 && pos + len <= self.layout.n);
+            let offset = pos % 64;
+            let index = pos / 64;
+            let cost = 8 * self.layout.bits as u64;
+            w.read_bytes += cost;
+            let mut result = equal(self.tile(index), &target) >> offset;
+            if offset + len > 64 {
+                w.read_bytes += cost;
+                result |= equal(self.tile(index + 1), &target) << (64 - offset);
+            }
+            result & low(len)
+        }
+    }
+
     pub(super) fn join(
         (a, x): (&Self, usize),
         (b, y): (&Self, usize),

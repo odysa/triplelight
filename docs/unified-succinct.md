@@ -3397,3 +3397,89 @@ Audit with `python3 -B stack_panel.py --graph regular` and substitute
 the graph name. Replay with `--builder <main> --data <pilot-root>
 --output <new-dir>`. Supply `--reference <vertical-a56>` for a separate
 set of earlier receipts.
+
+## A58. Intersect near-functional lanes via piecewise translations
+
+Swapping two incidences can leave every row degree and every column
+frequency unchanged and still invalidate A53's whole assignment. A58
+stores the displacement caused by this swap in the affected lanes.
+It represents each column completely in a single stream. The ordinary
+ordered posting path, direct membership tests and bulk carries share
+this same representation.
+
+```text
+A56   all positions are owners             any collision → independent masks
+A58   concatenate sorted owner slices      owner ↔ slot via sparse breakpoints
+        left piece + displacement  ─┐
+                                     ∧ → common owners in ascending order
+        right piece + displacement ─┘    merge at changed owners separately
+```
+
+**Candidate and layout.** Set `TL_SUCCINCT_AXIS=closure-shift-λ` or
+`detach-shift-λ`. A58 first tries A56. When the prior planner leaves
+independent masks on a domain of size `d`, try `g = max(1,⌊t/d+½⌋)`
+for `t` direct occurrences. Keep the cyclic assignment of the `k`
+labels. In each lane concatenate the digits of each owner in ascending
+order. Let `f(r)` be the number of digits at owners below `r`. Store
+`(r,f(r+1))` only when `f(r+1)−f(r)≠1`. A shifted image requires a
+change, `g≤32`, each lane alphabet in `[2,4096]` and at most 65,535
+occurrences per label. Each candidate must beat the exact cost of the
+direct masks in that same coordinate space. The outer size guard,
+when requested, still compares the final proposal with A47. This
+search can reject a better regrouping of labels or a better support.
+
+`TLSUCC18` retains the packed keys and support of A56. Each lane now
+has a header with its symbol count and number of changes in two
+little-endian u32 fields. Next come the pairs above, two u32 fields
+per change, then A56's tiles and checkpoints with the lane's own
+symbol count replacing `d`. Thus the charged replacement is
+`8⌈k/2⌉ + 8g + 8E + Σᵢ vertical(mᵢ,qᵢ)` bytes for `E` total changes,
+lane lengths `mᵢ` and lane alphabets `qᵢ`. Building the displacement
+tables takes `O(gd + t)` work and `O(d + E)` auxiliary words beyond
+the existing column batches, then the usual vertical encoding cost.
+The builder rejects the proposal as soon as this overhead erases its
+saving. Opening checks ordered, nonredundant changes, valid lengths,
+strictly ordered digits within repeated rows and all vertical checks.
+A row absent in every lane requires a global domain and a live residual.
+
+**Address proof.** Use the virtual pair `(−1,0)` when no predecessor
+exists. Given `r` and the last pair `(s,e)` with `s<r`, all intervening
+rows have degree one, so `f(r)=e+r−s−1`. For physical slot `p` take
+the last pair with `e≤p`, including ties caused by consecutive holes.
+The owner is the smaller of `s+1+p−e` and the next changed row, or
+just the former when there is no next change. Before the next change
+the inverse has slope one. Overshoot must land in that next row's
+long slice, since its end exceeds `p`. Both directions use a single
+binary search. Rank composes `f` with lane rank, select composes lane
+select with this inverse. Strict digit order ensures no duplicate
+label within an owner.
+
+**Join proof.** Clip partial terminal intervals as in A55. Between two
+consecutive changed coordinates in the union of the lanes' breakpoints,
+each lane has exactly one digit per owner. Extract equality words of
+up to 64 consecutive slots from each lane, starting at that lane's own
+`f(r)`. At most two physical tiles per side are needed. Bit `j` on both
+sides now names owner `r+j`, so AND followed by popcount or ordered bit
+extraction is exact. At each changed owner test membership in the two
+sorted slices. For different labels in a single lane only the changed
+owners can match. Equal labels in one lane keep A53's intersection of
+terminal spans. For `z` clipped owners, `e` relevant changes, total
+alphabet width `b` and `a` digits inspected at changed owners, the work
+after clipping is `O(log(E+1) + b(⌈z/64⌉+e+a))` plus output. The
+intra-lane case skips all ordinary words. No posting list is decoded.
+
+An SP meet merges the two digit slices in each lane. A row range weighs
+`Σᵢ(fᵢ(end)−fᵢ(start))` direct edges. Bulk carry uses that exact weight
+and A56's cursor directory. Restoration starts with `g` reserved slots
+per active owner and corrects each changed degree, then reuses the
+newly built delimiter to locate the direct portions requiring sorting.
+The explicit scratch grant is unchanged.
+
+The 149-test run includes an exhaustive check over 87,380 degree vectors
+of lengths one to eight with degrees zero through three. Independent
+masked intersections cover partial words, mixed shifts, repeated and
+missing rows, same-lane witnesses and interrupted output. Tests also
+exercise truncation, corrupted counts and order below the outer checksum,
+every support format, exact scratch cutoffs, all six orders and both
+signed and unsigned envelopes. Five additional configurations each
+passed the external 262-case validator.

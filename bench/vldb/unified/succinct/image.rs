@@ -7,6 +7,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const SHIFT: &[u8; 8] = b"TLSUCC18";
 const PLANES: &[u8; 8] = b"TLSUCC17";
 const LANES: &[u8; 8] = b"TLSUCC16";
 const LOCAL: &[u8; 8] = b"TLSUCC15";
@@ -119,6 +120,7 @@ impl Relation {
                 Moved::Global => DETACHED,
                 Moved::Local => LOCAL,
                 Moved::Lanes => LANES,
+                Moved::Shift => SHIFT,
                 Moved::Planes => PLANES,
             };
             writer.header(&[u64::from_le_bytes(*tag)])?;
@@ -189,6 +191,7 @@ impl Relation {
             LOCAL => Some(Moved::Local),
             DETACHED => Some(Moved::Global),
             LANES => Some(Moved::Lanes),
+            SHIFT => Some(Moved::Shift),
             PLANES => Some(Moved::Planes),
             _ => None,
         };
@@ -497,5 +500,61 @@ mod signed_tests {
         for i in (0..data.len()).step_by(8) {
             assert!(!valid(&data[..i], Moved::Lanes));
         }
+    }
+
+    #[test]
+    fn shifted_images_reject_rank_and_order_corruption_inside_the_frame() {
+        // Three owners, two lanes, four labels. A duplicate and a
+        // hole in lane zero cancel at the second breakpoint.
+        let tag = 4 | (1 << 33) | (2 << 37);
+        let edits = (2 << 32) | 3;
+        let words: [u64; 11] = [
+            tag,
+            1 << 32,
+            (3 << 32) | 2,
+            edits,
+            2 << 32,
+            (2 << 32) | 1,
+            0b010,
+            (1 << 16) | 2,
+            3,
+            0b101,
+            (2 << 16) | 1,
+        ];
+        let valid = |v: &[u64], mode| {
+            let bytes: Vec<_> = v.iter().flat_map(|x| x.to_le_bytes()).collect();
+            let mut d = Decoder(&bytes);
+            Bands::decode_isolated(&mut d, 6, 3, 4, mode).is_ok() && d.0.is_empty()
+        };
+        assert!(valid(&words, Moved::Shift));
+        assert!(!valid(&words, Moved::Planes));
+        assert!(!valid(&words, Moved::Lanes));
+        for i in 0..words.len() {
+            assert!(!valid(&words[..i], Moved::Shift));
+        }
+        for (i, x) in [
+            (3, 1),
+            (3, u64::MAX),
+            (3, 4 << 32 | 3),
+            (3, edits + 1),
+            (4, 1 << 32),
+            (4, 3 << 32),
+            (5, 2 << 32),
+            (5, 2 << 32 | 3),
+            (5, 1 << 32 | 1),
+            (6, 0b001),
+            (6, 0b100),
+            (7, 2 << 16 | 1),
+            (8, 4),
+            (8, 3 << 32 | 2),
+            (8, 0),
+        ] {
+            let mut v = words;
+            v[i] = x;
+            assert!(!valid(&v, Moved::Shift), "{i} {x}");
+        }
+        let mut twice = words[..8].to_vec();
+        twice.extend_from_slice(&words[3..8]);
+        assert!(!valid(&twice, Moved::Shift));
     }
 }
