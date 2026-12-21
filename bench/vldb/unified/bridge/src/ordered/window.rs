@@ -68,6 +68,30 @@ impl<const N: usize> Window<N> {
         Some(value)
     }
 
+    fn seek(&mut self, key: &Key, lo: TermId) -> Option<Option<TermId>> {
+        if !self.covers(key, lo) {
+            return None;
+        }
+        let i = self.data[..self.len].partition_point(|x| *x < lo);
+        Some(self.answer(i))
+    }
+
+    fn contains(&self, key: &Key, x: TermId) -> Option<bool> {
+        self.covers(key, x)
+            .then(|| self.data[..self.len].binary_search(&x).is_ok())
+    }
+
+    fn successor(&mut self, key: &Key, last: TermId) -> Option<Option<TermId>> {
+        if !self.covers(key, last) {
+            return None;
+        }
+        let i = self.data[..self.len].binary_search(&last).ok()? + 1;
+        if i == self.len && !self.end {
+            return None;
+        }
+        Some(self.answer(i))
+    }
+
     fn width(&self, key: Key, lo: TermId, adaptive: bool) -> usize {
         if !adaptive {
             return N;
@@ -155,9 +179,8 @@ impl<const N: usize> Probe for WindowsProbe<'_, N> {
         };
         self.work.seeks += 1;
         let line = &mut self.slots[Self::slot(key)];
-        if line.covers(key, lo) {
-            let i = line.data[..line.len].partition_point(|x| *x < lo);
-            return Ok(line.answer(i));
+        if let Some(answer) = line.seek(key, lo) {
+            return Ok(answer);
         }
         self.work.reads += 1;
         line.refill(&self.read, *key, lo, self.adaptive)
@@ -168,22 +191,13 @@ impl<const N: usize> Probe for WindowsProbe<'_, N> {
     }
 
     fn next_in_frame(&mut self, key: &Key, last: TermId) -> Option<Option<TermId>> {
-        let line = &mut self.slots[Self::slot(key)];
-        if !line.covers(key, last) {
-            return None;
-        }
-        let i = line.data[..line.len].binary_search(&last).ok()? + 1;
-        if i == line.len && !line.end {
-            return None;
-        }
+        let next = self.slots[Self::slot(key)].successor(key, last)?;
         self.work.advances += 1;
-        Some(line.answer(i))
+        Some(next)
     }
 
     fn in_frame(&self, key: &Key, x: TermId) -> Option<bool> {
-        let line = &self.slots[Self::slot(key)];
-        line.covers(key, x)
-            .then(|| line.data[..line.len].binary_search(&x).is_ok())
+        self.slots[Self::slot(key)].contains(key, x)
     }
 }
 

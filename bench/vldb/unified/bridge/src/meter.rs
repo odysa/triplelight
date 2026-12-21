@@ -106,23 +106,31 @@ impl Meter {
     }
 }
 
-/// A cancellation unwind still commits the work reported so far.
-pub(crate) struct Call<'a> {
-    meter: Option<&'a Meter>,
-    kind: Action,
-    pub(crate) work: Work,
-    pub(crate) streamed: u64,
-}
-impl<'a> Call<'a> {
-    pub(crate) fn new(meter: Option<&'a Meter>, kind: Action) -> Self {
-        Self {
+impl Action {
+    /// Scope the report to the operation. Even when cancellation unwinds
+    /// the visitor, count its last accepted row and all reported traffic.
+    pub(crate) fn observe<T>(
+        self,
+        meter: Option<&Meter>,
+        run: impl FnOnce(&mut Work, &mut dyn FnMut()) -> T,
+    ) -> T {
+        let mut call = Call {
             meter,
-            kind,
+            kind: self,
             work: Work::default(),
             streamed: 0,
-        }
+        };
+        run(&mut call.work, &mut || call.streamed += 1)
     }
 }
+
+struct Call<'a> {
+    meter: Option<&'a Meter>,
+    kind: Action,
+    work: Work,
+    streamed: u64,
+}
+
 impl Drop for Call<'_> {
     fn drop(&mut self) {
         if let Some(meter) = self.meter {

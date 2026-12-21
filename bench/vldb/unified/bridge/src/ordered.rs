@@ -1,7 +1,7 @@
 //! Adapt an infallible ordered relation to bounded, pull-based TripleBatch
 //! scans. Each page resumes at at most three disjoint successor intervals.
 mod window;
-use crate::meter::{Action, Call, Meter};
+use crate::meter::{Action, Meter};
 use production::contract::{Index, Order, Triple, Work};
 use std::io;
 use triplelight::model::{Perm, TermId, TripleBatch};
@@ -94,10 +94,10 @@ impl<'a> Read<'a> {
 
     pub(crate) fn count(&self, prefix: &[TermId]) -> io::Result<u64> {
         let span = Range::new(prefix, TermId(0))?;
-        let mut call = Call::new(self.meter, Action::Count);
-        let n = self
-            .source
-            .cardinality(self.order.order(), span.prefix(), &mut call.work);
+        let n = Action::Count.observe(self.meter, |work, _| {
+            self.source
+                .cardinality(self.order.order(), span.prefix(), work)
+        });
         if n > self.rows || span.n == 3 && n > 1 {
             return Err(self.invalid());
         }
@@ -110,11 +110,9 @@ impl<'a> Read<'a> {
             return Ok(None);
         }
         let order = self.order.order();
-        let mut call = Call::new(self.meter, Action::Seek);
-        let Some(spo) = self
-            .source
-            .first(order, span.prefix(), span.lo, &mut call.work)
-        else {
+        let Some(spo) = Action::Seek.observe(self.meter, |work, _| {
+            self.source.first(order, span.prefix(), span.lo, work)
+        }) else {
             return Ok(None);
         };
         let key = order.map(|i| spo[i]);
@@ -131,22 +129,23 @@ impl<'a> Read<'a> {
         emit: &mut dyn FnMut(Triple) -> bool,
     ) -> io::Result<()> {
         let order = self.order.order();
-        let mut call = Call::new(self.meter, kind);
         let mut previous = None;
         let mut invalid = false;
         let mut stopped = false;
-        self.source
-            .range(order, span.prefix(), span.lo, &mut call.work, &mut |spo| {
-                let key = order.map(|i| spo[i]);
-                if stopped || !span.accepts(&key) || previous.is_some_and(|k| k >= key) {
-                    invalid = true;
-                    return false;
-                }
-                previous = Some(key);
-                call.streamed += 1;
-                stopped = !emit(key);
-                !stopped
-            });
+        kind.observe(self.meter, |work, accept| {
+            self.source
+                .range(order, span.prefix(), span.lo, work, &mut |spo| {
+                    let key = order.map(|i| spo[i]);
+                    if stopped || !span.accepts(&key) || previous.is_some_and(|k| k >= key) {
+                        invalid = true;
+                        return false;
+                    }
+                    previous = Some(key);
+                    accept();
+                    stopped = !emit(key);
+                    !stopped
+                });
+        });
         if invalid {
             return Err(self.invalid());
         }
