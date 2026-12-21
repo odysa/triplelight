@@ -1099,3 +1099,87 @@ nice -n 15 python3 -B "$d/panel.py" "$new_bands" --binary /tmp/tl-panel \
 python3 -B "$d/band_census.py" "$new_bands" "$new_census" --input "$registered_dumps"
 python3 -B -m unittest discover -s "$d" -p test_panel.py
 ```
+
+## Sixth design using partial addresses for reverse traversal
+
+A reverse hit in the fifth design paid one binary search on targets
+and two selects on terminal counts. Because the inverse route already
+certifies membership, the sixth design can determine the first
+occurrence by one search on a small sample. The canonical stream
+and all forward operations remain unchanged at a fixed band width.
+
+```mermaid
+flowchart LR
+  A[Before, inverse band ID] --> B[Search band target list]
+  B --> C[Select two segment boundaries]
+  D[After, band ID and low position bits] --> E[Search sampled target fences]
+  E --> F[Reconstruct first occurrence]
+  F --> G[Find next set terminal bit]
+  C --> H[Extract local row ranks]
+  G --> H
+```
+
+Number occurrence slots from zero. Fix h = 2ᵏ and store the target
+rank of each slot h−1, 2h−1, and so on strictly before the final slot.
+For each target j in band g let a be its segment's first occurrence.
+Its inverse record is now (g, a mod h). If this band's global edge
+interval is [s,t), search sample indices from floor(s/h) through
+floor((t−1)/h) **exclusive**, taking the first sample at least j or
+the exclusive end on miss. The answer is floor(a/h). Every sampled
+edge under consideration lies inside this band. All earlier samples
+precede the first j and thus are smaller. If the block containing a
+is tested, its final target is at least j. The last block needs no
+comparison because the inverse entry guarantees j occurs within
+the band. The rule still holds when a block crosses two bands, the
+band lies entirely in one block, or j spans several blocks.
+Combine that block number with the low bits and scan forward to
+the first terminal at or after a. A target occurs at most 2ᵇ times
+within a band. For a band of e edges this costs O(log(2+e/h))
+sample accesses plus at most 1 + ceil(2ᵇ/64) terminal words.
+
+Matrix kind 6 replaces the previous inverse tag column by
+
+```text
+1 + B(L, bit_length(G−1) + k) + B(floor((E−1)/2ᵏ), bit_length(C−1)).
+```
+
+The additional byte encodes k. For each b, evaluate every k from
+zero through bit_length(E−1), preferring a larger k on an exact tie.
+The fifth histogram yields every required L. Apply the same byte
+minimum over b, or force b to isolate the address effect. The
+[implementation and tests](../bench/vldb/unified/adaptive/bands/inverse.rs)
+check all sampling widths across 256 differently sized sets of five
+unaligned bands. The construction fills each sample once when writing
+a target segment. Sampling, binary search and split addresses are
+established. Their use here depends on a certified positive in an
+ordered occurrence stream with no inter-band padding.
+
+The [sixth ledger](../bench/vldb/unified/adaptive/evidence/anchors-v6.jsonl)
+uses `88ba1ee4a91e9fe938288059aec0a830c75f2f6a`. All 96 starts passed.
+The fixed-width controls retained identical payload sizes and logical
+forward traffic. Citation minimum-width addressing used b = 10 and
+k = 5. It added 97,438 bytes. Reverse bytes cover 96 requests per
+start. Latencies and whole scans are pooled medians.
+
+| Input | Layout | Image bytes | Reverse bytes | Reverse µs | POS ms |
+|---|---|---:|---:|---:|---:|
+| Ontology | Minimum bands | 316,506 | 538,731 | 0.79 | 12.0 |
+| Ontology | Minimum with addresses | 345,976 | 379,792 | 0.50 | 3.8 |
+| Citations | Minimum bands | 928,674 | 2,124,892 | 4.50 | 35.9 |
+| Citations | Minimum with addresses | 1,026,112 | 1,757,750 | 2.02 | 14.9 |
+| Citations | b = 4 | 1,427,562 | 5,259,117 | 11.54 | 91.8 |
+| Citations | b = 4 with addresses | 1,631,384 | 1,804,413 | 2.90 | 20.0 |
+| Citations | Dual | 1,512,993 | 607,244 | 0.79 | 7.7 |
+| Random | Minimum bands | 4,964,524 | 315,342 | 2.52 | 234.9 |
+| Random | Minimum with addresses | 5,573,740 | 165,790 | 0.98 | 63.2 |
+
+On random data the addressed image exceeded the 5,452,472-byte dual
+control. Narrow b = 4 on citations also lost to dual in both size and
+reverse latency. Wide bands retain the expensive forward scans. Neither
+new design changes the experimental default.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_addresses" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six dual bands anchors band4 anchor4 band7 anchor7
+```

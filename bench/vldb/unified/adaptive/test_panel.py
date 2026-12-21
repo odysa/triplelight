@@ -11,6 +11,20 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_reverse_addresses_charge_all_samples_and_positions(self):
+        reports = panel.replay(ROOT / "anchors-v6.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 96)
+        cases = {(r["data"], r["arm"]): r for r in reports}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            for before, after in [("band4", "anchor4"), ("band7", "anchor7")]:
+                a, b = cases[graph, before], cases[graph, after]
+                self.assertEqual(a["payload"], b["payload"])
+                self.assertEqual(a["operations"]["fwd"]["bytes"], b["operations"]["fwd"]["bytes"])
+                self.assertGreater(b["bytes"], a["bytes"])
+        self.assertEqual(cases["citations", "anchors"]["bytes"], 1026112)
+        self.assertEqual(cases["citations", "anchors"]["operations"]["rev"]["bytes"], 1757750)
+        self.assertGreater(cases["random", "anchors"]["bytes"], cases["random", "dual"]["bytes"])
+
     def test_segmented_occurrence_counts_and_independent_price(self):
         ledger = ROOT / "bands-v5.jsonl"
         records = json.loads((ROOT / "band-census-v5.json").read_text())
