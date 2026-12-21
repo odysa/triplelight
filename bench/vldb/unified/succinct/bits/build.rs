@@ -4,10 +4,15 @@ use super::{width, Bits, Matrix};
 
 pub(in super::super) trait Code: Copy + Default {
     fn ordinal(x: usize) -> Self;
+    fn value(self) -> usize;
     fn finish(input: Vec<Self>, sigma: usize, lsd: bool) -> Matrix;
 }
 
 impl Code for usize {
+    fn value(self) -> usize {
+        self
+    }
+
     fn ordinal(x: usize) -> Self {
         x
     }
@@ -18,6 +23,10 @@ impl Code for usize {
 }
 
 impl Code for u32 {
+    fn value(self) -> usize {
+        self as usize
+    }
+
     fn ordinal(x: usize) -> Self {
         x.try_into()
             .expect("compact build requires 32-bit ordinals")

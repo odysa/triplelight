@@ -2,12 +2,15 @@
 //! An LSD matrix induces the physical order of the object matrix. No edge
 //! permutation, reverse adjacency payload, or expanded SP row is retained.
 mod alphabet;
+mod bands;
 mod bits;
+mod codes;
 mod columns;
 #[cfg(feature = "fiber")]
 #[path = "../hybrid/mod.rs"]
 pub mod hybrid;
 mod image;
+mod quotient;
 mod reverse;
 mod scan;
 mod terminals;
@@ -17,7 +20,9 @@ mod transport;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use alphabet::Alphabet;
+use bands::Bands;
 use bits::{Bits, Code, Matrix};
+use quotient::Quotients;
 use scan::Tail;
 use std::io;
 use terminals::Terminals;
@@ -26,9 +31,9 @@ pub struct Relation {
     domain: [Alphabet; 3],
     subjects: Bits,
     predicates: Matrix,
-    edges: Bits,
-    objects: Matrix,
+    bands: Bands,
     terminals: Option<Terminals>,
+    quotients: Option<Quotients>,
 }
 
 fn distinct<'a>(input: &'a [Triple], removed: &'a [u64]) -> impl Iterator<Item = Triple> + 'a {
@@ -42,16 +47,26 @@ impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
     pub(super) fn construct(input: &[Triple], budget: usize) -> Self {
+        Self::assemble(input, budget, "off", None)
+    }
+
+    fn assemble(input: &[Triple], budget: usize, chain: &str, quotient: Option<usize>) -> Self {
         let mode = std::env::var("TL_SUCCINCT_BUILD").unwrap_or_default();
         let ranked = matches!(mode.as_str(), "ranked" | "fused");
         if matches!(mode.as_str(), "packed" | "fused") && u32::try_from(input.len()).is_ok() {
-            Self::compile::<u32>(input, budget, ranked)
+            Self::compile::<u32>(input, budget, ranked, chain, quotient)
         } else {
-            Self::compile::<usize>(input, budget, ranked)
+            Self::compile::<usize>(input, budget, ranked, chain, quotient)
         }
     }
 
-    fn compile<C: Code>(input: &[Triple], budget: usize, ranked: bool) -> Self {
+    fn compile<C: Code>(
+        input: &[Triple],
+        budget: usize,
+        ranked: bool,
+        chain: &str,
+        quotient: Option<usize>,
+    ) -> Self {
         let preordered = ranked && budget != 0;
         let mut objects = Vec::new();
         if preordered {
@@ -59,33 +74,52 @@ impl Relation {
             objects.extend(distinct(input, &[]).map(|[_, _, o]| o));
             objects.sort_unstable();
         }
-        let (terminals, removed) = Terminals::factor(input, budget, preordered.then_some(&objects));
-        if preordered {
-            objects.dedup();
-            if let Some(leaves) = &terminals {
-                leaves.exclude_objects(&mut objects);
-            }
-            objects.shrink_to_fit();
+        let (terminals, removed, expected) =
+            Terminals::factor(input, budget, preordered.then_some(&mut objects), chain);
+        let initial = preordered.then_some(objects);
+        let relation = Self::residual::<C>(input, terminals, removed, initial, chain, quotient);
+        if let Some(price) = expected {
+            let size = relation.size();
+            assert_eq!(
+                price
+                    + u128::from(size.replicas)
+                    + relation.quotients.as_ref().map_or(0, Quotients::framing),
+                u128::from(size.payload + size.replicas + size.navigation + size.framing)
+                    + relation.span_savings(),
+                "joint image prediction"
+            );
         }
-        Self::assemble::<C>(input, &removed, terminals, preordered, objects)
+        relation
     }
 
-    /// Revisit an immutable SPO input with one exclusion bit per original
-    /// row. No independent stream of surviving triples needs to be sorted.
+    /// The fiber adapter supplies an immutable exclusion mask. Keep
+    /// the ranked input in place even when this call borrows the mask.
     #[cfg(feature = "fiber")]
     fn selected(input: &[Triple], removed: &[u64]) -> Self {
         assert_eq!(removed.len(), input.len().div_ceil(64));
         assert!(u32::try_from(input.len()).is_ok());
-        Self::assemble::<u32>(input, removed, None, false, Vec::new())
+        Self::residual::<u32>(input, None, removed, None, "off", None)
     }
 
-    fn assemble<C: Code>(
+    /// The A20 planner prices before optional role span cuts. This
+    /// reconstructs the exact original quote without expanding any map.
+    fn span_savings(&self) -> u128 {
+        self.domain.iter().map(Alphabet::span_savings).sum::<u128>()
+            + self.terminals.as_ref().map_or(0, Terminals::span_savings)
+    }
+
+    fn residual<C: Code>(
         input: &[Triple],
-        removed: &[u64],
         terminals: Option<Terminals>,
-        preordered: bool,
-        mut objects: Vec<u64>,
+        removed: impl AsRef<[u64]>,
+        initial: Option<Vec<u64>>,
+        chain: &str,
+        quotient: Option<usize>,
     ) -> Self {
+        let removed = removed.as_ref();
+        let preordered = initial.is_some();
+        let mut objects = initial.unwrap_or_default();
+        objects.shrink_to_fit();
         let mut subjects = Vec::new();
         let mut starts = Vec::new();
         let mut labels = Vec::new();
@@ -114,7 +148,19 @@ impl Relation {
             },
         ];
         let subjects = Bits::starts(m, starts.into_iter());
-        let by_id = |col: usize, id: u64| domain[col].lower(id, &mut Work::default());
+        let direct = if codes::Direct::enabled("emit") {
+            [
+                None,
+                codes::Direct::index(&domain[1]),
+                codes::Direct::index(&domain[2]),
+            ]
+        } else {
+            [None, None, None]
+        };
+        let by_id = |col: usize, id: u64| match &direct[col] {
+            Some(table) => table.get(id),
+            None => domain[col].lower(id, &mut Work::default()),
+        };
         let mut freq = vec![0; domain[1].len()];
         for [_, p, _] in distinct(input, removed) {
             freq[by_id(1, p)] += 1usize;
@@ -145,15 +191,18 @@ impl Relation {
             stream[*cursor] = C::ordinal(by_id(2, o));
             *cursor += 1;
         }
-        let edges = Bits::starts(n, positions.into_iter());
-        let objects = C::finish(stream, domain[2].len(), false);
+        drop(direct);
+        let quotients = quotient.and_then(|shift| {
+            Quotients::build(shift, &stream, &positions, &subjects, domain[2].len())
+        });
+        let bands = Bands::build(stream, positions, domain[2].len(), chain);
         Self {
             domain: domain.map(Alphabet::compact),
             subjects,
             predicates,
-            edges,
-            objects,
+            bands,
             terminals,
+            quotients,
         }
     }
 
@@ -164,12 +213,38 @@ impl Relation {
         self
     }
 
+    pub(super) fn with_routing(mut self, mode: &str) -> Self {
+        self.bands.configure(mode);
+        self
+    }
+
+    fn with_occupancy(mut self) -> Self {
+        if let Some(leaves) = &mut self.terminals {
+            leaves.bind_objects(&self.domain[2]);
+        }
+        self
+    }
+
     fn configure(self) -> Self {
-        if let Ok(policy) = std::env::var("TL_SUCCINCT_ENVELOPE") {
-            self.with_envelopes(&policy)
+        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
+            self.with_routing(&policy)
         } else {
             self
+        };
+        let configured = if std::env::var("TL_SUCCINCT_LIVE").as_deref() == Ok("1") {
+            configured.with_occupancy()
+        } else {
+            configured
+        };
+        if let Ok(policy) = std::env::var("TL_SUCCINCT_ENVELOPE") {
+            configured.with_envelopes(&policy)
+        } else {
+            configured
         }
+    }
+
+    pub(super) fn band_mask(&self) -> u64 {
+        self.bands.cuts()
     }
 
     pub(super) fn decomposition(&self) -> [usize; 10] {
@@ -205,13 +280,22 @@ impl Relation {
             return 0;
         };
         if let (Tail::Objects(l), Tail::Objects(r)) = (&a, &b) {
+            let gaps = self.terminals.as_ref().map_or(0, Terminals::gaps);
+            let coverage = if gaps != 0 || self.bands.flat().is_none() {
+                Some(self.domain[2].len() - gaps)
+            } else {
+                None
+            };
             return match emit {
-                None => self.objects.intersect(l.clone(), r.clone(), w, None),
-                Some(out) => self.objects.intersect(
+                None => self
+                    .bands
+                    .intersect(l.clone(), r.clone(), w, None, coverage),
+                Some(out) => self.bands.intersect(
                     l.clone(),
                     r.clone(),
                     w,
                     Some(&mut |o, w| out(self.domain[2].get(o, w))),
+                    coverage,
                 ),
             };
         }
@@ -262,7 +346,16 @@ impl Index for Relation {
             .ok()
             .and_then(|v| v.parse().ok())
             .unwrap_or(0);
-        Self::construct(sorted, budget).configure()
+        let quotient = std::env::var("TL_SUCCINCT_QUOTIENT")
+            .ok()
+            .and_then(|v| v.parse().ok());
+        let chain = std::env::var("TL_SUCCINCT_CHAIN").ok();
+        let index = if chain.is_none() && quotient.is_none() {
+            Self::construct(sorted, budget)
+        } else {
+            Self::assemble(sorted, budget, chain.as_deref().unwrap_or("off"), quotient)
+        };
+        index.configure()
     }
 
     fn size(&self) -> Size {
@@ -302,7 +395,7 @@ impl Index for Relation {
 
     fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
         if prefix.is_empty() {
-            return (self.edges.len() + self.decomposition()[2]) as u64;
+            return (self.bands.edges() + self.decomposition()[2]) as u64;
         }
         self.base_count(order, prefix, w)
             + self
@@ -433,7 +526,7 @@ impl Relation {
             return 0;
         };
         match prefix.len() {
-            0 => self.edges.len() as u64,
+            0 => self.bands.edges() as u64,
             1 => self.degree(order[0], row[order[0]], w) as u64,
             2 => self
                 .tail(order[2], row, w)

@@ -1,0 +1,16 @@
+running 1 test
+test succinct::tests::full_support_certificate_and_disjoint_intervals ... FAILED
+
+failures:
+
+---- succinct::tests::full_support_certificate_and_disjoint_intervals stdout ----
+
+thread 'succinct::tests::full_support_certificate_and_disjoint_intervals' (1074058563) panicked at /tmp/tl-vldb12/succinct-runs/cross-a18initial/succinct/tests.rs:253:5:
+assertion failed: w.read_bytes < 1024
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    succinct::tests::full_support_certificate_and_disjoint_intervals
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.00s

@@ -11,7 +11,7 @@ fn image(rows: &[Triple]) -> Vec<u8> {
         bytes.len() as u64,
         size.payload + size.replicas + size.navigation + size.framing
     );
-    assert_eq!(size.replicas, 0);
+    assert_eq!(size.replicas != 0, index.quotients.is_some());
     bytes
 }
 
@@ -19,14 +19,14 @@ fn key(order: Order, t: Triple) -> Triple {
     order.map(|i| t[i])
 }
 
-fn sorted(rows: &[Triple], order: Order) -> Vec<Triple> {
+pub(super) fn sorted(rows: &[Triple], order: Order) -> Vec<Triple> {
     let mut all = rows.to_vec();
     all.sort_unstable_by_key(|&t| key(order, t));
     all.dedup();
     all
 }
 
-fn check_lookups(index: &Relation, rows: &[Triple], order: Order, query: Triple) {
+pub(super) fn check_lookups(index: &Relation, rows: &[Triple], order: Order, query: Triple) {
     let mut work = Work::default();
     let target = key(order, query);
     for n in 0..=3 {
@@ -101,6 +101,11 @@ fn all_binary_relations_and_bands() {
 }
 
 fn intersections(rows: &[Triple], queries: &[Triple]) {
+    let index = Relation::open(&image(rows)).unwrap();
+    check_intersections(&index, rows, queries);
+}
+
+pub(super) fn check_intersections(index: &Relation, rows: &[Triple], queries: &[Triple]) {
     let mut prefixes = BTreeSet::new();
     for order in ORDERS {
         for &q in queries {
@@ -121,7 +126,6 @@ fn intersections(rows: &[Triple], queries: &[Triple]) {
             ((order, prefix), ids)
         })
         .collect();
-    let index = Relation::open(&image(rows)).unwrap();
     for &(a, ref l) in &streams {
         for &(b, ref r) in &streams {
             let expected: Vec<_> = l.intersection(r).copied().collect();
@@ -677,7 +681,7 @@ fn promoted_alphabet_can_leave_an_empty_matrix() {
         .collect();
     let index = Relation::construct(&rows, 1);
     assert!(index.terminals.is_some());
-    assert_eq!(index.edges.len(), 0);
+    assert_eq!(index.bands.edges(), 0);
     let mut bytes = Vec::new();
     index.write(&mut bytes).unwrap();
     let restored = Relation::open(&bytes).unwrap();
@@ -758,18 +762,18 @@ fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
             relation.write(&mut bytes).unwrap();
             (relation.decomposition()[..3].to_vec(), bytes)
         };
-        let control = compile(Relation::compile::<usize>(rows, budget, false));
+        let control = compile(Relation::compile::<usize>(rows, budget, false, "off", None));
         assert_eq!(
             control,
-            compile(Relation::compile::<usize>(rows, budget, true))
+            compile(Relation::compile::<usize>(rows, budget, true, "off", None))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, false))
+            compile(Relation::compile::<u32>(rows, budget, false, "off", None))
         );
         assert_eq!(
             control,
-            compile(Relation::compile::<u32>(rows, budget, true))
+            compile(Relation::compile::<u32>(rows, budget, true, "off", None))
         );
         control.0
     };

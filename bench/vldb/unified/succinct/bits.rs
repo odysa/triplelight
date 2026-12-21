@@ -43,7 +43,42 @@ pub(super) struct Bits {
     samples: Vec<u64>,
 }
 
+/// Sequential one-select after one random predecessor search. Each newly
+/// touched word is charged once. The caller bounds the number of visits.
+pub(super) struct Ones<'a> {
+    words: &'a [u64],
+    word: usize,
+    remaining: u64,
+}
+
+impl Ones<'_> {
+    pub(super) fn next(&mut self, w: &mut Work) -> usize {
+        while self.remaining == 0 {
+            self.word += 1;
+            self.remaining = inspect(self.words, self.word, w);
+        }
+        let pos = self.word * 64 + self.remaining.trailing_zeros() as usize;
+        self.remaining &= self.remaining - 1;
+        pos
+    }
+}
+
 impl Bits {
+    pub(super) fn ones_at(&self, i: usize, w: &mut Work) -> Ones<'_> {
+        let pos = self.select(true, i, w);
+        let word = pos / 64;
+        Ones {
+            words: &self.words,
+            word,
+            remaining: inspect(&self.words, word, w) & (u64::MAX << (pos % 64)),
+        }
+    }
+
+    pub(super) fn replica(&self, out: &mut Encoder) -> io::Result<()> {
+        out.replicas(&self.words)?;
+        out.replicas(&self.samples)
+    }
+
     pub(super) fn from_words(n: usize, words: Vec<u64>) -> Self {
         let mut ones = 0;
         let samples = words
@@ -80,6 +115,10 @@ impl Bits {
             words[i / 64] |= 1 << (i % 64);
         }
         Self::from_words(n, words)
+    }
+
+    pub(super) fn stream_bytes(n: usize) -> u128 {
+        8 * (n.div_ceil(64) as u128 + n.div_ceil(STEP) as u128)
     }
 
     pub fn len(&self) -> usize {
@@ -163,6 +202,25 @@ impl Bits {
                 (inspect(&self.words, i / 64, w) & ((1 << (i % 64)) - 1)).count_ones() as usize;
         }
         count
+    }
+
+    /// Builder-only. Set positions in ordinal order, independent of the
+    /// order in which a transposition emitted the delimiters.
+    pub(super) fn positions(&self) -> impl Iterator<Item = usize> + '_ {
+        self.words
+            .iter()
+            .copied()
+            .enumerate()
+            .flat_map(|(i, mut word)| {
+                std::iter::from_fn(move || {
+                    if word == 0 {
+                        return None;
+                    }
+                    let position = i * 64 + word.trailing_zeros() as usize;
+                    word &= word - 1;
+                    Some(position)
+                })
+            })
     }
 
     /// Sequential delimiter enumeration for a bounded column scan.
@@ -303,6 +361,31 @@ impl Bits {
 
     pub fn expand(&self, r: Span, w: &mut Work) -> Span {
         self.cut(r.start, w)..self.cut(r.end, w)
+    }
+
+    /// Probe the current and next payload words for the adjacent set bit
+    /// before buying a second select. This is bounded even on a long run.
+    pub(super) fn adjacent(&self, i: usize, w: &mut Work) -> Span {
+        if self.n == self.ones {
+            return i..i + 1;
+        }
+        let start = self.cut(i, w);
+        if i + 1 == self.ones {
+            return start..self.n;
+        }
+        let j = start + 1;
+        let word = j / 64;
+        let mut value = inspect(&self.words, word, w) & (u64::MAX << (j % 64));
+        if value != 0 {
+            return start..word * 64 + value.trailing_zeros() as usize;
+        }
+        if word + 1 < self.words.len() {
+            value = inspect(&self.words, word + 1, w);
+            if value != 0 {
+                return start..(word + 1) * 64 + value.trailing_zeros() as usize;
+            }
+        }
+        start..self.cut(i + 1, w)
     }
 
     pub fn group(&self, i: usize, w: &mut Work) -> Span {
@@ -453,10 +536,20 @@ impl Matrix {
     }
 
     /// Partition around one symbol. The final live prefix certifies a hit.
-    pub fn lower_rank(&self, mut r: Span, code: usize, w: &mut Work) -> (usize, bool) {
+    pub fn lower_rank(&self, r: Span, code: usize, w: &mut Work) -> (usize, bool) {
+        let (n, position) = self.lower_terminal(r, code, w);
+        (n, position.is_some())
+    }
+
+    pub(super) fn lower_terminal(
+        &self,
+        mut r: Span,
+        code: usize,
+        w: &mut Work,
+    ) -> (usize, Option<usize>) {
         debug_assert!(!self.lsd);
         if code >= 1usize << self.layers.len() {
-            return (r.len(), false);
+            return (r.len(), None);
         }
         let mut n = 0;
         for (d, bits) in self.layers.iter().enumerate() {
@@ -471,7 +564,7 @@ impl Matrix {
                 break;
             }
         }
-        (n, !r.is_empty())
+        (n, (!r.is_empty()).then_some(r.start))
     }
 
     /// Enumerate present symbols in numeric order with their terminal spans.
@@ -503,6 +596,41 @@ impl Matrix {
             }
         }
         descend(&self.layers, r, 0, codes, w, emit)
+    }
+
+    /// Equal labels in two strictly increasing groups. The two distinct
+    /// terminal positions address different variable-weight child groups.
+    /// A full high-digit range does not prove anything about its suffixes.
+    pub(super) fn paired(
+        &self,
+        a: Span,
+        b: Span,
+        w: &mut Work,
+        emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
+    ) -> bool {
+        fn visit(
+            layers: &[Bits],
+            a: Span,
+            b: Span,
+            base: usize,
+            w: &mut Work,
+            emit: &mut dyn FnMut(usize, usize, usize, &mut Work) -> bool,
+        ) -> bool {
+            if a.is_empty() || b.is_empty() {
+                return true;
+            }
+            if let Some((head, tail)) = layers.split_first() {
+                let [az, ao] = head.split(a, w);
+                let [bz, bo] = head.split(b, w);
+                visit(tail, az, bz, base, w, emit)
+                    && visit(tail, ao, bo, base + (1 << tail.len()), w, emit)
+            } else {
+                debug_assert_eq!((a.len(), b.len()), (1, 1));
+                emit(base, a.start, b.start, w)
+            }
+        }
+        debug_assert!(!self.lsd);
+        visit(&self.layers, a, b, 0, w, emit)
     }
 
     /// The source intervals must each contain distinct labels. A full child

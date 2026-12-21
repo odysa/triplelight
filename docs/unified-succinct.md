@@ -545,7 +545,274 @@ True matches total 37,428,865. Most of the reduction comes from negative evidenc
 
 Shared edge p50/p95/p99 were 3.13/11.06/15.25 µs vs native 6.35/11.60/15.35. On top-64 pairs shared p99 was 38.71 vs native 18.42 µs. Allowing singleton replication helped top-64 p50 substantially more than the uniform-pair counts suggest, 17.65 to 15.98 µs. Overlap totals were close to native but shared p99 remained worse at 21.67 vs 13.37 µs. None of these local in-process results establish an end-to-end SPARQL improvement.
 
-The transport studies below use research revision identifiers. They were measured on the flat, unextracted graph with optional replication disabled. The release applies their traversal changes directly to the A17 image and excludes separate A18–A25 representation experiments. Reproduction checks both the exact image digest and independently computed ordered answers.
+## A18 recursive weighted transposition
+
+A18 (`026d5d95`) targets a different source of redundancy. In each PS row, many sorted object ordinals may share a high prefix. The ordinary wavelet representation sends those high bits through every stable partition once per edge. Can a row send each observed high prefix only once, without losing reverse navigation? This study treats the A1 transposition itself as a recursive representation primitive. It applies independently to the entire graph or to the residual graph after signed extraction.
+
+### Representation
+
+Each nonempty row is a strictly increasing list of D-bit object ordinals, with `D=⌈lg |O|⌉`. Split this width at selected suffix lengths `D > j₁ > … > jₖ = 0`. At each stage, partition every current row into maximal runs with the same next digit. A digit has `jᵢ₋₁−jᵢ` bits, with `j₀=D`. Keep one digit per run and one delimiter bit per retained digit, set on each row's first digit. Represent the digit sequence by an MSD wavelet matrix. Concatenate the suffix lists **in the stable terminal order of the retained digits**. Each retained digit corresponds to exactly one nonempty child row. Continue on those rows. At suffix width zero every digit already identifies one actual edge because the triples are distinct.
+
+`TLSUCC08` prefixes the ordinary image header with 16 bytes holding its identifier and a bitmask of positive suffix widths. Persist the bands deepest first. The bottom delimiter length is the residual edge count, and each higher length is exactly the next delimiter's one count. This avoids per-band size fields. The top delimiter must have one bit set per PS group. A flat image remains byte-identical to the earlier format. Each incidence belongs to one terminal digit, with its path of shared prefix digits and no stored inverse permutation.
+
+```mermaid
+flowchart TB
+  subgraph before["Flat object stream"]
+    S["One PS group"] --> B["One position per edge"]
+    B --> Y["All D bits at every position"]
+  end
+  subgraph after["Recursive transposition"]
+    G["PS groups"] --> A["Starts of high digits"]
+    A --> H["Stable high-digit matrix"]
+    H -->|"one child per terminal occurrence"| W["Starts of suffix rows"]
+    W --> P["Next stable digit matrix"]
+    P -->|"repeat through suffix zero"| L["One terminal per edge"]
+    L -->|"select, then row owner"| P
+    P -->|"select, then row owner"| H
+    G --> E["Monotone cumulative excess"]
+    A --> E
+    E --> Q["Exact group counts and full-domain proof"]
+  end
+```
+
+**Correctness.** Within each row a digit appears once, in sorted order, and its remaining suffixes remain sorted and distinct. Stable transposition preserves the order of all rows having that digit. For any consecutive set of current rows, expand its two row boundaries to digit positions, then map those cuts through the exact digit's matrix ranks. The result selects precisely the corresponding consecutive child rows, even if the interval is empty. Repeating this operation proves the weighted boundary theorem by induction down to the final digits. Inverting a terminal position uses inverse select and delimiter ownership once per level. Thus the terminal stream for a full object still has PS order. A fixed predicate substream has strictly increasing subjects. Numeric range enumeration descends digits in increasing order. Multi-row PO seeks and the reverse interval COUNT proof remain valid unchanged at the logical level.
+
+**Joining two PS rows.** Synchronize their high-digit searches. Each surviving high digit determines a different child-row ordinal in each operand. Intersect those suffix rows recursively and emit in digit order. These subanswers are disjoint. A complete high-digit row alone cannot prove full coverage. For instance, two lists containing only even and only odd codes can both hit every high prefix. The tests include this counterexample and every nonempty cut mask for a seven-bit graph with uneven multiplicities and several predicates. Both early termination and complete enumeration are checked.
+
+### Restoring the degree shortcut
+
+The first prototype (`f3b10742`) [lost the bounded-work full-domain certificate](../bench/vldb/unified/succinct/results/bands/uncounted-interval.txt) because the top-level cardinality counts packets. Let `Pᵢ` be the number of high-digit packets before PS group i, and `Tᵢ` its original edge boundary. The surplus `Eᵢ=Tᵢ−Pᵢ` is monotone because each packet contains at least one edge. For a consecutive interval of whole PS groups, the edge mass is exactly its packet count plus the difference of the two surplus values. This restores exact degree and allows full-domain COUNT when the true weight reaches the object alphabet size. A complete high-digit count is a cheap necessary filter before computing that weight.
+
+With m PS groups, n edges and M top packets, the final surplus is `F=n−M`. F=0 needs no storage. Otherwise set `b=bit_length(⌊F/m⌋)`. Retain m low values of b bits and a unary high vector of length `m+⌊F/2ᵇ⌋` with ones at `i+⌊Eᵢ/2ᵇ⌋`. The final boundary is implicit. Charge the entire Elias–Fano structure as navigation. The arithmetic must use PS order throughout. `b17dd453` [failed an irregular-order test](../bench/vldb/unified/succinct/results/bands/mixed-order.txt) by subtracting PS cuts from offsets originally emitted in SP order. Enumerating both delimiter sets in increasing physical order fixes the underflow and removes the need to sort any offset array.
+
+### Exact space optimization
+
+Define `Mⱼ` as the total number of distinct `O≫j` prefixes counted separately within each PS row. Then `M₀=n` and `M_D=m`. For each adjacent pair x,y in the same sorted row accumulate one count in `f[bit_length(x XOR y)]`. The pair crosses a prefix boundary at j exactly when its histogram position exceeds j. Every row contributes one first prefix. Thus
+
+`Mⱼ = m + Σ_{r>j} f[r]`.
+
+These values are independent of the other chosen cuts. A higher-level stable transposition only reorders rows. It cannot merge two runs across different parent prefixes. This is the property that permits pricing exponentially many split sets from one adjacent-pair pass.
+
+A sampled bitvector of length x occupies exactly `V(x)=8(⌈x/64⌉+⌈x/512⌉)` bytes. For any arc from width h to j, its complete matrix and delimiter cost is `(h−j+1)V(Mⱼ)`. Add `V(m+⌊F/2ᵇ⌋)+8⌈mb/64⌉` to a top split arc with positive surplus. A nonempty cut set pays the 16-byte extension. The minimum-cost continuation from width h is the minimum, over allowed j<h, of that arc cost plus the optimum continuation at j, starting with zero at width zero. The first arc uniquely decomposes any solution. Induction proves exact optimality among these band choices. Internal digit widths are capped at 20 for construction memory. The final digit can use the remaining word width. Flat wins a tie. The search takes `O(n+D²)` time and `O(D)` additional words including the histogram.
+
+The [separate Python checker](../bench/vldb/unified/succinct/band_score.py) recomputes whole-object admission with explicit subject sets, directly counts occupied prefixes per row, and enumerates every legal mask on both 15-bit pilot graphs. All 65,536 candidate prices across the four graph and extraction combinations agree with the chosen minimum and the measured flat, one-cut and optimal image totals. Use `band_score.py` to recompute the optimum from the [recorded counts](../bench/vldb/unified/succinct/results/bands/packets.csv), or `band_score.py --data <pilot-root> --output <new.csv>` to regenerate them. This claim concerns the total image price given the chosen physical family and extraction. Other decompositions can be smaller.
+
+**Construction and access costs.** Stable terminal digit order is reversed-bit order for each MSD matrix. Histogram the edge mass by reversed digit and scatter each suffix once into that bucket. The first edge of each run starts a child row. Write one high digit at the front of the consumed source array and discard unused capacity. No edge sort joins these layers. A loose bound for the object cascade is `O(kn + Σᵢ (jᵢ₋₁−jᵢ)M_{jᵢ} + Σ_{i<k}2^(jᵢ₋₁−jᵢ))` operations with k band matrices. Temporary ordinal space is linear in n, with at most one active scatter histogram and up to three symbol columns while packing high digits. All earlier local-ID mapping costs remain. Exact forward-to-reverse cuts spend D rank layers plus up to k−1 extra delimiter selects. Inversion spends D select layers and k row-owner ranks. A synchronous intersection also pays for each matched prefix expansion, even if suffixes turn out disjoint. These costs can outweigh saved bytes. Full ordinal sweeps invert the bands bottom-up with the same stable histogram rule and transient columns. A18 falls back to the scalar six-order implementation for a split residual above the full-column threshold, and declines the A7 lift for split inputs. The earlier windowed fast path applies to flat streams.
+
+**Prior work.** [The wavelet matrix](https://arxiv.org/abs/1405.1220) establishes stable layered partitions. [Run-bounded FM-indexes](https://drops.dagstuhl.de/storage/00lipics/lipics-vol265-sea2023/LIPIcs.SEA.2023.7/LIPIcs.SEA.2023.7.pdf) already exploit run heads and lengths. [Partitioned Elias–Fano](https://homepages.dcc.ufmg.br/~mirella/DCC851/Exemplos%20Artigos/ottaviano-SIGIR2014-bestpaper.pdf) uses partition-cost optimization. [Faster Wavelet Tree Queries](https://arxiv.org/abs/2302.09239) explores multiary wavelet primitives, and [Trie-Compressed Intersectable Sets](https://arxiv.org/abs/2212.00946) treats synchronized compressed intersection. A18 investigates a specific combination of invariants. Each sorted row contracts prefix occurrences independently, transposes children by the parent's stable terminal order and preserves a common reverse occurrence coordinate. The same adjacent-change histogram prices every depth, including the extra exact-weight navigation term. We have no priority result for that combination.
+
+### A18 results and limitations
+
+Set `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair` and independently vary `TL_SUCCINCT_CHAIN=off|one|optimal`. One allows at most one split. Optimal selects any number by the recurrence above. Both compare with the flat image. The second panel also applies A17's pruned, shared-only switches at 256 extracted rows. The [294 construction runs](../bench/vldb/unified/succinct/results/build-a18.csv) use one primer and six balanced rotations of six arms per fixture. Audit with `build_panel.py --chain` or rebuild from the pinned commit with `--data <pilot-root> --output <new.csv>`. All six policy images are also covered by `evidence.py` with names such as `a18-core-optimal` and `a18-shared-one`.
+
+| Fixture and extraction | Chain | Image B | Median build ms | Median open ms | Process RSS MiB |
+|---|---|---:|---:|---:|---:|
+| Citations core | Flat | 805,456 | 32.68 | 0.31 | 25.36 |
+| Citations core | One | 698,552 | 33.51 | 1.30 | 25.60 |
+| Citations core | Optimal | 672,512 | 37.24 | 1.29 | 28.21 |
+| Citations shared | Flat | 801,624 | 58.57 | 1.14 | 27.44 |
+| Citations shared | One | 725,560 | 59.70 | 1.97 | 27.53 |
+| Citations shared | Optimal | 709,832 | 62.19 | 2.13 | 28.19 |
+| Repeated 1M core | Flat | 1,547,200 | 59.44 | 0.63 | 43.85 |
+| Repeated 1M core | One | 705,016 | 50.03 | 0.35 | 42.82 |
+| Repeated 1M core | Optimal | 563,872 | 60.17 | 0.28 | 42.81 |
+| Repeated 1M shared | Flat | 1,167,432 | 92.89 | 1.32 | 41.23 |
+| Repeated 1M shared | One | 536,256 | 84.57 | 1.11 | 40.02 |
+| Repeated 1M shared | Optimal | 430,416 | 91.04 | 1.07 | 40.05 |
+
+[Core](../bench/vldb/unified/succinct/results/a18-core-optimal/) citations chose suffix lengths 13, 11 and 9. The four streams contain 48,599, 106,043, 191,423 and 352,807 digits. The image fell 16.5% to 1.91 bytes per triple before the shared term dictionary. Build slowed by 14% and open by about four times. Extraction and partitioning interact. Factoring out frequent objects makes the remaining streams less compressible, so the [combined](../bench/vldb/unified/succinct/results/a18-shared-optimal/) image was 37,320 B larger than the optimal core. On repeated data one cut improved space and build time simultaneously. The other five fixtures retained flat storage. Planning time on these inputs has no image payoff.
+
+| Citations core, local probes | Flat | One | Optimal |
+|---|---:|---:|---:|
+| Full SPO sweep ms | 48.46 | 45.31 | 41.48 |
+| Reverse adjacency p50 µs | 71.67 | 66.33 | 55.42 |
+| Reverse adjacency p99 µs | 3,921.67 | 3,433.83 | 3,066.75 |
+| PO seek hit p50 µs | 0.88 | 0.96 | 1.13 |
+| SP seek hit p50 µs | 0.88 | 1.33 | 1.38 |
+| SP common COUNT p50 µs | 1.75 | 2.29 | 3.04 |
+| SP common COUNT p99 µs | 10.08 | 12.17 | 14.96 |
+
+These [flat](../bench/vldb/unified/succinct/results/a18-core-off/), [one-cut](../bench/vldb/unified/succinct/results/a18-core-one/) and optimal query runs were separate diagnostics with 512 probes per operation. Only construction used balanced rotations here. Optimal charged 2,861,336 nominal bytes for the forward common counts vs flat 1,492,600. Reverse adjacency's lower median still hides expensive positive lists. At 256 extracted rows combined optimal reverse adjacency p99 was 168 µs. Shared-only flat remained faster for SP COUNT intersections. This is a storage improvement with a substantial point-query penalty.
+
+## A19 restoring direct successor descent
+
+`db864b25` adds two orthogonal controls to the image from A18. With `TL_SUCCINCT_ROUTING=near` a singleton parent span buys its first child boundary by select and searches the next one or two words for the next set bit. Success is the exact adjacent boundary. Failure buys the original second select. An empty span needs just one select. This bounds extra reads on a very long row. With `route` an SP lower-bound descent retains both the number of smaller digits and the matching digit's terminal address, if present. An exact digit descends directly into the child row for its remaining suffix. If that fails, advance once to the next higher digit and follow first children. A missing digit similarly starts at its lower rank. This is exact since each row is sorted, all descendants of an earlier digit precede the next digit, and each retained digit has a nonempty child. `fused` enables both. Neither modifies the image. Tests force long gaps, word boundaries, missing labels, exhausted child rows and arbitrary starting bounds.
+
+The [core SP](../bench/vldb/unified/succinct/results/frontier/a19-core-spo/), [core PO](../bench/vldb/unified/succinct/results/frontier/a19-core-pos/), [shared SP](../bench/vldb/unified/succinct/results/frontier/a19-shared-spo/) and [shared PO](../bench/vldb/unified/succinct/results/frontier/a19-shared-pos/) panels use `7dc84586`. Audit via `reverse_panel.py --study frontier-a19-core-spo` and substitute the appropriate base and axis. Each panel loads the flat and optimal A18 images, pinned against the construction hashes. The optimal image is opened four times, once per routing arm. Full runs across both pilot graphs completed 12,017,664 checked calls including primers. Each group rotates twice through all eight seek/degree or nine COUNT positions. The direction-specific galloping control applies only to COUNT. Shared retains A17's pruned directory and shared-only envelopes.
+
+| Citations, median p50 µs | Native | Array | Dense | Flat | Optimal | Near | Route | Fused |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Core SP seek hit | 0.67 | 0.25 | 0.25 | 1.08 | 2.00 | 1.67 | 1.60 | 1.31 |
+| Core SP seek bound | 0.58 | 0.29 | 0.33 | 1.17 | 1.83 | 1.56 | 1.56 | 1.38 |
+| Core PO seek hit | 0.75 | 0.29 | 0.25 | 1.04 | 1.54 | 1.29 | 1.52 | 1.29 |
+| Core SP common edge | 6.73 | 0.67 | 0.73 | 2.60 | 6.08 | 4.65 | 6.19 | 4.96 |
+| Core PO common heavy | 17.08 | 4.54 | 0.29 | 543.10 | 677.69 | 615.90 | 671.35 | 609.98 |
+| Shared SP common edge | 6.75 | 0.71 | 0.77 | 3.31 | 6.83 | 5.19 | 6.69 | 5.29 |
+| Shared PO common edge | 9.60 | 0.92 | 0.79 | 29.33 | 35.29 | 33.69 | 35.15 | 33.02 |
+| Shared PO common heavy | 18.33 | 5.13 | 0.33 | 1.21 | 1.21 | 1.21 | 1.21 | 1.21 |
+
+Core SP seek hits charged 822,936 B before both improvements and 507,432 B after, compared with flat's 468,680 B. Core SP edge COUNT p99 remained worse at 20.00 µs vs flat 12.63 and native 17.52. Generic reverse heavy intersection remained very slow and p99 rose from optimal 3.81 to fused 5.19 ms in this run. Routing only changes SP seeks, so differences between near and fused on this group are noise. Shared heavy PO queries bypass these changes entirely, reading identical bytes in all five experimental arms. Shared PO edge COUNT p99 remained 239 µs vs native 48. The extracted-rows choice is critical, and neither routing trick by itself closes the cost gap.
+
+## A20 joint extraction and digit selection
+
+The A18 citation regression asks a precise question. Which whole objects should leave the matrix if the matrix can *also* change its digit boundaries? The first tractable family keeps the A12 candidate order fixed and admits only prefixes passing A12’s row and signed-membership budgets. It retains the original O alphabet in any nonempty residual, so removing objects leaves unused codes. This buys stable digit boundaries and makes joint pricing possible in one sweep. Empty residuals drop all three maps. Current image validation requires at most as many O codes as residual edges, so we skip prefixes violating this limit even when another wire format might encode them.
+
+`5cbb8bcd` implements this policy. Use `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair TL_SUCCINCT_LEAVES=256 TL_SUCCINCT_SLICES=priced TL_SUCCINCT_INTERSECT=word TL_SUCCINCT_CERTIFICATES=rows TL_SUCCINCT_DIRECTORY=pruned TL_SUCCINCT_ENVELOPE=shared TL_SUCCINCT_ROUTING=fused TL_SUCCINCT_CHAIN=optimal`. With `TL_SUCCINCT_JOINT=off` the reference fully extracts the admitted set, compacts O and then prices digits. A nonnegative integer `e` selects the **longest** eligible prefix within `e` percent of the minimum stable-alphabet image, rounded down to whole bytes. Zero thus minimizes bytes with longer prefixes breaking ties. `TL_SUCCINCT_TRACE_CHOICE=1` emits every candidate and the chosen one. All switches are research-only.
+
+```mermaid
+flowchart LR
+  subgraph old["A18"]
+    F["Frequency budget"] --> E["Extract all admitted labels"]
+    E --> R["Renumber O"]
+    R --> D["Select digit cuts"]
+  end
+  subgraph joint["A20"]
+    G["Frequency budget"] --> K["Whole-object removal order"]
+    K --> L["Per-row nearest surviving labels"]
+    L --> M["Packet counts for every prefix"]
+    K --> H["Role supports and signed row costs"]
+    M --> J["Exact total for each prefix and its best cuts"]
+    H --> J
+    J --> P["Select one and materialize once"]
+  end
+```
+
+### Removing a label and all of its prefixes
+
+Fix an SP row, its sorted distinct original object codes, and their extraction ranks `0…K−1`. All other codes have rank `K` and survive forever. Write `D` for the code width. For a code `x` deleted at rank `r`, let `L,R` be its nearest left and right codes of **strictly larger** rank. Let `b(x,y)` be the bit length of `x xor y` and define `b(x,missing)=D+1`. Set `h=min(b(x,L),b(x,R))`.
+
+**Loss lemma.** Deleting `x` reduces the number of distinct `q`-shifted codes in the row by exactly one for `0 ≤ q < h` and by zero for `h ≤ q ≤ D`. At deletion, larger-rank neighbors are the remaining row after removing `x`. A shared right-shift prefix occupies a consecutive interval. Any surviving copy of `x >> q` therefore occurs at its nearest remaining neighbor on that side. Two codes have equal shifted prefixes exactly when `q ≥ b(x,y)`. Taking the better side proves the claim, including loss of the whole SP group when both neighbors are absent.
+
+A strictly decreasing stack of pending extraction ranks implements the neighbor test. An arrival pops all smaller ranks. For each pop, the arrival is the first surviving code on its right and the new stack top is its surviving predecessor. An unremoved code empties the stack and serves as the next left anchor. End of row flushes without a right neighbor. Each removable occurrence is pushed and popped once. Unique triples ensure distinct finite ranks within a row. This use of nearest neighbors for the longest common prefix has close precedents in text compression, including [Kärkkäinen, Kempa and Puglisi’s LZ77 factorization](https://arxiv.org/abs/1212.2952). The proposed storage contribution combines all rank-indexed losses with the weighted transposition recurrence and disjoint role support pricing. There is no priority claim for the stack, longest-prefix argument or shortest path.
+
+Initially count each row’s first code at bin `D+1` and each later code at the bit length of its XOR with the previous code. For any shift `q`, the sum of bins above `q` counts exactly the runs of distinct shifted codes. Record one loss in bin `h` at each occurrence’s extraction rank. By the lemma, subtracting those losses preserves the run-count invariant for **every** shift. Suffix sums after each rank supply the entire A18 packet histogram. Changes are local even if deletions split off very many whole rows.
+
+For S and P, the last incident rank determines how long the label survives. For the selected side the first incident rank determines when a subject enters support. Combine disjoint buckets by cardinality, minimum, maximum and gcd of pairwise differences. On union, the gcd becomes the gcd of both component gcds and the distance between their minima. For `k>1` distinct values, the set is an arithmetic progression precisely when `(k−1) gcd = max−min`. Necessity is immediate, and sufficiency follows because there are exactly `k` admissible lattice points. Otherwise cardinality and span determine the A3 representation cost. These statistics suffice to price all maps without building a copy for each prefix.
+
+The price adds 32 header/checksum bytes, the three residual maps, A and X at their surviving widths, the least feasible A18 cost, and any selected section. A nonempty selected section costs 16 header bytes, its support map, 24 bytes per PO key and tag plus signed membership words and any pruned directory. One predicate and 4–256 rows guarantee a degree partition with at most 256 classes, so its padded code bytes are fixed. More general directory choices are outside the priced family.
+
+Given the ranked codes, the loss computation takes `O(n + KD)` time and `O(KD + K + D)` words. Actual A20 uses a binary search on the object alphabet per edge, an expected constant-time label map and `O(p)` temporary predicate records. Pricing all digit schedules costs `O(KD²)` or less, and direct repricing of `B` signed PO rows costs `O(KB)`. Add initial sorting, A12 candidate selection and one ordinary materialization. The proof concerns the **least serialized byte count in this family**. It cannot certify the best arbitrary subset, a reordering of codes, server latency, or a trade-off between CPU and bytes. Packed posting controls and earlier compact renumbering remain valid competitors.
+
+### Verification and negative outcomes
+
+For seven codes across five permanent-neighbor patterns, [the loss tests](../bench/vldb/unified/succinct/terminals/joint/loss.rs) examine all 5,040 rank permutations and every prefix and shift against explicit sets. Additional [image tests](../bench/vldb/unified/succinct/terminals/joint/tests.rs) remove complete roles, include duplicates and extreme IDs, and reopen every admitted prefix in all six orders. [The independent price check](../bench/vldb/unified/succinct/joint_check.py) uses `67489e2e`, whose `TL_SUCCINCT_JOINT=rows:N` diagnostic forces each eligible descriptor count. Each separate process writes an actual image and reopens it. Python obtains the split mask, residual size, support and descriptor count directly from bytes, locating sections by popcount on stored delimiter bits. It also checks all seven zero-extraction digests against A18. Replay with `python3 "$U/joint_check.py" --data DATA --output NEW.csv`, or omit both arguments to audit the retained [physical prices](../bench/vldb/unified/succinct/results/bands/price-check.csv). Open and size checks on all candidates complement the full operation checks on the four selected policies.
+
+| Training fixture | Eligible prefixes | A18 core bytes | Greedy compact bytes | Minimum stable bytes (PO rows) | +1% bytes (rows) | +5% bytes (rows) |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 56 | 195,624 | 202,872 | 195,432 (1) | 197,248 (2) | 202,872 (79) |
+| Citations | 257 | 672,512 | 709,832 | 665,640 (3) | 672,128 (15) | 698,920 (148) |
+| Repeated 1M | 257 | 563,872 | 430,416 | 430,416 (256) | same | same |
+| Skew 1M | 2 | 2,820,776 | 2,521,912 | 2,521,912 (1) | same | same |
+| Uniform 1M | 1 | 2,742,528 | 2,742,528 | 2,742,528 (0) | same | same |
+| Tagged 1M | 1 | 3,515,912 | 3,515,912 | 3,515,912 (0) | same | same |
+| Sparse 1M | 1 | 15,899,696 | 15,899,696 | 15,899,696 (0) | same | same |
+
+The 575 predictions exhibit sharply nonmonotone costs. On citations 240 successive changes increased bytes, 13 decreased them and three tied. Three extracted descriptors reduced image bytes 6.2% vs greedy and 1.0% vs the A18 core. The next marginal benefit from removing more data need not repay either a support expansion or another directory. GO alternated the sign of strictly consecutive nonzero changes 25 times.
+
+The [greedy](../bench/vldb/unified/succinct/results/a20-off/), [minimum](../bench/vldb/unified/succinct/results/a20-0/), [one percent](../bench/vldb/unified/succinct/results/a20-1/) and [five percent](../bench/vldb/unified/succinct/results/a20-5/) single-process runs each check 24 operations per graph. These timings were unbalanced diagnostics, including choice logging during joint builds. Citation PO common COUNT p99 rose from 187 µs to 741 µs at minimum size, 611 µs at one percent and 253 µs at five percent. Forward common COUNT p99 fell from 23.5 µs to 15.8 µs at minimum. The minimum policy added substantial build work even on sparse, with no admissible extraction. The repeated graph exposed a more serious regression. Equal image size hid an increase from 46,048 to 4,298,984 nominal bytes for 128 SP COUNT intersections and a p50 rise from 0.625 µs to 35.8 µs. Its full-row shortcut compared the residual degree to the unchanged alphabet cardinality, which includes absent labels. Retaining those labels changes what completeness means.
+
+## A21 certifying occupied codes
+
+`c3b9c5b2` adds `TL_SUCCINCT_LIVE=1`. On loading or building, count distinct extracted O labels present in the residual map, coalescing all predicates of each selected label. Under whole-object extraction each of those codes is empty, every other mapped label is used, and the count is zero when the alphabet has been compacted. The check takes one map lookup per selected object, a walk over the sorted PO descriptors and one machine word of resident metadata. No bytes are written to the image. This relies on trusted images emitted by these builders and does not apply if another design splits occurrences of a label across representations.
+
+Let `v` be the map cardinality minus empty labels. Since each SP row is distinct, any row of exact weight `v` contains all occupied codes. A packet at suffix width `j` has at most `2^j` labels. A complete row needs **at least** `ceil(v/2^j)` packets. It may occupy more when empty codes are scattered. The threshold cheaply rules out small rows and exact weight equality proves coverage, so COUNT can return the other row’s weight. Enumeration still traverses actual matches. Tests use holes in each four-code group, two predicates on every extracted object, incomplete rows, both flat and split storage, and both compact and stable alphabets.
+
+The [disabled](../bench/vldb/unified/succinct/results/a21-0/) and [enabled](../bench/vldb/unified/succinct/results/a21-1/) controls use the same executable, zero-percent joint policy and seven A20 graphs. The repeated 1M case returned all 131,072 matches across 128 SP common counts. Nominal bytes fell from 4,298,984 back to 46,048 and p50/p99 fell from 27.96/31.63 to 0.50/0.67 µs. The other 167 graph/operation records had identical work and answer counters. This addresses the known completeness regression. It did not reduce the cost of generic sparse citation intersections.
+
+## A22 joint construction controls
+
+`225603d4` tests two independent construction accelerators via `TL_SUCCINCT_ASSEMBLY=plan|emit|both`. The plan arm bypasses choice analysis when there are no candidates and no request for a diagnostic trace. Otherwise it translates contiguous known IDs by subtraction, or uses a direct 32-bit table when the interval contains at most four times as many values as the alphabet and no more than 2²⁰ positions. An additional 16-bit table maps their ordinals to ranks when the alphabet fits that cap. Emit applies the same direct table rule to irregular P and O alphabets during final positioning, retaining the original progression and sparse paths. Peak extra allocations are at most 6 MiB for the planner tables or 8 MiB for both final tables, which are released before transposition. Unknown external RDF IDs never use these tables. The durable maps are unchanged.
+
+The [294-process panel](../bench/vldb/unified/succinct/results/build-a22.csv) uses six Latin rotations after one primer per graph/arm. Run `python3 "$U/build_panel.py" --assembly`. Every image digest matches a separately built A18 or A20 reference. All stable arms use the zero-percent policy with A21 enabled and no diagnostic trace.
+
+| Median build ms | A18 core | Greedy | Stable | Plan | Emit | Both |
+|---|---:|---:|---:|---:|---:|---:|
+| GO | 6.42 | 10.71 | 16.86 | 11.60 | 11.82 | 9.96 |
+| Citations | 37.89 | 59.11 | 48.93 | 42.49 | 55.01 | 42.31 |
+| Uniform 1M | 71.21 | 86.61 | 110.10 | 76.18 | 117.84 | 86.67 |
+| Repeated 1M | 50.80 | 76.97 | 89.61 | 87.29 | 93.01 | 82.30 |
+| Skew 1M | 104.80 | 139.30 | 169.93 | 144.58 | 129.14 | 100.03 |
+| Tagged 1M | 154.33 | 153.41 | 310.65 | 154.48 | 254.30 | 166.53 |
+| Sparse 1M | 255.08 | 254.47 | 361.91 | 217.48 | 407.30 | 229.47 |
+
+Citations with both enabled reached 8.34 million resident sorted edges/s and 26.8 MiB process RSS. It was 28% faster in elapsed build time and 6.2% smaller than greedy, while still slower than core. Skew showed a gain against both comparators. Repeated took longer than greedy at identical bytes. Plan alone dominated the three cases with no admitted extraction. Wall times include local contention, system CPU counters have coarse resolution and these numbers exclude RDF parsing, dictionary construction, sorting into SPO and writing the output.
+
+## A23 a controlled relaxation of single-copy storage
+
+A19’s generic reverse join still pays many inverse selects when lists hardly overlap. A23 asks how much *partial duplication* buys better filtering. The control keeps the same A20 minimum image, occupancy enabled and both construction accelerators. `b690b04b` adds an optional array of subject quotient codes, one per **residual** edge in the matrix’s terminal order. Reading any one quotient cannot in general identify the subject. The array nevertheless copies endpoint information, so the experiment charges every array word to `replicas` plus 16 framing bytes. These are hybrid results. A one-bit omission in particular approaches a duplicate subject stream.
+
+Let `S` be the residual subject cardinality and choose `0 < r < w(S)`. The stored code of an occurrence with dense subject ordinal `s` is `q=s>>r`. A packed array costs `8 ceil(n_res (w(S)−r)/64)` bytes. The first implementation operates on a 64-bit host with at most `2³²−1` residual edges. Other hosts, larger inputs, invalid shifts or tiny alphabets retain the exact unassisted relation. The joint price applies before adding this array. There is no claim that the same extraction minimizes the combined cost.
+
+**Schedule invariance.** For any feasible cuts in A18 the final edge order equals stable sort of the PSO source by bit reversal of the full fixed-width O code. Each wavelet matrix consumes its digit most significant bit first, making reversed digit bits the terminal sort key. Expanding a packet preserves the local suffix order. Induct on levels, since a subsequent stable digit sort places reversed bits of the next digit before all preceding bits and retains PS order on ties. Thus the terminal addresses for quotients can be computed without constructing the final matrices or running an inverse per occurrence. The builder assigns subject ordinals to PSO group starts, propagates them within groups and scatters by a single bit-reversed histogram. This takes `O(n_res + 2^D)` time and temporary `4(n_res + 2^D)` bytes in addition to the packed output, where `D` is residual O width. The histogram can be impractical on a large alphabet.
+
+```mermaid
+flowchart LR
+  subgraph exact["A20 residual"]
+    P["PSO stream"] --> B["Stable weighted bands"]
+    B --> X["Terminal intervals by PO"]
+    X --> V["Exact rank/select"]
+  end
+  subgraph assist["A23 optional copied information"]
+    P --> H["Stable bit-reversed histogram"]
+    H --> Q["Subject high bits in terminal order"]
+    X -->|"same positions"| Q
+    Q --> R["Merge equal quotient runs"]
+    R -->|"ambiguous only"| V
+  end
+```
+
+A reverse PO interval has increasing distinct subjects and hence nondecreasing quotients. Merge runs directly in the packed array. Disjoint quotient ranges cannot share a subject. An equal quotient restricts the residual subject interval to one aligned bucket of up to `2^r` ordinals and yields exact occurrence spans for both bindings in that bucket. Invoke the weighted subject join on those spans. When a bucket contains exactly two possible subjects and both spans are singletons, two direct tests of the lower subject distinguish all four assignments. Equal test bits give a singleton intersection and unequal bits prove disjointness. These buckets partition the true intersection in subject order. Both enumeration with early stop and COUNT remain exact. This resembles established [segment-wise intersection filtering](https://users.ece.cmu.edu/~franzf/papers/icde2020_zhang.pdf). Here terminal ranks simultaneously locate the coarse evidence and the exact subqueries, so the filter has no independent list or occurrence directory.
+
+Work is linear in examined quotients plus the sum of weighted subquery costs for shared buckets. These spans can still include every occurrence, and a highly unbalanced pair can pay for scanning most of the longer list. The implementation avoids extra query-time vectors. It bypasses the quotient walk for equal spans or a side covering the whole subject domain. The charge includes every packed word load including repeats. As with all existing prototype images, validation checks framing and numeric ranges on trusted inputs and does not reconstruct each claim before serving it.
+
+The [off](../bench/vldb/unified/succinct/results/a23-off/), [one](../bench/vldb/unified/succinct/results/a23-1/), [three](../bench/vldb/unified/succinct/results/a23-3/), [five](../bench/vldb/unified/succinct/results/a23-5/) and [eight](../bench/vldb/unified/succinct/results/a23-8/) arms set `TL_SUCCINCT_QUOTIENT` to the omitted bit count. All 35 graph/arm runs use one diagnostic process each. The enabled runs changed only PO intersection and PO COUNT work counters. [Tests](../bench/vldb/unified/succinct/quotient/tests.rs) also compare every quotient to full inverse navigation across every cut schedule on a five-bit O alphabet.
+
+| Citations, 512 PO counts | Image B | Copied B | p50 µs | p95 µs | p99 µs | Total ms | Inspected B |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Off | 665,640 | 0 | 26.75 | 212.79 | 591.92 | 30.62 | 30,772,000 |
+| r=1 | 1,272,872 | 607,216 | 1.75 | 28.00 | 165.88 | 6.22 | 6,100,432 |
+| r=3 | 1,186,128 | 520,472 | 2.13 | 58.13 | 311.63 | 8.11 | 8,809,032 |
+| r=5 | 1,099,384 | 433,728 | 5.17 | 96.88 | 437.67 | 15.07 | 13,885,480 |
+| r=8 | 969,264 | 303,608 | 14.88 | 151.88 | 603.17 | 33.57 | 23,195,888 |
+
+The one-bit omission reduced total time 4.9× while increasing bytes by 91%. The eight-bit omission was slower overall even with a better median. GO’s sampled pairs had no common subjects and mostly benefited from early rejection. The repeated 1M case nearly tripled its image at one-bit omission, from 430,416 to 1,274,056 B. Its nominal PO work increased from 292,400 to 378,024 B. This sensitivity motivates measuring substantially cheaper quotient representations and exact no-copy alternatives.
+
+## A24 modular monotone lifting without a list directory
+
+`e9d16eb7` enables `TL_SUCCINCT_PHASE=ef` on A23. Let `U = ceil(S/2^r)` and let `q_i` be terminal-order subject quotients across the *entire* residual. Define `d_i` as the number of strict drops up through position `i` and `z_i=q_i+U d_i`. This is the unique pointwise least nonnegative monotone sequence whose elements reduce to the original quotients modulo `U`. The first value is the least permitted representative. Inductively a nondecrease needs no change of origin and a decrease requires one whole additional universe. A larger choice at any point cannot lower any future choice. Equivalently each adjacent increment is the least nonnegative modular difference, so the arithmetic predates this application.
+
+**Why a global origin works.** All occurrences of one fixed PO label have increasing subject ordinals. Its quotient substream therefore contains no strict drop. Consequently `d` is constant on *any* subrange of that PO interval. The first lifted value determines its origin `U floor(z_first/U)`. Every subsequent quotient in the range is the corresponding lifted value minus that one constant. Neighboring PO ranges may even share the same origin. If there are `k` nonempty PO rows then at most `k−1` drops occur and the lifted maximum is below `kU`. Neither the drop positions nor a separate offset per PO row need to be stored. The exact stable transposition itself supplies the range addresses.
+
+For `N` residual edges, store `b` low bits per lifted value and set bit `i+(z_i >> b)` in a bitvector of length `N+(z_last >> b)`. This is ordinary [Elias–Fano coding](https://homepages.dcc.ufmg.br/~mirella/DCC851/Exemplos%20Artigos/ottaviano-SIGIR2014-bestpaper.pdf). The candidate contribution combines modular monotonicity with transposition-invariant terminal addressability and a single origin per reverse cursor. It requires no new select algorithm. The reader starts with one select for each nonempty cursor, advances through high set bits wordwise, and reads low bits directly. The exact word-rounded replication cost is `8 ceil(Nb/64) + V(N+(z_last >> b))`, charging rank samples as replicas too. Include two additional header words for `b` and the vector length. Try every `0 ≤ b < w(U)` and fall back to raw A23 unless there is a strict net saving. This is a size rule, and can be slower at the same query work. Recovery reads a constant number of words per low code and at most all high words in the selected intervals plus the initial selects. The space guarantee is relative to a **partially replicated** A23 plan.
+
+[The independent verifier](../bench/vldb/unified/succinct/phase_score.py) builds the two original pilot graphs for each shift. Python removes complete labels directly from sorted SPO, sorts surviving rows by reversed stable O codes, predicate and subject, and checks every quotient against raw low bits and high set positions. It also computes the optimal split independently. These [eight profiles](../bench/vldb/unified/succinct/results/bands/phase.csv) cover 1,672,140 positions. Use `python3 "$U/phase_score.py" --data DATA --output NEW.csv` to recreate them and omit both arguments to audit their costs. Exhaustive four-symbol sequences through length seven check minimal lifts, and long tests cover partial cursors and zero low bits.
+
+| Omitted bits | GO replica B | Citation replica B | Repeated replica B | Citation p50 / p99 µs |
+|---|---:|---:|---:|---:|
+| [1](../bench/vldb/unified/succinct/results/a24-1/) | 126,360 | 509,416 | 158,272 | 2.25 / 162.33 |
+| [3](../bench/vldb/unified/succinct/results/a24-3/) | 107,512 | 422,664 | 118,744 | 2.42 / 250.67 |
+| [5](../bench/vldb/unified/succinct/results/a24-5/) | 89,200 | 335,912 | 108,808 | 4.71 / 401.33 |
+| [8](../bench/vldb/unified/succinct/results/a24-8/) | 62,208 | 205,760 | 105,888 | 12.71 / 460.46 |
+
+For citations at `r=1`, 346,977 surviving occurrences form 23,177 PO rows and 20,418 drops. The best split used nine low bits. The image fell from 1,272,872 to 1,175,088 B and median latency worsened from 1.75 to 2.25 µs. On repeated 1M, replica bytes fell 81% while p99 increased from 7.38 to 11.33 µs. Skew saved only 25,096 B. Uniform, tagged and sparse fell back to packed storage at all four widths. The [disabled control](../bench/vldb/unified/succinct/results/a24-off/) and enabled diagnostic runs still use distinct processes without balanced order.
+
+## A25 comparing projected reverse helpers against ordinary indexes
+
+`5e555902` measures each reverse microkernel against the same keys and expected answers. Both [training graphs](../bench/vldb/unified/succinct/results/frontier/a25-quotient-pos/) include a 32-call smoke round and a 512-call main panel. The latter records a primer and two full rotations per group. Each arm therefore appears 18 times for COUNT, 16 times for seek. Values below are medians of within-round quantiles. All COUNT probes on this native adapter used its fallback path. Reproduce the table using `python3 "$U/reverse_panel.py" --study frontier-a25-quotient-pos`.
+
+| Citations | COUNT sampled edges p50 / p99 µs | COUNT heavy p50 / p99 µs | Seek hit p50 / p99 µs |
+|---|---:|---:|---:|
+| A20 minimum | 34.33 / 554.10 | 579.90 / 9611.96 | 1.21 / 2.27 |
+| Greedy extraction | 28.62 / 211.48 | 1.00 / 2.02 | 1.25 / 3.15 |
+| Packed r=1 | 3.10 / 198.21 | 63.15 / 1930.40 | 1.21 / 2.33 |
+| Lifted r=1 | 3.33 / 196.88 | 64.04 / 1721.67 | 1.21 / 2.33 |
+| Lifted r=3 | 4.25 / 230.92 | 179.10 / 2269.40 | 1.25 / 2.60 |
+| Production | 7.85 / 38.62 | 16.10 / 44.69 | 0.71 / 4.58 |
+| Sorted POS | 0.83 / 4.77 | 4.12 / 13.81 | 0.27 / 0.90 |
+| Galloping POS | 0.54 / 4.35 | 4.25 / 14.23 | — |
+| Dense POS | 0.71 / 1.52 | 0.25 / 1.50 | 0.25 / 0.88 |
+
+The memory measures have different scopes. Sorted and dense controls used 3,378,824 and 73,263,912 allocated bytes for the single POS direction. A20 uses a 665,640-byte six-order serialized graph. Greedy spends only 44,192 more bytes here, including 70,647 occurrences across 256 selected descriptors. For the heavy cohort this choice was substantially faster than either partial replica. The lifted one-bit image was 1,175,088 bytes, improved the sampled median over production and had five times its p99. The data support distribution-specific selection, with no universal dominance. Neither the specialized in-memory controls nor their cost accounting represent end-to-end RDF systems.
 
 ## A26–A28 ordered scans by owner propagation
 
@@ -744,4 +1011,69 @@ The [bound-P panel](../bench/vldb/unified/succinct/results/transport-a36.jsonl) 
 | Byte table pull | 31.83 | 8.06 | 3,317,320 | 145,626 |
 | Tiled cursor | 36.49 | 6.16 | 2,788,184 | 145,627 |
 
-Lower temporary traffic did not guarantee lower latency. The materialized mask won this sample and uses roughly `m/4` bytes of scratch before disposal. At one billion SP groups this exceeds the configured memory cap even for a small output. Increasing PS ranks and word pulls remain eligible as a function of the requested rows and fixed cursor state. The bound concerns workspace. Billion-edge timings remain unmeasured here.
+Lower temporary traffic did not guarantee lower latency. The materialized mask won this sample and uses roughly `m/4` bytes of scratch before disposal. At one billion SP groups this exceeds the configured memory cap even for a small output. Increasing PS ranks and word pulls remain eligible as a function of the requested rows and fixed cursor state. This is a space argument, not a billion-edge timing result.
+
+## Compatibility with the shared reader
+
+This branch restores the source and evidence of the independent
+succinct experiments to the shared reader. The previous release
+included A26–36 at `103f27da2` over the A17 reader. The first stage
+recovers A18–25 and keeps that later traversal work. Each source
+pin below identifies the isolated tree, including that stage's
+historical records. The timings in this document belong to those
+original drivers. Replaying an evidence check on the combined branch
+does not remeasure them. A successful combined conformance check
+does not by itself support a speed claim.
+
+```text
+Earlier  shared fibers -> flat edge labels, reverse positions
+                                ↑
+                         role maps with optional gap cuts
+
+Combined shared fibers -> position cursor when supported, else ordered seek
+                                   ↓
+                  single relation -> physical PS row projection
+                                   -> per-role maps with optional gap cuts
+```
+
+Forward cursors consume ordinary label positions only when each
+position denotes one edge. Other forward routes resume by ordered
+successor. Reverse terminal positions identify one edge even with
+a weighted high digit, so they can retain their direct inversion.
+If independent extracted postings can add answers, both directions
+use general successor. The exclusion mask of a ranked fiber build
+is borrowed throughout the core build.
+
+`TL_SUCCINCT_CUTS=span` still chooses a shorter role encoding after
+the selected physical plan. A20 prices the eligible terminal prefixes
+using uncut alphabets. For a reduced map, its two decoded endpoints
+recover the original span. Re-applying the original irregular map rule
+and subtracting the actual encoded bytes recovers the reduction in
+map bytes without expanding the map. The writer checks its original
+quote after adding back these savings. The combined plan has no claim
+of optimality over the joint space of gap choices and terminal prefixes.
+
+A first forced span test
+[expected the uncut 1,088-byte estimate](../bench/vldb/unified/succinct/results/compat-stages/a25-span-unadjusted.txt)
+to match the 992-byte image after gap removal. The 96-byte difference
+is exactly the saved map space. The test now uses the same adjustment
+as the writer and still requires byte equality. To verify the restored
+pricing evidence run `python3 -B band_score.py`, `python3 -B
+joint_check.py` and `python3 -B phase_score.py` from the succinct
+directory.
+
+Run `bash bench/vldb/unified/succinct/check.sh`. The hybrid adapter has
+a separate test and an independent answer verifier. From the
+`bench/vldb/unified` directory with Rust 1.100.0 run
+
+```sh
+rustc --edition=2021 -Dwarnings --cfg 'feature="fiber"' --test -Copt-level=1 hybrid/check.rs -o "$TMP/test"
+"$TMP/test" --test-threads=1
+TL_SUCCINCT_CUTS=span "$TMP/test" --test-threads=1 alphabet::cuts terminals::joint hybrid::
+rustc --edition=2021 -Dwarnings --cfg 'feature="fiber"' -Copt-level=1 hybrid/check.rs -o "$TMP/check"
+TL_SUCCINCT_CUTS=span "$TMP/check"
+```
+
+| Stage | Isolated tree | Scope |
+|---|---|---|
+| A18–25 | `de347149df8d531df6464129045ddc461bd24b8b` | Weighted transposition chain, extraction and quotient controls |

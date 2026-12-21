@@ -208,16 +208,20 @@ impl Relation {
     fn subject_mask(&self, (p, o): (usize, usize), w: &mut Work) -> Mask {
         let m = self.subjects.len();
         let groups = self.predicates.map(0..m, p, w);
-        let edges = self.edges.expand(groups.clone(), w);
-        let matching = self.objects.lift(edges.clone(), o, None, w);
-        let ps = self.edges.owners(edges, groups.len(), matching, w);
+        let edges = self.bands.starts().expand(groups.clone(), w);
+        let matching = self.bands.flat().unwrap().lift(edges.clone(), o, None, w);
+        let ps = self.bands.starts().owners(edges, groups.len(), matching, w);
         let sp = self.predicates.lift(0..m, p, Some(ps), w);
         self.subjects.owners(0..m, self.domain[0].len(), sp, w)
     }
 
     pub(in super::super) fn want_lift(&self, a: usize, b: usize) -> bool {
         // Do not displace either empty or dense-domain certificates.
-        if a.min(b) == 0 || a.max(b) == self.domain[0].len() || self.edges.len() > 1 << 24 {
+        if self.bands.flat().is_none()
+            || a.min(b) == 0
+            || a.max(b) == self.domain[0].len()
+            || self.bands.starts().len() > 1 << 24
+        {
             return false;
         }
         static MODE: OnceLock<u8> = OnceLock::new();
@@ -226,7 +230,7 @@ impl Relation {
             Ok("auto") => 1,
             _ => 0,
         });
-        *mode == 2 || (*mode == 1 && a.min(b) >= self.edges.len().div_ceil(2048).max(128))
+        *mode == 2 || (*mode == 1 && a.min(b) >= self.bands.starts().len().div_ceil(2048).max(128))
     }
 
     pub(in super::super) fn lifted_count(

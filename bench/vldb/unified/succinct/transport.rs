@@ -29,8 +29,8 @@ impl Relation {
     fn sweep(&self, budget: usize) -> Option<Sweep<'_>> {
         Some(Sweep {
             index: self,
-            cuts: &self.edges,
-            objects: &self.objects,
+            cuts: self.bands.starts(),
+            objects: self.bands.flat()?,
             budget,
         })
     }

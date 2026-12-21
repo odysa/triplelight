@@ -18,11 +18,34 @@ pub(super) enum Tail {
 type RowSink<'a> = dyn FnMut([usize; 3], &mut Work) -> bool + 'a;
 type IdSink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 
+#[cfg(feature = "fiber")]
+impl Relation {
+    /// A flat Y source has exactly one object per position. A reverse
+    /// terminal occurrence always identifies one edge. Other forward
+    /// spans can be weighted and must use the general successor.
+    pub(super) fn has_positions(&self, col: usize) -> bool {
+        self.terminals.is_none() && (col == 0 || col == 2 && self.bands.flat().is_some())
+    }
+
+    pub(super) fn next_position(&self, cursor: &mut Tail, w: &mut Work) -> Option<usize> {
+        match cursor {
+            Tail::Objects(edges) => Some(
+                self.bands
+                    .flat()
+                    .expect("flat cursor")
+                    .route(edges.next()?, w)
+                    .0,
+            ),
+            Tail::Subjects(rows) => rows.next_subject(self, w),
+            Tail::Predicates { .. } => unreachable!("fixed predicate"),
+        }
+    }
+}
+
 impl Relation {
     /// Recover (s,p) without needing either label as a hint.
     pub(super) fn endpoints(&self, terminal: usize, w: &mut Work) -> (usize, usize) {
-        let (_, e) = self.objects.back(terminal, w);
-        let r = self.edges.owner(e, w);
+        let r = self.bands.owner(terminal, w);
         self.label(r, w)
     }
 
@@ -36,13 +59,13 @@ impl Relation {
     }
 
     fn o_occurrences(&self, o: usize, w: &mut Work) -> Span {
-        self.objects.map(0..self.edges.len(), o, w)
+        self.bands.map(0..self.bands.starts().len(), o, w)
     }
 
     fn sp(&self, s: usize, p: usize, w: &mut Work) -> Option<Span> {
         let groups = self.subjects.group(s, w);
         let selected = self.predicates.map(groups, p, w);
-        (!selected.is_empty()).then(|| self.edges.group(selected.start, w))
+        (!selected.is_empty()).then(|| self.bands.starts().group(selected.start, w))
     }
 
     /// The two adjacent weighted cuts test the candidate without an
@@ -51,11 +74,11 @@ impl Relation {
         let groups = self.subjects.group(s, w);
         let selected = self.predicates.map(groups, p, w);
         let start = if selected.is_empty() {
-            self.objects
-                .boundary(self.edges.cut(selected.start, w), o, w)
+            self.bands
+                .boundary(self.bands.starts().cut(selected.start, w), o, w)
         } else {
-            let edges = self.edges.group(selected.start, w);
-            let span = self.objects.map(edges, o, w);
+            let edges = self.bands.starts().group(selected.start, w);
+            let span = self.bands.map(edges, o, w);
             if !span.is_empty() {
                 return Some(s);
             }
@@ -65,22 +88,13 @@ impl Relation {
             return None;
         }
         let end = self.predicates.boundary(self.subjects.len(), p, w);
-        let last = self.objects.boundary(self.edges.cut(end, w), o, w);
+        let last = self.bands.boundary(self.bands.starts().cut(end, w), o, w);
         (start < last).then(|| self.endpoints(start, w).0)
     }
 
     fn object_successor(&self, s: usize, p: usize, o: usize, w: &mut Work) -> Option<usize> {
         let row = self.sp(s, p, w)?;
-        if row.len() == 1 || o == 0 {
-            let first = self.objects.route(row.start, w).0;
-            return (first >= o).then_some(first);
-        }
-        let (rank, hit) = self.objects.lower_rank(row.clone(), o, w);
-        if hit {
-            return Some(o);
-        }
-        let edge = row.start + rank;
-        (edge < row.end).then(|| self.objects.route(edge, w).0)
+        self.bands.successor(row, o, self.domain[2].len(), w)
     }
 
     pub(super) fn pair_seek(
@@ -113,7 +127,7 @@ impl Relation {
 
     pub(super) fn contains(&self, [s, p, o]: [usize; 3], w: &mut Work) -> bool {
         self.sp(s, p, w)
-            .is_some_and(|edges| !self.objects.map(edges, o, w).is_empty())
+            .is_some_and(|edges| !self.bands.map(edges, o, w).is_empty())
     }
 
     pub(super) fn degree(&self, col: usize, id: usize, w: &mut Work) -> usize {
@@ -123,10 +137,12 @@ impl Relation {
                 .group(id, w)
                 .map(|i| {
                     let (_, r) = self.predicates.route(i, w);
-                    self.edges.group(r, w).len()
+                    self.bands.weight(self.bands.starts().group(r, w), w)
                 })
                 .sum(),
-            1 => self.edges.expand(self.p_rows(id, w), w).len(),
+            1 => self
+                .bands
+                .weight(self.bands.starts().expand(self.p_rows(id, w), w), w),
             2 => self.o_occurrences(id, w).len(),
             _ => unreachable!(),
         }
@@ -135,11 +151,11 @@ impl Relation {
     pub(super) fn tail(&self, col: usize, [s, p, o]: [usize; 3], w: &mut Work) -> Option<Tail> {
         match col {
             0 => {
-                let edges = self.edges.expand(self.p_rows(p, w), w);
+                let edges = self.bands.starts().expand(self.p_rows(p, w), w);
                 Some(Tail::Subjects(Reverse::new(
                     p,
                     o,
-                    self.objects.map(edges, o, w),
+                    self.bands.map(edges, o, w),
                 )))
             }
             1 => Some(Tail::Predicates {
@@ -153,7 +169,7 @@ impl Relation {
 
     pub(super) fn cardinality(&self, query: Tail, w: &mut Work) -> usize {
         match query {
-            Tail::Objects(r) => r.len(),
+            Tail::Objects(r) => self.bands.weight(r, w),
             Tail::Subjects(r) => r.len(),
             Tail::Predicates { .. } => {
                 let mut n = 0;
@@ -187,8 +203,8 @@ impl Relation {
                 if p < band.start {
                     continue;
                 }
-                let edges = self.edges.group(r, w);
-                if !self.objects.map(edges, o, w).is_empty() && !emit(p, w) {
+                let edges = self.bands.starts().group(r, w);
+                if !self.bands.map(edges, o, w).is_empty() && !emit(p, w) {
                     return false;
                 }
             }
@@ -207,20 +223,11 @@ impl Relation {
     }
 
     fn object_row(&self, r: Span, band: Span, w: &mut Work, emit: &mut IdSink) -> bool {
-        // Every physical row is strictly increasing. A wavelet range count
-        // is therefore also the exact source position of lower_bound.
-        let start = r.start + self.objects.less(r.clone(), band.start, w);
-        let end = if band.end == self.domain[2].len() {
-            r.end
-        } else {
-            r.start + self.objects.less(r.clone(), band.end, w)
-        };
-        for e in start..end {
-            if !emit(self.objects.route(e, w).0, w) {
-                return false;
-            }
+        let mut band = band;
+        if band.end == self.domain[2].len() {
+            band.end = 1 << super::bits::width(band.end);
         }
-        true
+        self.bands.row(r, band, w, emit)
     }
 
     pub(super) fn enumerate(&self, q: Tail, band: Span, w: &mut Work, emit: &mut IdSink) -> bool {
@@ -247,10 +254,15 @@ impl Relation {
         if leading == 0 {
             for g in self.subjects.group(id, w) {
                 let (p, r) = self.predicates.route(g, w);
-                self.object_row(self.edges.group(r, w), band.clone(), w, &mut |o, _| {
-                    pairs.push((o, p));
-                    true
-                });
+                self.object_row(
+                    self.bands.starts().group(r, w),
+                    band.clone(),
+                    w,
+                    &mut |o, _| {
+                        pairs.push((o, p));
+                        true
+                    },
+                );
             }
         } else {
             for y in self.o_occurrences(id, w) {
@@ -296,10 +308,13 @@ impl Relation {
                     if p < band.start {
                         continue;
                     }
-                    for e in self.edges.group(r, w) {
-                        if !emit([id, p, self.objects.route(e, w).0], w) {
-                            return false;
-                        }
+                    if !self.object_row(
+                        self.bands.starts().group(r, w),
+                        0..self.domain[2].len(),
+                        w,
+                        &mut |o, w| emit([id, p, o], w),
+                    ) {
+                        return false;
                     }
                 }
             }
@@ -307,16 +322,19 @@ impl Relation {
                 let groups = self.subjects.expand(band, w);
                 for r in self.predicates.map(groups, id, w) {
                     let (s, _) = self.label(r, w);
-                    for e in self.edges.group(r, w) {
-                        if !emit([s, id, self.objects.route(e, w).0], w) {
-                            return false;
-                        }
+                    if !self.object_row(
+                        self.bands.starts().group(r, w),
+                        0..self.domain[2].len(),
+                        w,
+                        &mut |o, w| emit([s, id, o], w),
+                    ) {
+                        return false;
                     }
                 }
             }
             [1, 2, 0] => {
-                let edges = self.edges.expand(self.p_rows(id, w), w);
-                return self.objects.leaves(edges, &band, w, &mut |o, occ, w| {
+                let edges = self.bands.starts().expand(self.p_rows(id, w), w);
+                return self.bands.leaves(edges, &band, w, &mut |o, occ, w| {
                     self.reverse_band(
                         Reverse::new(id, o, occ),
                         0..self.domain[0].len(),
@@ -330,13 +348,13 @@ impl Relation {
                     if p == 0 {
                         0
                     } else if p == self.domain[1].len() {
-                        self.edges.len()
+                        self.bands.starts().len()
                     } else {
-                        self.edges.cut(self.p_rows(p, w).start, w)
+                        self.bands.starts().cut(self.p_rows(p, w).start, w)
                     }
                 };
                 let edges = cut(band.start, w)..cut(band.end, w);
-                for y in self.objects.map(edges, id, w) {
+                for y in self.bands.map(edges, id, w) {
                     let (s, p) = self.endpoints(y, w);
                     if !emit([s, p, id], w) {
                         return false;
