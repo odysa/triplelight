@@ -21,7 +21,7 @@ const FAULTS: &[&str] = &[
     "hold_fail_tags_second",
 ];
 
-fn fixture(
+pub(super) fn fixture(
     profile: &str,
     n: usize,
     m: usize,

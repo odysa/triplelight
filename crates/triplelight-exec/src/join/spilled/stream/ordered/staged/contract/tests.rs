@@ -1,4 +1,5 @@
 mod paths;
+mod reprice;
 use super::{LastPair, Layout, Row, SpillGrowth, Tag, TermId, apply};
 use crate::{Interrupt, MemoryBudget, limits::Interrupted};
 use std::{

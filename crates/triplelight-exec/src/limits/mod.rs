@@ -67,6 +67,9 @@ pub(crate) enum SpillGrowth {
     Repack { two_moves: bool, credit: bool },
     Tentative { weight: u8 },
     Checkpoint { weight: u8, retain: bool },
+    Priced { weight: u8, extra: u16 },
+    #[cfg(test)]
+    PriceFault { weak: bool, step: Option<usize>, tags: bool },
     #[cfg(test)]
     RepackFault { step: usize, tags: bool, trial: bool, checkpoint: bool },
     #[cfg(test)]
@@ -97,7 +100,7 @@ impl SpillGrowth {
     pub(crate) fn repack(self) -> Option<(bool, bool)> {
         match self {
             Self::Repack { two_moves, credit } => Some((two_moves, credit)),
-            Self::Tentative { .. } | Self::Checkpoint { .. } => Some((true, true)),
+            _ if self.trial_weight().is_some() => Some((true, true)),
             #[cfg(test)]
             Self::RepackFault { .. } | Self::Unguarded { .. } | Self::Uncapped => Some((true, true)),
             _ => None,
@@ -106,9 +109,9 @@ impl SpillGrowth {
 
     pub(crate) fn trial_weight(self) -> Option<u8> {
         match self {
-            Self::Tentative { weight } | Self::Checkpoint { weight, .. } => Some(weight),
+            Self::Tentative { weight } | Self::Checkpoint { weight, .. } | Self::Priced { weight, .. } => Some(weight),
             #[cfg(test)]
-            Self::RepackFault { trial: true, .. } => Some(0),
+            Self::RepackFault { trial: true, .. } | Self::PriceFault { .. } => Some(0),
             _ => None,
         }
     }
@@ -116,8 +119,18 @@ impl SpillGrowth {
     pub(crate) fn checkpoint(self) -> Option<bool> {
         match self {
             Self::Checkpoint { retain, .. } => Some(retain),
+            _ if self.header_allowance().is_some() => Some(true),
             #[cfg(test)]
             Self::RepackFault { checkpoint: true, .. } => Some(true),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn header_allowance(self) -> Option<(u16, bool)> {
+        match self {
+            Self::Priced { extra, .. } => Some((extra, true)),
+            #[cfg(test)]
+            Self::PriceFault { weak, .. } => Some((u16::MAX, !weak)),
             _ => None,
         }
     }
@@ -274,6 +287,17 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_checkpoint_spill_growth(mut self, weight: u8, retain: bool) -> Self {
         self.spill_growth = SpillGrowth::Checkpoint { weight, retain };
+        self
+    }
+    /// Experimental. Retain the largest trial prefix within an extra
+    /// allowance for header allocations, preserving completion after
+    /// each installation. The allowance never raises the query memory
+    /// limit or the reference price used by the trial entry gate.
+    /// Requires a streaming spill. Zero recovers fixed-price retention.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_priced_checkpoint_spill_growth(mut self, weight: u8, extra_bytes: u16) -> Self {
+        self.spill_growth = SpillGrowth::Priced { weight, extra: extra_bytes };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }

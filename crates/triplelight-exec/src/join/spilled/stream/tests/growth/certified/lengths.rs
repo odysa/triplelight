@@ -2,6 +2,7 @@
 mod checkpoint;
 mod contraction;
 mod repacking;
+mod reprice;
 mod tentative;
 use super::{BOUNDARIES, DEMANDS, Scratch, Triplet, attempt, files, id, threshold};
 use crate::UNBOUND;

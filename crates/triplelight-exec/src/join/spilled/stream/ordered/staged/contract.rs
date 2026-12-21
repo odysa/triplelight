@@ -43,6 +43,17 @@ fn replacement(
                 (usize::MAX, c)
             }
         }
+        SpillGrowth::PriceFault {
+            step: Some(fail),
+            tags,
+            ..
+        } if step == fail => {
+            if tags {
+                (c, usize::MAX)
+            } else {
+                (usize::MAX, c)
+            }
+        }
         SpillGrowth::Unguarded { fail: true } if step == 1 => (c, usize::MAX),
         _ => (nr, nt),
     };
@@ -107,7 +118,12 @@ pub(in super::super) fn trial(
         return None;
     }
     let second = path[1].map_or(0, |end| pair.charges(policy, rows, first as usize, end).0);
-    let keep = if policy.checkpoint() == Some(true) {
+    let keep = if let Some((extra, protect)) = policy.header_allowance() {
+        // Gate entry with the reference price. A higher allowance
+        // affects only how much work survives an actual overflow.
+        let goal = rows as u128 + current.0 as u128 * current.1 as u128;
+        pair.priced_retention(total, rows, slots, goal, path, extra, protect)
+    } else if policy.checkpoint() == Some(true) {
         pair.retained(total, slots, path)
     } else {
         rows
