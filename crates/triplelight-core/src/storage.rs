@@ -184,6 +184,55 @@ pub type StatsShard<'a> = Box<
         + 'a,
 >;
 
+/// Physical encoding family of a retained order. An adaptive order can mix
+/// frame codecs. A reader must still check each frame's actual capabilities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Encoding {
+    Raw,
+    Legacy,
+    Packed,
+    Adaptive,
+}
+
+/// Directory information for costing access to a sorted prefix. The block
+/// interval includes uncertain boundary blocks. It describes cold logical
+/// access, independent of cache residency, with no payload reads. It is
+/// never an answer to a count, existence or membership test.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PrefixProfile {
+    encoding: Encoding,
+    bounds: (u64, u64),
+    blocks: u64,
+    decoded_rows: u64,
+    local_bytes: u64,
+    references: u64,
+    shared: bool,
+    sampled: bool,
+}
+
+impl PrefixProfile {
+    /// `bounds` encloses the number of matching rows. `decoded_rows` includes
+    /// every row in the candidate blocks. `sampled` only affects the local
+    /// byte and reference estimates. A projected block contributes its local
+    /// descriptor here, with donor reads accounted for separately.
+    pub fn new(
+        encoding: Encoding, bounds: (u64, u64), blocks: u64, decoded_rows: u64,
+        local_bytes: u64, references: u64, shared: bool, sampled: bool,
+    ) -> Self {
+        Self { encoding, bounds, blocks, decoded_rows, local_bytes, references, shared, sampled }
+    }
+    pub fn encoding(self) -> Encoding { self.encoding }
+    pub fn row_bounds(self) -> (u64, u64) { self.bounds }
+    pub fn blocks(self) -> u64 { self.blocks }
+    pub fn decoded_rows(self) -> u64 { self.decoded_rows }
+    pub fn local_bytes(self) -> u64 { self.local_bytes }
+    pub fn references(self) -> u64 { self.references }
+    /// Whether the physical order contains any references, including ones
+    /// outside this prefix. A zero sampled reference count cannot rule them out.
+    pub fn shared(self) -> bool { self.shared }
+    pub fn sampled(self) -> bool { self.sampled }
+}
+
 /// A consistent read view (snapshot) of the store.
 pub trait Snapshot: Dictionary + Send + Sync {
     /// Sorted scan of `perm` where the first `prefix.len()` key components (0..=3) equal `prefix`.
@@ -216,6 +265,10 @@ pub trait Snapshot: Dictionary + Send + Sync {
     ) -> Box<dyn Iterator<Item = Result<TripleBatch, StorageError>> + 'a> {
         scan_from_by_scan(self, perm, prefix, from)
     }
+    /// Optional, bounded-cost planning metadata for this exact view. Return
+    /// `None` for an unknown layout or when answering would require reading
+    /// data blocks. Metadata must never substitute for checked execution.
+    fn prefix_profile(&self, _perm: Perm, _prefix: &[TermId]) -> Option<PrefixProfile> { None }
     /// Exact number of triples matching the prefix (from block index / aggregated counts, no full scan).
     fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError>;
     /// Seek support for leapfrog joins: smallest value >= `target` in key position `prefix.len()` under `prefix`.
