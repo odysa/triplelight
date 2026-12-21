@@ -129,7 +129,7 @@ impl Relation {
                         let common = bits & other;
                         total += u64::from(common.count_ones());
                         if let Some(send) = emit.as_deref_mut() {
-                            for local in super::plan::ones(common) {
+                            for local in super::packed::ones(common) {
                                 if !send(ax.id(i + local, work)) {
                                     return total;
                                 }

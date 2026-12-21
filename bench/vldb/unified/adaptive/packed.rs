@@ -166,3 +166,14 @@ pub(super) fn lower(mut lo: usize, mut hi: usize, mut before: impl FnMut(usize) 
     }
     lo
 }
+
+pub(super) fn ones(mut word: u64) -> impl Iterator<Item = usize> {
+    std::iter::from_fn(move || {
+        if word == 0 {
+            return None;
+        }
+        let i = word.trailing_zeros() as usize;
+        word &= word - 1;
+        Some(i)
+    })
+}

@@ -1,10 +1,11 @@
 //! Project inverse references to pairs of rows. Two references to the
 //! same pair settle both rows without probing. A singleton needs just
 //! one canonical membership test, or one selectively copied low bit.
-use super::{
+use super::super::{
     image::{guard, Field, Input, Sink},
+    packed::ones,
     packed::{lower, Packed},
-    plan::{ones, Prices},
+    Prices,
 };
 use crate::contract::Work;
 use std::io;

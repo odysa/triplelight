@@ -121,14 +121,14 @@ def run(args):
         else:
             sources[case], data[case] = training(args.input / ("l4-pilot-" + case))
     require(len(data) == len(args.cases), "duplicate datasets")
-    code = [*HERE.glob("*.rs"), Path(__file__), HERE.parent / "contract.rs",
+    code = [*HERE.rglob("*.rs"), Path(__file__), HERE.parent / "contract.rs",
             HERE.parent / "permutations.rs", HERE.parent / "operations.rs"]
     config = dict(format="tl-adaptive-training-1", data=data, arms=args.arms, pairs=args.pairs,
                   queries=args.queries, deadline=args.deadline, kernel=platform.release(),
                   os=platform.system(), machine=platform.machine(), boot=boot(), binary=checksum(binary),
                   revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=HERE).strip(),
                   compiler=subprocess.check_output(["rustc", "+1.100.0", "-vV"], text=True).splitlines(),
-                  code={p.name: checksum(p) for p in sorted(code)})
+                  code={str(p.relative_to(HERE.parent)): checksum(p) for p in sorted(code)})
     references = {}
     count = failures = 0
     with args.ledger.open("x") as out:
@@ -196,7 +196,7 @@ def main():
     p.add_argument("--pairs", type=int, default=1)
     p.add_argument("--queries", type=int, default=96)
     p.add_argument("--deadline", type=float, default=180)
-    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS, default=ARMS)
+    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+["margins"], default=ARMS)
     p.add_argument("--cases", nargs="+", choices=[*GENERATED, "ontology", "citations"],
                    default=["ontology", "citations"])
     args = p.parse_args()

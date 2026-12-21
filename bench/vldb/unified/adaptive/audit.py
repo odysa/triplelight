@@ -12,8 +12,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="tl-adaptive-") as tmp:
         root = Path(tmp)
         (root / "adaptive").mkdir()
-        for path in HERE.glob("*.rs"):
-            shutil.copyfile(path, root / "adaptive" / path.name)
+        for path in HERE.rglob("*.rs"):
+            target = root / "adaptive" / path.relative_to(HERE)
+            target.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(path, target)
         for name in ("contract", "verify", "operations", "permutations"):
             shutil.copyfile(HERE.parent / (name + ".rs"), root / (name + ".rs"))
         (root / "Cargo.toml").write_text(

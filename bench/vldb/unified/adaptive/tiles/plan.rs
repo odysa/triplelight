@@ -2,6 +2,7 @@
 //! endpoint either probes only relevant groups of eight owner masks or
 //! reads an explicit copy of its missing neighbors. All three decisions
 //! share one capacitated cut, with no vertex per edge.
+use super::super::packed::ones;
 use super::cut::{Network, HARD};
 
 pub(super) type Masks = [[u64; 64]; 2];
@@ -57,17 +58,6 @@ impl Prices {
             group: n * (8 * (8 * read + decode) + 2 * miss),
         }
     }
-}
-
-pub(super) fn ones(mut word: u64) -> impl Iterator<Item = usize> {
-    std::iter::from_fn(move || {
-        if word == 0 {
-            return None;
-        }
-        let i = word.trailing_zeros() as usize;
-        word &= word - 1;
-        Some(i)
-    })
 }
 
 pub(super) fn groups(word: u64) -> u8 {

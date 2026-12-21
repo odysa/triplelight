@@ -253,10 +253,11 @@ fn main() {
         "six" => panel::<Copies<6>>(&rows, q, Copies::build),
         "auto" => panel::<Relation>(&rows, q, Relation::build),
         "sparse" | "tiled" | "trained" | "copy" | "adjacent" | "matched" | "trained_pairs"
-        | "complete" => panel::<Relation>(&rows, q, |rows| {
+        | "complete" | "margins" => panel::<Relation>(&rows, q, |rows| {
             let strategy = match arm.as_str() {
                 "sparse" => Strategy::Sparse,
                 "adjacent" => Strategy::Adjacent,
+                "margins" => Strategy::Margins,
                 "matched" | "trained_pairs" | "complete" => Strategy::Matched,
                 _ => Strategy::Tiled,
             };
@@ -265,7 +266,10 @@ fn main() {
                 replicas: matches!(arm.as_str(), "copy" | "complete"),
                 ..Policy::default()
             };
-            if matches!(arm.as_str(), "sparse" | "tiled" | "adjacent" | "matched") {
+            if matches!(
+                arm.as_str(),
+                "sparse" | "tiled" | "adjacent" | "matched" | "margins"
+            ) {
                 return Relation::with_policy(rows, options, |_, _, _| 1);
             }
             let mut heat = BTreeMap::<_, u16>::new();

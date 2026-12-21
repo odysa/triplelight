@@ -136,7 +136,7 @@ consistency under adversarial rewriting of the checksum.
 
 ## Choosing owners, opposite probes and residual copies
 
-The [optimizer](../bench/vldb/unified/adaptive/plan.rs) solves a finite
+The [optimizer](../bench/vldb/unified/adaptive/tiles/plan.rs) solves a finite
 pricing problem. Let b be the charge per stored byte, a the construction
 charge per written record, r the charge per byte accessed, d the cost
 of decoding a word and m the sum of the cache-line and page penalties.

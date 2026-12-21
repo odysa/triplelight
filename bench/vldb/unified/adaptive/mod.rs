@@ -1,11 +1,8 @@
 //! Experimental predicate-local, bidirectional edge ownership. The only
 //! dependency is the shared ID relation contract.
-mod cut;
 mod image;
 mod matrix;
 mod packed;
-mod pairing;
-mod plan;
 mod scan;
 mod tail;
 mod tiles;
@@ -14,8 +11,8 @@ use crate::contract::{Index, Order, Size, Triple, Work};
 use image::{guard, Field, Input, Sink};
 use matrix::Matrix;
 use packed::{lower, Axis};
-pub use plan::Prices;
 use std::{collections::BTreeMap, io, ops::Range};
+pub use tiles::Prices;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Strategy {
@@ -25,6 +22,7 @@ pub enum Strategy {
     Masked,
     Adjacent,
     Matched,
+    Margins,
 }
 
 #[derive(Clone, Copy, Debug)]
