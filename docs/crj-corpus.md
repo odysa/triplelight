@@ -6,10 +6,13 @@ accounted for 13.90% of successful embedded execution time and 13.12% of
 successful HTTP time on the frozen control. Their share falls sharply when the
 denominator includes the entire job.
 
-This checkpoint contains the control and observer sweeps, plus the first
-candidate gates. [The reproducible summary](../bench/results/crj-corpus/summary.json)
-lists outstanding sweeps in `pending`. One pass per arm measures coverage and
-latency distributions. It does not estimate a causal speedup.
+The [completed matrix](crj-corpus-matrix.md) now includes all six
+policies on both interfaces, the two frozen controls and the observer.
+The [tables](vldb/corpus-tables.md) include all failure classes and
+lower bounds on changes outside the eligible set.
+[The summary](../bench/results/crj-corpus/summary.json) has no outstanding
+sweeps. One pass per arm measures coverage and latency distributions.
+It does not estimate a causal speedup.
 
 ## Design
 
@@ -82,8 +85,8 @@ can miss a shared bug. The same-variant Jena gate independently matched all
 matched all nine jointly typed eligible queries and all 22,082 rows on both
 interfaces. It produced 709,993 rows for `c2rpqs/143`, which timed out on
 both baseline interfaces. Even instantaneous execution of that intact query
-would exceed the standard row budget. This checkpoint makes no independent
-correctness claim for the remaining typed corpus.
+would exceed the standard row budget. A later [independent replay](crj-corpus-matrix.md#population) now covers
+all 1,211 typed completions in every sweep.
 
 The embedded clock spans parsing, planning, execution and ID visitation.
 Typed export follows this clock. HTTP includes the new loopback connection

@@ -1,0 +1,1663 @@
+{
+  "format": "crj-completion-v1",
+  "policy": "heuristic",
+  "horizon_ns": 60000000000,
+  "active": [
+    "c2rpqs/234",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "c2rpqs/143",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/123"
+  ],
+  "packs_sha256": {
+    "full-crjmain-ids-base": "5f14a473872cfbba682ef8bc4595b2603cda149cfa09081778f8ce1da2ac00a8",
+    "full-crjobserve-ids-observe": "9994fd01835a9ff1a82ff0624d9c8dc599348d914e3b83974874946cfcc6ce2e",
+    "full-crjmain-http-base": "daa9ee94529da88c7ab1ae23b99ff2387ca3ba7d293ee82979f3da2fc7a8b380",
+    "full-crj1-http-heuristic": "9321cb4819754f5136a027d6ca184fe87be3e330533169b662ddcaba1cffcfba",
+    "full-crj1-ids-heuristic": "df938cc995e7ab323c9f6a73c1ef02d566f9f664a49fb524f419527e80b2d9ef"
+  },
+  "comparisons": {
+    "ids": {
+      "job_delta_ns": -414000000000,
+      "residual_delta_ns": 3377974500,
+      "all": {
+        "attempts": 2658,
+        "control_typed": 1211,
+        "candidate_typed": 1211,
+        "deadlines_ms": {
+          "1": {
+            "control": {
+              "typed_by_deadline": [
+                232,
+                232
+              ],
+              "integrated_typed_ns": [
+                123095920,
+                123095920
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                323,
+                323
+              ],
+              "integrated_typed_ns": [
+                159277440,
+                159277440
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                91,
+                91
+              ],
+              "integrated_typed_ns": [
+                36181520,
+                36181520
+              ]
+            },
+            "entered": 106,
+            "left": 15
+          },
+          "10": {
+            "control": {
+              "typed_by_deadline": [
+                515,
+                515
+              ],
+              "integrated_typed_ns": [
+                4020385080,
+                4020385080
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                618,
+                618
+              ],
+              "integrated_typed_ns": [
+                4872138723,
+                4872138723
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                103,
+                103
+              ],
+              "integrated_typed_ns": [
+                851753643,
+                851753643
+              ]
+            },
+            "entered": 107,
+            "left": 4
+          },
+          "100": {
+            "control": {
+              "typed_by_deadline": [
+                844,
+                844
+              ],
+              "integrated_typed_ns": [
+                69571719555,
+                69571719555
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                958,
+                958
+              ],
+              "integrated_typed_ns": [
+                79751092242,
+                79751092242
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                114,
+                114
+              ],
+              "integrated_typed_ns": [
+                10179372687,
+                10179372687
+              ]
+            },
+            "entered": 115,
+            "left": 1
+          },
+          "1000": {
+            "control": {
+              "typed_by_deadline": [
+                1153,
+                1153
+              ],
+              "integrated_typed_ns": [
+                1041944791201,
+                1041944791201
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1168,
+                1168
+              ],
+              "integrated_typed_ns": [
+                1090578717192,
+                1090578717192
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                15,
+                15
+              ],
+              "integrated_typed_ns": [
+                48633925991,
+                48633925991
+              ]
+            },
+            "entered": 15,
+            "left": 0
+          },
+          "10000": {
+            "control": {
+              "typed_by_deadline": [
+                1204,
+                1204
+              ],
+              "integrated_typed_ns": [
+                11793167003240,
+                11793167003240
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1208,
+                1208
+              ],
+              "integrated_typed_ns": [
+                11893397556842,
+                11893397556842
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                4,
+                4
+              ],
+              "integrated_typed_ns": [
+                100230553602,
+                100230553602
+              ]
+            },
+            "entered": 4,
+            "left": 0
+          },
+          "60000": {
+            "control": {
+              "typed_by_deadline": [
+                1211,
+                1211
+              ],
+              "integrated_typed_ns": [
+                72239504266274,
+                72239504266274
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1211,
+                1211
+              ],
+              "integrated_typed_ns": [
+                72367632196315,
+                72367632196315
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                128127930041,
+                128127930041
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          }
+        },
+        "transitions": {
+          "ok->ok": {
+            "n": 1211,
+            "wall_delta_ns": -128127930041,
+            "restricted_wait_delta_ns": -128127930041,
+            "wall_faster": 949,
+            "wall_slower": 262,
+            "wall_tied": 0
+          },
+          "oversized_rows->oversized_rows": {
+            "n": 645,
+            "wall_delta_ns": -127188751754,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 269,
+            "wall_slower": 376,
+            "wall_tied": 0
+          },
+          "memory_limit->memory_limit": {
+            "n": 751,
+            "wall_delta_ns": -78964917788,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 424,
+            "wall_slower": 327,
+            "wall_tied": 0
+          },
+          "unsupported_bnode->unsupported_bnode": {
+            "n": 44,
+            "wall_delta_ns": -18018212298,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 39,
+            "wall_slower": 5,
+            "wall_tied": 0
+          },
+          "timeout->memory_limit": {
+            "n": 1,
+            "wall_delta_ns": -8335072966,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 0,
+            "wall_tied": 0
+          },
+          "oversized_bytes->oversized_bytes": {
+            "n": 1,
+            "wall_delta_ns": 839182864,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 0,
+            "wall_slower": 1,
+            "wall_tied": 0
+          },
+          "timeout->timeout": {
+            "n": 4,
+            "wall_delta_ns": 5514806,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 3,
+            "wall_tied": 0
+          },
+          "timeout->oversized_rows": {
+            "n": 1,
+            "wall_delta_ns": -57587787323,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 0,
+            "wall_tied": 0
+          }
+        },
+        "restricted_wait_delta_ns": -128127930041,
+        "gap": {
+          "min_gap_and_first_ns": [
+            -14,
+            320568
+          ],
+          "max_gap_and_first_ns": [
+            117,
+            63215268
+          ],
+          "positive_area_ns": 129797634954,
+          "negative_area_ns": -1669704913,
+          "mean_restricted_wait_delta_ns": -48204638.842
+        },
+        "exchange_delta_ns": -417377974500
+      },
+      "active": {
+        "attempts": 10,
+        "control_typed": 9,
+        "candidate_typed": 9,
+        "deadlines_ms": {
+          "1": {
+            "control": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          },
+          "10": {
+            "control": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                8145673,
+                8145673
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                8145673,
+                8145673
+              ]
+            },
+            "entered": 1,
+            "left": 0
+          },
+          "100": {
+            "control": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                47533654,
+                47533654
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                98145673,
+                98145673
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                50612019,
+                50612019
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          },
+          "1000": {
+            "control": {
+              "typed_by_deadline": [
+                3,
+                3
+              ],
+              "integrated_typed_ns": [
+                1540848119,
+                1540848119
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                5,
+                5
+              ],
+              "integrated_typed_ns": [
+                1842921099,
+                1842921099
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                2,
+                2
+              ],
+              "integrated_typed_ns": [
+                302072980,
+                302072980
+              ]
+            },
+            "entered": 2,
+            "left": 0
+          },
+          "10000": {
+            "control": {
+              "typed_by_deadline": [
+                6,
+                6
+              ],
+              "integrated_typed_ns": [
+                45087502628,
+                45087502628
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                9,
+                9
+              ],
+              "integrated_typed_ns": [
+                80903419175,
+                80903419175
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                3,
+                3
+              ],
+              "integrated_typed_ns": [
+                35815916547,
+                35815916547
+              ]
+            },
+            "entered": 3,
+            "left": 0
+          },
+          "60000": {
+            "control": {
+              "typed_by_deadline": [
+                9,
+                9
+              ],
+              "integrated_typed_ns": [
+                493841448926,
+                493841448926
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                9,
+                9
+              ],
+              "integrated_typed_ns": [
+                530903419175,
+                530903419175
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                37061970249,
+                37061970249
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          }
+        },
+        "transitions": {
+          "ok->ok": {
+            "n": 9,
+            "wall_delta_ns": -37061970249,
+            "restricted_wait_delta_ns": -37061970249,
+            "wall_faster": 7,
+            "wall_slower": 2,
+            "wall_tied": 0
+          },
+          "timeout->oversized_rows": {
+            "n": 1,
+            "wall_delta_ns": -57587787323,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 0,
+            "wall_tied": 0
+          }
+        },
+        "restricted_wait_delta_ns": -37061970249,
+        "gap": {
+          "min_gap_and_first_ns": [
+            -1,
+            529616199
+          ],
+          "max_gap_and_first_ns": [
+            5,
+            1643258523
+          ],
+          "positive_area_ns": 37141894721,
+          "negative_area_ns": -79924472,
+          "mean_restricted_wait_delta_ns": -3706197024.9
+        },
+        "exchange_delta_ns": -94649757572
+      },
+      "outside": {
+        "attempts": 2648,
+        "control_typed": 1202,
+        "candidate_typed": 1202,
+        "deadlines_ms": {
+          "1": {
+            "control": {
+              "typed_by_deadline": [
+                232,
+                232
+              ],
+              "integrated_typed_ns": [
+                123095920,
+                123095920
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                323,
+                323
+              ],
+              "integrated_typed_ns": [
+                159277440,
+                159277440
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                91,
+                91
+              ],
+              "integrated_typed_ns": [
+                36181520,
+                36181520
+              ]
+            },
+            "entered": 106,
+            "left": 15
+          },
+          "10": {
+            "control": {
+              "typed_by_deadline": [
+                515,
+                515
+              ],
+              "integrated_typed_ns": [
+                4020385080,
+                4020385080
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                617,
+                617
+              ],
+              "integrated_typed_ns": [
+                4863993050,
+                4863993050
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                102,
+                102
+              ],
+              "integrated_typed_ns": [
+                843607970,
+                843607970
+              ]
+            },
+            "entered": 106,
+            "left": 4
+          },
+          "100": {
+            "control": {
+              "typed_by_deadline": [
+                843,
+                843
+              ],
+              "integrated_typed_ns": [
+                69524185901,
+                69524185901
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                957,
+                957
+              ],
+              "integrated_typed_ns": [
+                79652946569,
+                79652946569
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                114,
+                114
+              ],
+              "integrated_typed_ns": [
+                10128760668,
+                10128760668
+              ]
+            },
+            "entered": 115,
+            "left": 1
+          },
+          "1000": {
+            "control": {
+              "typed_by_deadline": [
+                1150,
+                1150
+              ],
+              "integrated_typed_ns": [
+                1040403943082,
+                1040403943082
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1163,
+                1163
+              ],
+              "integrated_typed_ns": [
+                1088735796093,
+                1088735796093
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                13,
+                13
+              ],
+              "integrated_typed_ns": [
+                48331853011,
+                48331853011
+              ]
+            },
+            "entered": 13,
+            "left": 0
+          },
+          "10000": {
+            "control": {
+              "typed_by_deadline": [
+                1198,
+                1198
+              ],
+              "integrated_typed_ns": [
+                11748079500612,
+                11748079500612
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1199,
+                1199
+              ],
+              "integrated_typed_ns": [
+                11812494137667,
+                11812494137667
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                64414637055,
+                64414637055
+              ]
+            },
+            "entered": 1,
+            "left": 0
+          },
+          "60000": {
+            "control": {
+              "typed_by_deadline": [
+                1202,
+                1202
+              ],
+              "integrated_typed_ns": [
+                71745662817348,
+                71745662817348
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1202,
+                1202
+              ],
+              "integrated_typed_ns": [
+                71836728777140,
+                71836728777140
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                91065959792,
+                91065959792
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          }
+        },
+        "transitions": {
+          "ok->ok": {
+            "n": 1202,
+            "wall_delta_ns": -91065959792,
+            "restricted_wait_delta_ns": -91065959792,
+            "wall_faster": 942,
+            "wall_slower": 260,
+            "wall_tied": 0
+          },
+          "oversized_rows->oversized_rows": {
+            "n": 645,
+            "wall_delta_ns": -127188751754,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 269,
+            "wall_slower": 376,
+            "wall_tied": 0
+          },
+          "memory_limit->memory_limit": {
+            "n": 751,
+            "wall_delta_ns": -78964917788,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 424,
+            "wall_slower": 327,
+            "wall_tied": 0
+          },
+          "unsupported_bnode->unsupported_bnode": {
+            "n": 44,
+            "wall_delta_ns": -18018212298,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 39,
+            "wall_slower": 5,
+            "wall_tied": 0
+          },
+          "timeout->memory_limit": {
+            "n": 1,
+            "wall_delta_ns": -8335072966,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 0,
+            "wall_tied": 0
+          },
+          "oversized_bytes->oversized_bytes": {
+            "n": 1,
+            "wall_delta_ns": 839182864,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 0,
+            "wall_slower": 1,
+            "wall_tied": 0
+          },
+          "timeout->timeout": {
+            "n": 4,
+            "wall_delta_ns": 5514806,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 3,
+            "wall_tied": 0
+          }
+        },
+        "restricted_wait_delta_ns": -91065959792,
+        "gap": {
+          "min_gap_and_first_ns": [
+            -14,
+            320568
+          ],
+          "max_gap_and_first_ns": [
+            117,
+            63215268
+          ],
+          "positive_area_ns": 93278495853,
+          "negative_area_ns": -2212536061,
+          "mean_restricted_wait_delta_ns": -34390468.199
+        },
+        "exchange_delta_ns": -322728216928
+      }
+    },
+    "http": {
+      "job_delta_ns": 8000000000,
+      "residual_delta_ns": 52418329162,
+      "all": {
+        "attempts": 2658,
+        "control_typed": 1211,
+        "candidate_typed": 1211,
+        "deadlines_ms": {
+          "1": {
+            "control": {
+              "typed_by_deadline": [
+                46,
+                46
+              ],
+              "integrated_typed_ns": [
+                4460066,
+                4460066
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                46,
+                46
+              ],
+              "integrated_typed_ns": [
+                4221542,
+                4221542
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                -238524,
+                -238524
+              ]
+            },
+            "entered": 28,
+            "left": 28
+          },
+          "10": {
+            "control": {
+              "typed_by_deadline": [
+                445,
+                555
+              ],
+              "integrated_typed_ns": [
+                3260651554,
+                4013507331
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                448,
+                558
+              ],
+              "integrated_typed_ns": [
+                3230309924,
+                3963482460
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -107,
+                113
+              ],
+              "integrated_typed_ns": [
+                -783197407,
+                702830906
+              ]
+            },
+            "entered": 17,
+            "left": 14
+          },
+          "100": {
+            "control": {
+              "typed_by_deadline": [
+                693,
+                864
+              ],
+              "integrated_typed_ns": [
+                58146057262,
+                72743338714
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                681,
+                851
+              ],
+              "integrated_typed_ns": [
+                57830818841,
+                72302424436
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -183,
+                158
+              ],
+              "integrated_typed_ns": [
+                -14912519873,
+                14156367174
+              ]
+            },
+            "entered": 5,
+            "left": 18
+          },
+          "1000": {
+            "control": {
+              "typed_by_deadline": [
+                929,
+                1165
+              ],
+              "integrated_typed_ns": [
+                847861465442,
+                1063756139128
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                929,
+                1165
+              ],
+              "integrated_typed_ns": [
+                844694784156,
+                1058935765239
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -236,
+                236
+              ],
+              "integrated_typed_ns": [
+                -219061354972,
+                211074299797
+              ]
+            },
+            "entered": 3,
+            "left": 3
+          },
+          "10000": {
+            "control": {
+              "typed_by_deadline": [
+                956,
+                1203
+              ],
+              "integrated_typed_ns": [
+                9419537244225,
+                11834757199345
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                961,
+                1208
+              ],
+              "integrated_typed_ns": [
+                9452166095986,
+                11864660510164
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -242,
+                252
+              ],
+              "integrated_typed_ns": [
+                -2382591103359,
+                2445123265939
+              ]
+            },
+            "entered": 5,
+            "left": 0
+          },
+          "60000": {
+            "control": {
+              "typed_by_deadline": [
+                1163,
+                1211
+              ],
+              "integrated_typed_ns": [
+                69469530684861,
+                72306748091228
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1162,
+                1211
+              ],
+              "integrated_typed_ns": [
+                69451970130412,
+                72341605865941
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -49,
+                48
+              ],
+              "integrated_typed_ns": [
+                -2854777960816,
+                2872075181080
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          }
+        },
+        "transitions": {
+          "ok->ok": {
+            "n": 1211,
+            "wall_delta_ns": -34857774713,
+            "restricted_wait_delta_ns": -34857774713,
+            "wall_faster": 391,
+            "wall_slower": 820,
+            "wall_tied": 0
+          },
+          "oversized_bytes->oversized_bytes": {
+            "n": 531,
+            "wall_delta_ns": 32530214654,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 102,
+            "wall_slower": 429,
+            "wall_tied": 0
+          },
+          "memory_limit->memory_limit": {
+            "n": 752,
+            "wall_delta_ns": 774275793,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 338,
+            "wall_slower": 414,
+            "wall_tied": 0
+          },
+          "oversized_rows->oversized_rows": {
+            "n": 116,
+            "wall_delta_ns": 14311747787,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 14,
+            "wall_slower": 102,
+            "wall_tied": 0
+          },
+          "unsupported_bnode->unsupported_bnode": {
+            "n": 44,
+            "wall_delta_ns": -31726429,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 4,
+            "wall_slower": 40,
+            "wall_tied": 0
+          },
+          "timeout->timeout": {
+            "n": 3,
+            "wall_delta_ns": -8437710,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 3,
+            "wall_slower": 0,
+            "wall_tied": 0
+          },
+          "timeout->oversized_bytes": {
+            "n": 1,
+            "wall_delta_ns": -57136628544,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 0,
+            "wall_tied": 0
+          }
+        },
+        "restricted_wait_delta_ns": -34857774713,
+        "gap": {
+          "min_gap_and_first_ns": [
+            -32,
+            1965476
+          ],
+          "max_gap_and_first_ns": [
+            8,
+            10408365
+          ],
+          "positive_area_ns": 43431288871,
+          "negative_area_ns": -8573514158,
+          "mean_restricted_wait_delta_ns": -13114286.95
+        },
+        "exchange_delta_ns": -44418329162
+      },
+      "active": {
+        "attempts": 10,
+        "control_typed": 9,
+        "candidate_typed": 9,
+        "deadlines_ms": {
+          "1": {
+            "control": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          },
+          "10": {
+            "control": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                0,
+                0
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                6637363,
+                6637363
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                6637363,
+                6637363
+              ]
+            },
+            "entered": 1,
+            "left": 0
+          },
+          "100": {
+            "control": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                47939063,
+                47939063
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1,
+                1
+              ],
+              "integrated_typed_ns": [
+                96637363,
+                96637363
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                48698300,
+                48698300
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          },
+          "1000": {
+            "control": {
+              "typed_by_deadline": [
+                3,
+                3
+              ],
+              "integrated_typed_ns": [
+                1539834997,
+                1539834997
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                5,
+                5
+              ],
+              "integrated_typed_ns": [
+                1906835074,
+                1906835074
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                2,
+                2
+              ],
+              "integrated_typed_ns": [
+                367000077,
+                367000077
+              ]
+            },
+            "entered": 2,
+            "left": 0
+          },
+          "10000": {
+            "control": {
+              "typed_by_deadline": [
+                5,
+                5
+              ],
+              "integrated_typed_ns": [
+                45038340431,
+                45038340431
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                9,
+                9
+              ],
+              "integrated_typed_ns": [
+                80582701064,
+                80582701064
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                4,
+                4
+              ],
+              "integrated_typed_ns": [
+                35544360633,
+                35544360633
+              ]
+            },
+            "entered": 4,
+            "left": 0
+          },
+          "60000": {
+            "control": {
+              "typed_by_deadline": [
+                9,
+                9
+              ],
+              "integrated_typed_ns": [
+                493672701843,
+                493672701843
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                9,
+                9
+              ],
+              "integrated_typed_ns": [
+                530582701064,
+                530582701064
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                36909999221,
+                36909999221
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          }
+        },
+        "transitions": {
+          "ok->ok": {
+            "n": 9,
+            "wall_delta_ns": -36909999221,
+            "restricted_wait_delta_ns": -36909999221,
+            "wall_faster": 8,
+            "wall_slower": 1,
+            "wall_tied": 0
+          },
+          "timeout->oversized_bytes": {
+            "n": 1,
+            "wall_delta_ns": -57136628544,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 1,
+            "wall_slower": 0,
+            "wall_tied": 0
+          }
+        },
+        "restricted_wait_delta_ns": -36909999221,
+        "gap": {
+          "min_gap_and_first_ns": [
+            0,
+            0
+          ],
+          "max_gap_and_first_ns": [
+            4,
+            1458689281
+          ],
+          "positive_area_ns": 36909999221,
+          "negative_area_ns": 0,
+          "mean_restricted_wait_delta_ns": -3690999922.1
+        },
+        "exchange_delta_ns": -94046627765
+      },
+      "outside": {
+        "attempts": 2648,
+        "control_typed": 1202,
+        "candidate_typed": 1202,
+        "deadlines_ms": {
+          "1": {
+            "control": {
+              "typed_by_deadline": [
+                46,
+                46
+              ],
+              "integrated_typed_ns": [
+                4460066,
+                4460066
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                46,
+                46
+              ],
+              "integrated_typed_ns": [
+                4221542,
+                4221542
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                0,
+                0
+              ],
+              "integrated_typed_ns": [
+                -238524,
+                -238524
+              ]
+            },
+            "entered": 28,
+            "left": 28
+          },
+          "10": {
+            "control": {
+              "typed_by_deadline": [
+                445,
+                555
+              ],
+              "integrated_typed_ns": [
+                3260651554,
+                4013507331
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                447,
+                557
+              ],
+              "integrated_typed_ns": [
+                3223672561,
+                3956845097
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -108,
+                112
+              ],
+              "integrated_typed_ns": [
+                -789834770,
+                696193543
+              ]
+            },
+            "entered": 16,
+            "left": 14
+          },
+          "100": {
+            "control": {
+              "typed_by_deadline": [
+                692,
+                863
+              ],
+              "integrated_typed_ns": [
+                58098118199,
+                72695399651
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                680,
+                850
+              ],
+              "integrated_typed_ns": [
+                57734181478,
+                72205787073
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -183,
+                158
+              ],
+              "integrated_typed_ns": [
+                -14961218173,
+                14107668874
+              ]
+            },
+            "entered": 5,
+            "left": 18
+          },
+          "1000": {
+            "control": {
+              "typed_by_deadline": [
+                926,
+                1162
+              ],
+              "integrated_typed_ns": [
+                846321630445,
+                1062216304131
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                924,
+                1160
+              ],
+              "integrated_typed_ns": [
+                842787949082,
+                1057028930165
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -238,
+                234
+              ],
+              "integrated_typed_ns": [
+                -219428355049,
+                210707299720
+              ]
+            },
+            "entered": 1,
+            "left": 3
+          },
+          "10000": {
+            "control": {
+              "typed_by_deadline": [
+                951,
+                1198
+              ],
+              "integrated_typed_ns": [
+                9374498903794,
+                11789718858914
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                952,
+                1199
+              ],
+              "integrated_typed_ns": [
+                9371583394922,
+                11784077809100
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -246,
+                248
+              ],
+              "integrated_typed_ns": [
+                -2418135463992,
+                2409578905306
+              ]
+            },
+            "entered": 1,
+            "left": 0
+          },
+          "60000": {
+            "control": {
+              "typed_by_deadline": [
+                1154,
+                1202
+              ],
+              "integrated_typed_ns": [
+                68975857983018,
+                71813075389385
+              ]
+            },
+            "candidate": {
+              "typed_by_deadline": [
+                1153,
+                1202
+              ],
+              "integrated_typed_ns": [
+                68921387429348,
+                71811023164877
+              ]
+            },
+            "delta": {
+              "typed_by_deadline": [
+                -49,
+                48
+              ],
+              "integrated_typed_ns": [
+                -2891687960037,
+                2835165181859
+              ]
+            },
+            "entered": 0,
+            "left": 0
+          }
+        },
+        "transitions": {
+          "ok->ok": {
+            "n": 1202,
+            "wall_delta_ns": 2052224508,
+            "restricted_wait_delta_ns": 2052224508,
+            "wall_faster": 383,
+            "wall_slower": 819,
+            "wall_tied": 0
+          },
+          "oversized_bytes->oversized_bytes": {
+            "n": 531,
+            "wall_delta_ns": 32530214654,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 102,
+            "wall_slower": 429,
+            "wall_tied": 0
+          },
+          "memory_limit->memory_limit": {
+            "n": 752,
+            "wall_delta_ns": 774275793,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 338,
+            "wall_slower": 414,
+            "wall_tied": 0
+          },
+          "oversized_rows->oversized_rows": {
+            "n": 116,
+            "wall_delta_ns": 14311747787,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 14,
+            "wall_slower": 102,
+            "wall_tied": 0
+          },
+          "unsupported_bnode->unsupported_bnode": {
+            "n": 44,
+            "wall_delta_ns": -31726429,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 4,
+            "wall_slower": 40,
+            "wall_tied": 0
+          },
+          "timeout->timeout": {
+            "n": 3,
+            "wall_delta_ns": -8437710,
+            "restricted_wait_delta_ns": 0,
+            "wall_faster": 3,
+            "wall_slower": 0,
+            "wall_tied": 0
+          }
+        },
+        "restricted_wait_delta_ns": 2052224508,
+        "gap": {
+          "min_gap_and_first_ns": [
+            -32,
+            1965476
+          ],
+          "max_gap_and_first_ns": [
+            7,
+            1256265
+          ],
+          "positive_area_ns": 9569377255,
+          "negative_area_ns": -11621601763,
+          "mean_restricted_wait_delta_ns": 775009.255
+        },
+        "exchange_delta_ns": 49628298603
+      }
+    }
+  },
+  "pending": [],
+  "ledger_tsv_sha256": {
+    "ids": "6149f599a3bfa3a2c6d5e23bb28d2bf55f14ec9b13c5f91bad8fc8571fcd5183",
+    "http": "612806e926130682b00c7b901a2f5a017126ff38d441b01b4d7e027adeff86aa"
+  }
+}

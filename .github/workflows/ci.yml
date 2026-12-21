@@ -121,6 +121,7 @@ jobs:
         run: |
           python3 -B -m unittest docs.vldb.test_rescore_full docs.vldb.test_role_prefixes
           python3 -B -m docs.vldb.rescore_full > "$RUNNER_TEMP/replay-completions.json"
+          python3 -B -m docs.vldb.corpus_tables "$RUNNER_TEMP/replay-completions.json" | cmp - docs/vldb/corpus-tables.md
           python3 -B -m docs.vldb.directory_four_check
       - name: Replay WDBench full coverage against both Jena graphs
         run: |
@@ -390,16 +391,13 @@ jobs:
           python3 -B bench/vldb/crj/producer_effects.py bench/results/crj-producers > "$RUNNER_TEMP/producer-effects.json"
           cmp bench/results/crj-producers/effects.json "$RUNNER_TEMP/producer-effects.json"
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_corpus*.py'
-          python3 -B bench/vldb/crj/corpus.py bench/results/crj-corpus --verify bench/results/crj-corpus/summary.json
+          python3 -B bench/vldb/crj/corpus.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/summary.json
           python3 -B bench/vldb/crj/corpus_cohort.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/summary.json
           python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --verify bench/results/crj-corpus/order/controls.json
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --verify bench/results/crj-corpus/order/deadline-controls.json
-          python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/meeting.json
+          python3 -B bench/vldb/crj/corpus_matrix.py bench/results/crj-corpus --verify bench/results/crj-corpus/attribution.json
           python3 -B bench/vldb/crj/corpus_memory.py bench/results/crj-corpus --verify bench/results/crj-corpus/memory/summary.json
           python3 -B bench/vldb/crj/reference/disjoint_workers.py bench/results/crj-reference/disjoint-workers.json --verify
-          python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/deadline-meeting.json
-          python3 -B bench/vldb/crj/corpus_io.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/io/meeting.json
-          python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
           python3 -B bench/vldb/crj/corpus_mirrors.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/cohorts/mirrors.json
           python3 -B bench/vldb/crj/corpus_age.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/worker-age/summary.json
           python3 -B bench/vldb/crj/corpus_extended.py bench/results/crj-corpus --complete --verify bench/results/crj-corpus/extensions/summary.json
