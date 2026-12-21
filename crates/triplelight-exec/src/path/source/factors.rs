@@ -39,6 +39,8 @@ fn policy() -> Option<Policy> {
         Ok("fan-single") => Some(Policy::Masked(Reuse::Singleton)),
         Ok("fan-exact") => Some(Policy::Masked(Reuse::Exact)),
         Ok("fan-restrict") => Some(Policy::Masked(Reuse::Restrict)),
+        Ok("contact-frontier") => Some(Policy::Count(rectangle::Strategy::ContactFrontier)),
+        Ok("contact-pivot") => Some(Policy::Count(rectangle::Strategy::ContactPivot)),
         Ok("contact-retire") => Some(Policy::Count(rectangle::Strategy::ContactRetire)),
         Ok("contact-groups") => Some(Policy::Count(rectangle::Strategy::ContactGroups)),
         Ok("contact-live") => Some(Policy::Count(rectangle::Strategy::ContactLive)),
