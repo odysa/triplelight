@@ -2,15 +2,15 @@
 //! `MemoryBudget::scratch_dir()`, hash-partitioned on the operator's key columns, each with its input position (`seq`),
 //! so the operator can work one partition at a time and restore the order the in-memory path would produce.
 //!
-//! Each record is `seq` then the row's IDs, as little-endian `u64`s. The run files live in a fresh directory that
-//! `Partitions` removes when it drops, which also happens when a cancelled or over-budget query unwinds. A process that
+//! Each record is `seq` then the row's IDs, as little-endian `u64`s by default or packed on request.
+//! A fresh run directory belongs to `Spill` until drop, including cancellation or budget unwinding. A process that
 //! is killed cannot remove it, so each directory holds a `LOCK` file locked by its owner for as long as it exists, and
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
-use super::{MemoryBudget, accounting::Run};
+use super::{MemoryBudget, accounting::Run, record::Encoding};
 use crate::model::TermId;
 use std::fs::File;
 use std::hash::{BuildHasher, Hasher};
-use std::io::{self, BufReader, BufWriter, Read, Write};
+use std::io::{self, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 /// Rows written to a few record files under one locked scratch directory: a partitioned input (files are hash
@@ -22,6 +22,7 @@ pub(crate) struct Spill {
     width: usize,
     rows: Vec<u64>,
     run: Option<Run>,
+    encoding: Encoding,
 }
 
 /// Count actual file writes, including buffers flushed while unwinding.
@@ -60,21 +61,23 @@ impl Spill {
         records: impl IntoIterator<Item = (usize, u64, &'r [TermId])>,
         mut check: impl FnMut(),
     ) -> io::Result<Spill> {
+        let record_bytes = width.checked_add(1).and_then(|n| n.checked_mul(8))
+            .filter(|&n| n <= isize::MAX as usize)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "spill row width overflow"))?;
         let scratch = budget.scratch_dir().expect("spill needs a scratch directory");
         let (dir, lock) = fresh_dir(scratch)?;
         // From here on the directory is owned, so an error or unwind below still removes it.
-        let mut out = Spill { dir, _lock: lock, width, rows: vec![0; files], run: budget.track_spill() };
+        let mut out = Spill { dir, _lock: lock, width, rows: vec![0; files], run: budget.track_spill(), encoding: budget.spill_encoding };
         let mut writers = Vec::with_capacity(files);
         for f in 0..files {
             let sink = Output { file: File::create(out.path(f))?, run: out.run.as_ref() };
             writers.push(BufWriter::with_capacity(buffer, sink));
         }
-        let (mut record, mut bytes) = (Vec::with_capacity(8 * (width + 1)), 0u64);
+        let (mut record, mut bytes) = (Vec::with_capacity(record_bytes), 0u64);
         for (n, (f, seq, row)) in records.into_iter().enumerate() {
             if n % 4096 == 0 { check() }
-            record.clear();
-            record.extend_from_slice(&seq.to_le_bytes());
-            for id in row { record.extend_from_slice(&id.0.to_le_bytes()) }
+            if row.len() != width { return Err(io::Error::new(io::ErrorKind::InvalidInput, "wrong spill row width")) }
+            out.encoding.encode(&mut record, seq, row)?;
             writers[f].write_all(&record)?;
             out.rows[f] += 1;
             bytes += record.len() as u64;
@@ -93,12 +96,9 @@ impl Spill {
     pub(crate) fn read(&self, f: usize, buffer: usize) -> io::Result<impl Iterator<Item = io::Result<(u64, Vec<TermId>)>> + use<>> {
         let mut file = BufReader::with_capacity(buffer, File::open(self.path(f))?);
         let mut buf = vec![0u8; 8 * (self.width + 1)];
-        Ok((0..self.rows[f]).map(move |_| {
-            file.read_exact(&mut buf)?;
-            let mut words = buf.as_chunks::<8>().0.iter().map(|b| u64::from_le_bytes(*b));
-            let seq = words.next().unwrap();
-            Ok((seq, words.map(TermId).collect()))
-        }))
+        let rows = self.rows[f];
+        let encoding = self.encoding;
+        Ok((0..rows).map(move |i| encoding.decode(&mut file, &mut buf, i + 1 == rows)))
     }
     fn path(&self, f: usize) -> PathBuf { self.dir.join(format!("file-{f}")) }
 }
