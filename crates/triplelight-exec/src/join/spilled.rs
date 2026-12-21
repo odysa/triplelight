@@ -27,7 +27,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
     fn join_spilled(&self, key: &[usize], left: Vec<Row>, right: Vec<Row>) -> Vec<Row> {
         let budget = self.budget.expect("spill needs a budget");
-        let dir = budget.scratch_dir().expect("spill needs a scratch directory");
         let bytes = (left.len() + right.len()) as u64 * self.row_bytes();
         let (parts, buffer) = spill::partitions_for(bytes, budget.available());
         let hasher = std::hash::RandomState::new();
@@ -36,7 +35,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let _buffers = self.reserve(2 * (parts * buffer) as u64);
             let write = |rows: &[Row]| {
                 let records = rows.iter().enumerate().map(|(seq, row)| (spill::partition(&hasher, key, row, parts), seq as u64, row.as_slice()));
-                spill::Spill::write(dir, self.vars.len(), (parts, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
+                spill::Spill::write(budget, self.vars.len(), (parts, buffer), records, || self.check()).unwrap_or_else(|e| storage_failure(e))
             };
             (write(&left), write(&right))
         };
