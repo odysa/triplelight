@@ -38,13 +38,13 @@ def _graph(data, overlap):
     return graph, names, triples, unique
 
 
-def _case(data, ordinal, sweep, mode, factors, stats, plan, log, trace):
-    overlap = ordinal >= 8
+def _input(data, ordinal, sweep, factors, plan):
+    overlap = 8 <= ordinal < 12
     # On example, the inverse rewrite swaps original path roles. On
     # overlap it preserves the roles and changes the answer.
     swap = 2 <= ordinal < 4
     column = sweep == "column"
-    inverse = (swap or ordinal >= 10) ^ column
+    inverse = (swap or 10 <= ordinal < 12) ^ column
     graph, patterns, triples, ids = _graph(data, overlap)
     if swap ^ column:
         patterns.reverse()
@@ -61,14 +61,20 @@ def _case(data, ordinal, sweep, mode, factors, stats, plan, log, trace):
     closure = graph.closure(distinct[0], True, inverse)
     scalar = sum(t in closure[s] for s, t in product(*ungrouped))
     _expect(scalar, factors["count"], "bag count")
-    reverse = m < n or (m == n and mode == "cover-reverse")
-    pairs = list(product(*distinct))
-    batch = dict(pairs=pairs, plus=True, inverse=inverse)
-    summary = check(graph, batch, trace, mode, log)
     fields = dict(outcome="Accepted", operator="ColumnFirst" if column else "RowFirst",
                   shape="rectangle", rows=n * m, inputs=[m, n] if column else [n, m])
     for key, value in fields.items():
         _expect(value, plan[key], "plan " + key)
+    return graph, distinct, bag_size, scalar, inverse
+
+
+def _case(data, ordinal, sweep, mode, factors, stats, plan, log, trace):
+    graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
+    n, m = map(len, distinct)
+    reverse = m < n or (m == n and mode == "cover-reverse")
+    pairs = list(product(*distinct))
+    batch = dict(pairs=pairs, plus=True, inverse=inverse)
+    summary = check(graph, batch, trace, mode, log)
     fields = dict(eligible=True, fallback=False, plus=True, inverse=inverse,
                   rectangle_cover="reverse" if reverse else "forward", rows=bag_size,
                   sources=n, targets=m, pairs=n * m, matching_probes=0, matching_passes=0,
@@ -80,7 +86,7 @@ def _case(data, ordinal, sweep, mode, factors, stats, plan, log, trace):
     return dict(count=scalar, inverse=inverse, rows=bag_size, dimensions=[n, m], **summary)
 
 
-def validate(root):
+def validate(root, *, checker=_case, extra=(), modes=MODES, key="rectangle_cover"):
     hashes = {}
 
     def read(name, receipt=False):
@@ -90,22 +96,23 @@ def validate(root):
         return [json.loads(line) for line in data.splitlines()]
 
     records = {}
-    for label in FIXTURES:
+    for label in (*FIXTURES, *extra):
         (records[label],) = read(label + ".all.json", True)
     receipts = []
-    for sweep, mode in product(ORDERS, MODES):
+    for sweep, mode in product(ORDERS, modes):
         stem = f"{mode}-{sweep}."
         dispatch = read(stem + "dispatch")
         active = [r for r in dispatch if not r["fallback"] and r["eligible"] and not r["trace_omitted"]]
         aligned = [(d, t) for d, t in zip(active, read(stem + "trace", True), strict=True)
-                   if "rectangle_cover" in d]
+                   if key in d]
         plans = [p for p in read(stem + "jsonl") if p["shape"] == "rectangle"]
         trials = zip(read(stem + "factors", True), read(stem + "stats", True),
                      plans, aligned, strict=True)
         names = ["example"] * 4 + ["three-two"] * 2 + ["two-three"] * 2 + ["overlap"] * 4
+        names.extend(label for label in extra for _ in range(2))
         for index, (label, trial) in enumerate(zip(names, trials, strict=True)):
             factors, stats, plan, (log, trace) = trial
-            expected = _case(records[label], index, sweep, mode, factors, stats, plan, log, trace)
+            expected = checker(records[label], index, sweep, mode, factors, stats, plan, log, trace)
             if index % 2 and receipts[-1]["test"] != expected:
                 raise ArithmeticError("raw and decoded trials disagree")
             receipts.append(dict(sweep=sweep, graph=label, ordinal=index, raw_ids=bool(index % 2),

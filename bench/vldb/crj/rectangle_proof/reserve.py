@@ -3,7 +3,7 @@
 Advances use lazy BFS streams. The online scheduler never reads a future
 posting to choose its next root.
 """
-from collections import Counter
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 
 from . import contacts
@@ -94,6 +94,16 @@ class ContactResult(Result):
     certified: bool = False
 
 
+@dataclass
+class LiveResult(ContactResult):
+    anchor_visits: int = 0
+    unopened: int = 0
+
+
+class GroupedResult(LiveResult):
+    """The grouped policy can credit partial rows on a first-contact miss."""
+
+
 class _Limit(Exception):
     pass
 
@@ -110,6 +120,7 @@ class _Product:
         self._right = {t: _Visible(graph.stream(int(not inverse), t), domain) for t in columns}
         self._reservations = set()
         self._sample = None
+        self._active = None
 
     def _answer(self, s, t):
         free = self._graph.free(s, t, self._plus)
@@ -142,6 +153,14 @@ class _Product:
         self._result.redeemed += 1
         return True
 
+    def _live_anchor(self, s):
+        for t in self._active:
+            self._result.anchor_visits += 1
+            if (self._plus or s != t) and s not in self._right[t].reached:
+                return t
+        self._result.unopened += 1
+        return None
+
     def prepare(self, rows, columns, policy):
         if policy == "plain" or not self._graph.known:
             return
@@ -152,18 +171,23 @@ class _Product:
         self._result.matched = len(pivots)
         if policy == "matched":
             return
-        if policy == "contact" and all(
+        if policy in ("contact", "live", "groups") and all(
                 cursor.first is not _UNOPENED or (not self._plus and len(rows) == 1 and t in rows)
                 for t, cursor in self._right.items()):
             live = {t: cursor.first for t, cursor in self._right.items()
                     if cursor.first is not _UNOPENED and cursor.first is not None}
-            self._sample = contacts.representatives(live)
+            if policy in ("live", "groups"):
+                self._active = OrderedDict.fromkeys(live)
+            else:
+                self._sample = contacts.representatives(live)
         anchors = [t for _, t in pivots[:2]]
         touched = {s for s, _ in pivots}
         for s in rows:
             if s in touched:
                 continue
-            if self._sample is None:
+            if self._active is not None:
+                t = self._live_anchor(s)
+            elif self._sample is None:
                 t = next((t for t in anchors if self._plus or s != t), None)
             else:
                 t = contacts.anchor(self._sample, s, self._plus)
@@ -180,6 +204,8 @@ class _Product:
                 # with the first still-unassigned reverse event.
                 while self._redeem(t):
                     pass
+                if self._active is not None and self._right[t].done:
+                    del self._active[t]
 
     def _decide(self, s, t):
         while (answer := self._answer(s, t)) is None:
@@ -188,12 +214,16 @@ class _Product:
         return answer
 
     def _certificate(self, rows, columns):
-        if self._sample is None:
+        if self._sample is None and self._active is None:
             return None
         known = {}
+        untouched = set()
         included = set()
         for s, cursor in self._left.items():
             if cursor.first is _UNOPENED:
+                if self._active is not None:
+                    untouched.add(s)
+                    continue
                 # With no eligible anchor every live target has a direct
                 # first hit or is the row's free identity. A pivot that
                 # became known later has no such guarantee.
@@ -205,18 +235,34 @@ class _Product:
                 included.add(s)
         right = {t: cursor.first for t, cursor in self._right.items()
                  if cursor.first is not _UNOPENED and cursor.first is not None}
+        excluded = Counter()
         if not contacts.covered(known, right, Counter(right.values()),
                                 self._plus, self._model, self._domain):
-            return None
-        return contacts.scalar(self._graph, rows, columns, included, right, self._plus)
+            if not isinstance(self._result, GroupedResult):
+                return None
+            buckets = contacts.Buckets(right, self._domain, self._plus, self._model)
+            for s, hit in known.items():
+                for t in buckets.exceptions(s, hit):
+                    self._result.explicit += 1
+                    if not self._decide(s, t):
+                        excluded[s] += columns[t]
+        total = contacts.scalar(self._graph, rows, columns, included, right, self._plus, excluded)
+        if untouched:
+            # Each untouched cell has been proved by reverse progress or
+            # a free identity. Identities were already included above.
+            for t, cursor in self._right.items():
+                for s in cursor.reached:
+                    if s in untouched and (self._plus or s != t):
+                        total = contacts.credit(total, rows[s], columns[t])
+        return total
 
     def count(self, rows, columns):
         if isinstance(self._result, ContactResult):
             early = (self._certificate(rows, columns) if self._graph.known
                      else contacts.scalar(self._graph, rows, columns, set(), {}, self._plus))
             if early is not None:
-                self._result.certified = True
-                self._result.bulk = len(rows) * len(columns)
+                self._result.certified = self._result.explicit == 0
+                self._result.bulk = len(rows) * len(columns) - self._result.explicit
                 return early
 
         # Freeze contiguous label runs once. Later progress can introduce
@@ -249,14 +295,14 @@ def evaluate(graph, sources, targets, *, model="first", policy="reserve",
              plus=True, inverse=False, transpose=False, budget=None):
     """No partial scalar survives either overflow or event-budget exhaustion."""
     if model not in ("first", "meeting", "direct") or policy not in (
-            "plain", "matched", "reserve", "unreserved", "contact"):
+            "plain", "matched", "reserve", "unreserved", "contact", "live", "groups"):
         raise ValueError("unknown proof model or scheduling policy")
     if budget is not None and (type(budget) is not int or budget < 0):
         raise ValueError("invalid event budget")
     rows, columns = _factor(sources), _factor(targets)
     if transpose:
         rows, columns, inverse = columns, rows, not inverse
-    result = ContactResult() if policy == "contact" else Result()
+    result = {"contact": ContactResult, "live": LiveResult, "groups": GroupedResult}.get(policy, Result)()
     if not rows or not columns:
         result.count = 0
         return result

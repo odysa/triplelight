@@ -804,3 +804,177 @@ The private output path must be new. Digests include native IDs, so
 changing graph order or ID assignment can change the receipts even
 when the answers are correct. An independently captured second set of
 raw files reproduced the same public ledger.
+
+## Live reverse anchors and partial rows
+
+Suppose there are $m$ ordered rows and $n\le m$ columns after transpose.
+The [live variant](../bench/vldb/crj/rectangle_proof/reserve.py) keeps
+the matching prelude. List the columns whose reverse cursors have yet
+to exhaust. For each unmatched row $s$ in order, scan the list from
+the beginning. Ignore its free identity and any column that has already
+reached $s$. The first other column becomes its probe anchor. Apply
+the same reservation rule and retire each exhausted column. Retirement
+can also wait for the next scan, provided each retired entry is removed
+on first encounter.
+
+If no anchor remains, leave the row unopened. Every cell in it already
+has a reverse proof or a free identity. To credit these rows, scan
+reverse discoveries **once per column**. Add each unopened matched
+row weight times this column weight once. A repeated encounter with
+a previously reached vertex cannot create a second credit. Correct
+any free diagonal separately. Later progress cannot turn an exhausted
+negative into a positive.
+
+**Linear preparation.** Charge each direct skip to the already observed
+arrival of $s$ from the corresponding column. Such an arrival pays for
+at most one skip because every unmatched row has a single scan. There
+is at most one free diagonal and one successful anchor search per row.
+There are at most $n$ retirements. Preparation spends at most $2m$
+event purchases. The matching buys two per matched row, and each extra
+probe has at most two assigned purchases including any later redemption.
+This uses expected linear work and space with constant-time dictionary
+operations and unit cursor steps.
+
+**Mixed-sign guarantee.** For any first-contact eligible product,
+the live rule returns the exact weighted count without enumerating
+cells and spends at most $2m$ events. Every opened row is either empty
+at its first step or passes the first-contact frequency test against
+the columns that were nonempty initially. Every unopened row has the
+reverse proof above. With all active signs positive the bound improves
+to $m+n$. Each attempted extra succeeds on its first step. These are
+upper bounds on the actual purchases, also subject to the independent
+$2\,\mathrm{OPT}$ reservation bound. Initial matching and extra charges
+cannot justify reading all rows in advance.
+
+### Grouped exceptions
+
+A single failed frequency test used to trigger the ordinary sweep.
+[First-neighbor buckets](../bench/vldb/crj/rectangle_proof/contacts.py)
+allow a partial result to be used internally, with no externally visible
+answer before all exceptions finish.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[One row misses first-contact test] --> B[Resume complete sweep]
+  end
+  subgraph After
+    F[First reverse arrivals] --> G[First-appearance buckets]
+    R[Unopened rows] --> P[Credit reverse proofs once]
+    C[Opened nonempty rows] --> G
+    G --> H[Credit direct and meeting classes]
+    G --> E[Visit remaining exceptions]
+    E --> S[Resume paired or reserved steps]
+    H --> T[Checked weighted total]
+    P --> T
+    S --> T
+  end
+```
+
+Preserve first appearance of each reverse label and column order within
+its bucket. For an opened nonempty row $s$ with first hit $f_s$, all
+columns in buckets $s$ and, where permitted, $f_s$ are positive.
+Credit the first bucket as direct and the second only when distinct.
+Include the direct singleton $t=f_s$ if outside those classes and
+handle any free identity once. Eligible meetings here depend on the
+proof model. Every other live column of the row is an **exception**.
+Resume service only for these cells in bucket order. The reference
+implementation subtracts negative exceptions from the widened live
+mass of each row before testing the final product against the count
+limit. A large provisional mass can shrink to a representable result.
+
+Let $U$ count cells unresolved with one event per incident endpoint.
+After the linear prelude, each row incurs at most two skipped buckets
+and two singleton exclusions. Every other inspected member is an
+exception. Thus bookkeeping takes expected $O(m+n+U)$ work, separate
+from execution of the exceptions. There can be fewer than $U$
+explicit visits when reverse progress has certified unopened rows.
+The reservation proof allows this order. It charges only newly required
+purchases. Explicitly visiting an exception that became known during
+the prelude is harmless. A different order can still raise event work.
+
+### Checks and regressions
+
+The [live ledger](../bench/results/crj-rectangle-proof/live.json)
+contains 15,360 grid cases and 2,000 seeded asymmetric cases with both
+closures, inverse paths in the seeded sample, and all three proof
+models. The larger factor is always the logical row axis. Linear
+certification succeeded in all 7,166 eligible grid cases and all 647
+eligible seeded cases. In the latter sample it also certified five
+cases outside the first-contact class. The sampled method missed
+31 eligible seeded cases. Each policy's answers agreed with explicit
+closure and stayed within the exact cut bounds.
+
+| Family | Sampled explicit | Live explicit | Grouped explicit | Live purchases vs sampled, wins / losses | Grouped purchases vs live, wins / losses |
+|---|---:|---:|---:|---:|---:|
+| Grid | 41,132 | 41,132 | 14,736 | 0 / 0 | 6 / 12 |
+| Seeded | 25,197 | 24,510 | 11,616 | 11 / 12 | 38 / 36 |
+
+The ledger preserves every purchase or explicit-cell regression.
+Each record gives the global zero-based case index, OPT, old and new
+purchases and old and new explicit-cell counts. Three seeded runs
+visited more explicit cells under grouping. The reference live fallback
+can exploit exterior-label runs discovered **after** the first event,
+whereas grouping fixes its exceptions at the first event. In grid case
+4,230 the explicit work falls from nine to five while purchases rise
+from 26 to 28. The unchanged optimum is 16.
+
+An all-negative test has 32,768 empty rows and 1,024 columns with
+one incoming edge apiece from distinct outside predecessors. The live
+rule spent 6,144 purchases, exactly twice the optimum, left 29,696
+rows unopened and needed no explicit visits among 33,554,432 cells.
+
+### Replay of native weighted controls
+
+The [independent checker](../bench/vldb/crj/rectangle_proof/contact_traces.py)
+expands the small products, reconstructs every original-role event and
+checks direct, meeting and singleton incidence. Every implicitly credited
+pair must already have a valid proof **before** the residual sweep.
+Each explicit exception is replayed in order. Checks also cover the
+exact meeting optimum, the disjoint reservation packing, the independent
+weighted count, raw ID and decoded results, both physical orientations
+and the presence of the grouping index only where needed.
+
+The [sampled receipt](../bench/results/crj-rectangle-proof/contact-native.json)
+uses native source `70c0e045`. The earlier `f8f9103d` capture had
+identical checked receipts. At `1d9bef9b39bba6e0b33e040b4c4f2b7d94e40cd7`
+the [sampled](../bench/results/crj-rectangle-proof/contact-sample.json),
+[live](../bench/results/crj-rectangle-proof/contact-live.json) and
+[grouped](../bench/results/crj-rectangle-proof/contact-groups.json)
+ledgers each cover 28 runs of seven small weighted examples. A separate
+capture of all six native processes reproduced the same receipts.
+This is a test of the embedded memory snapshot. Its plus-only traces
+do not establish HTTP, star, or storage-level performance.
+
+| Policy | Explicit cells | Bulk cells | Purchases | Exact meeting OPT |
+|---|---:|---:|---:|---:|
+| Sampled | 112 | 24 | 316 | 204 |
+| Live | 112 | 24 | 316 | 204 |
+| Grouped | 80 | 56 | 316 | 204 |
+
+All three closed the four common-hub executions without explicit pairs.
+Across the remaining 24 runs grouping removed 32 explicit visits with
+no event saving. These tests have little pressure on the active-column
+list. The accompanying synthetic checks exercise exhausted columns,
+unopened rows, reverse-only credits and arithmetic refusal.
+
+```sh
+python3 -B -m "$proof.live_checks" | cmp - "$out/live.json"
+for policy in sample live groups
+do
+  factor="contact-$policy"
+  if [ "$policy" = sample ]
+  then
+    factor=contact
+  fi
+  dir="$private/$factor"
+  python3 -B -m "$proof.capture_weighted" "$dir" --factor "$factor" \
+    --root "$native" --worker "$worker" --library "$library" --profile "$profile"
+  python3 -B -m "$proof.contact_traces" "$dir" --policy "$policy" \
+    | cmp - "$out/contact-$policy.json"
+done
+```
+
+The earlier receipt uses `--factor contact` with the corresponding
+earlier test executable and `--policy sample`. Logs, graph dumps and
+worker artifacts stay in the fresh private output directory.
