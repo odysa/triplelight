@@ -3912,3 +3912,178 @@ python3 -B -m unittest test_shift_packets
 python3 -B shift_panel.py --data "$DATA" --builder "$MAIN58" \
   --driver "$PROBES58" --sweep "$SWEEP58" --output "$EMPTY"
 ```
+
+## Delayed split replication for A51–A57
+
+The executable pins and SHA-256 values are in the [driver
+ledger](../bench/vldb/unified/succinct/results/split-drivers.json).
+The A52 runner receives the corrected reverse driver. Split runs
+only its construction and scan workloads. The directional executable
+is used on the two training dumps. This screen uses one low-priority
+worker, unpinned with uncontrolled cache on the same shared host.
+Timings are diagnostic. Do not pool observations across binaries.
+
+Use the exact split dump documented with A28. The ten-case ordered
+packet consists of six complete permutations and four POS scans
+restricted to predicates 500001, 500002, 500003 and 500008. They emit
+67,760,000 rows in total. The separately priced scalar prefix emits
+the first 16,384 rows of SPO. A prefix cost includes all setup work,
+so an algorithm that reconstructs the whole input may lose even
+when it wins on a complete output. Only the complete packet contributes
+to the ten-case totals in the [joined audit](../bench/vldb/unified/succinct/split_audit.py).
+
+
+### A51 full-order ablation
+
+[Reopened images](../bench/vldb/unified/succinct/results/moved-a51/)
+used exactly the earlier controls. The ontology comparison intentionally
+forces A49's rejected 64-byte proposal against unsigned A47. Citations
+uses the signed 64-byte choice, split the signed 512-byte choice.
+Separate SHA-256 proofs in fresh processes and two timed ABBA observations
+per cell use the same verifier. Every run is a low-priority, unpinned,
+single-worker diagnostic with uncontrolled cache state. The median of
+two samples here is only descriptive. The Python replay independently
+sorts the original pilot predicates. On split the full digests are
+the frozen ten-case transport packet. Its additional SPO prefix has
+16,384 positions, fixed before measurement, with a separate digest
+of the source prefix. It does not prove a complete scalar SPO scan.
+
+| Graph and order | A47 scalar | A49 scalar | A47 bulk | A49 bulk |
+|---|---:|---:|---:|---:|
+| Ontology SPO | 50.23 | 105.30 | 3.05 | 5.96 |
+| Ontology POS | 133.33 | 109.02 | 3.68 | 6.13 |
+| Ontology single-valued predicate POS | 4.32 | 5.47 | 0.56 | 0.63 |
+| Citations SPO | 221.67 | 427.29 | 22.72 | 29.74 |
+| Citations PSO | 204.36 | 422.65 | 23.25 | 30.56 |
+| Citations POS | 1,052.23 | 888.23 | 53.80 | 54.26 |
+| Citations OSP | 1,074.16 | 903.74 | 47.31 | 40.91 |
+| Citations OPS | 1,011.27 | 886.36 | 40.42 | 40.44 |
+
+Values are elapsed milliseconds including the ordered fold. Full POS
+with carry alone takes 44.20 and 40.61 ms on citations. The restored
+source wins neither case. In the 2,820-row ontology predicate each
+subject occurs exactly once. Citations has one predicate, so its
+nominal minimum-degree slot repeats the maximum-degree one and adds
+no independent evidence. The split 512-byte configuration's storage
+savings do not imply the same performance ratios on these real data.
+
+
+The split run overlapped a separate four-second low-priority build
+during the A51 window. In particular the two scalar A47 POS times
+were 44.40 s and 27.61 s. Retain both. The following medians are
+elapsed milliseconds over the two timed runs per condition.
+
+| Split order and setting | A47 | A49 |
+|---|---:|---:|
+| SPO first 16,384 scalar | 19.85 | 911.68 |
+| SPO first 16,384 bulk | 463.70 | 652.63 |
+| POS scalar | 36,004.85 | 18,407.34 |
+| POS carry | 804.74 | 929.17 |
+| POS bulk | 692.61 | 812.45 |
+| POS 500001 scalar | 14,217.38 | 3,923.17 |
+| POS 500001 bulk | 107.56 | 89.63 |
+| Ten complete bulk cases | 3,699.49 | 4,255.91 |
+
+Moving the columns shrinks the 26,877,072-byte signed hierarchy to
+25,639,800 bytes. It can save large amounts of scalar POS work.
+The cost of consulting 1,560 columns for subject-first output is
+severe, with a 45.9× scalar prefix slowdown. The A46 bulk route can
+avoid repeated column probes and still lose on a short prefix due to
+initial reconstruction. The A47 control's prefix itself is 23.4×
+slower with bulk. The predicate 500001 gain persists in bulk, whereas
+the full POS result reverses direction.
+
+### A52 coordinate reduction
+
+The [A52 ledger](../bench/vldb/unified/succinct/results/local-a52/split.jsonl)
+records a contiguous domain of 500,000 PS rows instead of 4,000,000,
+with eight new directory bytes and a net reduction of 750,776 bytes.
+The two timed ten-case packet medians within this executable are
+3,722.27 ms for moved and 4,032.84 ms for local, with full POS rising
+from 724.14 to 784.41 ms. This is a space result with a time loss.
+The scalar controls in A52 are proof executions only.
+
+### A53 to A55 single-copy lanes
+
+The [three-image A53
+panel](../bench/vldb/unified/succinct/results/lanes-a53/) accepted
+`g=4`, `k=1,560` on `d=500,000` active rows. Decoding the functions
+reproduces all 2,000,000 incidences. The moved encoding including its
+conditional support decreases from 2,742,568 to 2,537,768 bytes.
+The complete image saves only 204,800 bytes relative to A52. Its only
+timed ten-case packet took 22.20 s versus 3.35 s for A47 and 3.93 s
+for A52. Every ordered proof passed. The high scan cost prompted a
+separate comparison of bulk propagation of the same functions.
+
+[A54](../bench/vldb/unified/succinct/results/lane-sweep-a54/split.jsonl)
+uses A46 in all four arms. Both lane propagation directions together
+cut the ten-case median from 17.73 s to 4.97 s. Full SPO falls from
+3.21 s to 1.00 s and POS on 500001 from 1.30 s to 0.10 s. Work counters
+on the other three fixed predicates are identical, as expected where
+the selected columns do not participate. Each independent direction
+has a digest and counter check. Only jointly enabled and jointly
+disabled arms have timed observations.
+
+[A55](../bench/vldb/unified/succinct/results/lane-meet-a55/)
+measures reverse joins across two functions. Median elapsed microseconds
+of the two per-run medians over cycles 1–3 are shown below.
+
+| Representation and operator | Cross COUNT | Cross enumeration |
+|---|---:|---:|
+| A52 masks | 25.2 | 24.7 |
+| A53 ordinary inverse | 1,056.2 | 1,060.0 |
+| A55 stream | 1,331.3 | 1,329.3 |
+| A55 byte slices | 1,315.9 | 1,292.4 |
+
+Even the faster synchronization variant loses on both operations
+against the ordinary inverse. Per-call work remains in the traces.
+
+### A56 to A57 layout and construction
+
+[A56](../bench/vldb/unified/succinct/results/vertical-a56/) compares
+four independent physical choices within one executable. Use the same
+units as for A55 except for the last column, in seconds. The lanes
+arm uses the synchronized stream operator. A56's owner-aligned planes
+give up a factor of roughly three to A52 on cross-function enumeration.
+They win on active counts and within-function joins and save another
+87,936 bytes of navigation over A53's layout. Payload bytes are equal
+to A53. Neither change beats A47 on the whole ordered packet.
+
+| Layout | Image bytes | Active COUNT | Frequent seek | Within join | Cross join | Ten cases |
+|---|---:|---:|---:|---:|---:|---:|
+| Signed hierarchy | 26,877,072 | 3.17 | 12.27 | 5,131.37 | 5,097.70 | 4.30 |
+| Conditional masks | 24,889,024 | 197.95 | 0.87 | 30.39 | 30.42 | 4.80 |
+| Functions | 24,684,224 | 5.91 | 3.23 | 2.60 | 1,469.33 | 5.17 |
+| Owner-aligned planes | 24,596,288 | 0.52 | 1.69 | 0.65 | 90.50 | 4.64 |
+
+[A57](../bench/vldb/unified/succinct/results/stack-a57/split.jsonl)
+proved the same selected columns without materializing 1,410,945 grants
+or 1,487,616 events. Neither arm used a flow solve. Six fresh builds
+per arm gave medians of 2,249 ms with the A50 bounds, 2,190 ms with
+the stack and 1,993 ms with the signed A47 baseline. Corresponding peak
+RSS medians were 838.1, 837.9 and 809.6 decimal MB including input.
+The time saving over the graph procedure does not establish faster
+end-to-end ingestion. Repeating these choices on other distributions
+is essential given the rejections and overhead already seen on the
+smaller pilots.
+
+**Replay.** Compile the applicable drivers per release as in the preceding
+sections at the commits recorded by `results/split-drivers.json`. For
+a fresh trial use separate output directories. Pass `--graph split
+--data "$DATA"` on every command and supply the corresponding binaries.
+Use `--reference` pointing to the new A53 directory for A54, A55 and
+A56, and to A56 for A57. Run the scripts below without these extra
+arguments to audit the committed results without reading the dump.
+The joined audit checks image identity and byte components between
+releases as well as the individual proof and work signatures.
+
+```sh
+python3 -B moved_panel.py
+python3 -B local_panel.py --graph split
+python3 -B lanes_panel.py --graph split
+python3 -B lane_sweep.py --graph split
+python3 -B lane_meet.py --graph split
+python3 -B vertical_panel.py --graph split
+python3 -B stack_panel.py --graph split
+python3 -B split_audit.py
+```
