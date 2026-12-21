@@ -2,8 +2,11 @@
 //! tapes. Within a list, every member of a reached class is present in ID
 //! order. After its first list closes no comparison is needed.
 use super::{
-    axis::Endpoint, direct::Evidence, row::Hit, witness::Discovery, Budget, Failure, Navigator,
-    Stats,
+    axis::{Endpoint, Factor},
+    direct::Evidence,
+    row::Hit,
+    witness::Discovery,
+    Budget, Failure, Navigator, Stats,
 };
 use std::collections::{hash_map::Entry, HashMap};
 use std::mem::size_of;
@@ -15,6 +18,8 @@ pub enum Guard {
     Narrow,
     Fold,
     Combined,
+    Mask,
+    Leaders,
 }
 
 /// Diagnostics for demand filtering and final suffix aggregation. The
@@ -48,10 +53,18 @@ pub struct Selection {
     pub extra_peak: usize,
     pub comparisons: u64,
     pub fold: Fold,
+    pub aliases: u64,
+    pub wide: bool,
     live: usize,
 }
 
 impl Selection {
+    fn open(&mut self, bytes: usize) {
+        self.cursor_extra = bytes;
+        self.live += 1;
+        self.extra_peak = self.extra_peak.max(self.capacity + self.live * bytes);
+    }
+
     pub(super) fn push<T>(&mut self, entries: &mut Vec<T>, value: T) {
         let old = entries.capacity();
         entries.push(value);
@@ -73,23 +86,11 @@ pub(super) struct Horizon<const NARROW: bool> {
     last: u64,
 }
 
-impl<const NARROW: bool> Horizon<NARROW> {
-    pub(super) fn capacity(&self) -> usize {
-        self.first.capacity()
-    }
-
-    /// Only a completed forward search may use this as a terminal set.
-    pub(super) fn owners(&self) -> impl Iterator<Item = u64> + '_ {
-        self.first.keys().copied()
-    }
-}
-
 impl<const NARROW: bool> Evidence for Horizon<NARROW> {
     fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
-        let s = &mut stats.selection;
-        s.cursor_extra = size_of::<Generation>() + size_of::<u64>();
-        s.live += 1;
-        s.extra_peak = s.extra_peak.max(s.capacity + s.live * s.cursor_extra);
+        stats
+            .selection
+            .open(size_of::<Generation>() + size_of::<u64>());
         Self {
             first: HashMap::new(),
             current: 0,
@@ -153,5 +154,120 @@ impl<const NARROW: bool> Evidence for Horizon<NARROW> {
         // One end per distinct expanded key. The discovery set must fit in
         // the process address space, hence the counter cannot wrap.
         self.current += 1;
+    }
+}
+
+/// The suffix consumer uses encounter ranks. The hash arm must pay
+/// for lookup failures and empty buckets too. The rank arm touches a
+/// bit only when a demanded owner was actually reached.
+pub(super) trait Terminal: Evidence {
+    fn cost(&self) -> usize;
+    fn ranks<'a>(&'a self, axis: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a;
+}
+
+impl<const N: bool> Terminal for Horizon<N> {
+    fn cost(&self) -> usize {
+        self.first.capacity()
+    }
+
+    fn ranks<'a>(&'a self, axis: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a {
+        self.first.keys().map(|&owner| axis.lookup(Some(owner)))
+    }
+}
+
+/// One permanent bit and one first-arrival bit per demanded owner.
+/// The mask positions are factor ranks, not literal IDs. Up to two
+/// selected terms can share an owner in either factor encounter order.
+#[derive(Default)]
+pub(super) struct Mask<const LEADERS: bool> {
+    prior: u128,
+    recent: u128,
+    last: u64,
+}
+
+impl<const LEADERS: bool> Evidence for Mask<LEADERS> {
+    fn open<const J: bool>(_: &Navigator<J>, _: bool, _: Option<usize>, stats: &mut Stats) -> Self {
+        stats.selection.open(size_of::<Self>());
+        Self::default()
+    }
+
+    fn release(&self, stats: &mut Stats) {
+        stats.selection.live -= 1;
+    }
+
+    fn slots(&self) -> usize {
+        // Preserve the old refusal boundary. One logical record per owner
+        // and cursor, even though the physical register has a fixed size.
+        (self.prior | self.recent).count_ones() as usize
+    }
+
+    fn bytes(&self, discovery: &Discovery) -> [usize; 4] {
+        // Both masks, last and padding are charged at cursor construction.
+        discovery.bytes([0, 0])
+    }
+
+    fn has(&self, goal: Endpoint<'_>, _: &Discovery, stats: &mut Stats) -> bool {
+        let bit = 1u128 << goal.rank();
+        if self.prior & bit != 0 {
+            true
+        } else if self.recent & bit != 0 {
+            stats.selection.comparisons += 1;
+            self.last >= goal.literal
+        } else {
+            false
+        }
+    }
+
+    fn register(
+        &mut self,
+        hit: &Hit,
+        goal: Endpoint<'_>,
+        _: &Discovery,
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) -> Result<(), Failure> {
+        // An alias or rejected owner can cross another owner's threshold.
+        // Only registration may be elided, never this clock advance.
+        self.last = hit.id;
+        let selection = &mut stats.selection;
+        selection.fold.tested += 1;
+        if LEADERS && hit.reached != Some(hit.id) {
+            selection.aliases += 1;
+            return Ok(());
+        }
+        let Some(rank) = goal.owner_rank(hit.reached) else {
+            selection.fold.rejected += 1;
+            return Ok(());
+        };
+        let bit = 1u128 << rank;
+        if (self.prior | self.recent) & bit == 0 {
+            budget.add(1, stats)?;
+            self.recent |= bit;
+        }
+        Ok(())
+    }
+
+    fn end(&mut self) {
+        self.prior |= self.recent;
+        self.recent = 0;
+    }
+}
+
+impl<const LEADERS: bool> Terminal for Mask<LEADERS> {
+    fn cost(&self) -> usize {
+        self.prior.count_ones() as usize
+    }
+
+    fn ranks<'a>(&'a self, _: &'a Factor) -> impl Iterator<Item = Option<usize>> + 'a {
+        debug_assert_eq!(self.recent, 0, "completed cursor required");
+        let mut bits = self.prior;
+        std::iter::from_fn(move || {
+            if bits == 0 {
+                return None;
+            }
+            let rank = bits.trailing_zeros() as usize;
+            bits &= bits - 1;
+            Some(Some(rank))
+        })
     }
 }

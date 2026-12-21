@@ -95,7 +95,7 @@ def check_fold(fold, mode, policy, search):
         and type(fold["overflow_fallback"]) is bool,
         "suffix charges",
     )
-    filtered = mode in {"narrow", "combined"}
+    filtered = mode in {"narrow", "combined", "mask", "leaders"}
     deliveries = sum(search["events"]) - search["ends"]
     require(
         fold["rejected"] <= fold["tested"] == (deliveries if filtered else 0),
@@ -115,6 +115,25 @@ def check_fold(fold, mode, policy, search):
         "suffix scan bound",
     )
     return slots
+
+
+def check_mask(row, mode):
+    data = row.get("rank_mask")
+    if mode not in {"mask", "leaders"}:
+        require("rank_mask" not in row, "unexpected mask")
+        return
+    require(isinstance(data, dict) and set(data) == {"wide", "aliases"}, "mask charges")
+    aliases = data["aliases"]
+    wide = data["wide"]
+    fold = row["fold"]
+    require(type(aliases) is int and type(wide) is bool, "mask counters")
+    require(0 <= aliases <= fold["tested"] - fold["rejected"], "mask decisions")
+    require(not aliases or (mode == "leaders" and not wide), "unregistered alias skip")
+    require(wide or fold["capacity"] == fold["hits"], "unoccupied mask slot")
+    require(
+        not wide or max(row["selection"]["left"], row["selection"]["right"]) > 128,
+        "incorrect wide fallback",
+    )
 
 
 def check_selection(selection, request, pairs, slots=0):
@@ -166,10 +185,11 @@ def check(row, request, expected, joint, *, diagonal=None):
         require(counters["diagonal"] == str(diagonal), "diagonal mass")
     if request.get("guard"):
         slots = 0
-        if request["guard"] in {"narrow", "fold", "combined"}:
+        if request["guard"] in {"narrow", "fold", "combined", "mask", "leaders"}:
             slots = check_fold(
                 row.get("fold"), request["guard"], request["policy"], counters
             )
+        check_mask(row, request["guard"])
         check_selection(row["selection"], request, counters["pairs"], slots)
     f, r = counters["events"]
     policy = request["policy"]
@@ -271,7 +291,16 @@ def parse_args(argv=None):
     p.add_argument("--retire", action="store_true")
     p.add_argument("--defer", action="store_true")
     p.add_argument(
-        "--guard", choices=("selected", "fallback", "narrow", "fold", "combined")
+        "--guard",
+        choices=(
+            "selected",
+            "fallback",
+            "narrow",
+            "fold",
+            "combined",
+            "mask",
+            "leaders",
+        ),
     )
     p.add_argument("--star", action="store_true")
     p.add_argument(

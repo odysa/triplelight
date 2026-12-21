@@ -1,6 +1,6 @@
 //! Store two distinct terms per class at most. Retain encounter order
 //! without sorting or materializing any subset of the Cartesian product.
-use super::super::{axis::Endpoint, guard::Horizon, Guard};
+use super::super::{axis::Endpoint, guard::Terminal, Guard};
 mod suffix;
 use super::{Budget, Demand, Factor, Failure, Navigator, Schedule, Searches, Stats};
 
@@ -142,7 +142,7 @@ impl Product {
         (a, b) == (source.id, target.id) || (self.star && a == b)
     }
 
-    pub(super) fn evaluate<const J: bool, const NARROW: bool>(
+    pub(super) fn evaluate<const J: bool, T: Terminal>(
         &self,
         demand: &Demand,
         nav: &Navigator<J>,
@@ -152,7 +152,7 @@ impl Product {
         stats: &mut Stats,
     ) -> Result<u128, Failure> {
         let mut total = stats.diagonal;
-        let mut searches = Searches::<Horizon<NARROW>>::new(predicate, schedule);
+        let mut searches = Searches::<T>::new(predicate, schedule);
         let fold = suffix::Fold::plan(self, demand, nav.guard, schedule, &mut stats.selection.fold);
         let reverse = nav.retire && schedule == Schedule::Reverse;
         let (outer, inner, axis) = if reverse {

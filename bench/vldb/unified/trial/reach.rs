@@ -101,6 +101,8 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("narrow") => Some(Guard::Narrow),
         Some("fold") => Some(Guard::Fold),
         Some("combined") => Some(Guard::Combined),
+        Some("mask") => Some(Guard::Mask),
+        Some("leaders") => Some(Guard::Leaders),
         _ => return Err(invalid("unknown direct guard")),
     };
     let now = Instant::now();
@@ -168,7 +170,14 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "extra_peak":s.extra_peak,"cursor_extra":s.cursor_extra,"comparisons":s.comparisons
                 });
             }
-            if matches!(guard, Some(Guard::Narrow | Guard::Fold | Guard::Combined)) {
+            if matches!(guard, Some(Guard::Mask | Guard::Leaders)) {
+                let s = &counters.selection;
+                out["rank_mask"] = json!({"wide":s.wide, "aliases":s.aliases});
+            }
+            if matches!(
+                guard,
+                Some(Guard::Narrow | Guard::Fold | Guard::Combined | Guard::Mask | Guard::Leaders)
+            ) {
                 let f = &counters.selection.fold;
                 out["fold"] = json!({
                     "rows":f.rows,"slots":f.slots,"credited":f.credited,"hits":f.hits,
