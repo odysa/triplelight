@@ -633,3 +633,202 @@ do
         --policy "$policy" | cmp - "$out/contact-$policy.json"
 done
 ```
+
+## 6. What if a selector can release and rebuild?
+
+Allow installation at each row boundary and release even within a
+row, at zero teardown cost. An interval of active maintenance ending
+after $e$ total events costs $m+n+\gamma e$. This prices a fresh
+build including past work on every installation, followed by
+maintenance until release or completion. Charge the same events
+and explicit calls as in Section 3. Allow the selector to observe
+all degrees, axis weights, IDs, dimensions and the delivered event
+prefix. Future postings remain hidden. Compare against the same
+two fixed controls. A selector must run one of them at each step,
+with the same demand order. This restriction matters even on the
+small graph below, where a specialized shortcut could check a
+single common label without building the index.
+
+```mermaid
+flowchart LR
+    subgraph prior["Section 3"]
+      L[Linked] -->|install once| I[Maintain through completion]
+    end
+    subgraph now["Section 6"]
+      A[Linked] -->|row boundary| B[Fresh installation]
+      B --> C[Maintenance]
+      C -->|release even mid-row| A
+      C --> D[Completion]
+    end
+```
+
+**Results.** For $\gamma=1$ no deterministic selector beats two,
+however many times it rebuilds. For fixed $\gamma\ge1$ even a
+randomized selector with $o(\log n)$ expected releases per input
+cannot beat $1+\gamma$. Section 3 attains those factors without
+releasing. The lower bounds allow free proposal bookkeeping.
+They leave open randomized selection with unrestricted switching
+and do not apply to a partially retained index that can restart
+at a discount. These are logical prices. They make no assumption
+about actual memory pressure or the cost of freeing allocations.
+
+### Degree-preserving choices
+
+Take $n$ sources and $n$ targets with unit weights. Use
+$s_i\to x_i\to h\to t_j$ for every $i,j$. A disconnected arc
+to a private leaf for each row allows an exchange of destinations
+with $x_i\to h$, giving that row a **short negative**. A separate
+supply of paths $a\to q_0\to\cdots\to q_\ell$ similarly gives
+a **long negative** of length parameter $\ell\ge1$ by exchanging
+$a\to q_0$ with $x_i\to h$. To shorten this arm to $d<\ell$,
+exchange $q_{d-1}\to q_d$ with another disconnected arc to a
+leaf. These constructions preserve every in-degree and out-degree.
+Use fresh vertices throughout. Put $4n+2\sum\ell$ dummy predecessors
+of $h$ ahead of every possible $x_i$ or substitute in sorted order.
+Here the sum ranges over the entire common supply of arms.
+
+The matched opening costs $2n$. Each row then advances against
+the first target. Its reverse tape has already reached $h$ and
+never gets past the padding. On a positive row the forward tape
+pays a list end and a discovery of $h$, meeting all targets.
+Linked retirement still visits the entire frozen group. Paid
+and Full skip its remainder. On a negative row the first visit
+exhausts the forward tape. Both controls finish the row at once.
+
+| Row type | Additional events | Linked visits | Indexed visits |
+|---|---:|---:|---:|
+| Positive | 4 | $n$ | 1 |
+| Short negative | 8 | 1 | 1 |
+| Long negative | $4\ell+8$ | 1 | 1 |
+
+A truncation to $d$ changes no event before offset $4d+4$
+within the row, counting the paired reverse event first.
+No row needs a deep nomination. The active index helps here
+through the group shortcut alone. Write $p$ for the number of
+positive rows. Then $V_L=n+(n-1)p$ and $V_I=n$.
+
+### Deterministic selection, even with unlimited releases
+
+Let $n=r^4$, $M=r^5$, $J=r^6$. The first row is always a long
+negative of length $M$. Reserve another arm of length $J$.
+Consider first the graph whose other rows are positive. It has
+$E_0=6n+4(1+M)$. Put
+
+$$
+  K=\left\lceil\frac{3E_0+5n}{n-1}\right\rceil,
+  \qquad U=10n+4(M+J).
+$$
+
+For sufficiently large $r$, $K<n-1$. If the first $K$ positive
+rows all start inactive the cost is at least
+$E_0+n+K(n-1)\ge2(2E_0+3n)=2I$. Otherwise, after $k<K$
+such rows replace the first row starting active by the arm
+of length $J$ and make all later rows short negatives. The prefix
+through activation is unchanged, including the opening. If active
+through this row, the selector pays at least $8J$ including
+maintenance. Linked pays at most $U+n+K(n-1)$, so the ratio
+approaches at least two.
+
+Suppose instead that the selector releases after $q$ events of
+this row. Truncate the arm to
+$d=\min(J,\max(1,\lfloor q/4\rfloor))$ and make all later rows
+positive. The release sees the same prefix. The current row
+has at most twelve events left. Let $e\ge4M$ be the cumulative
+clock at release. If there is no further activation, all $n-2$
+positive rows run linked. The selector pays at least $n(n-2)$
+against $I\le2U+3n=o(n^2)$.
+
+Otherwise make all rows from the next activation onward short
+negatives. Nothing observed through that activation changes.
+Now $E\le e+12+8n$. All positive rows run linked, so the
+selector pays all of $V_L$. Two intervals end at clock at least
+$e$. Hence
+
+$$
+  D\ge E+V_L+4n+2e\ge3E+V_L+4n-2(12+8n).
+$$
+
+Since $\min(L,I)=E+\min(V_L,E+3n)$, this gives
+$D\ge2\min(L,I)+n-2(12+8n)$. The loss divided by the comparator
+vanishes as $E\ge4M$. These continuations specify a single fixed
+input for each deterministic selector. Empty active intervals
+save no visits and can only add cost. ∎
+
+### Randomized selection with a release budget
+
+Fix integer $R\ge3$ and let $d=\lfloor(\log_R n)/2\rfloor$.
+In the common input, stage $i=1,\ldots,d$ consists of
+$k_i=R^{2i-1}$ positive rows, then one long negative of length
+$\ell_i=nR^{2i}$. Fill remaining rows with positives. This fits
+for large $n$ since the number of designated positives is at
+most $nR/(R^2-1)$. Define $K_i=\sum_{j\le i}k_j$.
+On this one input let $p_i$ be the probability of no active
+time in the positive block and $q_i$ the probability of any
+release during that stage, including its long negative. Count
+each boundary release in only one stage, including in stage $i$
+a release after the last positive and before the long negative.
+If the expected number of releases is at most $b$, then
+$\sum_i q_i\le b$.
+
+Consider these two fixed continuations per stage.
+
+* $P_i$ preserves the earlier stages and uses only positives from
+  the current block on. Its event count is
+  $E_i^+=6n+4(i-1+\sum_{j<i}\ell_j)$. The eager price is
+  $I_i^+=(1+\gamma)E_i^++3n$.
+* $N_i$ preserves the current long negative as well, then uses
+  only short negatives. Its event count is
+  $E_i^-=6n+4(n-K_i+\sum_{j\le i}\ell_j)$. Linked pays
+  $L_i^-=E_i^-+n+(n-1)K_i$. The clock at the end of stage $i$
+  is $e_i=E_i^--8(n-K_i-i)$.
+
+Couple the selector's coins across these inputs. The observed
+prefix in $P_i$ is shared through the positive block, and in
+$N_i$ through the entire stage. Let $\alpha$ be a claimed
+expected ratio valid on every input. Write $X_i=(n-1)k_i$ and
+$Y_i=2n+\gamma e_i$. The positive block costs $X_i$ extra
+without activation. An activation there followed by no release
+through the long negative costs at least $Y_i$. Therefore
+
+$$
+  \alpha I_i^+\ge E_i^++n+p_i X_i,\qquad
+  \alpha L_i^-\ge E_i^-+n+(1-p_i-q_i)Y_i.
+$$
+
+Eliminating $p_i$ and summing yields a finite certificate
+
+$$
+  b\ \ge\ \sum_{i=1}^d\left[
+  1+\frac{E_i^-+n}{Y_i}+\frac{E_i^++n}{X_i}
+  -\alpha\left(\frac{L_i^-}{Y_i}+\frac{I_i^+}{X_i}\right)
+  \right].
+$$
+
+Uniformly in the stage, the constant part is
+$1+1/\gamma+O_\gamma(1/R)$ and the coefficient of $-\alpha$
+is $1/\gamma+O_\gamma(1/R)$. Indeed the previous arms have
+total length $O(nR^{2i-2})$, the positive extra $X_i$ has
+order $nR^{2i-1}$, and $e_i$ has order $nR^{2i}$. Thus a
+fixed improvement below $1+\gamma$ requires
+$\Omega(\log n)$ expected releases on the common input, by
+choosing $R$ sufficiently large before increasing $n$. The
+input never depends on the realized random choices. ∎
+
+### Reproducible checks
+
+[Graph construction](../bench/vldb/crj/rectangle_proof/rebuild_worlds.py)
+checks degree equality, decisions against closure, calls and
+event identity between all three controls. It verifies 2,151
+continuation comparisons across two small deterministic cases,
+including each possible release event, and five stage clocks
+on three randomized constructions. These are finite prefix
+checks, without sampling online algorithms. The larger instances
+in the [receipt](../bench/results/crj-rectangle-proof/rebuild-bounds.json)
+use exact rational formulas only. For example at $r=512$ the
+deterministic lower bound exceeds 1.984. The large symbolic
+scales illustrate convergence and are not measured workloads.
+
+```sh
+python3 -B -m bench.vldb.crj.rectangle_proof.rebuild_bounds \
+    | cmp - bench/results/crj-rectangle-proof/rebuild-bounds.json
+```
