@@ -69,7 +69,7 @@ impl Snapshot for Recorder {
     }
 }
 
-fn record(line: &str, mut out: impl Write) {
+fn record(line: &str, mut out: impl Write, policy: Reuse) {
     let mut values = line
         .split_ascii_whitespace()
         .map(|t| t.parse::<i64>().unwrap());
@@ -109,7 +109,7 @@ fn record(line: &str, mut out: impl Write) {
         interrupt: None,
         budget: None,
     };
-    let empty = bgp.shared_empty(&patterns, &rows, None);
+    let empty = bgp.shared_empty(&patterns, &rows, None, policy);
     let calls = snap.calls.into_inner().unwrap();
     assert!(calls.len() <= SEEK_LIMIT);
     write!(out, "{index} {} {}", u8::from(empty), calls.len()).unwrap();
@@ -126,8 +126,13 @@ fn capture() {
         PathBuf::from(std::env::var_os("TL_GUARD_CASE_DIR").expect("missing fixture directory"));
     let input = BufReader::new(File::open(root.join("inputs.txt")).unwrap());
     let mut output = BufWriter::new(File::create_new(root.join("seeks.txt")).unwrap());
+    let policy = match std::env::var("TL_GUARD_REUSE").as_deref() {
+        Ok("exact") | Err(_) => Reuse::Exact,
+        Ok("minimal") => Reuse::Minimal,
+        _ => panic!("unknown proof reuse policy"),
+    };
     for line in input.lines() {
-        record(&line.unwrap(), &mut output);
+        record(&line.unwrap(), &mut output, policy);
     }
     output.flush().unwrap();
 }

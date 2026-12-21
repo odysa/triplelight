@@ -11,6 +11,12 @@ const ROW_LIMIT: usize = 32;
 type Pattern = [Slot; 3];
 type Mask = u16;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reuse {
+    Exact,
+    Minimal,
+}
+
 /// Each endpoint variable maps to the patterns where it occurs. The fixed
 /// predicate restriction leaves at most two endpoint variables per atom.
 struct Uses {
@@ -62,10 +68,32 @@ impl Uses {
         (active.count_ones() as usize != pats.len()).then_some(uses)
     }
 
-    fn same(&self, a: &[TermId], b: &[TermId]) -> bool {
-        self.entries[..self.len]
-            .iter()
-            .all(|&(slot, _)| a[slot] == b[slot])
+    /// A less constrained seed is mandatory too. Its eventual emptiness
+    /// certificate covers every stricter seed. Equal projections choose
+    /// their earliest representative to avoid circular justification.
+    fn covered(&self, policy: Reuse, rows: &[TermId], index: usize, row: &[TermId]) -> bool {
+        let candidates = match policy {
+            Reuse::Exact => &rows[..index * row.len()],
+            Reuse::Minimal => rows,
+        };
+        'candidate: for (j, other) in candidates.chunks_exact(row.len()).enumerate() {
+            if j == index {
+                continue;
+            }
+            let mut strict = false;
+            for &(v, _) in &self.entries[..self.len] {
+                if other[v] != row[v] {
+                    if policy == Reuse::Exact || other[v] != UNBOUND {
+                        continue 'candidate;
+                    }
+                    strict = true;
+                }
+            }
+            if strict || j < index {
+                return true;
+            }
+        }
+        false
     }
 
     fn shared<'a>(&'a self, row: &'a [TermId]) -> impl Iterator<Item = (usize, Mask)> + 'a {
@@ -93,6 +121,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         pats: &[Pattern],
         rows: &[TermId],
         trace: Option<&mut Trace>,
+        policy: Reuse,
     ) -> bool {
         let Some(uses) = Uses::disconnected(pats) else {
             return false;
@@ -106,12 +135,7 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         }
         let mut work = Work::default();
         let empty = rows.chunks_exact(self.w).enumerate().all(|(index, row)| {
-            // All earlier rows already have proofs. Only identical bindings
-            // on every relevant variable can reuse one in this invocation.
-            if rows[..index * self.w]
-                .chunks_exact(self.w)
-                .any(|prior| uses.same(row, prior))
-            {
+            if uses.covered(policy, rows, index, row) {
                 work.reused += 1;
                 return true;
             }
@@ -122,7 +146,11 @@ impl<S: Snapshot + ?Sized> Bgp<'_, S> {
         });
         if let Some(tr) = trace {
             tr.note("support_seeks", work.seeks);
-            tr.note("support_reuses", work.reused);
+            let key = match policy {
+                Reuse::Exact => "support_reuses",
+                Reuse::Minimal => "support_dominated",
+            };
+            tr.note(key, work.reused);
         }
         empty
     }
@@ -276,7 +304,8 @@ mod tests {
                 ground[1] = TermId(1);
                 for seed in [free, partial, ground] {
                     let live = extendable(&graph, &pats, seed);
-                    let empty = bgp.shared_empty(&pats, &seed, None);
+                    let empty = bgp.shared_empty(&pats, &seed, None, Reuse::Exact);
+                    assert_eq!(empty, bgp.shared_empty(&pats, &seed, None, Reuse::Minimal));
                     assert!(!empty || !live, "{bits} {cycle} {seed:?}");
                     if !cycle {
                         assert_eq!(empty, !live, "small star, bits={bits}, seed={seed:?}");
@@ -285,7 +314,11 @@ mod tests {
                     misses += usize::from(!empty && !live);
                 }
                 let batch = [partial, ground, free].concat();
-                if bgp.shared_empty(&pats, &batch, None) {
+                let exact = bgp.shared_empty(&pats, &batch, None, Reuse::Exact);
+                let minimal = bgp.shared_empty(&pats, &batch, None, Reuse::Minimal);
+                assert!(!exact || minimal);
+                assert_eq!(minimal, bgp.shared_empty(&pats, &free, None, Reuse::Exact));
+                if minimal {
                     assert!(!extendable(&graph, &pats, free));
                 }
             }
@@ -316,10 +349,10 @@ mod tests {
                 row
             })
             .collect();
-        assert!(bgp.shared_empty(&pats, &copies, None));
+        assert!(bgp.shared_empty(&pats, &copies, None, Reuse::Exact));
         let free = [UNBOUND; W];
-        assert!(!bgp.shared_empty(&pats, &[dead, free, dead].concat(), None));
-        assert!(!bgp.shared_empty(&pats, &[dead; ROW_LIMIT + 1].concat(), None));
+        assert!(!bgp.shared_empty(&pats, &[dead, free, dead].concat(), None, Reuse::Exact));
+        assert!(!bgp.shared_empty(&pats, &[dead; ROW_LIMIT + 1].concat(), None, Reuse::Exact));
         let distinct: Vec<_> = (0..ROW_LIMIT)
             .flat_map(|i| {
                 let mut row = free;
@@ -328,8 +361,50 @@ mod tests {
                 row
             })
             .collect();
-        assert!(!bgp.shared_empty(&pats, &distinct, None));
-        assert!(bgp.shared_empty(&pats, &distinct[..W * 16], None));
+        assert!(!bgp.shared_empty(&pats, &distinct, None, Reuse::Exact));
+        assert!(bgp.shared_empty(&pats, &distinct[..W * 16], None, Reuse::Exact));
+    }
+
+    #[test]
+    fn a_later_wildcard_may_cover_an_earlier_class_but_not_another_binding() {
+        let snapshot = Triples::new(&[[1, 10, 7], [7, 20, 1], [8, 30, 9]]);
+        let bgp = plan(&snapshot);
+        let pats = [
+            [Var(0), fixed(10), Var(1)],
+            [Var(2), fixed(20), Var(0)],
+            [Var(3), fixed(30), Var(4)],
+        ];
+        let mut dead = [UNBOUND; W];
+        dead[0] = TermId(1);
+        dead[2] = TermId(42);
+        let mut batch: Vec<_> = (0..ROW_LIMIT - 2)
+            .flat_map(|i| {
+                let mut row = dead;
+                row[4] = TermId(100 + i as u64);
+                row
+            })
+            .collect();
+        batch.extend(dead);
+        batch.extend(dead);
+        let before = batch.clone();
+        assert!(!bgp.shared_empty(&pats, &batch, None, Reuse::Exact));
+        assert!(bgp.shared_empty(&pats, &batch, None, Reuse::Minimal));
+        assert_eq!(before, batch);
+        let uses = Uses::disconnected(&pats).unwrap();
+        let survivors: Vec<_> = batch
+            .as_chunks::<W>()
+            .0
+            .iter()
+            .enumerate()
+            .filter(|(i, row)| !uses.covered(Reuse::Minimal, &batch, *i, *row))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(survivors, [ROW_LIMIT - 2]);
+        // The final live seed is incomparable with the sole dead representative.
+        batch[(ROW_LIMIT - 1) * W + 2] = TermId(7);
+        assert!(!bgp.shared_empty(&pats, &batch, None, Reuse::Minimal));
+        batch.extend(dead);
+        assert!(!bgp.shared_empty(&pats, &batch, None, Reuse::Minimal));
     }
 
     #[test]
