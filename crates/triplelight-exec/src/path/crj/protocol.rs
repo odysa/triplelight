@@ -314,7 +314,10 @@ impl Mode {
 pub(super) enum Layout { Plain, Suffix, Slot(SlotMode) }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum SlotMode { Direct, Bits, Linked, Minority, Prefix(SignRule) }
+pub(super) enum SlotMode {
+    Direct, Bits, Linked, Minority, Prefix(SignRule),
+    List { early: bool }, Bitmap { early: bool },
+}
 
 /// Which side of the occurrence chains to mark. These rules never change
 /// which pairs must be proved or which answer rows are accepted.
@@ -323,13 +326,17 @@ pub(super) enum SignRule { Exact, Twice, Guard }
 
 impl Layout {
     // The longer forms precede their prefixes.
-    const CONTROLS: [(&'static str, Self); 9] = [
+    const CONTROLS: [(&'static str, Self); 13] = [
         ("plain", Self::Plain), ("suffix", Self::Suffix),
         ("slotbits", Self::Slot(SlotMode::Bits)), ("slot", Self::Slot(SlotMode::Direct)),
         ("linked", Self::Slot(SlotMode::Linked)),
         ("minority-exact", Self::Slot(SlotMode::Prefix(SignRule::Exact))),
         ("minority-twice", Self::Slot(SlotMode::Prefix(SignRule::Twice))),
         ("minority-guard", Self::Slot(SlotMode::Prefix(SignRule::Guard))),
+        ("minority-list-exact", Self::Slot(SlotMode::List { early: true })),
+        ("minority-list", Self::Slot(SlotMode::List { early: false })),
+        ("minority-bitmap-exact", Self::Slot(SlotMode::Bitmap { early: true })),
+        ("minority-bitmap", Self::Slot(SlotMode::Bitmap { early: false })),
         ("minority", Self::Slot(SlotMode::Minority)),
     ];
 }
@@ -398,7 +405,8 @@ fn replay_controls_round_trip_only_staged_schedules() {
         }
     }
     for invalid in ["plain", "plain2", "plain-auto", "suffix-plain1", "suffix-meeting", "plain-solo4", "minority-guard",
-        "minority-exact-solo4", "minority-twice-meeting", "minority-guard-minority4"] {
+        "minority-exact-solo4", "minority-twice-meeting", "minority-guard-minority4",
+        "minority-list", "minority-bitmap-exact", "minority-list-guard1", "minority-bitmap-exact-solo1"] {
         assert!(Config::parse(invalid).is_none());
     }
 }

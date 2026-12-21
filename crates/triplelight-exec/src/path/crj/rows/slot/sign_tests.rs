@@ -75,7 +75,7 @@ fn guard_rejects_a_tight_double_that_costs_more_than_the_full_sweep() {
                 loan.table.commit(id, id == 0);
             }
             let choice = loan.choose(&space).unwrap();
-            let marked = loan.mark(choice.complement, &space).unwrap();
+            let marked = loan.mark(&choice, &space).unwrap().rows;
             assert_eq!((choice.labels, marked), expected);
             loan.compact(choice.complement, &space);
         }
@@ -85,7 +85,10 @@ fn guard_rejects_a_tight_double_that_costs_more_than_the_full_sweep() {
 
 #[test]
 fn early_certainty_never_excuses_a_missing_proof_after_the_prefix() {
-    for rule in RULES {
+    for mode in RULES.into_iter().map(SlotMode::Prefix).chain([
+        SlotMode::List { early: true },
+        SlotMode::Bitmap { early: true },
+    ]) {
         for positive in [false, true] {
             let input = bag(&[32, 2, 1]);
             let mut rows = input.clone();
@@ -98,7 +101,7 @@ fn early_certainty_never_excuses_a_missing_proof_after_the_prefix() {
                     &mut table,
                     &mut space,
                     &mut Meter::default(),
-                    SlotMode::Prefix(rule),
+                    mode,
                 )
                 .unwrap();
                 loan.table.commit(0, positive);
@@ -106,9 +109,62 @@ fn early_certainty_never_excuses_a_missing_proof_after_the_prefix() {
                 let choice = loan.choose(&space).unwrap();
                 assert_eq!(choice.labels, 1);
                 assert_eq!(choice.complement, positive);
-                assert!(loan.mark(choice.complement, &space).is_none());
+                assert!(loan.mark(&choice, &space).is_none());
             }
             assert_eq!(rows, input);
+        }
+    }
+}
+
+#[test]
+fn a_missing_label_or_interrupt_rolls_back_even_after_the_index_replaces_weights() {
+    use crate::{Interrupt, MemoryBudget};
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+
+    // Alternating signs require all 128 labels for the exact certificate.
+    let input = bag(&[1; 128]);
+    for mode in [
+        SlotMode::List { early: true },
+        SlotMode::List { early: false },
+        SlotMode::Bitmap { early: true },
+        SlotMode::Bitmap { early: false },
+    ] {
+        for cancel in [false, true] {
+            let mut rows = input.clone();
+            let interrupt = Interrupt::new();
+            let budget = MemoryBudget::new(1 << 20);
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                let mut table = Table::new();
+                let mut space = Space::new(Some(&budget), 0, Some(&interrupt)).unwrap();
+                let mut loan = Loan::group(
+                    &mut rows,
+                    (0, 1),
+                    &mut table,
+                    &mut space,
+                    &mut Meter::default(),
+                    mode,
+                )
+                .unwrap();
+                for id in 0..127 {
+                    loan.table.commit(id, id % 2 == 0);
+                }
+                if cancel {
+                    loan.table.commit(127, false);
+                    let choice = loan.choose(&space).unwrap();
+                    assert_eq!(choice.labels, 128);
+                    interrupt.cancel();
+                    let _ = loan.mark(&choice, &space);
+                } else {
+                    assert!(loan.choose(&space).is_none());
+                }
+            }));
+            if cancel {
+                assert!(result.unwrap_err().is::<crate::limits::Interrupted>());
+            } else {
+                result.unwrap();
+            }
+            assert_eq!(rows, input);
+            assert_eq!(budget.used(), 0);
         }
     }
 }
