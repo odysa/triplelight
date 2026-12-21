@@ -99,7 +99,7 @@ impl Mask {
 }
 
 impl Bits {
-    fn slice(&self, start: usize, count: usize, w: &mut Work) -> u64 {
+    pub(in super::super) fn slice(&self, start: usize, count: usize, w: &mut Work) -> u64 {
         if count == 0 {
             return 0;
         }

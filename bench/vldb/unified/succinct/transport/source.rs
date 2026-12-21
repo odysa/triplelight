@@ -66,7 +66,8 @@ impl Sweep<'_> {
         let m = self.cuts.ones();
         let objects = self.objects.restore(n, self.budget, w);
         let mut tags = vec![0; m];
-        self.owners(&mut tags, &mut vec![0; m.min(self.budget - n - m)], w);
+        self.index
+            .owner_tags(&mut tags, &mut vec![0; m.min(self.budget - n - m)], w);
         for p in 0..self.index.domain[1].len() {
             let rows = self.index.p_rows(p, w);
             let edges = self.cuts.expand(rows.clone(), w);
@@ -104,7 +105,7 @@ impl Sweep<'_> {
     /// swap places one row permanently, so the cycle pass is linear.
     fn transpose_programs(&self, m: usize, shift: usize, w: &mut Work) -> (Vec<u32>, Vec<u32>) {
         let mut tags = vec![0u32; m];
-        self.owners(&mut tags, &mut vec![0; m / 2], w);
+        self.index.owner_tags(&mut tags, &mut vec![0; m / 2], w);
         let mut ends = vec![0u32; self.index.domain[0].len()];
         for &s in &tags {
             ends[s as usize] += 1;

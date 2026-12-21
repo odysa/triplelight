@@ -309,6 +309,18 @@ impl Matrix {
         if !self.layers.is_empty() {
             w.sorted += r.len() as u64;
         }
+        self.carry_tail(r, tags, tmp, w, emit)
+    }
+
+    /// Continue an already charged radix traversal in numeric symbol order.
+    pub(in super::super) fn carry_tail(
+        &self,
+        r: Span,
+        tags: &mut [u32],
+        tmp: &mut [u32],
+        w: &mut Work,
+        emit: &mut Leaf,
+    ) -> bool {
         descend(&self.layers, r, 0, tags, tmp, w, emit)
     }
 }

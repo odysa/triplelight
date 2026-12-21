@@ -150,7 +150,7 @@ impl Sweep<'_> {
         let objects = self.objects.restore(n, self.budget, w);
         let mut arena = vec![0; reserve];
         let (owners, tmp) = arena.split_at_mut(m);
-        self.owners(owners, tmp, w);
+        self.index.owner_tags(owners, tmp, w);
         if compact {
             let used = self.compact(owners, tmp, w);
             debug_assert_eq!(used, kept);
