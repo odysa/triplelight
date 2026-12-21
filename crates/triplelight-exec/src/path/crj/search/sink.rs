@@ -238,7 +238,7 @@ impl Searches<'_> {
                 let roots = (f,r);
                 let mut links = Links::new(table);
                 let mut proof = self.trivial(pair, meter)
-                    .or_else(|| self.known(pair, f, r, &mut None, space))
+                    .or_else(|| self.known(pair, (f, r), None, &mut None, space))
                     .or_else(|| self.new_meeting(roots, marks, space).then_some(Proof::Meet));
                 if proof.is_none() {
                     let plan = Plan::new(pair, self.p?, roots, wide, Contacts::Both);

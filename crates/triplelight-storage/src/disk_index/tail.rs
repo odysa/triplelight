@@ -1,7 +1,7 @@
 //! Two-key prefix traversal on a retained disk permutation. A cursor pins
 //! one decoded block while the callback runs, even for nested index reads.
 
-use super::{Cursor, LINEAR_STEP, find_row_from, row_lt};
+use super::{Cursor, Hint, LINEAR_STEP, find_row_from, row_lt};
 use crate::Probe;
 use crate::model::TermId;
 use std::io;
@@ -12,6 +12,14 @@ impl Probe for Cursor<'_, 3> {
     }
     fn seek(&mut self, prefix: &[TermId], target: TermId) -> io::Result<Option<TermId>> {
         self.seek_value(prefix, target)
+    }
+
+    fn next_in_frame(&mut self, prefix: &[TermId; 2], last: TermId) -> Option<Option<TermId>> {
+        self.hint.next_in_frame(prefix, last)
+    }
+
+    fn in_frame(&self, prefix: &[TermId; 2], key: TermId) -> Option<bool> {
+        self.hint.in_frame(prefix, key)
     }
 
     /// Locate the prefix once per block. The cursor pins the decoded block,
@@ -93,6 +101,37 @@ impl Probe for Cursor<'_, 3> {
     }
 }
 
+impl Hint<3> {
+    pub(super) fn at_fence(&self) -> Option<usize> {
+        let (block, rows) = self.rows.as_ref()?;
+        (self.offset + 1 == rows.len()).then_some(*block)
+    }
+
+    pub(super) fn next_in_frame(
+        &mut self,
+        prefix: &[TermId; 2],
+        last: TermId,
+    ) -> Option<Option<TermId>> {
+        let (_, rows) = self.rows.as_ref()?;
+        let at = self.offset;
+        if rows.get(at)? != &[prefix[0], prefix[1], last] {
+            return None;
+        }
+        let row = rows.get(at + 1)?;
+        self.offset = at + 1;
+        Some((row[..2] == *prefix).then_some(row[2]))
+    }
+
+    pub(super) fn in_frame(&self, prefix: &[TermId; 2], key: TermId) -> Option<bool> {
+        let (_, rows) = self.rows.as_ref()?;
+        let target = [prefix[0], prefix[1], key];
+        if target < *rows.first()? || target > *rows.last()? {
+            return None;
+        }
+        Some(rows.binary_search(&target).is_ok())
+    }
+}
+
 impl Cursor<'_, 3> {
     fn walk_tail(
         &mut self,
@@ -133,6 +172,61 @@ impl Cursor<'_, 3> {
 mod tests {
     use super::*;
     use crate::disk_index::{DiskIndex, write_index};
+
+    #[test]
+    fn resident_advances_and_membership_respect_frame_fences_and_stale_offsets() {
+        let path = std::env::temp_dir().join(format!("rdf-index-resident-{}", std::process::id()));
+        let mut rows = Vec::new();
+        for key in 1..=4 {
+            rows.extend((1..=391).map(|i| [TermId(5), TermId(key), TermId(3 * i)]));
+        }
+        rows.push([TermId(6), TermId(4), TermId(u64::MAX)]);
+        let mut bytes = Vec::new();
+        write_index(&mut bytes, rows.iter().copied()).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+        let index = DiskIndex::<3>::open(&path).unwrap();
+        let mut cursor = index.cursor();
+        for key in [3, 1, 4, 2] {
+            let prefix = [TermId(5), TermId(key)];
+            let mut current = cursor.seek(&prefix, TermId(0)).unwrap().unwrap();
+            for i in 1..=391 {
+                assert_eq!(current, TermId(3 * i));
+                assert_eq!(cursor.in_frame(&prefix, current), Some(true));
+                assert_eq!(cursor.next_in_frame(&prefix, TermId(3 * i - 1)), None);
+                assert_eq!(
+                    cursor.next_in_frame(&[TermId(6), TermId(key)], current),
+                    None
+                );
+                if let Some(found) = cursor.in_frame(&prefix, TermId(3 * i - 1)) {
+                    assert!(!found);
+                }
+                let step = cursor.next_in_frame(&prefix, current);
+                if ((key - 1) * 391 + i) % 256 == 0 {
+                    assert_eq!(step, None);
+                } else if i == 391 {
+                    assert_eq!(step, Some(None));
+                } else {
+                    assert_eq!(step, Some(Some(TermId(3 * (i + 1)))));
+                }
+                let y =
+                    step.unwrap_or_else(|| cursor.seek(&prefix, TermId(current.0 + 1)).unwrap());
+                if let Some(value) = y {
+                    current = value;
+                } else {
+                    assert_eq!(i, 391);
+                }
+            }
+        }
+        assert_eq!(cursor.count(&[TermId(6)]).unwrap(), 1);
+        let prefix = [TermId(6), TermId(4)];
+        assert_eq!(
+            cursor.seek(&prefix, TermId(0)).unwrap(),
+            Some(TermId(u64::MAX))
+        );
+        assert_eq!(cursor.next_in_frame(&prefix, TermId(u64::MAX)), None);
+        assert_eq!(cursor.in_frame(&prefix, TermId(u64::MAX)), Some(true));
+        std::fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn cursor_intersects_sparse_and_dense_candidates_across_blocks() {

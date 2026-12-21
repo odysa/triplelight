@@ -16,6 +16,30 @@ class CheckTrials(unittest.TestCase):
         for name in DEFAULT_POLICIES:
             controls(name)
 
+    def test_frame_selection_resets_and_preserves_past_receipts(self):
+        from argparse import Namespace
+        from unittest.mock import patch
+        from worker import worker_env
+        base = controls("meeting")
+        self.assertNotIn("frame", base)
+        for policy in ("control", "advance", "range", "direct", "meeting", "packed", "carry"):
+            name = "frame-" + policy
+            self.assertEqual(controls(name), dict(base, frame=policy))
+            args = Namespace(**controls(name), frame_order=True)
+            self.assertEqual(worker_env(args)["TL_CRJ_FRAME_ORDER"], "1")
+            args.frame_order = False
+            env = worker_env(args)
+            self.assertEqual(env["TL_CRJ_FRAME"], policy)
+            self.assertNotIn("TL_CRJ_FRAME_ORDER", env)
+            with self.assertRaises(ValueError):
+                check_settings({name: controls(name)}, {name: base})
+        for name in ("frame-off", "frame-", "frame-unknown", "frame-frame-packed"):
+            with self.assertRaises(ValueError):
+                controls(name)
+        with patch.dict("os.environ", TL_CRJ_FRAME_ORDER="1", TL_CRJ_FRAME="carry"):
+            for name in ("meeting", "disabled", "main"):
+                self.assertFalse(any(k.startswith("TL_CRJ_FRAME") for k in worker_env(Namespace(**controls(name)))))
+
     def test_mirrors_balance_time_and_rotate(self):
         order = list(schedule(["main", "paired", "meeting"], 3))
         for i in range(3):
