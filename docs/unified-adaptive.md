@@ -4255,3 +4255,158 @@ matching in revision 26 took 223.52 ms in a separate run.
 python3 -B "$d/reach_panel.py" "$new_known" --delayed --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/reach_panel.py" "$new_online" --delayed --mode online --binary /tmp/tl-panel --input "$registered_dumps"
 ```
+
+## Revision 28. Price a whole search prefix, including its shared blocks
+
+### Objective and online algorithm
+
+The layer and byte counterexamples motivate a combined metric
+
+```text
+J(x) = bytes of the union of all P(r,xᵣ)
+     + sum of c(r,k) over all roots r and 1 ≤ k ≤ xᵣ.
+```
+
+Let J* be its minimum over feasible prefix vectors. Omit the
+common footer. Require positive deterministic action prices
+known before advancing their layers. Three sensitivity settings
+use 4,096 per layer, 8 per frontier position or 64 per frontier
+position. A position is an ID in one root's frontier even if
+several roots share that ID. The 8-unit case counts one
+unsigned ID, and 64 gives that work eight times the weight.
+The numbers are comparisons in chosen units. They do not
+estimate clock time, device reads or actual cache misses.
+
+```text
+Before
+  current directory misses → block credits → execute available layers
+After
+  current directory misses ──┐
+                             ├→ common credit rule → fetch selected blocks
+  private root-layer actions ┘                    → or execute priced layers
+```
+
+Add a private object of weight c(r,k) to every next layer.
+For any unresolved pair, advancing at least one endpoint is
+necessary. That endpoint requires both its missing physical
+blocks and its next private object. The revision 26 conflict
+argument therefore applies to arbitrary combinations of
+these objects. At most 128 private slots are live. Their keys
+are disjoint from file offsets. A slot is reused only after
+consuming its action. Unfinished credits cannot move to a later
+layer. The [implementation](../bench/vldb/unified/adaptive/paged/read/reach/cache/cover.rs)
+prices visible blocks in file order followed by private objects
+in root order. It uses the three-way selection of revision 27.
+If any selected file blocks remain, open only those and survey
+again. Otherwise consume the selected actions and advance those
+fully resident layers together. An unresolved pair cannot
+stall, since the chosen cover contains all current obligations
+on at least one side. A payment step opens a new block or
+executes a layer. With D, F and R as before, J+R=2D−F and
+D≤J*. Thus J≤2J*. In particular the guarantee applies to
+one chosen price metric at a time. It makes no simultaneous
+claim at other price settings.
+
+Recounting each pending lane is linear in total pending root
+positions per survey. The first implementation also does this
+for flat pricing. Each lane expands each ID at most once,
+and a graph of n triples has at most 2n endpoint IDs plus the
+lane seed. The implementation conservatively rejects zero rates
+and any rate for which the archive plus 128(2n+1) actions at
+that rate could overflow a 64-bit total.
+
+### An exact oracle parameterized by direction overlap
+
+The [oracle](../bench/vldb/unified/adaptive/joint_model.py)
+uses graph cuts with binary costs and hard implications, an
+established [optimization method](https://www.robots.ox.ac.uk/~cvrg/trinity2005/kolmogorov_zabih_pami04.pdf#page=4).
+The question here is which *physical* block prices can be added
+directly to the prefix cut. A physical block can have opposite
+purchase polarities when it appears on both axes.
+
+1. Restrict a root to the largest threshold of any incident
+   demand. A positive demand uses its distance as the threshold
+   for either side. A negative demand uses the corresponding
+   exhaustion depth. Removing later layers cannot invalidate
+   any certificate.
+2. Pay the union of all forced blocks from the maximal false
+   cells. For each other block, record the first required layer
+   on every root within the thresholds. Blocks with identical
+   lists are needed by exactly the same prefix vectors, so
+   merge them and sum their costs.
+3. Construct the revision 25 prefix network with the private
+   action costs as finite capacities. For a group appearing
+   only forward, charge its price on the sink side and add hard
+   arcs from that group to each first-use layer. Buying a
+   forward layer on the sink side then requires the group on
+   the sink side. For a reverse-only group reverse these arcs
+   and charge on the source side. The finite capacity of a cut
+   is exactly the work plus the selected groups. Every
+   feasible prefix vector induces such a cut at its actual cost.
+4. For a mixed group of price w, use two independent copies at
+   prices ⌊w/2⌋ and ⌈w/2⌉ with opposite polarities. A feasible
+   physical purchase can always buy both copies, hence this
+   gives a lower bound. Evaluate the resulting prefixes with
+   actual union prices for an upper bound. If a gap remains,
+   some mixed group has disagreeing purchase decisions. Branch
+   on paying the whole group unconditionally or forbidding
+   both copies. These cases exhaust all physical solutions.
+   Prune when the lower bound reaches the best feasible cost.
+   Hard capacities exceed the sum of every file and work cost.
+
+With g mixed support groups, the full binary tree has at most
+2^(g+1)−1 min-cut nodes. This concerns the untimed oracle.
+The network has one vertex per layer plus at most two per
+group. In addition to prefix and false-cell arcs it needs one
+implication per group and affected root. The two construction
+schedules and nine packets give 18 cases. After forcing, 16
+have g=0. Only the four-fifths graph has remaining overlap.
+Its 20 and 16 mixed blocks collapse to 4 and 6 groups.
+At flat price the oracle visited 9 and 13 cuts respectively.
+The two position prices required just one cut apiece. Price
+zero independently reproduced all 18 earlier file optima.
+Direct enumeration checks the cut and branching on 162 small
+distance and demand combinations. The Rust search additionally
+checks all 512 three-ID graphs with both closures, two demand
+lists and all three rates against brute-force prefix vectors.
+
+### Diagnostics
+
+[Known length](../bench/vldb/unified/adaptive/evidence/joint-auto-v28.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/joint-online-v28.jsonl)
+use `f271ca639fb2276a77904db56c7be47d4ab66b86`. All 216 query
+processes agreed with independent replay, including every
+private charge and credit update. Across all 18 cases the
+largest measured J/J* was 1.654 or less at flat price, 1.301
+or less at 8 per position and 1.878 or less at 64 per
+position. All controls were also evaluated under all three
+metrics. The table gives known-length citations with identical
+packet and archive. Timing and RSS are local diagnostics.
+
+| Policy | File bytes with footer | Layers | Positions | J/J* at 8 | Mean ms | Peak RSS bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Cached matching | 1,329,300 | 180 | 105,740 | 1.355 | 298.21 | 10,027,008 |
+| Delayed block cover | 1,320,492 | 339 | 219,981 | 1.919 | 368.21 | 9,158,656 |
+| 4,096 per layer | 1,329,300 | 159 | 71,160 | 1.183 | 195.61 | 9,568,256 |
+| 8 per position | 1,329,300 | 145 | 39,521 | 1.025 | 128.88 | 9,289,728 |
+| 64 per position | 1,329,300 | 149 | 45,741 | 1.056 | 137.48 | 9,338,880 |
+| 64 with exact transfer | 1,329,300 | 149 | 45,741 | 1.056 | 332.57 | 9,961,472 |
+
+At 8 per position on this input J*=1,329,272+275,800.
+The online algorithm spends 1,329,272+316,168. The alternative
+online construction uses 45,584 positions and 150 layers at
+the same rate, with 133.38 ms versus 272.97 for cached
+matching. Both policies there read 1,372,468 bytes. On
+known-length ontology the 8-unit reader also finds the
+optimal combined cost of 278,680, but takes 2.92 ms versus
+2.70 for cached matching. On equal groups it reads 123,812
+bytes versus 62,884 for delayed cover and takes 28.56 ms
+versus 15.02. Flat or position pricing can spend on the wrong
+direction before an easy exhaustion. The compressed transfer
+still costs time on both real inputs. These comparisons do
+not establish a general execution speedup or an event bound.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --joint --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --joint --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```
