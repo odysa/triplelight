@@ -978,3 +978,247 @@ done
 The earlier receipt uses `--factor contact` with the corresponding
 earlier test executable and `--policy sample`. Logs, graph dumps and
 worker artifacts stay in the fresh private output directory.
+
+## Exact offline cuts for products with exceptions
+
+The [sparse oracle](../bench/vldb/crj/rectangle_proof/sparse_cut.py)
+computes both an optimal retained prefix vector and the weighted scalar.
+It uses the same three private proof models and fixed exterior set as
+the online rule. It can handle a few failures of the linear-time
+first-contact formula without building a staircase per product cell.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    D[All product cells] --> A[All complete tapes]
+    A --> E[Explicit staircases] --> C[Cut]
+  end
+  subgraph After
+    B[First arrivals] --> U[Bucket exceptions]
+    U --> H[Limited prefixes]
+    H --> J[Exception staircases]
+    H --> M[Implications for omitted roles]
+    M --> K[One cut on retained levels]
+    J --> K
+    U --> S[Signed mass corrections]
+    K --> V[Optimal prefixes]
+  end
+```
+
+**Theorem.** Write $N$ for active role count, $U$ for exception
+count, $P$ for distinct private tape positions inspected and $J$ for
+the number of staircase clauses for exceptions after clipping.
+There is an exact cut with at most $3P+2$ vertices and $10P+J$
+arcs. Only exceptions need explicit cells. Here $U$ can equal the
+product size. This is a bound on representation and probes. It
+excludes adjacency construction, set intersections, sorting and flow
+time. The online scheduler cannot consult the answer to this cut.
+
+### Sufficient prefixes
+
+Inspect the first token per active role. Empty roles settle all non-free
+incidences negatively. Use the grouped exceptions above to list the
+remaining unknowns in expected $O(N+U)$ dictionary work after reading
+the factors. Call these the hard pairs. Account for their signs by
+subtracting the negative mass of each row before the final checked
+multiplication. Ordinary live pairs are positive.
+
+In `axis` mode, extend each role until it reaches every hard goal
+or exhausts. Let $H$ be the sum of these lengths. This is feasible.
+For `packing` and `delete` first get a feasible vector of cost $B$ by
+taking paired steps on unresolved hard pairs only, reusing progress
+and checking for the allowed proofs. Stop each tape's subsequent
+axis scan at the cap below. Set $B=H$ in `axis` mode.
+
+An optimum exists within the scanned lengths except possibly where
+an empty opposite role is omitted. Indeed, if a level exceeds its
+uncapped stopping point, truncate it there. It still settles all
+incident hard pairs alone. Ordinary live pairs with both endpoints
+present have a first-contact proof. A lost positive proof against
+an omitted opposite role required a distinct direct discovery among
+the released tokens. Restore the first token of that opposite role
+instead, one per lost proof. Repeat. A cap that stops a scan early
+already bounds every solution costing at most $B$.
+
+Omitting an empty role requires **every** opposite role to exhaust
+except a possible free equal-ID partner. For each shore facing any
+empty roles, continue scans until exhausted or capped, using $B$
+as the cap if none is supplied. Stop the entire shore if its exposed
+sum exceeds $2B$. Each exposed length is at most $B$, so even deleting
+any single role then leaves more than $B$ tokens. No such omission
+can occur in an optimum. This handles the only remaining reason to
+need extra levels. For `axis` the total satisfies $P\le4H+2$.
+
+### Caps from the sensitivity of a lower bound
+
+Use the earlier marked-role bound on **all** non-free requests.
+Let $L$ be the number of marks plus a maximum matching on the
+unmarked remainder. We know signs after paired service, even when a
+role could not settle a pair alone at its current level. For each
+mark choose one witnessing edge. Count both endpoints of every
+chosen edge and every matching edge, giving incidence counts $c_i$
+with $\sum_i c_i=2L$. Even if mark and witness choose the same edge
+for opposite charges, the charged tokens are distinct. At least
+$L-c_i$ purchases must occur outside role $i$. Consequently a
+feasible vector of cost at most $B$ satisfies
+
+$$
+ x_i\le \min(B,B-L+c_i),\qquad P\le2L+N(B-L).
+$$
+
+The probe bound follows by applying the cap to the exposed length
+of every tape. The `packing` method uses this cap. For `delete`,
+remove just role $i$ from demand, keeping the graph, tapes and domain
+unchanged. Recompute the lower bound $L_{-i}$ on the remaining
+rectangle. The restriction of any feasible allocation is feasible
+there. Surviving witnesses and matching edges that avoided $i$
+still give disjoint charges. Hence
+
+$$
+ x_i\le B-L_{-i}\le B-L+c_i .
+$$
+
+All deletion bounds together take expected $O(N+U)$ operations
+given the hard signs. For each live role search the opposite live
+list until finding two witnesses or reaching the end. A rejected
+candidate is a free diagonal, a first direct proof by the opposite
+endpoint, or a negative exception. There is at most one diagonal
+per row, at most one such direct rejection per opposite role, and
+at most $U$ negative exceptions per orientation. Record which roles
+have a sole witness at each opposite endpoint. Deleting $i$ removes
+its own mark if present and loses precisely the opposite marks for
+which it was the sole witness. Adjust the unmarked sizes accordingly.
+Their smaller size gives the residual matching except for equal-ID
+singletons under star. When a side shrinks to one there were at
+most two old entries, and when it grows to one the new identity is
+known. This gives constant work per deletion after the searches.
+
+### Exact implications
+
+Use ordinary prefix closure and the
+[staircase cut](crj-theory.md). In each scanned hard pair keep
+direct or exhaust thresholds and admissible meetings. Replace any
+unreached axis by a threshold one beyond its exposed length, which
+is always false in the network. A completed direct prefix dominates
+any later meeting on that axis. A clipped axis cannot go farther in
+a cost-$B$ solution. Use $B+1$ as the prohibitive capacity.
+
+For ordinary cells, being present means purchasing the first token.
+With both live roles present, their proof is automatic. It remains
+to constrain solutions that omit a partner.
+
+* A direct discovery of live $t$ at depth $d$ requires
+  $F_s\ge d$ or $R_t\ge1$. Include the symmetric rule. Omit all
+  free identities. Hard staircases already entail these clauses.
+* An unfinished tape cannot settle a pair alone unless it has
+  reached its partner. Force the first token at every partner
+  missed by any unfinished incident tape. For each partner count
+  direct discoveries across unfinished tapes. Compare with the
+  number of such tapes minus any free diagonal. Finished tapes
+  cannot have missed a reachable target.
+* For every empty opposite role require its first token or the
+  full prefix at each incident counterpart. A missing full level
+  is false. Encode the empty roles' first-token requirements by
+  shared prefix and suffix implication chains, linking each
+  counterpart to at most two ranges to exclude any star diagonal.
+
+These implications are necessary, and sufficient by considering
+omission on either side. A forward threshold is selected on the
+sink side and a reverse threshold on the source side. In that
+convention an OR is a prohibitive forward-to-reverse arc. Keep
+only first, complete and clause thresholds, dropping redundant
+direct clauses when a partner is forced. Rounding down to the last
+retained level preserves feasibility. Price the difference from
+the preceding level. There are at most $P$ level nodes and $2N$
+range nodes besides source and sink. Unary and chain arcs need
+at most $2P$, forced and direct rules at most
+$N+P$, range interiors and links at most $6N$, and hard pairs $J$.
+The bound follows since $N\le P$.
+
+### Independent finite checks and large products
+
+The [sparse ledger](../bench/results/crj-rectangle-proof/sparse.json)
+uses the same 15,360 grid and 2,000 seeded cases as the live ledger.
+[Checks](../bench/vldb/crj/rectangle_proof/sparse_checks.py) compare
+each vector against every explicit staircase, the scalar against
+independent relational closure and the cost against the full Cartesian
+cut. A second solver rules out a cheaper vector **without using flow or
+clauses**. It branches on a currently unresolved cell, raising each
+endpoint just enough for a candidate witness. Every improvement must
+dominate at least one branch. Prune branches already at the claimed
+cost. This covered every finite case in 157,085 search nodes total,
+with 10,376 in the largest tree. All four oracle variants agreed.
+
+| Cases | Axis reads | Packing reads | Deletion reads | Deletion arcs at unit levels | Deletion arcs at retained levels |
+|---|---:|---:|---:|---:|---:|
+| Grid | 144,982 | 139,678 | 138,798 | 319,162 | 205,292 |
+| Seeded | 111,945 | 108,040 | 107,617 | 269,368 | 121,575 |
+
+Deletion used fewer reads in 3,628 cases than axis probing and in
+989 cases than packing. No read increase occurred here. Arc count
+can rise as cuts clip more options. The ledger retains all 22
+increases from axis to packing and both increases from packing to
+deletion. Each record gives the global zero-based case index, then
+the three read counts and the three arc counts in that order. Grid
+case 1,892 falls from 16 reads to 12 while arcs rise from 19 to 23.
+
+For larger synthetic tests use positive closure, unit masses,
+unrestricted meetings and $n=32{,}768$ distinct keys on each side.
+Each row below describes **1,073,741,824 potential cells**. An event
+is a private BFS step. The last two columns give offline probing with
+deletion caps and the directed arcs of its final cut. The grouped
+online control is the independent reference implementation.
+
+| Shape | Exceptions | True cells | OPT | Online | Reads | Arcs |
+|---|---:|---:|---:|---:|---:|---:|
+| Outlier | 32,767 | 1,073,741,824 | 98,303 | 131,070 | 131,070 | 294,907 |
+| Detour | 32,768 | 1,073,741,824 | 65,538 | 65,540 | 196,612 | 491,521 |
+| Negative | 32,768 | 1,073,709,056 | 65,538 | 65,540 | 229,378 | 557,054 |
+| Overlap | 1 | 1,073,741,823 | 131,069 | 196,604 | 196,604 | 196,609 |
+
+Here are independent proofs for $n\ge2$. Start with $n-1$ ordinary
+sources entering a hub $h$ and $n$ ordinary targets leaving it.
+The hub has the smallest ID. All roles in the ordinary product are
+marked, giving $2n-1$ disjoint charges using only ordinary roles.
+One first token at each attains them.
+
+* **Outlier.** Add one source with direct edges to all targets.
+  Each such edge must be seen in at least one direction. There
+  is no interior meeting, and the edge tokens are distinct from
+  ordinary charges. Reverse lists reach the hub first and outlier
+  second. Take all ordinary first tokens and all second reverse
+  tokens, attaining $3n-1$.
+* **Detour.** Add $s\to x\to h$ through a new vertex. Three
+  forward steps at $s$ suffice in addition to the ordinary tokens.
+  A shorter prefix requires each reverse tape to reach $x$ or $s$
+  after its first hit and list end. This costs at least $3n$
+  reverse steps, giving the lower bound $2n+2$.
+* **Negative.** Add $s\to x$ with $x$ a separate sink. Either the
+  new source exhausts in three events, or all target tapes must
+  exhaust at $2n+1$ each. The optimum is $2n+2$.
+* **Overlap.** Remove one ordinary target and include $h$ on both
+  shores. The negative $(h,h)$ requires exhaustion in one direction
+  at cost $2n-1$. All $2(n-1)$ peripheral marks remain necessary,
+  and the corresponding first events suffice. Hence the optimum
+  is $4n-3$. With direct proofs alone the optimum is
+  $n^2+2n-2$. Each peripheral pair needs its own direct discovery.
+  A matching forces at least $n-1$ peripheral tapes to pay a hub
+  hit and list end before such a discovery. Exhausting the hub
+  forward and scanning every peripheral forward tape through the
+  last target attains the bound.
+
+At $n=128$ the detour required 33,411 axis reads, 900 with packing
+and 772 with deletion. The corresponding negative case needed
+33,026, 1,025 and 898. We did not expand these two quadratic axis
+controls at $n=32{,}768$. An early unit-level run on the large
+overlap was manually interrupted inside blocking flow. The ledger
+labels that pilot separately. Only $n=8,128$ have completed
+unit-level comparisons for all four shapes. The billion-cell tests
+give exact logical work counts on small graphs. They do not measure
+billion-triple execution or establish a latency or memory advantage.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
+python3 -B -m bench.vldb.crj.rectangle_proof.sparse_checks \
+    | cmp - bench/results/crj-rectangle-proof/sparse.json
+```
