@@ -6,6 +6,9 @@
 //! label and is removed on reverse exhaustion. A row processes labelled
 //! groups first. Columns migrating from pending never need a second
 //! visit during that row. Empty groups leave the active list in O(1).
+mod weighted;
+pub(in crate::path) use weighted::{Weighted, sweep};
+
 use super::{
     Crj, Mark, TermId,
     labels::{Labels, Pending},
@@ -18,6 +21,7 @@ const PENDING: usize = 0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::path) enum Strategy {
+    Cells,
     Retire,
     Hub,
     Matching,
@@ -48,24 +52,41 @@ struct Axis {
 
 impl Axis {
     fn new(values: &[TermId], check: impl Fn()) -> Self {
+        Self::collect(values.iter().map(|&id| (id, 1)), None, check)
+            .expect("a flat axis contains exactly one occurrence per entry")
+    }
+
+    // Validate the producer's checked mass while building the index.
+    // Flat inputs may repeat keys and have unit weights by construction.
+    fn collect(
+        values: impl ExactSizeIterator<Item = (TermId, u64)>,
+        mut expected: Option<u128>,
+        check: impl Fn(),
+    ) -> Option<Self> {
         let mut axis = Self {
             keys: Vec::with_capacity(values.len()),
             mass: Vec::with_capacity(values.len()),
             rank: IdMap::default(),
         };
         axis.rank.reserve(values.len());
-        for (i, &key) in values.iter().enumerate() {
+        for (i, (key, weight)) in values.enumerate() {
             if i.is_multiple_of(4096) {
                 check()
+            }
+            if let Some(total) = &mut expected {
+                if key == crate::UNBOUND || weight == 0 || axis.keys.last().is_some_and(|&k| k >= key) {
+                    return None;
+                }
+                *total = total.checked_sub(u128::from(weight))?;
             }
             let j = *axis.rank.entry(key).or_insert_with(|| {
                 axis.keys.push(key);
                 axis.mass.push(0);
                 axis.keys.len() - 1
             });
-            axis.mass[j] += 1;
+            axis.mass[j] += weight;
         }
-        axis
+        (expected.unwrap_or(0) == 0).then_some(axis)
     }
 
     fn band(&self, start: usize, end: usize, retire: bool) -> Band<'_> {
@@ -310,12 +331,22 @@ impl Tally {
 /// At most one column and one group per target occurrence. Allow
 /// two key directories and the group map at < 50% occupancy,
 /// both input arrays, all links, ranks, weights and live ordinals.
+/// Raw scans may minimize the retained frontier by flipping the strip.
+/// A planned product already has a chosen physical orientation.
+#[derive(Clone, Copy)]
+enum Order { Narrow, Directed }
+
 fn factor_reservation(n: u64, m: u64, strategy: Strategy, slots: Option<usize>) -> Option<u64> {
+    reservation([n, m], strategy, slots, Order::Narrow)
+}
+
+fn reservation([n, m]: [u64; 2], strategy: Strategy, slots: Option<usize>, order: Order) -> Option<u64> {
     let total = n.checked_add(m)?;
     if total > 1 << 24 {
         return None;
     }
-    let columns = slots.map_or(m, |k| n.min(m).min(k.saturating_sub(1) as u64));
+    let retained = match order { Order::Narrow => n.min(m), Order::Directed => m };
+    let columns = slots.map_or(m, |k| retained.min(k.saturating_sub(1) as u64));
     let extra = if matches!(strategy, Strategy::Two | Strategy::TwoMatched) {
         // A column can have only one singleton group, one permanent
         // pair and two incidences. Include spare hash capacity, dense
@@ -380,28 +411,48 @@ pub(in crate::path) fn select(
 }
 
 pub(in crate::path) fn count_product(
-    mut batch: Crj<'_>,
+    batch: Crj<'_>,
     [n, m]: [u64; 2],
     strategy: Strategy,
     slots: Option<usize>,
     load: impl FnOnce() -> Option<[Vec<TermId>; 2]>,
 ) -> Option<u64> {
+    let rows = usize::try_from(n.checked_mul(m)?).ok()?;
+    let product = Product { rows, lengths: [n,m], order: Order::Narrow };
+    count_axes(batch, product, strategy, slots, || {
+        load().filter(|[a,b]| [a.len() as u64, b.len() as u64] == [n,m])
+    }, |items, batch| Some(Axis::new(items, || batch.check())))
+}
+
+struct Product {
+    rows: usize,
+    lengths: [u64; 2],
+    order: Order,
+}
+
+fn count_axes<I>(
+    mut batch: Crj<'_>,
+    Product { rows, lengths, order }: Product,
+    strategy: Strategy,
+    slots: Option<usize>,
+    load: impl FnOnce() -> Option<[I; 2]>,
+    index: impl Fn(&I, &Crj<'_>) -> Option<Axis>,
+) -> Option<u64> {
     // No identity cell needs special handling under a positive
     // closure. Unknown predicates and nullable paths use the row plan.
-    if !batch.start_product() {
+    if !batch.start_product(strategy == Strategy::Cells) {
         return None;
     }
-    let rows = usize::try_from(n.checked_mul(m)?).ok()?;
     let charge = if slots
-        .is_some_and(|k| k < 2 || matches!(strategy, Strategy::Matching | Strategy::TwoMatched))
+        .is_some_and(|k| k < 2 || matches!(strategy, Strategy::Cells | Strategy::Matching | Strategy::TwoMatched))
     {
         Err("policy")
     } else {
-        factor_reservation(n, m, strategy, slots).ok_or("capacity")
+        reservation(lengths, strategy, slots, order).ok_or("capacity")
     };
-    let complete = batch.staged([n, m], charge, slots, load, |batch, left, right| {
-        let sources = Axis::new(left, || batch.check());
-        let targets = Axis::new(right, || batch.check());
+    let complete = batch.staged(charge, slots, load, |batch, [left, right]| {
+        let sources = index(&left, batch)?;
+        let targets = index(&right, batch)?;
         let total = match slots {
             None => discharge(
                 batch,
@@ -417,6 +468,7 @@ pub(in crate::path) fn count_product(
                 strategy,
                 k,
                 strip_retirement(slots),
+                order,
             ),
         }?;
         Some((sources, targets, total))
@@ -442,6 +494,17 @@ fn discharge(
 ) -> Option<Tally> {
     live.rewind();
     match strategy {
+        Strategy::Cells => {
+            let mut tally = Tally::default();
+            for (&s, &x) in sources.keys.iter().zip(&sources.mass) {
+                batch.check();
+                for (&t, &y) in targets.keys.iter().zip(targets.mass) {
+                    tally.scanned += 1;
+                    if batch.test(s, t)? { tally.answers += x * y; }
+                }
+            }
+            Some(tally)
+        }
         Strategy::Two | Strategy::TwoMatched => discharge_two(
             batch,
             sources,
@@ -461,8 +524,9 @@ fn strips(
     strategy: Strategy,
     slots: usize,
     retire: bool,
+    order: Order,
 ) -> Option<Tally> {
-    let transposed = left.keys.len() < right.keys.len();
+    let transposed = matches!(order, Order::Narrow) && left.keys.len() < right.keys.len();
     let (rows, cols) = if transposed {
         (right, left)
     } else {
@@ -690,6 +754,7 @@ fn discharge_two(
 #[cfg(test)]
 mod tests {
     mod strips;
+    mod weighted;
     use super::*;
     use crate::{
         MemoryBudget,

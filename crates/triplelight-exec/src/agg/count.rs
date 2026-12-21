@@ -11,6 +11,12 @@ use triplelight_rdf::{Literal, Variable};
 use crate::sparql::{AggregateExpression, AggregateFunction, Expression, GraphPattern, NamedNodePattern};
 use std::collections::HashSet;
 
+impl crate::path::EndpointFactor for WeightedFactor<'_> {
+    fn axis(&self) -> (u128, impl ExactSizeIterator<Item = (TermId, u64)>) {
+        (self.mass(), self.entries())
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Count {
     All,
@@ -29,7 +35,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         }
         if keys.is_empty()
             && let [(out, AggregateExpression::CountSolutions { distinct: false })] = aggs
-            && let Some(n) = self.try_count_rectangle(inner).or_else(|| self.try_count_closed(inner))
+            && let Some(n) = self.try_count_rectangle(inner, |patterns, endpoints| self.try_endpoint_factors(patterns, endpoints))
+                .or_else(|| self.try_count_closed(inner))
                 .or_else(|| self.try_count_open(inner))
         {
             let mut row = self.empty_row();
