@@ -1,15 +1,25 @@
 //! Write scattered POS pages in bounded groups. Error handling keeps
 //! the exact uncommitted suffix even if the kernel accepts part of a page.
+mod grants;
+
 use nix::{errno::Errno, sys::uio::pwritev};
 use std::{
     fs::File,
     io::{self, IoSlice},
     ops::Range,
     os::unix::fs::FileExt,
+    time::{Duration, Instant},
 };
 
 const WIDTH: usize = 64;
 pub(super) const SCRATCH: usize = size_of::<[IoSlice<'static>; WIDTH]>();
+
+#[derive(Default)]
+struct Timing {
+    issue: Duration,
+    emit: Duration,
+    longest: usize,
+}
 
 #[derive(Default)]
 struct Stats {
@@ -21,6 +31,7 @@ struct Stats {
     partial: usize,
     fallback: usize,
     bytes: usize,
+    timing: Option<Timing>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,6 +39,9 @@ enum Mode {
     Pages,
     Adjacent,
     Preserve,
+    First,
+    Dyadic,
+    Deferred,
 }
 
 pub(super) struct Emitter {
@@ -41,11 +55,19 @@ impl Emitter {
             Ok("pages") => Mode::Pages,
             Ok("adjacent") => Mode::Adjacent,
             Ok("preserve") => Mode::Preserve,
+            Ok("first") => Mode::First,
+            Ok("dyadic") => Mode::Dyadic,
+            Ok("deferred") => Mode::Deferred,
             _ => return None,
         };
+        let timing =
+            (std::env::var("TL_POS_VECTOR_TIMING").as_deref() == Ok("1")).then(Timing::default);
         Some(Self {
             mode,
-            stats: Stats::default(),
+            stats: Stats {
+                timing,
+                ..Stats::default()
+            },
         })
     }
 
@@ -58,6 +80,9 @@ impl Emitter {
             Mode::Pages => "pages",
             Mode::Adjacent => "adjacent",
             Mode::Preserve => "preserve",
+            Mode::First => "first",
+            Mode::Dyadic => "dyadic",
+            Mode::Deferred => "deferred",
         };
         let Stats {
             spans,
@@ -68,10 +93,19 @@ impl Emitter {
             partial,
             fallback,
             bytes,
+            ref timing,
         } = self.stats;
         eprintln!(
             "pos_vector mode={mode} limit={WIDTH} scratch={SCRATCH} spans={spans} pages={pages} segments={segments} submissions={submissions} interrupted={interrupted} partial={partial} fallback={fallback} bytes={bytes}"
         );
+        if let Some(t) = timing {
+            eprintln!(
+                "pos_vector_time issue_ns={} emit_ns={} longest={}",
+                t.issue.as_nanos(),
+                t.emit.as_nanos(),
+                t.longest
+            );
+        }
     }
 
     pub(super) fn write(
@@ -81,6 +115,8 @@ impl Emitter {
         offset: u64,
         pages: impl Iterator<Item = io::Result<Range<usize>>>,
     ) -> io::Result<()> {
+        let start = self.stats.timing.as_ref().map(|_| Instant::now());
+        let before = self.stats.segments;
         let mut ranges = pages.peekable();
         let mut views = [IoSlice::new(&[]); WIDTH];
         let mut at = offset;
@@ -112,11 +148,25 @@ impl Emitter {
             )?;
         }
         self.stats.bytes += (at - offset) as usize;
+        if let (Some(time), Some(start)) = (&mut self.stats.timing, start) {
+            time.emit += start.elapsed();
+            time.longest = time.longest.max(self.stats.segments - before);
+        }
         Ok(())
     }
 }
 
 impl Stats {
+    fn issue<T>(&mut self, submit: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+        let Some(time) = &mut self.timing else {
+            return submit();
+        };
+        let start = Instant::now();
+        let result = submit();
+        time.issue += start.elapsed();
+        result
+    }
+
     fn commit(
         &mut self,
         mut offset: u64,
@@ -133,7 +183,7 @@ impl Stats {
         }
         while remaining > 0 {
             self.submissions += 1;
-            match write(pending, offset as i64) {
+            match self.issue(|| write(pending, offset as i64)) {
                 Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
                 Ok(n) if n <= remaining => {
                     remaining -= n;
@@ -147,7 +197,7 @@ impl Stats {
                     // The prior calls may already have committed a prefix.
                     for piece in pending {
                         self.fallback += 1;
-                        scalar(piece, offset)?;
+                        self.issue(|| scalar(piece, offset))?;
                         offset += piece.len() as u64;
                     }
                     return Ok(offset);

@@ -51,7 +51,9 @@ pub(super) struct Pages {
     next: [u16; PAGES],
     location: [u16; PAGES],
     occupant: [u16; PAGES],
-    votes: [u16; PAGES],
+    // Scalar destination votes or a vector free-page map. The two
+    // policies cannot change while the writer owns any of these pages.
+    scratch: [u16; PAGES],
     free: u16,
     inserted: usize,
     grants: usize,
@@ -75,7 +77,7 @@ impl Pages {
             next: std::array::from_fn(|i| if i + 1 == PAGES { NONE } else { i as u16 + 1 }),
             location: positions,
             occupant: positions,
-            votes: [0; PAGES],
+            scratch: [0; PAGES],
             free: 0,
             inserted: 0,
             grants: 0,
@@ -85,12 +87,28 @@ impl Pages {
         }
     }
 
-    fn extend(&mut self, stream: usize) -> io::Result<()> {
+    fn claim(&mut self, stream: usize) -> io::Result<u16> {
+        #[cfg(all(
+            feature = "pos-vectored",
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos")
+        ))]
+        if let Some(emitter) = &self.emitter
+            && emitter.mapped()
+        {
+            return emitter.claim(&mut self.scratch, self.streams[stream].last);
+        }
+        let _ = stream;
         let page = self.free;
         if page == NONE {
             return Err(invalid("POS pool grant exceeded the page budget"));
         }
         self.free = self.next[page as usize];
+        Ok(page)
+    }
+
+    fn extend(&mut self, stream: usize) -> io::Result<()> {
+        let page = self.claim(stream)?;
         self.next[page as usize] = NONE;
         let ends = &mut self.streams[stream];
         if ends.last == NONE {
@@ -159,7 +177,13 @@ impl Pages {
             if head != NONE {
                 return Err(invalid("extra POS vector pages"));
             }
-            if emitter.preserve() {
+            if emitter.mapped() {
+                let mut item = ends.first;
+                while item != NONE {
+                    vector::Emitter::release(&mut self.scratch, item)?;
+                    item = self.next[item as usize];
+                }
+            } else if emitter.preserve() {
                 self.next[ends.last as usize] = self.free;
                 self.free = ends.first;
             } else {
@@ -188,7 +212,8 @@ impl Pages {
         if count == 1 {
             return Ok(self.location[ends.first as usize] as usize);
         }
-        self.votes.fill(0);
+        let votes = &mut self.scratch;
+        votes.fill(0);
         let mut best = 0;
         let mut page = ends.first;
         for j in 0..count {
@@ -197,10 +222,8 @@ impl Pages {
             }
             let source = self.location[page as usize] as usize;
             if let Some(at) = source.checked_sub(j).filter(|&at| at + count <= PAGES) {
-                self.votes[at] += 1;
-                if self.votes[at] > self.votes[best]
-                    || self.votes[at] == self.votes[best] && at < best
-                {
+                votes[at] += 1;
+                if votes[at] > votes[best] || votes[at] == votes[best] && at < best {
                     best = at;
                 }
             }
@@ -244,6 +267,30 @@ impl Pages {
         Ok(&self.data.as_flattened()[start..start + bytes])
     }
 
+    fn validate_free(&self) -> io::Result<()> {
+        #[cfg(all(
+            feature = "pos-vectored",
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos")
+        ))]
+        if let Some(emitter) = &self.emitter
+            && emitter.mapped()
+        {
+            return vector::Emitter::check(&self.scratch);
+        }
+        let mut next = self.free;
+        for _ in 0..PAGES {
+            if next == NONE {
+                return Err(invalid("lost POS page"));
+            }
+            next = self.next[next as usize];
+        }
+        if next != NONE {
+            return Err(invalid("POS free page cycle"));
+        }
+        Ok(())
+    }
+
     pub(super) fn finish(self, trace: bool) -> io::Result<(usize, usize)> {
         if self.grants != self.retired
             || self.swaps > self.grants
@@ -259,16 +306,7 @@ impl Pages {
         {
             return Err(invalid("POS page retirement mismatch"));
         }
-        let mut next = self.free;
-        for _ in 0..PAGES {
-            if next == NONE {
-                return Err(invalid("lost POS page"));
-            }
-            next = self.next[next as usize];
-        }
-        if next != NONE {
-            return Err(invalid("POS free page cycle"));
-        }
+        self.validate_free()?;
         if trace {
             #[cfg(all(
                 feature = "pos-vectored",
@@ -295,9 +333,27 @@ impl Pages {
 mod tests {
     use super::*;
 
+    fn scalar() -> Pages {
+        #[cfg(all(
+            feature = "pos-vectored",
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos")
+        ))]
+        return Pages {
+            emitter: None,
+            ..Pages::new()
+        };
+        #[cfg(not(all(
+            feature = "pos-vectored",
+            target_pointer_width = "64",
+            any(target_os = "linux", target_os = "macos")
+        )))]
+        Pages::new()
+    }
+
     #[test]
     fn stationary_pages_can_begin_at_a_nonzero_address() {
-        let mut store = Pages::new();
+        let mut store = scalar();
         store.append(0, 0, &[7; 1111]).unwrap();
         store.append(1, 0, &[8; 2123]).unwrap();
         assert_eq!(store.gather(1, 2123).unwrap(), &[8; 2123]);
@@ -308,7 +364,7 @@ mod tests {
 
     #[test]
     fn displaced_live_pages_keep_both_links_and_data() {
-        let mut store = Pages::new();
+        let mut store = scalar();
         for i in 0..PAGES {
             store
                 .append(i % 2, i / 2 * PAGE, &[(i % 251) as u8; PAGE])

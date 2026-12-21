@@ -139,3 +139,62 @@ fn multiple_batches_and_contiguous_coalescing_preserve_offsets() {
     }
     fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn one_long_run_between_stalled_prefixes_can_force_vector_splitting() {
+    use super::super::super::{ENTRY, HEADER, PAGE, Slot, Writer};
+    let (short, long) = (16, 433);
+    let n = 2 * short + long;
+    let order = [0]
+        .into_iter()
+        .chain((long..n).step_by(2))
+        .chain(1..long)
+        .chain((long + 1..n).step_by(2))
+        .collect::<Vec<_>>();
+    let mut slots = vec![Slot::default(); n];
+    for (arrival, &i) in order.iter().enumerate() {
+        slots[i].packed = PAGE as u64;
+        slots[i].arrival = arrival as u32;
+        slots[i].place((i * PAGE) as u64);
+    }
+    let mut expected = vec![0; HEADER as usize];
+    for width in [PAGE, ENTRY] {
+        for i in 0..n {
+            expected.extend_from_slice(&(i as u16).to_le_bytes().repeat(width / 2));
+        }
+    }
+    for (mode, longest, views, submissions) in [
+        (Mode::First, 32, 111, 34),
+        (Mode::Dyadic, 93, 133, 35),
+        (Mode::Deferred, 9, 62, 34),
+    ] {
+        let path = std::env::temp_dir().join(format!("tl-extents-{}", std::process::id()));
+        let file = File::create_new(&path).unwrap();
+        let mut writer = Writer::new(&slots, &file, HEADER + (n * PAGE) as u64);
+        writer.pages.emitter = Some(Emitter {
+            mode,
+            stats: Stats {
+                timing: Some(Timing::default()),
+                ..Stats::default()
+            },
+        });
+        for &i in &order {
+            let row = (i as u16).to_le_bytes().repeat(PAGE / 2);
+            writer
+                .push(i as u32, &row, row[..ENTRY].try_into().unwrap())
+                .unwrap();
+        }
+        let stats = &writer.pages.emitter.as_ref().unwrap().stats;
+        let timing = stats.timing.as_ref().unwrap();
+        assert_eq!(timing.longest, longest);
+        assert!(timing.issue <= timing.emit);
+        assert_eq!(stats.segments, views);
+        assert_eq!(
+            stats.submissions,
+            submissions + stats.partial + stats.interrupted
+        );
+        assert_eq!(writer.finish(false).unwrap(), 34);
+        assert!(fs::read(&path).unwrap() == expected);
+        fs::remove_file(path).unwrap();
+    }
+}

@@ -21,6 +21,7 @@ SETTINGS = {"local-ordered": ("transpose", None), "ordered": ("share", None),
             "light-ordered": ("share", (100, 256)), "heavy-ordered": ("share", (1000, 64))}
 MODES = ("off", *map(str, SLOTS), "auto")
 VECTORS = ("pages", "adjacent", "preserve")
+EXTENTS = ("first", "dyadic", "deferred")
 
 
 def cases(modes=MODES):
@@ -35,13 +36,15 @@ def identify(binary, stores):
                 snapshots={graph: inventory(path) for graph, path in stores.items()})
 
 
-def run(binary, source, scratch, system, graph, case, mode, copies=False):
+def run(binary, source, scratch, system, graph, case, mode, copies=False, timing=False):
     target = scratch / f"{graph}-{case}-{mode}"
     share, price = SETTINGS[case]
     env = dict(PATH=os.defpath, LC_ALL="C", RUST_TEST_THREADS="1", TL_SHARED_POS=share,
                TL_POS_BUFFERS=mode, TL_POS_TEST_SOURCE=str(source), TL_POS_TEST_OUTPUT=str(target))
-    if mode in VECTORS:
+    if mode in VECTORS + EXTENTS:
         env.update(TL_POS_BUFFERS="pool", TL_POS_VECTOR=mode)
+        if timing:
+            env["TL_POS_VECTOR_TIMING"] = "1"
     if price:
         env.update(TL_POS_WEIGHT=str(price[0]), TL_POS_CALL_BYTES=str(price[1]))
     if graph.endswith("-v6"):
@@ -58,7 +61,7 @@ def run(binary, source, scratch, system, graph, case, mode, copies=False):
     elapsed = time.monotonic_ns() - start
     scale = 1024 if system == "Linux" else 1
     lines = re.findall(r"\bpos_(?:stream|cost|placement|price|buffers|choice|writes"
-                       r"|pool|baseline|copies|emitted|vector) .+", raw)
+                       r"|pool|baseline|copies|emitted|vector|vector_time) .+", raw)
     files = {}
     for path in sorted(target.iterdir()) if target.exists() else []:
         files[path.name] = dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()).hexdigest())
@@ -70,7 +73,7 @@ def run(binary, source, scratch, system, graph, case, mode, copies=False):
     return record
 
 
-def trial(args, *, pin=REVISION, version=VERSION, modes=MODES, copies=False):
+def trial(args, *, pin=REVISION, version=VERSION, modes=MODES, copies=False, timing=False):
     directory = args.stores.resolve(strict=True)
     stores = {k: directory / k / "independent/db" for k in CONTROLS}
     require(not args.scratch.resolve().is_relative_to(directory) and
@@ -91,7 +94,7 @@ def trial(args, *, pin=REVISION, version=VERSION, modes=MODES, copies=False):
         for tags in cases(modes):
             try:
                 result = run(binary, stores[tags["graph"]], args.scratch,
-                             before["hardware"]["system"], **tags, copies=copies)
+                             before["hardware"]["system"], **tags, copies=copies, timing=timing)
                 failed += int("failure" in result)
                 emit(dict(kind="output", **tags, **result))
             except Exception as exc:
