@@ -78,7 +78,7 @@ jobs:
           python3 -B -m unittest discover -s bench/vldb/crj/reference/tail
       - name: Verify full run answers and the four-state directory bound
         run: |
-          python3 -B -m unittest docs.vldb.test_rescore_full
+          python3 -B -m unittest docs.vldb.test_rescore_full docs.vldb.test_role_prefixes
           python3 -B -m docs.vldb.rescore_full > "$RUNNER_TEMP/replay-completions.json"
           python3 -B -m docs.vldb.directory_four_check
       - name: Replay WDBench full coverage against both Jena graphs
