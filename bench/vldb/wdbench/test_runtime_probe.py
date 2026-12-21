@@ -24,7 +24,7 @@ class RuntimeProbe(unittest.TestCase):
                                TL_REPR_LOG="plan", TL_REPR_INTERSECT="cursor", TRIPLELIGHT_TRACE_PLAN="1",
                                TL_FACTOR_COUNT="factor", TL_FACTOR_LIFETIME="tracked")
             self.assertEqual(worker_env(probe), diagnostics)
-            for selector in ("cursor", "packed", "auto", "adaptive"):
+            for selector in ("cursor", "packed", "auto", "adaptive", "calibrated", "cardinality"):
                 self.assertEqual(worker_env(SimpleNamespace(repr_intersect=selector)),
                                  dict(PATH="bin", TL_REPR_INTERSECT=selector))
             probe.crj, probe.factor = "meeting", "cells"
