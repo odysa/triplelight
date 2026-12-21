@@ -1,5 +1,6 @@
 //! Internal codec for one block of sorted triple IDs.
 mod adaptive;
+pub(super) mod scratch;
 pub(super) use adaptive::Policy;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};

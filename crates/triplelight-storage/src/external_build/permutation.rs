@@ -1,6 +1,8 @@
 //! Scratch storage and sorting for the external builder's index permutations.
+mod stitch;
 use super::bad;
 use crate::{
+    base_format::{COMPACT_TERMS as PAYLOADS, compact_id, expand_id},
     disk_index::{self, DiskIndex, write_index_seekable},
     fixed_sort::FixedSort,
     model::{Perm, TermId},
@@ -8,28 +10,69 @@ use crate::{
 use std::{
     fs::{File, OpenOptions},
     io::{self, BufReader, BufWriter, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
-const TAG_BITS: u32 = 3;
-const PAYLOAD_BITS: u32 = u32::BITS - TAG_BITS;
-const PAYLOADS: u64 = 1 << PAYLOAD_BITS;
-const COMPACT_MASK: u64 = (((1 << TAG_BITS) - 1) << 60) | (PAYLOADS - 1);
-
-pub(super) fn compact_fits(count: u64) -> bool {
-    count <= PAYLOADS
+/// Translated triples are the only replay source for all triple orders.
+/// The experiment stores them as sorted SPO runs instead of writing a raw
+/// image and subsequently copying it into an independent SPO sort.
+pub(super) struct Stager {
+    path: PathBuf,
+    output: BufWriter<File>,
+    runs: Option<stitch::Builder>,
 }
 
-pub(super) fn compact(id: u64) -> io::Result<u32> {
-    if id & !COMPACT_MASK != 0 {
-        return Err(bad("dictionary ID exceeds scratch width"));
+impl Stager {
+    pub(super) fn new(path: PathBuf, layout: TripleLayout, budget: usize) -> io::Result<Self> {
+        let file = OpenOptions::new().write(true).create_new(true).open(&path)?;
+        let runs = match std::env::var("TL_BUILD_RUNS").as_deref() {
+            Ok(mode @ ("plain" | "packed")) if layout.compact && budget >= 1 << 20 =>
+                Some(stitch::Builder::new(budget, mode == "packed")),
+            _ => None,
+        };
+        Ok(Self { path, output: BufWriter::with_capacity(1 << 20, file), runs })
     }
-    Ok(((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32))
+
+    pub(super) fn finish(mut self, layout: TripleLayout, count: u64) -> io::Result<Source> {
+        let tape = self.runs.map(|runs| runs.finish(&mut self.output, count)).transpose()?;
+        self.output.flush()?;
+        Ok(Source { path: self.path, layout, count, tape })
+    }
 }
 
-pub(super) fn expand(packed: u32) -> u64 {
-    let n = u64::from(packed);
-    ((n >> PAYLOAD_BITS) << 60) | (n & (PAYLOADS - 1))
+impl Write for Stager {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if let Some(runs) = &mut self.runs {
+            let row = bytes.try_into().map_err(|_| bad("incomplete compact triple"))?;
+            runs.push(&mut self.output, row)?;
+            Ok(bytes.len())
+        } else {
+            self.output.write(bytes)
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        if let Some(runs) = &mut self.runs { runs.spill(&mut self.output)?; }
+        self.output.flush()
+    }
+}
+
+pub(super) struct Source {
+    path: PathBuf,
+    layout: TripleLayout,
+    count: u64,
+    tape: Option<stitch::Tape>,
+}
+impl Source {
+    pub(super) fn build(&self, dir: &Path, name: &str, perm: Perm, budget: usize) -> io::Result<[u8;32]> {
+        if let Some(tape) = &self.tape {
+            tape.build(&self.path, &dir.join(name), perm, budget)
+        } else {
+            self.layout.build(dir, &self.path, self.count, name, perm, budget)
+        }
+    }
+    pub(super) fn discard(self) -> io::Result<()> {
+        std::fs::remove_file(self.path)
+    }
 }
 
 /// The base dictionary assigns consecutive ordinals under tags 1 through 4.
@@ -44,7 +87,7 @@ pub(super) struct TripleLayout {
 impl TripleLayout {
     pub(super) fn for_terms(count: u64) -> Self {
         Self {
-            compact: compact_fits(count),
+            compact: count <= PAYLOADS,
             ordered: crate::ALL_ORDERS,
             previous: [0; 3],
         }
@@ -73,7 +116,7 @@ impl TripleLayout {
         if self.compact {
             let mut row = [[0; 4]; 3];
             for (id, field) in ids.into_iter().zip(&mut row) {
-                *field = compact(id)?.to_be_bytes();
+                *field = compact_id(id).ok_or_else(|| bad("dictionary ID exceeds scratch width"))?.to_be_bytes();
             }
             out.write_all(row.as_flattened())?;
         } else {
@@ -227,7 +270,7 @@ impl<const N: usize, const W: usize, S: Iterator<Item = io::Result<[u8; W]>>> It
                     let row = std::array::from_fn(|i| {
                         if W == 4 * N {
                             let packed = u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
-                            TermId(expand(packed))
+                            TermId(expand_id(packed))
                         } else {
                             TermId(u64::from_be_bytes(
                                 bytes[i * 8..i * 8 + 8].try_into().unwrap(),

@@ -96,6 +96,20 @@ pub(super) fn sort_run<const W: usize>(records: &mut [[u8; W]]) {
     radix_sort_parallel(records, 0);
 }
 
+/// Repair a translated run without starting more workers. A nondecreasing
+/// first column makes each equal-prefix group independently sortable.
+pub(super) fn sort_grouped<const W: usize, const PREFIX: usize>(records: &mut [[u8; W]]) {
+    const { assert!(PREFIX > 0 && PREFIX <= W) }
+    if records.is_sorted() { return; }
+    if records.is_sorted_by(|a, b| a[..PREFIX] <= b[..PREFIX]) {
+        for group in records.chunk_by_mut(|a, b| a[..PREFIX] == b[..PREFIX]) {
+            if !group.is_sorted() { radix_sort(group, PREFIX); }
+        }
+    } else {
+        radix_sort(records, 0);
+    }
+}
+
 /// Parallel adaptive MSB radix sort: partitions the first non-uniform byte in place and sorts buckets in parallel
 /// with rayon whenever the slice has at least `PARALLEL_RADIX_MIN` records.
 fn radix_sort_parallel<const W: usize>(slice: &mut [[u8; W]], mut depth: usize) {

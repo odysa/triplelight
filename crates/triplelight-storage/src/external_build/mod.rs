@@ -91,6 +91,7 @@ mod coded;
 pub use coded::from_dictionary;
 mod intern;
 mod permutation;
+mod ranges;
 // Test-only failure injection: `checkpoint(n)` fails when the test selected phase `n`. Compiled out in normal builds.
 #[cfg(test)]
 thread_local! { static FAIL_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
@@ -338,10 +339,7 @@ impl Builder {
         let mut layout = permutation::TripleLayout::for_terms(unique);
         let raw = scratch.join(".triples.raw");
         let quad_raw = scratch.join(".quads.raw");
-        let mut triples = BufWriter::with_capacity(
-            1 << 20,
-            OpenOptions::new().write(true).create_new(true).open(&raw)?,
-        );
+        let mut triples = permutation::Stager::new(raw, layout, mapping_budget)?;
         // Created whenever there are named graphs, also when all of them are empty (the quad orders are then built
         // from an empty file).
         let mut quads = if self.quads + self.graph_names > 0 {
@@ -400,8 +398,7 @@ impl Builder {
             if !free { return Err(bad("extra term assignment")) }
         }
         }
-        triples.flush()?;
-        drop(triples);
+        let source = triples.finish(layout, self.triples)?;
         drop(assignments);
         checkpoint(2)?;
         let (dictionary_identity, rdf12) = runs.publish(&dictionary, dir)?;
@@ -431,9 +428,9 @@ impl Builder {
         for batch in jobs.chunks(workers) {
             let results = std::thread::scope(|scope| {
                 let handles: Vec<_> = batch.iter().map(|&(name, perm)| {
-                    let raw = &raw; let triples = self.triples;
+                    let source = &source;
                     let format = super::disk_index::index_format_of_this_thread();
-                    scope.spawn(move || { super::disk_index::set_index_format_of_this_thread(format); layout.build(dir, raw, triples, name, perm, run_budget) })
+                    scope.spawn(move || { super::disk_index::set_index_format_of_this_thread(format); source.build(dir, name, perm, run_budget) })
                 }).collect();
                 handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(io::Error::other("permutation build worker panicked")))).collect::<Vec<_>>()
             });
@@ -443,12 +440,12 @@ impl Builder {
         if let Some(share) = projection {
             let id = match super::disk_index::transpose_pos(dir, share, budget)? {
                 Some(id) => id,
-                None => layout.build(dir, &raw, self.triples, "pos", Perm::Pos, run_budget)?,
+                None => source.build(dir, "pos", Perm::Pos, run_budget)?,
             };
             let before = (orders & ((1 << pos) - 1)).count_ones() as usize;
             identities.insert(before + 1, id);
         }
-        fs::remove_file(raw)?;
+        source.discard()?;
         // Named graphs: six graph-first quad orders and the catalog, only when the dataset has named graphs, so a
         // default-only base stays byte-identical to an RDFSNAP4 base.
         let named = self.quads + self.graph_names > 0;

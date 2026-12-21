@@ -1,10 +1,8 @@
 //! Ingest a graph whose source has already assigned integer codes to its terms.
 //! Term sorting is proportional to the source dictionary, even for a long stream
 //! of triples in arbitrary order. The destination still owns the ID assignment.
-use super::{
-    Builder, MEMORY, Rows, bad, budget_mb,
-    permutation::{self, TripleLayout},
-};
+use super::{Builder, MEMORY, Rows, bad, budget_mb, permutation::TripleLayout};
+use crate::base_format::{COMPACT_TERMS, compact_id, expand_id};
 use crate::model::{TermId, id_tag};
 use std::io::{self, Write};
 use std::path::Path;
@@ -51,7 +49,7 @@ pub fn from_dictionary(
     }
     let rows = Rows::Dictionary(Input {
         count,
-        compact: compact && permutation::compact_fits(count as u64),
+        compact: compact && count as u64 <= COMPACT_TERMS,
         triples: &mut triples.into_iter(),
     });
     builder.finish_rows(dir, budget, rows, workers)
@@ -89,7 +87,11 @@ impl Translation {
         }
         let i = usize::try_from(code).map_err(|_| bad("invalid term assignment"))?;
         match self {
-            Self::Compact(ids) => insert(ids, i, permutation::compact(term.0)?),
+            Self::Compact(ids) => insert(
+                ids,
+                i,
+                compact_id(term.0).ok_or_else(|| bad("dictionary ID exceeds scratch width"))?,
+            ),
             Self::Wide(ids) => insert(ids, i, term.0),
         }
     }
@@ -120,7 +122,7 @@ impl Input<'_> {
         layout: &mut TripleLayout,
     ) -> io::Result<u64> {
         match map {
-            Translation::Compact(ids) => self.translate(&ids, permutation::expand, out, layout),
+            Translation::Compact(ids) => self.translate(&ids, expand_id, out, layout),
             Translation::Wide(ids) => self.translate(&ids, std::convert::identity, out, layout),
         }
     }
