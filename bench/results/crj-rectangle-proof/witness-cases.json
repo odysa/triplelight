@@ -1,0 +1,427 @@
+{
+  "limits": {
+    "OverflowError": 3,
+    "ValueError": 9,
+    "max": 3
+  },
+  "pressure": [
+    {
+      "audit": {
+        "extra": 0,
+        "fair_tests": 13,
+        "heap_snapshots": 11,
+        "initial_states": 6,
+        "memberships": 16,
+        "minima": 8,
+        "roles": 9,
+        "states": 16,
+        "tail": 3,
+        "transitions": 88
+      },
+      "cut": 21,
+      "d": 1,
+      "dynamic": 3,
+      "n": 3
+    },
+    {
+      "audit": {
+        "extra": 4,
+        "fair_tests": 16,
+        "heap_snapshots": 11,
+        "initial_states": 8,
+        "memberships": 21,
+        "minima": 8,
+        "roles": 9,
+        "states": 21,
+        "tail": 7,
+        "transitions": 134
+      },
+      "cut": 25,
+      "d": 2,
+      "dynamic": 7,
+      "n": 3
+    },
+    {
+      "audit": {
+        "extra": 12,
+        "fair_tests": 22,
+        "heap_snapshots": 11,
+        "initial_states": 12,
+        "memberships": 31,
+        "minima": 8,
+        "roles": 9,
+        "states": 31,
+        "tail": 15,
+        "transitions": 262
+      },
+      "cut": 33,
+      "d": 4,
+      "dynamic": 15,
+      "n": 3
+    },
+    {
+      "audit": {
+        "extra": 28,
+        "fair_tests": 34,
+        "heap_snapshots": 11,
+        "initial_states": 20,
+        "memberships": 51,
+        "minima": 8,
+        "roles": 9,
+        "states": 51,
+        "tail": 31,
+        "transitions": 662
+      },
+      "cut": 49,
+      "d": 8,
+      "dynamic": 31,
+      "n": 3
+    },
+    {
+      "audit": {
+        "extra": 0,
+        "fair_tests": 40,
+        "heap_snapshots": 23,
+        "initial_states": 12,
+        "memberships": 100,
+        "minima": 17,
+        "roles": 36,
+        "states": 100,
+        "tail": 6,
+        "transitions": 960
+      },
+      "cut": 42,
+      "d": 1,
+      "dynamic": 6,
+      "n": 6
+    },
+    {
+      "audit": {
+        "extra": 25,
+        "fair_tests": 76,
+        "heap_snapshots": 23,
+        "initial_states": 17,
+        "memberships": 135,
+        "minima": 17,
+        "roles": 36,
+        "states": 135,
+        "tail": 31,
+        "transitions": 1495
+      },
+      "cut": 52,
+      "d": 2,
+      "dynamic": 31,
+      "n": 6
+    },
+    {
+      "audit": {
+        "extra": 75,
+        "fair_tests": 118,
+        "heap_snapshots": 23,
+        "initial_states": 27,
+        "memberships": 205,
+        "minima": 17,
+        "roles": 36,
+        "states": 205,
+        "tail": 81,
+        "transitions": 2955
+      },
+      "cut": 72,
+      "d": 4,
+      "dynamic": 81,
+      "n": 6
+    },
+    {
+      "audit": {
+        "extra": 175,
+        "fair_tests": 202,
+        "heap_snapshots": 23,
+        "initial_states": 47,
+        "memberships": 345,
+        "minima": 17,
+        "roles": 36,
+        "states": 345,
+        "tail": 181,
+        "transitions": 7435
+      },
+      "cut": 112,
+      "d": 8,
+      "dynamic": 181,
+      "n": 6
+    },
+    {
+      "audit": {
+        "extra": 0,
+        "fair_tests": 104,
+        "heap_snapshots": 39,
+        "initial_states": 20,
+        "memberships": 324,
+        "minima": 29,
+        "roles": 100,
+        "states": 324,
+        "tail": 10,
+        "transitions": 4848
+      },
+      "cut": 70,
+      "d": 1,
+      "dynamic": 10,
+      "n": 10
+    },
+    {
+      "audit": {
+        "extra": 81,
+        "fair_tests": 240,
+        "heap_snapshots": 39,
+        "initial_states": 29,
+        "memberships": 441,
+        "minima": 29,
+        "roles": 100,
+        "states": 441,
+        "tail": 91,
+        "transitions": 7575
+      },
+      "cut": 88,
+      "d": 2,
+      "dynamic": 91,
+      "n": 10
+    },
+    {
+      "audit": {
+        "extra": 243,
+        "fair_tests": 386,
+        "heap_snapshots": 39,
+        "initial_states": 47,
+        "memberships": 675,
+        "minima": 29,
+        "roles": 100,
+        "states": 675,
+        "tail": 253,
+        "transitions": 14955
+      },
+      "cut": 124,
+      "d": 4,
+      "dynamic": 253,
+      "n": 10
+    },
+    {
+      "audit": {
+        "extra": 567,
+        "fair_tests": 678,
+        "heap_snapshots": 39,
+        "initial_states": 83,
+        "memberships": 1143,
+        "minima": 29,
+        "roles": 100,
+        "states": 1143,
+        "tail": 577,
+        "transitions": 37419
+      },
+      "cut": 196,
+      "d": 8,
+      "dynamic": 577,
+      "n": 10
+    }
+  ],
+  "targeted": {
+    "calls": 167,
+    "caps": 590,
+    "cuts": 34,
+    "dense_extra": 4,
+    "dense_fair_tests": 119,
+    "dense_heap_snapshots": 343,
+    "dense_initial_states": 67,
+    "dense_memberships": 171,
+    "dense_minima": 171,
+    "dense_roles": 380,
+    "dense_states": 171,
+    "dense_tail": 6,
+    "dense_transitions": 364,
+    "dynamic": 6,
+    "events": 522,
+    "funded": 238,
+    "optimum": 261,
+    "pairs": 840,
+    "refusals": 522,
+    "runs": 374,
+    "tails": 6,
+    "tight": 56
+  },
+  "uncertainty": [
+    {
+      "charges": [
+        2,
+        1
+      ],
+      "cut": 6,
+      "d": 2,
+      "dynamic": 1,
+      "fair": "3/2",
+      "paid": 8
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2
+      ],
+      "cut": 8,
+      "d": 3,
+      "dynamic": 1,
+      "fair": "5/3",
+      "paid": 10
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2
+      ],
+      "cut": 10,
+      "d": 4,
+      "dynamic": 1,
+      "fair": "7/4",
+      "paid": 12
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2
+      ],
+      "cut": 12,
+      "d": 5,
+      "dynamic": 1,
+      "fair": "9/5",
+      "paid": 14
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 14,
+      "d": 6,
+      "dynamic": 1,
+      "fair": "11/6",
+      "paid": 16
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 16,
+      "d": 7,
+      "dynamic": 1,
+      "fair": "13/7",
+      "paid": 18
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 18,
+      "d": 8,
+      "dynamic": 1,
+      "fair": "15/8",
+      "paid": 20
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 20,
+      "d": 9,
+      "dynamic": 1,
+      "fair": "17/9",
+      "paid": 22
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 22,
+      "d": 10,
+      "dynamic": 1,
+      "fair": "19/10",
+      "paid": 24
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 24,
+      "d": 11,
+      "dynamic": 1,
+      "fair": "21/11",
+      "paid": 26
+    },
+    {
+      "charges": [
+        2,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "cut": 26,
+      "d": 12,
+      "dynamic": 1,
+      "fair": "23/12",
+      "paid": 28
+    }
+  ]
+}
