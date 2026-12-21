@@ -107,6 +107,15 @@ pub(super) fn visit_projection(
     Ok(())
 }
 
+/// Work represented by one successfully checked borrow descriptor.
+/// Each donor is fetched in full before either subrange is delivered.
+pub(super) fn donor_work(bytes: &[u8], n: usize) -> (usize, usize) {
+    debug_assert_eq!(bytes.len(), REFERENCE);
+    let len = |at| u16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()) as usize;
+    let first = if n + usize::from(bytes[8]) > ROWS { ROWS } else { 0 };
+    (len(10) + len(16), first + usize::from(bytes[9]) + 1)
+}
+
 pub(super) fn project<const N: usize>(
     source: &File,
     bytes: &[u8],
