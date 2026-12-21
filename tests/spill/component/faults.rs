@@ -310,3 +310,53 @@ fn exhausted_primary_maximum_is_not_confused_with_the_empty_lane() {
     );
     assert_eq!(b.used(), 0);
 }
+
+#[test]
+fn late_linear_cancellation_and_storage_error_release_the_overlapping_grants() {
+    use triplelight::exec::{ComponentFlow, MemoryBudget};
+    let graph = store(&chain(17, false));
+    let text = query(BODY);
+    let configured = || {
+        MemoryBudget::new(1 << 20)
+            .with_accounting()
+            .with_component_flow(17, 65536, 2, ComponentFlow::Omit)
+            .with_component_linear_frontier()
+    };
+    let b = configured();
+    let opts = Options {
+        memory_budget: Some(&b),
+        range_pushdown: false,
+        ..Options::default()
+    };
+    query_with(&graph, &text, &opts).unwrap();
+    let full = report(&b);
+    assert_eq!(full.outcome, ComponentOutcome::Empty);
+    let point = (full.leading_seeks + full.spoke_seeks + full.closure_seeks) as usize;
+    for cancel in [false, true] {
+        let token = Interrupt::new();
+        let (fault, reason) = if cancel {
+            (Fault::Cancel(&token), QueryErrorKind::Cancelled)
+        } else {
+            (Fault::Storage, QueryErrorKind::Storage)
+        };
+        let db = Probe {
+            graph: &graph,
+            selected: "seek",
+            point,
+            fault,
+            counter: AtomicUsize::new(0),
+        };
+        let b = configured();
+        let opts = Options {
+            memory_budget: Some(&b),
+            interrupt: Some(&token),
+            range_pushdown: false,
+            ..Options::default()
+        };
+        assert_eq!(query_with(&db, &text, &opts).unwrap_err().kind, reason);
+        assert_eq!(report(&b).outcome, ComponentOutcome::Aborted);
+        let ledger = b.report().unwrap();
+        assert_eq!((ledger.unwound_bytes, ledger.reserved_bytes), (288, 0));
+        assert_eq!(b.used(), 0);
+    }
+}

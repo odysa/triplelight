@@ -2,6 +2,7 @@
 //! incomplete or supported component returns to the ordinary evaluator.
 mod faults;
 mod flow;
+mod linear;
 mod oracle;
 mod scope;
 

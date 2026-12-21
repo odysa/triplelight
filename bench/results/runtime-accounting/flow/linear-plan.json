@@ -1,0 +1,350 @@
+{
+  "arms": [
+    "off",
+    "count",
+    "linear-count",
+    "align",
+    "linear-align",
+    "batch",
+    "linear-batch"
+  ],
+  "columns": [
+    "ticket",
+    "policy",
+    "delivery",
+    "arm",
+    "status",
+    "decision",
+    "vertices",
+    "frontier",
+    "scratch",
+    "batches",
+    "work",
+    "lookups",
+    "closure",
+    "leading",
+    "spoke",
+    "counts",
+    "probes",
+    "initialization",
+    "candidates",
+    "relinks",
+    "migrations",
+    "peak",
+    "admitted",
+    "materialized",
+    "refusals",
+    "refused",
+    "reserved",
+    "spill",
+    "live",
+    "cleanup"
+  ],
+  "deliveries": [
+    "ids",
+    "owned"
+  ],
+  "fields": [
+    "frontier",
+    "scratch",
+    "work",
+    "probes",
+    "candidates",
+    "relinks",
+    "migrations",
+    "peak",
+    "admitted",
+    "materialized"
+  ],
+  "fixtures": [
+    {
+      "bytes": 814,
+      "hit": false,
+      "layout": "chain",
+      "n": 15,
+      "rows": 0,
+      "sha256": "9f1f17104a1bdca4c23ac44cfb55f78af973764996bcbbb5fd8817ce79c836ff",
+      "ticket": 0,
+      "triples": 28
+    },
+    {
+      "bytes": 847,
+      "hit": true,
+      "layout": "chain",
+      "n": 15,
+      "rows": 4,
+      "sha256": "61ee623745f9f4d37999f5b6c0db13647f9df0a109e383f354b3e1188c303687",
+      "ticket": 1,
+      "triples": 29
+    },
+    {
+      "bytes": 844,
+      "hit": false,
+      "layout": "chain",
+      "n": 16,
+      "rows": 0,
+      "sha256": "48ca4bd79e0374c1d7e323de2280f8c8b8597f3177a0337648b39d10c5a8edb1",
+      "ticket": 2,
+      "triples": 29
+    },
+    {
+      "bytes": 877,
+      "hit": true,
+      "layout": "chain",
+      "n": 16,
+      "rows": 4,
+      "sha256": "68cf73faf8f4f9bb41cabe22c14e39f8d48dd04dad1429df45539330cb1ed5c8",
+      "ticket": 3,
+      "triples": 30
+    },
+    {
+      "bytes": 137400,
+      "hit": false,
+      "layout": "chain",
+      "n": 4095,
+      "rows": 0,
+      "sha256": "40aa06c450e6ddbd992bd63316e1e2b3c70448e962696e0c844850736b4e4b2e",
+      "ticket": 4,
+      "triples": 4108
+    },
+    {
+      "bytes": 137433,
+      "hit": true,
+      "layout": "chain",
+      "n": 4095,
+      "rows": 4,
+      "sha256": "fc9cc8176cf4dcf20629976e10c5fa7bd003f6168eb0dea4321e7e150f6e4b3b",
+      "ticket": 5,
+      "triples": 4109
+    },
+    {
+      "bytes": 137434,
+      "hit": false,
+      "layout": "chain",
+      "n": 4096,
+      "rows": 0,
+      "sha256": "e47b411bdbb46999f60d9aed8221ee90dd76550e4da667538980759d088d46e7",
+      "ticket": 6,
+      "triples": 4109
+    },
+    {
+      "bytes": 137467,
+      "hit": true,
+      "layout": "chain",
+      "n": 4096,
+      "rows": 4,
+      "sha256": "128954134a986677822c3a9db367a31dac3ed4624d3b779292a52d62a577339e",
+      "ticket": 7,
+      "triples": 4110
+    },
+    {
+      "bytes": 809,
+      "hit": false,
+      "layout": "fan",
+      "n": 15,
+      "rows": 0,
+      "sha256": "b2d7e9a7ae717e1338940112b39a65dfd5f6b8f79e47d52ad47b55834b1c7e4a",
+      "ticket": 8,
+      "triples": 28
+    },
+    {
+      "bytes": 842,
+      "hit": true,
+      "layout": "fan",
+      "n": 15,
+      "rows": 4,
+      "sha256": "3ac65284d1698d513d663d17e51a6b6dc3887620dafc28a0201589de6a672915",
+      "ticket": 9,
+      "triples": 29
+    },
+    {
+      "bytes": 838,
+      "hit": false,
+      "layout": "fan",
+      "n": 16,
+      "rows": 0,
+      "sha256": "c6574c20a5445ce305afded6718c7d4e4117452694758705335ba37ee1f7d0bc",
+      "ticket": 10,
+      "triples": 29
+    },
+    {
+      "bytes": 871,
+      "hit": true,
+      "layout": "fan",
+      "n": 16,
+      "rows": 4,
+      "sha256": "a0e4c0a27b557088a813073999817e2b17a29e0dda11d55bd25dc4d961dc5c29",
+      "ticket": 11,
+      "triples": 30
+    },
+    {
+      "bytes": 126225,
+      "hit": false,
+      "layout": "fan",
+      "n": 4095,
+      "rows": 0,
+      "sha256": "bece2f0d3b210d1ce2cf1becd3639cf806737868c1086d0adb5ff205fa4001f9",
+      "ticket": 12,
+      "triples": 4108
+    },
+    {
+      "bytes": 126258,
+      "hit": true,
+      "layout": "fan",
+      "n": 4095,
+      "rows": 4,
+      "sha256": "763e2c6063abba8382165233f249ae5bf9869cbc52304a62dc32a8e63bfffa77",
+      "ticket": 13,
+      "triples": 4109
+    },
+    {
+      "bytes": 126256,
+      "hit": false,
+      "layout": "fan",
+      "n": 4096,
+      "rows": 0,
+      "sha256": "69641d12daa47116356c01061019840d4e6072160cbc3f49233be1a4ffe3161d",
+      "ticket": 14,
+      "triples": 4109
+    },
+    {
+      "bytes": 126289,
+      "hit": true,
+      "layout": "fan",
+      "n": 4096,
+      "rows": 4,
+      "sha256": "d98a876d9b1991cc19bc93c479e5b0cc34d59d08334378a3f20f412c71b3ca3a",
+      "ticket": 15,
+      "triples": 4110
+    },
+    {
+      "bytes": 153494,
+      "hit": false,
+      "layout": "low",
+      "n": 64,
+      "rows": 0,
+      "sha256": "5e8752228c4eb5ed50bf8781e847bb6ba2e87ec62f1efd85d469411ee45f3f60",
+      "ticket": 16,
+      "triples": 4142
+    },
+    {
+      "bytes": 153527,
+      "hit": true,
+      "layout": "low",
+      "n": 64,
+      "rows": 4,
+      "sha256": "77e45f99b66ce563b273ac6385f1b45aa814821096dbe3d3053ba8d9fc4b0ffc",
+      "ticket": 17,
+      "triples": 4143
+    },
+    {
+      "bytes": 2663169,
+      "hit": false,
+      "layout": "low",
+      "n": 256,
+      "rows": 0,
+      "sha256": "a66bed3f5894dcbd7f471c202782ab7577114d49a82870246aaa336a5238f7c4",
+      "ticket": 18,
+      "triples": 65829
+    },
+    {
+      "bytes": 2663202,
+      "hit": true,
+      "layout": "low",
+      "n": 256,
+      "rows": 4,
+      "sha256": "c30c6ff858d7496037fcdb54320b5088ec00681db01499df960a04cf06e69b1e",
+      "ticket": 19,
+      "triples": 65830
+    },
+    {
+      "bytes": 8333393,
+      "hit": false,
+      "layout": "low",
+      "n": 384,
+      "rows": 0,
+      "sha256": "43fdcf4cd744bf025151edb0bf1618b61c7ebce2ee12f5e9033b0914bb95cc53",
+      "ticket": 20,
+      "triples": 197076
+    },
+    {
+      "bytes": 8333426,
+      "hit": true,
+      "layout": "low",
+      "n": 384,
+      "rows": 4,
+      "sha256": "b916ec988dd2f44acff1db2dc8aadd96ffcc8364c528e3ab82f360a328eecfc1",
+      "ticket": 21,
+      "triples": 197077
+    },
+    {
+      "bytes": 152202,
+      "hit": false,
+      "layout": "high",
+      "n": 64,
+      "rows": 0,
+      "sha256": "e5e61bb9fd51bb4b6658c8b3af27e4ef126b11b0648aca9240b3c747b7dbb5f0",
+      "ticket": 22,
+      "triples": 4108
+    },
+    {
+      "bytes": 152235,
+      "hit": true,
+      "layout": "high",
+      "n": 64,
+      "rows": 4,
+      "sha256": "865a0449d28d33279b06bf1f8eb46f39551671f58edd77725b3e92664b0c129d",
+      "ticket": 23,
+      "triples": 4109
+    },
+    {
+      "bytes": 2659517,
+      "hit": false,
+      "layout": "high",
+      "n": 256,
+      "rows": 0,
+      "sha256": "5b8dee68e00481026e56a871a314816c7f26c139219c34fb34e44e8a0fd91aa6",
+      "ticket": 24,
+      "triples": 65740
+    },
+    {
+      "bytes": 2659550,
+      "hit": true,
+      "layout": "high",
+      "n": 256,
+      "rows": 4,
+      "sha256": "2a3b3d964f2d6bc48c3ce6dbb457dd58fdcb26b4b3f7481ae8031c559662a31b",
+      "ticket": 25,
+      "triples": 65741
+    },
+    {
+      "bytes": 8296296,
+      "hit": false,
+      "layout": "high",
+      "n": 384,
+      "rows": 0,
+      "sha256": "619eda8f1af4d9e2303be0673c91a5594877466dacde27ecb77d705bc816b318",
+      "ticket": 26,
+      "triples": 196233
+    },
+    {
+      "bytes": 8296329,
+      "hit": true,
+      "layout": "high",
+      "n": 384,
+      "rows": 4,
+      "sha256": "96d35a21bced9ac8089a9bc56d2d60303647a723bef7872cce2a7636f4588f60",
+      "ticket": 27,
+      "triples": 196234
+    }
+  ],
+  "matrix_sha256": "979fe55c72b5733fd29621db51b8c6945859e0e902bf6d5584b303037aa38160",
+  "query_sha256": "54dc74a8c6fb011a614511e39f3fac999e01ed0c09902ef3dacf981724668ad2",
+  "schema": 1,
+  "sources": {
+    "linear.py": "60d02b0c684a2c9ca50214c65df17b4c3a08621e9316b19e0aba2b528976d08c",
+    "linear_inputs.py": "5935452523671050086aaea1027d0e03e9c0f2501bea20d049fbaf0e56054b75",
+    "linear_model.py": "877de452eb8a4c87c33d2f31ba3cd78e1c5cdf95494149194bdc2648d950b350"
+  },
+  "tickets": 4312
+}

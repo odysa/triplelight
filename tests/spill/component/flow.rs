@@ -64,7 +64,7 @@ pub(super) fn fixture(primary: &[Vec<usize>], fixed: &[Vec<usize>]) -> (MemorySn
     (store(&src), query(&body))
 }
 
-fn bag(result: Answer) -> Vec<[String; 3]> {
+pub(super) fn bag(result: Answer) -> Vec<[String; 3]> {
     let (vars, rows) = result.unwrap();
     let columns = ["x", "leaf", "z"].map(|v| vars.iter().position(|x| x == v).unwrap());
     let mut actual: Vec<_> = rows

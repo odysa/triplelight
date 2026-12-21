@@ -54,6 +54,11 @@ pub struct ComponentReport {
     pub spoke_seeks: u64,
     pub counts: u64,
     pub probes: u64,
+    /// Subsets of probes under the linear frontier. Migrations also
+    /// count toward relinks and are never charged a second time.
+    pub candidates: u64,
+    pub relinks: u64,
+    pub migrations: u64,
     pub initialization: u64,
 }
 
@@ -63,6 +68,7 @@ pub(super) struct Policy {
     work: u64,
     align: bool,
     flow: Option<(usize, ComponentFlow)>,
+    linear: bool,
     last: Mutex<Option<ComponentReport>>,
 }
 
@@ -105,9 +111,26 @@ impl MemoryBudget {
             work,
             align,
             flow,
+            linear: false,
             last: Mutex::new(None),
         }));
         self
+    }
+
+    /// Use segmented linear hashing for the already configured component
+    /// check. Apply after selecting a guard or flow policy. Does not enable
+    /// a check on its own.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_component_linear_frontier(mut self) -> Self {
+        if let Some(policy) = &mut self.component {
+            policy.linear = true;
+        }
+        self
+    }
+
+    pub(crate) fn linear_frontier(&self) -> bool {
+        self.component.as_ref().is_some_and(|p| p.linear)
     }
 
     /// Last completed or aborted check. Use a fresh budget per query.
@@ -142,6 +165,9 @@ impl MemoryBudget {
                 spoke_seeks: 0,
                 counts: 0,
                 probes: 0,
+                candidates: 0,
+                relinks: 0,
+                migrations: 0,
                 initialization: 0,
             },
         })
@@ -155,6 +181,8 @@ pub(crate) enum Step {
     Spoke,
     Count,
     Slot,
+    Candidate,
+    Relink,
     Initialize,
 }
 
@@ -216,10 +244,23 @@ impl Attempt<'_> {
             Step::Spoke => &mut self.report.spoke_seeks,
             Step::Count => &mut self.report.counts,
             Step::Slot => &mut self.report.probes,
+            Step::Candidate => {
+                self.report.candidates += 1;
+                &mut self.report.probes
+            }
+            Step::Relink => {
+                self.report.relinks += 1;
+                &mut self.report.probes
+            }
             Step::Initialize => &mut self.report.initialization,
         };
         *field += 1;
         Ok(())
+    }
+
+    pub(crate) fn migrated(&mut self) {
+        // At most one migration per charged split inspection.
+        self.report.migrations += 1;
     }
 
     pub(crate) fn finish(mut self, outcome: ComponentOutcome) {
