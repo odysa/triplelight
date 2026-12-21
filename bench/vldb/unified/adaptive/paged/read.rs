@@ -1,9 +1,11 @@
+mod join;
 mod merge;
 use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::Relation,
     contract::{Index, Order, Triple, Work, ORDERS},
 };
+pub(crate) use join::{endpoint_counts, Join};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// All file bytes are counted in addition to local index accesses.
@@ -150,6 +152,17 @@ impl<R: Read + Seek> Archive<R> {
         q: Query<'_>,
         t: &mut Traffic,
     ) -> io::Result<Vec<(Triple, Span)>> {
+        self.select(span, t, |entry, child| {
+            q.lower(&entry).map(|key| (key, child))
+        })
+    }
+
+    fn select<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        mut keep: impl FnMut(Entry, Span) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
         // This height spans at most 64 children and all but the last
         // child contain a complete power of 64 windows.
         let height = span.height - 1;
@@ -177,8 +190,8 @@ impl<R: Read + Seek> Archive<R> {
                 rows,
                 height,
             };
-            if let Some(key) = q.lower(&entry) {
-                out.push((key, child));
+            if let Some(item) = keep(entry, child) {
+                out.push(item);
                 t.local.buffered += 1;
             }
             start += entry.bytes;

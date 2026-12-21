@@ -521,6 +521,13 @@ fn main() {
         scan_meter::prefix::probe(&data, batch, &trace).unwrap();
         return;
     }
+    if matches!(arm.as_str(), "join_forest" | "join_repeat") {
+        let batch = args.next().unwrap().parse().unwrap();
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::join::probe(&data, &arm, batch, &trace).unwrap();
+        return;
+    }
     if arm == "stream" {
         let cap = args.next().unwrap();
         let scratch = args.next().unwrap();
