@@ -23,6 +23,10 @@ fn verify(facts: &[[u64; 3]], base: Spoke, optional: &[Spoke], answer: u64) -> (
     let d = run(Mode::Direct).probes();
     let e = run(Mode::Exceptions).probes();
     let w = run(Mode::Intersect);
+    let eager = run(Mode::Follow);
+    coupled(&w, &eager);
+    assert!(2 * eager.probes() <= 3 * d.min(e));
+    assert!(2 * (w.probes() + eager.credits) <= 3 * e);
     assert_eq!(w.races, 0);
     assert_eq!(w.intersections, usize::from(answer != 0));
     assert!(

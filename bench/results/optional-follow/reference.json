@@ -1,0 +1,56 @@
+{
+  "alias": {
+    "above_direct": 0,
+    "assignments": 7560,
+    "equal": 7024,
+    "fewer": 352,
+    "more": 184,
+    "point_hits": 400,
+    "point_reads": 600
+  },
+  "joined_three": {
+    "above_direct": 96676,
+    "assignments": 131072,
+    "equal": 64690,
+    "fewer": 31990,
+    "more": 34392,
+    "point_hits": 104448,
+    "point_reads": 208896
+  },
+  "joined_two": {
+    "above_direct": 5398,
+    "assignments": 8192,
+    "equal": 4308,
+    "fewer": 1836,
+    "more": 2048,
+    "point_hits": 4352,
+    "point_reads": 8704
+  },
+  "merged": {
+    "above_direct": 115072,
+    "assignments": 204120,
+    "equal": 131480,
+    "fewer": 43808,
+    "more": 28832,
+    "point_hits": 114512,
+    "point_reads": 171768
+  },
+  "single": {
+    "above_direct": 8149,
+    "assignments": 31428,
+    "equal": 27432,
+    "fewer": 2584,
+    "more": 1412,
+    "point_hits": 3448,
+    "point_reads": 5172
+  },
+  "three": {
+    "above_direct": 102412,
+    "assignments": 151632,
+    "equal": 113760,
+    "fewer": 25184,
+    "more": 12688,
+    "point_hits": 64032,
+    "point_reads": 96048
+  }
+}

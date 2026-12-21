@@ -35,6 +35,10 @@ fn check_probes(star: &Star<'_, impl Snapshot>, expected: u64) -> Work {
     run(Mode::Auto);
     run(Mode::Intersect);
     let combined = run(Mode::Union);
+    let eager = run(Mode::Follow);
+    probes::coupled(&combined, &eager);
+    assert!(3 * eager.probes() <= 5 * direct);
+    assert!(2 * eager.probes() <= 3 * extra);
     assert_eq!(run(Mode::Joined).probes(), combined.probes());
     if expected > 0 {
         assert_eq!(
@@ -170,6 +174,7 @@ fn overflow_survives_only_live_products() {
         Mode::Intersect,
         Mode::Union,
         Mode::Joined,
+        Mode::Follow,
     ] {
         let mandatory = [outgoing(1, 0), outgoing(1, 0)];
         let missing = [
@@ -244,6 +249,7 @@ fn late_failure_or_interrupt_cannot_publish_a_partial_mass() {
         Mode::Intersect,
         Mode::Union,
         Mode::Joined,
+        Mode::Follow,
     ] {
         for broken in [None, Some(3)] {
             let graph = Wide {
