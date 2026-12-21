@@ -23,6 +23,27 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(shape(case(b'?x1 <p> .')), "unparsed")
         self.assertEqual(shape(case(b'anything', "paths")), "other")
 
+    def test_projection_rows_are_disjoint_and_donor_retries_are_charged(self):
+        row = (b"packed_access frames=5 payload_bytes=439 matched_rows=848 frame_rows=893 "
+               b"decoded_rows=254 mask_rows=256 lane_rows=383 gap_frames=1 shared_frames=1 "
+               b"references=3 donor_retries=1 donor_bytes=1548 donor_rows=1280 donor_decoded_rows=640")
+        counts = events(row + b"\n" + row)
+        self.assertEqual(counts["access.mask_rows"], 512)
+        self.assertEqual(counts["access.donor_bytes"], 3096)
+        self.assertEqual(events(row + b" ignored"), {})
+        for bad in [row.replace(b"mask_rows=256", b"mask_rows=255"),
+                    row.replace(b"references=3", b"references=1"),
+                    row.replace(b"donor_rows=1280", b"donor_rows=5000"),
+                    row.replace(b"donor_bytes=1548", b"donor_bytes=83")]:
+            with self.assertRaises(ValueError):
+                events(bad)
+
+    def test_singleton_and_unversioned_posting_counters(self):
+        raw = (b"packed_unary rows=500 direct_frames=1\n"
+               b"packed_tail action=hit shape=sparse rows=777 bytes=500 direct_frames=0\n")
+        self.assertEqual(events(raw), {"frames.direct": 1, "unary.calls": 1, "unary.rows": 500,
+                                       "tail.hit": 1, "tail.sparse": 1})
+
     def test_only_recognized_counters_survive(self):
         raw = (b'packed_seed access=attempt rows=0\n'
                b'packed_tail action=build shape=sparse rows=700 bytes=256 direct_frames=2 osp_frames=1 gap_frames=0\n'
