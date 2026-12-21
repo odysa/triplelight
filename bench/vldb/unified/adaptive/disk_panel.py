@@ -6,17 +6,21 @@ import json
 from pathlib import Path
 import platform
 import statistics
+import struct
 import subprocess
 import tempfile
 
 import page_check
 import panel
 import stream_panel
+import grid_model
 from panel import require
 
 HERE = Path(__file__).resolve().parent
 ORDERS = ("spo", "sop", "pso", "pos", "osp", "ops")
 VERSION = "tl-adaptive-disk-1"
+GRID = "tl-adaptive-disk-2"
+CUBE = 96
 
 
 def sha(path):
@@ -57,20 +61,27 @@ def overlap(leaves, field):
     return active
 
 
-def predict(leaves, n, cap, batch, order):
+def predict(leaves, n, cap, batch, order, factor=0, cube=False):
     shape = dimensions(n, cap, batch)
     require(len(leaves) == shape["windows"], "window coverage")
-    active = overlap(leaves, order//2) if order else set()
+    merge = bool(order or factor)
+    active = overlap(leaves, order//2) if merge else set()
     maximum = risk = minimum = shape["directory_bytes"]
     calls = shape["nodes"] + 1
     for i, (rows, descriptor) in enumerate(leaves):
-        k = ceiling(rows, batch) if order and len(leaves) > 1 else 1
+        k = ceiling(rows, batch) if merge and len(leaves) > 1 else 1
         minimum += descriptor.length
         maximum += k * descriptor.length
         risk += (k if i in active else 1) * descriptor.length
         calls += k if i in active else 1
-    return dict(minimum=minimum, maximum=maximum, interval_upper=risk, seek_upper=calls,
-                overlapping=len(active))
+    stats = dict(minimum=minimum, maximum=maximum, interval_upper=risk, seek_upper=calls,
+                 overlapping=len(active))
+    if factor:
+        stats.update(grid_model.bounds(n,cap,factor,batch,order))
+        stats.update(grid_model.fences(leaves,batch,order))
+        if cube and batch >= cap:
+            stats["rank_peak"] = grid_model.cube_rank(leaves,CUBE,order)
+    return stats
 
 
 def expected(header):
@@ -90,6 +101,7 @@ def check(header, record, images, hashes):
     require(record.get("status") == 0 and not record.get("timeout") and not record.get("error"), "child")
     require(record["rss"] > 0 and record["user_s"] >= 0 and record["sys_s"] >= 0, "resources")
     n, cap = header["data"][case]["rows"], header["cap"]
+    factor = header.get("factor",0)
     if task == "truth":
         require(len(record["events"]) == 6, "oracle")
         for i,e in enumerate(record["events"]):
@@ -99,7 +111,9 @@ def check(header, record, images, hashes):
     e, = record["events"]
     require(e["rows"] == n, "row count")
     if task == "build":
-        require(e["magic"] == "TLPAGE01" and e["checked"] == n and e["limit"] == cap, "build")
+        magic = "TLGRID01" if factor else "TLPAGE01"
+        require(e["magic"] == magic and e["checked"] == n and e["limit"] == cap
+                and e.get("factor",0) == factor, "build")
         require(e["scratch_bytes"] == record["scratch_length"] == 0, "unexpected spill")
         require(e["image_bytes"] == record["length"] == sum(e[k] for k in
                 ("payload","navigation","replicas","framing")), "image")
@@ -107,6 +121,11 @@ def check(header, record, images, hashes):
         require(e["windows"] == layout["windows"] and e["directory_bytes"] == layout["directory_bytes"],
                 "layout")
         require(record["audit"] == {k:layout[k] for k in ("nodes","windows","rows")}, "tree audit")
+        if factor and case == "cube" and cap > 1 and n % cap == 0:
+            for b,plans in record["predictions"].items():
+                if int(b) >= cap:
+                    require(max(p["rank_peak"] for p in plans) >= grid_model.cube_bound(CUBE,cap),
+                            "cube lower bound")
         images[case] = record
         return
     order, batch = record["order"], record["batch"]
@@ -130,6 +149,18 @@ def check(header, record, images, hashes):
             "merge frontier")
     require(e["pushes"] <= e["sorted"] and e["staged"] <= e["buffered"], "merge accounting")
     require(0 < e["ranges"] <= 3*e["window_reads"] and e["ns"] > 0, "local enumerations")
+    if factor:
+        limits = grid_model.bounds(n,cap,factor,batch,order)
+        require(all(forecast[key] == value for key,value in limits.items()), "grid forecast")
+        require(forecast["fence_active"] <= limits["active_bound"] and
+                e["peak_heads"] <= limits["head_bound"], "active strips")
+        require(e["peak_pending_rows"] <= forecast["fence_pending"] <= limits["pending_bound"],
+                "queued triples")
+        if batch >= cap:
+            require(e["file_read_bytes"] == e["file_bytes"] and e["reopened"] == 0, "single pass")
+            if case == "cube":
+                require(forecast["rank_peak"] - cap - 1 <= e["peak_pending_rows"] <= forecast["rank_peak"],
+                        "cube rank forecast")
 
 
 def inputs(args, tmp):
@@ -138,6 +169,14 @@ def inputs(args, tmp):
         if name == "wide":
             path = tmp / "wide.bin"
             info = stream_panel.wide(path)
+        elif name == "cube":
+            path = tmp / "cube.bin"
+            with path.open("xb") as file:
+                for s in range(CUBE):
+                    for p in range(CUBE):
+                        for o in range(CUBE):
+                            file.write(struct.pack("<QQQ",s,p,o))
+            info = dict(rows=CUBE**3, dump_sha256=sha(path), side=CUBE)
         elif name == "raw":
             path = args.raw.resolve(strict=True)
             require(args.rows > 0 and path.stat().st_size == 24*args.rows and
@@ -154,13 +193,14 @@ def run(args):
     require(args.pairs > 0 and len(args.batches) == len(set(args.batches))
             and len(args.cases) == len(set(args.cases)), "duplicate schedule")
     binary = args.binary.resolve(strict=True)
-    files = [*HERE.rglob("*.rs"), HERE / "panel.py", HERE / "stream_panel.py", HERE / "page_check.py",
+    require(args.factor >= 0 and (not args.factor or args.factor & (args.factor-1) == 0), "grid factor")
+    files = [*HERE.rglob("*.rs"), HERE / "panel.py", HERE / "stream_panel.py", HERE / "page_check.py", HERE / "grid_model.py",
              Path(__file__), HERE.parent / "contract.rs", HERE.parent / "permutations.rs",
              HERE.parent / "operations.rs"]
     with tempfile.TemporaryDirectory(prefix="tl-ordered-",dir=args.workspace) as scratch:
         tmp = Path(scratch)
         paths,data = inputs(args,tmp)
-        cfg = dict(format=VERSION, data=data, cap=args.cap, batches=args.batches, pairs=args.pairs,
+        cfg = dict(format=GRID if args.factor else VERSION, factor=args.factor, data=data, cap=args.cap, batches=args.batches, pairs=args.pairs,
                    deadline=args.deadline, os=platform.system(), machine=platform.machine(),
                    kernel=platform.release(), boot=panel.boot(), binary=sha(binary),
                    revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=HERE).strip(),
@@ -181,13 +221,14 @@ def run(args):
                 try:
                     if row["task"] == "build":
                         spill = tmp / (name+".tmp")
-                        row.update(panel.attempt(binary,path,"stream","pages"+str(args.cap),args.deadline,
+                        layout = f"grid{args.cap}x{args.factor}" if args.factor else f"pages{args.cap}"
+                        row.update(panel.attempt(binary,path,"stream",layout,args.deadline,
                                                  (spill,image)))
                         row.update(image_sha256=sha(image), length=image.stat().st_size,
                                    scratch_length=spill.stat().st_size)
                         leaves = []
-                        row["audit"] = page_check.validate(path,image,n,args.cap,leaves)
-                        row["predictions"] = {str(b):[predict(leaves,n,args.cap,b,i) for i in range(6)]
+                        row["audit"] = page_check.validate(path,image,n,args.cap,leaves,args.factor)
+                        row["predictions"] = {str(b):[predict(leaves,n,args.cap,b,i,args.factor,name=="cube") for i in range(6)]
                                               for b in args.batches}
                     elif row["task"] == "truth":
                         row.update(panel.attempt(binary,path,"truth",n,args.deadline))
@@ -207,7 +248,8 @@ def run(args):
 
 def replay(path):
     cfg,*rows,footer = map(json.loads, path.read_text().splitlines())
-    require(cfg["format"] == VERSION and footer["count"] == len(rows) and not footer["failures"], "ledger")
+    require(cfg["format"] == (GRID if cfg.get("factor") else VERSION) and
+            footer["count"] == len(rows) and not footer["failures"], "ledger")
     require(cfg["binary"] == footer["binary"] and cfg["boot"] == footer["boot"], "environment")
     hashes,images,records = {},{},defaultdict(list)
     for sample,plan in zip(rows,expected(cfg),strict=True):
@@ -237,7 +279,7 @@ def main():
     p.add_argument("--binary",type=Path)
     p.add_argument("--input",type=Path)
     p.add_argument("--workspace",type=Path)
-    p.add_argument("--cases",nargs="+",choices=["ontology","citations","wide","raw"],
+    p.add_argument("--cases",nargs="+",choices=["ontology","citations","wide","cube","raw"],
                    default=["ontology","citations","wide"])
     p.add_argument("--raw",type=Path)
     p.add_argument("--rows",type=int)
@@ -245,11 +287,17 @@ def main():
     p.add_argument("--oracle-limit",type=int,default=1_000_000)
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--cap",type=int,default=4096)
+    p.add_argument("--factor",type=int,default=0)
     p.add_argument("--batches",nargs="+",type=int,default=[256,1024,4096])
     p.add_argument("--pairs",type=int,default=1)
     args = p.parse_args()
     if args.plan:
-        print(json.dumps([dimensions(n,args.cap,b) for n in args.plan for b in args.batches],indent=2))
+        plans = [dimensions(n,args.cap,b) for n in args.plan for b in args.batches]
+        if args.factor:
+            for item in plans:
+                item["grid"] = {key:grid_model.bounds(item["rows"],args.cap,args.factor,item["batch"],i)
+                                for i,key in enumerate(ORDERS)}
+        print(json.dumps(plans,indent=2))
         return
     if not args.replay:
         run(args)

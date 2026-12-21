@@ -6,18 +6,21 @@ use crate::{
 use std::io::{Cursor, Write};
 
 fn image(rows: &[Triple], cap: usize) -> (Vec<u8>, Size) {
+    packed(rows, cap, None)
+}
+
+fn packed(rows: &[Triple], cap: usize, factor: Option<usize>) -> (Vec<u8>, Size) {
     let mut bytes = Vec::new();
     let policy = Policy {
         strategy: Strategy::Anchors,
         ..Policy::default()
     };
-    let size = write(
-        rows.iter().copied().map(Ok),
-        &mut bytes,
-        cap,
-        policy,
-        |_, _, _| 1,
-    )
+    let source = rows.iter().copied().map(Ok);
+    let size = if let Some(r) = factor {
+        grid(source, &mut bytes, cap, r, policy, |_, _, _| 1)
+    } else {
+        write(source, &mut bytes, cap, policy, |_, _, _| 1)
+    }
     .unwrap();
     assert_eq!(
         size.framing + size.navigation + size.payload + size.replicas,
@@ -83,8 +86,11 @@ fn ordered_prefixes_intervals_and_split_subjects_in_all_six_orders() {
             }
         }
     }
-    for cap in [1, 5, 64, rows.len() + 1] {
-        let (data, _) = image(&rows, cap);
+    for (cap, r) in [1, 5, 64, rows.len() + 1]
+        .into_iter()
+        .flat_map(|k| [None, Some(4)].map(|r| (k, r)))
+    {
+        let (data, _) = packed(&rows, cap, r);
         for order in ORDERS {
             for len in 0..=3 {
                 for r in [[0, 0, 0], [7, 9, 4], [5, 3, 2], [u64::MAX; 3]] {
@@ -174,8 +180,11 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
             }
         }
     }
-    for cap in [7, 23, 64] {
-        let (data, _) = image(&rows, cap);
+    for (cap, r) in [7, 23, 64]
+        .into_iter()
+        .flat_map(|k| [None, Some(4)].map(|r| (k, r)))
+    {
+        let (data, _) = packed(&rows, cap, r);
         let leaves = rows.len().div_ceil(cap);
         for order in ORDERS {
             let mut reference = rows.clone();
@@ -202,9 +211,46 @@ fn every_resumption_capacity_and_limit_restores_global_order() {
                             data.len() as u64
                         );
                         assert_eq!(t.schedule.staged + t.schedule.direct, rows.len() as u64);
+                        if batch >= cap {
+                            assert_eq!(t.schedule.reopened, 0);
+                        }
                     }
                 }
             }
         }
     }
+}
+
+#[test]
+fn grid_validates_input_order_before_repacking_and_checks_dimensions() {
+    let attempt = |input: Vec<io::Result<Triple>>, k, r| {
+        let mut output = Vec::new();
+        grid(input, &mut output, k, r, Policy::default(), |_, _, _| 1)
+            .unwrap_err()
+            .kind()
+    };
+    for (k, r) in [
+        (0, 1),
+        (1, 0),
+        (1, 3),
+        (usize::MAX, 1),
+        (2, 1usize << (usize::BITS - 1)),
+    ] {
+        assert_eq!(attempt(vec![], k, r), io::ErrorKind::InvalidInput);
+    }
+    for n in [1, 7, 8, 9, 16] {
+        for tail in [[0, 0, 0], [n - 1, 0, 0]] {
+            let mut rows: Vec<_> = (0..n).map(|i| Ok([i, 0, 0])).collect();
+            rows.push(Ok(tail));
+            assert_eq!(attempt(rows, 2, 2), io::ErrorKind::InvalidData);
+        }
+    }
+    assert_eq!(
+        attempt(vec![Ok([0; 3]), Err(io::Error::other("source"))], 2, 4),
+        io::ErrorKind::Other
+    );
+    let (empty, _) = packed(&[], 64, Some(8));
+    let q = Query::new(ORDERS[5], &[], 0, None).unwrap();
+    let (result, t) = visit(&empty, q, 1).unwrap();
+    assert!(result.is_empty() && t.directory == 28);
 }

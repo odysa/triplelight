@@ -1,4 +1,4 @@
-use super::{checksum, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, MAGIC};
+use super::{checksum, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::{Policy, Relation},
     contract::{Index, Size, Triple},
@@ -11,7 +11,21 @@ struct Writer<'a> {
     size: Size,
 }
 
-impl Writer<'_> {
+impl<'a> Writer<'a> {
+    fn new(out: &'a mut dyn Write, cap: usize, policy: Policy) -> io::Result<Self> {
+        if !(1..=u32::MAX as usize).contains(&cap) || policy.route_fragments {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "expected valid u32 row limit and independent windows",
+            ));
+        }
+        Ok(Self {
+            out,
+            levels: Vec::new(),
+            size: Size::default(),
+        })
+    }
+
     fn collapse(&mut self, depth: usize) -> io::Result<Entry> {
         let entries = &mut self.levels[depth];
         let mut parent = Entry::empty();
@@ -66,7 +80,7 @@ impl Writer<'_> {
         self.push(0, span)
     }
 
-    fn finish(mut self, rows: u64, limit: u32) -> io::Result<Size> {
+    fn finish(mut self, rows: u64, limit: u32, magic: &[u8; 8]) -> io::Result<Size> {
         let mut depth = 0;
         while depth + 1 < self.levels.len() {
             if !self.levels[depth].is_empty() {
@@ -79,7 +93,7 @@ impl Writer<'_> {
             self.collapse(depth)?;
         }
         let mut footer = Vec::with_capacity(FOOTER - CHECK);
-        footer.extend(MAGIC);
+        footer.extend(magic);
         footer.extend(rows.to_le_bytes());
         footer.extend(limit.to_le_bytes());
         self.out.write_all(&footer)?;
@@ -98,18 +112,8 @@ pub(crate) fn write(
     policy: Policy,
     demand: impl Fn(u64, bool, u64) -> u16,
 ) -> io::Result<Size> {
-    if !(1..=u32::MAX as usize).contains(&cap) || policy.route_fragments {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "expected valid u32 row limit and independent windows",
-        ));
-    }
+    let mut writer = Writer::new(out, cap, policy)?;
     let mut source = input.into_iter().fuse();
-    let mut writer = Writer {
-        out,
-        levels: Vec::new(),
-        size: Size::default(),
-    };
     let mut previous = None;
     let mut count = 0u64;
     loop {
@@ -139,5 +143,62 @@ pub(crate) fn write(
             break;
         }
     }
-    writer.finish(count, cap as u32)
+    writer.finish(count, cap as u32, MAGIC)
+}
+
+/// Pack consecutive SPO windows into rank slices of POS, then OPS.
+/// Ties are broken in the specified orders, including for constant
+/// predicates. This preserves the full-scan pending-row bound.
+pub(crate) fn grid(
+    input: impl IntoIterator<Item = io::Result<Triple>>,
+    out: &mut dyn Write,
+    cap: usize,
+    factor: usize,
+    policy: Policy,
+    demand: impl Fn(u64, bool, u64) -> u16,
+) -> io::Result<Size> {
+    let mut writer = Writer::new(out, cap, policy)?;
+    let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "invalid grid dimensions");
+    let group = cap.checked_mul(factor).ok_or_else(invalid)?;
+    let width = group.checked_mul(factor).ok_or_else(invalid)?;
+    if !factor.is_power_of_two() || width > isize::MAX as usize / size_of::<Triple>() {
+        return Err(invalid());
+    }
+    let mut source = input.into_iter().fuse();
+    let mut window = Vec::new();
+    let mut previous = None;
+    let mut count = 0u64;
+    loop {
+        window.clear();
+        for row in source.by_ref().take(width) {
+            let row = row?;
+            if previous.is_some_and(|last| last >= row) {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "expected ascending SPO",
+                ));
+            }
+            previous = Some(row);
+            window.push(row);
+        }
+        count = count
+            .checked_add(window.len() as u64)
+            .ok_or_else(|| io::Error::other("triple count overflow"))?;
+        window.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
+        for band in window.chunks_mut(group) {
+            band.sort_unstable_by_key(|&[s, p, o]| [o, p, s]);
+            for strip in band.chunks_mut(cap) {
+                strip.sort_unstable();
+                let mut entry = Entry::empty();
+                let data = strip.iter().copied().map(|row| {
+                    entry.extend(row);
+                    Ok(row)
+                });
+                writer.leaf(Relation::streamed(data, None, cap, policy, &demand)?, entry)?;
+            }
+        }
+        if window.len() < width {
+            return writer.finish(count, cap as u32, GRID);
+        }
+    }
 }

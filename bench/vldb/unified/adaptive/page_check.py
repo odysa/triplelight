@@ -1,5 +1,6 @@
 """Check every persisted subtree against the source outside the timed process."""
 from collections import namedtuple
+from operator import itemgetter
 import struct
 
 from panel import require
@@ -15,7 +16,24 @@ def checksum(data):
     return h
 
 
-def validate(raw, image, rows, width, leaves=None):
+def physical(source, width, factor):
+    """Regenerate strip membership from the strict SPO input independently."""
+    group = width * (factor or 1)
+    window = group * (factor or 1)
+    while data := source.read(24 * window):
+        require(len(data) % 24 == 0, "partial source triple")
+        rows = list(TRIPLE.iter_unpack(data))
+        if not factor:
+            yield rows
+            continue
+        rows.sort(key=itemgetter(1,2,0))
+        for i in range(0,len(rows),group):
+            band = sorted(rows[i:i+group],key=itemgetter(2,1,0))
+            for j in range(0,len(band),width):
+                yield band[j:j+width]
+
+
+def validate(raw, image, rows, width, leaves=None, factor=0):
     nodes = objects = 0
     leaf_count = (rows + width - 1) // width
     height = 0
@@ -23,6 +41,7 @@ def validate(raw, image, rows, width, leaves=None):
         height += 1
 
     with raw.open("rb") as source, image.open("rb") as file:
+        strips = physical(source,width,factor)
         def block(at, n):
             file.seek(at)
             data = file.read(n)
@@ -36,9 +55,9 @@ def validate(raw, image, rows, width, leaves=None):
                 file.seek(first)
                 tag, parts, count = struct.unpack("<8sIQ", file.read(20))
                 require(tag == b"TLTILE01" and count == n and 0 < n <= width and parts, "window")
-                values = source.read(n * 24)
-                require(len(values) == n * 24, "short source")
-                axes = list(zip(*TRIPLE.iter_unpack(values)))
+                values = next(strips, ())
+                require(len(values) == n, "short source")
+                axes = list(zip(*values))
                 objects += n
                 entry = Descriptor(total, tuple(map(min, axes)), tuple(map(max, axes)))
                 if leaves is not None:
@@ -64,10 +83,11 @@ def validate(raw, image, rows, width, leaves=None):
                               tuple(map(max, zip(*(d.high for d in children)))))
 
         extent = image.stat().st_size - 28
-        require(struct.unpack("<8sQI", block(extent, 28)) == (b"TLPAGE01", rows, width), "footer")
+        tag = b"TLGRID01" if factor else b"TLPAGE01"
+        require(struct.unpack("<8sQI", block(extent, 28)) == (tag, rows, width), "footer")
         if rows:
             visit(0, extent, rows, height)
         else:
             require(extent == 0, "nonempty tree")
-        require(not source.read(1) and objects == rows, "row coverage")
+        require(next(strips,None) is None and objects == rows, "row coverage")
     return dict(nodes=nodes, windows=leaf_count, rows=objects)
