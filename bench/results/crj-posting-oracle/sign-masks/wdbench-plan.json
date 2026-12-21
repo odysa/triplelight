@@ -1,0 +1,53 @@
+{
+  "cache_mib": 1024,
+  "checks": [
+    "same statuses, typed bags, raw order, traversal order, query reservations and counters as prior stride",
+    "eager requires no second sign-word scan on all ten inputs",
+    "eager satisfies both per-case bounds from the frozen envelope",
+    "each candidate satisfies 565 times work at most 679 times the cheaper fixed scan"
+  ],
+  "control_scope": "last in this acquisition only, earlier data visible",
+  "envelope_sha256": "4b9c810991ac0e2bc5e2a5f6c4801c5411f4f159a7cd071b79c68f46902fce80",
+  "held_out_control": "minority-stride4",
+  "mode": "ids",
+  "policies": [
+    "minority-mask-certified4",
+    "minority-mask-prefix4",
+    "minority-mask-interleave4",
+    "minority-mask-eager4",
+    "minority-stride4"
+  ],
+  "primary": "ten queries once, repeat excluded",
+  "prior_receipt_sha256": "53306bb63a7989c0c3db680e04e6a5170c64bc0d063dc77d83396646af011d3e",
+  "process_fields": [
+    "ru_maxrss",
+    "ru_minflt",
+    "ru_majflt",
+    "ru_inblock",
+    "ru_oublock",
+    "ru_nvcsw",
+    "ru_nivcsw"
+  ],
+  "process_scope": "one worker from store open through EOF, sentinel included",
+  "query_memory_mib": 1024,
+  "rayon_threads": 2,
+  "requests": [
+    "c2rpqs/234",
+    "c2rpqs/129",
+    "c2rpqs/133",
+    "c2rpqs/125",
+    "c2rpqs/126",
+    "c2rpqs/143",
+    "c2rpqs/124",
+    "c2rpqs/132",
+    "c2rpqs/127",
+    "c2rpqs/123",
+    "c2rpqs/234"
+  ],
+  "revision": "7c748e13417dc9c9bb5f5ef7ee89fe6f7448c598",
+  "simultaneous_workers": 1,
+  "store_manifest_sha256": "6dba55f253a8fb23b1c81c0dde2050990ecae31d50756dab6e30b28be495d202",
+  "timeout_seconds": 60,
+  "v": 1,
+  "worker_feature": "runtime-probe"
+}

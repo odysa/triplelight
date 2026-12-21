@@ -41,38 +41,42 @@ def observation(arm, fallback):
     return (*MARK, *INDEX, *(WEIGHT if arm in WEIGHED else PREFIX[:3]))
 
 
+def project_arm(ledger, private, arm, mode, cap, keys):
+    label = f"{mode}-{cap}"
+    attempts, budget = (private / label / name for name in ("attempts.jsonl", "budget.jsonl"))
+    ledger["logs"][label] = [digest(p.read_bytes()) for p in (attempts, budget)]
+    reports = linked.records(budget, len(keys), cap)
+    for key, sample, memory in zip(keys, linked.lines(attempts), reports, strict=True):
+        stage, = [b for b in sample["batches"] if b["eligible"] is True]
+        if key == linked.PREFIX:
+            first, fixed = sample["batches"]
+            if (first != stage or fixed["eligible"] is not False or fixed["reason"] != "fixed"
+                    or fixed["rows"] != stage["retained_rows"]):
+                raise ValueError("unexpected grounded second filter")
+        elif len(sample["batches"]) != 1:
+            raise ValueError("unexpected extra path stage")
+        if (sample["id"] != key or stage["strategy"] != mode or stage["inverse"] is not False
+                or stage["predicate_known"] is not True
+                or sample.get("typed") and sample["typed"][0] != sample["id_rows"]):
+            raise ValueError("wrong worker request or decoded row count")
+        applicable = (*MARK, *INDEX, *WEIGHT, *PREFIX[:3])
+        fields = linked.fields("linked4", stage["fallback"])
+        ledger["runs"].append(dict(
+            id=key, arm=arm, memory_mib=cap, start=sample["start"], status=sample["status"],
+            typed=sample.get("typed"), ordered_raw=sample.get("ordered_raw"), memory=memory,
+            fallback=stage["fallback"], reason=stage["reason"], demand_sha256=stage["demand_sha256"],
+            counters={k: stage[k] for k in fields},
+            replay={k: stage[k] for k in (*applicable, "complement") if k in stage},
+        ))
+
+
 def project(binary, private):
     meta = json.loads((private / "origin.json").read_bytes())
     if meta != dict(revision=REVISION, worker_sha256=digest(binary.read_bytes())):
         raise ValueError("worker changed after capture")
     ledger = dict(v=1, **meta, manifest_sha256=linked.MANIFEST, logs={}, runs=[])
     for arm, cap, keys in schedule():
-        label = f"{POLICIES[arm]}-{cap}"
-        attempts, budget = (private / label / name for name in ("attempts.jsonl", "budget.jsonl"))
-        ledger["logs"][label] = [digest(p.read_bytes()) for p in (attempts, budget)]
-        reports = linked.records(budget, len(keys), cap)
-        for key, sample, memory in zip(keys, linked.lines(attempts), reports, strict=True):
-            stage, = [b for b in sample["batches"] if b["eligible"] is True]
-            if key == linked.PREFIX:
-                first, fixed = sample["batches"]
-                if (first != stage or fixed["eligible"] is not False or fixed["reason"] != "fixed"
-                        or fixed["rows"] != stage["retained_rows"]):
-                    raise ValueError("unexpected grounded second filter")
-            elif len(sample["batches"]) != 1:
-                raise ValueError("unexpected extra path stage")
-            if (sample["id"] != key or stage["strategy"] != POLICIES[arm] or stage["inverse"] is not False
-                    or stage["predicate_known"] is not True
-                    or sample.get("typed") and sample["typed"][0] != sample["id_rows"]):
-                raise ValueError("wrong worker request or decoded row count")
-            applicable = (*MARK, *INDEX, *WEIGHT, *PREFIX[:3])
-            fields = linked.fields("linked4", stage["fallback"])
-            ledger["runs"].append(dict(
-                id=key, arm=arm, memory_mib=cap, start=sample["start"], status=sample["status"],
-                typed=sample.get("typed"), ordered_raw=sample.get("ordered_raw"), memory=memory,
-                fallback=stage["fallback"], reason=stage["reason"], demand_sha256=stage["demand_sha256"],
-                counters={k: stage[k] for k in fields},
-                replay={k: stage[k] for k in (*applicable, "complement") if k in stage},
-            ))
+        project_arm(ledger, private, arm, POLICIES[arm], cap, keys)
     return ledger
 
 
