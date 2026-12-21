@@ -15,6 +15,7 @@ REVISIONS = {
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
     "a3": "9145746e1eb25498e04584a64630537c0c43308e",
     "a4": "b5da5fdc84b0b6d53eb728ef64718bb96bf5719a",
+    "a5": "22e82ff2a41d9b832b027abc4d87f5bc6a757dc2",
 }
 DUMP_DRIVER = "7751863f5ffbec62007f1aacb4762764bdfb79bf"
 DUMPS = {
@@ -62,7 +63,10 @@ def audit(path, fixture, version):
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
-        require(r["sorted"] == r["buffered"] == (n if order in ("sop", "osp") else 0), path)
+        if version == "a5":
+            require(r["buffered"] >= n and (r["sorted"] > 0) == (order != "spo"), path)
+        else:
+            require(r["sorted"] == r["buffered"] == (n if order in ("sop", "osp") else 0), path)
     for label in ("sp", "so", "po"):
         for name in ("adjacency", "seek", "count", "contains", "intersect", "common"):
             r = rows[f"{name}_{label}"]
@@ -97,7 +101,7 @@ def audit_all():
         replay_path = RESULTS / "replay" / f"{stem(fixture)}.csv"
         original = RESULTS / version / replay_path.name
         require(audit(replay_path, fixture, version) == audit(original, fixture, version), replay_path)
-    print("Audited 28 original runs, 672 operation records and 3 replays.")
+    print("Audited 35 original runs, 840 operation records and 3 replays.")
 
 
 def git(*arguments):

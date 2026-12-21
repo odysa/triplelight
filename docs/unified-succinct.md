@@ -203,3 +203,39 @@ On skew the PO seek workload fell from 2,134,812,680 to 747,720 nominal inspecte
 The prototype supports RDF graph set semantics on already interned IDs. Its binary intersections join distinct IDs. A conjunction with two fixed patterns sharing one variable can therefore be counted directly. For a larger basic graph pattern, conditional counts remain valid only under the same bound prefix. Multiplicities from independent private witnesses must be summed with their weights before a SPARQL aggregate. A full domain on one side alone certifies membership, not equal weight. In particular this implementation does not claim SPARQL multiset, unbound-variable, graph-name, blank-node scope, expression, inference or update semantics.
 
 Forward and reverse positions are candidates for resumable CRJ cursors. A storage-level certified interval proves adjacency for a fixed predicate and endpoint. It cannot itself prove transitive reachability. The traversal would need to charge sampled cuts, inverse selections, query-local buffers and paused cursor state in addition to visits. A guarantee about visits need not imply one about bytes or time. HTTP, full SPARQL, CRJ composition, multiway execution, production ingestion, controlled cold-cache measurements and the billion-triple WDBench corpus remain outside the A1–A4 evidence.
+## Mainstream reverse controls
+
+The [reverse panel](../bench/vldb/unified/succinct/reverse_bench.rs) binds the native production adapter at `a0a97a7a` and the A4 library at `7d2fc03b` in one process. Separate processes exercise default native behavior and `TL_PACKED_TAIL=full TL_PACKED_LAYOUT=adaptive`. Native cache budget is 32 MiB. Two fully materialized POS-only controls share an array with one (P,O,offset) tuple per row and one 64-bit S per edge. Binary search chooses a key and a lower bound. Intersection uses either ordinary linear merge or exponential galloping with binary refinement. These arrays use 1,154,064 B on GO and 3,378,824 B on citations including vector capacities. They are specialized reverse-access baselines and provide no forward index.
+
+A separate ordered-set oracle answers each probe before timing. All strategies execute the same deterministic 512 probes per stratum and check each result outside the timer. One primer is retained as round zero. Twelve warm rounds rotate measurement slots among three seek and four COUNT arms, with a common cyclic offset to query order. The tables report medians of within-round p50s in microseconds. The [CSV records](../bench/vldb/unified/succinct/results/reverse/a4/) include p95, p99, maxima, total per-call time, answer counts and observed native dispatch. Timing overhead is included. Sub-clock-resolution calls can register zero.
+
+| Default native policy | Native | A4 | Array | Galloping |
+|---|---:|---:|---:|---:|
+| GO, existing seek target | 0.500 | 1.917 | 0.208 | — |
+| GO, random lower bound | 0.333 | 1.875 | 0.187 | — |
+| GO, edge-sampled common COUNT | 1.479 | 4.312 | 0.375 | 0.270 |
+| GO, distinct top-64 COUNT | 2.791 | 63.667 | 0.583 | 0.583 |
+| Citations, existing seek target | 0.646 | 2.104 | 0.291 | — |
+| Citations, random lower bound | 0.521 | 2.167 | 0.270 | — |
+| Citations, edge-sampled common COUNT | 5.479 | 21.333 | 0.750 | 0.562 |
+| Citations, distinct top-64 COUNT | 10.896 | 340.166 | 3.041 | 3.166 |
+| Citations, guaranteed overlap COUNT | 5.625 | 22.917 | 0.709 | 0.562 |
+| Citations, equal-binding COUNT | 4.209 | 0.729 | 0.417 | 0.167 |
+
+The skew win over A1 does **not** generalize to mainstream baselines. The A4 representation has low image size, but each inverse hop navigates many dependent levels. Frequent disjoint or sparsely overlapping high-degree rows defeat the saturation shortcut. Equality is a favorable control. The stronger native packed policy accepted 1,044 of 30,720 warm citation intersections and zero of 30,720 GO intersections, falling back for the remainder. No packed acceleration is implied for declined cases. The separately retained 32-query smoke runs do not enter the table.
+
+```sh
+U=bench/vldb/unified/succinct
+python3 "$U/reverse_panel.py" > /tmp/reverse-summary.csv
+python3 "$U/reverse_panel.py" --data /path/to/pilots --output /tmp/new-reverse-panel
+```
+
+The data root must contain `l4-pilot-ontology` and `l4-pilot-citations` with `db` and `rows.bin` from their native receipts. The replay verifies ID and dictionary digests, rebuilds the two source revisions in temporary directories and runs independently checked queries.
+
+## A5 full-scan experiment
+
+Revision `22e82ff2` keeps the A4 image. Complete unbounded scans can invert each bitplane using two ordinal arrays. Start at the last layer with zero suffix codes. For each layer, read its bits left to right and take the next reconstructed suffix from the matching zero or one run. Combine the suffix with this layer’s bit. Stable partitioning proves by backward induction that the resulting column is the original source sequence. The algorithm sweeps contiguous words once per layer and charges every ordinal written. The reconstructed P column gives every group’s PS position by stable counting. Additional transposition, sorting and bucket work is charged. The transient arrays are discarded on return. Seek and range visits stay scalar.
+
+This revision restricts the sweep to 256–1,398,080 edges using a conservative 48 bytes per edge plus 1 KiB of fixed reserve under a 64 MiB transient budget. Larger relations use the earlier scalar path. This threshold limits the applicability of the experiment. It also avoids projecting a full-column gain onto billion-scale data. Even an early stop on an unbounded visit incurs preparation before its first result.
+
+[All A5 records](../bench/vldb/unified/succinct/results/a5/) retain work and process costs. Citation POS fell from 818.6 to 66.2 ms and OPS from 1,076.7 to 36.9 ms. GO POS fell from 74.0 to 6.5 ms. The million-edge uniform process consumed 6.30 s user CPU with A4 and 0.71 s with A5, while peak RSS grew from 75.6 to 86.9 MiB. Its SPO sweep read 2,437,560 nominal image bytes and wrote 18,550,322 transient ordinal positions. This is repeated workspace traffic, not a count of simultaneously resident positions. The evidence audit includes this fifth revision.
