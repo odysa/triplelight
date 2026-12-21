@@ -134,6 +134,20 @@ hidden edges that an indexed point lookup might test cheaply. A shared
 cache, a compressed seek or a direct intersection of $A$'s posting with
 the target factor warrants a separate physical experiment.
 
+## Applicability to WDBench
+
+All 2,658 pinned WDBench wrappers project `SELECT *`. None contains a
+`COUNT` expression. The [frozen static classification](../crj-reference/static.json)
+has 17 candidates with a simple closure and both endpoints statically
+bound, ten plus and seven star. [None of these](wdbench.json) contains
+a direct link between a variable and a fixed term in either direction
+using any simple closure's predicate, even ignoring variable alignment
+and join order. The [screen](../../vldb/crj/classification/source_credit.py)
+lowers sequences with fresh interior variables and checks its link and
+closure counts against the frozen parser output. This rules out the
+specific fixed-term credit on that cohort. Other rewrites and unbound
+closures are outside this check.
+
 ## Reproduction
 
 Offline tests and receipt checks need Python 3.11 or newer. To regenerate
@@ -147,4 +161,12 @@ python3 -B -m unittest discover -s bench/vldb/crj/oracle -t .
 python3 -B -m unittest discover -s bench/vldb/yago
 python3 -B bench/vldb/yago/yago_credit_report.py bench/results/system-yago-v4
 bash bench/vldb/yago/replay_credit.sh "$YAGO_WORK/panel" "$NEW_PRIVATE_DIRECTORY"
+```
+
+The optional WDBench replay uses a private checkout at
+`6767ee2612ad0cde510c3e2791f4ad7acf7794ab` containing `Queries/`.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/classification
+python3 -B bench/vldb/crj/classification/source_credit.py "$PRIVATE_WDBENCH" bench/results/system-yago-v4/wdbench.json
 ```
