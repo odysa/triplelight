@@ -104,6 +104,11 @@ def inspect(blob, expected=None, *, profile=False):
     signed = tag == b"TLSUCC10"
     r, k = struct.unpack_from("<QQ", blob, start) if signed else (0, 0)
     start += support_bytes(signed, s, p, m, k, r)
+    return inspect_tree(blob, start, wrapped, n, m, o, expected, profile=profile)
+
+
+def inspect_tree(blob, start, wrapped, n, m, o, expected, *, profile=False):
+    """Audit a complete projected tail beginning at byte offset start."""
     tape_sha256 = sha256(blob[start:-8]).hexdigest()
     depth = struct.unpack_from("<Q", blob, start)[0] if wrapped else 0
     start += 8 * wrapped

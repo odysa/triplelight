@@ -189,7 +189,7 @@ fn workload(rows: &[Triple], count: usize, ranked: bool, forward: bool) -> Vec<G
         .collect()
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Projection {
     OldRank,
     OldPlan,
@@ -198,8 +198,20 @@ enum Projection {
     NewPlan,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Detachment {
+    Ternary,
+    Ordinal64,
+    Free,
+    Toll64,
+    Toll512,
+    Local0,
+    Local64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Strategy {
+    Closure(Detachment),
     Prefix(Projection),
     Native,
     Succinct,
@@ -257,21 +269,35 @@ struct Panel {
 }
 
 impl Panel {
-    fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
+    fn answer(&self, arm: Strategy, image: Option<usize>, q: Query, w: &mut Work) -> Option<u64> {
         match arm {
             Strategy::Native => q.index(&self.native, self.order, w),
             Strategy::Succinct => q.index(&self.succinct, self.order, w),
             Strategy::Array => q.plain(&self.lists, false),
             Strategy::Gallop => q.plain(&self.lists, true),
-            other => self
+            _ => self
                 .expanded
                 .as_ref()
                 .unwrap()
-                .answer(other, q, self.order, w),
+                .answer(image, q, self.order, w),
         }
     }
 
     fn run(&self, arm: Strategy, group: &Group, round: usize, slot: usize) {
+        // The file order belongs to this study, independent of the order
+        // of enum declarations. Resolve it once outside every timer.
+        let image = self.variants.iter().position(|&variant| variant == arm);
+        assert_eq!(
+            image.is_none(),
+            matches!(
+                arm,
+                Strategy::Dense
+                    | Strategy::Native
+                    | Strategy::Succinct
+                    | Strategy::Array
+                    | Strategy::Gallop
+            )
+        );
         let n = group.probes.len();
         let mut samples = Vec::with_capacity(n);
         let mut work = Work::default();
@@ -282,7 +308,7 @@ impl Panel {
         for step in 0..n {
             let (q, expected) = group.probes[(step + offset) % n];
             let timer = Instant::now();
-            let actual = black_box(self.answer(arm, black_box(q), &mut work));
+            let actual = black_box(self.answer(arm, image, black_box(q), &mut work));
             samples.push(timer.elapsed().as_nanos());
             assert_eq!(actual, expected, "{arm:?} {q:?}");
             let hits = match q {
@@ -359,6 +385,20 @@ fn main() {
         (10, Some("envelope")) => &[Pruned, Shared, All],
         (8, Some("chain-spo" | "chain-pos")) => &[Optimal, Near, Route, Fused],
         (8, Some("forkjoin-pos")) => &[ForkRank, ForkFull, ForkLocal, ForkMerge, ForkPlan],
+        (12, Some("local-pos" | "local-spo")) => &[
+            Closure(Detachment::Ternary),
+            Closure(Detachment::Free),
+            Closure(Detachment::Local0),
+            Closure(Detachment::Toll64),
+            Closure(Detachment::Local64),
+        ],
+        (12, Some("closure-pos" | "closure-spo")) => &[
+            Closure(Detachment::Ternary),
+            Closure(Detachment::Ordinal64),
+            Closure(Detachment::Free),
+            Closure(Detachment::Toll64),
+            Closure(Detachment::Toll512),
+        ],
         (12, Some("ternary-pos"|"ternary-spo"))=> &[
             Prefix(Projection::OldRank),Prefix(Projection::OldPlan),Prefix(Projection::FixedPlan),
             Prefix(Projection::NewRank),Prefix(Projection::NewPlan)],
@@ -372,6 +412,8 @@ fn main() {
             " | pruned off pruned uniform adaptive | envelope off pruned shared all",
             " | chain-spo flat optimal | chain-pos flat optimal",
             " | forkjoin-pos flat branch",
+            " | local-pos/local-spo flat ternary free local0 toll64 local64",
+            " | closure-pos/closure-spo flat ternary toll64 free toll64 toll512",
             " | ternary-pos/ternary-spo flat branch branch fixed priced priced",
             " | quotient-pos stable greedy packed1 lifted1 lifted3",
             " | aligned-pos flat flat signed signed signed signed",
@@ -380,6 +422,9 @@ fn main() {
             " | fork-pos/fork-spo flat binary branch branch-price objects combined]"
         )),
     };
+    for (i, arm) in variants.iter().enumerate() {
+        assert!(!variants[..i].contains(arm), "duplicate study variant");
+    }
     let from_images = args.len() >= 8;
     let forward = from_images && !args[5].ends_with("-pos");
     let frontier = args.len() > 5;

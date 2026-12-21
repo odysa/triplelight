@@ -1,0 +1,1228 @@
+{
+  "panels": {
+    "closure-a49": {
+      "arms": [
+        "Closure(Ternary)",
+        "Closure(Ordinal64)",
+        "Closure(Free)",
+        "Closure(Toll64)",
+        "Closure(Toll512)"
+      ],
+      "rev": "2adb4a2201e94213d18885ef1ab7bfce24675443",
+      "sha256": {
+        "frontier.rs": "7cada61e2fc44451d7a2ddc607098e371667a95a3b7d867ef8f6afe085bbb65d",
+        "reverse_bench.rs": "25bf7f5462b5d48a5a2d604660f6a8e819e99588d3b7455c4dc6d078e7062e05"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "closure-a49/citations-pos.csv",
+          "rows": 1820,
+          "sha256": "bf5017dd40d7e2a85228184f8f3fae3ceaa83f701ba60e2da6f8f62a051190db",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "closure-a49/citations-spo.csv",
+          "rows": 2000,
+          "sha256": "7da7e96ef01f22e8dfb51a0dbb953a27f60df19559212ac2a765615ca8ea0428",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "closure-a49/ontology-pos.csv",
+          "rows": 1820,
+          "sha256": "123ca381d4e22e1c79c37b18e276b8ad45a9ea7bf5864e1d1b2a8c90acb97f72",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "closure-a49/ontology-spo.csv",
+          "rows": 2000,
+          "sha256": "201ba01ee1718616991efd2cb4b10ca4a4d67c71b2a9552f5466afa42ceb42bf",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "forest-a40": {
+      "arms": [
+        "Ordinal",
+        "Signed",
+        "SignedOrdinal",
+        "SharedRanks",
+        "Lattice"
+      ],
+      "rev": "7b13ad09616857302ff339cfc8579df35701d76f",
+      "sha256": {
+        "frontier.rs": "9b5921881a6c9ad4ed39e0c07d322575deb1ffa809fee3858e2ccf90cf2b6a44",
+        "reverse_bench.rs": "51896bb7021811b8372f55f00fc4e7fff1961079334553a176c58b2d9dfdedeb"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "forest-a40/citations-full.csv",
+          "rows": 3468,
+          "sha256": "53776010c3e9715583bf2d252ae44775b6fbff9c11dc72bbbfc3334da49284f8",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "forest-a40/citations-smoke.csv",
+          "rows": 1820,
+          "sha256": "f63501c415de321e9b63bc4d8e6a1909a0a4e691601dd9e9aa040f2476cfbacd",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "forest-a40/ontology-full.csv",
+          "rows": 3468,
+          "sha256": "fe1a5197ea272b0a03318ed93118f3c5277d0fd65392fd552fa7a70c27646831",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "forest-a40/ontology-smoke.csv",
+          "rows": 1820,
+          "sha256": "501e2c81791e60e0d24767e86561bfd45d9ab025094500da1cb1cc99d273060e",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "forest-a41": {
+      "arms": [
+        "Ordinal",
+        "Objects",
+        "ObjectRanks",
+        "ObjectDirect",
+        "SignedDirect"
+      ],
+      "rev": "9db4586020f59c62cf977f9e444a23d8e26bd450",
+      "sha256": {
+        "frontier.rs": "2da3c78c68bb4cb99e0eab43e6e1526ff36439829d83f8e77a7a5ed4ef98bf9e",
+        "reverse_bench.rs": "c966b90442f8e7f37b7deb6125d4ebf9117b3a64ac716ba85e77a2454f867804"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "forest-a41/citations-pos.csv",
+          "rows": 1820,
+          "sha256": "e6a15c85e78172f83ac630e549f6fa6377fb4eccadf50c576e800aebe79bb557",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "forest-a41/citations-spo.csv",
+          "rows": 2000,
+          "sha256": "a2109717a0be679957cdeb302f715b9705d5b3b9ac324a0fd8740e839794c97e",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "forest-a41/ontology-pos.csv",
+          "rows": 1820,
+          "sha256": "77c57aa335de7522138c543127944fb86673bcaf25888a5cb92a4ba13935d53a",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "forest-a41/ontology-spo.csv",
+          "rows": 2000,
+          "sha256": "9b6ca6e8cb0ba93cf4688f2283d3dedb2818abaeef61237e6c5792a2663b6a04",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "fork-a43": {
+      "arms": [
+        "Binary",
+        "Branch",
+        "BranchPrice",
+        "ObjectDirect",
+        "BranchCombined"
+      ],
+      "rev": "60d51df436071adb79d433d354a574980afd4b6d",
+      "sha256": {
+        "frontier.rs": "f77dde99e5e2b6f75f6d608f9b16061e0c22dc7526a7afafc3be79d01932484a",
+        "reverse_bench.rs": "6c71d425da836de3d6857e218d1f5c462e4f096605b61748ce705b07050e1ddc"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "fork-a43/citations-pos.csv",
+          "rows": 1820,
+          "sha256": "6f85c827b85855eed5fe4fd0ef68f95ba85e575a528bd6e419cfa1806b7c42fe",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "fork-a43/citations-spo.csv",
+          "rows": 2000,
+          "sha256": "77aae20f45e0bbc144802a584f7a681bac58a1ed4de912600188d782754da5a5",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "fork-a43/ontology-pos.csv",
+          "rows": 1820,
+          "sha256": "3dabb230e20c99ae21a3a7db396cd2c61b1dc39b56f44867d6a9e4529ad9c59b",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "fork-a43/ontology-spo.csv",
+          "rows": 2000,
+          "sha256": "79ed8972d5a1d3a5c154d721b9defc12c8122a5e5e493d9884b2d84e5b2d360e",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "fork-join-a44": {
+      "arms": [
+        "ForkRank",
+        "ForkFull",
+        "ForkLocal",
+        "ForkMerge",
+        "ForkPlan"
+      ],
+      "rev": "fc1bc4a5209e1ee3dac17bfebaffd14d11bfdc41",
+      "sha256": {
+        "frontier.rs": "051191d208cf1b0f7cec10c714448a5a1270cf5930c00001dd84ebdd04333dc3",
+        "reverse_bench.rs": "7b49f69bee48821562f6752596b6f203d11f593bace91ce93d293a574bf9c834"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "fork-join-a44/citations-branch-price.csv",
+          "rows": 1820,
+          "sha256": "7abdbb228bcfd6ce76716eb548bf25596edb679c2c64a86a22a6b5f5ee8bd44e",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "fork-join-a44/citations-branch.csv",
+          "rows": 1820,
+          "sha256": "a13b0e873800cb2f3e0d547b88a7d9e88efe4b123483d8a300330a531b09d2a3",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "fork-join-a44/ontology-branch-2.csv",
+          "rows": 1820,
+          "sha256": "232496134744f4852ccdae696267217adf09419f2ae60ba3987548ecfca1101d",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "fork-join-a44/ontology-branch.csv",
+          "rows": 1820,
+          "sha256": "28477e2bec6477962e9ee785a13cddfb126c20929002aa91ffaad3713773534e",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a12-priced": {
+      "arms": [
+        "Leaves16",
+        "Leaves64",
+        "Leaves256"
+      ],
+      "rev": "cf80d0ff52162db3c066bb58c07ac4a44ed69d44",
+      "sha256": {
+        "frontier.rs": "bdcc0e43eedc74bfec11e65176b881c650f66daba921667f72e3823abc216de6",
+        "reverse_bench.rs": "69b1b2968c655f6315a89b4cb2545f7199eb9b4126e8c1f62d8cee44da27b284"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a12-priced/full/citations.csv",
+          "rows": 2200,
+          "sha256": "7b1e0cc44efcb61c1cacc16da052379f7dba078a389284d82c1d76cd698bc3b7",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a12-priced/full/ontology.csv",
+          "rows": 2200,
+          "sha256": "0a7a01f84d484cc8a27ca7ca524de9e88ea465ec3ae690f2a765fac7d0a525d2",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a12-priced/smoke/citations.csv",
+          "rows": 1168,
+          "sha256": "16c02acc19a2e2090299a83ca2738a337e06ef5994998cb7936623d4cbc35de8",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a12-priced/smoke/ontology.csv",
+          "rows": 1168,
+          "sha256": "ee46c8f4b916ab88fcf0ac39468badc72b7f78f4d5b98fcc2cd62c0e5b7746fd",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a12-signed": {
+      "arms": [
+        "Leaves16",
+        "Leaves64",
+        "Leaves256"
+      ],
+      "rev": "cf80d0ff52162db3c066bb58c07ac4a44ed69d44",
+      "sha256": {
+        "frontier.rs": "bdcc0e43eedc74bfec11e65176b881c650f66daba921667f72e3823abc216de6",
+        "reverse_bench.rs": "69b1b2968c655f6315a89b4cb2545f7199eb9b4126e8c1f62d8cee44da27b284"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a12-signed/full/citations.csv",
+          "rows": 2200,
+          "sha256": "d2f697c9d2d1f2925ec0634f0d90ccb629e569cb38fdb42c48b098ce19939aa1",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a12-signed/full/ontology.csv",
+          "rows": 2200,
+          "sha256": "a7f2ec059d5b08a31bf60ef9647ecf4d6bc3049e37bdc7742d623325ded88893",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a12-signed/smoke/citations.csv",
+          "rows": 1168,
+          "sha256": "fc5a491055a03ca5ff7930ba6480b4f1295cfbd678c8525aef57195545b91285",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a12-signed/smoke/ontology.csv",
+          "rows": 1168,
+          "sha256": "3dd0b054c6cd1585f89ce775692049073e6c75422826744ab72c846747d2b6cd",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a13-priced": {
+      "arms": [
+        "Leaves16",
+        "Leaves64",
+        "Leaves256"
+      ],
+      "rev": "a2302a042734566d907fd78d1ff5526584ae0958",
+      "sha256": {
+        "frontier.rs": "bdcc0e43eedc74bfec11e65176b881c650f66daba921667f72e3823abc216de6",
+        "reverse_bench.rs": "69b1b2968c655f6315a89b4cb2545f7199eb9b4126e8c1f62d8cee44da27b284"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a13-priced/full/citations.csv",
+          "rows": 2200,
+          "sha256": "8893ee922125b24585d03a478f5010ab0cc9d3cc96807608301b95ecd22afdb1",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a13-priced/full/ontology.csv",
+          "rows": 2200,
+          "sha256": "e68194056d82e0c06260ff974be885630965346bdf796f93e327d453775bff83",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a13-priced/smoke/citations.csv",
+          "rows": 1168,
+          "sha256": "b9800b8473ed777c2fd6a246ee1d55bde58cb757296f620d361b6fc402cc09ef",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a13-priced/smoke/ontology.csv",
+          "rows": 1168,
+          "sha256": "1dac8e41c19a38653629061ed61f5082edc4caeb417f20b86b3eec5658a66558",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a15-forward": {
+      "arms": [
+        "Degree",
+        "Uniform",
+        "Adaptive"
+      ],
+      "rev": "83265be2579bc4085bd919e725b7fafac50a88b6",
+      "sha256": {
+        "frontier.rs": "e35e07af611e2bb9794b83c11587935c717513f76a682ed816abe34e6e748530",
+        "reverse_bench.rs": "884f5170b37abcd9bc60c75aa4e794b5a0a4c217bce41caa6bd1e7bb70eb9819"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a15-forward/full/citations.csv",
+          "rows": 2410,
+          "sha256": "3de313a378ba05f7f31070c2d43e29144b46e5b31170a435eacbe45d884e80f7",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a15-forward/full/ontology.csv",
+          "rows": 2410,
+          "sha256": "3ab2cbbd74d03ab7f896052c2a7dcb91fd647cc9c417bb8a0a399ead8fc64c34",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a15-forward/smoke/citations.csv",
+          "rows": 1280,
+          "sha256": "e62f5a23075db039913fc167ce8037b5aa5346f0fe96cf3b2a1d50261be057bd",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a15-forward/smoke/ontology.csv",
+          "rows": 1280,
+          "sha256": "79a484c48295fa928288b968d5c8c884c77d8d9f1f14264480329020bab3d9ec",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a16-forward": {
+      "arms": [
+        "Pruned",
+        "Uniform",
+        "Adaptive"
+      ],
+      "rev": "a9831e6f3d20a815aae9572e5e245a3d9780614a",
+      "sha256": {
+        "frontier.rs": "0aa1c1082eaab92e458b86f583f725b00803f50fd6a58f878f8d11a723cf9421",
+        "reverse_bench.rs": "94667e03cab2f977907b289c3927835d812d2371b69e1c6c4678a738cc865edd"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a16-forward/full/citations.csv",
+          "rows": 2410,
+          "sha256": "f15ec3b81fbb9cf89c99ab5f98aea7eb90bc46c9ab301395bc5275b5f68e317e",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a16-forward/full/ontology.csv",
+          "rows": 2410,
+          "sha256": "380a92b6434a2aa6b72cee42822447e968818a34a0061f87c98576ecd86586a4",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a16-forward/smoke/citations.csv",
+          "rows": 1280,
+          "sha256": "c27a52b6b8f8fa86b13d68864d36e2f4f8e0beea0c4a7fe4769224358191ef66",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a16-forward/smoke/ontology.csv",
+          "rows": 1280,
+          "sha256": "c688ec3efaa9d63ce0cea961cca6e0ca39d0fded70433e9a6223b69560cf7365",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a17-forward": {
+      "arms": [
+        "Pruned",
+        "Shared",
+        "All"
+      ],
+      "rev": "c70006f254db6fbf1f3406cc92a430b76b2533ea",
+      "sha256": {
+        "frontier.rs": "77313e1b63f0e38caf713a3da8287570e0fb855c1498d6cbf51ad016911cf077",
+        "reverse_bench.rs": "5d8391114c0ed189723c92e9437803748722d6f3e11cf8c13ebd9cd60b06873e"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a17-forward/full/citations.csv",
+          "rows": 2410,
+          "sha256": "78f788ae7488211ccab345ae92942edf864619e6fff7deb5f1254af00aab6e8f",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a17-forward/full/ontology.csv",
+          "rows": 2410,
+          "sha256": "e7379a5695cb6d47a2272a4aba1a56ef1178286224b248e767f0351433b6c9b9",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a17-forward/smoke/citations.csv",
+          "rows": 1280,
+          "sha256": "5d7f52ad9979376c1e99d9bc9f66f74ef7fa18ee0c81ef40326e68be44c1a37f",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a17-forward/smoke/ontology.csv",
+          "rows": 1280,
+          "sha256": "37b4a885cc22ceaf5c80356f11ee91d0c99e2cfa74ff82f68b43ed6b064658ab",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a17-unbalanced": {
+      "arms": [
+        "Pruned",
+        "Shared",
+        "All"
+      ],
+      "rev": "04f6251642d122d2a805ac09d031be31dd80a277",
+      "sha256": {
+        "frontier.rs": "77313e1b63f0e38caf713a3da8287570e0fb855c1498d6cbf51ad016911cf077",
+        "reverse_bench.rs": "7133ab7bfc77046280b1c48b005be30913780ce3d42379fbd947a1e4adbfab6b"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": "frontier/a17-forward",
+      "traces": [
+        {
+          "path": "frontier/a17-unbalanced/full/citations.csv",
+          "rows": 2550,
+          "sha256": "db55328a89863c0b34aa549406eaa00d8a5fac88bc7a51478c2b7342058fe8a6",
+          "unbalanced_groups": 10
+        },
+        {
+          "path": "frontier/a17-unbalanced/full/ontology.csv",
+          "rows": 2550,
+          "sha256": "9d30cf9d861b1728d2adb812c71c0250515a865d161f63bcb0402ab221de16e2",
+          "unbalanced_groups": 10
+        },
+        {
+          "path": "frontier/a17-unbalanced/smoke/citations.csv",
+          "rows": 1350,
+          "sha256": "320d8960fb0adce5e851e88bffd0fe6b690b68652e754e5cd2e4bbcf7abd41ea",
+          "unbalanced_groups": 10
+        },
+        {
+          "path": "frontier/a17-unbalanced/smoke/ontology.csv",
+          "rows": 1350,
+          "sha256": "732733ba081b074e6f177da4c38e30d520991433a32a586949821de86f8d6348",
+          "unbalanced_groups": 10
+        }
+      ]
+    },
+    "frontier/a19-core-pos": {
+      "arms": [
+        "Optimal",
+        "Near",
+        "Route",
+        "Fused"
+      ],
+      "rev": "7dc845864c2d224d80b1d7aea5ba35728da8399a",
+      "sha256": {
+        "frontier.rs": "7d7dd030177a7ebd207e693d28d21f7c3bccecc1de06b8edc3121cb9e3d68dcd",
+        "reverse_bench.rs": "04f183a509a8b9ff6e8ec8354a03c8b50362f1aedac289e64ed91556b6e84631"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a19-core-pos/full/citations.csv",
+          "rows": 2798,
+          "sha256": "def2b79e025823e2a63e00dbe5a00618cba31287ac163b9371a2298583c2a668",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-core-pos/full/ontology.csv",
+          "rows": 2798,
+          "sha256": "bb66c6f48f120e0a86f4924c85842ca03cabf0fbbac0dfd802ee5a4fc7caad51",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-core-pos/smoke/citations.csv",
+          "rows": 1476,
+          "sha256": "bcae07818a90313a215228362352044dd920851b0f6db33240351d378f252e03",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-core-pos/smoke/ontology.csv",
+          "rows": 1476,
+          "sha256": "f56c3bac99df06e5fda8e094442a43aaaf674df66aaa71b51e9daa486ce51f1a",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a19-core-spo": {
+      "arms": [
+        "Optimal",
+        "Near",
+        "Route",
+        "Fused"
+      ],
+      "rev": "7dc845864c2d224d80b1d7aea5ba35728da8399a",
+      "sha256": {
+        "frontier.rs": "7d7dd030177a7ebd207e693d28d21f7c3bccecc1de06b8edc3121cb9e3d68dcd",
+        "reverse_bench.rs": "04f183a509a8b9ff6e8ec8354a03c8b50362f1aedac289e64ed91556b6e84631"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a19-core-spo/full/citations.csv",
+          "rows": 3070,
+          "sha256": "fde1935e4687f8327b8944d333f476b5f6d5f053593b8bf05cafc795b2455ae3",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-core-spo/full/ontology.csv",
+          "rows": 3070,
+          "sha256": "a75b7b95f932bd8d94878fb2b4eeadea15994ccb4014cb784631f16c60e280a1",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-core-spo/smoke/citations.csv",
+          "rows": 1620,
+          "sha256": "cec15f1394cda39ab879bc29ea342b241fc8e8cecf2bdf52c97efa84d715c47f",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-core-spo/smoke/ontology.csv",
+          "rows": 1620,
+          "sha256": "ad4e32ae11869fe4787702d74ac3844bd13cee74cffb2212e56aafec9753b622",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a19-shared-pos": {
+      "arms": [
+        "Optimal",
+        "Near",
+        "Route",
+        "Fused"
+      ],
+      "rev": "7dc845864c2d224d80b1d7aea5ba35728da8399a",
+      "sha256": {
+        "frontier.rs": "7d7dd030177a7ebd207e693d28d21f7c3bccecc1de06b8edc3121cb9e3d68dcd",
+        "reverse_bench.rs": "04f183a509a8b9ff6e8ec8354a03c8b50362f1aedac289e64ed91556b6e84631"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a19-shared-pos/full/citations.csv",
+          "rows": 2798,
+          "sha256": "0efbcbc37b05d4ae01ce059c83f2bb12cc82ae8b47ac9488ec157039513efd93",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-shared-pos/full/ontology.csv",
+          "rows": 2798,
+          "sha256": "d6adf25db6300a95ced84db371095e56c9169e16bf1f18f44c9e2e40f75a5a0b",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-shared-pos/smoke/citations.csv",
+          "rows": 1476,
+          "sha256": "dbfe50dc652d35c112b0b5d7956090d0092bf23d571d26511d08a6140a5d1220",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-shared-pos/smoke/ontology.csv",
+          "rows": 1476,
+          "sha256": "3479c6a42df78231ff1ac895523804d72ce7302cd5bfec534710576fa1571c97",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a19-shared-spo": {
+      "arms": [
+        "Optimal",
+        "Near",
+        "Route",
+        "Fused"
+      ],
+      "rev": "7dc845864c2d224d80b1d7aea5ba35728da8399a",
+      "sha256": {
+        "frontier.rs": "7d7dd030177a7ebd207e693d28d21f7c3bccecc1de06b8edc3121cb9e3d68dcd",
+        "reverse_bench.rs": "04f183a509a8b9ff6e8ec8354a03c8b50362f1aedac289e64ed91556b6e84631"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a19-shared-spo/full/citations.csv",
+          "rows": 3070,
+          "sha256": "e96ac0932af437474956ed8a5b058c4163a7a58172b8fc526cff4e1cb93c0819",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-shared-spo/full/ontology.csv",
+          "rows": 3070,
+          "sha256": "a62ae6be49b46486e4218b38c33c65a9b62fff5f5419bfb86cb723de0755268f",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-shared-spo/smoke/citations.csv",
+          "rows": 1620,
+          "sha256": "c7c952dbbbde665f79dc976dee515df62913ef829f13cd948062e1e8ca34c61d",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a19-shared-spo/smoke/ontology.csv",
+          "rows": 1620,
+          "sha256": "dc51f51ddb6d80a1b6e6686180763425289ab73d9d9faafe14c4ed4d7d263d62",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a25-quotient-pos": {
+      "arms": [
+        "Greedy",
+        "PackedOne",
+        "LiftedOne",
+        "LiftedThree"
+      ],
+      "rev": "5e55590234d5602a1bd1295203b28109388a1a84",
+      "sha256": {
+        "frontier.rs": "9f3470fb086ca702c48168b7e2ef921afbfdb228693c81f218242916180077fe",
+        "reverse_bench.rs": "fb60374de0845c896b5f23f4e8f37390c39c286810beb09af1709e46b8dd20e5"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a25-quotient-pos/full/citations.csv",
+          "rows": 2798,
+          "sha256": "a599c0ef87832633d40a3d7b033255357d2be844041dd069e4e82ab0480835f1",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a25-quotient-pos/full/ontology.csv",
+          "rows": 2798,
+          "sha256": "75d478facba64ebad466f18d2adc537249faebef0ec2d80b2a224947a531408b",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a25-quotient-pos/smoke/citations.csv",
+          "rows": 1476,
+          "sha256": "9a8b9a4d67e52b6d3a3b306d4687340ced9b3a853e13be8c5b63fef114d1149a",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a25-quotient-pos/smoke/ontology.csv",
+          "rows": 1476,
+          "sha256": "c8e3cfc61b7ec5cef8cedf1f2a76cf7b3a92991497319f74e0a448a437540e2b",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a8": {
+      "arms": [
+        "Leaves16",
+        "Leaves64",
+        "Leaves256"
+      ],
+      "rev": "e2382cfa99d6b76aac3fe20b29aa623418597057",
+      "sha256": {
+        "frontier.rs": "5c63909080e35f4cbb172690493036eec6c7d38ba190a4012dbbfc598742b160",
+        "reverse_bench.rs": "69b1b2968c655f6315a89b4cb2545f7199eb9b4126e8c1f62d8cee44da27b284"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a8/full/citations.csv",
+          "rows": 2200,
+          "sha256": "2fd9fa3a5123354090c1f2269b3820e23be85cc840eb769006d231b8ad2339ff",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a8/full/ontology.csv",
+          "rows": 2200,
+          "sha256": "f134073b067b16c37a9d0cef2adba94f4c73456305c18e5a250158157b63755a",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a8/smoke/citations.csv",
+          "rows": 1168,
+          "sha256": "f800ea0c08e9d23f4fe8db58fbbf3c0e5feb64269219e44a34d6bef865460975",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a8/smoke/ontology.csv",
+          "rows": 1168,
+          "sha256": "f2d279fcdbed833151d840f88045fbb44b4eb9057159ba50732daec63d7432d4",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "frontier/a9": {
+      "arms": [
+        "Leaves16",
+        "Leaves64",
+        "Leaves256"
+      ],
+      "rev": "daa6cb109b72861e7cc06a902819386108acc42d",
+      "sha256": {
+        "frontier.rs": "5c63909080e35f4cbb172690493036eec6c7d38ba190a4012dbbfc598742b160",
+        "reverse_bench.rs": "69b1b2968c655f6315a89b4cb2545f7199eb9b4126e8c1f62d8cee44da27b284"
+      },
+      "slots": [
+        0,
+        1,
+        2
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "frontier/a9/full/citations.csv",
+          "rows": 2200,
+          "sha256": "3050fe859741548eebb0b719ed1a5e4633a4042759a73704897d6355de211519",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a9/full/ontology.csv",
+          "rows": 2200,
+          "sha256": "9d95a08f02c33ded1220c3abaa1e847a91e65d07a8b1667031edd20aee4a7696",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a9/smoke/citations.csv",
+          "rows": 1168,
+          "sha256": "4ff7d39aa15ee0bd2dcc7913ec024780afcf0daa3c433b6c97e2bcd5808c921f",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "frontier/a9/smoke/ontology.csv",
+          "rows": 1168,
+          "sha256": "9f68f42fc879f0f29e7396b282daf8282f726f73ce286edfb14468fb10ec4367",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "local-a52": {
+      "arms": [
+        "Closure(Ternary)",
+        "Closure(Free)",
+        "Closure(Local0)",
+        "Closure(Toll64)",
+        "Closure(Local64)"
+      ],
+      "rev": "22da57d641f190a742b4e96d5984d65e8b7e004e",
+      "sha256": {
+        "frontier.rs": "cf1e50af4ecccd2557c82c17e73b8cded9d79ddf1f114b9c2f34e7d1e87d6e33",
+        "reverse_bench.rs": "228a57af837e002cfd76e25a390bed74c66640fd3be07bf4ebd691c65a2a2210"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "local-a52/citations-pos.csv",
+          "rows": 1820,
+          "sha256": "efd1faeaa237ff28d2aaa55688f63a11432ddaecff16b4c7001231f39c2eed07",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "local-a52/citations-spo.csv",
+          "rows": 2000,
+          "sha256": "69cb90759a37db976f18639853efc0ab75bad0aebad874ba2553ac0b2cd94ac1",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "local-a52/ontology-pos.csv",
+          "rows": 1820,
+          "sha256": "a104f710fa529b55125ca05e5fa08a134ce59632f24a68e1b0882b3dfe5030f2",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "local-a52/ontology-spo.csv",
+          "rows": 2000,
+          "sha256": "6c8d5211281f6b4562f77be2bf77eb2621c200f8fc767e1e23f0e42c66f2dc41",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "local-a52-first": {
+      "arms": [
+        "Closure(Ternary)",
+        "Closure(Free)",
+        "Closure(Local0)",
+        "Closure(Toll64)",
+        "Closure(Local64)"
+      ],
+      "rev": "8b2b7ade9c102227ee79a08ac4446df1a95cad01",
+      "sha256": {
+        "frontier.rs": "7cada61e2fc44451d7a2ddc607098e371667a95a3b7d867ef8f6afe085bbb65d",
+        "reverse_bench.rs": "535f40f5d81a33435b6ba0d3ad6043e2f3ebca69400d30d373293d07a6ad9119"
+      },
+      "slots": [
+        0,
+        2,
+        5,
+        3,
+        6
+      ],
+      "superseded_by": "local-a52",
+      "traces": [
+        {
+          "path": "local-a52-first/ontology-pos.csv",
+          "rows": 7,
+          "sha256": "4b324b62f001361b9f45e41789ab735496c2b1e9cbd2573215b27a056b7beafc",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "paired-a42": {
+      "arms": [
+        "Pair6",
+        "PairBalanced",
+        "Pair12",
+        "ObjectDirect",
+        "Pair15"
+      ],
+      "rev": "c8cfa7d0689b954c94e45c5376529ffb4568ca4b",
+      "sha256": {
+        "frontier.rs": "e689105fd54d459f005b6aa812ab080f80d8e46b4c77cd6d644e90cdc2b15174",
+        "reverse_bench.rs": "c7bde30b257968441b0fe372054157b7fe730a7cce7f26122ec0b3df24e97ced"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "paired-a42/citations-pos.csv",
+          "rows": 1820,
+          "sha256": "ee0cebfe6f2035ab050c318bfae760b828edf413a5aac13f8b7da0036ddeb1c2",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "paired-a42/citations-spo.csv",
+          "rows": 2000,
+          "sha256": "d8ac0c48f5880e2c6a56f36563b41e2155a83bc46517c59ffdc9144d47d3a49a",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "paired-a42/ontology-pos.csv",
+          "rows": 1820,
+          "sha256": "9d184167c24c261c66a4d68c7e2aca9a0764d357e5140e10b0884fed589790ef",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "paired-a42/ontology-spo.csv",
+          "rows": 2000,
+          "sha256": "7ff5e083325b4fe2e079125ad34c1c8c87aeb61811842f548085d65adff8c74f",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "reverse/a4": {
+      "arms": [],
+      "rev": "7d2fc03b618eddf3fc99f3002e6f12e334f0230d",
+      "sha256": {
+        "reverse_bench.rs": "442008edca510524ea4866578f1dda164567a15027fce9af4a85ae161705e5ec"
+      },
+      "slots": [],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "reverse/a4/default/citations.csv",
+          "rows": 455,
+          "sha256": "a0a25ecbb936335a61541fddb374dd7a04e4d404d1dc4b7feb26bdb1d8a8b2a9",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a4/default/ontology.csv",
+          "rows": 455,
+          "sha256": "8214679252cf173a67fb328786792533714803ff1affaa28ac3480c1076c7b7a",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a4/packed/citations.csv",
+          "rows": 455,
+          "sha256": "b02be2c201a20f2aec20883ac971843d39e242ba37dd6591450f491e6228b87b",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a4/packed/ontology.csv",
+          "rows": 455,
+          "sha256": "1fc35486dc56986055758aa7ac2012433ba9553aac0902db30f8ecc4738838ad",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a4/smoke/citations.csv",
+          "rows": 455,
+          "sha256": "c1643115dd2a0b085c9ed4d223c866c8fd1a09da276c1389ef66fe3536b9933e",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a4/smoke/ontology.csv",
+          "rows": 455,
+          "sha256": "b8990e96dc2b6ce9d61d48470f8dac336b3efe3a5579ed48c9706f6db5843b56",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "reverse/a7-all": {
+      "arms": [],
+      "rev": "0a47a2abe4d57a216e6e5a6fcefb093befa17e47",
+      "sha256": {
+        "reverse_bench.rs": "442008edca510524ea4866578f1dda164567a15027fce9af4a85ae161705e5ec"
+      },
+      "slots": [],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "reverse/a7-all/default/citations.csv",
+          "rows": 455,
+          "sha256": "1d771dfff8fea17c8b7ebec3982fcc4e5387599f2c392a476e6c58619eb8a105",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a7-all/default/ontology.csv",
+          "rows": 455,
+          "sha256": "25b27fae35b93bff6fff123c0626e9f4ae1b88b13d1a8fe3c497d8b5f1467c06",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a7-all/packed/citations.csv",
+          "rows": 455,
+          "sha256": "824694354b9bc4e0e61be5dd108e7b7cedb4f51c0f5827ec3367992653de651d",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a7-all/packed/ontology.csv",
+          "rows": 455,
+          "sha256": "6395056a532cfbab37894ca36f4d9d6beefecc12bb63c0658a85071fa12ad0a0",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "reverse/a7-auto": {
+      "arms": [],
+      "rev": "0a47a2abe4d57a216e6e5a6fcefb093befa17e47",
+      "sha256": {
+        "reverse_bench.rs": "442008edca510524ea4866578f1dda164567a15027fce9af4a85ae161705e5ec"
+      },
+      "slots": [],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "reverse/a7-auto/default/citations.csv",
+          "rows": 455,
+          "sha256": "118d58ae31800483fa90b313642a0e17c80e1bbed67555fdbc6bda33cdb6a3d1",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a7-auto/default/ontology.csv",
+          "rows": 455,
+          "sha256": "8d5728f1f185bad8baae268923836d26d3c45f99cb799652eec026f81e07b04f",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a7-auto/packed/citations.csv",
+          "rows": 455,
+          "sha256": "e5f87445196e5e50451e6cb8970eb8917e57817ba2d9811d73b5da91bdd20bd3",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a7-auto/packed/ontology.csv",
+          "rows": 455,
+          "sha256": "1712698dc351fbeaa9803bdf8b306564b30113d2e7dc475656ef9667228b2b2f",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "reverse/a8-64": {
+      "arms": [],
+      "rev": "00dba0d9a6d860ee14be9206b89efece55dca859",
+      "sha256": {
+        "reverse_bench.rs": "442008edca510524ea4866578f1dda164567a15027fce9af4a85ae161705e5ec"
+      },
+      "slots": [],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "reverse/a8-64/default/citations.csv",
+          "rows": 455,
+          "sha256": "4d27d62730ee97c04709f1250449f67e76983c8d5eacea7d493925d75a0667ec",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a8-64/default/ontology.csv",
+          "rows": 455,
+          "sha256": "9e0e5658e84ab5ccff86566530694806ed838adaf7660bc64f6375bfc4eb1bb0",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a8-64/packed/citations.csv",
+          "rows": 455,
+          "sha256": "eca566c0de137d073a5b8cbc6381051ea2078090ac5c52f4f3a9b772439c7791",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "reverse/a8-64/packed/ontology.csv",
+          "rows": 455,
+          "sha256": "572b1ae5f7035b57033695591ecb45859032a0197a9acd3903b18d8237f7522b",
+          "unbalanced_groups": 0
+        }
+      ]
+    },
+    "ternary-a47": {
+      "arms": [
+        "Prefix(OldRank)",
+        "Prefix(OldPlan)",
+        "Prefix(FixedPlan)",
+        "Prefix(NewRank)",
+        "Prefix(NewPlan)"
+      ],
+      "rev": "1073723a9ad85f0fba910793d0fccaaebcad3001",
+      "sha256": {
+        "frontier.rs": "00cb0b1285298cbf03e3aa4c28c6982964ed84ba3132a56596e9a181b4f195a7",
+        "reverse_bench.rs": "25724fd4f291ba74abe035f6285bf47ab010fa183c2816576ca26ea1f5a41a96"
+      },
+      "slots": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "superseded_by": null,
+      "traces": [
+        {
+          "path": "ternary-a47/citations-pos.csv",
+          "rows": 1820,
+          "sha256": "3b8a761f27d8e7e41d36280850495fcf42ed06132a430e330b166b330ed2ffe7",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "ternary-a47/citations-spo.csv",
+          "rows": 2000,
+          "sha256": "c69af95eedf63bdfcfd4bf1e6276b218cae15ba39d5fe50a617b68f766d2886c",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "ternary-a47/ontology-pos.csv",
+          "rows": 1820,
+          "sha256": "8f34115749b4d43b37e3e05aa4b526ab282dba88f5eff0ec4a5e61566aa15627",
+          "unbalanced_groups": 0
+        },
+        {
+          "path": "ternary-a47/ontology-spo.csv",
+          "rows": 2000,
+          "sha256": "b7bc7b938b6a1bd3e28a7dec37887bc4d05791ab089d67d6dcfff4125f96c939",
+          "unbalanced_groups": 0
+        }
+      ]
+    }
+  },
+  "releases": [
+    {
+      "driver": {
+        "frontier.rs": "77313e1b63f0e38caf713a3da8287570e0fb855c1498d6cbf51ad016911cf077",
+        "reverse_bench.rs": "5d8391114c0ed189723c92e9437803748722d6f3e11cf8c13ebd9cd60b06873e"
+      },
+      "rev": "9287b89f9f46516b38837c8d79a8c000eb352552",
+      "traces": 54
+    },
+    {
+      "driver": {
+        "frontier.rs": "77313e1b63f0e38caf713a3da8287570e0fb855c1498d6cbf51ad016911cf077",
+        "reverse_bench.rs": "5d8391114c0ed189723c92e9437803748722d6f3e11cf8c13ebd9cd60b06873e"
+      },
+      "rev": "910b9a4d9fbfe7f63a8e42db109502fe0fda54fd",
+      "traces": 54
+    },
+    {
+      "driver": {
+        "frontier.rs": "77313e1b63f0e38caf713a3da8287570e0fb855c1498d6cbf51ad016911cf077",
+        "reverse_bench.rs": "5d8391114c0ed189723c92e9437803748722d6f3e11cf8c13ebd9cd60b06873e"
+      },
+      "rev": "103f27da2816ec3bd54441cc8f83dd2a4fdb4235",
+      "traces": 54
+    }
+  ],
+  "totals": {
+    "excluded_rows": 7807,
+    "excluded_traces": 5,
+    "matched_rows": 172110,
+    "matched_traces": 102
+  }
+}

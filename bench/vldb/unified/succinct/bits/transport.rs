@@ -261,11 +261,16 @@ impl Matrix {
     fn restore_unpacked(&self, n: usize, w: &mut Work) -> Vec<u32> {
         let mut values = vec![0; n];
         let mut tmp = vec![0; n / 2];
-        w.buffered += n as u64;
-        for (d, layer) in self.layers.iter().enumerate().rev() {
-            layer.merge(&mut values, &mut tmp, self.shift(d), w);
-        }
+        self.restore_into(&mut values, &mut tmp, w);
         values
+    }
+
+    /// Restore into a zeroed slice that can be part of a larger allocation.
+    pub(in super::super) fn restore_into(&self, values: &mut [u32], tmp: &mut [u32], w: &mut Work) {
+        w.buffered += values.len() as u64;
+        for (d, layer) in self.layers.iter().enumerate().rev() {
+            layer.merge(values, tmp, self.shift(d), w);
+        }
     }
 
     pub(in super::super) fn carry_suffix<T: Copy>(

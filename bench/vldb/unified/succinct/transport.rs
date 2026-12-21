@@ -177,7 +177,7 @@ impl Relation {
                 Ok("carry") => (1 << 15, false),
                 _ => (usize::MAX, false),
             });
-        if self.bands.is_forked() && threshold != usize::MAX {
+        if (self.bands.is_forked() || self.bands.is_detached()) && threshold != usize::MAX {
             return self.try_fork_sweep(order, prefix, threshold, w, out);
         }
         if self.bands.starts().ones() == 0 || threshold == usize::MAX {

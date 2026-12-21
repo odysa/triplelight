@@ -190,7 +190,7 @@ fn main() {
     let args: Vec<_> = env::args().collect();
     assert!(
         (4..=6).contains(&args.len()),
-        "usage: succinct <uniform|repeated|skew|sparse|tagged|@rows.bin> <triples> <probes> [build [new-image-file]]"
+        "usage: succinct <uniform|repeated|skew|sparse|tagged|@rows.bin> <triples> <probes> [build [new-image-file] | verify-pos existing-image]"
     );
     let n: u64 = args[2].parse().unwrap();
     let q: usize = args[3].parse().unwrap();
@@ -220,6 +220,43 @@ fn main() {
         Relation::METERED,
         name
     );
+    if args.get(4).is_some_and(|part| part == "verify-pos") {
+        let image = std::fs::read(&args[5]).unwrap();
+        let index = Relation::open(&image).unwrap();
+        let mut work = Work::default();
+        assert_eq!(index.count([0, 1, 2], &[], &mut work), n);
+        let start = Instant::now();
+        for row in &rows {
+            assert_eq!(index.count([0, 1, 2], row, &mut work), 1, "{row:?}");
+        }
+        println!(
+            "membership n={n} ns={} read_bytes={} decoded={}",
+            start.elapsed().as_nanos(),
+            work.read_bytes,
+            work.decoded
+        );
+        let mut oracle = rows;
+        let pos = [1, 2, 0];
+        oracle.sort_unstable_by_key(|&t| key(pos, t));
+        let mut work = Work::default();
+        let mut i = 0;
+        let start = Instant::now();
+        index.visit(pos, &[], 0, None, &mut work, &mut |t| {
+            assert_eq!(t, oracle[i], "POS rank {i}");
+            i += 1;
+            true
+        });
+        assert_eq!(i, oracle.len());
+        println!(
+            "ordered_pos n={n} ns={} read_bytes={} decoded={} sorted={} buffered={}",
+            start.elapsed().as_nanos(),
+            work.read_bytes,
+            work.decoded,
+            work.sorted,
+            work.buffered
+        );
+        return;
+    }
     let start = Instant::now();
     let index = Relation::build(black_box(&rows));
     let build = start.elapsed();

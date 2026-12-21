@@ -1,5 +1,7 @@
 //! Rank strata and specialized bitmap control for reverse_bench.
-use super::{Index, Order, Pair, Postings, Projection, Query, Relation, Strategy, Triple, Work};
+use super::{
+    Detachment, Index, Order, Pair, Postings, Projection, Query, Relation, Strategy, Triple, Work,
+};
 
 pub(super) fn strata(
     ranks: &[Pair],
@@ -159,6 +161,10 @@ impl Study {
             let bytes = std::fs::read(&paths[i % paths.len()]).unwrap();
             let index = Relation::open(&bytes).unwrap();
             let index = match strategy {
+                Strategy::Closure(policy) => index.with_alignment(match policy {
+                    Detachment::Ordinal64 => "predicate",
+                    _ => "fork-plan",
+                }),
                 Strategy::Prefix(policy) => index.with_alignment(match policy {
                     Projection::OldRank | Projection::NewRank => "direct",
                     _ => "fork-plan",
@@ -234,6 +240,7 @@ impl Study {
                     | Strategy::ForkLocal
                     | Strategy::ForkMerge
                     | Strategy::ForkPlan
+                    | Strategy::Closure(_)
                     | Strategy::Prefix(_)
             ) {
                 assert_eq!(reference.band_mask(), 0);
@@ -275,54 +282,14 @@ impl Study {
 
     pub(super) fn answer(
         &self,
-        arm: Strategy,
+        image: Option<usize>,
         q: Query,
         order: Order,
         w: &mut Work,
     ) -> Option<u64> {
-        match arm {
-            Strategy::Prefix(policy) => q.index(&self.indices[policy as usize], order, w),
-            Strategy::Dense => self.dense.answer(q),
-            Strategy::Leaves16
-            | Strategy::Degree
-            | Strategy::Pruned
-            | Strategy::Optimal
-            | Strategy::Ordinal
-            | Strategy::Binary
-            | Strategy::Pair6
-            | Strategy::ForkRank
-            | Strategy::Greedy => q.index(&self.indices[0], order, w),
-            Strategy::Leaves64
-            | Strategy::Uniform
-            | Strategy::Shared
-            | Strategy::Near
-            | Strategy::Signed
-            | Strategy::Objects
-            | Strategy::Branch
-            | Strategy::PairBalanced
-            | Strategy::ForkFull
-            | Strategy::PackedOne => q.index(&self.indices[1], order, w),
-            Strategy::Leaves256
-            | Strategy::Adaptive
-            | Strategy::All
-            | Strategy::Route
-            | Strategy::SignedOrdinal
-            | Strategy::ObjectRanks
-            | Strategy::BranchPrice
-            | Strategy::Pair12
-            | Strategy::ForkLocal
-            | Strategy::LiftedOne => q.index(&self.indices[2], order, w),
-            Strategy::Fused
-            | Strategy::LiftedThree
-            | Strategy::SharedRanks
-            | Strategy::ForkMerge
-            | Strategy::ObjectDirect => q.index(&self.indices[3], order, w),
-            Strategy::Lattice
-            | Strategy::SignedDirect
-            | Strategy::Pair15
-            | Strategy::ForkPlan
-            | Strategy::BranchCombined => q.index(&self.indices[4], order, w),
-            _ => unreachable!(),
+        match image {
+            Some(i) => q.index(&self.indices[i], order, w),
+            None => self.dense.answer(q),
         }
     }
 }

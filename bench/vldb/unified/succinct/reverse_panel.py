@@ -61,7 +61,7 @@ DICTIONARIES = {
 
 
 def plan(cycles, study):
-    forward = study in FORWARD or study in CHAINS and study.endswith('-spo') or study in ('objects-spo', 'paired-spo', 'fork-spo', 'ternary-spo')
+    forward = study in FORWARD or study in CHAINS and study.endswith('-spo') or study in ('objects-spo', 'paired-spo', 'fork-spo', 'ternary-spo', 'closure-spo', 'local-spo')
     count = {"edge", "overlap", "skew", "heavy"}
     seek = {"hit", "bound", "heavy"}
     arms = {"Native", "Succinct", "Array"}
@@ -70,7 +70,11 @@ def plan(cycles, study):
         seek.update(ranks)
         count.update(ranks | {"r1_16_rest"})
         arms.add("Dense")
-        if study in ("ternary-pos", "ternary-spo"):
+        if study in ("local-pos", "local-spo"):
+            arms.update(f"Closure({k})" for k in ("Ternary", "Free", "Local0", "Toll64", "Local64"))
+        elif study in ("closure-pos", "closure-spo"):
+            arms.update(f"Closure({k})" for k in ("Ternary", "Ordinal64", "Free", "Toll64", "Toll512"))
+        elif study in ("ternary-pos", "ternary-spo"):
             arms.update(f"Prefix({k})" for k in ("OldRank", "OldPlan", "FixedPlan", "NewRank", "NewPlan"))
         elif study == "forkjoin-pos":
             arms.update({"ForkRank", "ForkFull", "ForkLocal", "ForkMerge", "ForkPlan"})

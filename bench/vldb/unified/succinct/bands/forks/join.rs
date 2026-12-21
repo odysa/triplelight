@@ -36,6 +36,9 @@ impl Bands {
         counts: [usize; 2],
         w: &mut Work,
     ) -> Option<u64> {
+        if let Some(split) = self.detached() {
+            return split.fork_count(mode, rows, objects, counts, w);
+        }
         let mut needles = [0, 1].map(|i| Needle {
             code: objects[i],
             count: counts[i],

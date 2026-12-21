@@ -1,0 +1,19 @@
+running 4 tests
+test succinct::bands::isolate::lanes::tests::certified_lanes_are_stable_order_isomorphisms_on_unequal_alphabets ... ok
+test succinct::bands::isolate::lanes::tests::one_duplicate_with_unchanged_counts_rejects_the_implicit_assignment ... ok
+test succinct::bands::isolate::tests::colored_columns_preserve_both_axis_orders_and_same_lane_exclusion ... input m=1034 d=1034 g=0 k=17 counts=[(0, 173), (1, 130), (2, 155), (3, 86), (4, 129), (5, 156), (6, 172), (7, 129), (8, 154), (9, 86), (10, 129), (11, 155), (12, 172), (13, 129), (14, 155), (15, 86), (16, 129)]
+
+thread 'succinct::bands::isolate::tests::colored_columns_preserve_both_axis_orders_and_same_lane_exclusion' (1075503079) panicked at bench/vldb/unified/succinct/bands/isolate/tests.rs:414:9:
+assertion `left == right` failed
+  left: [84, 76, 83, 85, 67, 67, 49, 52]
+ right: [84, 76, 83, 85, 67, 67, 49, 54]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+test succinct::image::signed_tests::packed_lane_keys_and_generation_are_checked_before_navigation ... ok
+
+failures:
+
+failures:
+    succinct::bands::isolate::tests::colored_columns_preserve_both_axis_orders_and_same_lane_exclusion
+
+test result: FAILED. 3 passed; 1 failed; 0 ignored; 0 measured; 125 filtered out; finished in 0.21s

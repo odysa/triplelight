@@ -157,27 +157,47 @@ impl Bands {
         budget: usize,
         w: &mut Work,
     ) -> Option<(Vec<u32>, Bits, usize)> {
+        if let Some(split) = self.detached() {
+            return split.restore(budget, w);
+        }
+        self.restore_reserved(self.edges(), budget, w)
+    }
+
+    /// Keep the suffix of the allocation free for a later expansion.
+    pub(in super::super) fn restore_reserved(
+        &self,
+        capacity: usize,
+        budget: usize,
+        w: &mut Work,
+    ) -> Option<(Vec<u32>, Bits, usize)> {
         let projection = self.branch()?;
         let tree = projection.tree;
         let n = tree.edges;
         let slots = (Bits::stream_bytes(n) / 4) as usize;
-        if n > u32::MAX as usize || n + n / 2 + 2 * slots > budget {
+        if capacity < n || capacity > u32::MAX as usize || capacity + n / 2 + 2 * slots > budget {
             return None;
         }
-        let mut values = if tree.suffix > 0 {
+        let mut values = if capacity == n && tree.suffix > 0 {
             projection.suffix.restore(n, budget, w)
         } else {
-            w.buffered += n as u64;
-            vec![0; n]
+            if tree.suffix == 0 {
+                w.buffered += n as u64;
+            }
+            vec![0; capacity]
         };
         let mut tmp = vec![0; n / 2];
+        if capacity != n && tree.suffix > 0 {
+            projection
+                .suffix
+                .restore_into(&mut values[..n], &mut tmp, w);
+        }
         let stored = (tree.suffix > 0).then_some(projection.packets);
         let mut marks = None;
         for (step, level) in tree.levels.iter().rev().enumerate() {
             let mut boundaries = Work::default();
             let cuts = marks.as_ref().or(stored);
             let parent = level.merge_runs(
-                &mut values,
+                &mut values[..n],
                 &mut tmp,
                 cuts,
                 1 << (tree.suffix + step),

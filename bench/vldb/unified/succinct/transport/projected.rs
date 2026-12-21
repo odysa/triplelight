@@ -89,7 +89,10 @@ impl Relation {
             let rows = self.p_rows(p, w);
             let count = self.bands.weight(rows.clone(), w);
             let selection = Selection::new(self, p, rows.clone());
-            if count < threshold || footprint(count).max(count + selection.masks(m)) > budget {
+            if count < threshold
+                || footprint(count).max(count + selection.masks(m)) > budget
+                || !self.bands.carry_admitted(&rows, count, budget - count, w)
+            {
                 return false;
             }
             let mut tags = vec![0; count];
@@ -105,6 +108,7 @@ impl Relation {
         if !prefix.is_empty()
             || footprint(n) > budget
             || predicates > 65536
+            || !self.bands.carry_admitted(&(0..m), n, budget - n, w)
             || (order[0] == 2 && width(self.domain[0].len()) + width(predicates) > 32)
         {
             return false;
@@ -337,6 +341,62 @@ mod tests {
                         };
                         assert!(success);
                         assert_eq!(actual, expected[..stop.min(expected.len())]);
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn moved_columns_with_missing_rows_retain_six_orders_and_fixed_predicates() {
+        let mut rows = fixture();
+        for s in 0..173 {
+            let subject = if s == 172 { u64::MAX } else { 97 * s };
+            for p in [0, 1, 2, 3, u64::MAX] {
+                rows.push([subject, p, 0]);
+                rows.push([subject, p, 131 * 65]);
+            }
+        }
+        rows.sort_unstable();
+        for forest in [None, Some("cover")] {
+            let index = build(
+                &rows,
+                Orientation::Detached {
+                    toll: 0,
+                    guard: false,
+                },
+                forest,
+            );
+            assert!(index.bands.is_detached());
+            rows.dedup();
+            for order in ORDERS {
+                let mut prefixes = vec![vec![]];
+                if order == [1, 2, 0] {
+                    prefixes.extend([0, 1, 2, 7, u64::MAX].map(|p| vec![p]));
+                }
+                for prefix in prefixes {
+                    let mut expected = rows
+                        .iter()
+                        .copied()
+                        .filter(|row| prefix.is_empty() || prefix[0] == row[1])
+                        .collect::<Vec<_>>();
+                    expected.sort_unstable_by_key(|row| order.map(|j| row[j]));
+                    for stop in [1, 311, usize::MAX] {
+                        let mut got = vec![];
+                        let mut w = Work::default();
+                        let mut emit = |r: [u32; 3], w: &mut Work| {
+                            got.push(std::array::from_fn(|i| {
+                                index.domain[i].get(r[i] as usize, w)
+                            }));
+                            got.len() < stop
+                        };
+                        let success = if order[0] == 2 || order == [1, 2, 0] {
+                            index.projected(order, &prefix, 1, SLOTS, &mut w, &mut emit)
+                        } else {
+                            index.read_forks(order, SLOTS, &mut w, &mut emit)
+                        };
+                        assert!(success);
+                        assert_eq!(got, expected[..expected.len().min(stop)]);
+                        assert_eq!(w.decoded, 0);
                     }
                 }
             }
