@@ -217,3 +217,80 @@ upper bounds independently. On the nine multi-posting cases
 contrast the candidate against the paired race and the better
 forced arm per metric. Keep zero denominators and the other nine
 cases as controls. The experiment is diagnostic on a shared host.
+
+## Paired diagnostic
+
+Every one of the 2,304 scalar requests in the [capture](../../results/optional-union/trials.jsonl.gz)
+returned the constructed typed count. The [reduced record](../../results/optional-union/report.json)
+contains both scales and all controls. Store hashes and the earlier
+control probe counts matched. The nine multi-posting cases at each
+scale used fewer probes than their own paired races. Six also beat
+both forced methods, while the other three lost to one of them.
+
+| Roots | Direct probes | Exception probes | Race probes | Union probes | Median vs cheaper forced | Maximum vs cheaper forced |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,024 | 44,050 | 94,073 | 54,614 | 15,006 | 0.865 | 1.66623 |
+| 16,384 | 704,530 | 1,491,833 | 853,343 | 230,046 | 0.865 | 1.66664 |
+
+Totals sum the nine cases. Ratios compare within each case. The
+double spike took six probes against eleven for exceptions and
+twenty for race. On the larger graph, sharing fifteen occurrences
+took 49,154 probes against 262,146 direct and 1,196,048 exception
+probes. Two distinct aligned postings instead needed 81,922
+probes against 49,154 direct, close to the 5/3 limit.
+
+The following ratios use the cheaper forced method per case and
+metric. Each cell gives the lower median and maximum over the
+nine active cases. CPU wins count strictly lower paired CPU
+medians. There were no CPU ties. All timings use plain workers.
+
+| Roots | Request | CPU | Elapsed | CPU wins vs cheaper forced | CPU wins vs race |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 1,024 | Initial | 1.019 / 1.227 | 1.027 / 1.321 | 3 | 5 |
+| 1,024 | Repeat | 0.994 / 1.609 | 0.994 / 1.656 | 5 | 8 |
+| 16,384 | Initial | 1.006 / 1.635 | 1.004 / 1.645 | 4 | 6 |
+| 16,384 | Repeat | 0.988 / 1.838 | 1.079 / 1.851 | 5 | 8 |
+
+On dense aligned postings at the larger scale, repeated union
+CPU was 6,451,458 ns against 3,510,834 ns direct. For binary
+overlap on that graph, the union used 148 probes against 147 for
+exceptions but read 22,474 index bytes against 14,086. Overall,
+initial index bytes tied the better forced arm in all nine
+small cases and five large ones. Four large cases read more.
+All active repeats read zero additional index bytes. The OS
+attributed 4,096 disk bytes in each of four traced initial
+requests at the smaller scale, including three controls. Every
+other request had zero attributed reads. None incurred page-ins.
+
+Transport CPU lower medians were 7,000 and 8,000 ns. Over the
+36 active arm and case pairs per scale, median tracing CPU
+ratios were 1.176 initial and 1.097 repeated on the smaller
+graph, then 1.033 initial and 1.035 repeated on the larger.
+The largest ratios were 1.786 for CPU and 1.999 for elapsed
+time. Host contention and tracing overhead remain confounded.
+This shared-host study supports the logical comparison and
+shows its limits as a predictor of storage reads and CPU.
+
+## Reproduction
+
+The measured source revision is
+`31b671b57574ee4898f886c9a3fcf35efbf18bb7`.
+Use the [race panel](factor_race.md) build recipe and loader at
+this new worker revision. Replay the archive in an empty output
+folder, keeping the original evidence intact.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-union
+python3 -B "$B/factor_race_report.py" --union "$P/trials.jsonl.gz" "$OUT/report.json"
+cmp "$P/report.json" "$OUT/report.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_union.py
+```
+
+For a fresh diagnostic on Darwin, set `NEW` to another empty folder.
+
+```sh
+nice -n 10 python3 -B "$B/factor_race.py" --union "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+python3 -B "$B/factor_race_report.py" --union "$NEW/trials.jsonl.gz" "$NEW/report.json"
+```
