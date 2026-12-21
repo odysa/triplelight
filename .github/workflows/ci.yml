@@ -245,6 +245,8 @@ jobs:
           python3 -B bench/vldb/crj/contact_mask_report.py bench/results/crj-contact/mask/ledger.json.gz > "$RUNNER_TEMP/contact-mask.md"
           cmp bench/results/crj-contact/mask/report.md "$RUNNER_TEMP/contact-mask.md"
           python3 -B bench/vldb/crj/contact_mask_units.py bench/results/crj-contact/mask/units.json.gz
+          python3 -B bench/vldb/crj/contact_yago_report.py bench/results/crj-contact/yago > "$RUNNER_TEMP/contact-yago.md"
+          cmp bench/results/crj-contact/yago/report.md "$RUNNER_TEMP/contact-yago.md"
       - name: Verify compressed frame observations and physical work
         run: |
           TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::
