@@ -230,6 +230,17 @@ mod signed_tests {
     }
 
     #[test]
+    fn reject_oversized_phase_declarations_before_allocating() {
+        for pair in [[64u64, 128], [0, u64::MAX], [0, 0], [2, 127], [1, 128]] {
+            let mut bytes = Vec::new();
+            bytes.extend(pair[0].to_le_bytes());
+            bytes.extend(pair[1].to_le_bytes());
+            let mut input = Decoder(&bytes);
+            assert!(Quotients::decode(&mut input, 257, 8191, 128).is_err());
+        }
+    }
+
+    #[test]
     fn reject_pruned_codes_with_missing_labels_or_inconsistent_degrees() {
         // First row excludes only subject zero. The others are universal.
         let mut words = vec![4u64, 63, 1, 63, 0, 0, 5, (1 << 63) | 1, 0];

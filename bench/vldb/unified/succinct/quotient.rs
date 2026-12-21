@@ -1,7 +1,8 @@
 //! Lossy subject quotients in terminal order. A reverse interval is already
 //! sorted by subject, so exact interval intersections only need to inspect
 //! buckets surviving a merge. Charge every copied quotient as a replica.
-use super::bits::{inspect, width, Bits, Code, Span};
+mod phase;
+use super::bits::{inspect, width, Bits, Code, Ones, Span};
 use super::image::{malformed, Decoder, Encoder};
 use crate::contract::Work;
 use std::io;
@@ -14,13 +15,30 @@ pub(super) struct Quotients {
     bits: usize,
     subjects: usize,
     codes: Vec<u64>,
+    high: Option<Box<Bits>>,
 }
 
 pub(super) const MAGIC: &[u8; 8] = b"TLSUCC09";
+const PHASE: usize = 1 << 8;
+
+fn put(codes: &mut [u64], bits: usize, i: usize, value: u64) {
+    if bits == 0 {
+        return;
+    }
+    let first = bits * i;
+    codes[first / 64] |= value << (first % 64);
+    if first % 64 + bits > 64 {
+        codes[first / 64 + 1] |= value >> (64 - first % 64);
+    }
+}
 
 impl Quotients {
     fn eligible(shift: usize, subjects: usize, n: usize) -> bool {
-        shift > 0 && shift < width(subjects) && u32::try_from(n).is_ok() && usize::BITS >= 64
+        n > 0
+            && shift > 0
+            && shift < width(subjects)
+            && u32::try_from(n).is_ok()
+            && usize::BITS >= 64
     }
 
     /// Every split plan reaches the same stable object terminal order.
@@ -67,39 +85,61 @@ impl Quotients {
                 q = owner;
             }
             let at = &mut cursor[bucket(o)];
-            let first = *at as usize * bits;
+            put(&mut codes, bits, *at as usize, u64::from(q));
             *at += 1;
-            codes[first / 64] |= u64::from(q) << (first % 64);
-            if first % 64 + bits > 64 {
-                codes[first / 64 + 1] |= u64::from(q) >> (64 - first % 64);
-            }
         }
-        Some(Self {
+        drop(cursor);
+        drop(owners);
+        let mut result = Self {
             shift,
             bits,
             subjects,
             codes,
-        })
+            high: None,
+        };
+        if std::env::var("TL_SUCCINCT_PHASE").as_deref() == Ok("ef") {
+            result.compress(n);
+        }
+        Some(result)
+    }
+
+    pub(super) fn framing(&self) -> u128 {
+        if self.high.is_some() {
+            32
+        } else {
+            16
+        }
     }
 
     pub(super) fn header(&self, writer: &mut Encoder) -> io::Result<()> {
-        writer.header(&[u64::from_le_bytes(*MAGIC), self.shift as u64])
+        let config = self.shift | if self.high.is_some() { PHASE } else { 0 };
+        writer.header(&[u64::from_le_bytes(*MAGIC), config as u64])
     }
 
     pub(super) fn encode(&self, writer: &mut Encoder) -> io::Result<()> {
+        if let Some(high) = &self.high {
+            writer.header(&[self.bits as u64, high.len() as u64])?;
+            high.replica(writer)?;
+        }
         writer.replicas(&self.codes)
     }
 
     pub(super) fn decode(
         input: &mut Decoder,
-        shift: usize,
+        config: usize,
         subjects: usize,
         n: usize,
     ) -> io::Result<Self> {
+        let shift = config & !PHASE;
         if !Self::eligible(shift, subjects, n) {
             return Err(malformed());
         }
-        let bits = width(subjects) - shift;
+        let raw = width(subjects) - shift;
+        let (bits, high) = if config & PHASE != 0 {
+            Self::read_phase(input, n, raw)?
+        } else {
+            (raw, None)
+        };
         let size = n.checked_mul(bits).ok_or_else(malformed)?;
         let codes = input.words(size.div_ceil(64))?;
         if size % 64 != 0 && codes[size / 64] >> (size % 64) != 0 {
@@ -110,21 +150,33 @@ impl Quotients {
             bits,
             subjects,
             codes,
+            high,
         };
-        let mut w = Work::default();
-        if (0..n).any(|i| this.get(i, &mut w) << shift >= subjects) {
+        if !this.valid(n) {
             return Err(malformed());
         }
         Ok(this)
     }
 
-    fn get(&self, i: usize, w: &mut Work) -> usize {
+    fn universe(&self) -> usize {
+        self.subjects.div_ceil(1 << self.shift)
+    }
+
+    fn low(&self, i: usize, w: &mut Work) -> usize {
+        if self.bits == 0 {
+            return 0;
+        }
         let bit = self.bits * i;
         let mut q = inspect(&self.codes, bit / 64, w) >> (bit % 64);
         if bit % 64 + self.bits > 64 {
             q |= inspect(&self.codes, bit / 64 + 1, w) << (64 - bit % 64);
         }
         q as usize & ((1 << self.bits) - 1)
+    }
+
+    #[cfg(test)]
+    fn get(&self, i: usize, w: &mut Work) -> usize {
+        Cursor::new(self, i..i + 1, w).value
     }
 
     pub(super) fn intersect(
@@ -158,20 +210,39 @@ struct Cursor<'a> {
     directory: &'a Quotients,
     span: Span,
     value: usize,
+    origin: usize,
+    upper: Option<Ones<'a>>,
 }
 
 impl<'a> Cursor<'a> {
     fn new(directory: &'a Quotients, span: Span, w: &mut Work) -> Self {
-        let value = if span.is_empty() {
-            0
-        } else {
-            directory.get(span.start, w)
-        };
-        Self {
+        let mut result = Self {
             directory,
             span,
-            value,
+            value: 0,
+            origin: 0,
+            upper: None,
+        };
+        if !result.span.is_empty() {
+            result.upper = directory
+                .high
+                .as_ref()
+                .map(|b| b.ones_at(result.span.start, w));
+            let first = result.lifted(w);
+            result.value = if result.upper.is_some() {
+                first % directory.universe()
+            } else {
+                first
+            };
+            result.origin = first - result.value;
         }
+        result
+    }
+
+    fn lifted(&mut self, w: &mut Work) -> usize {
+        let i = self.span.start;
+        let h = self.upper.as_mut().map_or(0, |ones| ones.next(w) - i);
+        (h << self.directory.bits) | self.directory.low(i, w)
     }
 
     fn skip(&mut self, lower: usize, w: &mut Work) {
@@ -180,7 +251,7 @@ impl<'a> Cursor<'a> {
             if self.span.is_empty() {
                 break;
             }
-            self.value = self.directory.get(self.span.start, w);
+            self.value = self.lifted(w) - self.origin;
         }
     }
 

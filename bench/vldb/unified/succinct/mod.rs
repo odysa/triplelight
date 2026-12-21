@@ -79,7 +79,7 @@ impl Relation {
             assert_eq!(
                 price
                     + u128::from(size.replicas)
-                    + if relation.quotients.is_some() { 16 } else { 0 },
+                    + relation.quotients.as_ref().map_or(0, Quotients::framing),
                 u128::from(size.payload + size.replicas + size.navigation + size.framing),
                 "joint image prediction"
             );

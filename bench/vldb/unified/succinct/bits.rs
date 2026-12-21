@@ -42,7 +42,42 @@ pub(super) struct Bits {
     samples: Vec<u64>,
 }
 
+/// Sequential one-select after one random predecessor search. Each newly
+/// touched word is charged once. The caller bounds the number of visits.
+pub(super) struct Ones<'a> {
+    words: &'a [u64],
+    word: usize,
+    remaining: u64,
+}
+
+impl Ones<'_> {
+    pub(super) fn next(&mut self, w: &mut Work) -> usize {
+        while self.remaining == 0 {
+            self.word += 1;
+            self.remaining = inspect(self.words, self.word, w);
+        }
+        let pos = self.word * 64 + self.remaining.trailing_zeros() as usize;
+        self.remaining &= self.remaining - 1;
+        pos
+    }
+}
+
 impl Bits {
+    pub(super) fn ones_at(&self, i: usize, w: &mut Work) -> Ones<'_> {
+        let pos = self.select(true, i, w);
+        let word = pos / 64;
+        Ones {
+            words: &self.words,
+            word,
+            remaining: inspect(&self.words, word, w) & (u64::MAX << (pos % 64)),
+        }
+    }
+
+    pub(super) fn replica(&self, out: &mut Encoder) -> io::Result<()> {
+        out.replicas(&self.words)?;
+        out.replicas(&self.samples)
+    }
+
     pub(super) fn from_words(n: usize, words: Vec<u64>) -> Self {
         let mut ones = 0;
         let samples = words
