@@ -2961,3 +2961,66 @@ produce useful exact join certificates. A deterministic assignment
 may reject a colorable instance. An irregular domain can reject the
 entire family, and a synthetic generator can confer the relevant
 regularity by construction. Those limitations require explicit controls.
+
+### Matched pilot and equal-marginal controls
+
+[Directional audit](../bench/vldb/unified/succinct/dispatch-scope.md)
+records the rejected first A52 driver. The following A53 comparison
+uses its own one-image driver at `4fcd70e88`. Each query label comes
+from an external packet. Verify the [records](../bench/vldb/unified/succinct/results/lanes-a53/)
+with `python3 -B lanes_panel.py --graph regular` from the succinct
+directory. Repeat with `collision`, `ontology` and `citations`.
+Add `--data <pilot-root>` to independently regenerate the synthetic
+inputs, expected answers and all six order digests. Rebuilding uses
+the same argument plus `--builder <main> --sweep <transport_bench>
+--driver <lane_probe> --output <new-dir>`. Compile `lane_probe.rs`
+the same way as `main.rs`. See A51 for the transport driver.
+
+The regular generator builds 100,000 subjects each with four
+independent choices among 64 labels and six private edges across two
+predicates. The first two subjects have fixed label choices. Swapping
+two of their incidences preserves every label frequency and row
+degree, but violates one-hit coverage in two lanes. This is an
+adversarial test of the certificate. Both graphs have 1M distinct
+triples. All 400,000 moved regular incidences matched the independent
+decoder. The perturbed graph kept A52's exact SHA-256. The two
+real pilots also declined. GO had 3,773 hits over 3,603 coordinates,
+citations 45,911 over 11,715. Neither ratio was integral. Both real
+tests force the candidate columns before checking eligibility.
+There is no real-data win demonstrated by this test.
+
+| Regular 1M | A47 | A52 | A53 |
+|---|---:|---:|---:|
+| Core bytes excluding dictionary | 1,828,776 | 1,557,816 | 1,478,304 |
+| Build ms | 168.77 | 196.87 | 208.78 |
+| Open ms | 0.85 | 2.01 | 0.90 |
+| Builder max RSS, decimal MB | 72.45 | 82.49 | 82.53 |
+| Six full order scans, total ms | 1,076 | 867 | 2,086 |
+| Active SP COUNT, µs | 4.125 | 32.813 | 1.750 |
+| Active SP intersection output, µs | 4.209 | 33.063 | 1.667 |
+| Active SP seek, µs | 3.125 | 7.792 | 4.333 |
+| Same-lane PO COUNT, µs | 543.584 | 39.396 | 0.834 |
+| Different-lane PO COUNT, µs | 540.480 | 37.105 | 790.833 |
+| Different-lane PO intersection output, µs | 9,429.854 | 39.146 | 792.250 |
+| Frequent PO seek, µs | 14.166 | 0.667 | 1.041 |
+
+Probe medians pool three timed rotations of 128 calls per family after
+one primer. The independent Python oracle reads the original SPO rows,
+intersects sets and checks ordered output lengths and 64-bit folds.
+Full scans also check SHA-256 in separate processes before their timed
+pass. Tests include both interrupted and complete emission, duplicates,
+sparse support, signed and unsigned storage, and extreme IDs. A second
+preliminary test correctly caught six positions of temporary buffering
+across two ordered emissions with three lanes. COUNT still requires
+zero candidate buffering. Each direct output call has a limit of
+one candidate per lane. The failed runs remain in `check-a53*.log`
+with whitespace normalized.
+
+Time measurements are single-worker, low priority and uncontrolled for
+cache and other load. Each layout ran in a separate process with a
+fixed order. The equal-image collision results illustrate timing
+variation. The 5.1% storage reduction over A52 coincides with slower
+builds, weaker cross-lane joins and a 2.41× full-scan penalty. The
+initial design replaces cheap per-column successor walks with a
+separate inverse matrix traversal for every occurrence. This diagnoses
+the next two experiments.

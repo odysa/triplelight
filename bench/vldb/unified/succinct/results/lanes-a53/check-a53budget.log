@@ -1,0 +1,7 @@
+running 4 tests
+test succinct::bands::isolate::lanes::tests::certified_lanes_are_stable_order_isomorphisms_on_unequal_alphabets ... ok
+test succinct::bands::isolate::lanes::tests::one_duplicate_with_unchanged_counts_rejects_the_implicit_assignment ... ok
+test succinct::bands::isolate::tests::colored_columns_preserve_both_axis_orders_and_same_lane_exclusion ... ok
+test succinct::image::signed_tests::packed_lane_keys_and_generation_are_checked_before_navigation ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 125 filtered out; finished in 3.41s
