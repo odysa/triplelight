@@ -348,6 +348,25 @@ class LayoutReceipt(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "four launches"):
             separate_caps(lo, hi[:-1])
 
+    def test_exact_lane_overlap_resists_double_counting(self):
+        from layout_study import lane_savings
+        sizes = dict(main=100, packing_control=100, packing=100, gap=70,
+                     dictionary=50, adaptive=40, combined=40)
+        data = [dict(kind="build", arm=arm,
+                     files={name: dict(bytes=size if name in FILES[2:] else 10) for name in FILES})
+                for arm, size in sizes.items()]
+        data[-1]["files"]["pos"]["bytes"] = 25
+        self.assertEqual(lane_savings(data)["pos"], dict(
+            v5_bytes=100, gap=30, dictionary=50, adaptive=60, overlap=20, extra_shared=15))
+        for wrong in (10, 60):
+            data[-2]["files"]["pos"]["bytes"] = wrong
+            with self.assertRaisesRegex(RuntimeError, "inconsistent lane"):
+                lane_savings(data)
+        data[-2]["files"]["pos"]["bytes"] = 40
+        data[2]["files"]["pos"]["bytes"] = 99
+        with self.assertRaisesRegex(RuntimeError, "V5 file drift"):
+            lane_savings(data)
+
     def test_changed_seal(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)

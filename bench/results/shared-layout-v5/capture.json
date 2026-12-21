@@ -1,0 +1,25 @@
+{
+  "archive_sha256": "7d5dae8b1b8076d2ada35b9fc357cf23c7e8cbc5a6d9a4dcff3cfb510ad36c4a",
+  "driver": {
+    "revision": "78b1bc5662972eae2d7c03f34cedefa10b7abb51",
+    "driver_tar_sha256": "90002e85c23773a5b4569a6fdfed180558f346dcbcd30def97ab58d809eb9e5b"
+  },
+  "programs": {
+    "main": {
+      "revision": "26731d2a4d81be213eb8fa7e13a2a6ec6c2c4e41",
+      "worker_tar_sha256": "121ab20c5bc2007114739c5384f2ae662dadc5da697627bd3f115b43437897f7",
+      "tag": "crj464"
+    },
+    "fast": {
+      "revision": "0ae8df757b6139ea2d0a796e111a3fbcccf15ca7",
+      "worker_tar_sha256": "abd0e07596ccce459e9fdec17e2251e21809dd1c2de20b5655e362a87cfb5bdb",
+      "tag": "mix18"
+    },
+    "adaptive": {
+      "revision": "0ae8df757b6139ea2d0a796e111a3fbcccf15ca7",
+      "worker_tar_sha256": "abd0e07596ccce459e9fdec17e2251e21809dd1c2de20b5655e362a87cfb5bdb",
+      "tag": "mix18"
+    }
+  },
+  "checksums_sha256": "cbb2629f5d3b483ece2d9c0af5fa6df1db619d6b775fc469381635301699c491"
+}
