@@ -3,6 +3,7 @@
 //! All emitted incidences come from the authoritative POS stream.
 mod catalog;
 mod domain;
+mod journal;
 mod serial;
 
 use super::super::{
@@ -107,26 +108,47 @@ impl Relation {
         pos: impl IntoIterator<Item = io::Result<Triple>>,
         cap: usize,
     ) -> io::Result<(Self, MigrationWork)> {
-        if cap == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "zero star limit",
-            ));
-        }
         let mut report = MigrationWork::default();
-        let (mut outline, bounds) = serial::outline(spo, cap, &mut report)?;
+        let (mut outline, bounds) = serial::outline(spo, cap, &mut report, &mut serial::Counts)?;
         let catalog = catalog::fill(pos, &mut outline, bounds, &mut report)?;
-        let (subjects, ranges, by_subject) = outline.finish();
+        let columns = outline.finish();
+        let db = Self::compose(columns, catalog.finish(&mut report)?, &mut report.counts);
+        Ok((db, report))
+    }
+
+    /// A single SPO scan. Keep at most max_labels distinct terminal
+    /// keys and write one ordinal per run into private caller scratch.
+    /// On refusal or I/O failure the caller owns the partial log.
+    pub fn journaled(
+        spo: impl IntoIterator<Item = io::Result<Triple>>,
+        scratch: &mut std::fs::File,
+        cap: usize,
+        max_labels: usize,
+    ) -> io::Result<(Self, BuildWork)> {
+        let mut record = journal::Journal::new(scratch, max_labels)?;
+        let mut report = MigrationWork::default();
+        let (outline, bounds) = serial::outline(spo, cap, &mut report, &mut record)?;
+        let columns = outline.finish();
+        let catalog = record.finish(bounds, &mut report.counts)?;
+        let db = Self::compose(columns, catalog, &mut report.counts);
+        Ok((db, report.counts))
+    }
+
+    fn compose(
+        (subjects, ranges, by_subject): (Column, Spans, Column),
+        catalog: catalog::Encoded,
+        counts: &mut BuildWork,
+    ) -> Self {
         let catalog::Encoded {
             p,
             o,
             by_label,
             mapping,
-        } = catalog.finish(&mut report)?;
+        } = catalog;
         let (reversed, predicates) = super::opposite(&p, &o);
-        report.counts.predicates = predicates;
-        let db = Self {
-            total: report.counts.distinct,
+        counts.predicates = predicates;
+        Self {
+            total: counts.distinct,
             layout: Default::default(),
             subjects,
             ranges,
@@ -137,7 +159,6 @@ impl Relation {
             reversed,
             by_label,
             mapping,
-        };
-        Ok((db, report))
+        }
     }
 }

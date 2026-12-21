@@ -15,8 +15,15 @@ pub(super) struct Domain {
     giants: Vec<u32>,
 }
 impl Domain {
-    pub fn build(ids: Vec<u64>, giants: Vec<u32>) -> Self {
+    pub fn build(ids: Vec<u64>, giants: Vec<u32>, index: bool) -> Self {
         let subjects = Column::increasing(&ids);
+        if !index {
+            return Self {
+                subjects,
+                ranks: Ranks::Sparse,
+                giants: Vec::new(),
+            };
+        }
         let ranks = match ids.as_slice() {
             [] => Ranks::Sparse,
             [first, ..] if subjects.bytes() == 0 => Ranks::Consecutive(*first),
