@@ -10,6 +10,24 @@ This is an offline result. No query flag, selector, storage format or
 allocation in the engine changes. The formulas make no priority claim
 for random grid shifts, interval grouping or submodular optimization.
 
+## Related models
+
+The fixed setup cost plus span objective has a point-demand antecedent
+in [Csirik, Epstein, Imreh and Levin, *Online clustering with variable
+sized clusters*](https://cris.haifa.ac.il/en/publications/online-clustering-with-variable-sized-clusters-2/).
+[Fotakis and Koutris](https://arxiv.org/abs/1109.5325) study a related
+online problem with a fixed opening cost and cluster radius in metric
+spaces. Fixed grids appear explicitly in [Chan and Zarrabi-Zadeh,
+Algorithm 2](https://tmc.web.engr.illinois.edu/online_waoa.pdf#page=3).
+These precedents concern point assignments. The closest request-planning
+analogue we examined, [Wan, Zeng, Qiao and Zhang, *WaRP*, §§3–4](https://arxiv.org/pdf/2610.29689#page=4),
+models a query as ordered byte intervals and optimizes groupings under
+a request count limit and serial or parallel objectives. Here we fix
+one physical span limit for all calls and study how the scalar optimum
+changes with the demanded subset. The narrow results below concern the
+additive violation, feasibility of a start-bucket construction for
+nonzero frame widths and the sharp discrete average-cost bound.
+
 ## Model
 
 Each frame $i$ occupies an integer half-open interval $[s_i,e_i)$ of
