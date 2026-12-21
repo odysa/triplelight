@@ -9,7 +9,7 @@ const fn chunks(rule: WeightRule) -> SlotMode {
     }
 }
 
-const MODES: [SlotMode; 12] = [
+const MODES: [SlotMode; 13] = [
     SlotMode::Negative,
     chunks(WeightRule::Stride),
     chunks(WeightRule::Anchored),
@@ -24,6 +24,7 @@ const MODES: [SlotMode; 12] = [
     chunks(WeightRule::MaskPrefix),
     chunks(WeightRule::MaskBudget),
     chunks(WeightRule::MaskInterleave),
+    chunks(WeightRule::MaskGroups),
     chunks(WeightRule::MaskEager),
 ];
 
@@ -83,9 +84,13 @@ fn exercise(input: &[Row], yes: impl Fn(usize) -> bool, mode: SlotMode) -> (Choi
             assert_eq!(marks.writes, choice.labels / 32);
             if matches!(
                 rule,
-                WeightRule::MaskBudget | WeightRule::MaskInterleave | WeightRule::MaskEager
+                WeightRule::MaskBudget
+                    | WeightRule::MaskInterleave
+                    | WeightRule::MaskGroups
+                    | WeightRule::MaskEager
             ) {
-                assert!(reads <= d && words <= 2 * w);
+                let passes = if rule == WeightRule::MaskBudget { 2 } else { 1 };
+                assert!(reads <= d && words <= passes * w);
             } else {
                 let known = w + if rule.uses_masks() { d.div_ceil(32) } else { 0 };
                 assert!(2 * reads <= d - known && words <= w);
@@ -351,5 +356,36 @@ fn one_protected_word_pass_attains_the_regret_bound_on_a_hidden_excess() {
             assert_eq!((old, words), (29, 2));
             assert_eq!(expected[0] + expected[1] - old - words, 493);
         }
+    }
+}
+
+#[test]
+fn complete_group_protection_preserves_the_maximum_and_reduces_uniform_cost() {
+    for (m, maximum, sum) in [(4, 60, -232), (32, 493, -7304)] {
+        let yes = |id: usize| (1..=15 + usize::from(id / 32 < m / 2)).contains(&(id % 32));
+        let mut worst = i64::MIN;
+        let mut uniform = 0;
+        let mut rows: Vec<_> = (0..32 * m).map(|i| binding(i, i)).collect();
+        for heavy in 0..32 * m {
+            if matches!(heavy % 32, 0 | 31) {
+                continue;
+            }
+            rows.truncate(32 * m);
+            for _ in 0..4 * m / 3 + 1 {
+                rows.push(binding(rows.len(), heavy));
+            }
+            let [reads, words] = exercise(&rows, yes, chunks(WeightRule::MaskGroups))
+                .0
+                .weighed
+                .unwrap();
+            // The incumbent looks for positives in index order. Finding
+            // all excess decides immediately. Otherwise it scans them all.
+            let end = if yes(heavy) { heavy + 1 } else { 32 * m };
+            let prior = (0..end).filter(|&id| yes(id)).count() + end.div_ceil(32);
+            let difference = (reads + words) as i64 - prior as i64;
+            uniform += difference;
+            worst = worst.max(difference);
+        }
+        assert_eq!((worst, uniform), (maximum, sum));
     }
 }

@@ -325,7 +325,7 @@ pub(super) enum SlotMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum WeightRule {
     Stride, Anchored, Priced, Certified,
-    MaskPrice, MaskCertified, MaskPrefix, MaskBudget, MaskInterleave, MaskEager,
+    MaskPrice, MaskCertified, MaskPrefix, MaskBudget, MaskInterleave, MaskGroups, MaskEager,
 }
 
 /// Which side of the occurrence chains to mark. These rules never change
@@ -343,7 +343,7 @@ impl Layout {
     }
 
     // The longer forms precede their prefixes.
-    const CONTROLS: [(&'static str, Self); 25] = [
+    const CONTROLS: [(&'static str, Self); 26] = [
         ("plain", Self::Plain), ("suffix", Self::Suffix),
         ("slotbits", Self::Slot(SlotMode::Bits)), ("slot", Self::Slot(SlotMode::Direct)),
         ("linked-negative", Self::Slot(SlotMode::Negative)),
@@ -358,6 +358,7 @@ impl Layout {
         ("minority-mask-prefix", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskPrefix, retain: false })),
         ("minority-mask-budget", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskBudget, retain: false })),
         ("minority-mask-interleave", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskInterleave, retain: false })),
+        ("minority-mask-groups", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskGroups, retain: false })),
         ("minority-mask-eager", Self::Slot(SlotMode::Chunks { rule: WeightRule::MaskEager, retain: false })),
         ("minority-exact", Self::Slot(SlotMode::Prefix(SignRule::Exact))),
         ("minority-twice", Self::Slot(SlotMode::Prefix(SignRule::Twice))),
