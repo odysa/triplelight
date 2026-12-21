@@ -21,20 +21,27 @@ def require(ok, why):
         raise ValueError(why)
 
 
-def validate(q):
+def validate(q, *, guard=None):
     require(
         q["schema"] in {"ordered-positive-17-v1", "ordered-positive-product-v1"}
         and q["outer"] == "left",
         "format",
     )
     left, right, d = q["left"], q["right"], q["distance"]
+    ordered_product = guard is not None and q["schema"] == "ordered-positive-product-v1"
     for bag in (left, right):
         if q["schema"] == "ordered-positive-17-v1":
             require(len(bag) == 17, "wrong fixed width")
-        require(bag and bag == sorted(bag), "bag order")
+        # A guarded product chooses the first positive ID in its original order.
+        require(bag and (ordered_product or bag == sorted(bag)), "bag order")
         for x, w in bag:
             require(
-                type(x) is int and 0 <= x < 2**64 and type(w) is int and w > 0, "term"
+                type(x) is int
+                and 0 <= x < 2**64
+                and type(w) is int
+                and 0 <= w < 2**64
+                and (ordered_product or w > 0),
+                "term",
             )
     require(
         len(d) == len(left) and all(len(row) == len(right) for row in d),
@@ -50,11 +57,58 @@ def validate(q):
     return {k: q[k] for k in ("left", "right", "predicate")}
 
 
-def check(row, request, expected, joint):
+def expected_mass(q, *, star, active_identities):
+    """Positive distances alone cannot distinguish a dead identity from an active one."""
+    require(
+        star == active_identities, "--star requires the --active-identities contract"
+    )
+    expected = q["positive"]
+    diagonal = 0
+    if star:
+        for (x, u), line in zip(q["left"], q["distance"], strict=True):
+            for (y, v), distance in zip(q["right"], line, strict=True):
+                if x == y:
+                    diagonal += u * v
+                    if distance == 0:
+                        expected += u * v
+    return expected, diagonal
+
+
+def check_selection(selection, request, pairs):
+    fields = {
+        "cells",
+        "collisions",
+        "left",
+        "right",
+        "occupied",
+        "capacity",
+        "cursor_extra",
+        "extra_peak",
+        "comparisons",
+    }
+    require(
+        all(type(selection[k]) is int and selection[k] >= 0 for k in fields),
+        "selection counters",
+    )
+    collision = selection["collisions"] > 0
+    require(not collision or request["star"], "positive path collision")
+    require(
+        selection["fallback"] is (request["guard"] == "fallback" and collision),
+        "fallback decision",
+    )
+    cells = selection["cells"]
+    require(
+        cells <= pairs <= min(4 * cells, selection["left"] * selection["right"]),
+        "selected tests",
+    )
+
+
+def check(row, request, expected, joint, *, diagonal=None):
     require(row["schema"] == "fiber-reach-v2", "reader version")
     require(row["positions"] == request["positions"], "navigation")
     require(row.get("reuse") == request.get("reuse"), "reuse")
     require(row.get("support") == request.get("support"), "support")
+    require(row.get("guard") == request.get("guard"), "guard")
     for choice in ("retire", "defer"):
         require(row.get(choice, False) == request.get(choice, False), choice)
     require(row["arm"] == ("joint" if joint else "role") + "-fibers", "arm")
@@ -64,6 +118,10 @@ def check(row, request, expected, joint):
         return row["failure"]
     require(row["mass"] == str(expected), "weighted answer mismatch")
     counters = row["search"]
+    if diagonal is not None:
+        require(counters["diagonal"] == str(diagonal), "diagonal mass")
+    if request.get("guard"):
+        check_selection(row["selection"], request, counters["pairs"])
     f, r = counters["events"]
     policy = request["policy"]
     if policy in {"Paired", "Meeting"}:
@@ -85,9 +143,12 @@ def save(path, value):
 
 def launch(args):
     q = json.loads(args.packet.read_bytes())
-    bags = validate(q)
+    bags = validate(q, guard=args.guard)
+    expected, diagonal = expected_mass(
+        q, star=args.star, active_identities=args.active_identities
+    )
     flags = dict(
-        star=False,
+        star=args.star,
         mask_words=args.mask_words,
         owner_keys=args.owner_keys,
         records=args.records,
@@ -102,6 +163,8 @@ def launch(args):
     if args.reuse:
         require(args.support, "reuse requires support")
         flags["reuse"] = args.reuse
+    if args.guard:
+        flags["guard"] = args.guard
     jobs = list(product(args.policies, args.modes))
     require(jobs and len(jobs) == len(set(jobs)), "launch schedule")
     pins = {k: identity(getattr(args, k)) for k in ("image", "packet", "binary")}
@@ -118,6 +181,8 @@ def launch(args):
         os=platform.system(),
         arch=platform.machine(),
     )
+    if args.active_identities:
+        plan["active_identities"] = True
     save(args.output / "plan.json", plan)
     failed = False
     for slot, (policy, projection) in enumerate(jobs):
@@ -137,7 +202,7 @@ def launch(args):
         if status == "ok":
             try:
                 row = json.loads((folder / "stdout").read_bytes())
-                status = check(row, request, q["positive"], args.joint)
+                status = check(row, request, expected, args.joint, diagonal=diagonal)
             except (KeyError, TypeError, ValueError) as error:
                 status = "invalid: " + str(error)
         failed |= status != "ok"
@@ -147,7 +212,7 @@ def launch(args):
     return int(failed)
 
 
-if __name__ == "__main__":
+def parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("binary", "image", "packet", "output"):
         p.add_argument(key, type=Path)
@@ -156,6 +221,13 @@ if __name__ == "__main__":
     p.add_argument("--positions", action="store_true")
     p.add_argument("--retire", action="store_true")
     p.add_argument("--defer", action="store_true")
+    p.add_argument("--guard", choices=("selected", "fallback"))
+    p.add_argument("--star", action="store_true")
+    p.add_argument(
+        "--active-identities",
+        action="store_true",
+        help="assert that every ID with positive weight in both bags is an active vertex",
+    )
     p.add_argument(
         "--support", choices=("support", "last", "exhaust", "saturate", "either")
     )
@@ -189,10 +261,14 @@ if __name__ == "__main__":
     p.add_argument("--mask-words", type=int, default=2**19)
     p.add_argument("--owner-keys", type=int, default=2**20)
     p.add_argument("--records", type=int, default=2**22)
-    options = p.parse_args()
+    options = p.parse_args(argv)
     require(
         options.timeout > 0
         and min(options.records, options.mask_words, options.owner_keys) >= 0,
         "limit",
     )
-    raise SystemExit(launch(options))
+    return options
+
+
+if __name__ == "__main__":
+    raise SystemExit(launch(parse_args()))
