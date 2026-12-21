@@ -311,3 +311,33 @@ This is related to [alphabet partitioning for rank/select](https://users.dcc.uch
 | Citations, hit seek | 0.38 | 0.146 | 1.94 |
 
 The citation heavy control aligns exactly with the 64-row budget on a single-predicate graph. It is a favorable diagnostic. It cannot establish a general advantage. GO has multiple predicates, and its top-64 PO pairs need not equal the pairs admitted by whole-object ranking. The index grew from 805,456 to 825,024 bytes on citations and from 195,624 to 237,392 on GO. Skew and repeated synthetic indexes shrank from 2,820,776 to 2,539,496 and from 1,547,200 to 1,460,680 bytes. Build cost regressed even on declined cases. For example the one-million-edge uniform build took 211 ms versus 140 ms in A5 with unchanged bytes. The citation build took 76 ms versus 47 ms. On skew, the ordinary reverse common COUNT median rose from 2.83 to 14.92 µs. These regressions rule out default activation.
+
+### Disjoint rank controls and a dense POS baseline
+
+The [budget panel](../bench/vldb/unified/succinct/results/frontier/a8/) at `e2382cfa` tests whether the 64-row result survives changing the sampling distribution and budget. Run `python3 bench/vldb/unified/succinct/reverse_panel.py --study frontier-a8` to audit it. Append `--data DIR --output NEW_DIR` for source-pinned replay with the same input directories as the reverse panel. Native uses its default policy. A separate dense POS control stores independent aligned bitmaps over the entire distinct subject alphabet with a sorted PO key table. It answers COUNT by AND and popcount. Its measured vector capacity plus struct occupies 116,326,360 B on GO and 73,263,912 B on citations. All mask budgets below are *upper bounds*. The table charges serialized whole-relation images including local alphabets and navigation. All methods exclude the common external dictionary.
+
+| Fixture | Budget | Actual OP masks | Support size | Edges removed from core | Image B |
+|---|---:|---:|---:|---:|---:|
+| GO | 0 | 0 | 0 | 0 | 195,624 |
+| GO | 16 | 16 | 2,716 | 2,773 | 202,336 |
+| GO | 64 | 63 | 5,216 | 5,650 | 237,392 |
+| GO | 256 | 79 | 5,900 | 6,345 | 255,664 |
+| Citations | 0 | 0 | 0 | 0 | 805,456 |
+| Citations | 16 | 16 | 8,188 | 18,386 | 786,752 |
+| Citations | 64 | 64 | 10,519 | 35,819 | 825,024 |
+| Citations | 256 | 225 | 12,522 | 66,199 | 1,061,808 |
+
+PO keys rank by decreasing degree then increasing raw key. Each interval draws two distinct keys uniformly within it for COUNT, and a random key and independent edge subject for seek. The extra `count_r1_16_rest` group pairs ranks 1–16 with ranks 257 onward. Existing edge, overlap, heavy and skew groups are retained. Every strategy first gets a recorded primer. Two complete rotations then balance eight COUNT strategies for 16 rounds and seven seek strategies for 14 rounds. All 2,252,800 calls including primers across both 512-query panels matched ordered-set answers. The smaller 32-query smoke experiments are retained separately.
+
+| Warm COUNT, median summed µs for 512 calls | Native | Array | Gallop | Dense | Core | ≤16 | ≤64 | ≤256 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| GO, 1–16 | 2,061 | 432 | 382 | 109 | 47,727 | 9,667 | 30 | 34 |
+| GO, 17–64 | 1,357 | 279 | 272 | 141 | 30,580 | 30,434 | 21,273 | 12,078 |
+| GO, sampled edges | 859 | 207 | 108 | 382 | 4,152 | 4,077 | 3,625 | 3,462 |
+| Citations, 1–16 | 11,918 | 3,434 | 3,666 | 92 | 424,251 | 31 | 39 | 46 |
+| Citations, 17–64 | 4,558 | 1,309 | 1,324 | 114 | 150,797 | 147,528 | 48 | 57 |
+| Citations, 65–256 | 3,133 | 672 | 629 | 192 | 63,786 | 62,724 | 61,628 | 22,166 |
+| Citations, 257–1024 | 2,815 | 432 | 323 | 306 | 28,419 | 27,922 | 27,491 | 27,451 |
+| Citations, sampled edges | 3,729 | 454 | 293 | 353 | 20,153 | 18,778 | 16,640 | 14,695 |
+
+One citation configuration simultaneously reduces index bytes relative to the core and wins on ranks 1–16. It fails on the next range. Tiny p50 values can hide tail costs. At budget 256, GO ranks 17–64 report p50 of 125 ns and p99 of 70.6 µs. Citation ranks 65–256 report 312 ns and 165.3 µs. Even one cold operand can dominate total service time. A 42 ns timer quantum further weakens sub-microsecond comparisons. Use these experiments to identify where aligned support helps. They do not establish a robust end-to-end winner.

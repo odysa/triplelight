@@ -15,7 +15,11 @@ from evidence import DUMPS, HERE, RESULTS, require
 
 NATIVE = "a0a97a7ac4f015b44cf0211fc72bf8ec2d7877ba"
 LIFT = "0a47a2abe4d57a216e6e5a6fcefb093befa17e47"
+FRONTIERS = {
+    "frontier-a8": "e2382cfa99d6b76aac3fe20b29aa623418597057",
+}
 STUDIES = {
+    **FRONTIERS,
     "a4": "7d2fc03b618eddf3fc99f3002e6f12e334f0230d",
     "a7-auto": LIFT,
     "a7-all": LIFT,
@@ -27,41 +31,78 @@ DICTIONARIES = {
 }
 
 
-def inspect(path, probes):
+def plan(cycles):
+    count = {"edge", "overlap", "skew", "heavy"}
+    seek = {"hit", "bound", "heavy"}
+    arms = {"Native", "Succinct", "Array"}
+    if cycles:
+        ranks = {"r1_16", "r17_64", "r65_256", "r257_1024", "rest"}
+        seek.update(ranks)
+        count.update(ranks | {"r1_16_rest"})
+        arms.update({"Dense", "Leaves16", "Leaves64", "Leaves256"})
+    else:
+        count.add("self")
+        seek.update({"missing", "after"})
+    return {
+        **{f"count_{g}": arms | {"Gallop"} for g in count},
+        **{f"seek_{g}": arms for g in seek},
+    }
+
+
+def inspect(path, probes, cycles=None):
     by_arm = defaultdict(list)
     with path.open() as stream:
         rows = list(csv.DictReader(line for line in stream if not line.startswith("#")))
-    require(len(rows) == 13 * 35, path)
-    seen = set()
+    expected = plan(cycles)
+    required = {g: cycles * len(arms) if cycles else 12 for g, arms in expected.items()}
+    require(len(rows) == sum((required[g] + 1) * len(a) for g, a in expected.items()), path)
+    seen, slots = set(), set()
     answers = {}
     for r in rows:
         strategy, group, rd = r["strategy"], r["group"], int(r["round"])
         count = group.startswith("count_")
-        require(int(r["calls"]) == probes and 0 <= rd <= 12, path)
+        require(group in expected and strategy in expected[group], (path, group, strategy))
+        require(int(r["calls"]) == probes and 0 <= rd <= required[group], path)
         ticket = (strategy, group, rd)
-        require(ticket not in seen, ticket)
+        seat = (int(r["slot"]), group, rd)
+        require(ticket not in seen and seat not in slots and 0 <= seat[0] < len(expected[group]), ticket)
         seen.add(ticket)
+        slots.add(seat)
         shape = (int(r["nonempty"]), int(r["matched"]))
         require(answers.setdefault(group, shape) == shape, (path, group, "divergence"))
         require(0 <= shape[0] <= probes and shape[0] <= shape[1], path)
         require(int(r["native_direct"]) + int(r["native_fallback"]) == (
             probes if strategy == "Native" and count else 0
         ), (path, ticket, "dispatch"))
-        require((strategy == "Succinct") == bool(r["read_bytes"]), path)
+        measured = strategy == "Succinct" or strategy.startswith("Leaves")
+        require(measured == bool(r["read_bytes"]), path)
         times = tuple(int(r[k]) for k in ("p50_ns", "p95_ns", "p99_ns", "max_ns", "ns"))
         require(times == tuple(sorted(times)), (path, ticket, "timings"))
         if rd:
             by_arm[strategy, group].append(r)
-    require(len(answers) == 10 and answers["seek_hit"][0] == probes, path)
+    require(answers["seek_hit"][0] == probes, path)
     for (strategy, group), records in by_arm.items():
-        k = 4 if group.startswith("count_") else 3
+        k = len(expected[group])
         balance = Counter(int(r["slot"]) for r in records)
-        require(balance == Counter({slot: 12 // k for slot in range(k)}), (path, group))
+        require(balance == Counter({slot: required[group] // k for slot in range(k)}), (path, group))
         require(len({r["read_bytes"] for r in records}) == 1, (strategy, group))
     return by_arm, answers
 
 
-def summarize(directory, out):
+def check_budgets(path, graph, probes, cycles):
+    lines = path.read_text().splitlines()[:5]
+    meta = [dict((k, int(v)) for k, v in (t.split("=") for t in line.split()[1:])) for line in lines]
+    n = DUMPS[graph][0]
+    require(meta[-1]["triples"] == n and meta[-1]["queries"] == probes, path)
+    require(meta[-1]["rounds"] == cycles and meta[3]["dense_pos_allocated"] > 0, path)
+    for limit, r in zip((16, 64, 256), meta):
+        require(r["budget"] == limit and 0 <= r["masks"] <= limit, path)
+        require(r["image"] > 0 and 0 <= r["support"] <= r["edges"] <= n, path)
+        require(r["masks"] * 8 * ((r["support"] + 63) // 64) <= n, path)
+    return meta[:4]
+
+
+def summarize(directory, out, frontier):
     table = csv.writer(out, lineterminator="\n")
     table.writerow((
         "policy", "fixture", "group", "arm", "calls_per_round", "nonempty", "matched",
@@ -70,8 +111,13 @@ def summarize(directory, out):
     ))
     for name in DUMPS:
         reference = None
-        for policy in ("default", "packed"):
-            by_arm, answers = inspect(directory / policy / f"{name}.csv", 512)
+        for policy in (("full",) if frontier else ("default", "packed")):
+            path = directory / policy / f"{name}.csv"
+            by_arm, answers = inspect(path, 512, 2 if frontier else None)
+            if frontier:
+                smoke = directory / "smoke" / f"{name}.csv"
+                inspect(smoke, 32, 1)
+                require(check_budgets(smoke, name, 32, 1) == check_budgets(path, name, 512, 2), name)
             if reference is None:
                 reference = answers
             require(reference == answers, (name, policy, "answer mismatch"))
@@ -85,7 +131,7 @@ def summarize(directory, out):
                     sum(int(r["native_direct"]) for r in records),
                     sum(int(r["native_fallback"]) for r in records),
                 ))
-        if (directory / "smoke").exists():
+        if not frontier and (directory / "smoke").exists():
             inspect(directory / "smoke" / f"{name}.csv", 32)
 
 
@@ -135,6 +181,8 @@ def replay(output, data, study):
         for name in DUMPS:
             case = data / f"l4-pilot-{name}"
             policies = ("default", "packed") if name == "ontology" else ("packed", "default")
+            if study in FRONTIERS:
+                policies = ("smoke", "full")
             for policy in policies:
                 path = output / policy
                 path.mkdir(exist_ok=True)
@@ -146,10 +194,13 @@ def replay(output, data, study):
                     env["TL_SUCCINCT_LIFT"] = study.split("-")[1]
                 if policy == "packed":
                     env.update(TL_PACKED_TAIL="full", TL_PACKED_LAYOUT="adaptive")
+                params = ["512", "12"]
+                if study in FRONTIERS:
+                    params = ["32", "1", "frontier"] if policy == "smoke" else ["512", "2", "frontier"]
                 with (path / f"{name}.csv").open("xb") as out, (path / f"{name}.time").open("xb") as err:
                     subprocess.run([
                         "/usr/bin/time", timing, "nice", "-n", "16", exe,
-                        case / "rows.bin", case / "db", "512", "12",
+                        case / "rows.bin", case / "db", *params,
                     ], env=env, stdout=out, stderr=err, check=True)
 
 
@@ -160,9 +211,11 @@ if __name__ == "__main__":
     parser.add_argument("--data", type=Path)
     args = parser.parse_args()
     folder = RESULTS / "reverse" / args.study
+    if args.study in FRONTIERS:
+        folder = RESULTS / "frontier" / args.study.removeprefix("frontier-")
     if args.output or args.data:
         if not (args.output and args.data):
             parser.error("replay needs both --data and --output")
         replay(args.output, args.data, args.study)
         folder = args.output
-    summarize(folder, sys.stdout)
+    summarize(folder, sys.stdout, args.study in FRONTIERS)
