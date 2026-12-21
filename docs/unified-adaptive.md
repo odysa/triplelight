@@ -4410,3 +4410,122 @@ not establish a general execution speedup or an event bound.
 python3 -B "$d/reach_panel.py" "$new_known" --joint --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/reach_panel.py" "$new_online" --joint --mode online --binary /tmp/tl-panel --input "$registered_dumps"
 ```
+
+## Revision 29. Give loaded endpoints query-local handles
+
+### Reuse across strips
+
+Repeatedly searching the local label axes and then updating a
+global map for every neighbor remained costly. The
+[registry](../bench/vldb/unified/adaptive/query/reach/registry.rs)
+interns each loaded predicate endpoint once across both roles
+and all strips in this query. This draws on established ideas
+of indexing nonempty axes in
+[hypersparse matrices](https://cs.ucsb.edu/sites/default/files/documents/2010-10.pdf#page=1)
+and combining vertex contributions across partitions in
+[PowerGraph](https://jegonzal.github.io/assets/papers/osdi-powergraph-final.pdf#page=7).
+The particular test here is whether the paid archive cover
+also closes the set of active occurrences in a growing
+query-local dictionary.
+
+```text
+Before
+  selected strips → local rank probes → global ID per neighbor → map updates
+After
+  selected strips → move predicate matrices, intern both label axes
+  active IDs → handles → local incidence or axis scan
+                     → OR into destination handles → one update per ID and role
+```
+
+Each group is the matching predicate part of one loaded strip.
+Move the existing matrix to the query context and replace each
+axis by a sequence of 32-bit handles in local rank order.
+Original term IDs retain their complete 64-bit domain. There
+is one stored edge payload. In the scan variant each eligible
+group inspects the active masks of its handles in rank order.
+In the linked variant each distinct handle has a head per axis.
+Each axis slot carries a pair of 32-bit values giving its group
+number and previous slot of that handle and role. Its local rank
+equals its own slot position minus the start of that group's
+axis. Heads and links use the maximum 32-bit slot value as
+the terminator. The registry returns an error before exceeding
+its supported handle, group or link range.
+
+Only loaded groups are registered. Once a layer can legally
+advance, every strip containing an active endpoint of its
+predicate is loaded, since its ancestors' descriptors must
+intersect that frontier. Conversely, every corresponding
+registered incidence must occur in the selected strips by
+the same argument. Thus traversing *all* links of the active
+handles reaches exactly the required local ranks. This would
+be unsound for a partially loaded layer. The implementation
+retains the survey and charges every selected strip even
+when links bypass local axis probes. Earlier layers do not
+need retroactive updates when another group is loaded.
+
+Both direct variants enumerate opposite local ranks from the
+unchanged matrix. They OR root masks into shared destination
+slots and send each nonempty result to the search map once per
+role. Outgoing masks are frozen before merging arrivals.
+A dirty list resets the touched accumulators. A fourth variant
+feeds the same handles to revision 25's exact two-sided
+transfer. The common decoded counter is zero on the handle
+paths, since they avoid reconstructing full triples. The
+separate rank counter reports every individually enumerated
+neighbor in the two direct variants.
+
+For n resident predicate edges, H labels on all local axes,
+V distinct IDs and G groups, V≤H≤2n. The handle sequences use
+4H bytes. Term IDs and four 64-bit directional masks add 40V.
+Links add 8H+8V bytes. This excludes the lookup table, active
+and dirty lists, group ranges, vector spare capacity, allocators,
+retained compressed matrices and ordinary search state. RSS
+includes these costs. Registration scans H labels and performs
+H expected constant-time hash operations. For each layer the
+scan variant examines the axes of every selected group.
+Linked traversal takes one lookup per distinct active ID per
+role and visits one slot per matching incidence. Both still
+pay the actual stripe probes. Nominal local reads count original
+field accesses, four-byte handle or head loads and eight-byte
+link reads. Hash and accumulation traffic are separate from
+this index metric.
+
+### Diagnostics
+
+[Known length](../bench/vldb/unified/adaptive/evidence/routes-auto-v29.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/routes-online-v29.jsonl)
+use `649fceea479e72dbe128eded6dfd0fda75dacf80`. The
+[oracle](../bench/vldb/unified/adaptive/route_model.py) derives
+each loaded group's labels, their union, all frontier hits,
+counts of emitted masks and per-layer slot and rank counts
+from the raw strips. All 144 child queries agreed, including
+identical file charges and layer schedules under revision 28's
+8-per-position policy. Tests also add groups in reverse order
+while alternating frontiers and empty resets, and exercise
+all four variants on the exhaustive three-node graphs.
+
+| Input | Direct local ms | Handles ms | Links ms | Exact transfer ms |
+|---|---:|---:|---:|---:|
+| Ontology, known | 3.66 | 7.74 | 7.41 | 11.18 |
+| Ontology, online | 4.59 | 10.88 | 8.11 | 12.24 |
+| Citations, known | 141.73 | 89.89 | 87.63 | 264.83 |
+| Citations, online | 195.16 | 105.89 | 109.88 | 312.36 |
+
+Known-length citations holds 27,770 IDs and 375,610 slots.
+Handles reduce 343,141 rank results to 67,674 emitted ID
+updates. Links replace 3,194,298 axis-slot tests by 164,511
+actual hits. Peak RSS goes from 9,191,424 bytes for local
+probes to 11,321,344 with handles and 17,661,952 with links.
+On online citations, links reduce nominal local reads from
+65,992,641 to 53,560,301 relative to handles, with little
+runtime benefit. Known-length ontology pays to intern 36,944
+IDs and 76,479 slots for only 746 hits and 1,674 rank
+results. Its linked reader uses 9,961,472 peak bytes versus
+3,833,856 locally. The large cost of registering cold axes
+and the continuing regression of the exact product rule out
+a blanket switch.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --route --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --route --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```

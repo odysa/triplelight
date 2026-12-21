@@ -154,3 +154,21 @@ class Certificates(TestCase):
                     self.assertGreater(delay["prices"]["line"],2*delay["optimal"]["line"])
                 if cache["case"]=="equal":
                     self.assertGreater(label["bytes"],delay["bytes"])
+
+    def test_registry_counts_active_occurrences_without_decoding_ids(self):
+        from pathlib import Path
+        import reach_panel
+        for mode in ("auto","online"):
+            log=Path(__file__).parent/"evidence"/("routes-"+mode+"-v29.jsonl")
+            rows=list(reach_panel.replay(log))
+            self.assertEqual(len(rows),36)
+            for native,slots,links,transfer in zip(*(rows[i::4] for i in range(4)),strict=True):
+                for sample in (slots,links,transfer):
+                    self.assertEqual(sample["bytes"],native["bytes"])
+                    self.assertEqual(sample["positions"],native["positions"])
+                    self.assertEqual(sample["decoded"],0)
+                self.assertEqual(slots["ranks"],native["decoded"])
+                self.assertEqual(links["ranks"],native["decoded"])
+                self.assertEqual(links["probes"],slots["hits"])
+                if native["case"]=="ontology":
+                    self.assertGreater(links["slots"],100*links["hits"])
