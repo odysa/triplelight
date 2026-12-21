@@ -7,6 +7,8 @@
 //! is killed cannot remove it, so each directory holds a `LOCK` file locked by its owner for as long as it exists, and
 //! `sweep_stale` (run by the server at startup) removes the directories whose lock nobody holds.
 pub(crate) mod packed;
+mod replay;
+pub(crate) use replay::{Replay, scan_rows};
 use packed::words::{Format, Plain, Rank, Residual, Tally, Word};
 use super::{MemoryBudget, SpillGrowth, accounting::Run, record::Encoding};
 use crate::model::TermId;
@@ -155,22 +157,6 @@ impl Spill {
         let rows = self.rows(f);
         let encoding = self.encoding;
         Ok((0..rows).map(move |i| encoding.decode(&mut file, &mut buf, i + 1 == rows)))
-    }
-    /// A scan may borrow a single decoded row for every invocation.
-    /// The consumer cannot retain a reference beyond the current call.
-    pub(crate) fn scan(
-        &self, f: usize, buffer: usize, check: impl Fn(), mut accept: impl FnMut(u64, &[TermId]),
-    ) -> io::Result<()> {
-        let mut file = BufReader::with_capacity(buffer, File::open(self.path(f))?);
-        let mut buf = vec![0u8; 8 * (self.width + 1)];
-        let mut row = Vec::with_capacity(self.width);
-        let rows = self.rows(f);
-        for i in 0..rows {
-            if i.is_multiple_of(4096) { check() }
-            let seq = self.encoding.decode_into(&mut file, &mut buf, i + 1 == rows, &mut row)?;
-            accept(seq, &row);
-        }
-        Ok(())
     }
     fn path(&self, f: usize) -> PathBuf { self.dir.join(format!("file-{f}")) }
 }

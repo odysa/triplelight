@@ -1,0 +1,261 @@
+//! One optional repeat of the final build and probe. Spill::write_with
+//! has closed every writer and owns the directory until both passes end.
+//! Keep the actual descriptors across rollback. A changed directory entry
+//! must never redirect a repeat to different input.
+use super::{Encoding, Spill};
+use crate::MemoryBudget;
+use crate::limits::record::Frame;
+use crate::model::TermId;
+use std::fs::File;
+use std::io::{self, BufReader, Read, Seek};
+use std::time::SystemTime;
+
+struct Pin<'a> {
+    run: &'a Spill,
+    part: usize,
+    file: File,
+    length: u64,
+    modified: SystemTime,
+}
+
+fn changed() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        "spill changed during a final probe",
+    )
+}
+
+impl<'a> Pin<'a> {
+    fn open(run: &'a Spill, part: usize) -> io::Result<Option<Self>> {
+        let file = File::open(run.path(part))?;
+        let meta = file.metadata()?;
+        if !meta.is_file() {
+            return Err(changed());
+        }
+        let length = meta.len();
+        let (count, expected) = run.extent(part);
+        if expected.is_some_and(|n| n != length)
+            || (run.encoding == Encoding::Raw
+                && (count as u128 * (run.width as u128 + 1)).checked_mul(8) != Some(length as u128))
+        {
+            return Err(changed());
+        }
+        let modified = match meta.modified() {
+            Ok(value) => value,
+            Err(e) if e.kind() == io::ErrorKind::Unsupported => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        Ok(Some(Self {
+            run,
+            part,
+            file,
+            length,
+            modified,
+        }))
+    }
+
+    fn price(&self, peer: &Self, weight: u8) -> u128 {
+        (self.length as u128 + peer.length as u128) * weight as u128
+    }
+
+    /// Activate only the descriptor belonging to this stream. Rewind
+    /// at the moment a new reader starts, after all older buffers drop.
+    fn prepare(&self, run: &Spill, part: usize, repeat: bool) -> io::Result<Option<&File>> {
+        if !std::ptr::eq(self.run, run) || self.part != part {
+            return Ok(None);
+        }
+        self.validate()?;
+        if repeat {
+            (&self.file).rewind()?;
+        }
+        Ok(Some(&self.file))
+    }
+
+    fn validate(&self) -> io::Result<()> {
+        let meta = self.file.metadata()?;
+        if meta.len() != self.length || meta.modified()? != self.modified {
+            return Err(changed());
+        }
+        Ok(())
+    }
+}
+
+pub(crate) struct Replay<'a> {
+    input: [Pin<'a>; 2],
+    budget: &'a MemoryBudget,
+    repeated: bool,
+}
+
+impl<'a> Replay<'a> {
+    /// The price is in units of new header bytes. This gate precedes
+    /// every allocation specific to the speculative pass.
+    pub(crate) fn pin(
+        budget: &'a MemoryBudget,
+        build: &'a Spill,
+        probe: &'a Spill,
+        part: usize,
+        weight: u8,
+        price: u128,
+    ) -> io::Result<Option<Self>> {
+        let Some(build) = Pin::open(build, part)? else {
+            return Ok(None);
+        };
+        let Some(probe) = Pin::open(probe, part)? else {
+            return Ok(None);
+        };
+        if build.price(&probe, weight) > price {
+            return Ok(None);
+        }
+        budget.trial_opened();
+        Ok(Some(Self {
+            input: [build, probe],
+            budget,
+            repeated: false,
+        }))
+    }
+
+    /// Recheck after each pass and before a restart. Metadata is only
+    /// an extra fault check. The query remains the sole writer.
+    pub(crate) fn validate(&self) -> io::Result<()> {
+        for pin in &self.input {
+            pin.validate()?
+        }
+        Ok(())
+    }
+
+    pub(crate) fn restart(&mut self, discarded: usize) -> io::Result<()> {
+        debug_assert!(!self.repeated);
+        self.budget.trial_rewound(discarded);
+        self.validate()?;
+        self.repeated = true;
+        Ok(())
+    }
+
+    fn source(&self, run: &Spill, part: usize) -> io::Result<&File> {
+        for pin in &self.input {
+            if let Some(file) = pin.prepare(run, part, self.repeated)? {
+                return Ok(file);
+            }
+        }
+        Err(changed())
+    }
+
+    fn close(&self, records: u64, fetched: u64, unread: usize) {
+        self.budget
+            .trial_scan(self.repeated, records, fetched - unread as u64, fetched);
+    }
+}
+
+enum Source<'a> {
+    Single(File),
+    Pinned {
+        file: &'a File,
+        replay: &'a Replay<'a>,
+        fetched: u64,
+    },
+}
+
+impl Read for Source<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Self::Single(file) => file.read(buf),
+            Self::Pinned { file, fetched, .. } => {
+                let n = file.read(buf)?;
+                *fetched += n as u64;
+                Ok(n)
+            }
+        }
+    }
+}
+
+/// One file at a time. Count a record only after decoding, before
+/// delivering it to a consumer that may cancel or fail to grow.
+pub(super) struct Cursor<'a> {
+    file: BufReader<Source<'a>>,
+    raw: Vec<u8>,
+    records: u64,
+    encoding: Encoding,
+}
+
+impl<'a> Cursor<'a> {
+    pub(super) fn open(
+        run: &Spill,
+        part: usize,
+        buffer: usize,
+        replay: Option<&'a Replay<'_>>,
+    ) -> io::Result<Self> {
+        let source = match replay {
+            Some(replay) => Source::Pinned {
+                file: replay.source(run, part)?,
+                replay,
+                fetched: 0,
+            },
+            None => Source::Single(File::open(run.path(part))?),
+        };
+        Ok(Self {
+            file: BufReader::with_capacity(buffer, source),
+            raw: vec![0; 8 * (run.width + 1)],
+            records: 0,
+            encoding: run.encoding,
+        })
+    }
+
+    fn row(&mut self, out: &mut Vec<TermId>, last: bool) -> io::Result<u64> {
+        let seq = self
+            .encoding
+            .decode_into(&mut self.file, &mut self.raw, last, out)?;
+        self.records += 1;
+        Ok(seq)
+    }
+
+    pub(super) fn frame(&mut self, last: bool) -> io::Result<Frame<'_>> {
+        let frame = Frame::read(&mut self.file, &mut self.raw, last)?;
+        self.records += 1;
+        Ok(frame)
+    }
+}
+
+impl Drop for Cursor<'_> {
+    fn drop(&mut self) {
+        if let Source::Pinned {
+            replay, fetched, ..
+        } = self.file.get_ref()
+        {
+            replay.close(self.records, *fetched, self.file.buffer().len());
+        }
+    }
+}
+
+/// A scan may borrow a single decoded row for every invocation.
+/// A false result stops only at a complete record boundary.
+pub(crate) fn scan_rows(
+    run: &Spill,
+    f: usize,
+    buffer: usize,
+    reuse: bool,
+    replay: Option<&Replay<'_>>,
+    check: impl Fn(),
+    mut accept: impl FnMut(u64, &[TermId]) -> bool,
+) -> io::Result<bool> {
+    let mut cursor = Cursor::open(run, f, buffer, replay)?;
+    let mut scratch = reuse.then(|| Vec::with_capacity(run.width));
+    let rows = run.rows(f);
+    for i in 0..rows {
+        if i.is_multiple_of(4096) {
+            check()
+        }
+        let mut once;
+        let row = match &mut scratch {
+            Some(row) => row,
+            None => {
+                once = Vec::with_capacity(run.width);
+                &mut once
+            }
+        };
+        let seq = cursor.row(row, i + 1 == rows)?;
+        if !accept(seq, row) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}

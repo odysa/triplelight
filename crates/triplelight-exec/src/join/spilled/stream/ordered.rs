@@ -44,25 +44,67 @@ impl<'a> Ordered<'a> {
         current: (u64, u64, Option<u64>),
         remaining: impl Iterator<Item = (u64, Option<u64>)>,
         check: &impl Fn(),
-    ) {
-        let Order::Tagged(tags) = &mut self.order else {
-            return;
-        };
+    ) -> Option<(usize, u8, u128)> {
+        if !matches!(self.order, Order::Tagged(_)) {
+            return None;
+        }
         self.future = staged::Future::plan(self.budget, self.held.bytes(), width, remaining);
         if self.budget.spill_growth().replaces_headers()
             && matches!(self.future, staged::Future::Last)
             && self.slots > 0
         {
-            self.slots = staged::contract::apply(
+            if let Some((weight, price)) = staged::contract::trial(
                 self.budget,
-                &mut self.held,
-                (&mut self.rows, tags),
+                self.held.bytes(),
+                self.rows.len(),
                 self.slots,
                 width,
                 current,
-                check,
-            );
+            ) {
+                return Some((self.rows.len(), weight, price));
+            }
+            self.replace(width, current, check);
         }
+        None
+    }
+
+    /// The original budget may have changed while the reader was
+    /// alive. Compute the installable path from current reservations.
+    pub(super) fn replace(
+        &mut self,
+        width: usize,
+        current: (u64, u64, Option<u64>),
+        check: &impl Fn(),
+    ) {
+        let Order::Tagged(tags) = &mut self.order else {
+            unreachable!("only tagged outputs plan replacements")
+        };
+        self.slots = staged::contract::apply(
+            self.budget,
+            &mut self.held,
+            (&mut self.rows, tags),
+            self.slots,
+            width,
+            current,
+            check,
+        );
+    }
+
+    /// The charge and both capacities stay live. Drop only the
+    /// private rows appended during this pass.
+    pub(super) fn rollback(&mut self, mark: usize, check: &impl Fn()) -> usize {
+        let Order::Tagged(tags) = &mut self.order else {
+            unreachable!("only tagged outputs start a trial")
+        };
+        debug_assert_eq!(self.rows.len(), self.slots);
+        let discarded = self.rows.len() - mark;
+        while self.rows.len() - mark > 4096 {
+            self.rows.truncate(self.rows.len() - 4096);
+            check();
+        }
+        self.rows.truncate(mark);
+        tags.truncate(mark);
+        discarded
     }
 
     fn grow(&mut self, width: usize, margin: Option<u64>) {
@@ -121,6 +163,22 @@ impl<'a> Ordered<'a> {
         }
         self.slots += add as usize;
         drop(overlap);
+    }
+
+    /// Stop on the first compatible overflow. A rejected row is only
+    /// the transient candidate already paid for by the reader.
+    pub(super) fn append<const TRIAL: bool>(
+        &mut self,
+        left: u64,
+        right: u64,
+        row: Row,
+        margin: Option<u64>,
+    ) -> bool {
+        if TRIAL && self.rows.len() == self.slots {
+            return false;
+        }
+        self.push(left, right, row, margin);
+        true
     }
 
     /// The caller holds the charge for one transient merged row.

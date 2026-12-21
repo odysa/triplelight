@@ -1,6 +1,6 @@
 //! Deliberate two-file order. Record every attempted join, including
 //! failed optional reservations followed by successful answers.
-use super::super::super::{CAP, LONG, Spill, charge, probe_pairs};
+use super::super::super::{CAP, LONG, invoke};
 use super::{BOUNDARIES, DEMANDS, Scratch, Triplet, UNBOUND, attempt, exact, files, id, product};
 use crate::{Interrupt, limits::Interrupted};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -135,20 +135,7 @@ fn cancellation_inside_the_transfer_drops_the_entire_join_and_its_runs() {
     let interrupt = Interrupt::new();
     let (left, right, _) = exact(513, 23);
     let result = catch_unwind(AssertUnwindSafe(|| {
-        let _metadata = charge(&budget, 40);
-        let (l, r) = {
-            let buffer = (CAP / 8) as usize;
-            let _writer = charge(&budget, Spill::write_workspace(&budget, 3, 2, buffer));
-            let write = |rows: &[Triplet]| {
-                let records = rows
-                    .iter()
-                    .enumerate()
-                    .map(|(i, row)| (usize::from(i >= 513), i as u64, row.as_slice()));
-                Spill::write_join(&budget, 3, (2, buffer), records, || {}).unwrap()
-            };
-            (write(&left), write(&right))
-        };
-        probe_pairs(&budget, 3, &[0], &l, &r, true, || {
+        invoke(&budget, "narrow", &left, &right, true, || {
             if budget.report().unwrap().spill_replacement_requested_bytes > 0 {
                 interrupt.cancel();
             }

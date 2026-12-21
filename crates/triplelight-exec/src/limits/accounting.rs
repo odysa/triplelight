@@ -60,6 +60,24 @@ pub struct MemoryReport {
     /// Admitted replacement requests abandoned because a vector
     /// allocation failed or yielded excess capacity.
     pub spill_replacement_failed_bytes: u64,
+    /// Final spill pairs opened with fixed output capacity.
+    pub spill_trials: u64,
+    /// Overflowed trials rolled back, even if cancelled before replay.
+    pub spill_rewinds: u64,
+    /// Tentative rows dropped on rollback, excluding the overflow row.
+    pub spill_discarded_rows: u64,
+    /// Decoded records in fixed-capacity trials.
+    pub spill_trial_records: u64,
+    /// Bytes consumed from the reader in fixed-capacity trials.
+    pub spill_trial_consumed_bytes: u64,
+    /// Bytes read into userspace, including prefetch in fixed-capacity trials.
+    pub spill_trial_fetched_bytes: u64,
+    /// Decoded records in restarted final pairs.
+    pub spill_replay_records: u64,
+    /// Bytes consumed from the reader in restarted final pairs.
+    pub spill_replay_consumed_bytes: u64,
+    /// Bytes read into userspace, including prefetch in restarted final pairs.
+    pub spill_replay_fetched_bytes: u64,
     /// Scratch directories whose cleanup failed.
     pub cleanup_failures: u64,
     /// At least one cumulative counter overflowed and was clamped.
@@ -97,6 +115,15 @@ pub(super) struct Ledger {
     replacement_committed: AtomicU64,
     replacement_denied: AtomicU64,
     replacement_failed: AtomicU64,
+    trials: AtomicU64,
+    rewinds: AtomicU64,
+    discarded_rows: AtomicU64,
+    trial_records: AtomicU64,
+    trial_consumed_bytes: AtomicU64,
+    trial_fetched_bytes: AtomicU64,
+    replay_records: AtomicU64,
+    replay_consumed_bytes: AtomicU64,
+    replay_fetched_bytes: AtomicU64,
     cleanup_failures: AtomicU64,
     saturated: AtomicBool,
 }
@@ -163,6 +190,15 @@ impl MemoryBudget {
             spill_replacement_committed_bytes: log.replacement_committed.load(Relaxed),
             spill_replacement_denied_bytes: log.replacement_denied.load(Relaxed),
             spill_replacement_failed_bytes: log.replacement_failed.load(Relaxed),
+            spill_trials: log.trials.load(Relaxed),
+            spill_rewinds: log.rewinds.load(Relaxed),
+            spill_discarded_rows: log.discarded_rows.load(Relaxed),
+            spill_trial_records: log.trial_records.load(Relaxed),
+            spill_trial_consumed_bytes: log.trial_consumed_bytes.load(Relaxed),
+            spill_trial_fetched_bytes: log.trial_fetched_bytes.load(Relaxed),
+            spill_replay_records: log.replay_records.load(Relaxed),
+            spill_replay_consumed_bytes: log.replay_consumed_bytes.load(Relaxed),
+            spill_replay_fetched_bytes: log.replay_fetched_bytes.load(Relaxed),
             cleanup_failures: log.cleanup_failures.load(Relaxed),
             saturated: log.saturated.load(Relaxed),
         })
@@ -216,6 +252,40 @@ impl MemoryBudget {
                 Replacement::Failed => &log.replacement_failed,
             };
             log.add(counter, bytes);
+        }
+    }
+
+    pub(super) fn trial_opened(&self) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.trials, 1);
+        }
+    }
+
+    pub(super) fn trial_rewound(&self, rows: usize) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.rewinds, 1);
+            log.add(&log.discarded_rows, rows as u64);
+        }
+    }
+
+    pub(super) fn trial_scan(&self, repeat: bool, records: u64, consumed: u64, fetched: u64) {
+        if let Some(log) = &self.ledger {
+            let (rows, used, read) = if repeat {
+                (
+                    &log.replay_records,
+                    &log.replay_consumed_bytes,
+                    &log.replay_fetched_bytes,
+                )
+            } else {
+                (
+                    &log.trial_records,
+                    &log.trial_consumed_bytes,
+                    &log.trial_fetched_bytes,
+                )
+            };
+            log.add(rows, records);
+            log.add(used, consumed);
+            log.add(read, fetched);
         }
     }
 

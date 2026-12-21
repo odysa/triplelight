@@ -65,8 +65,9 @@ pub(crate) enum SpillGrowth {
     LengthRank,
     Contract,
     Repack { two_moves: bool, credit: bool },
+    Tentative { weight: u8 },
     #[cfg(test)]
-    RepackFault { step: usize, tags: bool },
+    RepackFault { step: usize, tags: bool, trial: bool },
     #[cfg(test)]
     Unguarded { fail: bool },
     #[cfg(test)]
@@ -95,8 +96,18 @@ impl SpillGrowth {
     pub(crate) fn repack(self) -> Option<(bool, bool)> {
         match self {
             Self::Repack { two_moves, credit } => Some((two_moves, credit)),
+            Self::Tentative { .. } => Some((true, true)),
             #[cfg(test)]
             Self::RepackFault { .. } | Self::Unguarded { .. } | Self::Uncapped => Some((true, true)),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn trial_weight(self) -> Option<u8> {
+        match self {
+            Self::Tentative { weight } => Some(weight),
+            #[cfg(test)]
+            Self::RepackFault { trial: true, .. } => Some(0),
             _ => None,
         }
     }
@@ -231,6 +242,17 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_repacking_spill_growth(mut self, two_moves: bool, credit: bool) -> Self {
         self.spill_growth = SpillGrowth::Repack { two_moves, credit };
+        self
+    }
+    /// Experimental streaming join. Before a feasible final replacement
+    /// try the old slots if `weight` times the two file lengths is at
+    /// most the new header bytes. Zero always tries. An overflow undoes
+    /// the private suffix and replays both files once. Includes credited
+    /// two-step replacement. Does not turn on spilling or streaming.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_tentative_spill_growth(mut self, weight: u8) -> Self {
+        self.spill_growth = SpillGrowth::Tentative { weight };
         self
     }
     pub(crate) fn spill_growth(&self) -> SpillGrowth { self.spill_growth }
