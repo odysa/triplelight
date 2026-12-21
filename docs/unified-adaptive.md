@@ -4950,3 +4950,191 @@ strip reads. Both audit passes and repository checks succeeded.
 The Rust panel passed 48 tests and the Python suite 53.
 Use the revision 31 commands with `elastic` and `dynamic`
 as the respective modes.
+
+## Revision 33. Leave interleavings in place when every page level permits it
+
+The two orders POS and OPS may disagree even if their local
+endpoint intervals overlap very little. This revision tests the
+intervals that the merge actually sees. It can leave strips in
+the POS order of formation even across many object inversions.
+Modes `overlap` and `sliding` respectively use declared and
+unknown source lengths. The reader sees the same `TLGRID01`.
+
+```text
+Before     POS window → object descents → one Monge recurrence
+After      POS window → closed object intervals at each aligned level
+                        → forbidden triples → feasible direct intervals
+                       ↘ width R → admissible OPS transpositions
+                two cost rows → choose cuts → local SPO matrices
+Reader     same leaves, six heap orders and exact membership probes
+```
+
+### Admission at all levels
+
+Start with M provisional K-row strips in POS order. For width
+g = 1, 64, 4096, … use the groups of g consecutive strips
+aligned to the *original global strip number*. A band [i,j)
+may keep that order when the following holds at every width.
+Among complete groups contained in the band, at any object y,
+at most two groups with distinct object extrema have a closed
+interval covering y. Call them mixed groups. Pure groups have
+a single object. Bands can instead be transposed to OPS if
+j−i ≤ R. A common POS/OPS ordering passes the test immediately.
+Every subinterval of an admitted direct band also passes because
+absolute alignment is unchanged. Retesting in local coordinates
+after cutting or reversing would destroy this property.
+
+For example 192 strips with alternating constant objects 0 and
+1 have no mixed leaves. Three aligned 64-strip parents all span
+[0,1], so keeping all 192 fails when the run starts on a parent
+boundary. Shifting by one strips off the first full parent. A
+leaf-only test would miss this obstruction.
+
+The [sweep](../bench/vldb/unified/adaptive/paged/build/partition/bands/coverage.rs)
+handles each width separately. Ignore pure groups, then visit
+the lower and upper endpoints of each mixed interval in order,
+with arrivals before departures on ties. Maintain active group
+starts in an ordered set. On insertion at b emit only the
+triples formed by b with its two nearest predecessors, with
+its nearest neighbor on each side, or with its two nearest
+successors. Skip nonexistent triples.
+
+Each emitted triple has a common object. Conversely suppose
+a candidate band includes a violating triple and consider the
+last arrival among its members. The other two are still
+active because the intervals are closed. If both are on the
+same side, the two nearest neighbors there are inside the
+band. If they straddle the arrival, both immediate neighbors
+are inside. In either case an emitted triple already rules
+out that band. For starts a < b < c record the lower bound
+a+1 at endpoint c+g. Prefix maxima give the earliest direct
+start at every endpoint. A linear forward pass inverts these
+monotone limits. Width g has O(M/g) events and O(M) hull work
+in this implementation. Altogether preprocessing costs
+O(KM + M log(M+1)) time and O(M) working words. The file
+stores none of these decisions.
+
+The proof uses the same hereditary window principle as
+[Chan, Hershberger and Pratt, pp. 2–4](https://tmc.web.engr.illinois.edu/timewin.pdf#page=2).
+The specific construction here combines a triple obstruction
+on closed intervals, absolute radix alignment and a choice
+between retaining and transposing a range.
+
+### Scan and probe guarantees
+
+For a direct band consider complete groups at a fixed level.
+In OPS at most two mixed-O groups cover the search object.
+For pure-O groups with that object, POS gives lexicographic
+separation by PS. At most three are active by the separation
+lemma, so OPS still charges five per band. If S is also
+constant, pure-O groups are separated by P, leaving at most
+one. This gives the SOP allowance of three in pure-S windows.
+For OSP the mixed-O charge remains two and the pure-O
+projection proof uses the same source windows as before.
+
+For PSO and POS a direct band contributes at most two mixed-P
+groups containing P. A band with more than one strip requires
+R ≥ 2. This covers its mixed-P charge even if the band is
+long. Pure-P groups in such a band are separated by OS,
+including across pure-P bands at the same P. SPO uses source
+window order alone. Internal groups crossing a band boundary
+and the one possible incomplete final group fit in the
+existing F + G allowance. These facts preserve the bounds
+of revision 17. For complete point membership each band
+is still ordered in one of POS or OPS, so separation applies
+in its own coordinates. For fixed PO within a mixed-P band,
+a direct band has at most two mixed-P candidates and at most
+two additional mixed-O candidates inside its pure-P run.
+The SP and SO bounds use the same source windows and mixed-O
+allowances. Thus the 41-strip point and pair bounds still hold.
+
+### Two cost rows
+
+Let dᵢ count distinct predicates in original strip i and A(j)
+sum dᵢ for i < j. A direct band costs A(j)−A(i) exactly.
+Transposition still costs the conservative W(i,j) of revision
+31. Its actual part count may be smaller. Direct intervals
+cost no more than W. The new optimum therefore cannot exceed
+revision 32's charge with the same number of bands.
+
+Taking a minimum inside the old Monge solver would be wrong.
+For five consecutive two-row strips with a separate predicate
+in each, use object pairs (0,1), (0,1), (0,0), (0,1), (0,1).
+Give tied objects distinct subjects. Embed in a window with
+R ≥ 5. The middle three strips pass, each four-strip interval
+fails, and all five fail. The minimum admissible price C
+has C(0,4)+C(1,5) = 32 > 28 = C(0,5)+C(1,4).
+
+Instead calculate a row of W transitions with width R and
+a second row for direct transitions. The latter needs only
+one predecessor per endpoint. For fixed h let Dₕ(i) be the
+minimum charge of h nonempty bands ending at i. On its
+reachable domain Dₕ(i)−A(i) is nondecreasing. Delete the last
+strip from an optimal partition. A direct band saves exactly
+its d, and a transposed band saves at least that d by reducing
+the length and possibly the vocabulary in W. If this removes
+a singleton band and the shorter prefix can support h bands,
+split another band in two. Both parts remain legal, and
+splitting cannot raise either price. Hence Dₕ(i−1) ≤ Dₕ(i)−dᵢ₋₁.
+The earliest feasible predecessor minimizes the direct price.
+
+Reachable endpoints still form an interval. Advance the previous
+maximum by the greater of the width-limited and direct reaches,
+then take the pointwise cheaper of the two rows on their
+respective domains. The reverse calculation uses the inverted
+limits clipped to the current subproblem in original coordinates.
+Recover the first optimal middle boundary recursively as in
+revision 31. Work for t bands is O(KM + Mt log(M+1)), with O(M)
+additional words beside the buffered window.
+
+### Paired measurements
+
+Source `50926fdaac9d3c16d4f5b6527a3a6fd8faaf1b19` built
+both sides of every comparison. The extra `braid` fixture has
+15,360 subjects and 64 predicates, one edge per pair.
+Predicate p of subject s reaches object
+2048⌊p/2⌋ + 2(s mod 1024) + (p mod 2). Predicate pairs thus
+interleave in disjoint ranges. The fixture deliberately
+contains object descents. These are controlled examples.
+
+| K | Length | OPS rows | Parts | File bytes | Peak queued rows | Build ms |
+|---|---|---:|---:|---:|---:|---:|
+| 128 | Known | 983,040 → 0 | 15,360 → 7,680 | 4,769,444 → 4,492,964 | 16,305 → 8,128 | 127 → 142 |
+| 128 | Online | 982,528 → 0 | 16,288 → 8,944 | 4,855,588 → 4,590,436 | 17,969 → 8,128 | 159 → 100 |
+| 256 | Known | 983,040 → 0 | 7,680 → 3,840 | 4,166,436 → 4,212,516 | 17,265 → 16,320 | 143 → 111 |
+| 256 | Online | 982,016 → 0 | 8,608 → 5,104 | 4,226,980 → 4,267,748 | 20,593 → 16,320 | 152 → 121 |
+
+At K = 128 known length, 923,520 rows stayed in direct bands
+containing actual descents. Even halving the parts did not
+guarantee savings at K = 256. Local matrix and axis encodings
+can outweigh the reduction in headers. At K = 128 known-length
+skew the charge went from 12,540 to 12,535 but the actual parts
+rose from 11,802 to 11,809, and the file grew by 1,172 bytes.
+Online cube reduced its image by 7,128 bytes and grew the
+peak queue from 76,921 to 80,373 rows. Online ontology saved
+376 bytes and added 19 queued rows. Known-length ontology
+and both citations images were unchanged. The shared-host
+build times are diagnostics only.
+
+The [independent checker](../bench/vldb/unified/adaptive/overlap_model.py)
+uses an explicit depth counter over endpoint ranks and checks
+every feasible predecessor, including recursive tie priority.
+Small tests enumerate all cut sets and all object thresholds.
+All 480 raw-sort comparisons matched, with one read per strip.
+The [receipts](../bench/vldb/unified/adaptive/evidence/) use
+the names `bands-{mode}-{k}-v33.jsonl`.
+
+```sh
+for k in 128 256
+do
+    cases=(cube skew braid)
+    if [ "$k" = 128 ]; then cases=(ontology citations wide cube thin skew braid); fi
+    for mode in elastic overlap sliding dynamic
+    do
+        python3 -B "$d/disk_panel.py" "$new/bands-$mode-$k-v33.jsonl" --binary /tmp/tl-panel --input "$registered_dumps" --mode "$mode" --cap "$k" --batches "$k" --cases "${cases[@]}"
+    done
+done
+```
+
+All 53 Rust panel tests and 56 Python tests passed, including the
+shared-host ledger replay. Both code structure checks passed.
