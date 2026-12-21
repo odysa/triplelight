@@ -2156,3 +2156,86 @@ nice -n 15 python3 -B "$d/panel.py" "$new_weights" --binary /tmp/tl-panel \
   --cases ontology citations random repeated hubs dense \
   --arms weight_six weight_dual weight_reverse weight_cross
 ```
+
+## Revision 14. Endpoint counts before weights
+
+Revision 13 resolved weights before checking whether the endpoint
+would contribute. Its plane storage was unnecessary for some queries.
+The selected source projection is independent of the endpoint. The
+[revised traversal](../bench/vldb/unified/adaptive/bands/rectangle.rs)
+can compute a whole source-selection word the first time a target
+touches it, then reuse that projected word for each later target
+interval.
+
+```mermaid
+flowchart LR
+  A[Before, lookup all weights] --> B[Pending weight masks]
+  B --> C[Row projection and weighted sum]
+  D[After, successive target intervals] --> E[Cache current projected row word per band]
+  E --> F[Count selected positions of each endpoint]
+  F --> G[Sum counts across fragments]
+  G --> H[Lookup each positive endpoint's weight once]
+  H --> I[Weighted sum]
+```
+
+Let Pᵦ be the source projection for a particular word of a particular
+band. If Uᵧ are the bits occupied by a target y in that word, its
+contribution is popcount(Pᵦ AND Uᵧ). Clipping by Uᵧ excludes any
+positions outside the band or the final image. Inverse segments for
+a given band remain strictly increasing across targets. A band
+never returns to an earlier word, hence one projected word suffices.
+A complete band uses the segment length immediately. Each contributing
+edge is in exactly one fragment, band, word and target interval. Adding
+the local counts therefore gives the exact witness frequency m(y).
+
+`Relation::endpoint_counts` returns positive (y,m(y)) pairs in order,
+regardless of whether a particular weight expression is applied.
+It adds each fragment's counts to the sorted global endpoint slots.
+The callback can stop emission. Computation of the frequency vector
+precedes the first callback. If p = r the query uses one root vector.
+The direct comparison computes the same delayed weights from ordinary
+reverse traversal. Both evaluate a weight exactly once per positive
+endpoint. This differs from skipping zero-weight endpoints before
+the membership test. If many weights are known to be zero in advance,
+early evaluation can be preferable.
+
+This plan removes weight bitplanes at the cost of one u64 count per
+candidate endpoint, plus global-to-local mappings in each fragment.
+A predicate with many fragments can remap the same endpoint list many
+times. The plan also loses the fast path for a full object axis with
+equal weights because it first produces all individual frequencies.
+
+### Observed activation and timing
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/endpoint-v14.jsonl)
+at `e1e84d4e123205a7055b28ebadda95f0dd1761d3` contains 72 completed
+starts. Each used 32 requests, with two starts per method and graph.
+The new controls count actual weight callbacks. Both methods agree
+on all positive endpoint counts and all weighted answer digests.
+Degree times are pooled medians in µs.
+
+| Input | Eager lookups | Delayed lookups | Reverse | Delayed reverse | Weight planes | Projected |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 58 | 0 | 2.69 | 1.50 | 2.88 | 1.21 |
+| Citations | 900 | 776 | 176.77 | 166.21 | 128.81 | 108.48 |
+| Random | 128 | 0 | 8.40 | 3.50 | 8.04 | 2.21 |
+| Repeated | 1,024 | 64 | 8.38 | 3.17 | 7.81 | 1.83 |
+| Hubs | 1,088 | 1,088 | 9.88 | 11.25 | 6.81 | 5.04 |
+| Dense | 32,000 | 32,000 | 30,448 | 30,470 | 1,934 | 4,553 |
+
+The ontology and random traces contain no positive triangle endpoints.
+They measure rejection only. Mixed-predicate tests and small exhaustive
+graphs remain necessary. In citations, projected irregular weights
+charged 9,813 buffered positions compared with 32,278 for the weight
+planes. The projected median was 38.67 µs compared with 43.65 µs.
+For degree weights the projected path read 11,812,480 logical bytes
+and still trailed the 80.90 µs dual control. The dense case was slower
+because it could use the full-axis shortcut only in the earlier plan.
+These results favor selective dispatch.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_endpoint" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms weight_six weight_dual weight_reverse weight_delay weight_cross weight_lazy
+```
