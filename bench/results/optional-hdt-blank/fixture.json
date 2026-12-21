@@ -1,0 +1,32 @@
+{
+  "graph": "714da5cd464c01af17ce9db25c09ab9b371c1843fb64828954d7fb09f27906a5",
+  "loader": {
+    "revision": "6970eab1b94a4c56be38da709698a2d6f0930c3f",
+    "sha256": "3c0990ebc4b63d1e9ae0fd407e9b875d874724e9e98f6138a7a6866ebaa50532"
+  },
+  "matches": [
+    {
+      "affected": 3,
+      "blank_cells": 3,
+      "labels": 2,
+      "rows": 3
+    },
+    {
+      "affected": 1,
+      "blank_cells": 2,
+      "labels": 1,
+      "rows": 2
+    },
+    {
+      "affected": 2,
+      "blank_cells": 2,
+      "labels": 2,
+      "rows": 3
+    }
+  ],
+  "triples": 13,
+  "worker": {
+    "revision": "09689f67fdbb7281f0d06e391067beb90e9215e9",
+    "sha256": "fc385aee4b001f16648c0d95e6114798558a9b44fe11a0b2daf336bb90ef7aa5"
+  }
+}
