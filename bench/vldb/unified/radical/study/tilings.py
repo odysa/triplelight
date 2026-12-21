@@ -74,6 +74,10 @@ def campaign(args):
         manifest.update(
             schema="tile-joint-1", controls=digest(args.controls), layouts=JOINT
         )
+    if args.pair:
+        manifest.update(
+            schema="tile-fringe-1", pair=digest(args.pair), layouts=["peel"]
+        )
     with args.out.open("x") as stream:
 
         def save(record):
@@ -136,7 +140,7 @@ def verify(path):
     )
 
 
-def verify_pair(path, controls):
+def verify_pair(path, controls, fringe=None):
     verify(controls)
     with controls.open() as stream:
         baseline, *fixed, _ = map(json.loads, stream)
@@ -152,6 +156,24 @@ def verify_pair(path, controls):
         != list(product(manifest["graphs"], JOINT))
     ):
         raise ValueError("incomplete joint study")
+    count = len(events)
+    if fringe:
+        with fringe.open() as stream:
+            extra, *trial, end = map(json.loads, stream)
+        if (
+            extra["schema"] != "tile-fringe-1"
+            or extra["layouts"] != ["peel"]
+            or extra["pair"] != digest(path)
+            or any(
+                extra[k] != manifest[k] for k in ("n", "source", "graphs", "controls")
+            )
+            or end != {"failed": 0, "unchanged": True}
+            or [(e["graph"], e["layout"]) for e in trial]
+            != list(product(extra["graphs"], ["peel"]))
+        ):
+            raise ValueError("incomplete fringe study")
+        events.extend(trial)
+        count = len(trial)
     for graph in manifest["graphs"]:
         reference = [e for e in fixed if e["graph"] == graph]
         pair = [e for e in events if e["graph"] == graph]
@@ -167,7 +189,7 @@ def verify_pair(path, controls):
                 or any(e[k] != v[k] for k in ("n", "subjects", "labels"))
             ):
                 raise ValueError("joint input, image or budget mismatch")
-            budget = 65_536 if e["layout"] == "reuse" else 0
+            budget = 65_536 if e["layout"] != "joint" else 0
             if (
                 e["cache"] != budget
                 or e["cached_cells"] > budget
@@ -194,11 +216,32 @@ def verify_pair(path, controls):
             ):
                 raise ValueError("invalid recovered objective or bound")
         for key in ("components", "irregular", "solid_edges", "width", "certificate"):
-            if pair[0][key] != pair[1][key]:
+            if len({e[key] for e in pair}) != 1:
                 raise ValueError("structural certificate changed with reuse")
-    print(
-        f"{len(events)} joint images, {len(events) * 6} scans, both objectives checked"
-    )
+        if fringe:
+            before, after = pair[1:]
+            if (
+                any(
+                    before[k] != after[k]
+                    for k in (
+                        "expanded",
+                        "reverse",
+                        "deferred",
+                        "reused",
+                        "cached_cells",
+                        "transitions",
+                        "work",
+                    )
+                )
+                or after["lower"] < before["lower"]
+                or after["objective"] > before["objective"]
+                or not 0 <= after["peeled"] <= after["n"] - after["solid_edges"]
+                or not 0 <= after["improved"] <= after["deferred"]
+                or not 0 <= after["resolved"] <= after["deferred"]
+                or bool(after["improved"]) != (after["objective"] < before["objective"])
+            ):
+                raise ValueError("invalid fringe extension")
+    print(f"{count} joint images, {count * 6} scans, both objectives checked")
 
 
 def main():
@@ -207,11 +250,16 @@ def main():
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--sources", type=Path)
     parser.add_argument("--controls", type=Path)
+    parser.add_argument("--pair", type=Path)
     parser.add_argument("--n", type=int, default=1_000_000)
     args = parser.parse_args()
+    if args.pair and not args.controls:
+        parser.error("--pair requires --controls")
     if args.exe:
         campaign(args)
-    if args.controls:
+    if args.pair:
+        verify_pair(args.pair, args.controls, args.out)
+    elif args.controls:
         verify_pair(args.out, args.controls)
     else:
         verify(args.out)

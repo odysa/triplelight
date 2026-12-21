@@ -1927,3 +1927,158 @@ python3 -B study/tilings.py "$OUT/small-joint.jsonl" --exe "$OUT/tilings" --cont
 python3 -B study/tilings.py "$OUT/joint.jsonl" --exe "$OUT/tilings" --controls results/rect/structural.jsonl --sources "$SOURCE"
 python3 -B study/tilings.py "$OUT/joint.jsonl" --controls results/rect/structural.jsonl
 ```
+
+## Closing a gap by peeling degree-one cells
+
+The first bounded transfer study left grid at 2,365,280 against a
+40,619 geometric lower bound. This follow-up uses that observation.
+Treat it as a redesign on training data. The original refusal and all
+other observations remain in [the earlier ledger](../bench/vldb/unified/radical/results/rect/joint.jsonl).
+
+### Why a strip fallback can be arbitrarily expensive
+
+Take an even w ≥ 6. Start with a w by w occupied center indexed
+from 1. Place one extra cell above and below each odd column, and to
+the left and right of each odd row. The four outer corners are empty.
+All w+2 ranks in either direction occur. Distinct subject and object
+IDs with one fixed predicate realize this example directly in RDF.
+With α = 1 and unit probes over all full keys in both directions, a
+rectangle of height a and width b contributes 1 + a + b.
+
+The maximal horizontal strips in successive interior rows have
+alternating lengths w+2 and w. Border rows each have w/2 isolated
+cells. No consecutive strip intervals agree. The horizontal solution
+therefore has 2w rectangles of unit height covering w² + 2w cells.
+The vertical solution is symmetric. Both cost w² + 6w. Taking a
+single center rectangle and 2w singletons costs 8w + 1.
+
+**Optimality certificate.** Assign three units to each extra cell and
+(2w+1)/w² to each center cell. An a by b rectangle wholly inside the
+center can pay its assignments since 1/(ab) + 1/a + 1/b is at least
+1/w² + 2/w. Every rectangle containing an extra cell is a strip.
+One extra cell plus k center cells costs 3+k and pays the assigned
+3 + k(2w+1)/w². A strip containing two extra cells spans the whole
+center. It costs w+3 and must pay 8 + 1/w, which it can for w ≥ 6.
+No other case is possible. Summing over any disjoint tiling proves
+the matching lower bound of 8w+1. Thus the worse-to-better ratio
+between these strips and an optimum grows without bound despite
+the earlier approximation bound for **incidence count**.
+
+### Conditional optimization over a residual forest
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Transfer refusal] --> S[Better of two strip directions]
+    S --> G[Possibly open bound]
+  end
+  subgraph After
+    B[Transfer refusal with open gap] --> P[Peel degree zero or one]
+    P --> C[Surviving two-core]
+    P --> T[Two strip states per removed cell]
+    C --> H[Horizontal and vertical core alternatives]
+    T --> H
+    H --> E[Backtrack compatible extensions]
+    E --> M[Minimum with original fallback]
+    T --> L[Relax core orientations for a lower bound]
+    L --> R[Maximum with geometric bound]
+  end
+```
+
+Form a graph on occupied cells, adjacent horizontally or vertically
+at unit distance. Repeatedly remove cells of current degree at most
+one. The remaining induced graph is the 2-core. Any rectangle at
+least two cells high and two cells wide has minimum induced degree
+two. Its first removed cell could not have qualified. Thus **every
+removed cell must belong to a strip** of height or width one in
+every feasible tiling.
+
+At deletion, record the sole remaining neighbor as parent, or make a
+cell without a surviving neighbor a root. Removed vertices form trees.
+A tree has at most one attachment into the core. Otherwise its path
+between two attachments could not be removed. Between any two core
+vertices all vertices along a simple connecting path also survive.
+Consequently the core of a connected component, if present, remains
+connected, and deleting fringe cells cannot split a core strip.
+
+For a removed cell u, let Dᵤ(a) be the best cost of its removed subtree
+with u in a strip oriented along axis a. Include the opening α for u
+and exclude its edge to the parent. For each child v, let b be the
+axis of the connecting edge and β its price. Accumulate
+
+```text
+split(v) = min(Dᵥ(horizontal), Dᵥ(vertical)) + β
+join(v)  = Dᵥ(b) − α
+Dᵤ(a)   = α + Σ children v of
+           [ min(split(v), join(v)) if a = b, otherwise split(v) ].
+```
+
+A split pays a separating seam. Joining compatible strips saves one
+opening and avoids the seam. A vertex has at most one neighbor in each
+signed direction, so two compatible joins produce a straight strip.
+Distinct child subtrees have no other shared boundary. Induction on
+deletion order proves the recurrence. A detached tree achieves the
+minimum of its two root values.
+
+At a core cell incident to removed children compute the same two values,
+subtracting the already charged α. A two-dimensional core tile forbids
+all joins and pays the sum of the split terms. A one-dimensional tile
+allows its own direction. A singleton takes the better of the two
+directions. Every join extends a strip at an available endpoint.
+Traverse reverse deletion order, keeping the owner's chosen direction
+and extending its range exactly on chosen joins. These actions realize
+the optimum **conditional on the specified core tiling**. The entire
+procedure is exact on trees even when the transfer width is too large.
+
+To bound the unrestricted optimum, take the geometric lower bound of
+the core, each detached tree optimum, and the cheaper direction at
+each attached core cell independently. Every global tiling restricts
+to a core tiling, since a crossing strip intersects the core in one
+interval. The independent choices relax any incompatibilities among
+orientations. Maximize this lower bound with the original geometric
+one. Try the ordinary two strip solutions on the core and optimize
+their extensions, retaining the best feasible answer including the
+earlier fallback. Stop early on a matching bound. This suffices for
+a solid center with alternating tips. General cyclic cores can still
+leave a gap.
+
+Peeling, tree messages and reconstruction are linear given adjacency
+and core-cell ownership. The implementation finds vertical neighbors
+and core tile row starts by binary searches, using O(N log(N+1))
+work and O(N) space outside the certificate and strip builders.
+Memory also includes the input cells. The transfer allowance is
+unchanged. The opt-in `JointGoal.peel` path runs only after an
+over-budget transfer with a strictly positive gap.
+
+### Independent verification and follow-up protocol
+
+For each of the four existing cost schedules check all 11,506 connected
+nonempty four-by-four shapes. Independently delete all current leaves
+at once with bit masks. There are 3,568 trees, 382 shapes with no
+removals and 7,556 with both core and removed cells. For every shape
+with removals, compute two conditioned optima using exhaustive
+first-cell rectangle removal. Each removed rectangle must intersect
+the core in either no cells or precisely one whole prescribed core
+tile. This oracle gives no directions to the fringe cells. Compare
+the lesser conditional cost, the reconstructed disjoint occupied mask
+and an independent internal-adjacency price with the tree solver.
+Also check the relaxed lower bound against the unrestricted optimum.
+A separate 40 by 40 weighted grid with no padding exercises all three
+routing modes after reopen. It reaches 987, the geometric certificate,
+without using any transfer units.
+
+Keep the exact demand, budget, process ceiling, six synthetic shapes
+and two real training inputs from the previous experiment. Add one
+image per graph with peeling enabled and the same 65,536 cache cells.
+Check both prior ledgers by hash. Require identical transfer and cache
+work, the same geometric certificate, no lower bound decrease, and
+no objective increase. Include a 1,600-row synthetic trial. This is
+a structural experiment with one worker. It has no timing selector.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
+python3 -B study/tilings.py "$OUT/small-fringe.jsonl" --exe "$OUT/tilings" --n 1600 --controls results/rect/small.jsonl --pair results/rect/small-joint.jsonl
+python3 -B study/tilings.py "$OUT/fringe.jsonl" --exe "$OUT/tilings" --sources "$SOURCE" --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
+python3 -B study/tilings.py "$OUT/fringe.jsonl" --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
+```

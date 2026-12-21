@@ -50,20 +50,27 @@ fn run(mut rows: Vec<Triple>, layout: &str) -> io::Result<()> {
     let f = Workload::Subjects(&outgoing);
     let r = Workload::Labels(&incoming);
     let route = Routing::Reverse;
-    let (db, tiles, expect) = if matches!(layout, "joint" | "reuse") {
+    let (db, tiles, expect) = if matches!(layout, "joint" | "reuse" | "peel") {
         let limit = 1_000_000;
-        let cache = if layout == "reuse" { 65_536 } else { 0 };
+        let cache = if layout != "joint" { 65_536 } else { 0 };
         let goal = JointGoal {
             coefficient: PRICE,
             subjects: &outgoing,
             labels: &incoming,
             transfer_limit: limit,
             reuse_limit: cache,
+            peel: layout == "peel",
         };
         let (db, j) = Relation::joint_rectangles(&rows, route, goal)
             .ok_or_else(|| io::Error::other("cost bound"))?;
         println!("limit={limit} cache={cache} components={} irregular={} solid_edges={} expanded={} reused={} cached_cells={} reverse={} deferred={} width={} transitions={} work={} tiles={} fixed={} certificate={} lower={} objective={}",
                  j.components,j.irregular,j.solid_edges,j.expanded,j.reused,j.cached_cells,j.reverse,j.deferred,j.max_width,j.transitions,j.work,j.tiles,j.fixed,j.certificate,j.lower,j.objective);
+        if layout == "peel" {
+            println!(
+                "peeled={} improved={} resolved={}",
+                j.peeled, j.improved, j.resolved
+            );
+        }
         (db, j.tiles, Some(j.objective))
     } else {
         let (db, g) = match layout {
