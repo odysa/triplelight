@@ -23,7 +23,8 @@ def main():
             '[[bin]]\nname="adaptive"\npath="adaptive/main.rs"\n'
             '[[bin]]\nname="panel"\npath="adaptive/panel.rs"\n'
         )
-        env = dict(os.environ, NO_COLOR="1", CARGO_BUILD_JOBS="1",
+        # The sandbox is outside the checkout and its toolchain override.
+        env = dict(os.environ, RUSTUP_TOOLCHAIN="1.100.0", NO_COLOR="1", CARGO_BUILD_JOBS="1",
                    CARGO_TARGET_DIR=str(root / "target"), CARGO_INCREMENTAL="0")
         result = subprocess.run(["deslop-please"], cwd=root, env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
