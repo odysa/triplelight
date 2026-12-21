@@ -29,6 +29,10 @@ After
            └─ other cases → sort positions and permute row headers in place
 ```
 
+The [policy guide](runtime-policies.md) compares these controls and
+the [one-word file summaries](runtime-lengths.md) used for later
+growth decisions.
+
 ## Opt-in interface
 
 ```rust

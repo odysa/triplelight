@@ -1,0 +1,13 @@
+codec	dense	ids	expected	valid
+0	false	false	192	true
+0	false	true	192	true
+0	true	false	192	true
+0	true	true	192	true
+1	false	false	192	true
+1	false	true	192	true
+1	true	false	192	true
+1	true	true	192	true
+2	false	false	192	true
+2	false	true	192	true
+2	true	false	192	true
+2	true	true	192	true

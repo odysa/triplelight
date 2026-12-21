@@ -202,6 +202,10 @@ future records, trimming arrays, reordering files, replaying the
 join or spilling output. The two cases deliberately expose an
 information limit of count-only planning.
 
+The [file-length experiment](runtime-lengths.md) distinguishes this
+pair with the same metadata footprint. It also constructs a new
+pair with all file lengths equal.
+
 ## Registered controls
 
 The [forecast](../bench/results/runtime-accounting/stream/certified-plan.tsv)
