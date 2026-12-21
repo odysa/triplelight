@@ -244,3 +244,55 @@ ancestor-only execution path.
 cd bench/vldb/unified/radical
 python3 -B ledger.py results/runs-1m.gz | cmp - results/runs-1m.json
 ```
+
+## Positive reachability, including setup
+
+The [weighted traversal ledger](path-weighted.gz) and
+[summary](path-weighted.json) use e26bd03b84a26020d9a1d2e15719cc3a9d8151c4.
+All 440 method observations from 70 processes matched independent
+positive DFS. For each paired cell below the first number is indexed
+BFS on the reopened maximal-run grammar, and the second is the
+grammar-derived graph with SCC discovery and weighted propagation.
+Both use two incidence maps. There are two starts per synthetic cell on
+a shared machine. The method ordering reverses on the second start.
+These small-sample medians characterize contrasting cases and cannot
+establish production performance.
+
+| Graph | One edge ms | Both sampled ms | One target ms | BFS rows, both | Direct tokens | Graph arcs |
+|---|---:|---:|---:|---:|---:|---:|
+| complete | 0.009 / 0.048 | 1.742 / 0.050 | 0.058 / 0.044 | 31,776 | 1,024 | 3 |
+| layers | 0.009 / 0.423 | 261.755 / 0.431 | 7.098 / 0.448 | 8,505,345 | 8,192 | 637 |
+| shift | 0.015 / 1.327 | 579.875 / 1.339 | 3.625 / 1.338 | 8,259,521 | 4,159 | 41,085 |
+| islands | 0.009 / 0.211 | 4.876 / 0.203 | 0.056 / 0.213 | 131,072 | 4,096 | 318 |
+| chain | 0.023 / 28.415 | 445.673 / 28.462 | 9.824 / 21.708 | 1,079,297 | 65,536 | 327,677 |
+| sparse | 0.011 / 9.200 | 193.906 / 12.294 | 3.880 / 8.401 | 1,180,488 | 65,524 | 131,070 |
+
+The direct solver reconstructed zero full triples and rebuilt its
+graph for every request. Indexed BFS won every direct-edge query
+above. The largest setup bound here was 48,759,768 bytes for the
+sampled chain. Its segment graph has five times as many arcs as
+original edges. On complete, the direct solver with flat storage
+took **more** time than indexed BFS for the sampled endpoint product.
+The complete source was already a single rule in the grouped layouts.
+
+Disconnected island endpoints yielded zero with both methods. The
+solver used 4,096 tokens and built 318 arcs, then retired all components
+without mask propagation. Its median time was 0.320 ms against 3.823
+ms for indexed BFS. With just one target on the same graph, the indexed
+method answered the negative query faster.
+
+In the real structural cases, sampling both sides produced 2,906
+weighted matches on citations and none on GO-basic. The indexed
+citation traversal reconstructed 3,862,414 triples and charged
+697,258,016 logical bytes. The solver read 346,597 incidence tokens
+and charged 14,593,688 index bytes. It built 460,531 arcs and applied
+92,801 live mask ORs. On GO-basic the indexed traversal reconstructed
+438 triples and charged 815,776 bytes. The direct projection read
+48,312 tokens and charged 6,175,120 bytes. Its 231,823 arcs yielded no
+live component. Logical reads omit temporary graph accesses and
+therefore cannot establish elapsed-time improvements.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B paths.py results/path-weighted.gz | cmp - results/path-weighted.json
+```
