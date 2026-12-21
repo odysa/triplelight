@@ -2,9 +2,11 @@
 //! rank/select probes for every edge. All scratch dies with this call.
 //! This path does not participate in prefix probes or seek.
 use super::Relation;
+mod windows;
 use crate::contract::{Order, Triple, Work};
 
 const TRANSIENT_BYTES: usize = 64 << 20;
+const FULL: usize = (TRANSIENT_BYTES - 1024) / 48;
 type Pair = [u32; 2];
 type Sink<'a> = dyn FnMut([u32; 3], &mut Work) -> bool + 'a;
 
@@ -149,11 +151,14 @@ impl Relation {
         // one u32 pair per group, and a growing vector of u32 pairs.
         // The bound includes capacity growth (2x) and guard space.
         let n = self.edges.len();
-        (256..=(TRANSIENT_BYTES - 1024) / 48).contains(&n)
+        (256..=u32::MAX as usize).contains(&n)
     }
 
     pub(super) fn columns(&self, order: Order, w: &mut Work, out: &mut dyn FnMut(Triple) -> bool) {
         let n = self.edges.len();
+        if n > FULL {
+            return self.windowed(order, 1 << 19, w, out);
+        }
         let m = self.subjects.len();
         let cols = Columns {
             objects: self.objects.unpack(n, w),

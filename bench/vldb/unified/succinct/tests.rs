@@ -485,3 +485,36 @@ fn column_sweeps_are_ordered_and_charged_under_early_stop() {
         }
     }
 }
+
+#[test]
+fn arbitrary_window_cuts_and_oversized_leading_keys() {
+    let mut rows = Vec::new();
+    for i in 0..179u64 {
+        let s = 3 * i;
+        rows.push([s, 71, 0]);
+        rows.push([s, 41, 2 * i]);
+        rows.push([0, i % 13, i * 5]);
+        rows.push([i, i % 3, i % 7]);
+    }
+    rows.sort();
+    rows.dedup();
+    let index = Relation::open(&image(&rows)).unwrap();
+    for order in ORDERS {
+        let expected = sorted(&rows, order);
+        for cap in [1, 3, 13, 31, 64, 128, 193, 512, 1024] {
+            for stop in [1, 79, rows.len()] {
+                let mut got = Vec::new();
+                let mut w = Work::default();
+                index.windowed(order, cap, &mut w, &mut |row| {
+                    got.push(row);
+                    got.len() < stop
+                });
+                assert_eq!(got, expected[..stop], "{order:?} cap {cap}");
+                assert!(w.decoded >= stop as u64);
+                if stop == rows.len() {
+                    assert_eq!(w.decoded, rows.len() as u64);
+                }
+            }
+        }
+    }
+}

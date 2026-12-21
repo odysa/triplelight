@@ -21,12 +21,12 @@ impl Relation {
         self.label(r, w)
     }
 
-    fn label(&self, r: usize, w: &mut Work) -> (usize, usize) {
+    pub(super) fn label(&self, r: usize, w: &mut Work) -> (usize, usize) {
         let (p, g) = self.predicates.back(r, w);
         (self.subjects.owner(g, w), p)
     }
 
-    fn p_rows(&self, p: usize, w: &mut Work) -> Span {
+    pub(super) fn p_rows(&self, p: usize, w: &mut Work) -> Span {
         self.predicates.map(0..self.subjects.len(), p, w)
     }
 
@@ -97,7 +97,7 @@ impl Relation {
 
     /// A (s,o) query can travel from either end. Both sides are monotone
     /// in p and each matching p occurs exactly once.
-    fn predicates_between(
+    pub(super) fn predicates_between(
         &self,
         s: usize,
         o: usize,
