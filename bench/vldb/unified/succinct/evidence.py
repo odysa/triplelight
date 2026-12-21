@@ -42,7 +42,12 @@ JOINT = {f"a20-{extra}": A20 for extra in ("off", "0", "1", "5")}
 A21 = "c3b9c5b2d71a44e0e46bafad23ea796db2a97085"
 LIVE = {f"a21-{on}": A21 for on in ("0", "1")}
 A23 = "b690b04b3921079624a1dfcb654b885ac200f40e"
-QUOTIENT = {f"a23-{r}": A23 for r in ("off", "1", "3", "5", "8")}
+A24 = "e9d16eb72c4790b72d98acb791d56b07ba8d7b78"
+QUOTIENT = {
+    f"{arm}-{r}": revision
+    for arm, revision in (("a23", A23), ("a24", A24))
+    for r in ("off", "1", "3", "5", "8")
+}
 ASSEMBLY_DRIVER = "225603d4479db89bb8301117eabf9fb7af957d8d"
 PRICE_DRIVER = "67489e2e0e6105bb9d662ea5e718a291c2caff70"
 REVISIONS = {
@@ -192,13 +197,16 @@ def audit_joint(path, policy):
     require([r | {"selected": 0} for r in original] == [r | {"selected": 0} for r in options], path)
 
 
-def audit_quotient(path, fixture, policy, counters):
+def audit_quotient(path, fixture, version, counters):
+    arm, policy = version.split("-")
     meta, _ = read(path)
     baseline = RESULTS / "a21-1" / path.name
     reference = audit(baseline, fixture, "a21-1")
     core, _ = read(baseline)
     require(all(meta[k] == core[k] for k in ("payload", "navigation", "band_mask")), path)
-    require(int(meta["framing"]) == int(core["framing"]) + (0 if policy == "off" else 16), path)
+    header = int(meta["framing"]) - int(core["framing"])
+    allowed = (16, 32) if arm == "a24" else (16,)
+    require(header in ((0,) if policy == "off" else allowed), path)
     changed = {op for op in counters if counters[op] != reference[op]}
     require(changed == (set() if policy == "off" else {"intersect_po", "common_po"}), (path, changed))
     if policy != "off":
@@ -207,7 +215,14 @@ def audit_quotient(path, fixture, policy, counters):
         upper = int(leading.split()[2].split("=")[1])
         # All seven selected residuals stay in their original width class.
         bits = (upper - 1).bit_length() - int(policy)
-        require(int(meta["replicas"]) == ((n * bits + 63) // 64) * 8, path)
+        raw = ((n * bits + 63) // 64) * 8
+        if header == 32:
+            require(int(meta["replicas"]) + 16 < raw, path)
+        else:
+            require(int(meta["replicas"]) == raw, path)
+            if arm == "a24":
+                plain = RESULTS / f"a23-{policy}" / path.name
+                require(audit(plain, fixture, f"a23-{policy}") == counters, path)
 
 
 def audit_all():
@@ -223,7 +238,7 @@ def audit_all():
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
             if version in QUOTIENT:
-                audit_quotient(path, fixture, version.split("-")[1], counters)
+                audit_quotient(path, fixture, version, counters)
             if version in LIVE:
                 audit_joint(path, "0")
                 original = RESULTS / "a20-0" / path.name
@@ -386,6 +401,8 @@ def replay(version, fixture, source, output):
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
             if version in QUOTIENT:
                 env.update(quotient_env(version.split("-")[1]))
+                if version.startswith("a24-"):
+                    env["TL_SUCCINCT_PHASE"] = "ef"
             elif version in LIVE:
                 env.update(joint_env("0"), TL_SUCCINCT_LIVE=version.split("-")[1])
             elif version in JOINT:
