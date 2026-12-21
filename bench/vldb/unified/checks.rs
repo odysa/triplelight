@@ -44,7 +44,7 @@ fn synthesized_seek_is_charged() {
     };
     let single = exercise(true);
     let six = exercise(false);
-    assert!(Copies::<1>::METERED && Copies::<6>::METERED);
+    const { assert!(Copies::<1>::METERED && Copies::<6>::METERED) };
     assert_eq!(single.buffered, 4096);
     assert_eq!(single.sorted, 4096);
     assert_eq!((six.sorted, six.buffered, six.decoded), (0, 0, 1));
