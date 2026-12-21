@@ -8750,3 +8750,484 @@ do
     done
 done
 ```
+
+## Revision 45. Pay for reverse locality by changing the stored order
+
+Revision 44 can minimize reverse runs and jumps
+without rereading a packed item for planning. The
+control still wins on many shapes, and the chosen
+jumps are a recurring charge. Could the writer do
+the work once, with a verifiable cost in the
+other direction?
+
+The [writer](../bench/vldb/unified/adaptive/matrix/position/turn.rs)
+receives the same owner lists and carrier ranks as
+before. The ownership decision is frozen first.
+Each peer can cut its sorted list into a lower
+prefix and a higher suffix, writing the suffix
+first. Only the carrier displacement assignments
+change. The width, word count, owner marks,
+navigation bytes, dictionary and page addresses
+stay fixed. Replicas stay at zero for these parts.
+The experiment is enabled only by an explicit price.
+
+```text
+Before
+  ownership → sorted ranks ┬→ temporary inverse
+                            └→ packed displacements
+  open → validate → choose jumps per request → merge
+
+After
+  ownership → sorted ranks ┬→ temporary inverse
+                            └→ charge native ranges → rotate → pack
+  open → validate ┬→ merge physical reverse stretches
+                  ├→ concatenate native pieces
+                  └→ undo rotations for the inverse reader only
+```
+
+The producer identifies a part containing at least
+one actual turn with an unused width tag. Existing
+occurrence tags 129 through 192 remain unchanged.
+New tags 193 through 255 identify turned widths 1
+through 63. Tag 128 identifies turned width 64.
+Constant-width labels keep the ordinary path.
+Readers of earlier revisions reject the new layouts.
+These are opt-in research archives.
+
+A list having one strict descent, with each piece
+strictly increasing and the last value below the
+first, is precisely a nontrivial rotation of a
+strictly sorted list. The list end closes validation.
+Two descents, equality, interleaving pieces, changed
+ownership and an unwarranted marker are invalid.
+A cursor may be prepared during validation but may
+only escape after the entire part passes.
+
+[Physical order](../bench/vldb/unified/adaptive/packed/margins/merge/native.rs)
+is sufficient for the reverse merge. A duplicate
+carrier in separate runs belongs to separate peers
+and the physical order of those peers has not changed.
+For a native request hold at most two partial heads
+for the current peer, emit the lower piece first,
+then the higher piece. Within each piece the selected
+positions are consecutive. Adjacent physical ranges
+can be joined whenever they are consecutive in
+native output. Existing virtual planners require
+sorted lists and therefore use physical execution
+on the new parts. The independent inverse reader
+rotates only the reconstructed ranks back to
+ascending order, keeping the stored column intact.
+
+### Exact tradeoff between contiguous native ranges and reverse runs
+
+Let R be the number of reverse runs before rotation,
+q the number afterward and h the minimum number of
+consecutive increasing **physical slot** ranges
+concatenated to recover the original native order.
+The latter includes only adjacent slot addresses,
+with no wraparound or gaps. A full unturned part has
+h = 1 even across a drop of the carrier value. Its
+peer has increased, so the native output is still
+ordered. To avoid comparing against an unnecessarily
+fragmented baseline the physical reader coalesces
+these adjacent positions even on the unturned control.
+
+The following claim applies to **all within-list
+permutations**, without assuming any cyclic structure.
+A maximal chain of t permuted lists is bracketed by
+unchanged lists whenever those neighbors exist.
+Replacing it by sorted lists removes all breaks of
+native adjacency affected by the replacement. At
+least one break per internal list was present because
+a nonidentity permutation disrupts some consecutive
+pair. Thus any nondominated representation must
+strictly improve the reverse run count in every
+such chain. The chain argument of revision 43 applies.
+There were L = t+1 bad boundaries, each repaired,
+and t new descents. The saving is one run.
+
+In addition to the t internal breaks, all L repaired
+boundaries disrupt a native adjacency. Otherwise
+the previous maximum would physically precede the
+next minimum at a descending boundary. The native
+cost is therefore at least 2L−1 new intervals.
+A cyclic cut per interior list has exactly one
+internal break and attains equality. Shortening a
+repair to its earliest closing peer never increases
+its cost and leaves all other repairs feasible.
+
+For a schedule of a disjoint repairs using j bad
+boundaries in total we obtain
+
+```text
+q = R−a
+h = 1 + 2j−a
+h ≤ R+q−1 ≤ 3q−2.
+```
+
+The two inequalities follow from j ≤ R−1 and
+R ≤ 2q−1. For equality, start with singleton (m).
+For i = m,…,1 append (i−1,i) followed by singleton
+(i−1). Each two-boundary repair shares its closing
+peer with the next start. All 3m+1 native slots
+become separate ranges and there are m+1 reverse
+runs. A lexical clip including a continuation is
+contiguous in native order, hence needs at most h
+native ranges. It also intersects each reverse run
+in at most one range. These bounds refer to the
+whole part. A selective query can still require
+more intervals than on the corresponding unturned
+input.
+
+### Global allocation and a scalar price
+
+For a fixed part retain each earliest feasible
+repair interval [i,Jᵢ). Choose a disjoint schedule
+of a repairs at minimum total extra native cost
+f(a). The empty schedule has zero cost. Every
+cardinality from zero through the maximum is
+possible by deletion. The marginal costs
+
+```text
+δ(a) = f(a)−f(a−1)
+```
+
+are odd and at least three. Every interval cost is
+odd, has at least two boundaries, and could be
+dropped from any optimal schedule.
+
+In fact δ is nondecreasing. Take optimal schedules
+of lengths a−1 and a+1 and sort their multiset
+of intervals by start. Among any three consecutive
+intervals two must be disjoint since two came
+from the same schedule. By monotonicity of J, the
+first and third must be disjoint. Thus taking
+alternate intervals produces two valid schedules
+of length a, with the same total cost as before.
+This proves 2f(a) ≤ f(a−1)+f(a+1).
+
+With many independent parts, sort all marginal
+costs, respecting earlier positions in any tied
+part. The longest prefix within a given native
+budget yields the largest total reduction in reverse
+runs. Its feasibility follows from the per-part
+prefix property. No other allocation of the same
+cardinality costs less than those cheapest entries.
+Reconstruct each part at the resulting cardinality.
+The repairs themselves need not be nested.
+
+For example, the peer lists below allow precisely
+the three earliest intervals [0,3), [2,4) and
+[3,6). Buying one calls for the middle interval.
+Buying two calls for both outer intervals instead.
+
+```text
+(6) (3,10) (0,8) (1,9) (5,11) (2,7) (4)
+f = (0,3,10)     δ = (3,7)
+```
+
+The streaming Rust producer uses a single
+nonnegative price W per reverse run in units
+of a native interval. Its optimization maximizes
+W·a−f(a), taking fewer native ranges on a tie.
+It includes exactly the marginal costs below W.
+Tied starts prefer the later schedule. Prices
+through three cannot justify a turn. A price of
+256 chooses the lexicographic minimum of (q,h)
+since no marginal can exceed 255. Choosing only
+some of a group of equal marginal costs for an
+exact global budget needs a tie policy or explicit
+cardinalities. The [independent checker](../bench/vldb/unified/adaptive/turn_check.py)
+implements allocation with all curves present.
+The producer does not retain a graph-wide table.
+
+This is a structural cost on complete scans over
+these parts. Read bytes, tournament comparisons
+and cursor memory also depend on run lengths,
+carrier order, bit crossings and capacity rounding.
+A workload that issues one query in each direction
+need not value the two units equally.
+
+### Construction and recovery charges
+
+A decreasing sweep of peer indices computes earliest
+closures using the same threshold transfer as
+revision 43. The suffix recurrence can be evaluated
+at the same time. When the first interval is taken,
+continue at its end, where another interval can
+begin. Otherwise advance one peer. A second sweep
+of just the chosen interiors recovers pivots.
+These lists are disjoint and each is scanned at
+most once during the recovery. Rotating these
+slices changes at most n rank positions.
+
+A part of n slots on m peers costs O(n) time with
+n one-byte closures and m three-byte decisions.
+At any suffix the saved runs and extra native ranges
+fit separately in a byte since both are bounded by
+n−1. The product with a 16-bit price is evaluated
+in signed 32-bit arithmetic. The price-zero control
+and any ineligible part skip these tables. The
+reported comparison count comes from reconstructing
+the two-pointer sweep against raw labels. It counts
+the m−1 peer transitions, all successful and failed
+threshold comparisons and the final pivot searches.
+It omits scalar score comparisons and hardware effects.
+
+For each turned part the inverse reader charges n
+rank reads, n mark reads if explicit marks are
+present, and one logical read and one write per
+moved rank. Sorting representative slots can also
+change other read counts. The direct physical
+reader pays no inverse normalization and installs
+no jump planner. Active merge heads, tree memory,
+mask bytes, packed probes and tournament reads are
+included under the revision 42 accounting. Two
+temporary heads during native validation form fixed
+control state outside the dynamic cursor capacity.
+Stored bytes and logical reads do not imply elapsed
+time, cache misses or device bandwidth.
+
+### Where the argument fits
+
+[Chakraborty, Mukherjee, Raman and Satti](https://drops.dagstuhl.de/storage/00lipics/lipics-vol112-esa2018/LIPIcs.ESA.2018.13/LIPIcs.ESA.2018.13.pdf#page=4)
+discuss graph algorithms that change adjacency
+starts or permute entries to carry traversal state.
+Here a producer chooses an immutable order, with
+a verified descent recovering the start of the
+logical list. The run argument itself uses the
+precedents in revision 43.
+
+The interval overlap graph is claw-free. If an
+interval intersects three mutually disjoint others,
+compare its start with the middle one's. Starting
+after the middle misses the first. Starting no
+later forces its end no later than the middle
+one's and misses the third. Thus the discrete
+convexity of optimum stable-set costs also fits
+the [classical cardinality intersection result](https://doi.org/10.1016/S0167-5060(08)70877-X)
+of Calvillo. An [overview](https://www.mathprog.org/Optima-Issues/optima86.pdf#page=3)
+describes the connection. The specific question
+here is whether these intervals are sufficient for
+the joint placement cost over arbitrary within-peer
+orders, with a single verified physical column.
+
+### Validation and interface boundaries
+
+The first implementation let the paired endpoint
+reader inspect a representative table to recover
+its physical order. The module audit flagged that
+dependency and a logical alphabet interface that
+also dispatched the raw column type. Making
+individual accessors private left the underlying
+problem intact. The column reader now owns the
+tag grammar and decides whether to open an
+alphabet or an event stream. An event stream
+carries its own placement when it produces ranks.
+Both consumers receive the same validated owner
+boundaries. The matrix tag and edge count must
+agree with those ranks before normalization.
+
+```text
+Before
+  paired endpoints → representative table → layout
+  logical alphabet → raw tag parsing
+  native and inverse readers → separate run-end loops
+
+After
+  column parser → dictionary validation → logical alphabet
+                └→ occurrence stream ┬→ physical traversal
+                                      └→ owned ranks → inverse
+  matrix run ends ────────────────────→ both consumers
+```
+
+The standalone example compares the images
+of the unturned and priced builds on an input
+that admits no turn. The conformance tests also
+force actual turns in both possible directions,
+using projected and unprojected checks separately.
+
+### Measured gains, repayments and a counterexample
+
+Source `23edf4f0c71dda20e6c5f24c562d64484047009d` produced
+26 ledgers and 212 archives. The price-zero
+control matches all 44 corresponding revision
+44 archive hashes. Each of 160 nonzero-price
+builds was paired with the same case, placement
+and cap at price zero. The other 52 builds are
+the controls reused in these pairs. The four
+placements were repaired, local occurrences,
+joint unrestricted and joint strict. Comparisons
+include the controls that never turn. The 128-slot
+panel covers ontology, citations, skew, wide IDs
+and five constructed graphs. The 256-slot panel
+retains the first four. Each aggregate
+below counts one complete comparison
+per nonzero price, so repeated controls carry
+repeated weight.
+
+All six order digests, short answers,
+file sizes, file reads, physical seeks and peak
+pending rows matched their respective controls.
+Exactly 65 paired archives changed content.
+Across these pairs 92,854 parts turned
+and the producer moved 1,937,435 rank positions.
+Reconstructed planning comparisons numbered
+40,859,980. Directional counts in the
+following table are for one visit per part per
+direction. Δ is priced minus control on the
+physical reader, in logical bytes over the full
+six-order packet or the sampled short requests.
+The last two columns add a separate 16- or
+64-byte charge per **additional head** on the
+six full scans. They represent assumed head costs. This panel
+does not measure hardware cache misses.
+
+| K | W | Builds | Changed | Reverse saved | Native extra | Full Δ | Short Δ | Full Δ at 16 | Full Δ at 64 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 128 | 4 | 36 | 13 | 99,403 | 298,209 | -24,479,136 | -28,718 | -14,936,448 | 13,691,616 |
+| 128 | 6 | 36 | 14 | 112,566 | 364,024 | -29,311,548 | -33,232 | -17,241,564 | 18,968,388 |
+| 128 | 8 | 36 | 14 | 119,591 | 413,199 | -31,545,876 | -34,718 | -17,452,692 | 24,826,860 |
+| 128 | 256 | 36 | 15 | 119,934 | 446,522 | -33,819,144 | -35,082 | -18,142,920 | 28,885,752 |
+| 256 | 256 | 16 | 9 | 114,803 | 375,271 | -29,557,656 | -34,972 | -17,055,192 | 20,452,200 |
+
+| Reader | Paired requests | Before B | After B | Requests reading less | Requests reading more |
+|---|---:|---:|---:|---:|---:|
+| Physical full | 960 | 24,752,160,960 | 24,603,447,600 | 390 | 0 |
+| Physical short | 19,200 | 79,355,942 | 79,189,220 | 635 | 4 |
+| Inverse full | 960 | 64,669,013,154 | 64,808,596,140 | 66 | 324 |
+| Inverse short | 19,200 | 1,460,356,541 | 1,467,173,859 | 1,927 | 4,969 |
+
+For the physical full scans, total ranges changed
+from 30,468,699 to 34,461,483. Comparisons
+changed from 406,955,202 to 402,600,537.
+The corresponding aggregate change in logical
+reads breaks even at 37.25 bytes per extra head.
+At a price of 16 bytes, 216 requests improve
+and 174 worsen. At 64 bytes, 192
+improve and 198 worsen. For short requests
+the break-even is 30.85 bytes per extra head.
+The number of full requests with a higher
+dynamic cursor peak was 60,
+and the short count was 163.
+Maximum full cursor capacity across all requests
+stayed at 4,648 bytes.
+On the inverse path the full scans required
+166,284,498 extra rank and mark reads and
+11,624,610 rank writes specifically for
+restoration. Other access costs can offset part
+of that charge.
+
+The [128-slot real comparison](../bench/vldb/unified/adaptive/evidence/turned-real-128-4-v45.jsonl.gz)
+at W = 4 reduces full physical reads from
+878,554,221 to 869,364,249. Adding 16 bytes
+per head still saves 5,832,468 bytes. At 64,
+the same change costs 4,240,044 extra bytes.
+The [wide control](../bench/vldb/unified/adaptive/evidence/turned-wide-128-256-v45.jsonl.gz)
+makes no turn even at the largest price.
+The [constructed chains](../bench/vldb/unified/adaptive/evidence/turned-splits-128-256-v45.jsonl.gz)
+include deliberately expensive choices with
+few saved reverse runs.
+
+All four higher short reads occur on the
+[256-slot real packet](../bench/vldb/unified/adaptive/evidence/turned-real-256-256-v45.jsonl.gz).
+Ontology sample 2 under PSO seeks costs 178, 208
+and 178 additional logical bytes respectively on
+local, unrestricted and strict occurrence layouts.
+The unrestricted citation OSP seek at sample 2
+costs six more. All four require fewer intervals.
+
+The direction of logical read changes in this
+panel is an observation. The [additional
+twelve-slot counterexample](../bench/vldb/unified/adaptive/evidence/turn-counterexample-v45.jsonl)
+illustrates its limits. For predicate 13 and
+peers 0 through 10 store these carrier lists.
+
+```text
+(16) (12) (6) (5) (4) (1,27) (25) (23) (14) (8) (7)
+```
+
+Turning the only two-element list changes the
+reverse run count from 11 to 10 and the native
+interval count from one to four. The merge tree
+uses 49 updates instead of 53 but 28 comparisons
+instead of 25. Combined packed and cache reads
+for one full scan in each direction rise from
+1,014 to 1,026 bytes. At six orders these
+charges are 3,042 and 3,078 bytes respectively.
+The Rust full local read counter, including the
+other leaf work, rises from 4,356 to 4,392 bytes.
+Both 105-byte files return all twelve rows with
+the same six digests.
+
+The panel, standalone and conformance tests
+passed 95, 68 and 56 overlapping checks.
+The common oracle passed 262 checks. The Python
+suite passed 109 tests, including every archived
+pair. The standalone module audit and Clippy
+passed and the repository audit retained its one
+baseline finding. The original ledgers were
+compressed with gzip, round-tripped byte for
+byte and replayed against their original summaries.
+
+### Reproduction
+
+Select the price before building each image. Use
+the same input directory for every price. The
+paired reader captures the inverse and physical
+walks on each identical image.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel46"
+for k in 128 256
+do
+    prices=(0 4 6 8 256)
+    if [ "$k" = 256 ]; then prices=(0 256); fi
+    for price in "${prices[@]}"
+    do
+        for tag in splits real skew wide
+        do
+            packet=("$tag")
+            if [ "$tag" = real ]; then packet=(ontology citations); fi
+            if [ "$tag" = splits ]; then
+                if [ "$k" = 256 ]; then continue; fi
+                packet=(split idle chain exchange linked)
+            fi
+            name="$new/turned-$tag-$k-$price-v45.jsonl"
+            nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel46" --turn-price "$price" --caps "$k" --cases "${packet[@]}"
+            python3 -B "$d/axis_panel.py" "$name" --replay
+            if [ "$price" != 0 ]; then
+                python3 -B "$d/axis_panel.py" "$name" --replay --against "$new/turned-$tag-$k-0-v45.jsonl"
+            fi
+        done
+    done
+done
+```
+
+For the twelve-slot negative control use a fresh
+output directory. The three records in the receipt
+retain the raw truth and the build and scan events
+for each price.
+
+```sh
+python3 -B - "$new/small.bin" <<'PY'
+from pathlib import Path
+import struct,sys
+groups = ((16,), (12,), (6,), (5,), (4,), (1,27), (25,), (23,), (14,), (8,), (7,))
+with Path(sys.argv[1]).open("xb") as out:
+    for i,part in enumerate(groups):
+        for x in part:
+            out.write(struct.pack("<3Q",i,13,x))
+PY
+exe="$scratch/l4-adaptive-panel46"
+"$exe" "$new/small.bin" truth 12
+for w in 0 256
+do
+    "$exe" "$new/small.bin" stream "$w@occurrences12" "$new/spill-$w" "$new/archive-$w"
+    for order in 0 1 2 3 4 5
+    do
+        "$exe" "$new/archive-$w" disk_physical "$order" 12
+    done
+done
+```
