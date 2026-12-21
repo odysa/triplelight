@@ -1,0 +1,85 @@
+{
+  "24": {
+    "complete_minus_interleaved": {
+      "higher": 4,
+      "lower": 656,
+      "same": 60
+    },
+    "minimax_regret": 368,
+    "previously_observed": false,
+    "totals": {
+      "certified": 211468,
+      "complete": 209294,
+      "interleaved": 210624
+    },
+    "unrestricted_prediction": 208901,
+    "worst_regression": {
+      "additional": 325,
+      "complete": 389,
+      "interleaved": 64,
+      "label": 65
+    }
+  },
+  "28": {
+    "complete_minus_interleaved": {
+      "higher": 7,
+      "lower": 803,
+      "same": 30
+    },
+    "minimax_regret": 432,
+    "previously_observed": false,
+    "totals": {
+      "certified": 287769,
+      "complete": 283758,
+      "interleaved": 286474
+    },
+    "unrestricted_prediction": 283578,
+    "worst_regression": {
+      "additional": 418,
+      "complete": 451,
+      "interleaved": 33,
+      "label": 33
+    }
+  },
+  "32": {
+    "complete_minus_interleaved": {
+      "higher": 12,
+      "lower": 918,
+      "same": 30
+    },
+    "minimax_regret": 493,
+    "previously_observed": true,
+    "totals": {
+      "certified": 376304,
+      "complete": 369000,
+      "interleaved": 374334
+    },
+    "unrestricted_prediction": 368760,
+    "worst_regression": {
+      "additional": 479,
+      "complete": 512,
+      "interleaved": 33,
+      "label": 33
+    }
+  },
+  "4": {
+    "complete_minus_interleaved": {
+      "higher": 3,
+      "lower": 117
+    },
+    "minimax_regret": 60,
+    "previously_observed": true,
+    "totals": {
+      "certified": 5934,
+      "complete": 5702,
+      "interleaved": 5876
+    },
+    "unrestricted_prediction": 5698,
+    "worst_regression": {
+      "additional": 60,
+      "complete": 62,
+      "interleaved": 2,
+      "label": 1
+    }
+  }
+}
