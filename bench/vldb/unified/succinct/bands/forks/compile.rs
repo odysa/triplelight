@@ -2,6 +2,7 @@
 //! exactly one binary fork, at their first different bit. Thus one
 //! histogram prices all prefix depths, including byte-aligned metadata.
 use super::super::{plan, Code, Orientation};
+mod paths;
 use super::{ternary, width, Bands, Bits, Level, Ternary, Tree, Work};
 
 fn planes(active: usize, next: usize, raw: bool) -> u8 {
@@ -40,13 +41,35 @@ fn quote(sizes: &[usize], rights: &[usize]) -> (u128, usize) {
     best
 }
 
+fn finish(active: usize, [l, r]: [Vec<u64>; 2], nested: bool) -> Level {
+    if r.is_empty() {
+        return Level::Both(active);
+    }
+    let right = Bits::from_words(active, r);
+    if l.is_empty() {
+        return Level::Choice(right);
+    }
+    let left = Bits::from_words(active, l);
+    if nested {
+        Ternary::pack(left, right)
+    } else {
+        Level::Branch(left, right)
+    }
+}
+
 struct Split<C> {
     values: Vec<C>,
     starts: Bits,
 }
 
 impl<C: Code> Split<C> {
-    fn partition(&mut self, remaining: usize, code: u8, scratch: &mut Vec<C>) -> Level {
+    fn partition(
+        &mut self,
+        remaining: usize,
+        code: u8,
+        scratch: &mut Vec<C>,
+        nested: bool,
+    ) -> Level {
         let n = self.values.len();
         let active = self.starts.ones();
         let mut branch = [Vec::new(), Vec::new()];
@@ -79,15 +102,7 @@ impl<C: Code> Split<C> {
         }
         std::mem::swap(&mut self.values, scratch);
         self.starts = Bits::from_words(n, children);
-        let [left, right] = branch;
-        match code {
-            0 => Level::Both(active),
-            1 => Level::Choice(Bits::from_words(active, right)),
-            _ => Level::Branch(
-                Bits::from_words(active, left),
-                Bits::from_words(active, right),
-            ),
-        }
+        finish(active, branch, nested)
     }
 }
 
@@ -122,21 +137,24 @@ impl Bands {
             values: input,
             starts,
         };
-        let mut scratch = vec![C::default(); n];
-        let mut levels = Vec::with_capacity(depth);
-        for rem in (suffix..bits).rev() {
-            let code = planes(sizes[rem + 1], sizes[rem], raw);
-            let level = split.partition(rem, code, &mut scratch);
-            levels.push(match level {
-                Level::Branch(l, r) if nested => {
-                    debug_assert_eq!(r.ones(), rights[rem]);
-                    Ternary::pack(l, r)
+        let levels = if paths::requested(depth, n) {
+            paths::build(&mut split, &sizes, suffix, raw, nested)
+        } else {
+            let mut scratch = vec![C::default(); n];
+            let mut levels = Vec::with_capacity(depth);
+            for rem in (suffix..bits).rev() {
+                let code = planes(sizes[rem + 1], sizes[rem], raw);
+                levels.push(split.partition(rem, code, &mut scratch, nested));
+                assert_eq!(split.starts.ones(), sizes[rem]);
+            }
+            if suffix != 0 {
+                let mask = (1 << suffix) - 1;
+                for x in &mut split.values {
+                    *x = C::ordinal(x.value() & mask);
                 }
-                _ => level,
-            });
-            assert_eq!(split.starts.ones(), sizes[rem]);
-        }
-        drop(scratch);
+            }
+            levels
+        };
         let tree = Tree {
             rows,
             edges: n,
@@ -149,10 +167,6 @@ impl Bands {
                 Bits::starts(0, std::iter::empty()),
                 C::finish(vec![], 1, false),
             );
-        }
-        let mask = (1 << suffix) - 1;
-        for x in &mut split.values {
-            *x = C::ordinal(x.value() & mask);
         }
         Self::forked(
             tree,
