@@ -126,10 +126,51 @@ because the engine was asked for every match.
 | `ids_ns` | Embedded Rust `exec::query_with` over `DiskSnapshot`, including parsing, planning, evaluation and visiting the result ID slices |
 | `wall_ns` | Supervisor exchange, including the Rust worker's subsequent typed export and pipe transfer in ID mode |
 
-The embedded arm excludes owned RDF term materialization. Every accepted ID
+The embedded ID arm excludes owned RDF term materialization. Every accepted ID
 answer is exported through the bounded JSON writer after the ID timer stops.
 Only complete answers have a typed digest. Exclude failed and oversized
 observations from successful latency measurements and show their counts.
+
+### Owned result worker
+
+The standalone `wdbench-owned` binary runs `exec::query_with` with
+`raw_ids: false` against the same immutable `DiskSnapshot`. It accepts
+only `QueryResult::Solutions` and visits every owned row, including
+zero-width solutions. Enable the separate benchmark feature explicitly.
+
+```sh
+w=bench/vldb/wdbench
+cargo build --release --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned
+cargo test --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned
+python3 -B -m unittest discover -s "$w" -p test_protocol.py
+```
+
+```mermaid
+flowchart LR
+    subgraph Before
+        A[SELECT] --> B[Embedded IDs and ID clock]
+        B --> C[Typed ID export]
+    end
+    subgraph After
+        D[Worker supervisor] --> B
+        D --> E[Owned terms and owned clock]
+        E --> F[Owned JSON export]
+        C --> G[Complete typed bag checks]
+        F --> G
+    end
+```
+
+Use `worker.session("owned", binary, args)` from a benchmark driver.
+The mandatory `owned-v1` argument distinguishes the worker on startup.
+The legacy `run.py` command still accepts its original two modes.
+`owned_ns` includes parsing, planning, evaluation, decoding RDF terms
+and visiting each result slice. `owned_rows` counts the returned rows.
+The timer stops before JSON validation and serialization. `wall_ns` also
+covers serialization and pipe transfer. The byte ceiling bounds the
+accepted body. The public owned serializer allocates its complete string
+after the row check. An isolated worker's cgroup covers that allocation.
+A cap failure emits the count with no partial body. It provides no typed
+answer. Do not pool these measurements with `ids_ns` or `http_ns`.
 
 ### Optional Linux worker isolation
 

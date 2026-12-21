@@ -9,7 +9,13 @@ default-run = "wdbench-ids"
 [workspace]
 
 [features]
+owned = []
 spool = ["dep:sha2"]
+
+[[bin]]
+name = "wdbench-owned"
+path = "src/bin/wdbench-owned.rs"
+required-features = ["owned"]
 
 [[bin]]
 name = "wdbench-export"
