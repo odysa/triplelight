@@ -3,6 +3,7 @@
 //! serve ordinary probes. Selective filters may reuse validated frame masks.
 //! Wrapped probes can pin a resident projection but cannot trigger scans.
 mod filter;
+mod ledger;
 mod progressive;
 mod runs;
 mod scratch;
@@ -132,12 +133,14 @@ impl Charge {
         let transient = self.bytes - retained;
         self.bytes = retained;
         self.available.fetch_add(transient, Ordering::Relaxed);
+        ledger::sample("retain");
     }
 }
 
 impl Drop for Charge {
     fn drop(&mut self) {
         self.available.fetch_add(self.bytes, Ordering::Relaxed);
+        ledger::sample("release");
     }
 }
 
@@ -324,6 +327,20 @@ impl Pool {
     /// Only a complete posting may displace an unpinned allocation.
     /// Retained data must leave room for at least one peer request.
     fn reserve(&self, bytes: usize, purpose: Reservation) -> io::Result<Option<(Charge, u64)>> {
+        let answer = self.reserve_inner(bytes, purpose);
+        ledger::sample(match &answer {
+            Ok(Some(_)) => "acquire",
+            Ok(None) => "refuse",
+            Err(_) => "aborted",
+        });
+        answer
+    }
+
+    fn reserve_inner(
+        &self,
+        bytes: usize,
+        purpose: Reservation,
+    ) -> io::Result<Option<(Charge, u64)>> {
         if matches!(purpose, Reservation::Posting(_) | Reservation::Coverage)
             && bytes > self.limit / 2
         {
@@ -415,6 +432,10 @@ impl Plan {
 }
 
 impl DiskIndex<3> {
+    fn observed_pool(&self) -> Option<(usize, Arc<AtomicUsize>)> {
+        self.packed.as_ref().map(|p| (p.limit, p.available.clone()))
+    }
+
     fn project(&self, plan: Plan, check: &dyn Fn()) -> io::Result<Option<Arc<Posting>>> {
         let n = plan.rows();
         let (key, range, layout, cost) = match plan {
@@ -549,6 +570,34 @@ impl DiskIndex<3> {
 /// Plan the intersection above the permutation layer. No single index
 /// owns the join or controls the other inputs' frame or cache lifetimes.
 pub(crate) fn intersect_tails<'a>(
+    indexes: &[Option<DiskIndex<3>>],
+    lists: impl ExactSizeIterator<Item = (&'a DiskIndex<3>, Key)>,
+    check: &dyn Fn(),
+    emit: Option<&mut dyn FnMut(TermId)>,
+) -> io::Result<Option<u64>> {
+    if std::env::var("TL_PACKED_LEDGER").as_deref() != Ok("serial") {
+        return intersection(indexes, lists, check, emit);
+    }
+    let log = ledger::Scope::begin(std::array::from_fn(|i| {
+        indexes.get(i)?.as_ref()?.observed_pool()
+    }));
+    let result = match emit {
+        Some(send) => intersection(
+            indexes,
+            lists,
+            check,
+            Some(&mut |id| {
+                ledger::sample("emit");
+                send(id);
+            }),
+        ),
+        None => intersection(indexes, lists, check, None),
+    };
+    log.finish(&result);
+    result
+}
+
+fn intersection<'a>(
     indexes: &[Option<DiskIndex<3>>],
     mut lists: impl ExactSizeIterator<Item = (&'a DiskIndex<3>, Key)>,
     check: &dyn Fn(),
