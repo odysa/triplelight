@@ -1,11 +1,12 @@
 //! Standalone process for one graph and one index. In-memory diagnostics.
 //! Sorted input construction and the independent oracle are outside timings.
-#[path = "../contract.rs"]
+#[path = "../../contract.rs"]
 mod contract;
-#[path = "../permutations.rs"]
+#[path = "../../permutations.rs"]
 mod permutations;
-#[path = "mod.rs"]
+#[path = "../mod.rs"]
 pub mod radical;
+#[path = "../selection.rs"]
 mod selection;
 use contract::{Index, Order, Triple, Work, ORDERS};
 use permutations::Copies;

@@ -243,7 +243,7 @@ without an allow file.
 
 ## Diagnostic study design
 
-The [process driver](../bench/vldb/unified/radical/ledger.py) records
+The [process driver](../bench/vldb/unified/radical/study/ledger.py) records
 individual samples, metered work and every failed attempt. Each process
 uses one relation on one graph. The independent three- and six-order
 compressed controls come from b8429a0d. The primary intervention is
@@ -296,9 +296,9 @@ production manifest, HTTP service or integrated SPARQL evaluator.
 
 ```sh
 cd bench/vldb/unified/radical
-rustc +1.100.0 --edition=2021 -O -D warnings experiment.rs -o "$OUT/study"
-python3 -B ledger.py "$OUT/study.gz" --exe "$OUT/study" --sources "$SOURCE"
-python3 -B ledger.py "$OUT/study.gz" > "$OUT/study.json"
+rustc +1.100.0 --edition=2021 -O -D warnings study/experiment.rs -o "$OUT/study"
+python3 -B study/ledger.py "$OUT/study.gz" --exe "$OUT/study" --sources "$SOURCE"
+python3 -B study/ledger.py "$OUT/study.gz" > "$OUT/study.json"
 ```
 
 Omit the sources flag for synthetic-only runs. A small run with
@@ -644,7 +644,7 @@ adds one token to either grouped representation. Compare all paired
 layouts and both single-map directions for maximal runs, using
 
 ```sh
-python3 -B ledger.py "$OUT/runs.gz" --exe "$OUT/study" --sources "$SOURCE" \
+python3 -B study/ledger.py "$OUT/runs.gz" --exe "$OUT/study" --sources "$SOURCE" \
   --graphs identical cluster stripe five hub random wide shift cuts \
   --layouts flat balanced local runs runs-forward runs-reverse
 ```
@@ -866,9 +866,9 @@ blocks the complete comparison.
 
 ```sh
 cd bench/vldb/unified/radical
-rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
-python3 -B paths.py "$OUT/paths.gz" --exe "$OUT/paths" --sources "$SOURCE"
-python3 -B paths.py "$OUT/paths.gz" > "$OUT/paths.json"
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
+python3 -B study/paths.py "$OUT/paths.gz" --exe "$OUT/paths" --sources "$SOURCE"
+python3 -B study/paths.py "$OUT/paths.gz" > "$OUT/paths.json"
 ```
 
 ### Supplied citation endpoint product
@@ -889,6 +889,126 @@ come from Python. No real timing is reported.
 
 ```sh
 cd bench/vldb/unified/radical
-rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
-python3 -B paired.py "$SOURCE" "$OUT/paths" > "$OUT/citations-demand.json"
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
+python3 -B study/paired.py "$SOURCE" "$OUT/paths" > "$OUT/citations-demand.json"
 ```
+
+## One external label sort with exact boundary stitching
+
+The monolithic builder holds all input rows and sorts maximal runs by
+their start before sorting tokens by label. The stream interface
+`Relation::streamed(input, scratch, cap, stitch)` consumes a fallible
+iterator of sorted SPO triples. It keeps the existing reverse-oriented
+wire and opener. It rejects decreasing input, a zero cap or a nonempty
+caller-provided scratch file. Duplicate triples are discarded before
+block accounting. The caller owns the file, including any partial spill
+after an error.
+
+```mermaid
+flowchart LR
+    subgraph Monolithic
+      A[All SPO] --> B[All run records]
+      B --> C[Sort by span]
+      C --> D[Sort by label]
+      D --> E[Sort catalog by object]
+    end
+    subgraph Streamed
+      R[Next star] --> F[One block of stars]
+      F --> G[Local runs]
+      G --> H[Active boundary labels]
+      H --> G
+      G --> I[Provisional local slots]
+      H --> J[Sparse endpoint updates]
+      I --> K[Sorted runs on disk]
+      J --> L[Final intervals and slot translation]
+      K --> M[One merge by label and provisional slot]
+      L --> M
+      M --> P[Packed incidence and catalog]
+      P --> O[Merge ordered predicate streams]
+    end
+```
+
+Let b be the input block cap in distinct triples. Keep one pending
+star and one block of complete stars, each bounded by b. If adding the
+next star would exceed b, finish the current block first. A star larger
+than b is emitted as an isolated singleton head, streaming the remaining
+labels directly. No block contains part of a star. Such a star prevents
+sharing across both neighboring boundaries. Its triples remain exact.
+The output need not match the globally optimal run image in this case.
+
+**Provisional slots.** Compute maximal runs independently in each
+ordinary block. A label run starting after the first rank is new.
+For a label present at the first rank consult the sorted list of labels
+active at the previous block's last rank. On a match, extend the old
+token's end and keep its original local slot. Otherwise allocate the
+next local slot and append (p,o,slot) to the external sort. For a
+continuation through multiple blocks keep the same original slot.
+Only labels active at the final rank of a block enter the next boundary
+list. Consecutive local records for the same span form a provisional
+head after excluding continuations. The no-stitch control empties the
+boundary list at every cut.
+
+With no oversize star this creates exactly one slot for every global
+maximal run. Indeed a new slot is created exactly when a previously
+absent label becomes present. The saving over independent blocks equals
+the sum of adjacent-star intersection sizes at the ordinary block cuts.
+A cut adjacent to a giant can lose at most the smaller of the two
+endpoint degrees. These statements concern token count, with all head
+and directory bytes separately charged.
+
+**Restoring the exact ordering.** Only provisional heads reaching
+the end of their block can extend. For a fixed start this head was
+already the longest, so all extended subgroups remain before the other
+heads with the same start. For each changed slot keep only the largest
+new end. Within the affected head place extended labels first, ordered
+by decreasing final end then original slot. Put the unchanged labels
+after these, preserving their order. An unchanged slot i shifts right
+by exactly the number of extended slots originally after i in the
+same head. Thus a sorted table with one entry per changed slot suffices.
+Look up the first change at or after i. An equal slot has an explicit
+replacement. A later change in the same head carries the number of
+changes remaining there. Otherwise i keeps its original position.
+
+Within an exact span, original local slot order equals label order.
+Separate maximal runs for the same label have strictly different starts.
+The slot correction therefore cannot change the order within any one
+label's postings. Sort once externally by (p,o,provisional slot) and
+apply the correction during the final merge. No second token reorder
+is needed. The resulting head numbering, label order and incidence
+permutation coincide with the monolithic maximal-run builder when
+there are no giant cuts. Cycle shortcuts are deterministic. Tests
+compare whole serialized images for all 2,401 four-subject fixtures at
+four caps, plus a multi-boundary case where a shared head splits into
+many end groups. Separate tests reopen both controls, externally split
+a degree-4,097 star and reject input and scratch errors.
+
+**Merge and accounting.** Buffer at most b provisional records, sort
+and append one run per full buffer. At end flush the tail. Merge the
+runs using one file descriptor with explicit offsets, a priority queue
+and small readahead windows. Readahead totals at most 8 MiB plus one
+record per run. The spill occupies exactly 24C bytes for C emitted
+tokens, written and read once. This is logical file traffic. The
+operating system can retain pages. Neither write caching nor cold I/O
+is controlled. In the sorted catalog each predicate's object IDs
+already increase. Merge the P sorted predicate groups to construct
+the OP catalog order in O(D log(P+1)) time with O(P) heap positions,
+instead of a second external catalog sort.
+
+For N distinct rows, J boundary continuation events, K distinct
+extended slots and f = ceil(C/b), local sorting and boundary search
+cost O(N log(b+1)). The update and correction stages cost at most
+O(J log(J+1) + C log(K+1)). External heap merging costs
+O(C log(f+1)). Column packing and cycle construction add linear work.
+The uncompressed input and local sort stages use O(b) records, with
+O(f) spill descriptors. The implementation additionally keeps the
+output resident, O(S + H + D + P + J) metadata positions, and linear
+bits plus sampled cycle pointers for validating the permutation.
+These last terms can still grow with the input. This bounds row
+staging and external sort traffic without promising constant total
+RAM or a billion-triple result.
+
+The prior standalone structure check exposed a wide directory when
+the streaming code was added. Each core mechanism now owns its own
+module tree. Independent executable studies and their Python drivers
+live in `radical/study/`. The index surface in `radical/mod.rs`
+and the common contract are unchanged.

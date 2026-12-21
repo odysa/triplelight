@@ -23,39 +23,70 @@ pub(super) struct Column {
     words: Vec<u64>,
 }
 
-impl Column {
-    pub fn new(values: &[u64]) -> Self {
-        let base = values.iter().copied().min().unwrap_or_default();
-        let max = values.iter().copied().max().unwrap_or_default() - base;
-        let width = (64 - max.leading_zeros()) as usize;
-        let mut words = vec![0; (values.len() * width).div_ceil(64)];
-        if width > 0 {
-            for (i, v) in values.iter().enumerate() {
-                let bit = i * width;
-                let (word, offset) = (bit / 64, bit % 64);
-                words[word] |= (v - base) << offset;
-                if offset + width > 64 {
-                    words[word + 1] |= (v - base) >> (64 - offset);
+/// Append values after learning the range, without retaining a raw copy.
+pub(super) struct Writer {
+    col: Column,
+}
+
+impl Writer {
+    pub fn new(base: u64, max: u64) -> Self {
+        let width = (64 - (max - base).leading_zeros()) as usize;
+        Self {
+            col: Column {
+                base,
+                len: 0,
+                width,
+                words: Vec::new(),
+            },
+        }
+    }
+    pub fn reserve(&mut self, n: usize) {
+        self.col.words.reserve((n * self.col.width).div_ceil(64));
+    }
+    pub fn push(&mut self, value: u64) {
+        let c = &mut self.col;
+        let bits = value - c.base;
+        debug_assert!(c.width == 64 || bits < (1u64 << c.width));
+        if c.width > 0 {
+            let offset = c.len * c.width % 64;
+            if offset == 0 {
+                c.words.push(bits);
+            } else {
+                *c.words.last_mut().unwrap() |= bits << offset;
+                if offset + c.width > 64 {
+                    c.words.push(bits >> (64 - offset));
                 }
             }
         }
-        Self {
-            base,
-            len: values.len(),
-            width,
-            words,
-        }
+        c.len += 1;
     }
-
+    pub fn finish(self) -> Column {
+        self.col
+    }
+}
+impl Column {
+    pub fn new(values: &[u64]) -> Self {
+        let base = values.iter().copied().min().unwrap_or_default();
+        let max = values.iter().copied().max().unwrap_or_default();
+        let mut out = Writer::new(base, max);
+        out.reserve(values.len());
+        for &v in values {
+            out.push(v);
+        }
+        out.finish()
+    }
     /// Remove the compulsory unit gap from a strictly increasing column.
     pub fn increasing(values: &[u64]) -> Self {
-        Self::new(
-            &values
-                .iter()
-                .enumerate()
-                .map(|(i, x)| x - i as u64)
-                .collect::<Vec<_>>(),
-        )
+        let Some(&base) = values.first() else {
+            return Self::new(&[]);
+        };
+        let max = *values.last().unwrap() - (values.len() - 1) as u64;
+        let mut out = Writer::new(base, max);
+        out.reserve(values.len());
+        for (i, &value) in values.iter().enumerate() {
+            out.push(value - i as u64);
+        }
+        out.finish()
     }
     pub fn len(&self) -> usize {
         self.len

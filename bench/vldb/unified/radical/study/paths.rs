@@ -1,9 +1,10 @@
 //! One graph, layout and start. The direct method pays for its entire
 //! query graph. Indexed search stops when all distinct targets are found.
-#[path = "../contract.rs"]
+#[path = "../../contract.rs"]
 pub mod contract;
-#[path = "mod.rs"]
+#[path = "../mod.rs"]
 pub mod radical;
+#[path = "../selection.rs"]
 mod selection;
 
 use contract::{Index, Triple, Work};

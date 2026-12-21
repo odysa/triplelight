@@ -78,7 +78,7 @@ does not imply low byte traffic.
 
 ```sh
 cd bench/vldb/unified/radical
-python3 -B ledger.py results/balanced-1m.gz | cmp - results/balanced-1m.json
+python3 -B study/ledger.py results/balanced-1m.gz | cmp - results/balanced-1m.json
 ```
 
 ## Matched grouping ablation
@@ -120,7 +120,7 @@ on these graphs.
 
 ```sh
 cd bench/vldb/unified/radical
-python3 -B ledger.py results/local-1m.gz | cmp - results/local-1m.json
+python3 -B study/ledger.py results/local-1m.gz | cmp - results/local-1m.json
 ```
 
 ## Single incidence mapping
@@ -185,7 +185,7 @@ an execution benefit.
 
 ```sh
 cd bench/vldb/unified/radical
-python3 -B ledger.py results/cycles-1m.gz | cmp - results/cycles-1m.json
+python3 -B study/ledger.py results/cycles-1m.gz | cmp - results/cycles-1m.json
 ```
 
 ## Maximal runs and crossing spans
@@ -242,7 +242,7 @@ ancestor-only execution path.
 
 ```sh
 cd bench/vldb/unified/radical
-python3 -B ledger.py results/runs-1m.gz | cmp - results/runs-1m.json
+python3 -B study/ledger.py results/runs-1m.gz | cmp - results/runs-1m.json
 ```
 
 ## Positive reachability, including setup
@@ -294,7 +294,7 @@ therefore cannot establish elapsed-time improvements.
 
 ```sh
 cd bench/vldb/unified/radical
-python3 -B paths.py results/path-weighted.gz | cmp - results/path-weighted.json
+python3 -B study/paths.py results/path-weighted.gz | cmp - results/path-weighted.json
 ```
 
 ## Exact paired citation demand
@@ -314,6 +314,6 @@ bidirectional meet algorithm. No timing or HTTP result is inferred.
 
 ```sh
 cd bench/vldb/unified/radical
-rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
-python3 -B paired.py "$SOURCE" "$OUT/paths" | cmp - results/citations-demand.json
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/paths"
+python3 -B study/paired.py "$SOURCE" "$OUT/paths" | cmp - results/citations-demand.json
 ```

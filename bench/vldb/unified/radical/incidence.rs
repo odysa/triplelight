@@ -46,7 +46,7 @@ impl Builder {
         let lookup = match self.route {
             Routing::Mirrored => Lookup::Mirrored(Column::new(&self.transpose)),
             Routing::Forward => Lookup::Forward(Shortcuts::build(&direct).unwrap()),
-            Routing::Reverse => Lookup::Reverse(Shortcuts::build(&direct).unwrap()),
+            Routing::Reverse => return Map::reverse(direct).unwrap(),
         };
         Map { direct, lookup }
     }
@@ -81,6 +81,11 @@ fn group(offsets: &Column, tokens: usize, pos: usize, w: &mut Work) -> usize {
 }
 
 impl Map {
+    pub fn reverse(direct: Column) -> io::Result<Self> {
+        let lookup = Lookup::Reverse(Shortcuts::build(&direct)?);
+        Ok(Self { direct, lookup })
+    }
+
     pub fn owner(&self, pos: usize, offsets: &Column, w: &mut Work) -> usize {
         let local = match &self.lookup {
             Lookup::Mirrored(_) => return self.direct.get(pos, w) as usize,

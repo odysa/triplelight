@@ -10,6 +10,7 @@ pub use incidence::Routing;
 mod packed;
 pub mod reach;
 mod spans;
+pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use packed::{invalid, Column};
