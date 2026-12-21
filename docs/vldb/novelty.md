@@ -18,8 +18,9 @@ and supplies no measurements for this argument. Papers below are primary
 articles or author copies of published work. The search on 21 December 2026
 covered compressed RDF permutations, direct execution over packed arrays,
 factorized aggregation, multi-pair graph search, dynamic hitting sets, online
-covering, set-request paging and positive body chasing. It is a focused
-prior-art review. Priority remains open.
+covering, set-request paging, positive body chasing, succinct binary
+and ternary relations, graph grammars, tensor indexes and cell probes.
+It is a focused prior-art review. Priority remains open.
 
 ## 1. Storage and construction
 
@@ -47,6 +48,41 @@ kept the writer fixed while changing the call allowance. On a LUBM-like
 fixture, fewer modeled calls increased both stored and full-pass bytes
 yet improved both first-request HTTP totals. Neither storage nor the
 pass model predicts observed latency alone.
+
+### Level 4 and the single-payload claim
+
+The [registration](roadmap.md) separates candidate designs from
+measurements. Six logical orders, bidirectional navigation and direct
+execution over a compressed representation all have precedents.
+Distinguish a **logical view**, one **self-sufficient encoding** and
+**small redundancy in bits**. The first need not imply either of the
+others. These are independent checks of published work against the
+research question, with no design or performance assumptions about
+the competing prototypes.
+
+| Primary source | What already exists | Discriminating comparison |
+|---|---|---|
+| [HDT](https://aic.ai.wu.ac.at/~polleres/publications/fern-etal-2013-HDT-JWS.pdf#page=10) and [HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf) | Compact dictionary and triple components, bitmap-delimited lists and additional structures for reverse access. | Match dictionary and IDs or charge translation, all reverse structures, missing-pattern scans, checksum and reopen costs. |
+| [The Ring](https://aidanhogan.com/docs/ring-graph-wco.pdf) and [compressed multijoins, §§4–5](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf#page=18) | **One bidirectional Ring already handles all six orders needed by Leapfrog Triejoin.** Cyclic navigation over a compressed relation is the closest precedent for this access claim. | Match six ordered streams and leap operations, showing both directions, prefix lengths, first row, complete scans, preparation, bytes and cold locality. A four-index ablation cannot answer this comparison. |
+| [RDFCSA](https://link.springer.com/article/10.1007/s11227-022-04890-w), [LTJ extension, §4](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf#page=14) and [xCompactLTJ, §3.3](https://link.springer.com/article/10.1007/s00778-025-00945-5) | Circular SPO suffix sorting serves triple patterns and binary joins. The LTJ extension adds an OPS compressed suffix array to leap in the other direction. Partial trie switching represents 12 of 18 trie levels in xCompactLTJ. | Distinguish triple-pattern coverage from order-preserving next and seek. Count both CSAs or every partial trie, and charge switching and restart work. |
+| [Barbay, Claude and Navarro, §§5–6](https://users.dcc.uchile.cl/~jbarbay/Publications/2013-IC-CompactBinaryRelationRepresentationsWithRichFunctionality-BarbayClaudeNavarro.pdf#page=10) and [K²-triples](https://arxiv.org/pdf/1310.4954#page=18) | Wavelet-based binary relations support rich range operations. Compressed predicate matrices handle both axes and joins within and across axes. | Price all predicate lookup structures, wildcard predicates, unequal endpoint alphabets, random probes and long scans. Compare compressed work at fixed answer order and degree. |
+| [Interleaved K²-tree, §§3–4](https://arxiv.org/pdf/1707.02759#page=6) and [BMatrix](https://arxiv.org/pdf/2002.11622#page=2) | Ternary indexing can interleave per-partition matrices. BMatrix uses two endpoint incidence matrices with an auxiliary structure. Both address limitations of many separate predicate partitions. | Vary predicate count and skew independently of graph size. Include shared subtree dictionaries, tile padding, remaps and every link between incidence structures. |
+| [HDT predicate families in RDF-TR](https://research.wu.ac.at/ws/files/18758092/HDTpp_journal_Submission_2019%20%288%29.pdf#page=18), [Tentris](https://link.springer.com/chapter/10.1007/978-3-030-62419-4_4) and [Hashing the Hypertrie, §§3–4](https://link.springer.com/chapter/10.1007/978-3-031-19433-7_4) | Shared subject signatures, type-enriched predicate families, tensor slices and deduplication of equal nodes have direct RDF precedents. | Disentangle repeated predicate sets, equal neighborhoods, repeated subrelations and identical query answers. Test collision-safe reconstruction, ordering, updates where claimed, and the irregular case with almost no sharing. |
+| [Qdags, §3.2](https://drops.dagstuhl.de/storage/00lipics/lipics-vol155-icdt2020/LIPIcs.ICDT.2020.21/LIPIcs.ICDT.2020.21.pdf#page=6), [Maneth and Peternek](https://doi.org/10.1016/j.is.2018.03.002) and [gRDF, §3](https://www.mdpi.com/1424-8220/22/7/2545) | Quadtree completion supports compact joins. Graph grammars compress repeated substructures and can directly answer reachability. RDF compression combining grammar replacement and K² structures exists. | Show what is shared across repeated blocks and what must expand for six sorted views. Measure the cost of an exact weighted path count, a bag-producing query, negative endpoints and certificate reuse. A grammar-size reduction alone cannot establish a query gain. |
+
+**Lower bounds.** [Golynski, SODA 2009](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
+studies succinct cell-probe bounds including access to a permutation
+and its inverse. [Garg et al., CCC 2026](https://doi.org/10.4230/LIPIcs.CCC.2026.41)
+develop a general framework for systematic structures with a sketch.
+The [directory argument](navigation.md) specializes to full reverse
+lists and a guaranteed fraction of fast answers on every graph.
+The no-probe case is a counting exercise. A modal bin is a repetition
+code. The additional argument allows the identity of fast queries to
+depend on probe results while some coordinates finish cheaply on every
+graph with the same directory. Its tight regime optimizes directory
+states alone. A payload-dependent answer need not obey a bound for
+promised fast coordinates. Neither case establishes a total-space
+limit for a particular RDF graph or a lower bound on cache misses.
 
 ## 2. Compressed access and intermediate multiplicity
 
