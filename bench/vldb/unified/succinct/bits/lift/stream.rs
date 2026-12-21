@@ -105,7 +105,7 @@ impl Matrix {
         let depth = self.layers.len() - remaining;
         let mut gates = [Gate::default(); 32];
         let mut interval = region.clone();
-        debug_assert!(!self.lsd && depth > 0);
+        debug_assert!(depth > 0 && (!self.lsd || remaining == 0));
         for (d, gate) in gates[..depth].iter_mut().enumerate() {
             let plane = &self.layers[d];
             gate.at = interval.start;

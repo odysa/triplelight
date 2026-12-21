@@ -2,7 +2,7 @@
 //! fixed high-O prefix preserves its input order. Within a predicate,
 //! the induced PS ordinals also increase, then map to rising SP ranks.
 mod owners;
-use super::{footprint, width, Sink, Span, Sweep, Work};
+use super::{width, Sink, Span, Sweep, Work};
 use crate::contract::Order;
 use owners::Owners;
 use std::sync::OnceLock;
@@ -195,6 +195,7 @@ impl Sweep<'_> {
         order: Order,
         prefix: &[u64],
         threshold: usize,
+        fallback: bool,
         w: &mut Work,
         emit: &mut Sink,
     ) -> bool {
@@ -214,19 +215,10 @@ impl Sweep<'_> {
             let reuse = std::env::var("TL_SUCCINCT_STEP").as_deref() != Ok("seek");
             (cap, reuse)
         });
-        if slots == 0 {
+        if slots == 0 || (slots == usize::MAX) != fallback {
             return false;
         }
-        let capacity = if slots == usize::MAX {
-            let packed = order[0] != 2
-                || width(self.index.domain[0].len()) + width(self.index.domain[1].len()) <= 32;
-            if packed && footprint(self.cuts.len()) <= self.budget {
-                return false;
-            }
-            1 << 20
-        } else {
-            slots
-        };
+        let capacity = if fallback { 1 << 20 } else { slots };
         self.tiled(order, prefix, (capacity, threshold, reuse), w, emit)
     }
 
