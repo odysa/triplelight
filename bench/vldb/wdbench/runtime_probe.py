@@ -9,7 +9,7 @@ import re
 import subprocess
 from types import SimpleNamespace
 
-from budget_report import records, validate
+from budget_report import finish, records, validate
 from prepare import digest
 from run import canonical, check_body
 from worker import session
@@ -59,9 +59,9 @@ def expected():
     )
 
 
-def run(binary, config):
+def run(binary, config, path):
     attempts = []
-    with session("ids", binary, config) as worker:
+    with path.open("x") as sink, session("ids", binary, config) as worker:
         for key in ORDER:
             sample, body = worker.ask(QUERIES[key])
             if body is not None:
@@ -73,6 +73,8 @@ def run(binary, config):
                     sample["typed"] = canonical(body, True)
             attempts.append(dict(case=key, status=sample["status"], start=sample["start"],
                                  typed=sample.get("typed")))
+            print(json.dumps(attempts[-1], sort_keys=True), file=sink, flush=True)
+        finish(worker)
     return attempts
 
 
@@ -93,12 +95,9 @@ def capture(args):
         cfg = SimpleNamespace(store=store, cache_mb=32, timeout=60, grace=2, startup_timeout=120,
                               memory_mb=memory, max_rows=100000, max_bytes=64 << 20, expected_triples=LARGE+SMALL,
                               memory_log=log, memory_spill_rows=force)
-        samples = run(args.binary, cfg)
+        samples = run(args.binary, cfg, args.private / f"requests-{memory}-{kind}.jsonl")
         row = dict(memory_mib=memory, mode=kind, samples=samples)
         runs.append(row)
-        # Keep completed requests even if a later worker or receipt fails.
-        with (args.private / "completed.jsonl").open("a") as sink:
-            print(json.dumps(row, sort_keys=True), file=sink)
         if log is not None:
             reports = records(log, len(samples), memory, force)
             for sample, report in zip(samples, reports, strict=True):
