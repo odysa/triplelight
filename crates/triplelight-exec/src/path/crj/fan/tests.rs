@@ -119,6 +119,33 @@ fn every_three_node_graph_matches_nested_loops_in_both_orientations() {
                             .map(|i| crj.verdicts.demand(i))
                             .collect();
                         assert_eq!(emitted, order);
+                        for share in [false, true] {
+                            let walk = Walk {
+                                predicate: Some(TermId(8)),
+                                reverse,
+                                zero,
+                                once: false,
+                            };
+                            let engine = Crj::new(&graph, walk, &cfg, None, 0, None).unwrap();
+                            actual.clear();
+                            let mut passes = 0;
+                            let count = engine.rescan_fan(
+                                share,
+                                normal,
+                                |visit| {
+                                    passes += 1;
+                                    for (i, group) in groups.iter().enumerate() {
+                                        let v: Vec<_> =
+                                            group.iter().map(|&j| TermId(ids[j])).collect();
+                                        visit(TermId(i as u64 + 1), &v)?;
+                                    }
+                                    Some(())
+                                },
+                                |c, x, y| actual.push((c, x, y)),
+                            );
+                            assert_eq!((count, passes), (Some(28), 2));
+                            assert_eq!(actual, expected, "rescan {share} graph={bits}");
+                        }
                     }
                 }
             }
@@ -270,5 +297,102 @@ fn cached_squares_charge_only_first_occurrences_and_suppress_online_tape() {
         );
         assert_eq!(skipped, rows - calls);
         assert_eq!(bytes == 0, plan == Plan::Online);
+    }
+}
+
+#[test]
+fn releasing_the_solver_preserves_only_exact_exceptions() {
+    let cfg = Config {
+        mode: Mode::Sink {
+            wide: true,
+            solo: false,
+        },
+        log: None,
+        trace: None,
+    };
+    for dense in [false, true] {
+        let graph = Triples::new(if dense {
+            &[[1, 8, 2], [2, 8, 1]][..]
+        } else {
+            &[[1, 8, 2]][..]
+        });
+        let terms = [TermId(1), TermId(2)];
+        for share in [false, true] {
+            for capacity in [1, 1 << 20] {
+                let budget = MemoryBudget::new(capacity);
+                let walk = Walk {
+                    predicate: Some(TermId(8)),
+                    reverse: false,
+                    zero: false,
+                    once: false,
+                };
+                let join = Crj::new(&graph, walk, &cfg, Some(&budget), 0, None).unwrap();
+                let mut outputs = 0;
+                let count = join.rescan_fan(
+                    share,
+                    true,
+                    |visit| visit(TermId(10), &terms),
+                    |_, _, _| {
+                        // One retained pair uses a four-entry record allocation
+                        // and eight slots. A uniform verdict needs no table.
+                        assert_eq!(budget.used(), if dense { 0 } else { 4 * 16 + 8 * 4 });
+                        outputs += 1;
+                    },
+                );
+                assert_eq!(budget.used(), 0);
+                if capacity == 1 {
+                    assert_eq!((count, outputs), (None, 0))
+                } else {
+                    assert_eq!((count, outputs), (Some(4), if dense { 4 } else { 1 }))
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn unfinished_or_lost_replay_cannot_publish_any_output() {
+    let mut space = Space::new(None, 0, None).unwrap();
+    assert!(
+        Selection::compile(
+            2,
+            |i| (i == 0).then_some(((TermId(1), TermId(2)), true)),
+            &mut space
+        )
+        .is_none()
+    );
+    let cfg = Config {
+        mode: Mode::Meeting,
+        log: None,
+        trace: None,
+    };
+    let graph = Triples::new(&[[1, 8, 2]]);
+    for fail in [true, false] {
+        let walk = Walk {
+            predicate: Some(TermId(8)),
+            reverse: false,
+            zero: false,
+            once: false,
+        };
+        let mut pass = 0;
+        let join = Crj::new(&graph, walk, &cfg, None, 0, None).unwrap();
+        let mut rows = vec![];
+        let ok = join.rescan_fan(
+            true,
+            true,
+            |visit| {
+                pass += 1;
+                visit(TermId(4), &[TermId(1), TermId(2)])?;
+                if pass == 1 {
+                    visit(TermId(5), &[TermId(2)])?
+                } else if fail {
+                    return None;
+                }
+                Some(())
+            },
+            |c, x, y| rows.push((c, x, y)),
+        );
+        assert_eq!(rows.len(), 1);
+        assert!(ok.map(|_| rows).is_none());
     }
 }

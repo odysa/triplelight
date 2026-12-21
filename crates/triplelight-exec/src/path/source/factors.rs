@@ -23,6 +23,7 @@ enum Policy {
     Filter,
     Masked(Reuse),
     Prefix(FanPlan),
+    Rescan(bool),
     Count(rectangle::Strategy),
 }
 
@@ -30,6 +31,8 @@ fn policy() -> Option<Policy> {
     static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
     *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
         Ok("1") => Some(Policy::Filter),
+        Ok("fan-rescan") => Some(Policy::Rescan(true)),
+        Ok("fan-rescan-all") => Some(Policy::Rescan(false)),
         Ok("fan-online") => Some(Policy::Prefix(FanPlan::Online)),
         Ok("fan-bag") => Some(Policy::Prefix(FanPlan::Bag)),
         Ok("fan-prefix") => Some(Policy::Prefix(FanPlan::Prefix)),
@@ -189,6 +192,19 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             target,
             count: 0,
         };
+        if let [a,b] = patterns
+            && self.stats.is_none()
+            && !self.force_wide_tables
+            && !self.auto_wide_tables
+            && let (
+                [Slot::Var(c), Slot::Const(Some(p)), Slot::Var(x)],
+                [Slot::Var(d), Slot::Const(Some(q)), Slot::Var(y)],
+            ) = (self.slots(a), self.slots(b))
+            && c == d && p == q && c != x && c != y
+            && ((x == source && y == target) || (x == target && y == source))
+        {
+            return self.filtered_fan(p, [c,x,y], &input[0], batch)
+        }
         let result = if let Some(plan) = self.domain_plan(patterns, [source, target]) {
             self.domain_filter(plan, &input[0], &mut batch)
         } else {
@@ -196,6 +212,56 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         batch.crj.finish_producer(batch.count, result.is_some());
         result
+    }
+
+    fn filtered_fan(
+        &self,
+        predicate: TermId,
+        [c,x,y]: [usize;3],
+        initial: &Row,
+        mut batch: Demands<'_>,
+    ) -> Option<Vec<Row>> {
+        let limit = self.budget.map_or(65536, |b| (b.available() / 128).min(65536)) as usize;
+        let _held = self.reserve(limit as u64 * 8);
+        let mut group = Vec::with_capacity(limit);
+        let mut out = self.list(self.row_bytes());
+        let mut row = initial.clone();
+        let normal = x == batch.source;
+        let mut emit = |center, first, second| {
+            row[c] = center;
+            row[x] = first;
+            row[y] = second;
+            out.push_with(|| row.clone());
+        };
+        let scan = |scratch: &mut Vec<TermId>, visit: &mut dyn FnMut(TermId, &[TermId]) -> Option<()>| {
+            on_data!(self, |g| fan(g, predicate, scratch, visit, || self.check()))
+        };
+        let result = match policy()? {
+            Policy::Rescan(share) => {
+                batch.crj.rescan_fan(share, normal, |visit| {
+                    group.clear();
+                    scan(&mut group, visit)
+                }, emit)?;
+                return Some(out.values);
+            }
+            Policy::Prefix(plan) => batch.crj.prefixed_fan(plan, normal, &mut group, scan, emit),
+            Policy::Masked(reuse) => batch.crj.masked_fan(reuse, self.budget, normal,
+                |visit| scan(&mut group, visit), emit),
+            _ => {
+                let result = scan(&mut group, &mut |center, members| {
+                    for &a in members {
+                        for &b in members {
+                            let (s,t) = if normal { (a,b) } else { (b,a) };
+                            if batch.test(s,t)? { emit(center, a, b) }
+                        }
+                    }
+                    Some(())
+                });
+                result.map(|_| batch.count)
+            }
+        };
+        batch.crj.finish_producer(result.unwrap_or(batch.count), result.is_some());
+        result.map(|_| out.values)
     }
 
     fn produce_demands(
@@ -215,50 +281,6 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             let mut out = self.list(self.row_bytes());
             let mut row = input[0].clone();
             let mut emit = |r: &Row| out.push_with(|| r.clone());
-            if let (
-                [Slot::Var(c), Slot::Const(Some(p)), Slot::Var(x)],
-                [Slot::Var(d), Slot::Const(Some(q)), Slot::Var(y)],
-            ) = (a, b)
-                && c == d
-                && p == q
-                && c != x
-                && c != y
-                && endpoints(x, y)
-            {
-                let limit = self
-                    .budget
-                    .map_or(65536, |b| (b.available() / 128).min(65536))
-                    as usize;
-                let _held = self.reserve(limit as u64 * 8);
-                let mut group = Vec::with_capacity(limit);
-                if let Some(Policy::Prefix(plan)) = policy() {
-                    batch.count = batch.crj.prefixed_fan(plan, x == s, &mut group,
-                        |scratch, visit| on_data!(self, |g| fan(g, p, scratch, visit, || self.check())),
-                        |center, first, second| {
-                            row[c] = center;
-                            row[x] = first;
-                            row[y] = second;
-                            emit(&row);
-                        })?;
-                    return Some(out.values);
-                }
-                if let Some(Policy::Masked(reuse)) = policy() {
-                    batch.count = batch.crj.masked_fan(reuse, self.budget, x == s,
-                        |visit| on_data!(self, |g| fan(g, p, &mut group, visit, || self.check())),
-                        |center, first, second| {
-                            row[c] = center;
-                            row[x] = first;
-                            row[y] = second;
-                            emit(&row);
-                        })?;
-                } else {
-                    on_data!(self, |g| fan(g, p, &mut group, |center, members| {
-                        row[c] = center;
-                        batch.product(&mut row, x, members, members, &mut emit)
-                    }, || self.check()))?;
-                }
-                return Some(out.values);
-            }
             if let (Some((x, px, kx)), Some((y, py, ky))) = (axis(&a), axis(&b))
                 && endpoints(x, y)
             {
@@ -306,7 +328,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let policy = policy()?;
-        if matches!(policy, Policy::Filter | Policy::Masked(_) | Policy::Prefix { .. }) { return None; }
+        if matches!(policy, Policy::Filter | Policy::Masked(_) | Policy::Prefix(_) | Policy::Rescan(_)) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
         };
@@ -341,7 +363,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (n, m) = (self.count(p, &k), self.count(q, &h));
         let slots = rectangle::strip_slots();
         let (strategy, slots) = match policy {
-            Policy::Filter | Policy::Masked(_) | Policy::Prefix { .. } => return None,
+            Policy::Filter | Policy::Masked(_) | Policy::Prefix(_) | Policy::Rescan(_) => return None,
             Policy::Count(strategy) => (strategy, slots),
             Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
         };
