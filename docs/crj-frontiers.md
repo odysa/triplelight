@@ -110,6 +110,16 @@ tracked query allocations, including both buffers during growth and
 incremental packed probe bytes. It excludes process RSS, fixed stack
 metadata and OS caches.
 
+Two cyclic sink tests exposed a false assumption about rollback. They
+required refusal at one byte below the unconstrained peak. With adaptive
+growth both queries finished there. The boundary test now retries at one
+byte below each lower successful peak until the next attempt declines.
+It checks the full result, retained input on refusal, and zero outstanding
+charges after every attempt. Each step reduces the integer budget, so
+the test terminates without assuming completion is monotone in the cap.
+It repeats the final adjacent budgets through the replay path and
+still requires immediate refusal under fixed growth.
+
 No policy changes the number or order of logical search events on a
 completed traversal. This preserves the underlying event-count comparison
 to a fixed-stream oracle. It establishes no CPU-time, cache-miss or
