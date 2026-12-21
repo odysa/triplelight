@@ -267,6 +267,10 @@ kernel caching, seek latency, page residency, allocator overhead,
 branch costs and CPU time remain unmeasured. This panel alone
 cannot justify enabling either optimization by default.
 
+A [separate allowance experiment](runtime-reprice.md) asks how
+many more rows survive at a higher header price while preserving
+the original score even after the first installation.
+
 ## Reproduction
 
 Measured worker `9627142d009345933e92cc6fe0852f7395494def` on a 64-bit build.
