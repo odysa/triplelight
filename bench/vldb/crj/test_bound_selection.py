@@ -122,9 +122,12 @@ class BoundSelection(unittest.TestCase):
         plan_check(plan, True)
         self.assertEqual(plan["steps"], [[1, 7]])
         self.assertEqual(plan["order"], [1, 0])
+        plan_check(plan | dict(selection_resumed=4), True)
+        plan_check(plan | dict(selection_resumed=10, selection_batch_bytes=0), True)
         with self.assertRaises(ValueError):
             plan_check(plan, False)
         for change in (dict(selection_prefixes=0), dict(selection_tests=2), dict(selection_template_bytes=16),
+                       dict(selection_resumed=11), dict(selection_resumed=10), dict(selection_resumed=-1),
                        dict(selection_batch_bytes=10), dict(steps=[[1, 10], [10, 7]]), dict(order=[1])):
             with self.assertRaises(ValueError):
                 plan_check(plan | change, True)

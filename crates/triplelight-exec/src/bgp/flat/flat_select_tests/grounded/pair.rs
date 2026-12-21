@@ -1,12 +1,15 @@
 //! Two-step streaming is tested inside all three process-level switch arms.
+mod recovery;
 use super::*;
 use crate::model::Perm;
+use recovery::Paged;
 
 pub(super) fn exercise(enabled: bool) {
-    singleton_budget(enabled);
+    singleton_budget();
     different_orders();
     sparql_chain(enabled);
     if enabled {
+        recovery::exercise();
         refusals();
         cancellation();
         storage_errors();
@@ -47,7 +50,7 @@ fn different_orders() {
             }
             let snap = Triples::new(&data);
             let budget = MemoryBudget::new(65_536);
-            let plan = bgp(&snap, Some(&budget));
+            let plan = bgp(&snap, if graph % 2 == 0 { Some(&budget) } else { None });
             for order in [[0, 1], [1, 0]] {
                 let key = 2 * order[1];
                 let mut joined = Vec::new();
@@ -114,8 +117,10 @@ fn different_orders() {
 }
 
 fn refusals() {
-    let snap = Triples::new(&[[1, 10, 2], [2, 11, 3]]);
-    let batch = snap.scan(Perm::Pso, &[TermId(10)]).next().unwrap().unwrap();
+    let mut data = vec![[1, 10, 2], [2, 11, 3]];
+    data.extend((2..=8).map(|x| [x, 10, 4]));
+    let snap = Paged::new(&data);
+    let batch = snap.scan(Perm::Pso, &[TermId(10)]).nth(1).unwrap().unwrap();
     let batch_bytes = batch.cols.iter().map(Vec::capacity).sum::<usize>() as u64 * 8;
     let input = || {
         let mut row = Vec::with_capacity(16);
@@ -126,7 +131,7 @@ fn refusals() {
     let total = template + batch_bytes + 24;
     for limit in [template - 1, total - 1, total] {
         let budget = MemoryBudget::new(limit).with_accounting();
-        let plan = bgp(&snap, Some(&budget));
+        let plan = snap.plan(&budget);
         let mut row = input();
         let mut choice: Option<Selection<'_>> = Some((
             2,
@@ -156,7 +161,7 @@ fn refusals() {
         assert_eq!(budget.used(), 0);
     }
 
-    let plan = bgp(&snap, None);
+    let plan = bgp(&snap.base, None);
     for pats in [
         [[Var(0), p(10), Var(0)], patterns()[1]],
         [[Var(1), p(10), Var(2)], patterns()[1]],
@@ -177,15 +182,15 @@ fn refusals() {
 }
 
 fn cancellation() {
-    let mut data = vec![[1, 10, 2]];
+    let mut data = vec![[1, 10, 2], [2, 10, 4], [3, 10, 4]];
     data.extend((3..203).map(|y| [2, 11, y]));
-    let snap = Triples::new(&data);
+    let snap = Paged::new(&data);
     for at in [0, 1, 64, 65, 200] {
         let budget = MemoryBudget::new(65_536).with_accounting();
         let stop = Interrupt::new();
         let plan = Bgp {
             interrupt: Some(&stop),
-            ..bgp(&snap, Some(&budget))
+            ..snap.plan(&budget)
         };
         if at == 0 {
             stop.cancel()
@@ -215,7 +220,7 @@ fn cancellation() {
         assert!(result.unwrap_err().is::<crate::Interrupted>());
         assert_eq!(calls, at.next_multiple_of(64).min(200));
         assert_eq!(budget.used(), 0);
-        assert!(budget.report().unwrap().unwound_bytes >= 24);
+        assert_eq!(budget.report().unwrap().unwound_bytes > 0, at > 0);
     }
 }
 
@@ -250,7 +255,7 @@ fn sparql_chain(enabled: bool) {
             let text = format!("SELECT ?s WHERE {{ {chain} }} {slice}");
             let budget = MemoryBudget::new(1 << 20);
             let options = Options {
-                memory_budget: Some(&budget),
+                memory_budget: (!slice.is_empty()).then_some(&budget),
                 ..Options::default()
             };
             let (out, trace) = plan_trace::capture(|| query_with(&snap, &text, &options).unwrap());
@@ -258,13 +263,14 @@ fn sparql_chain(enabled: bool) {
                 unreachable!()
             };
             assert_eq!(rows.into_iter().flatten().collect::<Vec<_>>(), wanted);
-            let marker = if enabled {
+            let fused = enabled && slice.is_empty();
+            let marker = if fused {
                 "path_selection=pair"
             } else {
                 "access=path-membership"
             };
             assert!(trace.iter().any(|s| s.contains(marker)), "{text} {trace:?}");
-            if enabled {
+            if fused {
                 assert!(
                     trace
                         .iter()
@@ -326,8 +332,9 @@ fn storage_errors() {
             let fault = matches!(self, Broken::Outer).then(|| Err(StorageError::other("outer")));
             Box::new(std::iter::once(Ok(first)).chain(fault))
         }
-        fn count(&self, _: Perm, _: &[TermId]) -> Result<u64, StorageError> {
-            unreachable!()
+        fn count(&self, perm: Perm, prefix: &[TermId]) -> Result<u64, StorageError> {
+            assert_eq!((perm, prefix), (Perm::Pso, &[TermId(10)][..]));
+            Ok(3)
         }
         fn seek(
             &self,
@@ -385,7 +392,7 @@ fn storage_errors() {
 
 // A missing link admits only the zero-length arm. The test is an
 // identity check and has no proof allocations to mask the scan cost.
-fn singleton_budget(enabled: bool) {
+fn singleton_budget() {
     let snap = MemSnap::new(&[
         (iri("urn:a"), iri("urn:p"), iri("urn:b")),
         (iri("urn:b"), iri("urn:q"), iri("urn:c")),
@@ -398,8 +405,7 @@ fn singleton_budget(enabled: bool) {
             ..Options::default()
         };
         let answer = query_with(&snap, text, &options);
-        let needed = if enabled { 144 } else { 72 };
-        if cap < needed {
+        if cap < 72 {
             assert!(
                 matches!(answer, Err(error) if error.kind == crate::QueryErrorKind::ResourceLimit)
             );
@@ -408,8 +414,7 @@ fn singleton_budget(enabled: bool) {
                 unreachable!()
             };
             assert_eq!(rows, [vec![Some(iri("urn:a"))]]);
-            let peak = if enabled { 144 } else { 48 };
-            assert_eq!(budget.report().unwrap().peak_reserved_bytes, peak);
+            assert_eq!(budget.report().unwrap().peak_reserved_bytes, 48);
         }
         assert_eq!(budget.used(), 0);
     }
