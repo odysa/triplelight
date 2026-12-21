@@ -768,6 +768,17 @@ impl<'a, S: Snapshot + ?Sized> Ctx<'a, S> {
     }
 
     // ---------- evaluation ----------
+    /// Scope analysis asks about the outer bag only for variables that
+    /// could change whether an inner LeftJoin or Minus has a match.
+    fn can_bind(&self, pattern: &GraphPattern, input: &[Row]) -> bool {
+        pattern::accepts_bindings(pattern, &|name| {
+            self.vars.get(name).is_some_and(|&slot| input.chunks(4096).any(|rows| {
+                self.check();
+                rows.iter().any(|row| row[slot] != UNBOUND)
+            }))
+        })
+    }
+
     /// Evaluates `p` for each input row (sideways information passing: bound values flow into scans).
     pub(crate) fn eval(&self, p: &GraphPattern, input: Vec<Row>) -> Vec<Row> {
         self.check();

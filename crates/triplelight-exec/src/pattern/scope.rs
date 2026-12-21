@@ -4,80 +4,66 @@
 #[cfg(not(feature = "rdf-12"))]
 use crate::sparql::TermPattern;
 use crate::sparql::{Expression, GraphPattern, NamedNodePattern};
-use crate::storage::Snapshot;
 #[cfg(feature = "rdf-12")]
 use crate::triple_term;
-use crate::{Ctx, Row, UNBOUND, expr_vars, walk_vars};
+use crate::{expr_vars, walk_vars};
 use std::collections::HashSet;
 
-impl<S: Snapshot + ?Sized> Ctx<'_, S> {
-    /// Does joining the input into this group early preserve its answer bag?
-    /// In particular an inner OPTIONAL may bind a variable missing on its
-    /// mandatory side. Restricting that match by an incompatible outer value
-    /// would turn a successful match into a spurious unmatched left row.
-    pub(crate) fn can_bind(&self, pattern: &GraphPattern, input: &[Row]) -> bool {
-        let safe = |p| self.can_bind(p, input);
-        match pattern {
-            GraphPattern::Bgp { .. } | GraphPattern::Path { .. } | GraphPattern::Values { .. } => {
-                true
-            }
-            GraphPattern::Filter { expr, inner } => safe(inner) && local(expr, inner),
-            GraphPattern::Extend {
-                inner, expression, ..
-            } => safe(inner) && local(expression, inner),
-            GraphPattern::Join { left, right } | GraphPattern::Union { left, right } => {
-                safe(left) && safe(right)
-            }
-            GraphPattern::Minus { left, right } | GraphPattern::LeftJoin { left, right, .. } => {
-                if !safe(left) || !safe(right) {
-                    return false;
-                }
-                // For MINUS a new binding can introduce a shared variable or
-                // destroy compatibility. A slot that is unbound on the whole
-                // input cannot do either. Keep such groups on the probe path.
-                let mandatory = certainly_bound(left);
-                let mut mentioned = Vec::new();
-                walk_vars(right, &mut mentioned);
-                let exposed: Vec<_> = mentioned
-                    .iter()
-                    .filter(|name| !mandatory.contains(*name))
-                    .filter_map(|name| self.vars.get(name).copied())
-                    .collect();
-                if !exposed.is_empty()
-                    && input.chunks(4096).any(|chunk| {
-                        self.check();
-                        chunk
-                            .iter()
-                            .any(|row| exposed.iter().any(|&slot| row[slot] != UNBOUND))
-                    })
-                {
-                    return false;
-                }
-                if let GraphPattern::LeftJoin {
-                    expression: Some(expr),
-                    ..
-                } = pattern
-                {
-                    let other = certainly_bound(right);
-                    return expr_vars(expr)
-                        .iter()
-                        .all(|name| mandatory.contains(name) || other.contains(name));
-                }
-                true
-            }
-            // These operators must see the subquery's own bag. In particular
-            // DISTINCT after joining back would collapse duplicate outer rows.
-            GraphPattern::Slice { .. }
-            | GraphPattern::Distinct { .. }
-            | GraphPattern::Reduced { .. }
-            | GraphPattern::Group { .. } => false,
-            // Project evaluates its input from an empty row and joins back
-            // after hiding local variables, so it is a scope boundary already.
-            GraphPattern::Project { .. } => true,
-            GraphPattern::OrderBy { inner, .. }
-            | GraphPattern::Graph { inner, .. }
-            | GraphPattern::Service { inner, .. } => safe(inner),
+/// Does joining the input into this group early preserve its answer bag?
+/// In particular an inner OPTIONAL may bind a variable missing on its
+/// mandatory side. Restricting that match by an incompatible outer value
+/// would turn a successful match into a spurious unmatched left row.
+pub(crate) fn accepts_bindings(pattern: &GraphPattern, bound: &impl Fn(&str) -> bool) -> bool {
+    let safe = |p| accepts_bindings(p, bound);
+    match pattern {
+        GraphPattern::Bgp { .. } | GraphPattern::Path { .. } | GraphPattern::Values { .. } => true,
+        GraphPattern::Filter { expr, inner } => safe(inner) && local(expr, inner),
+        GraphPattern::Extend {
+            inner, expression, ..
+        } => safe(inner) && local(expression, inner),
+        GraphPattern::Join { left, right } | GraphPattern::Union { left, right } => {
+            safe(left) && safe(right)
         }
+        GraphPattern::Minus { left, right } | GraphPattern::LeftJoin { left, right, .. } => {
+            if !safe(left) || !safe(right) {
+                return false;
+            }
+            // For MINUS a new binding can introduce a shared variable or
+            // destroy compatibility. A slot that is unbound on the whole
+            // input cannot do either. Keep such groups on the probe path.
+            let mandatory = certainly_bound(left);
+            let mut mentioned = Vec::new();
+            walk_vars(right, &mut mentioned);
+            if mentioned
+                .iter()
+                .any(|name| !mandatory.contains(name) && bound(name))
+            {
+                return false;
+            }
+            if let GraphPattern::LeftJoin {
+                expression: Some(expr),
+                ..
+            } = pattern
+            {
+                let other = certainly_bound(right);
+                return expr_vars(expr)
+                    .iter()
+                    .all(|name| mandatory.contains(name) || other.contains(name));
+            }
+            true
+        }
+        // These operators must see the subquery's own bag. In particular
+        // DISTINCT after joining back would collapse duplicate outer rows.
+        GraphPattern::Slice { .. }
+        | GraphPattern::Distinct { .. }
+        | GraphPattern::Reduced { .. }
+        | GraphPattern::Group { .. } => false,
+        // Project evaluates its input from an empty row and joins back
+        // after hiding local variables, so it is a scope boundary already.
+        GraphPattern::Project { .. } => true,
+        GraphPattern::OrderBy { inner, .. }
+        | GraphPattern::Graph { inner, .. }
+        | GraphPattern::Service { inner, .. } => safe(inner),
     }
 }
 

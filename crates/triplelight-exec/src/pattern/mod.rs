@@ -4,6 +4,7 @@
 //! row column shared by planning and BGP execution.
 pub(super) mod range;
 mod scope;
+pub(super) use scope::accepts_bindings;
 
 use crate::model::TermId;
 use std::collections::{HashMap, HashSet};
