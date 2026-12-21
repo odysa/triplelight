@@ -189,4 +189,4 @@ class OracleTests(unittest.TestCase):
             ref = Cursor(0, graph.forward)
             for _ in range(depth):
                 ref.step()
-            self.assertEqual((cur.queue, cur.offset, cur.arrived), (ref.pending, ref.offset, ref.arrived))
+            self.assertEqual((cur.queue, cur.offset, set(cur.arrived)), (ref.pending, ref.offset, ref.arrived))

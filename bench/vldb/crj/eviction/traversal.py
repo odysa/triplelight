@@ -1,6 +1,7 @@
 """One undo record per paid BFS event. The graph itself is read-only."""
 from collections import deque
 
+from .materialize import buffered
 from .schedule import serve
 
 
@@ -10,7 +11,7 @@ class _Cursor:
         self.edges = edges
         self.queue = deque([root])
         self.offset = 0
-        self.arrived = set()
+        self.arrived = {}
         self.history = []
 
     def _advance(self):
@@ -24,7 +25,7 @@ class _Cursor:
         self.offset += 1
         fresh = v not in self.arrived
         if fresh:
-            self.arrived.add(v)
+            self.arrived[v] = len(self.history) + 1
             if v != self.root:
                 self.queue.append(v)
         self.history.append((v, fresh))
@@ -37,7 +38,7 @@ class _Cursor:
         else:
             self.offset -= 1
             if payload:
-                self.arrived.remove(v)
+                del self.arrived[v]
                 if v != self.root and self.queue.pop() != v:
                     raise ArithmeticError("queue suffix differs from the discovery log")
 
@@ -48,7 +49,13 @@ class _Cursor:
             self._advance()
 
 
-def execute(graph, rows, capacity, policy, *, plus=True, inverse=False, meeting=True, scheduler=serve):
+def _meets(left, right, x, y):
+    if len(right.arrived) < len(left.arrived):
+        left, right, x, y = right, left, y, x
+    return any(i <= x and right.arrived.get(v, y + 1) <= y for v, i in left.arrived.items())
+
+
+def execute(graph, rows, capacity, policy, *, plus=True, inverse=False, meeting=True, mode=None, scheduler=serve):
     """Return one Boolean per binding and the full event charge, including replay."""
     edges = graph.orient(inverse)
     active = {}, {}
@@ -68,12 +75,16 @@ def execute(graph, rows, capacity, policy, *, plus=True, inverse=False, meeting=
             return free
         left = active[0].get(s)
         right = active[1].get(t)
-        if (left and t in left.arrived) or (right and s in right.arrived):
+        if (left and left.arrived.get(t, x + 1) <= x) or (right and right.arrived.get(s, y + 1) <= y):
             return True
-        if meeting and left and right and not left.arrived.isdisjoint(right.arrived):
+        if meeting and left and right and _meets(left, right, x, y):
             return True
-        if (left and not left.queue) or (right and not right.queue):
+        if ((left and not left.queue and len(left.history) <= x)
+                or (right and not right.queue and len(right.history) <= y)):
             return False
         return None
 
-    return scheduler(rows, capacity, policy, test, resize)
+    if mode is None:
+        return scheduler(rows, capacity, policy, test, resize)
+    return buffered(rows, capacity, policy, test, resize, mode=mode, independent=not meeting,
+                    scheduler=scheduler)
