@@ -3,6 +3,7 @@
 //! permutation, reverse adjacency payload, or expanded SP row is retained.
 mod alphabet;
 mod bits;
+mod columns;
 mod image;
 mod reverse;
 mod scan;
@@ -200,6 +201,67 @@ impl Index for Relation {
         work: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
     ) {
+        if prefix.is_empty() && lo == 0 && hi.is_none() && self.use_columns() {
+            self.columns(order, work, emit);
+        } else {
+            self.scalar(order, prefix, lo, hi, work, emit);
+        }
+    }
+
+    fn seek(&self, order: Order, prefix: &[u64], lo: u64, work: &mut Work) -> Option<Triple> {
+        let mut first = None;
+        self.scalar(order, prefix, lo, None, work, &mut |row| {
+            first = Some(row);
+            false
+        });
+        first
+    }
+
+    fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
+        let Some(row) = self.fixed(order, prefix, w) else {
+            return 0;
+        };
+        match prefix.len() {
+            0 => self.edges.len() as u64,
+            1 => self.degree(order[0], row[order[0]], w) as u64,
+            2 => self
+                .tail(order[2], row, w)
+                .map_or(0, |q| self.cardinality(q, w) as u64),
+            3 => self.contains(row, w) as u64,
+            _ => unreachable!(),
+        }
+    }
+
+    fn intersect(
+        &self,
+        left: (Order, [u64; 2]),
+        right: (Order, [u64; 2]),
+        w: &mut Work,
+        emit: &mut dyn FnMut(u64) -> bool,
+    ) {
+        self.meet(left, right, w, Some(emit));
+    }
+
+    fn intersect_count(
+        &self,
+        left: (Order, [u64; 2]),
+        right: (Order, [u64; 2]),
+        w: &mut Work,
+    ) -> u64 {
+        self.meet(left, right, w, None)
+    }
+}
+
+impl Relation {
+    fn scalar(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        lo: u64,
+        hi: Option<u64>,
+        work: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) {
         if hi.is_some_and(|h| lo >= h) {
             return;
         }
@@ -245,39 +307,5 @@ impl Index for Relation {
             }
             _ => unreachable!(),
         }
-    }
-
-    fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
-        let Some(row) = self.fixed(order, prefix, w) else {
-            return 0;
-        };
-        match prefix.len() {
-            0 => self.edges.len() as u64,
-            1 => self.degree(order[0], row[order[0]], w) as u64,
-            2 => self
-                .tail(order[2], row, w)
-                .map_or(0, |q| self.cardinality(q, w) as u64),
-            3 => self.contains(row, w) as u64,
-            _ => unreachable!(),
-        }
-    }
-
-    fn intersect(
-        &self,
-        left: (Order, [u64; 2]),
-        right: (Order, [u64; 2]),
-        w: &mut Work,
-        emit: &mut dyn FnMut(u64) -> bool,
-    ) {
-        self.meet(left, right, w, Some(emit));
-    }
-
-    fn intersect_count(
-        &self,
-        left: (Order, [u64; 2]),
-        right: (Order, [u64; 2]),
-        w: &mut Work,
-    ) -> u64 {
-        self.meet(left, right, w, None)
     }
 }

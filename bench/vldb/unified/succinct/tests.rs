@@ -455,3 +455,33 @@ fn directory_select_matches_expanded_bits_under_severe_skew() {
         }
     }
 }
+
+#[test]
+fn column_sweeps_are_ordered_and_charged_under_early_stop() {
+    for n in [255, 256, 257, 6171] {
+        let mut rows: Vec<_> = (0..n)
+            .map(|i| [u64::MAX - (i % 127) * 71, 11 + (i % 19), i * 3])
+            .collect();
+        rows.sort_unstable();
+        let index = Relation::open(&image(&rows)).unwrap();
+        assert_eq!(index.use_columns(), n >= 256);
+        for order in ORDERS {
+            let expected = sorted(&rows, order);
+            for limit in [1, 2, 31, n as usize] {
+                let mut got = Vec::new();
+                let mut w = Work::default();
+                index.columns(order, &mut w, &mut |t| {
+                    got.push(t);
+                    got.len() < limit
+                });
+                assert_eq!(got, expected[..limit]);
+                assert_eq!(w.decoded, limit as u64);
+                assert!(w.buffered >= n);
+            }
+            let mut w = Work::default();
+            assert_eq!(index.seek(order, &[], 0, &mut w), Some(expected[0]));
+            assert_eq!(w.decoded, 1);
+            assert!(w.buffered < n);
+        }
+    }
+}

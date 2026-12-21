@@ -128,6 +128,21 @@ impl Bits {
         count
     }
 
+    /// Sequential delimiter enumeration for a bounded column scan.
+    pub(super) fn cuts(&self, w: &mut Work) -> Vec<u32> {
+        let mut cuts = Vec::with_capacity(self.ones + 1);
+        for i in 0..self.words.len() {
+            let mut bits = inspect(&self.words, i, w);
+            while bits != 0 {
+                cuts.push((64 * i + bits.trailing_zeros() as usize) as u32);
+                bits &= bits - 1;
+            }
+        }
+        cuts.push(self.n as u32);
+        w.buffered += cuts.len() as u64;
+        cuts
+    }
+
     pub fn owner(&self, i: usize, w: &mut Work) -> usize {
         self.rank(i + 1, w) - 1
     }
@@ -321,6 +336,33 @@ impl Matrix {
         } else {
             self.layers.len() - 1 - d
         }
+    }
+
+    /// Invert the stable partitions in linear sweeps over consecutive
+    /// bitvectors. The two scratch columns contain suffix codes only.
+    pub(super) fn unpack(&self, n: usize, w: &mut Work) -> Vec<u32> {
+        let mut suffix = vec![0u32; n];
+        if self.layers.is_empty() {
+            w.buffered += n as u64;
+            return suffix;
+        }
+        let mut current = vec![0u32; n];
+        for (d, layer) in self.layers.iter().enumerate().rev() {
+            let mut at = [0, n - layer.ones];
+            let shift = self.shift(d);
+            for (i, chunk) in current.chunks_mut(64).enumerate() {
+                let mut bits = inspect(&layer.words, i, w);
+                for dest in chunk {
+                    let bit = (bits & 1) as usize;
+                    *dest = suffix[at[bit]] | ((bit as u32) << shift);
+                    at[bit] += 1;
+                    bits >>= 1;
+                }
+            }
+            w.buffered += n as u64;
+            std::mem::swap(&mut current, &mut suffix);
+        }
+        suffix
     }
 
     pub fn route(&self, mut i: usize, w: &mut Work) -> (usize, usize) {
