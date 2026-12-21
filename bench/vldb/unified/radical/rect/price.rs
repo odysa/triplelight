@@ -89,7 +89,7 @@ impl Price {
                 let mut i = rank + 1;
                 while i < tree.len() {
                     tree[i] += delta;
-                    i += i & i.wrapping_neg();
+                    i += i.isolate_lowest_one();
                 }
             }
             let sum = |mut i: usize| {
