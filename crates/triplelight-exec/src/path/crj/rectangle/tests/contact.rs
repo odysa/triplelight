@@ -289,6 +289,7 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactSorted,
                 Strategy::ContactWindow,
                 Strategy::ContactCompact,
+                Strategy::ContactRecover,
                 Strategy::ContactFrontier,
                 Strategy::ContactPivot,
                 Strategy::ContactDouble,

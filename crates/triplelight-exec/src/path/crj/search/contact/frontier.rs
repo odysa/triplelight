@@ -454,7 +454,14 @@ impl Product<'_> {
             if i.is_multiple_of(4096) {
                 space.check()
             }
-            let Some(Some(first)) = walks.first_contact(key, self.reverse, space) else {
+            // Cached skip links and promotion clocks refer only to
+            // the retained column shore. A row has no live handles
+            // after its mass is settled, including across an upgrade.
+            let Some(first) = self
+                .trial
+                .window
+                .begin(i, key, self.reverse, walks, space)?
+            else {
                 continue;
             };
             let row = Row {
