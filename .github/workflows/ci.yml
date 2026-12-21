@@ -33,7 +33,7 @@ jobs:
         run: cargo test --locked --workspace --features server,async
       - name: Check query-local reservations and worker diagnostics
         run: |
-          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst
+          cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --bins --features runtime-probe,owned,burst,spill-probe
           python3 -B -m unittest discover -s bench/vldb/wdbench -p test_runtime_probe.py
           python3 -B -m unittest bench.vldb.crj.test_bound_selection
           python3 -B bench/vldb/wdbench/runtime_probe.py report bench/results/runtime-accounting/receipt.json > "$RUNNER_TEMP/runtime-report.json"
@@ -76,6 +76,7 @@ jobs:
           python3 -B -m bench.vldb.spill.reprice | cmp - bench/results/runtime-accounting/stream/reprice-plan.tsv
           python3 -B -m bench.vldb.spill.reprice_report | cmp - bench/results/runtime-accounting/stream/reprice-summary.json
           python3 -B -m unittest bench.vldb.spill.test_observed
+          python3 -B -m unittest bench.vldb.spill.test_selection
           python3 -B -m bench.vldb.spill.observed | cmp - bench/results/runtime-accounting/stream/observed-plan.tsv
           python3 -B -m bench.vldb.spill.observed_report | cmp - bench/results/runtime-accounting/stream/observed-summary.json
       - name: Verify RDF orders, ranges and mixed-order joins on the storage controls
