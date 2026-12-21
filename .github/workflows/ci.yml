@@ -379,6 +379,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s bench/vldb -p test_layout_report.py
           python3 -B -m unittest discover -s bench/vldb -p test_hdt_layout.py
+          python3 -B -m unittest discover -s bench/vldb -p test_check_packed.py
           for panel in shared-layout-v2 shared-layout-v3 shared-layout-v4 shared-layout-v5; do
             python3 -B bench/vldb/layout_study.py "$panel" > "$RUNNER_TEMP/paired-layout.json"
             cmp "bench/results/$panel/summary.json" "$RUNNER_TEMP/paired-layout.json"
