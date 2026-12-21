@@ -3,7 +3,7 @@ use crate::opt::representation::Sweep;
 
 fn run(
     plan: Strategy,
-    graph: &Triples,
+    graph: &impl crate::storage::Snapshot,
     axes: [&[(TermId, u64)]; 2],
     sweep: Sweep,
     limit: u64,
@@ -178,7 +178,7 @@ fn live_anchor_discharges_unopened_rows_from_distinct_reverse_arrivals() {
     }
 }
 
-fn almost_hub(n: u64, cap: Option<u64>) {
+fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
     // The last source alone points to a dead end. Every other source
     // shares a middle vertex with every column. There are n exceptions.
     let left: Vec<_> = (0..n).map(|i| (TermId(i + 2), 2)).collect();
@@ -205,24 +205,35 @@ fn almost_hub(n: u64, cap: Option<u64>) {
     assert_eq!(field(&line, "pairs"), n);
     assert_eq!(field(&line, "contact_bulk"), (n - 1) * n);
     assert_eq!(field(&line, "events"), 2 * n + 4);
-    assert!(field(&line, "contact_index_bytes") > 0);
-    if let Some(limit) = cap {
-        let full = attempt(Strategy::ContactLive, limit);
+    assert_eq!(field(&line, "contact_index_bytes"), 512 + 24 + 12);
+    if let Some(admitted) = at_streaming_peak {
+        let full = attempt(Strategy::ContactLive, 1 << 20);
         let upper = field(&full, "peak_bytes");
         let limited = attempt(Strategy::ContactGroups, upper);
-        assert!(
-            limited.contains(r#""contact_index_declined":true"#),
+        println!("contact_pressure {n} {upper} {limited}");
+        assert_eq!(
+            limited.contains(r#""contact_index_declined":false"#),
+            admitted,
             "{limited}"
         );
-        assert_eq!(field(&limited, "pairs"), n * n);
-        assert_eq!(field(&limited, "contact_bulk"), 0);
+        assert_eq!(field(&limited, "pairs"), if admitted { n } else { n * n });
+        assert_eq!(
+            field(&limited, "contact_bulk"),
+            if admitted { n * (n - 1) } else { 0 }
+        );
+        assert!(field(&limited, "peak_bytes") <= upper);
         assert_eq!(field(&limited, "events"), field(&full, "events"));
     }
 }
 
 #[test]
 fn an_unaffordable_exception_index_resumes_the_same_stream() {
-    almost_hub(64, Some(1 << 20));
+    almost_hub(8, Some(false));
+}
+
+#[test]
+fn exchanging_a_histogram_keeps_room_for_the_next_arrival_page() {
+    almost_hub(64, Some(true));
 }
 
 #[cfg(target_pointer_width = "64")]
@@ -274,7 +285,7 @@ fn one_unresolved_cycle_among_a_billion_contacts() {
         .map(|i| [i, 8, 1])
         .chain((n + 1..2 * n).map(|j| [1, 8, j]))
         .collect();
-    let graph = Triples::new(&edges);
+    let graph = crate::bgp::sorted_probe_tests::indexed(&edges);
     let line = run(
         Strategy::ContactGroups,
         &graph,
@@ -287,5 +298,53 @@ fn one_unresolved_cycle_among_a_billion_contacts() {
     assert_eq!(field(&line, "pairs"), 1);
     assert_eq!(field(&line, "contact_bulk"), n * n - 1);
     assert_eq!(field(&line, "contact_groups"), 2);
+    assert_eq!(field(&line, "contact_index_bytes"), 512 + 2 * (24 + 12));
     assert_eq!(field(&line, "events"), 6 * n - 4);
+}
+
+#[test]
+fn disconnected_runs_remain_ordered_across_empty_columns() {
+    // Every source reaches exactly one hub. The same column group
+    // resumes after both a different hub and a run of empty lists.
+    let left: Vec<_> = (0u64..48).map(|i| (TermId(i + 10), i % 5 + 1)).collect();
+    let right: Vec<_> = (0u64..48).map(|j| (TermId(j + 100), j % 7 + 1)).collect();
+    let block = [2, 1, 2, 0, 2, 3, 1, 3];
+    let mut edges = Vec::new();
+    let mut expected = 0;
+    for (i, (s, a)) in left.iter().enumerate() {
+        let hub = 1 + i as u64 % 3;
+        edges.push([s.0, 8, hub]);
+        for (j, (_, b)) in right.iter().enumerate() {
+            if block[j / 6] == hub {
+                expected += a * b;
+            }
+        }
+    }
+    for (j, (t, _)) in right.iter().enumerate() {
+        let hub = block[j / 6];
+        if hub != 0 {
+            edges.push([hub, 8, t.0]);
+        }
+    }
+    let graph = Triples::new(&edges);
+    for (sweep, links) in [(Sweep::Row, 7 * 12), (Sweep::Column, 48 * 4)] {
+        let attempt = |plan| {
+            run(
+                plan,
+                &graph,
+                [&left, &right],
+                sweep,
+                1 << 20,
+                Some(expected),
+            )
+        };
+        let line = attempt(Strategy::ContactGroups);
+        println!("contact_runs {sweep:?} {line}");
+        assert_eq!(field(&line, "contact_groups"), 3);
+        assert_eq!(field(&line, "contact_index_bytes"), 512 + 3 * 24 + links);
+        assert_eq!(field(&line, "pairs"), 42 * 32);
+        assert_eq!(field(&line, "contact_bulk"), 48 * 48 - 42 * 32);
+        let full = attempt(Strategy::ContactLive);
+        assert_eq!(field(&full, "pairs"), 48 * 48);
+    }
 }
