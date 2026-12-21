@@ -1183,3 +1183,96 @@ nice -n 15 python3 -B "$d/panel.py" "$new_addresses" --binary /tmp/tl-panel \
   --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
   --arms six dual bands anchors band4 anchor4 band7 anchor7
 ```
+
+## Seventh design using selective row masks
+
+Wide source bands make forward access expensive. Matrix kind 7 keeps
+the sixth design's inverse route and appends optional support masks for
+individual source rows. While traversing each temporary target chain,
+consume its next pointer and replace that dead field with the new
+occurrence position divided by 64. The consumed input is still in
+source order. The chunk numbers within any source row are monotone
+because occurrences were placed in target order. One pass over that
+array now supplies exact row support without any additional edge-sized
+array or sort.
+
+```mermaid
+flowchart LR
+  A[Before, visit every chunk in the band] --> B[Plane equality]
+  C[After, consume one target chain link] --> D[Replace it by occurrence chunk number]
+  D --> E[Price support summaries in source order]
+  E --> F[Skip ranges with no candidate]
+  F --> G[Check intervening terminals if a borrow is live]
+  G --> B
+```
+
+For a band intersecting M occurrence chunks, a row can have no mask or
+one bit per 2ᵈ consecutive chunks, anchored at the band's first chunk.
+A bit is set precisely when some chunk in its range contains the row.
+A mask occupies W(d) = ceil(M/(64·2ᵈ)) words. Consider every d from
+zero through the first with W(d)=1. Further coarsening cannot improve
+coverage or size. Adjacent selected rows at the same d share one
+16-byte descriptor containing two u32 row bounds and one u64 combining
+the shift and first word offset. Runs stop at band boundaries. Charge
+four bytes for the record count even if every mask is absent. Opening
+reconstructs expected offsets from the encoded band ends and validates
+all run boundaries.
+
+For a row with demand n let q(d) be the exact number of chunks remaining
+after applying the mask. Set Q = 8r + decode and J = (b+1)Q + miss.
+The modeled cost of skipping the mask is n M J. With a mask the local
+price is n q(d) J + W(d) (8B + nQ), for storage price B. Opening a
+run adds 16B plus the record construction charge. The model prices
+one sequential mask read and full plane tests. Actual lookups may
+reread mask words, search a directory and stop plane tests early.
+The profiler charges those operations directly. The model covers
+single-row scans and excludes pair-query demand.
+
+The dynamic program retains the cheapest prefix cost per final state.
+For the absent state use the cheapest predecessor. For a mask compare
+the predecessor in that same state with the cheapest predecessor plus
+the opening charge. These are all valid ways to continue a run or start
+one. Induction gives the minimum modeled price. Precomputing the cheapest
+predecessor once per row makes each transition constant-time. With D
+candidate levels this takes O(D (E+R)) time including pricing and
+O(2ᵇ D) temporary state for one band, beyond the final masks. The
+[price oracle](../bench/vldb/unified/adaptive/bands/pruning.rs)
+exhausts 256 state assignments on 512 small cases.
+
+A direct two-row join can skip a chunk only if **both** row summaries
+exclude it. Use the union of their surviving ranges, or scan all if
+either lacks a mask. A previous subtraction borrow crosses a skipped
+gap if and only if no terminal occurs in that gap. Both rows are
+absent there, so no new borrow can originate, and the first terminal
+would cancel an incoming one. Equality of the cumulative terminal
+counts before and after the gap tests that condition. The cross-chunk
+fixture has 1,024 sources and contains both a long shared segment and
+a gap containing a terminal between unequal targets.
+
+The [seventh panel](../bench/vldb/unified/adaptive/evidence/pruned-v7.jsonl)
+uses `38c97b072096863a5d81bc50c80432795041dc4c`. All 96 starts passed.
+The catalog arm assumes one visit per row. Pruned uses the training
+trace. Both retain exactly the corresponding addressed arm's payload
+size and measured reverse traffic. The 96 forward requests per start
+expose a substantial difference between the two demand assumptions.
+
+| Input | Arm | Image bytes | Forward bytes | Forward µs | Reverse µs | PSO ms | Build ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | Addresses | 345,976 | 194,226 | 0.67 | 0.50 | 21.8 | 7.19 |
+| Ontology | Catalog | 737,820 | 87,770 | 0.29 | 0.52 | 4.9 | 8.74 |
+| Ontology | Pruned | 410,212 | 165,642 | 0.62 | 0.54 | 21.3 | 11.02 |
+| Citations | Addresses | 1,026,112 | 1,626,767 | 5.46 | 2.10 | 104.6 | 30.40 |
+| Citations | Catalog | 1,808,244 | 482,143 | 1.52 | 2.06 | 16.3 | 35.66 |
+| Citations | Pruned | 1,156,252 | 1,097,295 | 4.15 | 2.04 | 113.6 | 37.86 |
+| Citations | Dual | 1,512,993 | 192,857 | 0.54 | 0.83 | 5.8 | 16.77 |
+
+The catalog arm slowed the hub PSO scan from 25.6 to 29.1 ms while
+adding 992,004 bytes. On the complete graph it chose no masks but
+still paid four bytes of framing. Query-specific summaries have no
+general space or latency advantage. These choices remain opt-in.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_masks" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six dual anchors catalog pruned anchor7 catalog7 pruned7
+```

@@ -11,6 +11,21 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_selective_forward_support_has_no_hidden_reverse_change(self):
+        reports = panel.replay(ROOT / "pruned-v7.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 96)
+        cases = {(r["data"], r["arm"]): r for r in reports}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            for arm in panel.PRUNED:
+                ref = cases[graph, "anchor7" if arm.endswith("7") else "anchors"]
+                other = cases[graph, arm]
+                self.assertEqual(ref["payload"], other["payload"])
+                self.assertEqual(ref["operations"]["rev"]["bytes"], other["operations"]["rev"]["bytes"])
+                self.assertGreater(other["bytes"], ref["bytes"])
+        self.assertEqual(cases["dense", "catalog"]["bytes"], cases["dense", "anchors"]["bytes"] + 4)
+        self.assertGreater(cases["citations", "catalog"]["bytes"], cases["citations", "dual"]["bytes"])
+        self.assertEqual(cases["citations", "pruned"]["operations"]["fwd"]["bytes"], 1097295)
+
     def test_reverse_addresses_charge_all_samples_and_positions(self):
         reports = panel.replay(ROOT / "anchors-v6.jsonl")
         self.assertEqual(sum(r["n"] for r in reports), 96)
