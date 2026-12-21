@@ -1,0 +1,566 @@
+{
+  "compiler_pressure": {
+    "input_sha256": "b3ecd0759714cb8c051ed522a3c1addc97e23cc2978a87015a441be0bcd5d351",
+    "logs": {
+      "collide": {
+        "attempts": {
+          "11": {
+            "single": {
+              "activity": {
+                "calls": 0,
+                "fallbacks": 0,
+                "folded": 0,
+                "hits": 0,
+                "plans": 8192,
+                "product_nodes": 0,
+                "products": 0,
+                "searches": 23,
+                "visits": 0
+              },
+              "size": null,
+              "status": "plans"
+            },
+            "split": {
+              "activity": {
+                "calls": 165,
+                "fallbacks": 11,
+                "folded": 77,
+                "hits": 0,
+                "plans": 78,
+                "product_nodes": 10,
+                "products": 10,
+                "searches": 68,
+                "visits": 122
+              },
+              "size": 8589934592,
+              "status": "count"
+            }
+          },
+          "30": {
+            "single": {
+              "activity": {
+                "calls": 0,
+                "fallbacks": 0,
+                "folded": 0,
+                "hits": 0,
+                "plans": 8192,
+                "product_nodes": 0,
+                "products": 0,
+                "searches": 61,
+                "visits": 0
+              },
+              "size": null,
+              "status": "plans"
+            },
+            "split": {
+              "activity": {
+                "calls": 450,
+                "fallbacks": 30,
+                "folded": 210,
+                "hits": 0,
+                "plans": 211,
+                "product_nodes": 29,
+                "products": 29,
+                "searches": 182,
+                "visits": 331
+              },
+              "size": 1237940039285380274899124224,
+              "status": "count"
+            }
+          }
+        },
+        "receipt_sha256": "94b7d0633b51ef01f288a3a16fe1c35e77ab0e9952d538b916ee88ac1d752f7a"
+      },
+      "fixture": {
+        "attempts": {
+          "11": {
+            "single": {
+              "activity": {
+                "calls": 0,
+                "fallbacks": 0,
+                "folded": 0,
+                "hits": 0,
+                "plans": 8192,
+                "product_nodes": 0,
+                "products": 0,
+                "searches": 23,
+                "visits": 0
+              },
+              "size": null,
+              "status": "plans"
+            },
+            "split": {
+              "activity": {
+                "calls": 165,
+                "fallbacks": 11,
+                "folded": 77,
+                "hits": 0,
+                "plans": 78,
+                "product_nodes": 10,
+                "products": 10,
+                "searches": 68,
+                "visits": 122
+              },
+              "size": 8589934592,
+              "status": "count"
+            }
+          },
+          "30": {
+            "single": {
+              "activity": {
+                "calls": 0,
+                "fallbacks": 0,
+                "folded": 0,
+                "hits": 0,
+                "plans": 8192,
+                "product_nodes": 0,
+                "products": 0,
+                "searches": 61,
+                "visits": 0
+              },
+              "size": null,
+              "status": "plans"
+            },
+            "split": {
+              "activity": {
+                "calls": 450,
+                "fallbacks": 30,
+                "folded": 210,
+                "hits": 0,
+                "plans": 211,
+                "product_nodes": 29,
+                "products": 29,
+                "searches": 182,
+                "visits": 331
+              },
+              "size": 1237940039285380274899124224,
+              "status": "count"
+            }
+          }
+        },
+        "receipt_sha256": "94b7d0633b51ef01f288a3a16fe1c35e77ab0e9952d538b916ee88ac1d752f7a"
+      }
+    }
+  },
+  "examples": 3432,
+  "expected_sha256": "18d852ee3e1d96f5ed38a383351bca1e5e0b63e96b266dc78e563540353e4f35",
+  "graph_sha256": "42ed6d0f950485ffbfa8da3b7ae9a162f182adcca6de030c93eed5b296715669",
+  "input_sha256": "d3d9676696a7e2731437ad9acd6bbd193bfe8f8d5fd211fc5b7aac3623c40fb7",
+  "logs": {
+    "collide": {
+      "measured": {
+        "single": {
+          "calls": 409585,
+          "fallbacks": 48214,
+          "folded": 282312,
+          "hits": 3757,
+          "plans": 30909,
+          "product_nodes": 0,
+          "products": 0,
+          "searches": 157958,
+          "visits": 345346
+        },
+        "split": {
+          "calls": 94603,
+          "fallbacks": 11798,
+          "folded": 22779,
+          "hits": 2206,
+          "plans": 34023,
+          "product_nodes": 4768,
+          "products": 9221,
+          "searches": 38921,
+          "visits": 51743
+        }
+      },
+      "raw_sha256": "4c348c2c96d464d4a9b8a5cf15787e1efaf8d512cb62cc7d7f66bb6671edcf63",
+      "scaling": {
+        "1": {
+          "single": {
+            "calls": 15,
+            "fallbacks": 1,
+            "folded": 7,
+            "hits": 0,
+            "plans": 8,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 8,
+            "visits": 12
+          },
+          "split": {
+            "calls": 15,
+            "fallbacks": 1,
+            "folded": 7,
+            "hits": 0,
+            "plans": 8,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 8,
+            "visits": 12
+          }
+        },
+        "2": {
+          "single": {
+            "calls": 91,
+            "fallbacks": 8,
+            "folded": 56,
+            "hits": 0,
+            "plans": 20,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 35,
+            "visits": 77
+          },
+          "split": {
+            "calls": 30,
+            "fallbacks": 2,
+            "folded": 14,
+            "hits": 0,
+            "plans": 15,
+            "product_nodes": 1,
+            "products": 1,
+            "searches": 14,
+            "visits": 23
+          }
+        },
+        "3": {
+          "single": {
+            "calls": 491,
+            "fallbacks": 48,
+            "folded": 336,
+            "hits": 0,
+            "plans": 44,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 173,
+            "visits": 421
+          },
+          "split": {
+            "calls": 45,
+            "fallbacks": 3,
+            "folded": 21,
+            "hits": 0,
+            "plans": 22,
+            "product_nodes": 2,
+            "products": 2,
+            "searches": 20,
+            "visits": 34
+          }
+        },
+        "4": {
+          "single": {
+            "calls": 2475,
+            "fallbacks": 256,
+            "folded": 1792,
+            "hits": 0,
+            "plans": 92,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 863,
+            "visits": 2133
+          },
+          "split": {
+            "calls": 60,
+            "fallbacks": 4,
+            "folded": 28,
+            "hits": 0,
+            "plans": 29,
+            "product_nodes": 3,
+            "products": 3,
+            "searches": 26,
+            "visits": 45
+          }
+        },
+        "5": {
+          "single": {
+            "calls": 11947,
+            "fallbacks": 1280,
+            "folded": 8960,
+            "hits": 0,
+            "plans": 188,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 4193,
+            "visits": 10325
+          },
+          "split": {
+            "calls": 75,
+            "fallbacks": 5,
+            "folded": 35,
+            "hits": 0,
+            "plans": 36,
+            "product_nodes": 4,
+            "products": 4,
+            "searches": 32,
+            "visits": 56
+          }
+        },
+        "6": {
+          "single": {
+            "calls": 55979,
+            "fallbacks": 6144,
+            "folded": 43008,
+            "hits": 0,
+            "plans": 380,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 19811,
+            "visits": 48469
+          },
+          "split": {
+            "calls": 90,
+            "fallbacks": 6,
+            "folded": 42,
+            "hits": 0,
+            "plans": 43,
+            "product_nodes": 5,
+            "products": 5,
+            "searches": 38,
+            "visits": 67
+          }
+        },
+        "7": {
+          "single": {
+            "calls": 256683,
+            "fallbacks": 28672,
+            "folded": 200704,
+            "hits": 0,
+            "plans": 764,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 91493,
+            "visits": 222549
+          },
+          "split": {
+            "calls": 105,
+            "fallbacks": 7,
+            "folded": 49,
+            "hits": 0,
+            "plans": 50,
+            "product_nodes": 6,
+            "products": 6,
+            "searches": 44,
+            "visits": 78
+          }
+        }
+      },
+      "statuses": {
+        "algebra": 3,
+        "blank_pattern": 1,
+        "count": 3420,
+        "empty_arm": 1,
+        "path": 1,
+        "predicate_join": 4,
+        "projection": 1,
+        "width": 1
+      }
+    },
+    "fixture": {
+      "measured": {
+        "single": {
+          "calls": 315945,
+          "fallbacks": 35913,
+          "folded": 203736,
+          "hits": 28147,
+          "plans": 30909,
+          "product_nodes": 0,
+          "products": 0,
+          "searches": 122719,
+          "visits": 266020
+        },
+        "split": {
+          "calls": 86513,
+          "fallbacks": 9781,
+          "folded": 20682,
+          "hits": 5937,
+          "plans": 34023,
+          "product_nodes": 4768,
+          "products": 9053,
+          "searches": 35818,
+          "visits": 49392
+        }
+      },
+      "raw_sha256": "e4c9bd2d8ed92c48390f479fa1eeee8b5ece43b1295c6d3799fc831a421f8205",
+      "scaling": {
+        "1": {
+          "single": {
+            "calls": 15,
+            "fallbacks": 1,
+            "folded": 7,
+            "hits": 0,
+            "plans": 8,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 8,
+            "visits": 12
+          },
+          "split": {
+            "calls": 15,
+            "fallbacks": 1,
+            "folded": 7,
+            "hits": 0,
+            "plans": 8,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 8,
+            "visits": 12
+          }
+        },
+        "2": {
+          "single": {
+            "calls": 67,
+            "fallbacks": 5,
+            "folded": 35,
+            "hits": 12,
+            "plans": 20,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 26,
+            "visits": 56
+          },
+          "split": {
+            "calls": 30,
+            "fallbacks": 2,
+            "folded": 14,
+            "hits": 0,
+            "plans": 15,
+            "product_nodes": 1,
+            "products": 1,
+            "searches": 14,
+            "visits": 23
+          }
+        },
+        "3": {
+          "single": {
+            "calls": 275,
+            "fallbacks": 21,
+            "folded": 147,
+            "hits": 60,
+            "plans": 44,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 92,
+            "visits": 232
+          },
+          "split": {
+            "calls": 45,
+            "fallbacks": 3,
+            "folded": 21,
+            "hits": 0,
+            "plans": 22,
+            "product_nodes": 2,
+            "products": 2,
+            "searches": 20,
+            "visits": 34
+          }
+        },
+        "4": {
+          "single": {
+            "calls": 1491,
+            "fallbacks": 133,
+            "folded": 931,
+            "hits": 252,
+            "plans": 92,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 494,
+            "visits": 1272
+          },
+          "split": {
+            "calls": 60,
+            "fallbacks": 4,
+            "folded": 28,
+            "hits": 0,
+            "plans": 29,
+            "product_nodes": 3,
+            "products": 3,
+            "searches": 26,
+            "visits": 45
+          }
+        },
+        "5": {
+          "single": {
+            "calls": 7891,
+            "fallbacks": 773,
+            "folded": 5411,
+            "hits": 1020,
+            "plans": 188,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 2672,
+            "visits": 6776
+          },
+          "split": {
+            "calls": 75,
+            "fallbacks": 5,
+            "folded": 35,
+            "hits": 0,
+            "plans": 36,
+            "product_nodes": 4,
+            "products": 4,
+            "searches": 32,
+            "visits": 56
+          }
+        },
+        "6": {
+          "single": {
+            "calls": 39635,
+            "fallbacks": 4101,
+            "folded": 28707,
+            "hits": 4092,
+            "plans": 380,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 13682,
+            "visits": 34168
+          },
+          "split": {
+            "calls": 90,
+            "fallbacks": 6,
+            "folded": 42,
+            "hits": 0,
+            "plans": 43,
+            "product_nodes": 5,
+            "products": 5,
+            "searches": 38,
+            "visits": 67
+          }
+        },
+        "7": {
+          "single": {
+            "calls": 191187,
+            "fallbacks": 20485,
+            "folded": 143395,
+            "hits": 16380,
+            "plans": 764,
+            "product_nodes": 0,
+            "products": 0,
+            "searches": 66932,
+            "visits": 165240
+          },
+          "split": {
+            "calls": 105,
+            "fallbacks": 7,
+            "folded": 49,
+            "hits": 0,
+            "plans": 50,
+            "product_nodes": 6,
+            "products": 6,
+            "searches": 44,
+            "visits": 78
+          }
+        }
+      },
+      "statuses": {
+        "algebra": 3,
+        "blank_pattern": 1,
+        "count": 3420,
+        "empty_arm": 1,
+        "path": 1,
+        "predicate_join": 4,
+        "projection": 1,
+        "width": 1
+      }
+    }
+  },
+  "syntax_sha256": "82879f3bab21227bf3f7811cb56a5e07a21b47e33041496d05904aed64426fc7"
+}

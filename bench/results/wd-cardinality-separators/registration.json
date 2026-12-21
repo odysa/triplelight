@@ -1,0 +1,2021 @@
+{
+  "arms": [
+    "single",
+    "split"
+  ],
+  "assignment": [
+    "multiple_bgps/491",
+    "opts/439",
+    "opts/221",
+    "opts/137",
+    "single_bgps/69",
+    "single_bgps/89",
+    "opts/55",
+    "multiple_bgps/650",
+    "opts/261",
+    "opts/103",
+    "multiple_bgps/17",
+    "opts/112",
+    "opts/17",
+    "opts/82",
+    "opts/92",
+    "multiple_bgps/126",
+    "opts/492",
+    "opts/37",
+    "opts/91",
+    "multiple_bgps/35",
+    "opts/436",
+    "multiple_bgps/150",
+    "multiple_bgps/224",
+    "opts/10",
+    "multiple_bgps/496",
+    "multiple_bgps/367",
+    "multiple_bgps/376",
+    "multiple_bgps/273",
+    "opts/173",
+    "opts/316",
+    "opts/490",
+    "opts/476",
+    "multiple_bgps/249",
+    "opts/491",
+    "opts/174",
+    "multiple_bgps/81",
+    "opts/179",
+    "opts/102",
+    "opts/462",
+    "opts/107",
+    "opts/314",
+    "multiple_bgps/659",
+    "opts/447",
+    "multiple_bgps/428",
+    "opts/475",
+    "opts/237",
+    "opts/144",
+    "opts/83",
+    "opts/8",
+    "opts/106",
+    "opts/86",
+    "multiple_bgps/214",
+    "opts/136",
+    "opts/217",
+    "opts/214",
+    "opts/354",
+    "opts/238",
+    "opts/245",
+    "multiple_bgps/359",
+    "opts/30",
+    "opts/16",
+    "opts/119",
+    "opts/318",
+    "opts/36",
+    "multiple_bgps/614",
+    "opts/120",
+    "opts/32",
+    "opts/77",
+    "opts/286",
+    "opts/56",
+    "opts/80",
+    "multiple_bgps/293",
+    "opts/222",
+    "opts/197",
+    "opts/461",
+    "multiple_bgps/44",
+    "opts/255",
+    "opts/362",
+    "opts/361",
+    "opts/487",
+    "opts/29",
+    "multiple_bgps/439",
+    "multiple_bgps/149",
+    "opts/23",
+    "opts/232",
+    "opts/215",
+    "opts/329",
+    "multiple_bgps/355",
+    "opts/315",
+    "opts/152",
+    "opts/206",
+    "opts/31",
+    "multiple_bgps/498",
+    "multiple_bgps/211",
+    "opts/166",
+    "opts/52",
+    "opts/231",
+    "opts/224",
+    "multiple_bgps/604",
+    "opts/200",
+    "opts/433",
+    "opts/259",
+    "multiple_bgps/151",
+    "opts/67",
+    "opts/242",
+    "opts/89",
+    "multiple_bgps/396",
+    "multiple_bgps/449",
+    "opts/220",
+    "multiple_bgps/72",
+    "opts/248",
+    "opts/7",
+    "opts/219",
+    "opts/38",
+    "multiple_bgps/78",
+    "opts/122",
+    "opts/85",
+    "opts/51",
+    "opts/132",
+    "opts/483",
+    "multiple_bgps/429",
+    "multiple_bgps/352",
+    "opts/241",
+    "multiple_bgps/156",
+    "opts/148",
+    "opts/133",
+    "opts/105",
+    "opts/253",
+    "multiple_bgps/168",
+    "opts/100",
+    "multiple_bgps/637",
+    "opts/46",
+    "multiple_bgps/181",
+    "opts/486",
+    "multiple_bgps/613",
+    "opts/482",
+    "multiple_bgps/284",
+    "opts/358",
+    "opts/251",
+    "opts/360",
+    "opts/116",
+    "opts/489",
+    "multiple_bgps/262",
+    "multiple_bgps/215",
+    "multiple_bgps/244",
+    "opts/84",
+    "opts/81",
+    "multiple_bgps/73",
+    "multiple_bgps/435",
+    "opts/177",
+    "opts/34",
+    "multiple_bgps/533",
+    "opts/33",
+    "opts/195",
+    "multiple_bgps/45",
+    "opts/274",
+    "multiple_bgps/635",
+    "multiple_bgps/47",
+    "opts/6",
+    "opts/331",
+    "opts/192",
+    "multiple_bgps/272",
+    "opts/143",
+    "opts/201",
+    "opts/5",
+    "opts/207",
+    "opts/146",
+    "multiple_bgps/297",
+    "opts/256",
+    "opts/115",
+    "opts/349",
+    "opts/260",
+    "opts/59",
+    "opts/342",
+    "opts/474",
+    "opts/340",
+    "opts/40",
+    "opts/250",
+    "opts/118",
+    "multiple_bgps/378",
+    "opts/247",
+    "opts/293",
+    "opts/62",
+    "opts/471",
+    "opts/127",
+    "multiple_bgps/254",
+    "opts/216",
+    "opts/139",
+    "opts/60",
+    "opts/3",
+    "multiple_bgps/618",
+    "opts/78",
+    "opts/203",
+    "opts/343",
+    "opts/35",
+    "opts/9",
+    "opts/239",
+    "opts/218",
+    "opts/204",
+    "opts/183",
+    "multiple_bgps/440",
+    "multiple_bgps/332",
+    "opts/240",
+    "multiple_bgps/638",
+    "opts/54",
+    "multiple_bgps/144",
+    "opts/189",
+    "opts/104",
+    "multiple_bgps/285",
+    "opts/332",
+    "opts/182",
+    "multiple_bgps/430",
+    "opts/135",
+    "multiple_bgps/125",
+    "multiple_bgps/437",
+    "opts/79",
+    "multiple_bgps/647",
+    "opts/477",
+    "opts/138",
+    "opts/134"
+  ],
+  "comparison": [
+    "multiple_bgps/491",
+    "opts/439",
+    "opts/137",
+    "single_bgps/69",
+    "single_bgps/89",
+    "multiple_bgps/650",
+    "opts/261",
+    "multiple_bgps/17",
+    "opts/112",
+    "multiple_bgps/126",
+    "opts/492",
+    "multiple_bgps/35",
+    "opts/436",
+    "multiple_bgps/150",
+    "multiple_bgps/224",
+    "multiple_bgps/496",
+    "multiple_bgps/367",
+    "multiple_bgps/376",
+    "multiple_bgps/249",
+    "opts/491",
+    "opts/102",
+    "opts/314",
+    "opts/475",
+    "opts/318",
+    "opts/77",
+    "opts/197",
+    "opts/361",
+    "multiple_bgps/439",
+    "multiple_bgps/355",
+    "multiple_bgps/211",
+    "opts/52",
+    "multiple_bgps/604",
+    "opts/433",
+    "opts/259",
+    "multiple_bgps/151",
+    "multiple_bgps/396",
+    "multiple_bgps/352",
+    "multiple_bgps/156",
+    "multiple_bgps/181",
+    "multiple_bgps/613",
+    "opts/360",
+    "opts/116",
+    "multiple_bgps/262",
+    "multiple_bgps/435",
+    "multiple_bgps/533",
+    "opts/274",
+    "opts/207",
+    "opts/115",
+    "opts/349",
+    "opts/260",
+    "opts/474",
+    "opts/203",
+    "multiple_bgps/144",
+    "multiple_bgps/437",
+    "opts/79"
+  ],
+  "controls": [
+    "single_bgps/69",
+    "single_bgps/89",
+    "multiple_bgps/491",
+    "multiple_bgps/650",
+    "multiple_bgps/17",
+    "multiple_bgps/35",
+    "multiple_bgps/367",
+    "multiple_bgps/376",
+    "opts/112",
+    "opts/492",
+    "opts/439",
+    "opts/137",
+    "opts/261",
+    "opts/436"
+  ],
+  "first_by_rank_modulo_two": [
+    "single",
+    "split"
+  ],
+  "focus": [
+    "opts/221",
+    "opts/55",
+    "opts/103",
+    "opts/17",
+    "opts/82",
+    "opts/92",
+    "opts/37",
+    "opts/91",
+    "opts/10",
+    "multiple_bgps/273",
+    "opts/173",
+    "opts/316",
+    "opts/490",
+    "opts/476",
+    "opts/174",
+    "multiple_bgps/81",
+    "opts/179",
+    "opts/462",
+    "opts/107",
+    "multiple_bgps/659",
+    "opts/447",
+    "multiple_bgps/428",
+    "opts/237",
+    "opts/144",
+    "opts/83",
+    "opts/8",
+    "opts/106",
+    "opts/86",
+    "multiple_bgps/214",
+    "opts/136",
+    "opts/217",
+    "opts/214",
+    "opts/354",
+    "opts/238",
+    "opts/245",
+    "multiple_bgps/359",
+    "opts/30",
+    "opts/16",
+    "opts/119",
+    "opts/36",
+    "multiple_bgps/614",
+    "opts/120",
+    "opts/32",
+    "opts/286",
+    "opts/56",
+    "opts/80",
+    "multiple_bgps/293",
+    "opts/222",
+    "opts/461",
+    "multiple_bgps/44",
+    "opts/255",
+    "opts/362",
+    "opts/487",
+    "opts/29",
+    "multiple_bgps/149",
+    "opts/23",
+    "opts/232",
+    "opts/215",
+    "opts/329",
+    "opts/315",
+    "opts/152",
+    "opts/206",
+    "opts/31",
+    "multiple_bgps/498",
+    "opts/166",
+    "opts/231",
+    "opts/224",
+    "opts/200",
+    "opts/67",
+    "opts/242",
+    "opts/89",
+    "multiple_bgps/449",
+    "opts/220",
+    "multiple_bgps/72",
+    "opts/248",
+    "opts/7",
+    "opts/219",
+    "opts/38",
+    "multiple_bgps/78",
+    "opts/122",
+    "opts/85",
+    "opts/51",
+    "opts/132",
+    "opts/483",
+    "multiple_bgps/429",
+    "opts/241",
+    "opts/148",
+    "opts/133",
+    "opts/105",
+    "opts/253",
+    "multiple_bgps/168",
+    "opts/100",
+    "multiple_bgps/637",
+    "opts/46",
+    "opts/486",
+    "opts/482",
+    "multiple_bgps/284",
+    "opts/358",
+    "opts/251",
+    "opts/489",
+    "multiple_bgps/215",
+    "multiple_bgps/244",
+    "opts/84",
+    "opts/81",
+    "multiple_bgps/73",
+    "opts/177",
+    "opts/34",
+    "opts/33",
+    "opts/195",
+    "multiple_bgps/45",
+    "multiple_bgps/635",
+    "multiple_bgps/47",
+    "opts/6",
+    "opts/331",
+    "opts/192",
+    "multiple_bgps/272",
+    "opts/143",
+    "opts/201",
+    "opts/5",
+    "opts/146",
+    "multiple_bgps/297",
+    "opts/256",
+    "opts/59",
+    "opts/342",
+    "opts/340",
+    "opts/40",
+    "opts/250",
+    "opts/118",
+    "multiple_bgps/378",
+    "opts/247",
+    "opts/293",
+    "opts/62",
+    "opts/471",
+    "opts/127",
+    "multiple_bgps/254",
+    "opts/216",
+    "opts/139",
+    "opts/60",
+    "opts/3",
+    "multiple_bgps/618",
+    "opts/78",
+    "opts/343",
+    "opts/35",
+    "opts/9",
+    "opts/239",
+    "opts/218",
+    "opts/204",
+    "opts/183",
+    "multiple_bgps/440",
+    "multiple_bgps/332",
+    "opts/240",
+    "multiple_bgps/638",
+    "opts/54",
+    "opts/189",
+    "opts/104",
+    "multiple_bgps/285",
+    "opts/332",
+    "opts/182",
+    "multiple_bgps/430",
+    "opts/135",
+    "multiple_bgps/125",
+    "multiple_bgps/647",
+    "opts/477",
+    "opts/138",
+    "opts/134"
+  ],
+  "format": "wd-separator-plan-v1",
+  "graph": {
+    "dataset": "10.5281/zenodo.13741626",
+    "expected_subjects": 92498623,
+    "expected_triples": 1253567798,
+    "graph_variant": "derived-55-v1",
+    "hdt_md5": "c52900d339bd9fe7a9ee6130577ccd9b",
+    "hdt_sha256": "d50ad102d83d0203e7e1b65998b91a37dbf04fa713db458d68945798bb15751f",
+    "index_sha256": "7379f2c2fc052512364c0bc48e45b1dbf40dd438cec478e4dcc84b10608c24ce",
+    "mapping_sha256": "27ca309319c4a0b099924f1a90e5c41442b5a8a3472235718bd34eac270f443f"
+  },
+  "input_sha256": "3ad0c8b62f044483a8b7a6c3dea539e8a4f04f950075fb08ab9810cd47306d87",
+  "jars_sha256": "0f86a46c071a161358501338d8e8e56ab2e87437e8722ca8d17cd60e83daf540",
+  "jdk": "openjdk version \"21.0.1\" 2023-10-17",
+  "limits": {
+    "active_processors": 1,
+    "calls": 200000000,
+    "cell_ms": 2500,
+    "entries": 65536,
+    "heap_mib": 768,
+    "plans": 8192,
+    "searches": 20000000,
+    "seconds": 1300,
+    "triples": 62,
+    "variables": 62,
+    "visits": 150000000
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "observed_work": {
+    "higher": [
+      "multiple_bgps/17",
+      "multiple_bgps/35"
+    ],
+    "lower": [
+      "single_bgps/69",
+      "single_bgps/89",
+      "multiple_bgps/491",
+      "multiple_bgps/650",
+      "multiple_bgps/367",
+      "multiple_bgps/376",
+      "opts/112",
+      "opts/492",
+      "opts/137",
+      "opts/261",
+      "opts/436"
+    ],
+    "primary_receipt_sha256": "95619ab19207c8c417af3204b0a7f3e39b6fa75340a3cb876f8160ff13397598",
+    "records": {
+      "multiple_bgps/17": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 21914891,
+          "folded": 10871774,
+          "searches": 11890688,
+          "visits": 21914895
+        },
+        "rows": null,
+        "status": "timeout"
+      },
+      "multiple_bgps/35": {
+        "activity": {
+          "cache_hits": 25320,
+          "cache_writes": 43974,
+          "folded": 5743,
+          "searches": 43973,
+          "visits": 5278073
+        },
+        "rows": 0,
+        "status": "count"
+      },
+      "multiple_bgps/367": {
+        "activity": {
+          "cache_hits": 12,
+          "cache_writes": 156,
+          "folded": 4047,
+          "searches": 148,
+          "visits": 4215
+        },
+        "rows": 4061,
+        "status": "count"
+      },
+      "multiple_bgps/376": {
+        "activity": {
+          "cache_hits": 75,
+          "cache_writes": 2745,
+          "folded": 703,
+          "searches": 2751,
+          "visits": 2885
+        },
+        "rows": 128,
+        "status": "count"
+      },
+      "multiple_bgps/491": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 32,
+          "folded": 0,
+          "searches": 35,
+          "visits": 32
+        },
+        "rows": 0,
+        "status": "count"
+      },
+      "multiple_bgps/650": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 0,
+          "folded": 0,
+          "searches": 1,
+          "visits": 0
+        },
+        "rows": 0,
+        "status": "count"
+      },
+      "opts/112": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 0,
+          "folded": 0,
+          "searches": 3,
+          "visits": 0
+        },
+        "rows": 0,
+        "status": "count"
+      },
+      "opts/137": {
+        "activity": {
+          "cache_hits": 8067,
+          "cache_writes": 11671,
+          "folded": 382,
+          "searches": 11674,
+          "visits": 20120
+        },
+        "rows": 9073,
+        "status": "count"
+      },
+      "opts/261": {
+        "activity": {
+          "cache_hits": 132,
+          "cache_writes": 2084,
+          "folded": 1854,
+          "searches": 2090,
+          "visits": 2511
+        },
+        "rows": 599,
+        "status": "count"
+      },
+      "opts/436": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 378,
+          "folded": 4,
+          "searches": 382,
+          "visits": 373
+        },
+        "rows": 190,
+        "status": "count"
+      },
+      "opts/439": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 0,
+          "folded": 0,
+          "searches": 0,
+          "visits": 0
+        },
+        "rows": null,
+        "status": "algebra"
+      },
+      "opts/492": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 969,
+          "folded": 0,
+          "searches": 972,
+          "visits": 969
+        },
+        "rows": 969,
+        "status": "count"
+      },
+      "single_bgps/69": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 0,
+          "folded": 1497,
+          "searches": 2,
+          "visits": 1497
+        },
+        "rows": 1497,
+        "status": "count"
+      },
+      "single_bgps/89": {
+        "activity": {
+          "cache_hits": 0,
+          "cache_writes": 0,
+          "folded": 52597,
+          "searches": 2,
+          "visits": 52597
+        },
+        "rows": 52597,
+        "status": "count"
+      }
+    },
+    "threshold": 100000,
+    "unsupported": [
+      "opts/439"
+    ]
+  },
+  "prior_plan": "348243dee5081d8704251a0f13b029e0140748905dfb615ca3a2bc3b8e579c89",
+  "shape_sha256": "21f0b93d6638d60d01c443a3594a9cb9477b3f2d818794c66595784dfeb38ca9",
+  "shapes": {
+    "multiple_bgps/125": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/126": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/144": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/149": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/150": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/151": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/156": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/168": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/17": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/181": [
+      "parsed",
+      7,
+      0,
+      0
+    ],
+    "multiple_bgps/211": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/214": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/215": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/224": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/244": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/249": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/254": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/262": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/272": [
+      "parsed",
+      9,
+      0,
+      0
+    ],
+    "multiple_bgps/273": [
+      "parsed",
+      10,
+      0,
+      0
+    ],
+    "multiple_bgps/284": [
+      "parsed",
+      7,
+      0,
+      0
+    ],
+    "multiple_bgps/285": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/293": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/297": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/332": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/35": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/352": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/355": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/359": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/367": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/376": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/378": [
+      "parsed",
+      7,
+      0,
+      0
+    ],
+    "multiple_bgps/396": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/428": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/429": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/430": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/435": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/437": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/439": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/44": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/440": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/449": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/45": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/47": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/491": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/496": [
+      "parsed",
+      9,
+      0,
+      0
+    ],
+    "multiple_bgps/498": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/533": [
+      "parsed",
+      3,
+      0,
+      0
+    ],
+    "multiple_bgps/604": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/613": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/614": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/618": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/635": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/637": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/638": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/647": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/650": [
+      "parsed",
+      2,
+      0,
+      0
+    ],
+    "multiple_bgps/659": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "multiple_bgps/72": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/73": [
+      "parsed",
+      5,
+      0,
+      0
+    ],
+    "multiple_bgps/78": [
+      "parsed",
+      6,
+      0,
+      0
+    ],
+    "multiple_bgps/81": [
+      "parsed",
+      4,
+      0,
+      0
+    ],
+    "opts/10": [
+      "parsed",
+      2,
+      8,
+      8
+    ],
+    "opts/100": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/102": [
+      "parsed",
+      2,
+      1,
+      1
+    ],
+    "opts/103": [
+      "parsed",
+      5,
+      1,
+      2
+    ],
+    "opts/104": [
+      "parsed",
+      4,
+      1,
+      1
+    ],
+    "opts/105": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/106": [
+      "parsed",
+      3,
+      1,
+      1
+    ],
+    "opts/107": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/112": [
+      "parsed",
+      1,
+      1,
+      1
+    ],
+    "opts/115": [
+      "parsed",
+      3,
+      5,
+      5
+    ],
+    "opts/116": [
+      "parsed",
+      2,
+      6,
+      6
+    ],
+    "opts/118": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/119": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/120": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/122": [
+      "parsed",
+      4,
+      2,
+      2
+    ],
+    "opts/127": [
+      "parsed",
+      1,
+      3,
+      3
+    ],
+    "opts/132": [
+      "parsed",
+      6,
+      1,
+      2
+    ],
+    "opts/133": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/134": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/135": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/136": [
+      "parsed",
+      1,
+      10,
+      10
+    ],
+    "opts/137": [
+      "parsed",
+      2,
+      1,
+      1
+    ],
+    "opts/138": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/139": [
+      "parsed",
+      1,
+      4,
+      4
+    ],
+    "opts/143": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/144": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/146": [
+      "parsed",
+      1,
+      1,
+      2
+    ],
+    "opts/148": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/152": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/16": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/166": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/17": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/173": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/174": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/177": [
+      "parsed",
+      2,
+      15,
+      15
+    ],
+    "opts/179": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/182": [
+      "parsed",
+      3,
+      1,
+      1
+    ],
+    "opts/183": [
+      "parsed",
+      4,
+      2,
+      2
+    ],
+    "opts/189": [
+      "parsed",
+      1,
+      1,
+      2
+    ],
+    "opts/192": [
+      "parsed",
+      5,
+      1,
+      1
+    ],
+    "opts/195": [
+      "parsed",
+      2,
+      1,
+      1
+    ],
+    "opts/197": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/200": [
+      "parsed",
+      3,
+      1,
+      2
+    ],
+    "opts/201": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/203": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/204": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/206": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/207": [
+      "parsed",
+      5,
+      1,
+      1
+    ],
+    "opts/214": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/215": [
+      "parsed",
+      2,
+      1,
+      1
+    ],
+    "opts/216": [
+      "parsed",
+      2,
+      9,
+      9
+    ],
+    "opts/217": [
+      "parsed",
+      2,
+      1,
+      1
+    ],
+    "opts/218": [
+      "parsed",
+      1,
+      1,
+      8
+    ],
+    "opts/219": [
+      "parsed",
+      1,
+      1,
+      7
+    ],
+    "opts/220": [
+      "parsed",
+      1,
+      9,
+      9
+    ],
+    "opts/221": [
+      "parsed",
+      1,
+      8,
+      8
+    ],
+    "opts/222": [
+      "parsed",
+      1,
+      10,
+      10
+    ],
+    "opts/224": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/23": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/231": [
+      "parsed",
+      4,
+      2,
+      2
+    ],
+    "opts/232": [
+      "parsed",
+      4,
+      2,
+      2
+    ],
+    "opts/237": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/238": [
+      "parsed",
+      2,
+      5,
+      5
+    ],
+    "opts/239": [
+      "parsed",
+      2,
+      5,
+      5
+    ],
+    "opts/240": [
+      "parsed",
+      2,
+      6,
+      6
+    ],
+    "opts/241": [
+      "parsed",
+      2,
+      6,
+      6
+    ],
+    "opts/242": [
+      "parsed",
+      3,
+      5,
+      5
+    ],
+    "opts/245": [
+      "parsed",
+      1,
+      8,
+      8
+    ],
+    "opts/247": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/248": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/250": [
+      "parsed",
+      1,
+      5,
+      5
+    ],
+    "opts/251": [
+      "parsed",
+      2,
+      1,
+      5
+    ],
+    "opts/253": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/255": [
+      "parsed",
+      1,
+      5,
+      5
+    ],
+    "opts/256": [
+      "parsed",
+      1,
+      5,
+      5
+    ],
+    "opts/259": [
+      "parsed",
+      1,
+      1,
+      1
+    ],
+    "opts/260": [
+      "parsed",
+      2,
+      1,
+      3
+    ],
+    "opts/261": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/274": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/286": [
+      "parsed",
+      1,
+      4,
+      6
+    ],
+    "opts/29": [
+      "parsed",
+      4,
+      4,
+      4
+    ],
+    "opts/293": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/3": [
+      "parsed",
+      1,
+      4,
+      4
+    ],
+    "opts/30": [
+      "parsed",
+      4,
+      4,
+      4
+    ],
+    "opts/31": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/314": [
+      "parsed",
+      1,
+      1,
+      4
+    ],
+    "opts/315": [
+      "parsed",
+      1,
+      1,
+      2
+    ],
+    "opts/316": [
+      "parsed",
+      1,
+      6,
+      6
+    ],
+    "opts/318": [
+      "parsed",
+      1,
+      1,
+      1
+    ],
+    "opts/32": [
+      "parsed",
+      3,
+      4,
+      4
+    ],
+    "opts/329": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/33": [
+      "parsed",
+      3,
+      1,
+      3
+    ],
+    "opts/331": [
+      "parsed",
+      1,
+      1,
+      5
+    ],
+    "opts/332": [
+      "parsed",
+      1,
+      4,
+      4
+    ],
+    "opts/34": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/340": [
+      "parsed",
+      2,
+      12,
+      12
+    ],
+    "opts/342": [
+      "parsed",
+      3,
+      1,
+      1
+    ],
+    "opts/343": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/349": [
+      "parsed",
+      3,
+      1,
+      2
+    ],
+    "opts/35": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/354": [
+      "parsed",
+      1,
+      3,
+      3
+    ],
+    "opts/358": [
+      "parsed",
+      3,
+      1,
+      2
+    ],
+    "opts/36": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/360": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/361": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/362": [
+      "parsed",
+      3,
+      4,
+      4
+    ],
+    "opts/37": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/38": [
+      "parsed",
+      3,
+      3,
+      3
+    ],
+    "opts/40": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/433": [
+      "parsed",
+      1,
+      1,
+      2
+    ],
+    "opts/436": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/439": [
+      "algebra"
+    ],
+    "opts/447": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/46": [
+      "parsed",
+      1,
+      4,
+      4
+    ],
+    "opts/461": [
+      "parsed",
+      2,
+      3,
+      4
+    ],
+    "opts/462": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/471": [
+      "algebra"
+    ],
+    "opts/474": [
+      "parsed",
+      1,
+      5,
+      5
+    ],
+    "opts/475": [
+      "parsed",
+      1,
+      1,
+      1
+    ],
+    "opts/476": [
+      "parsed",
+      2,
+      3,
+      3
+    ],
+    "opts/477": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/482": [
+      "parsed",
+      2,
+      14,
+      14
+    ],
+    "opts/483": [
+      "parsed",
+      2,
+      3,
+      6
+    ],
+    "opts/486": [
+      "parsed",
+      1,
+      1,
+      2
+    ],
+    "opts/487": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/489": [
+      "parsed",
+      2,
+      4,
+      4
+    ],
+    "opts/490": [
+      "parsed",
+      1,
+      5,
+      5
+    ],
+    "opts/491": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/492": [
+      "parsed",
+      1,
+      1,
+      1
+    ],
+    "opts/5": [
+      "parsed",
+      3,
+      8,
+      8
+    ],
+    "opts/51": [
+      "parsed",
+      2,
+      1,
+      1
+    ],
+    "opts/52": [
+      "parsed",
+      1,
+      1,
+      1
+    ],
+    "opts/54": [
+      "parsed",
+      4,
+      1,
+      3
+    ],
+    "opts/55": [
+      "parsed",
+      5,
+      1,
+      1
+    ],
+    "opts/56": [
+      "parsed",
+      4,
+      2,
+      2
+    ],
+    "opts/59": [
+      "parsed",
+      3,
+      2,
+      2
+    ],
+    "opts/6": [
+      "parsed",
+      3,
+      7,
+      7
+    ],
+    "opts/60": [
+      "parsed",
+      2,
+      3,
+      5
+    ],
+    "opts/62": [
+      "parsed",
+      3,
+      4,
+      4
+    ],
+    "opts/67": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "opts/7": [
+      "parsed",
+      3,
+      6,
+      6
+    ],
+    "opts/77": [
+      "parsed",
+      2,
+      1,
+      2
+    ],
+    "opts/78": [
+      "parsed",
+      6,
+      1,
+      1
+    ],
+    "opts/79": [
+      "parsed",
+      6,
+      1,
+      1
+    ],
+    "opts/8": [
+      "parsed",
+      3,
+      5,
+      5
+    ],
+    "opts/80": [
+      "parsed",
+      6,
+      1,
+      1
+    ],
+    "opts/81": [
+      "parsed",
+      6,
+      1,
+      1
+    ],
+    "opts/82": [
+      "parsed",
+      6,
+      1,
+      1
+    ],
+    "opts/83": [
+      "parsed",
+      3,
+      1,
+      1
+    ],
+    "opts/84": [
+      "parsed",
+      2,
+      2,
+      2
+    ],
+    "opts/85": [
+      "parsed",
+      6,
+      1,
+      1
+    ],
+    "opts/86": [
+      "parsed",
+      4,
+      1,
+      1
+    ],
+    "opts/89": [
+      "parsed",
+      1,
+      3,
+      3
+    ],
+    "opts/9": [
+      "parsed",
+      2,
+      6,
+      6
+    ],
+    "opts/91": [
+      "parsed",
+      1,
+      3,
+      3
+    ],
+    "opts/92": [
+      "parsed",
+      1,
+      2,
+      2
+    ],
+    "single_bgps/69": [
+      "parsed",
+      1,
+      0,
+      0
+    ],
+    "single_bgps/89": [
+      "parsed",
+      1,
+      0,
+      0
+    ]
+  },
+  "source": "6767ee2612ad0cde510c3e2791f4ad7acf7794ab",
+  "sources": {
+    "compiled": {
+      "vldb/crj/reference/residual/HdtSeparators.java": "8ce03ff5afa731c9315f10cf9e27960175e4d92d8476545ec17c1e25555b7c26",
+      "vldb/crj/reference/residual/SeparatorCount.java": "28595683b6bb0a7d19a3bab321f35728f47be5c4a38000b06d56d5df11ba61ba",
+      "vldb/crj/reference/residual/SeparatorPlan.java": "e213193c15aae7f9c4807f2989885af0aa6d3a57f53f039fbed1ced75ee05155",
+      "vldb/crj/reference/sizes/BindingCount.java": "f123bce590da54dcfeed8f33c0adfd17dfeda4389cedafcd5cee8eb8aa16200e",
+      "vldb/crj/reference/sizes/HdtSizes.java": "1789674c03890c2432f507e34c3580e173eec9fc322019d87ff742c878c50b25",
+      "vldb/crj/reference/sizes/SizeShape.java": "fd394ae3eeef6068cb7d90b1190421103a626d14f6ed4c6c3a72cdbbc4781c91",
+      "vldb/crj/reference/sizes/SubjectSweep.java": "95945db9382eb9fd0ec051c9d6e2d2b500b5c0cc7b8b8c7ee72aa60cf9b33d0d",
+      "vldb/wdbench/jena/HdtIndex.java": "75ec4d35e3b5e6d8089fec3bc26f435389ed45866df90479c5f04696a268c1c5",
+      "vldb/wdbench/jena/HdtReference.java": "0b8ae862f0d5bf0fcec4452dd8c26727680bf26074b848356fbc42e026f848cb",
+      "vldb/wdbench/jena/HdtVariant.java": "b1acf855403d5efcbacb69e30e9621ae323733f7631b6740a49000353d3b88ea",
+      "vldb/wdbench/jena/TinyHdt.java": "421a9deed88576dc618a02dfa0371156c97eefe04177afbf421e779e0c00d9dd"
+    },
+    "schedule": {
+      "separator": "9c358bff1cffb971d91db5facf2923630f70b8fd6a641e82f27da2502180c8dc",
+      "separator_comparison": "6d53761d000fe088932ab83c7885009d423ea09d3ed7d0adbaa73ce989f6d2a5",
+      "separator_fixture": "1f91c0c1197726d8ec17199e0af093378b56f154bcd7cc29542e3a97703bd162",
+      "separator_plan": "6fc8d142313e38c8a17ab97d981552f60908a06f962fd3e065fd1d5b1e5620a0"
+    }
+  },
+  "syntax_sha256": "8123231ce829606bfe08bed09d02b440cb8bf9569c369f9839e72208671360c6"
+}
