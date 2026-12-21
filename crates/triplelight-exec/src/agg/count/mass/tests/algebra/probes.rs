@@ -1,10 +1,30 @@
 //! Validate the work bound against calls observed at the snapshot boundary.
+mod follow;
 mod intersection;
 mod joined;
 mod union;
 
 use super::*;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+
+pub(super) fn coupled(ordered: &Work, eager: &Work) {
+    assert_eq!(ordered.seeks, eager.seeks + eager.point_hits);
+    assert_eq!(
+        ordered.counts + eager.point_reads,
+        eager.counts + eager.point_hits
+    );
+    assert_eq!(
+        (ordered.meetings, ordered.repeated, ordered.corrections),
+        (eager.meetings, eager.repeated, eager.corrections)
+    );
+    assert_eq!(
+        (ordered.live, ordered.base_probes),
+        (eager.live, eager.base_probes)
+    );
+    if eager.joined == 0 {
+        assert!(eager.point_reads <= eager.credits + 2 * eager.point_hits);
+    }
+}
 
 struct Meter {
     facts: Triples,
@@ -132,6 +152,12 @@ fn dense_sparse_and_disjoint_sources_across_all_widths() {
                 let race = run(Mode::Race);
                 let combined = run(Mode::Union);
                 let joined = run(Mode::Joined);
+                let eager = run(Mode::Follow);
+                coupled(&joined, &eager);
+                assert!(2 * eager.probes() <= 3 * extra);
+                if base == 2 {
+                    assert!(6 * eager.probes() <= 7 * joined.probes());
+                }
                 if base == 2 {
                     assert_eq!((joined.joined, joined.live), (1, 11));
                     assert!(joined.probes() <= extra);

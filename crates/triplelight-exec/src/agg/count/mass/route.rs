@@ -26,47 +26,42 @@ pub(super) fn count<S: Snapshot + ?Sized>(
         return Mass::ZERO;
     }
     let singleton = star.mandatory.len() == 1;
-    if star.optional.is_empty() && singleton {
-        return rows.into();
-    }
     let anchor = |correct| Route::new(star, first, rows, correct);
+    if star.optional.is_empty() {
+        return if singleton {
+            rows.into()
+        } else {
+            anchor(false).finish(work, check)
+        };
+    }
     // Joined components need their complete mandatory scan even for
     // the exception route. Reuse the live weight at its owning root.
-    let mode = if matches!(mode, Mode::Joined) && !star.optional.is_empty() {
+    if mode.joins() {
         if !star.optional.iter().any(|s| s.can_repeat()) {
             return anchor(true).finish(work, check);
         }
         if !singleton {
-            return super::intersect::joined(star, first, work, check);
+            return super::intersect::joined(star, first, mode, work, check);
         }
-        Mode::Union
-    } else {
-        mode
-    };
-    if matches!(mode, Mode::Intersect | Mode::Union)
-        && let Some(answer) =
-            super::intersect::try_count(star, rows, matches!(mode, Mode::Union), work, check)
+    }
+    if mode.intersects()
+        && let Some(answer) = super::intersect::try_count(star, rows, mode, work, check)
     {
         return answer;
     }
-    if matches!(mode, Mode::Race | Mode::Intersect | Mode::Union) && !star.optional.is_empty() {
+    if mode.races() {
         return anchor(false).race(anchor(true), work, check);
     }
-    let sparse = !star.optional.is_empty()
-        && match mode {
-            Mode::Direct | Mode::Race | Mode::Intersect | Mode::Union | Mode::Joined => false,
-            Mode::Exceptions => true,
-            Mode::Auto => {
-                singleton
-                    && star
-                        .optional
-                        .iter()
-                        .filter(|s| s.can_repeat())
-                        .map(|s| u128::from(s.total(star.graph, work)))
-                        .sum::<u128>()
-                        <= u128::from(rows)
-            }
-        };
+    let sparse = matches!(mode, Mode::Exceptions)
+        || (matches!(mode, Mode::Auto)
+            && singleton
+            && star
+                .optional
+                .iter()
+                .filter(|s| s.can_repeat())
+                .map(|s| u128::from(s.total(star.graph, work)))
+                .sum::<u128>()
+                <= u128::from(rows));
     anchor(sparse).finish(work, check)
 }
 

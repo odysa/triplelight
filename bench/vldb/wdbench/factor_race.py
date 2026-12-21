@@ -11,6 +11,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from factor_fixtures import fixtures, graph
+from factor_follow import additional as follow_cases, alternating
 from factor_joined import additional as joined_cases
 from factor_meter import Meter
 from factor_panel import build, environment, release, typed, work
@@ -23,6 +24,7 @@ ROUTES = ("direct", "exceptions", "auto", "race")
 INTERSECTION = ("direct", "exceptions", "race", "intersect")
 UNION = ("direct", "exceptions", "race", "union")
 JOINED = ("direct", "exceptions", "race", "joined")
+FOLLOW = ("direct", "exceptions", "joined", "follow")
 REPETITIONS = 4
 CACHE = ("hits", "misses", "reads", "bytes", "evictions")
 REQUESTS = ("initial", "repeat")
@@ -30,10 +32,18 @@ REQUESTS = ("initial", "repeat")
 
 def cases(size, routes):
     yield from fixtures(size)
-    if routes in (UNION, JOINED):
+    if routes in (UNION, JOINED, FOLLOW):
         yield from additional(size)
-    if routes == JOINED:
+    if routes in (JOINED, FOLLOW):
         yield from joined_cases(size)
+    if routes == FOLLOW:
+        yield from follow_cases(size)
+
+
+def source_graph(size, routes):
+    yield from graph(size)
+    if routes == FOLLOW:
+        yield from alternating(size)
 
 
 def schedule(size, routes=ROUTES):
@@ -47,7 +57,7 @@ def schedule(size, routes=ROUTES):
 
 
 def trace(raw, route):
-    if route not in ("race", "intersect", "union", "joined"):
+    if route not in ("race", "intersect", "union", "joined", "follow"):
         return work(raw)
     lines = [s for s in raw.splitlines() if s.startswith(b"plan_trace strategy=optional-mass ")]
     if not lines:
@@ -55,12 +65,17 @@ def trace(raw, route):
     require(len(lines) == 1)
     row = lines[0]
     counts = {}
-    if route == "joined":
+    if route == "follow":
+        suffix = re.fullmatch(rb"(.+) credits=([0-9]+) point_reads=([0-9]+) point_hits=([0-9]+) outcome=accepted", row)
+        require(suffix)
+        counts.update(credits=int(suffix[2]), point_reads=int(suffix[3]), point_hits=int(suffix[4]))
+        row = suffix[1] + b" outcome=accepted"
+    if route in ("joined", "follow"):
         suffix = re.fullmatch(rb"(.+) joined=([0-9]+) live=([0-9]+) base_probes=([0-9]+) outcome=accepted", row)
         require(suffix)
         counts.update(joined=int(suffix[2]), live=int(suffix[3]), base_probes=int(suffix[4]))
         row = suffix[1] + b" outcome=accepted"
-    if route in ("union", "joined"):
+    if route in ("union", "joined", "follow"):
         header = re.fullmatch(rb"(.+) heads_bytes=([0-9]+) heads_refused=([0-9]+) (.+)", row)
         require(header)
         counts.update(heads_bytes=int(header[2]), heads_refused=int(header[3]))
@@ -69,7 +84,7 @@ def trace(raw, route):
         require(suffix)
         counts.update(unions=int(suffix[2]), sources=int(suffix[3]), aliases=int(suffix[4]))
         row = suffix[1] + b" outcome=accepted"
-    if route in ("intersect", "union", "joined"):
+    if route in ("intersect", "union", "joined", "follow"):
         suffix = re.fullmatch(rb"(.+) intersections=([0-9]+) meetings=([0-9]+) last_candidates=([0-9]+) outcome=accepted", row)
         require(suffix)
         counts.update(intersections=int(suffix[2]), meetings=int(suffix[3]), last_candidates=int(suffix[4]))
@@ -172,7 +187,7 @@ def capture(destination, loader, folder, revision, routes=ROUTES):
 
         save(host)
         for size in SIZES:
-            with build(loader, b"".join(graph(size))) as (store, info):
+            with build(loader, b"".join(source_graph(size, routes))) as (store, info):
                 save(dict(size=size, source=info))
                 for identity, item in schedule(size, routes):
                     save(trial(folder / "factor_probe", store, info["triples"], meter, identity, item))
@@ -185,6 +200,7 @@ def controls(parser):
     options.add_argument("--intersection", dest="routes", action="store_const", const=INTERSECTION)
     options.add_argument("--union", dest="routes", action="store_const", const=UNION)
     options.add_argument("--joined", dest="routes", action="store_const", const=JOINED)
+    options.add_argument("--follow", dest="routes", action="store_const", const=FOLLOW)
     parser.set_defaults(routes=ROUTES)
 
 

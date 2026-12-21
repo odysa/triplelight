@@ -45,7 +45,7 @@ def release(folder, name, expected):
 
 
 def environment(mode, memory=None):
-    require(mode in MODES + ("race", "joined"))
+    require(mode in MODES + ("race", "joined", "follow"))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("TL_", "TRIPLELIGHT_"))}
     env["RAYON_NUM_THREADS"] = "1"
     if memory:

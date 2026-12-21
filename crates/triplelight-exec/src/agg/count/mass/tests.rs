@@ -135,7 +135,7 @@ fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> S
 fn supported(mode: &str) {
     let active = matches!(
         mode,
-        "exceptions" | "direct" | "auto" | "race" | "intersect" | "union" | "joined"
+        "exceptions" | "direct" | "auto" | "race" | "intersect" | "union" | "joined" | "follow"
     );
     let snap = fixture();
     let separate = format!("{ANCHOR} {P} {Q}");
@@ -198,9 +198,9 @@ fn supported(mode: &str) {
     let line = check(&snap, &separate, Some(10), true);
     assert_eq!(
         field(&line, "exceptions"),
-        u128::from(matches!(mode, "exceptions" | "union" | "joined"))
+        u128::from(matches!(mode, "exceptions" | "union" | "joined" | "follow"))
     );
-    if matches!(mode, "union" | "joined") {
+    if matches!(mode, "union" | "joined" | "follow") {
         assert_eq!(field(&line, "unions"), 1);
         assert_eq!(field(&line, "sources"), 2);
         assert_eq!(field(&line, "aliases"), 0);
@@ -236,7 +236,7 @@ fn supported(mode: &str) {
         true,
     );
     assert_eq!(field(&line, "exceptions"), u128::from(mode != "direct"));
-    if matches!(mode, "intersect" | "union" | "joined") {
+    if matches!(mode, "intersect" | "union" | "joined" | "follow") {
         assert_eq!(field(&line, "intersections"), 1);
         assert_eq!(heads(&line), 0);
         assert_eq!(field(&line, "meetings"), 2);
@@ -260,7 +260,7 @@ fn supported(mode: &str) {
     check(&snap, &format!("{ANCHOR}{full}"), Some(4), true);
     unsupported(&snap);
     charged(&snap, &separate, 10);
-    if mode == "joined" {
+    if matches!(mode, "joined" | "follow") {
         let tr = check(&snap, &mixed, Some(15), true);
         assert_eq!(field(&tr, "live"), 3);
         assert_eq!(field(&tr, "joined"), 1);
@@ -437,6 +437,7 @@ fn forced_and_automatic() {
         "intersect",
         "union",
         "joined",
+        "follow",
     ] {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap());
         child
