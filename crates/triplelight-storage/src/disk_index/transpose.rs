@@ -10,7 +10,6 @@ use super::{
     BLOCK_ROWS, BlockIdBuildHasher, DiskIndex, Format, HEADER, IndexVersion, invalid, shared,
 };
 use crate::{block_codec, model::TermId};
-use sha2::{Digest, Sha256};
 type HashMap<K, V> = std::collections::HashMap<K, V, BlockIdBuildHasher>;
 use std::{
     fs::OpenOptions,
@@ -148,6 +147,7 @@ fn transpose(dir: &Path, policy: Sharing, budget: usize) -> io::Result<Option<[u
     header[..8].copy_from_slice(magic);
     header[8..16].copy_from_slice(&osp.len().to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
+    let header = super::fences::writer_header(header);
     out.write_all(&header)?;
     let mut directory = Vec::with_capacity(osp.block_count() * 36);
     let mut partial = HashMap::<u32, Partial>::default();
@@ -197,12 +197,7 @@ fn transpose(dir: &Path, policy: Sharing, budget: usize) -> io::Result<Option<[u
         return Err(invalid("incomplete POS projection"));
     }
     drop(osp);
-    out.write_all(&directory)?;
-    let footer = Sha256::new()
-        .chain_update(header)
-        .chain_update(&directory)
-        .finalize();
-    out.write_all(&footer)?;
+    super::fences::write(&mut out, header, &directory)?;
     out.flush()?;
     out.get_ref().sync_all()?;
     drop(directory);

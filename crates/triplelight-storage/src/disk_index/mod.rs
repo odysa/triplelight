@@ -2,6 +2,7 @@
 //! Checksums detect accidental corruption; the manifest is not authenticated.
 mod frame;
 pub(crate) use frame::frame_probe;
+mod fences;
 mod tail;
 mod shared;
 mod transpose;
@@ -359,7 +360,7 @@ where
     header[..8].copy_from_slice(version.magic::<N>());
     header[8..16].copy_from_slice(&count.to_le_bytes());
     header[16..].copy_from_slice(&BLOCK_ROWS.to_le_bytes());
-    header
+    fences::writer_header(header)
 }
 fn encode_index_body<const N: usize>(
     out: &mut dyn Write,
@@ -422,11 +423,7 @@ where
     if written != count {
         return Err(invalid("iterator length changed"));
     }
-    out.write_all(&meta)?;
-    let mut digest = Sha256::new();
-    digest.update(header);
-    digest.update(&meta);
-    out.write_all(&digest.finalize())?;
+    fences::write(&mut out, header, &meta)?;
     Ok(())
 }
 fn write_index_seekable_format<const N: usize>(
@@ -441,11 +438,7 @@ where
     out.write_all(&[0u8; 24])?;
     let (written, meta) = encode_index_body(&mut out, rows, version)?;
     let header = index_header::<N>(written, version);
-    out.write_all(&meta)?;
-    let mut digest = Sha256::new();
-    digest.update(header);
-    digest.update(&meta);
-    out.write_all(&digest.finalize())?;
+    fences::write(&mut out, header, &meta)?;
     out.seek(SeekFrom::Start(start))?;
     out.write_all(&header)?;
     Ok(())
@@ -691,8 +684,9 @@ where
         let file = File::open(&path)?;
         let mut header = [0; 24];
         read_exact_at(&file, &mut header, 0)?;
-        let projection = N == 3 && (&header[..8] == shared::MAGIC || &header[..8] == shared::ADAPTIVE);
-        let (codec, use_crc32c) = match &header[..8] {
+        let magic = fences::payload_magic(&header);
+        let projection = N == 3 && (magic == shared::MAGIC || magic == shared::ADAPTIVE);
+        let (codec, use_crc32c) = match magic {
             m if N == 3 && (m == MAGIC_V6 || m == shared::ADAPTIVE) => (Some(Format::Adaptive), true),
             _ if projection => (Some(Format::Rotated(v5_packing::<N>())), true),
             m if N == 3 && m == MAGIC_V2 => (None, false),
@@ -714,15 +708,7 @@ where
         } else {
             row_bytes(N) + 40
         };
-        let meta_len = blocks
-            .checked_mul(entry_size)
-            .ok_or_else(|| invalid("index length overflow"))?;
-        let file_len = file.metadata()?.len();
-        let offset = file_len
-            .checked_sub(32)
-            .and_then(|n| n.checked_sub(meta_len))
-            .filter(|n| *n >= HEADER)
-            .ok_or_else(|| invalid("index length mismatch"))?;
+        let (offset, footer, raw) = fences::read(&file, header, blocks, entry_size)?;
         if !compressed
             && offset
                 != HEADER
@@ -734,17 +720,6 @@ where
         {
             return Err(invalid("index length mismatch"));
         }
-        let size = usize::try_from(meta_len).map_err(|_| invalid("block directory too large"))?;
-        let mut raw = vec![0u8; size];
-        read_exact_at(&file, &mut raw, offset)?;
-        let mut footer = [0u8; 32];
-        read_exact_at(&file, &mut footer, offset + meta_len)?;
-        let mut check = Sha256::new();
-        check.update(header);
-        check.update(&raw);
-        if check.finalize().as_slice() != footer {
-            return Err(invalid("index header/directory checksum mismatch"));
-        }
         let block_count = usize::try_from(blocks).map_err(|_| invalid("block directory too large"))?;
         let mut last_keys = Vec::with_capacity(block_count);
         let mut entries = Vec::with_capacity(block_count);
@@ -755,7 +730,7 @@ where
             last_keys.resize(block_count, [TermId(0); N]);
         }
         let mut osp = None;
-        for (i, item) in raw.chunks_exact(entry_size as usize).enumerate() {
+        raw.visit(|i, item| {
             let w = row_bytes(N) as usize;
             let last = decode_row::<N>(&item[..w]);
             let checksum = if use_crc32c {
@@ -811,7 +786,8 @@ where
                 entries.push(entry);
             }
             data_pos = next;
-        }
+            Ok(())
+        })?;
         if projection && last_keys.windows(2).any(|w| w[0] >= w[1]) {
             return Err(invalid("invalid POS directory order"));
         }
