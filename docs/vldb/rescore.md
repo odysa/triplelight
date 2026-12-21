@@ -9,15 +9,15 @@ answers without changing a completion, failure or latency.
 
 ## Run it
 
-From the repository root, use the supplement named in the
-[reference ledger](README.md#rescoring-the-four-full-wdbench-runs).
-Omit `--answers` once `bench/results/wdbench-hdt-tail/answers.json`
-is installed. The tests need no new artifacts.
+From the repository root, replay the published
+[HDT supplement](../../bench/results/wdbench-hdt-tail/). To test an
+independent regeneration, use `--answers /path/to/answers.json`.
+The same SHA-256 digest is required in either case.
 
 ```sh
 python3 -B -m unittest docs.vldb.test_rescore_full
-python3 -B -m docs.vldb.rescore_full --answers /path/to/answers.json
-python3 -B -m docs.vldb.rescore_full --answers /path/to/answers.json --large /path/to/large
+python3 -B -m docs.vldb.rescore_full
+python3 -B -m docs.vldb.rescore_full --large /path/to/large
 ```
 
 By default the script reads the [published CRJ
