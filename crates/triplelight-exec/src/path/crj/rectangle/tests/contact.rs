@@ -1,4 +1,5 @@
 mod activation;
+mod ranks;
 
 use super::*;
 use crate::opt::representation::Sweep;
@@ -222,6 +223,28 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
         assert_eq!(field(&retired, "pairs"), 1);
         assert_eq!(field(&retired, "contact_negative_pairs"), 1);
     }
+    // The common reverse first label reaches half support during
+    // priming. Force the optional directory to return memory before
+    // the next arrival page. The 63 prior credits must survive.
+    if n == 64 {
+        for plan in [
+            Strategy::ContactDense,
+            Strategy::ContactRuns,
+            Strategy::ContactBits,
+        ] {
+            let admitted = attempt(plan, 1 << 20);
+            println!("contact_directory {n} {admitted}");
+            let cap = field(&admitted, "peak_bytes") - 1;
+            let denied = attempt(plan, cap);
+            println!("contact_directory {n} {denied}");
+            assert!(denied.contains(r#""rank_limited":true"#));
+            assert!(denied.contains(r#""rank_released":true"#));
+            assert_eq!(field(&denied, "rank_full"), n - 1);
+            assert_eq!(field(&denied, "contact_paid"), 1);
+            assert!(field(&denied, "peak_bytes") <= cap);
+            assert_eq!(field(&admitted, "events"), field(&denied, "events"));
+        }
+    }
     if let Some(admitted) = at_streaming_peak {
         let full = attempt(Strategy::ContactLive, 1 << 20);
         let upper = field(&full, "peak_bytes");
@@ -244,6 +267,12 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
                 Strategy::ContactRetire,
                 Strategy::ContactFrontier,
                 Strategy::ContactPivot,
+                Strategy::ContactDouble,
+                Strategy::ContactPrefix,
+                Strategy::ContactUniversal,
+                Strategy::ContactDense,
+                Strategy::ContactRuns,
+                Strategy::ContactBits,
             ] {
                 let denied = attempt(plan, upper);
                 assert!(denied.contains(r#""contact_index_declined":true"#));

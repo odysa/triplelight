@@ -48,7 +48,23 @@ impl Layer {
         (owner != END).then(|| self.spans[owner as usize])
     }
 
-    fn advance(&self, k: u32) -> u32 {
+    pub(super) fn interval(&self, k: u32) -> Option<(u32, u32)> {
+        self.span(k).map(|span| (span.start, span.stop))
+    }
+
+    /// Rank intervals are row-local. Clear only positions activated
+    /// during the prior row. The caller supplies all such positions.
+    pub(super) fn reset(&mut self, positions: &mut Vec<u32>, space: &Space<'_>) {
+        debug_assert!(self.links.is_empty());
+        for (i, k) in positions.drain(..).enumerate() {
+            if i.is_multiple_of(4096) {
+                space.check()
+            }
+            self.spans[k as usize] = Span::LIVE;
+        }
+    }
+
+    pub(super) fn advance(&self, k: u32) -> u32 {
         self.span(k).map_or(k, |span| span.stop)
     }
 
