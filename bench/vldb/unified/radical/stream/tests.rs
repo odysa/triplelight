@@ -134,3 +134,32 @@ fn empty_source_errors_and_protected_scratch() {
     assert!(Relation::streamed([], &mut f, 1, true).is_err());
     assert_eq!(f.metadata().unwrap().len(), 17);
 }
+
+#[test]
+fn grid_keeps_the_identical_stitched_image_across_reorders_and_short_blocks() {
+    let mut rows = vec![];
+    for s in 0..259 {
+        for j in 0..21 {
+            let p = if j % 2 == 0 { 7 } else { u64::MAX };
+            let o = if s + j < 193 { j } else { 1000 + 103 * s + j };
+            rows.extend([[s, p, o]; 2]);
+        }
+    }
+    rows.sort_unstable();
+    let mut disk = temp("grid");
+    let reference = write(&Relation::routed(&rows, Shape::Runs, Routing::Grid));
+    for cap in [21, 43, 257, 1024, 8192] {
+        disk.set_len(0).unwrap();
+        let (db, report) =
+            Relation::streamed_grid(rows.iter().copied().map(Ok), &mut disk, cap, true).unwrap();
+        assert_eq!(report.spill_bytes, report.tokens as u64 * 24);
+        let bytes = write(&db);
+        assert_eq!(bytes, reference);
+        compare(&Relation::open(&bytes).unwrap(), &rows);
+    }
+    disk.set_len(0).unwrap();
+    let (giant, report) =
+        Relation::streamed_grid(rows.iter().copied().map(Ok), &mut disk, 17, true).unwrap();
+    assert_eq!(report.giant_stars, 259);
+    compare(&Relation::open(&write(&giant)).unwrap(), &rows);
+}

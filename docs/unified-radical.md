@@ -2797,3 +2797,148 @@ python3 -B study/fixtures/witness.py "$OUT/small-shared.jsonl" --exe "$OUT/witne
 python3 -B study/fixtures/witness.py "$OUT/shared.jsonl" --exe "$OUT/witness" --baseline results/spans/periodic.jsonl --shared results/spans/proof.jsonl --sources "$SOURCE"
 python3 -B study/fixtures/witness.py "$OUT/shared-large.jsonl" --exe "$OUT/witness" --image "$RUNS" --rows "$INPUT" --shared results/spans/proof-large.jsonl
 ```
+
+## A bounded crossing between head and posting slots
+
+The stitched builder spills a token exactly once but the predecessor
+samples for a global permutation can still send one lookup to sixteen
+unrelated pages. The next control confines each cycle to a single
+square-root block. It also makes the formerly direct direction pay for
+one inverse and for crossing between blocks. We measure both directions.
+
+**Before**
+
+```text
+posting j → one permutation → local i → head predecessor
+local i → global cycle inversion → posting j → label predecessor
+```
+
+**After**
+
+```text
+one sorted token merge with final local positions
+   ├── row residuals and separators, appended in posting order
+   └── column residuals and separators, stable scatter by row
+local i → invert one row block → cell and ordinal → one column residual → j
+post  j → invert one column block → cell and ordinal → one row residual → i
+```
+
+[Bose, He, Maheshwari and Morin](https://patmorin.me/publications/ds/succortho-submitted.pdf)
+develop succinct range search in rank space. The inverse cycles above
+use [Munro et al.](https://arxiv.org/abs/1108.1983). Grid coordinates,
+stable counting sort, unary partitions and cycle samples are established
+tools. The question is whether the order already present at the grammar
+merge can support bounded inversion without a second token sort. This
+implementation makes no claim of a new range search bound.
+
+**Invariant and construction.** For C slots set B to the smallest power
+of two at least max(64,√C), and f = ⌈C/B⌉. A token connecting local i
+to posting j belongs to cell (r,c) = (⌊i/B⌋,⌊j/B⌋). Let m(r,c) be the
+cell population. Row r stores residues i mod B ordered by increasing j.
+Column c stores residues j mod B ordered by (r,j). Each block is a
+permutation of its local offsets, including the ragged final block.
+In both traversals the kth occupant of any cell is the same token.
+
+As the final merge emits j in order, append the residue of i to its row.
+Accumulate the current column's row numbers and f counts. At its end
+make one stable counting-sort scatter of posting offsets into the column.
+Emit a separator after each cell in each orientation. Empty cells receive
+separators too. Placement takes O(C+f²) time, at most B pending row IDs
+and O(f) counters in addition to the stored columns. Build the inverse
+shortcuts one block at a time. Their output vectors can grow during
+assembly. This bound excludes those vectors, the rest of the image,
+subject catalog, provisional heads, seam patches and merge buffers.
+No second external sort or new temporary file is used. The ordinary
+reverse path now packs the merge's permutation directly. It retains
+the same wire bytes as the earlier raw-vector path.
+
+**Transfer proof.** Write a cell as m zeros then one. Concatenate the
+cells in row order for the first directory and column order for the
+second. Select indices and positions are zero based. To find j from i,
+invert the row block of i with the previous cycle algorithm to get
+absolute token ordinal u. Its zero has exactly select₀(u)−u preceding
+ones. Removing rf leaves its column c. The first token ordinal of cell c
+in row r is rB if c=0 and select₁(k)−k for k=rf+c−1 otherwise. Subtract
+this base from u, add the analogous base in column c at row r, and
+read the posting residue at that position. Adding cB recovers j by
+the shared occurrence order. Exchanging rows and columns proves the
+reverse map. Existing predecessor, interval and multiplicity arguments
+therefore apply unchanged.
+
+Each select binary searches exclusive one counts at 512-bit boundaries
+intersecting one block, then scans up to eight words and performs a
+six-step selection within the word. A crossing needs at most three
+selects, one inverse taking at most sixteen residual loads, and one
+final residual load. The inversion's residual, mask and rank addresses
+stay within the source block's sections of those arrays. The destination
+residue, separator lookups, predecessor samples and group predecessor
+search add their own accesses. Bounded cycle scope alone cannot prove
+fewer cache misses. Opening recomputes each local permutation's cycle
+samples. It also checks both sets of separator counts and padding, all
+row totals and each transposed separator position with f column cursors.
+A matrix with the right margins can still fail this last check.
+
+**Space.** The final version character is 7 for laminar grid and 8 for
+crossing grid. The original six routing versions retain their meaning.
+For d(x) = ⌈log₂ max(1,x)⌉, W=⌈C/64⌉, Z=C+f² and M₁,M₂ the mark
+counts, the routing-specific bit lengths are
+
+| Component | Logical bits before separate word rounding |
+| --- | ---: |
+| Two residual permutations | 2 C d(min(B,C)) |
+| Row and column separators | 2 Z |
+| Exclusive separator counts | 2 ⌈Z/512⌉ d(f²+1) |
+| Block masks and ranks | 2 W (64 + d(C+1)) |
+| Marked predecessors | (M₁+M₂)d(B) |
+
+Each column rounds up to complete 64-bit words and adds a 17-byte
+header. For a cycle of length l>16 there are ⌈l/16⌉≤2l/17 marks.
+Shorter cycles and length 16 have none. Thus each orientation has
+at most 2C/17 marks. Both residual arrays count as payload, one
+separator array as navigation, the transposed separators as replicas.
+All rank samples and masks count as navigation. The predecessor
+residues are replicas. Group directories and all other image
+components remain charged as before.
+
+**Fixed diagnostic protocol.** Use one worker and cap 65,536 on the
+prior eight progression controls, GO terms and citations, and separately
+the 10M split-skew SPO with its archived runs-reverse digest. Compare
+the original reverse routing and grid routing. Each small or 1M
+process builds, writes to memory, reopens and verifies six complete
+scans against independently sorted physical rows. The 10M control
+uses one separate uninstrumented process per construction, a fresh
+scratch file and output, then a measured readback process with one
+full SPO scan. Compare its reverse image digest to the archived
+monolithic build. Compare both construction counters against the
+[independent census](../bench/vldb/unified/radical/study/fixtures/census.md).
+Exclude construction time from this shared-machine diagnostic.
+
+Rebuild maximal runs independently by sorting (predicate,object,dense
+subject rank). Sort runs by (first rank, descending last rank, label)
+to recover local slots, then by (label,head) for postings. Probe the
+expected label and head at 512 evenly spaced positions in each order
+or all positions for smaller inputs. Independently select 512 evenly
+spaced SPO triples and seek each active tail in all six orders. Record
+sum, nearest-rank median, p95, p99 and maximum per probe family.
+
+The feature records the same eight-byte base and packed word references
+charged by the logical read counter. For each call independently, count
+unique aligned 64-byte lines and 4 KiB pages intersecting those words,
+including straddles. The wire model starts at an aligned serialized
+image offset zero. The live model uses the process addresses of fields
+and array words and discards addresses after counting. Inline fields
+may reside on the stack. Neither model counts allocation, scratch,
+CPU instructions or all object metadata. These are packed-data
+footprints, with no claim about actual cache misses, prefetch, faults,
+page size of the host, physical I/O or latency. The optional observer
+has no place in timing runs.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/fixtures/locality.rs -o "$OUT/probe"
+rustc +1.100.0 --edition=2021 -O -D warnings study/ingest.rs -o "$OUT/ingest"
+rustc +1.100.0 --edition=2021 -O -D warnings study/fixtures/census.rs -o "$OUT/census"
+python3 -B study/fixtures/locality.py "$OUT/small.jsonl" --exe "$OUT/probe" --baseline results/spans/small-periodic.jsonl --sources "$SOURCE"
+python3 -B study/fixtures/locality.py "$OUT/panel.jsonl" --exe "$OUT/probe" --baseline results/spans/periodic.jsonl --sources "$SOURCE"
+python3 -B study/fixtures/locality.py "$OUT/large.jsonl" --exe "$OUT/probe" --builder "$OUT/ingest" --census "$OUT/census" --rows "$INPUT" --image "$RUNS"
+```

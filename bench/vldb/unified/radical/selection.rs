@@ -42,6 +42,7 @@ pub fn parse(name: &str) -> Option<impl FnOnce(&[Triple]) -> Relation> {
         "mirrored" => Routing::Mirrored,
         "forward" => Routing::Forward,
         "reverse" => Routing::Reverse,
+        "grid" => Routing::Grid,
         _ => return None,
     };
     Some(move |rows: &[Triple]| {

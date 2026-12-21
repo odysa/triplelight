@@ -1,5 +1,7 @@
 //! Immutable packed columns. The header in the relation describes each column,
 //! so even a constant column occupies its base, length and width on disk.
+#[cfg(feature = "footprint")]
+pub(super) mod footprint;
 use crate::contract::{Size, Work};
 use std::io::{self, Read, Write};
 
@@ -64,7 +66,48 @@ impl Writer {
         self.col
     }
 }
+/// Fixed-width cells written once in any order. The caller owns
+/// disjoint position assignment, as in a counting-sort scatter.
+pub(super) struct Scatter(Column);
+
+impl Scatter {
+    pub fn new(len: usize, max: u64) -> Self {
+        let width = (64 - max.leading_zeros()) as usize;
+        Self(Column {
+            base: 0,
+            len,
+            width,
+            words: vec![0; (width * len).div_ceil(64)],
+        })
+    }
+    pub fn place(&mut self, i: usize, value: u64) {
+        let c = &mut self.0;
+        assert!(i < c.len);
+        debug_assert!(c.width == 64 || value < (1 << c.width));
+        if c.width == 0 {
+            return;
+        }
+        let at = i * c.width;
+        c.words[at / 64] |= value << (at % 64);
+        if at % 64 + c.width > 64 {
+            c.words[at / 64 + 1] |= value >> (64 - at % 64);
+        }
+    }
+    pub fn finish(self) -> Column {
+        self.0
+    }
+}
+
 impl Column {
+    /// Take ownership of a bit sequence in machine words.
+    pub fn words(words: Vec<u64>) -> Self {
+        Self {
+            base: 0,
+            len: words.len(),
+            width: 64,
+            words,
+        }
+    }
     pub fn new(values: &[u64]) -> Self {
         let base = values.iter().copied().min().unwrap_or_default();
         let max = values.iter().copied().max().unwrap_or_default();
@@ -98,15 +141,21 @@ impl Column {
         assert!(i < self.len);
         // Meter every inspected base and every packed word, counting rereads.
         work.read_bytes += 8;
+        #[cfg(feature = "footprint")]
+        footprint::record(self, 8, &self.base);
         if self.width == 0 {
             return self.base;
         }
         let bit = i * self.width;
         let (word, offset) = (bit / 64, bit % 64);
         work.read_bytes += 8;
+        #[cfg(feature = "footprint")]
+        footprint::record(self, HEADER + 8 * word as u64, &self.words[word]);
         let mut bits = self.words[word] >> offset;
         if self.width + offset > 64 {
             work.read_bytes += 8;
+            #[cfg(feature = "footprint")]
+            footprint::record(self, HEADER + 8 * (word + 1) as u64, &self.words[word + 1]);
             bits |= self.words[word + 1] << (64 - offset);
         }
         self.base
@@ -178,6 +227,19 @@ impl<'a> Body<'a> {
     }
     pub fn size(&self) -> Size {
         self.size
+    }
+    #[cfg(feature = "footprint")]
+    pub fn inspect<R>(
+        self,
+        mut offset: u64,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, footprint::Lines) {
+        let positions = self.columns.into_iter().map(|c| {
+            let start = offset;
+            offset += HEADER + c.bytes();
+            (c as *const Column as usize, start)
+        });
+        footprint::measure(positions, read)
     }
     pub fn write(self, out: &mut dyn Write) -> io::Result<()> {
         for col in self.columns {
