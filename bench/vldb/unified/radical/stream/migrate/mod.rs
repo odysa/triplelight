@@ -189,7 +189,7 @@ impl Relation {
             ranges,
             by_subject,
             receivers: Spans::build(&[], &[]),
-            p,
+            p: p.into(),
             o,
             reversed,
             by_label,

@@ -4044,3 +4044,15 @@ preserve same-clock partner order, shortest positive distances,
 weighted hits and witnesses. The result applies to monotone private
 reservations, measured before terminal refunds. It gives no such
 guarantee about operating-system memory or cache traffic.
+
+### Predicate catalog variant
+
+```text
+Before    PO label → one packed P and O
+After     PO label → sampled run ordinal → one distinct P and the same O
+```
+
+The [run catalog](../bench/vldb/unified/radical/study/fixtures/predicates.md)
+replaces only the P column. Its [checks](../bench/vldb/unified/radical/results/catalog/README.md)
+include homogeneous and fully mixed blocks, checked opening, modeled
+cache misses and the extra cost of reading arbitrary object ranges.

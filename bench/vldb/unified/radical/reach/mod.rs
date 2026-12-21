@@ -39,8 +39,7 @@ impl Relation {
         if !sources.iter().any(|&(_, v)| v > 0) || !targets.iter().any(|&(_, v)| v > 0) {
             return Ok(Reach::default());
         }
-        let start = partition(0..self.p.len(), |t| self.p.get(t, w) < p);
-        let end = partition(start..self.p.len(), |t| self.p.get(t, w) == p);
+        let std::ops::Range { start, end } = self.p.range(p, w);
         if start == end
             || !targets
                 .iter()

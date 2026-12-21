@@ -113,6 +113,7 @@ fn publish(
             &Spans::build(&[], &[]),
             Default::default(),
             mapping.routing(),
+            crate::radical::PredicateMode::Flat,
         )?;
         prefix.write(&mut out)?;
         keys.write_front(&mut out)?;
