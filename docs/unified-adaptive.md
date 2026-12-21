@@ -355,3 +355,82 @@ the relation partition and query tail, plus two callers depending on
 the inverse directory field. Tail construction now belongs to the
 reader. The directory owns both forward and reverse targets. Both
 structure checks pass without changing the allowlist.
+
+## First training observations
+
+The [real-input ledger](../bench/vldb/unified/adaptive/evidence/training-v1.jsonl)
+and [generated ledger](../bench/vldb/unified/adaptive/evidence/generated-v1.jsonl)
+use commit `4a6584f749b756b3785c1dd46895bd38684a0dc0`. Two independent
+processes per cell ran in mirrored order on a shared ARM64 development
+host, one worker per process. These are training diagnostics with no
+controlled cold cache. All 32 real-input and 56 generated starts
+finished. Digests and counts for all 17 operations matched across arms.
+The rolling digest can collide. Exact small-graph checks remain the
+independent correctness test.
+
+The real inputs use the same sorted ID dumps and dictionary charges
+as the native snapshots. The ledgers include the input and dictionary
+hashes. Prototype totals below include the whole serialized image
+and shared dictionary. The native total includes its own manifest.
+The prototype has its own framing and checksum. Neither comparison
+includes unrelated query-service files.
+
+| Input | Rows | Native bytes | Dictionary bytes | Automatic index | Automatic total B/triple | Tiled index | Tiled total B/triple |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 71,496 | 1,101,370 | 219,531 | 454,363 | 9.426 | 425,289 | 9.019 |
+| Citations | 352,807 | 3,612,279 | 155,204 | 1,689,367 | 5.228 | 1,314,544 | 4.166 |
+
+**Failure of the initial policy.** Neither real graph activated a tile
+in automatic mode. Ontology's five predicates have about 2.7 to 3.6
+edges per occupied tile, citations 4.8. Even with forced tiling, most
+edges used local pair lists. Compared with automatic, the smaller tiled
+citation image incurred 1,097,641 versus 188,706 logical bytes across
+96 forward lookups per start. Median reverse latency across starts and
+queries was 21.35 µs for forced tiles, 5.33 µs for automatic and 1.96 µs
+for the independent six-order control. The latter is a simple restarted
+front coder. It is not a measurement of native TripleLight query time.
+Its image occupied 13,898,509 bytes. The canonical sparse image still
+needed 892,976 navigation bytes, more than its 796,328 payload bytes.
+
+The training and copy arms both force tiles and derive demands from
+4,096 seeded requests. The evaluation trace has a different seed and
+shares eight hot endpoint choices by design. On citations, enabling
+residual copies added 4,520 replica bytes before savings on group
+markers and reduced logical reverse traffic from 3,254,106 to 3,253,995
+bytes. This weak effect does not support enabling copies generally.
+
+| Generated graph | Rows | Sparse bytes | Tiled bytes | Automatic bytes | Trained with copies bytes |
+|---|---:|---:|---:|---:|---:|
+| Complete matrix | 1,000,000 | 3,755,095 | 155,124 | 155,124 | 262,658 |
+| Local hubs | 992,000 | 5,228,087 | 484,364 | 484,364 | 484,826 |
+| Random offset groups | 1,000,000 | 5,702,344 | 8,509,965 | 5,702,344 | 8,509,965 |
+| Repeated neighborhoods | 1,000,000 | 4,223,695 | 259,557 | 259,557 | 292,489 |
+
+Generated numbers exclude dictionaries. The complete matrix and
+repeated neighborhoods are intentionally favorable. On random groups,
+forced tiles increased space and median reverse latency rose from
+1.17 to 26.52 µs. Building automatic hub tiles took a median 256 ms
+against 49.5 ms for the sparse layout. Solver cost is consequential.
+Raw per-request timings, all six scan costs, nominal reads, ordered
+materialization charges and process CPU, peak RSS and block counters
+are in each ledger. The process figures include the input, writing,
+opening and requests. Only wall time is split by build, write and
+open. The index builds in memory without temporary files. The driver
+log is outside that algorithm. No HTTP, held-out or billion-row
+performance claim follows from these samples.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o /tmp/tl-panel
+nice -n 15 python3 -B "$d/panel.py" "$new_real" --binary /tmp/tl-panel --input "$registered_dumps"
+nice -n 15 python3 -B "$d/panel.py" "$new_generated" --binary /tmp/tl-panel \
+  --cases dense hubs random repeated --arms cyclic six sparse auto tiled trained copy
+python3 -B "$d/panel.py" "$d/evidence/training-v1.jsonl" --replay
+python3 -B -m unittest discover -s "$d" -p test_panel.py
+```
+
+Use fresh output paths. Each registered training directory contains
+`native.json` and headerless little-endian `rows.bin` with three u64
+words per triple. The directory names are `l4-pilot-ontology` and
+`l4-pilot-citations`. The driver checks each dump hash and ledger
+replay needs no original data.

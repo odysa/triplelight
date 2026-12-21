@@ -19,6 +19,7 @@ def main():
         (root / "Cargo.toml").write_text(
             '[package]\nname="bidirectional"\nversion="0.0.0"\nedition="2021"\n'
             '[[bin]]\nname="adaptive"\npath="adaptive/main.rs"\n'
+            '[[bin]]\nname="panel"\npath="adaptive/panel.rs"\n'
         )
         env = dict(os.environ, NO_COLOR="1", CARGO_BUILD_JOBS="1",
                    CARGO_TARGET_DIR=str(root / "target"), CARGO_INCREMENTAL="0")
