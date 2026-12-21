@@ -59,6 +59,12 @@ jobs:
           r=bench/results/vldb-wave75
           cargo test --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned
           python3 -B -m unittest discover -s "$w" -p test_protocol.py
+          cargo build --locked --features server,async --bin triplelight
+          cargo build --locked --manifest-path "$w/Cargo.toml" --features owned --bin wdbench-owned --bin wdbench-ids
+          export WDBENCH_HTTP="${CARGO_TARGET_DIR:-target}/debug/triplelight"
+          export WDBENCH_IDS="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-ids"
+          export WDBENCH_OWNED="${CARGO_TARGET_DIR:-$w/target}/debug/wdbench-owned"
+          python3 -B -m unittest discover -s "$w" -p 'test_owned*.py'
           (cd "$r" && sha256sum -c SHA256SUMS)
           python3 -B "$w/test_latency.py"
           for label in original derived sweep7-ids sweep7-http; do
