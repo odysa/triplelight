@@ -12,6 +12,7 @@ use std::time::Instant;
 use succinct::Relation;
 
 const POS: Order = [1, 2, 0];
+const SPO: Order = [0, 1, 2];
 type Pair = [u64; 2];
 
 /// A specialized, fully materialized sorted POS index. Its two kernels
@@ -78,11 +79,13 @@ fn common(mut a: &[u64], mut b: &[u64], skip: bool) -> u64 {
 enum Query {
     Seek(Pair, u64),
     Count(Pair, Pair),
+    Degree(Pair),
 }
 
 impl Query {
     fn reference(self, oracle: &BTreeMap<Pair, BTreeSet<u64>>) -> Option<u64> {
         match self {
+            Self::Degree(key) => Some(oracle.get(&key).map_or(0, |r| r.len() as u64)),
             Self::Seek(key, lo) => oracle.get(&key)?.range(lo..).next().copied(),
             Self::Count(a, b) => Some(match (oracle.get(&a), oracle.get(&b)) {
                 (Some(x), Some(y)) => x.intersection(y).count() as u64,
@@ -91,15 +94,17 @@ impl Query {
         }
     }
 
-    fn index(self, index: &impl Index, w: &mut Work) -> Option<u64> {
+    fn index(self, index: &impl Index, order: Order, w: &mut Work) -> Option<u64> {
         match self {
-            Self::Seek(key, lo) => index.seek(POS, &key, lo, w).map(|row| row[0]),
-            Self::Count(a, b) => Some(index.intersect_count((POS, a), (POS, b), w)),
+            Self::Degree(key) => Some(index.count(order, &key, w)),
+            Self::Seek(key, lo) => index.seek(order, &key, lo, w).map(|row| row[order[2]]),
+            Self::Count(a, b) => Some(index.intersect_count((order, a), (order, b), w)),
         }
     }
 
     fn plain(self, lists: &Postings, skip: bool) -> Option<u64> {
         match self {
+            Self::Degree(key) => Some(lists.list(key).len() as u64),
             Self::Seek(key, lo) => {
                 let list = lists.list(key);
                 list.get(list.partition_point(|&x| x < lo)).copied()
@@ -116,7 +121,7 @@ struct Group {
 
 /// Queries are generated once, outside every measured region. All answers
 /// use independently populated ordered sets, including absent lower bounds.
-fn workload(rows: &[Triple], count: usize, ranked: bool) -> Vec<Group> {
+fn workload(rows: &[Triple], count: usize, ranked: bool, forward: bool) -> Vec<Group> {
     let mut reference = BTreeMap::<_, BTreeSet<_>>::new();
     for &[s, p, o] in rows {
         reference.entry([p, o]).or_default().insert(s);
@@ -147,6 +152,10 @@ fn workload(rows: &[Triple], count: usize, ranked: bool) -> Vec<Group> {
         let i = choose(heavy.len());
         let big = heavy[i];
         let other = heavy[(i + 1 + choose(heavy.len() - 1)) % heavy.len()];
+        if forward {
+            append("degree_edge", Query::Degree(a));
+            append("degree_heavy", Query::Degree(big));
+        }
         append("seek_hit", Query::Seek(a, s));
         append("seek_bound", Query::Seek(a, t));
         append("seek_heavy", Query::Seek(big, s));
@@ -190,10 +199,14 @@ enum Strategy {
     Leaves16,
     Leaves64,
     Leaves256,
+    Degree,
+    Uniform,
+    Adaptive,
 }
 
 struct Panel {
     native: Production,
+    order: Order,
     succinct: Relation,
     lists: Postings,
     expanded: Option<frontier::Study>,
@@ -202,11 +215,15 @@ struct Panel {
 impl Panel {
     fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
         match arm {
-            Strategy::Native => q.index(&self.native, w),
-            Strategy::Succinct => q.index(&self.succinct, w),
+            Strategy::Native => q.index(&self.native, self.order, w),
+            Strategy::Succinct => q.index(&self.succinct, self.order, w),
             Strategy::Array => q.plain(&self.lists, false),
             Strategy::Gallop => q.plain(&self.lists, true),
-            other => self.expanded.as_ref().unwrap().answer(other, q, w),
+            other => self
+                .expanded
+                .as_ref()
+                .unwrap()
+                .answer(other, q, self.order, w),
         }
     }
 
@@ -226,7 +243,7 @@ impl Panel {
             assert_eq!(actual, expected, "{arm:?} {q:?}");
             let hits = match q {
                 Query::Seek(..) => actual.is_some() as u64,
-                Query::Count(..) => actual.unwrap(),
+                Query::Count(..) | Query::Degree(_) => actual.unwrap(),
             };
             nonempty += (hits != 0) as u64;
             matched += hits;
@@ -237,7 +254,13 @@ impl Panel {
         let q = |p: usize| samples[(n * p).div_ceil(100) - 1];
         let bytes = if matches!(
             arm,
-            Strategy::Succinct | Strategy::Leaves16 | Strategy::Leaves64 | Strategy::Leaves256
+            Strategy::Succinct
+                | Strategy::Leaves16
+                | Strategy::Leaves64
+                | Strategy::Leaves256
+                | Strategy::Degree
+                | Strategy::Uniform
+                | Strategy::Adaptive
         ) {
             work.read_bytes.to_string()
         } else {
@@ -271,12 +294,12 @@ impl Panel {
                     arms.push(Strategy::Gallop);
                 }
                 if self.expanded.is_some() {
-                    arms.extend([
-                        Strategy::Dense,
-                        Strategy::Leaves16,
-                        Strategy::Leaves64,
-                        Strategy::Leaves256,
-                    ]);
+                    arms.push(Strategy::Dense);
+                    if self.order == SPO {
+                        arms.extend([Strategy::Degree, Strategy::Uniform, Strategy::Adaptive]);
+                    } else {
+                        arms.extend([Strategy::Leaves16, Strategy::Leaves64, Strategy::Leaves256]);
+                    }
                     if round > rounds * arms.len() {
                         continue;
                     }
@@ -293,10 +316,11 @@ impl Panel {
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
-    let frontier = args.get(5).is_some_and(|a| a == "frontier");
+    let forward = args.len() == 10 && args[5] == "forward";
+    let frontier = forward || (args.len() == 6 && args[5] == "frontier");
     assert!(
-        args.len() == 5 || (args.len() == 6 && frontier),
-        "reverse_bench rows.bin db probes rounds [frontier]"
+        args.len() == 5 || frontier,
+        "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive]"
     );
     let q: usize = args[3].parse().unwrap();
     let rounds: usize = args[4].parse().unwrap();
@@ -314,24 +338,52 @@ fn main() {
         .collect();
     drop(bytes);
     assert!(rows.windows(2).all(|w| w[0] < w[1]) && rows.iter().flatten().all(|&x| x != 0));
-    let groups = workload(&rows, q, frontier);
-    let index = if frontier {
-        Relation::construct(&rows, 0)
+    // The reference and one-direction controls always store (tail, key0, key1).
+    // The actual relation and native adapter retain their canonical IDs.
+    let rows = if forward {
+        let mut transposed = rows;
+        for row in &mut transposed {
+            *row = [row[2], row[0], row[1]];
+        }
+        transposed.sort_unstable();
+        transposed
     } else {
-        Relation::build(&rows)
+        rows
     };
-    let mut image = Vec::new();
-    index.write(&mut image).unwrap();
-    drop(index);
+    let groups = workload(&rows, q, frontier, forward);
+    let image = if forward {
+        std::fs::read(&args[6]).unwrap()
+    } else {
+        let index = if frontier {
+            Relation::construct(&rows, 0)
+        } else {
+            Relation::build(&rows)
+        };
+        let mut bytes = Vec::new();
+        index.write(&mut bytes).unwrap();
+        bytes
+    };
     let lists = Postings::build(&rows);
-    let expanded = frontier.then(|| frontier::Study::new(&rows, &lists));
+    let succinct = Relation::open(&image).unwrap();
+    let expanded = if forward {
+        Some(frontier::Study::forward(
+            &rows,
+            &lists,
+            &succinct,
+            &args[7..],
+        ))
+    } else {
+        frontier.then(|| frontier::Study::new(&rows, &lists))
+    };
     let panel = Panel {
         native: Production::attach(&args[2]).unwrap(),
-        succinct: Relation::open(&image).unwrap(),
+        order: if forward { SPO } else { POS },
+        succinct,
         lists,
         expanded,
     };
-    println!("# triples={} succinct_bytes={} pos_only_allocated={} cache_mib=32 queries={q} rounds={rounds}",rows.len(),image.len(),panel.lists.bytes());
+    let axis = if forward { "spo" } else { "pos" };
+    println!("# triples={} succinct_bytes={} {axis}_only_allocated={} cache_mib=32 queries={q} rounds={rounds}",rows.len(),image.len(),panel.lists.bytes());
     drop(image);
     drop(rows);
     panel.exercise(&groups, rounds);
@@ -357,6 +409,27 @@ mod controls {
                 let expected = (a & b).count_ones() as u64;
                 assert_eq!(common(&left, &right, false), expected);
                 assert_eq!(common(&left, &right, true), expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn both_control_axes_match_original_reference() {
+    let mut rows: Vec<_> = (0..313).map(|i| [i * 7 % 97, i % 3, i % 101]).collect();
+    rows.sort_unstable();
+    let relation = Relation::construct(&rows, 0);
+    for axis in [POS, SPO] {
+        let mut view: Vec<_> = rows
+            .iter()
+            .map(|r| [r[axis[2]], r[axis[0]], r[axis[1]]])
+            .collect();
+        view.sort_unstable();
+        let lists = Postings::build(&view);
+        for group in workload(&view, 24, false, axis == SPO) {
+            for (q, expected) in group.probes {
+                assert_eq!(q.index(&relation, axis, &mut Work::default()), expected);
+                assert_eq!(q.plain(&lists, true), expected);
             }
         }
     }

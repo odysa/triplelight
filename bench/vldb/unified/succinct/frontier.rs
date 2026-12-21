@@ -1,5 +1,5 @@
 //! Rank strata and specialized bitmap control for reverse_bench.
-use super::{Index, Pair, Postings, Query, Relation, Strategy, Triple, Work};
+use super::{Index, Order, Pair, Postings, Query, Relation, Strategy, Triple, Work};
 
 pub(super) fn strata(
     ranks: &[Pair],
@@ -94,6 +94,7 @@ impl Dense {
 
     fn answer(&self, q: Query) -> Option<u64> {
         match q {
+            Query::Degree(key) => Some(self.row(key).iter().map(|v| v.count_ones() as u64).sum()),
             Query::Count(a, b) => Some(
                 self.row(a)
                     .iter()
@@ -141,12 +142,45 @@ impl Study {
         Self { dense, indices }
     }
 
-    pub(super) fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
+    pub(super) fn forward(
+        rows: &[Triple],
+        postings: &Postings,
+        reference: &Relation,
+        paths: &[String],
+    ) -> Self {
+        let indices = std::array::from_fn(|i| {
+            let bytes = std::fs::read(&paths[i]).unwrap();
+            let index = Relation::open(&bytes).unwrap();
+            assert_eq!(index.decomposition(), reference.decomposition());
+            assert_eq!(index.size().payload, reference.size().payload);
+            assert_eq!(
+                index.count(super::SPO, &[], &mut Work::default()) as usize,
+                rows.len()
+            );
+            let [masks, support, edges, ..] = index.decomposition();
+            println!(
+                "# mode={i} image={} masks={masks} support={support} edges={edges}",
+                bytes.len()
+            );
+            index
+        });
+        let dense = Dense::new(rows, postings);
+        println!("# dense_spo_allocated={}", dense.bytes());
+        Self { dense, indices }
+    }
+
+    pub(super) fn answer(
+        &self,
+        arm: Strategy,
+        q: Query,
+        order: Order,
+        w: &mut Work,
+    ) -> Option<u64> {
         match arm {
             Strategy::Dense => self.dense.answer(q),
-            Strategy::Leaves16 => q.index(&self.indices[0], w),
-            Strategy::Leaves64 => q.index(&self.indices[1], w),
-            Strategy::Leaves256 => q.index(&self.indices[2], w),
+            Strategy::Leaves16 | Strategy::Degree => q.index(&self.indices[0], order, w),
+            Strategy::Leaves64 | Strategy::Uniform => q.index(&self.indices[1], order, w),
+            Strategy::Leaves256 | Strategy::Adaptive => q.index(&self.indices[2], order, w),
             _ => unreachable!(),
         }
     }
