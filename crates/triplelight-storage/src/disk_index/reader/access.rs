@@ -30,6 +30,8 @@ pub(super) struct Work {
     donor_bytes: u64,
     donor_rows: u64,
     donor_decoded_rows: u64,
+    reused_donors: u64,
+    avoided_bytes: u64,
 }
 
 impl Work {
@@ -81,7 +83,26 @@ impl Work {
         }
     }
 
+    /// Account for the omitted first donor of a speculative projection.
+    /// A mixed second donor still causes a full ordinary retry.
+    pub(super) fn reused(&mut self, bytes: usize) {
+        if bytes != 0 {
+            self.reused_donors += 1;
+            self.avoided_bytes += bytes as u64;
+            self.donor_bytes -= bytes as u64;
+            self.donor_rows -= super::BLOCK_ROWS;
+        }
+    }
+
     pub(super) fn report(self) {
+        if self.reused_donors != 0 {
+            eprintln!(
+                "packed_donor reused={} avoided_bytes={} avoided_rows={}",
+                self.reused_donors,
+                self.avoided_bytes,
+                self.reused_donors * super::BLOCK_ROWS
+            );
+        }
         if self.gap_mask_rows != 0 {
             let [w1, w2, w3, w4] = self.gap_widths;
             eprintln!(
@@ -112,6 +133,32 @@ impl Work {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reuse_saves_the_first_donor_even_when_the_second_declines() {
+        let mut work = Work::default();
+        let mut reference = [0; shared::REFERENCE];
+        reference[8] = 7;
+        reference[9] = 255;
+        reference[10..12].copy_from_slice(&61u16.to_le_bytes());
+        reference[16..18].copy_from_slice(&87u16.to_le_bytes());
+        work.add(
+            &reference,
+            256,
+            256,
+            true,
+            Delivery::Lane(TailSource::Shared),
+        );
+        work.reused(61);
+        assert_eq!((work.donor_bytes, work.donor_rows), (87, 256));
+        assert_eq!(work.donor_decoded_rows, 0);
+        work.add(&reference, 256, 256, true, Delivery::Rows);
+        work.reused(61);
+        assert_eq!((work.donor_bytes, work.donor_rows), (322, 1024));
+        assert_eq!(work.donor_decoded_rows, 512);
+        assert_eq!((work.reused_donors, work.avoided_bytes), (2, 122));
+        assert_eq!((work.references, work.donor_retries), (2, 1));
+    }
 
     #[test]
     fn count_mixed_donors_twice_but_only_one_decoded_projection() {
