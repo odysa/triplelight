@@ -1651,3 +1651,113 @@ fn posting_read_window_changes_io_grouping_only() {
         assert_eq!(err.kind(), ErrorKind::InvalidData);
     }
 }
+
+#[test]
+fn posting_floor_rejects_out_of_range_overrides() {
+    for text in [
+        None,
+        Some(""),
+        Some("0"),
+        Some("31"),
+        Some("513"),
+        Some("-1"),
+        Some("65568"),
+    ] {
+        assert_eq!(posting_floor(text), 512);
+    }
+    for n in 32..=512 {
+        assert_eq!(posting_floor(Some(&n.to_string())), n);
+    }
+}
+
+#[test]
+fn short_three_way_postings_cover_partial_and_single_frame_prefixes() {
+    // The system fixtures exercise 225-row lists with 161 common IDs,
+    // a dense 257-row overlap, and a 129/129/65 sparse case with 17 hits.
+    for (sizes, hits) in [
+        ([225, 225, 225], 161),
+        ([257; 3], 257),
+        ([129, 129, 65], 17),
+    ] {
+        for step in [1, 10_003] {
+            let mut data: Vec<_> = rows(1, 1..=17).collect();
+            for (i, n) in sizes.into_iter().enumerate() {
+                let k = i as u64 + 2;
+                let ids = (1..=hits).chain((hits..n).map(|j| j + 1000 * k));
+                data.extend(rows(k, ids.map(|id| id * step)));
+            }
+            for version in [Some(V5), Some(IndexVersion::V6(block_codec::Policy::All))] {
+                let (mut idx, _) = index(&data, version, Mode::Full, 1 << 20);
+                fn lists(idx: &DiskIndex) -> [(&DiskIndex, Key); 3] {
+                    [2, 3, 4].map(|k| (idx, key(k)))
+                }
+                idx.packed.as_mut().unwrap().shape = Shape::Adaptive;
+                assert_eq!(
+                    intersect_postings(lists(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
+                        .unwrap(),
+                    None
+                );
+                idx.packed.as_mut().unwrap().posting_floor = 32;
+                let expected: Vec<_> = (1..=hits).map(|i| TermId(i * step)).collect();
+                let mut ids = Vec::new();
+                let count = intersect_tails(
+                    &[],
+                    lists(&idx).into_iter(),
+                    &|| {},
+                    Some(&mut |id| ids.push(id)),
+                )
+                .unwrap();
+                assert_eq!(count, Some(hits));
+                assert_eq!(ids, expected);
+                assert_eq!(
+                    intersect_postings(lists(&idx).into_iter(), &|| {}, None).unwrap(),
+                    count
+                );
+                let pool = idx.packed.as_ref().unwrap();
+                for k in 2..=4 {
+                    let hit = pool.lookup(key(k)).unwrap().unwrap();
+                    assert_eq!(hit.tail.len(), sizes[k as usize - 2]);
+                    assert_eq!(
+                        hit.tail.seek(TermId(step * hits)),
+                        Some(TermId(step * hits))
+                    );
+                }
+                idx.clear_cache().unwrap();
+                assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+            }
+        }
+    }
+}
+
+#[test]
+fn short_sparse_postings_admit_exact_slice_and_check_the_final_u32_offset() {
+    for n in [
+        0, 1, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512,
+    ] {
+        let origin = u64::MAX - u64::from(u32::MAX);
+        let ids: Vec<_> = (0..n)
+            .map(|i| if i + 1 == n { u64::MAX } else { origin + i })
+            .collect();
+        let data: Vec<_> = rows(1, ids.iter().copied())
+            .chain(rows(2, ids.iter().copied()))
+            .collect();
+        let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 20);
+        let pool = idx.packed.as_mut().unwrap();
+        pool.shape = Shape::Sparse;
+        pool.posting_floor = 32;
+        let mut output = vec![];
+        let result =
+            intersect_postings(pair(&idx), &|| {}, Some(&mut |x| output.push(x.0))).unwrap();
+        assert_eq!(result, (n >= 32).then_some(n));
+        if n >= 32 {
+            assert_eq!(output, ids);
+            let mut probe = idx.query_probe();
+            assert_eq!(
+                probe.seek(&key(1), TermId(u64::MAX - 1)).unwrap(),
+                Some(TermId(u64::MAX))
+            );
+        } else {
+            assert!(output.is_empty());
+        }
+    }
+}
