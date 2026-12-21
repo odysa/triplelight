@@ -39,6 +39,7 @@ fn policy() -> Option<Policy> {
         Ok("fan-single") => Some(Policy::Masked(Reuse::Singleton)),
         Ok("fan-exact") => Some(Policy::Masked(Reuse::Exact)),
         Ok("fan-restrict") => Some(Policy::Masked(Reuse::Restrict)),
+        Ok("cells") => Some(Policy::Count(rectangle::Strategy::Cells)),
         Ok("retire") => Some(Policy::Count(rectangle::Strategy::Retire)),
         Ok("hub") => Some(Policy::Count(rectangle::Strategy::Hub)),
         Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
@@ -323,16 +324,17 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
     /// Only a global, non-distinct COUNT(*) over an independent product
     /// can consume a cardinality certificate instead of individual rows.
-    pub(crate) fn try_count_rectangle(&self, inner: &GraphPattern) -> Option<u64> {
+    pub(crate) fn try_count_rectangle<E: crate::path::EndpointFactor>(
+        &self,
+        inner: &GraphPattern,
+        produce: impl FnOnce(&[TriplePattern], [usize; 2]) -> Option<[E; 2]>,
+    ) -> Option<u64> {
         let GraphPattern::Join { left, right } = inner else {
             return None;
         };
         let policy = policy()?;
         if matches!(policy, Policy::Filter | Policy::Masked(_) | Policy::Prefix(_) | Policy::Rescan(_)) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
-            return None;
-        };
-        let [a, b] = patterns.as_slice() else {
             return None;
         };
         if !crate::triple_term_free(patterns) {
@@ -350,6 +352,20 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if s == t {
             return None;
         }
+        let slots = rectangle::strip_slots();
+        let plan = |lengths| match policy {
+            Policy::Count(strategy) => Some((strategy, slots)),
+            Policy::Adaptive => Some(rectangle::select(lengths, self.budget.map_or(u64::MAX, |b| b.available()), slots)),
+            _ => None,
+        };
+        if let Some(sweep) = rectangle::sweep() {
+            let batch = self.crj_pairs(path)?;
+            let input = rectangle::Weighted::new(produce(patterns, [s, t])?)?;
+            let (strategy, slots) = plan(input.lengths())?;
+            let available = self.budget.map(|b| b.available());
+            return on_data!(self, |g| input.count(g, batch, sweep, strategy, slots, available));
+        }
+        let [a, b] = patterns.as_slice() else { return None; };
         let x = axis(&self.slots(a))?;
         let y = axis(&self.slots(b))?;
         let [(_, p, k), (_, q, h)] = if (x.0, y.0) == (s, t) {
@@ -361,12 +377,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         };
         let batch = self.crj_pairs(path)?;
         let (n, m) = (self.count(p, &k), self.count(q, &h));
-        let slots = rectangle::strip_slots();
-        let (strategy, slots) = match policy {
-            Policy::Filter | Policy::Masked(_) | Policy::Prefix(_) | Policy::Rescan(_) => return None,
-            Policy::Count(strategy) => (strategy, slots),
-            Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
-        };
+        let (strategy, slots) = plan([n, m])?;
         rectangle::count_product(batch, [n, m], strategy, slots, || {
             let sources = self.read_axis(p, k, n.try_into().ok()?)?;
             let targets = self.read_axis(q, h, m.try_into().ok()?)?;

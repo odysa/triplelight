@@ -147,7 +147,7 @@ fn global_cut_bound_and_weighted_result_hold_for_all_three_node_graphs() {
                                 .reserve_factors(&mut b.space, 0, Some(slots))
                                 .unwrap();
                             let got =
-                                super::super::strips(&mut b, &rows, &cols, plan, slots, retire)
+                                super::super::strips(&mut b, &rows, &cols, plan, slots, retire, Order::Narrow)
                                     .unwrap();
                             let (work, rounds, _, _) = b.meter.work();
                             let (q, peak, admissions, kept) = b.meter.strip_work();
@@ -193,7 +193,7 @@ fn repeated_empty_rows_attain_the_full_replay_penalty() {
             .reserve_factors(&mut b.space, 0, Some(slots))
             .unwrap();
         let tally =
-            super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots, false).unwrap();
+            super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots, false, Order::Narrow).unwrap();
         let q = 12usize.div_ceil(slots - 1);
         let n = q as u64 * 13;
         assert_eq!(tally.answers, 0);
@@ -207,7 +207,7 @@ fn repeated_empty_rows_attain_the_full_replay_penalty() {
             .reserve_factors(&mut b.space, 0, Some(slots))
             .unwrap();
         let tally =
-            super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots, true).unwrap();
+            super::super::strips(&mut b, &rows, &cols, Strategy::Retire, slots, true, Order::Narrow).unwrap();
         assert_eq!((tally.answers, tally.future), (0, 0));
         assert_eq!(b.meter.work(), (26, 13, 26, 13));
         assert_eq!(b.meter.strip_work(), (1, 2, 13, 1));
@@ -354,7 +354,7 @@ fn a_paid_future_arrival_is_excluded_from_later_simultaneous_exhaustion() {
     for plan in [Strategy::Retire, Strategy::Hub, Strategy::Two] {
         let mut b = Crj::new(&graph, positive(false), &cfg, None, 0, None).unwrap();
         b.meter.reserve_factors(&mut b.space, 0, Some(2)).unwrap();
-        let tally = super::super::strips(&mut b, &rows, &cols, plan, 2, true).unwrap();
+        let tally = super::super::strips(&mut b, &rows, &cols, plan, 2, true, Order::Narrow).unwrap();
         assert_eq!((tally.answers, tally.future), (7, 6));
         assert_eq!(b.meter.work().0, 14);
         assert_eq!(b.meter.strip_work(), (2, 2, 3, 2));
@@ -372,7 +372,7 @@ fn measured(
     let cfg = paired();
     let mut b = Crj::new(g, positive(false), &cfg, None, 0, None).unwrap();
     b.meter.reserve_factors(&mut b.space, 0, Some(k)).unwrap();
-    let total = super::super::strips(&mut b, rows, cols, plan, k, retire).unwrap();
+    let total = super::super::strips(&mut b, rows, cols, plan, k, retire, Order::Narrow).unwrap();
     (total.answers, b.meter.work().0)
 }
 

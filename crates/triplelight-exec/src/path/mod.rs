@@ -682,6 +682,12 @@ enum Demand {
     First(usize),
 }
 
+/// Each independent component exposes a sorted endpoint bag. Its owner
+/// retains the reservation and reports the sum of all witness weights.
+pub(crate) trait EndpointFactor {
+    fn axis(&self) -> (u128, impl ExactSizeIterator<Item = (TermId, u64)>);
+}
+
 /// A simple closure, oriented from the anchor.
 struct Walk {
     predicate: Option<TermId>,
