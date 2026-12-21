@@ -361,3 +361,71 @@ fn journal_flushes_multiple_interleaved_expiry_buckets_in_label_order() {
         assert_eq!(logged(&rows, 256, &mut file), write(&reference));
     }
 }
+
+#[test]
+fn counted_migration_matches_unreserved_images() {
+    for labels in [0, 1, 2, 3, 4, 5, 31, 32, 33, 255, 256, 257] {
+        let mut rows = Vec::new();
+        for s in [0, 1, u64::MAX] {
+            for j in 0..labels {
+                // Alternating full-width and narrow keys, repeated in
+                // disjoint runs and with duplicate input triples.
+                let row = [s, if j == 0 { 0 } else { u64::MAX }, u64::MAX - j as u64];
+                rows.extend([row, row]);
+            }
+        }
+        rows.sort_unstable();
+        let mut pos = rows.clone();
+        pos.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
+        pos.dedup();
+        for cap in [1, 4, 129, 65536] {
+            let (plain, old) = dual(&rows, cap);
+            let (sized, new) = Relation::migrate_counted(
+                rows.iter().copied().map(Ok),
+                pos.iter().copied().map(Ok),
+                cap,
+                labels,
+            )
+            .unwrap();
+            assert_eq!(write(&sized), write(&plain));
+            assert_eq!(new.counts.labels, labels);
+            assert_eq!(new.counts.tokens, old.counts.tokens);
+            assert_eq!(new.lookup_bytes, old.lookup_bytes);
+            assert_eq!(new.pos_source, pos.len() as u64);
+        }
+    }
+}
+
+#[test]
+fn counted_migration_rejects_overflow_and_underfill() {
+    let rows = [[0, 1, 1], [1, 1, 2], [2, 1, 1], [3, 1, 2]];
+    let pos = [rows[0], rows[2], rows[1], rows[3]];
+    let read = |count| {
+        Relation::migrate_counted(rows.into_iter().map(Ok), pos.into_iter().map(Ok), 3, count)
+    };
+    assert_eq!(read(2).unwrap().1.counts.tokens, 4);
+    for count in [0, 1, 3, 4, 5, usize::MAX] {
+        let error = read(count).err().unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(error.to_string(), "incorrect POS label count");
+    }
+    // An impossible request is rejected before opening a posting or
+    // pulling any record from the second input.
+    let unreachable = std::iter::from_fn(|| panic!("unexpected POS read"));
+    assert!(Relation::migrate_counted(rows.into_iter().map(Ok), unreachable, 3, 5).is_err());
+    // Reject a new excess label at the first completed run, even when
+    // multiple runs of the final admissible label are legal.
+    let excess = pos
+        .into_iter()
+        .map(Ok)
+        .chain(std::iter::from_fn(|| panic!("too late")));
+    assert!(Relation::migrate_counted(rows.into_iter().map(Ok), excess, 3, 1).is_err());
+    let broken = pos
+        .into_iter()
+        .map(Ok)
+        .chain([Err(io::Error::other("last POS read"))]);
+    let error = Relation::migrate_counted(rows.into_iter().map(Ok), broken, 3, 2)
+        .err()
+        .unwrap();
+    assert_eq!(error.to_string(), "last POS read");
+}

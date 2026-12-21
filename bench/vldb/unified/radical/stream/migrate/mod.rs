@@ -111,9 +111,30 @@ impl Relation {
         pos: impl IntoIterator<Item = io::Result<Triple>>,
         cap: usize,
     ) -> io::Result<(Self, MigrationWork)> {
+        Self::migrate_sized(spo, pos, cap, None)
+    }
+
+    /// As migrate, reserving both packed key columns from a previous POS
+    /// census. Reject a different distinct (predicate, object) count.
+    /// Equal counts do not establish equality of the two inputs.
+    pub fn migrate_counted(
+        spo: impl IntoIterator<Item = io::Result<Triple>>,
+        pos: impl IntoIterator<Item = io::Result<Triple>>,
+        cap: usize,
+        labels: usize,
+    ) -> io::Result<(Self, MigrationWork)> {
+        Self::migrate_sized(spo, pos, cap, Some(labels))
+    }
+
+    fn migrate_sized(
+        spo: impl IntoIterator<Item = io::Result<Triple>>,
+        pos: impl IntoIterator<Item = io::Result<Triple>>,
+        cap: usize,
+        labels: Option<usize>,
+    ) -> io::Result<(Self, MigrationWork)> {
         let mut report = MigrationWork::default();
         let (mut outline, bounds) = serial::outline(spo, cap, &mut report, &mut serial::Counts)?;
-        let catalog = catalog::fill(pos, &mut outline, bounds, &mut report)?;
+        let catalog = catalog::fill(pos, &mut outline, bounds, &mut report, labels)?;
         let columns = outline.finish();
         let db = Self::compose(
             columns,

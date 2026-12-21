@@ -41,6 +41,15 @@ impl Writer {
     pub fn reserve(&mut self, n: usize) {
         self.col.words.reserve((n * self.col.width).div_ceil(64));
     }
+    /// Reserve an empty writer for a trusted final length without growth slack.
+    pub fn try_reserve_exact(&mut self, n: usize) -> io::Result<()> {
+        debug_assert_eq!(self.col.len, 0);
+        let bits = n.checked_mul(self.col.width).ok_or_else(invalid)?;
+        self.col
+            .words
+            .try_reserve_exact(bits.div_ceil(64))
+            .map_err(io::Error::other)
+    }
     pub fn push(&mut self, value: u64) {
         let c = &mut self.col;
         let bits = value - c.base;

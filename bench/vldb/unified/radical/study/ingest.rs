@@ -349,11 +349,18 @@ fn main() -> io::Result<()> {
     }
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
+            "carry|grid|journal|pages|cut|whole|pair|native|pair-counted|native-counted|prepare|verify|verify-spo|cycle-spo|blocks-spo|scatter-spo|smaller-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [LABELS]",
         ));
     };
     let label_limit = match (mode.as_str(), options) {
-        ("journal", [limit]) => limit.parse::<usize>().map_err(io::Error::other)?,
+        ("journal" | "pair-counted" | "native-counted", [limit]) => {
+            limit.parse::<usize>().map_err(io::Error::other)?
+        }
+        ("pair-counted" | "native-counted", _) => {
+            return Err(io::Error::other(
+                "counted migration requires the exact distinct POS label count",
+            ))
+        }
         ("journal", _) => {
             return Err(io::Error::other(
                 "journal requires the maximum distinct label count",
@@ -380,19 +387,25 @@ fn main() -> io::Result<()> {
     let begin = Instant::now();
     let rows = input(kind, source)?;
     let (db, work) = match mode.as_str() {
-        "native" | "pair" => {
+        "native" | "pair" | "native-counted" | "pair-counted" => {
             if source == "-" && scratch == "-" {
                 return Err(io::Error::other("two streams need separate inputs"));
             }
             let pos = input("file", scratch)?.map(|item| {
                 item.map(|mut row| {
-                    if mode == "native" {
+                    if matches!(mode.as_str(), "native" | "native-counted") {
                         row.rotate_right(1);
                     }
                     row
                 })
             });
-            let (db, w) = Relation::migrate(rows, pos, block)?;
+            let (db, w) = if matches!(mode.as_str(), "pair-counted" | "native-counted") {
+                let result = Relation::migrate_counted(rows, pos, block, label_limit)?;
+                println!("expected_labels={label_limit}");
+                result
+            } else {
+                Relation::migrate(rows, pos, block)?
+            };
             println!("pos_source={} rank_bytes={} lookup_bytes={} label_mask_bytes={} largest_star={} largest_bucket={}",w.pos_source,w.rank_bytes,w.lookup_bytes,w.label_mask_bytes,w.largest_star,w.largest_bucket);
             (db, Some(w.counts))
         }

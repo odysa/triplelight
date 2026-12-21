@@ -147,3 +147,61 @@ posting phase only. The 700M replay has little margin. An unmeasured
 allocator or extra caller state can exhaust it. On the archived 10M
 reverse control, the wire ceiling is 43,947,277 bytes for an actual
 42,515,517-byte image.
+
+## Reserving the exact POS label count
+
+```text
+Paired reader
+  shared outline → Catalog → growing P and O → unchanged reverse format
+
+Counted reader
+  shared outline + exact D → Catalog → reserved P and O → same reverse format
+                                 └→ reject excess or missing labels
+```
+
+Compile the same standalone scan worker. The two additional modes require
+the exact number D of distinct (predicate, object) pairs at the end of
+the command. A row count, object count or number of postings is not D.
+An empty relation requires D=0. Use `pair-counted` for canonical [S,P,O]
+rows ordered by POS or `native-counted` for physical [P,O,S] records.
+Separate inputs can be streams. No second simultaneous stdin is supported.
+
+```sh
+rustc +1.100.0 --edition=2021 -D warnings -O study/ingest.rs -o /tmp/scan
+python3 -B study/fixtures/counted.py /tmp/scan /tmp/census
+/tmp/census spo input.spo 65536 > spo.txt
+/tmp/census pos-spo input.pos-spo > pos.txt
+python3 -B study/fixtures/native_budget.py spo.txt pos.txt \
+  --address-gib 24 --headroom-mib 1024 --scan-gib 6 --available-gib 41 > budget.json
+D=$(python3 -c 'import json,sys
+r=json.load(open("budget.json"))
+if not r["preallocated_fits"]:
+    sys.exit("proposal exceeds inventory")
+print(r["dimensions"]["labels"])') || exit 1
+/tmp/scan pair-counted file input.spo 65536 input.pos-spo new.image "$D" &&
+  /tmp/scan walk-smaller-spo input.spo new.image 6442450944
+```
+
+The final output path must be fresh. With ordinary SPO and POS builders
+still available, count the census passes, pipe setup and input costs in
+a cold comparison. A reused census needs a separate comparison and a
+matching snapshot. If both streams are immutable and the optional count
+is right, the two writers receive the same values in the same order and
+at the same bit widths. Reservation only changes capacity. Each new key
+begins exactly one consecutive group because POS decreases are rejected
+and only adjacent duplicates collapse. A lower count fails before
+appending the excess key even if the last legal key has disjoint runs.
+A higher count fails at completion, or before consuming POS if greater
+than the number of tokens. The two word reservations use checked
+multiplication and `try_reserve_exact`. Other construction arrays retain
+their ordinary allocations. Incorrect but plausible counts can still
+consume memory before rejection. Enforce external resource limits, check
+every producer and consumer exit status, and retain failed-run costs.
+
+The CLI check compares both formats for caps 4 and 65,536 on 943 distinct
+triples, duplicate POS rows, nonconsecutive IDs, 257 keys and both u64
+endpoints. It checks exact ordered replay of every accepted image and
+absence of an output on incorrect calls. `--prior` can name an older
+worker with the ordinary paired modes. Local checks also compare every
+image to that prior worker. The two caps yield 6,421 and 5,469 bytes,
+respectively.
