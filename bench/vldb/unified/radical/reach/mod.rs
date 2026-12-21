@@ -5,6 +5,7 @@ mod dag;
 mod dual;
 use super::{partition, run, Relation};
 use crate::contract::Work;
+pub mod ordered;
 mod projection;
 use dag::admit;
 pub use dag::Failure;

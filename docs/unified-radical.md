@@ -2465,3 +2465,235 @@ python3 -B study/tilings.py "$OUT/small-periodic.jsonl" --exe "$OUT/tilings" --p
 python3 -B study/tilings.py "$OUT/periodic.jsonl" --exe "$OUT/tilings" --periodic --sources "$SOURCE"
 python3 -B study/tilings.py "$OUT/periodic.jsonl" --periodic
 ```
+
+## Ordered witnesses without a prebuilt path graph
+
+The periodic study reduced graph size on regular inputs while increasing
+setup on both real training inputs. The following optional search works
+on the grammar itself and pays for only the explored head transitions.
+It applies equally to ordinary, periodic and rectangular images. There
+are no extra persistent columns.
+
+**Before**
+
+```text
+all p incidences → query graph and transpose → SCCs → mask propagation → count
+```
+
+**After**
+
+```text
+sorted source demands → equal covering heads → queue of reached heads
+                                                    ↑       │
+                              first equal-ID bridge ┘       │
+                                                            ↓
+sorted target demands → equal owner heads → target classes by head
+                                                            ↓
+                         ordered positive rectangles with predecessor links
+```
+
+[Fan, Li, Wang and Wu](https://doi.org/10.1145/2213836.2213855)
+study reachability-preserving compression and equivalence.
+[Ullah and Pothen](https://arxiv.org/abs/2604.28096) also give
+cover-based graph searches. The question here is whether an existing
+directed, labeled grammar can supply deterministic concrete shortest
+paths in *ordered rectangles of demand occurrences* while preserving
+the bag count, including nonempty returns. No priority is claimed
+for breadth-first search or structural equality of vertices.
+
+### Exact semantics and constructive witness
+
+Fix a predicate p. A subject head h has physical owners Uₕ and local
+object set Vₕ, restricting its labels to p. The p edges form a disjoint
+union of products Uₕ × Vₕ. A rectangle receiver can contribute a
+whole interval to Vₕ. A periodic Uₕ is an arithmetic progression.
+Define the signatures
+
+```text
+A(s) = { h | s ∈ Uₕ and Vₕ is nonempty }
+B(o) = { h | o ∈ Vₕ }.
+```
+
+A(s) determines the entire outgoing p neighborhood and B(o) the
+incoming p neighborhood. These are sufficient, possibly finer,
+classes. Missing endpoints have empty signatures. Filter out zero
+weights, sort each side by (ID, weight), keep repeats and coalesce
+maximal adjacent equal signatures. Adjacent here means consecutive
+in the sorted demand, even if unrelated IDs intervene in the graph.
+
+A directed transition h → k exists exactly when Vₕ and Uₖ share a
+term x. Store x when this transition first discovers k. Start all
+h in A(s) at depth zero, ordered by head number. Search with a FIFO
+queue, visiting each head at most once for this source class. Mark a
+target class as soon as a head in its B(o) is discovered. Its owner
+list is obtained through the active receiver groups of (p,o).
+An inverted list of requested classes per head avoids searching all
+targets at every visit. Empty target signatures can be ruled out
+immediately. Other negatives require exhaustion. Early termination
+after hitting all nonempty target signatures is safe.
+
+**Lemma.** The shortest positive p distance from s to o is one plus
+the minimum number of transitions from A(s) to B(o), or infinity
+if none exist. A path of k ≥ 1 triples chooses an owning head per edge.
+Every intermediate term supplies the required transition. Conversely
+a chain of heads determines a concrete path by concatenating its
+bridge terms between s and o. Each edge belongs to the associated
+head product. A depth-zero hit is a real one-edge path. A repeated
+endpoint on the diagonal needs a positive return, even when its two
+roles have the same ID. Substitution of any source and target in the
+corresponding two classes leaves the same head chain valid and the
+minimum length unchanged. Therefore one FIFO discovery proves **every
+pair in the rectangle with the same shortest interior chain**.
+
+Sum the products of the two class masses once per hit with checked
+u128 arithmetic. Each class mass fits u128 from u64 weights and a
+slice length representable in usize on a 64-bit target. Occurrence
+multiplicities add even when the physical RDF triples are distinct.
+The contract is two independent weighted lists and one positive
+predicate. Zero-length paths, paths over a union of predicates,
+correlated input bags and arbitrary SPARQL evaluation are outside it.
+In particular this search makes no assumption about the active domain
+for a zero-length path.
+
+### Deterministic traversal and interval jumps
+
+Within a head, examine local (p,o) labels in ascending o. At a bridge
+ID enumerate covering heads in reader order. A literal control visits
+each candidate object until completion. The second mode can jump to
+the next possible change of subject coverage. Let x be the current
+object ID. If no subject has this ID, seek the next subject ID or stop.
+Otherwise for an ordinary image let i be x's physical rank, and take b
+to be the least of the first head start strictly greater than i, the
+ends of the heads covering i and the end of the subject domain.
+Every subject rank in [i,b) has exactly the same covering heads, since
+none can start or end in its interior. After examining x, skip directly
+to the first local object at least the subject ID at rank b. For
+periodic images use b = i+1. Absence gaps can still be skipped.
+All intervening objects either lack the subject role or lead only to
+already discovered heads. Thus the jump preserves the entire FIFO
+discovery sequence and concrete first bridges, including ties. This
+assumes one fixed image and reader order. Different layouts can choose
+different shortest paths.
+
+When the last requested target is discovered, its concrete witness
+needs no further expansion. This matters for dense direct queries.
+With one complete rectangle and any nonempty valid demands, the first
+head proves a single result cell and zero candidate bridges are read.
+A negative control has 0 pointing to IDs 1 through 256, each pointing
+to 500, which points to 501, plus the separate edge 777 → 778.
+Demanding 778 from 0 forces exhaustion. One bridge in [1,257) suffices
+for the entire range on both tested rectangular layouts. The proof
+for 501 reuses the chain prefix retained for 500.
+
+### Output and resource limits
+
+A structure check exposed a cycle between the search and relation,
+then a leak of eight raw columns into query logic. The relation now
+owns predicate windows, signature lookups and bridge traversal.
+The frontier receives a transition callback, with no relation handle.
+Allocation accounting belongs to the budget object, including lazy
+page creation. No structure exceptions were added.
+
+```text
+before   relation ↔ search mode → evaluator → queue → navigator → raw columns
+after    search mode → evaluator → queue → transition callback
+                         │                      │
+                         └── signatures ────────┴── relation → raw columns
+```
+
+The Rust entry point `Advance::Certified.solve` returns a checked
+`Proof` or an explicit budget or overflow error with no partial result.
+`Advance::Every.solve` forces the literal control.
+`Proof::sources` and `targets` are the sorted positive occurrences.
+`witnesses` reports source and target index ranges in class order,
+the final head ID and access to an interior chain. Every predecessor
+on a retained path is saved at most once per source class. Its path
+can be appended to a caller's vector for any pair of occurrence
+indices in the rectangle. Out-of-range indices leave the vector alone.
+
+Expanding one rectangle at a time can break lexicographic order across
+target blocks for the same source class. `visit_pairs` instead replays
+a whole equal-source strip for each of its source occurrences, then
+visits target indices in ascending order. This emits ordered indices
+with no row sort and supports immediate early stop. Pair weights remain
+in the endpoint arrays. A grammar transition is a different unit of
+work from a raw neighbor action. No competitive ratio for ordered raw
+prefix traversal is inherited.
+
+Let M count input occurrences, D distinct demanded IDs across the
+two roles, J the total size of their signatures before coalescing,
+B the number of class-head pairs on the target side and H the
+number of subject heads. Sort the demands in O(M log(M+1)), with
+O(D) point lookups plus coverage, predicate checks and O(J log(H+1))
+time to order the collected signatures. Sort B target memberships in
+O(B log(B+1)). Each source class costs one search. In each, a head
+enters the queue at most once. Its target lookup uses O(log(B+1))
+plus the matching list length. Each examined bridge pays for a local
+label seek, a subject dictionary search, applicable head visits and
+possible interval-end and next-start probes. The latter can require
+O(log(H+1)) span lookups. Report all nominal index inspections.
+Sorting k discovered cells adds O(k log(k+1)) per source class.
+
+With N triples, the distinct p labels contributed across expanded heads
+sum to at most N per search. Enumerating all successor head choices
+can still cost much more. For one middle ID shared between r different
+predecessor heads and r successor heads, up to r² transitions can be
+offered. In fact let r = m². Give the seed edges to r separated
+owners of one common object y. Put one off-predicate subject between
+successive owners, including one final separator, so all r owners of
+y require different singleton heads. Give y the r distinct overlapping
+heads [y−a,y+b] for 0 ≤ a,b < m using consecutive subjects, each head
+owning one private object with no subject role. Add one isolated edge
+to the only demanded target. The input has m³+3r+1 triples. The
+negative query schedules 2r+1 heads and offers r²+r transitions, growing
+as Θ(N^(4/3)). Tests check these exact counts for m = 2, 3, 6 and 8.
+Repeating this search for many distinct source classes can lose to
+global condensation and shared masks. Neither cell count nor
+the size of the proof is bounded by the scalar count's storage.
+
+The visited directory has one pointer per 256 logical heads, allocating
+pages of epochs only on demand. Allocation admission sums all requested
+element capacities including obsolete growth buffers, transient
+signatures, queue, proof and visited pages. The deliberately conservative
+bound excludes allocator internals, stack, the index, input and
+caller-owned path buffers. Query counters count appended positions,
+including repeated queue use, and charge temporary sorts. They exclude
+subsequent caller-requested path expansion. Process RSS in the study
+includes the independent oracle and both concurrent returned proofs.
+
+### Checks and fixed study
+
+Check all 512 directed graphs on three nodes, including zero and the
+largest u64. Use duplicated triples, off-predicate edges, repeated and
+missing IDs, cycles and zero weights. On runs with reverse routing,
+minimum with forward routing and spliced mirrored images, verify
+each concrete edge and shortest length for every returned occurrence
+pair, using independent physical breadth-first search. Check exact
+negative coverage, ordered replay and early termination. Additional
+tests include folded, nested and crossing covers, all three routing
+modes, arithmetic overflow, insufficient budgets and exact-bound
+retries. Compare literal and jumping paths including the final head.
+
+Replay the exact earlier small and structural periodic manifests,
+including all previous cases and both training inputs. Rebuild and
+open the image before execution. Compare counts, physical image sizes,
+row counts, stride, predicate size and limits against the frozen ledger.
+Keep both traversal results and all refusals. Use fresh raw BFS on SPO
+for each source, checking every path and shortest distance, even in
+rectangles with duplicate weighted occurrences. Count and mask work
+from the earlier SCC study excludes witness creation. Its comparison
+with this stronger output is a comparison of whole strategies.
+Use one worker with a 2 GiB peak ceiling and no elapsed-time selection.
+A separate saved-image invocation accepts an existing reverse runs
+file and its exact SPO dump, hashing both and recording all charges
+without attributing a new ingestion measurement to it.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings main.rs -o "$OUT/grammar"
+"$OUT/grammar" proof "$IMAGE" "$P" "$LEFT" "$RIGHT"
+rustc +1.100.0 --edition=2021 -O -D warnings study/fixtures/witness.rs -o "$OUT/witness"
+python3 -B study/fixtures/witness.py "$OUT/small-proof.jsonl" --exe "$OUT/witness" --baseline results/spans/small-periodic.jsonl
+python3 -B study/fixtures/witness.py "$OUT/proof.jsonl" --exe "$OUT/witness" --baseline results/spans/periodic.jsonl --sources "$SOURCE"
+python3 -B study/fixtures/witness.py "$OUT/proof-large.jsonl" --exe "$OUT/witness" --image "$RUNS" --rows "$INPUT"
+```
