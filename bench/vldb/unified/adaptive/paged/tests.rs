@@ -406,3 +406,5 @@ fn vocabulary_boundaries_preserve_tied_point_and_pair_lookups() {
         );
     }
 }
+
+mod atlas;
