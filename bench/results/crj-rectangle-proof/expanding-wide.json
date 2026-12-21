@@ -1,0 +1,32 @@
+{
+  "cells": 1073741824,
+  "d": 2,
+  "edges": 196608,
+  "expanding": {
+    "calls": 155638,
+    "closed_pairs": 0,
+    "common": 393222,
+    "count": 6442156035,
+    "deferred": 0,
+    "early": 98296,
+    "omitted": 1073586186,
+    "paid": 491518,
+    "planned": 98296,
+    "price": {
+      "combined": 327680,
+      "ends": 327680,
+      "equal": 327680,
+      "layers": 327680,
+      "packing_only": 153604,
+      "paid": 491518,
+      "proportional": 327680,
+      "single": 327680
+    },
+    "released": 0,
+    "switch": 20481,
+    "witness": 1
+  },
+  "n": 32768,
+  "oracle": 327680,
+  "paired_formula": 589814
+}

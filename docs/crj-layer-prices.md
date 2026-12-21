@@ -332,9 +332,16 @@ The use of a bipartite packing to lower-bound required paired
 work has clear antecedents. [Chen et al.](https://www.ijcai.org/Proceedings/2017/69)
 give a vertex-cover bound for front-to-end bidirectional heuristic
 search and a factor-two expansion guarantee.
-[Haeupler et al.](https://arxiv.org/abs/2410.14638)
+[Shaham et al., Definition 7](https://sites.ualberta.ca/~nathanst/papers/shaham2017min.pdf#page=5)
+cluster search states and use a weighted cover.
+[Shperberg et al., /tmp/tl-vldb12/crj-eviction/bench/vldb/crj/rectangle_proof/5](https://cdn.aaai.org/ojs/4078/4078-13-7135-1-10-20190704.pdf#page=5)
+study a dynamic cover of frontier states.
+[Haeupler et al.](https://arxiv.org/pdf/2410.14638#page=13)
 study instance-optimal edge-query complexity for bidirectional
-shortest-path search. The result here is narrower. It combines
+shortest-path search, including a hidden two-edge replacement.
+[Požar](https://arxiv.org/abs/2608.26952) considers local discovery
+on positive-weight simple graphs with fixed adjacency order and
+degree access. The result here is narrower. It combines
 observed layer crossings, paid list ends, and residual fractional
 matching for a product of retained role tapes. It does not compare
 against arbitrary correct graph algorithms. No priority claim is
