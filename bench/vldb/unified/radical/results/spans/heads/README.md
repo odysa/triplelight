@@ -8,7 +8,7 @@ earlier [raw reverse-BFS registry](../registry/README.md). These are
 structural checks on training inputs, on a shared machine. The two
 YAGO projections are related and are reported separately. The new
 [funded reader](../../../study/fixtures/head_pairs/funded.md) is
-excluded from both ledgers. Its transfer has a separate registration.
+excluded from both ledgers. Its [transfer results](transfer.md) have a separate registration.
 
 ```text
 Earlier   raw SPO → sorted weighted requests → one-way search and witnesses
