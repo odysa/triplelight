@@ -1,0 +1,87 @@
+{
+  "charged": [
+    {
+      "cap": 31,
+      "charged_regret": 0,
+      "critical_offset": 1,
+      "exhaustive": true,
+      "labels": 64,
+      "m": 2,
+      "placements": 60,
+      "protected": 31
+    },
+    {
+      "cap": 61,
+      "charged_regret": 60,
+      "critical_offset": 4,
+      "exhaustive": true,
+      "labels": 128,
+      "m": 4,
+      "placements": 120,
+      "protected": 3
+    },
+    {
+      "cap": 92,
+      "charged_regret": 91,
+      "critical_offset": 6,
+      "exhaustive": true,
+      "labels": 192,
+      "m": 6,
+      "placements": 180,
+      "protected": 5
+    },
+    {
+      "cap": 123,
+      "charged_regret": 122,
+      "critical_offset": 8,
+      "exhaustive": true,
+      "labels": 256,
+      "m": 8,
+      "placements": 240,
+      "protected": 7
+    },
+    {
+      "cap": 246,
+      "charged_regret": 246,
+      "critical_offset": 15,
+      "exhaustive": false,
+      "labels": 512,
+      "m": 16,
+      "placements": 5,
+      "protected": 14
+    },
+    {
+      "cap": 492,
+      "charged_regret": 493,
+      "critical_offset": 45,
+      "exhaustive": false,
+      "labels": 1024,
+      "m": 32,
+      "placements": 5,
+      "protected": 28
+    },
+    {
+      "cap": 984,
+      "charged_regret": 987,
+      "critical_offset": 105,
+      "exhaustive": false,
+      "labels": 2048,
+      "m": 64,
+      "placements": 5,
+      "protected": 56
+    },
+    {
+      "cap": 3939,
+      "charged_regret": 3952,
+      "critical_offset": 452,
+      "exhaustive": false,
+      "labels": 8192,
+      "m": 256,
+      "placements": 5,
+      "protected": 227
+    }
+  ],
+  "games": 312,
+  "infeasible": 120,
+  "positive_limit": 9
+}

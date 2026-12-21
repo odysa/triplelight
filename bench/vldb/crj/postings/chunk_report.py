@@ -1,6 +1,8 @@
 """Verify all deployed chunk strategies and both fixed-sign comparators."""
 import argparse
 from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
 from fractions import Fraction
 import json
 from pathlib import Path
@@ -22,22 +24,37 @@ def prediction(weights, arm):
     return sign_index.estimate(weights, "bitmap" if arm == "stride" else arm)
 
 
-def validate(row, request, bag, plan, cost):
+@dataclass(frozen=True)
+class Panel:
+    revision: str
+    cases: dict
+    policies: dict
+    estimate: Callable
+    comparisons: tuple
+
+
+CHUNKS = Panel(REVISION, CASES, POLICIES, prediction, (
+    ("bitmap", "stride"), ("stride", "anchored"), ("anchored", "priced"),
+    ("priced", "certified"), ("certified", "retain"), ("linked", "retain"),
+))
+
+
+def validate(row, request, bag, plan, cost, panel=CHUNKS):
     arm = request[1]
     fields = set(EXTRA) if row["status"] == "ok" else set()
     if fields and arm not in ("linked", "negative"):
         fields.update(INDEX)
-    if fields and arm in WEIGHED:
+    if fields and "weight_reads" in cost:
         fields.update(PROBES)
     if not all(k in row and is_count(row[k]) for k in fields):
         raise ValueError(f"missing count or clock {request}")
     normalized = {k: v for k, v in row.items() if k not in fields}
-    if fields and arm in WEIGHED:
+    if fields and "weight_reads" in cost:
         for observed, key in zip(OBSERVED, PREFIX, strict=True):
             if key in row or observed not in row:
                 raise ValueError(f"ambiguous prefix versus lower bound {request}")
             normalized[key] = normalized.pop(observed)
-    if not check(normalized, request, bag, plan, CASES):
+    if not check(normalized, request, bag, plan, panel.cases):
         return False
     if any(row[k] != cost[k] for k in fields - {"mark_ns", "retention_ns"}):
         raise ValueError(f"inconsistent head or weight counts {request}")
@@ -47,26 +64,24 @@ def validate(row, request, bag, plan, cost):
     return True
 
 
-def structure(predictions):
+def structure(predictions, panel=CHUNKS):
     cases = {}
-    for name in CASES:
+    for name in panel.cases:
         controls = [predictions[name, a][1]["total"] for a in ("linked", "negative")]
         best = min(controls)
         cells = {}
-        for arm in POLICIES:
+        for arm in panel.policies:
             plan, model = predictions[name, arm]
-            if arm in WEIGHED and model["oracle"] != best:
+            if "oracle" in model and model["oracle"] != best:
                 raise ValueError("offline comparator disagrees with the fixed-sign traces")
             cells[arm] = dict(**model, complement=plan.complement, ratio=str(Fraction(model["total"], best)))
         cases[name] = dict(best=best, arms=cells)
     return cases
 
 
-def contrasts(medians):
+def contrasts(medians, comparisons):
     """Classify changes by shape. Compare the full paired clock, not sums of stage medians."""
     changes = {}
-    comparisons = (("bitmap", "stride"), ("stride", "anchored"), ("anchored", "priced"),
-                   ("priced", "certified"), ("certified", "retain"), ("linked", "retain"))
     for control, candidate in comparisons:
         arms = changes[f"{control}_to_{candidate}"] = {}
         for clock in ("replay_ns", "retention_ns", "replay_and_retention_ns"):
@@ -76,17 +91,18 @@ def contrasts(medians):
     return changes
 
 
-def verify(header, rows):
-    check_source(header, REVISION, CASES)
-    answers = signatures(CASES)
-    plans = {(name, arm): prediction(weights, arm) for name, weights in CASES.items() for arm in POLICIES}
-    expected = ((block, arm, name) for block, arms, names in blocks(POLICIES, CASES)
+def verify(header, rows, panel=CHUNKS):
+    check_source(header, panel.revision, panel.cases)
+    answers = signatures(panel.cases)
+    plans = {(name, arm): panel.estimate(weights, arm) for name, weights in panel.cases.items()
+             for arm in panel.policies}
+    expected = ((block, arm, name) for block, arms, names in blocks(panel.policies, panel.cases)
                 for arm in arms for name in names)
     fixed = ("events", "edges", "seeks", "rounds", "ordered_raw", "peak_bytes", "peak_reserved_bytes")
     invariant, order, times, failures = {}, {}, defaultdict(list), []
     for row, request in zip(rows, expected, strict=True):
         block, arm, name = request
-        if not validate(row, request, answers[name], *plans[name, arm]):
+        if not validate(row, request, answers[name], *plans[name, arm], panel):
             failures.append(row)
             continue
         evidence = {k: row[k] for k in fixed}
@@ -99,14 +115,14 @@ def verify(header, rows):
     summary = dict(host=header["host"], attempts=len(rows), verified=len(rows)-len(failures), failures=failures)
     if failures:
         return summary
-    modeled = structure(plans)
+    modeled = structure(plans, panel)
     medians = {}
-    for name in CASES:
+    for name in panel.cases:
         medians[name] = {}
-        for arm in POLICIES:
+        for arm in panel.policies:
             samples = times[name, arm]
             clocks = (*CLOCKS, "ids_ns", "mark_ns", "retention_ns")
-            if arm in WEIGHED:
+            if "weight_reads" in plans[name, arm][1]:
                 clocks += ("weight_ns",)
             elif arm in ("bitmap", "stride"):
                 clocks += ("sign_prefix_ns",)
@@ -114,16 +130,16 @@ def verify(header, rows):
             medians[name][arm]["replay_and_retention_ns"] = median(
                 r["replay_ns"]+r["retention_ns"] for r in samples)
     totals = {}
-    for arm in POLICIES:
+    for arm in panel.policies:
         cases = [c["arms"][arm] for c in modeled.values()]
-        reads = "weight_reads" if arm in WEIGHED else "weights"
+        reads = "weight_reads" if "weight_reads" in cases[0] else "weights"
         totals[arm] = {k: sum(c[k] for c in cases) for k in ("marked_labels", "marked_rows", "total")}
         totals[arm].update(weight_reads=sum(c[reads] for c in cases),
                            weight_chunks=sum(c.get("weight_chunks", 0) for c in cases))
     best = sum(c["best"] for c in modeled.values())
-    return dict(**summary, audit_attempts=len(order)*len(POLICIES), diagnostics_per_cell=len(samples),
+    return dict(**summary, audit_attempts=len(order)*len(panel.policies), diagnostics_per_cell=len(samples),
                 structure=modeled, once_per_shape=totals, best_per_shape=best,
-                invariants=invariant, diagnostic_medians=medians, diagnostic_changes=contrasts(medians))
+                invariants=invariant, diagnostic_medians=medians, diagnostic_changes=contrasts(medians, panel.comparisons))
 
 
 if __name__ == "__main__":
