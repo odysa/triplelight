@@ -268,6 +268,72 @@ def verify(path):
     return outcomes
 
 
+def logical_tests(control, plan):
+    """Infer predicate calls from equal unfiltered prefixes in the four selected plans."""
+    if plan["position"] == "late":
+        return plan["steps"][-1][1]
+    if plan["position"] == "bound":
+        return plan["selection_in"]
+    require(plan["position"] == "lookahead" and plan["order"] == control["order"],
+            "missing matched producer")
+    # After the producer, every remaining step except the last was a choice.
+    i = len(plan["steps"]) - plan["selection_choices"] - 2
+    require(i >= 0 and control["steps"][:i] == plan["steps"][:i]
+            and control["steps"][i][0] == plan["steps"][i][0]
+            and control["steps"][i][1] >= plan["steps"][i][1], "changed unfiltered prefix")
+    return control["steps"][i][1]
+
+
+def compare(first, second, ladder):
+    """Verify the common control, replies and order, then derive the public tables."""
+    binaries, workers, answers, baseline, effects, complete = set(), {}, {}, {}, {}, Counter()
+    for stage, path in (("compaction", first), ("preview", second), ("ladder", ladder)):
+        verify(path)
+        head, *rows = map(json.loads, path.read_bytes().splitlines())
+        require(("memory_ladder" in head) == (stage == "ladder"), "unexpected schedule")
+        binaries.add(head["baseline_worker"])
+        workers[stage] = head["revision"], head["candidate_worker"]
+        for row in rows:
+            if row["status"] != "ok":
+                continue
+            key = row["case"]
+            plan, = row["plans"]
+            answer = row["typed"], row["ordered"], plan["order"]
+            require(answers.setdefault(key, answer) == answer, f"{key} changed across panels")
+            arm = row["arm"]
+            cap = row["budget_mib"]
+            if key in PRIMARY and stage != "compaction" and row["scheduler"] == "default":
+                complete[key, cap, arm] += 1
+            if cap != 1024:
+                continue
+            if arm != "bound":
+                require(baseline.setdefault(key, plan) == plan, f"{key} changed baseline")
+            budget = dict(zip(COLUMNS, row["ledger"], strict=True))
+            tests = logical_tests(baseline[key], plan) if key in PRIMARY else None
+            work = (plan["position"], sum(step[1] for step in plan["steps"]),
+                    budget["peak_reserved_bytes"], tests, plan.get("selection_probes"),
+                    plan.get("selection_choices"))
+            variable = key in PRIMARY and arm == "bound"
+            effect = (key, stage if variable else "control", row["scheduler"])
+            require(effects.setdefault(effect, work) == work, f"{key} inconsistent 1 GiB work")
+    require(len(binaries) == 1 and workers["ladder"] == workers["preview"]
+            and all(x != y for x, y in zip(workers["compaction"], workers["preview"])),
+            "expected one control and two different candidates")
+    require(all(complete[key, 96, "bound"] == 2 for key in PRIMARY), "ladder prerequisite failed")
+    return effects, complete
+
+
+def report(first, second, ladder):
+    effects, complete = compare(first, second, ladder)
+    print("key revision scheduler position step_rows peak_bytes inferred_tests probes choices")
+    for condition, counts in sorted(effects.items()):
+        print(*condition, *counts)
+    print("key arm matched_replies_at_mib", 1024, 128, 96, *LADDER)
+    for key in PRIMARY:
+        for arm in ARM:
+            print(key, arm, *(complete[key, m, arm] for m in (1024, 128, 96, *LADDER)))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -278,9 +344,14 @@ if __name__ == "__main__":
     run.add_argument("--ladder", action="store_true", help="lower-memory follow-up on the four primaries")
     run.add_argument("--stop-before", type=float, help="latest launch in Unix seconds")
     commands.add_parser("verify").add_argument("file", type=Path)
+    pair = commands.add_parser("compare")
+    for name in ("first", "second", "ladder"):
+        pair.add_argument(name, type=Path)
     args = parser.parse_args()
     if args.command == "capture":
         capture(args)
+    elif args.command == "compare":
+        report(args.first, args.second, args.ladder)
     else:
         for condition, count in sorted(verify(args.file).items()):
             print(*condition, count)
