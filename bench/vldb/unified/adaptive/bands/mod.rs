@@ -4,10 +4,11 @@
 mod choice;
 mod inverse;
 mod pruning;
+mod selector;
 mod stream;
 use super::{
     image::{guard, Field, Input, Sink},
-    packed::{lower, Packed},
+    packed::{lower, Axis, Packed},
     Policy, Strategy,
 };
 use crate::contract::Work;
@@ -73,7 +74,57 @@ pub(super) struct Bands {
     guide: Option<Guide>,
 }
 
+pub(super) struct Batch<'a> {
+    axis: &'a Axis,
+    bounds: std::ops::RangeInclusive<u64>,
+    bands: &'a Bands,
+    anchor: usize,
+    members: selector::Set,
+}
+
+impl Batch<'_> {
+    /// False means the ID belongs outside this local band and needs
+    /// the ordinary exact intersection path.
+    pub(super) fn include(&mut self, id: u64, w: &mut Work) -> bool {
+        if !self.bounds.contains(&id) {
+            return false;
+        }
+        if let Some(rank) = self.axis.rank(id, w) {
+            let mask = (1 << self.bands.bits) - 1;
+            self.members.insert(rank & mask, w);
+        }
+        true
+    }
+
+    pub(super) fn count(self, w: &mut Work) -> u64 {
+        if self.members.empty() {
+            return 0;
+        }
+        let b = self.bands;
+        let span = b.occurrences.range(self.anchor >> b.bits, w);
+        if let Some(other) = self.members.lone() {
+            return b.data.hits(span, self.anchor, other).count(w);
+        }
+        b.data
+            .fold(span, self.anchor, self.members.compile(b.bits), w)
+    }
+}
+
 impl Bands {
+    pub(super) fn batch<'a>(&'a self, axis: &'a Axis, anchor: usize, w: &mut Work) -> Batch<'a> {
+        w.read_bytes += 5;
+        let width = 1 << self.bits;
+        let start = anchor & !(width - 1);
+        let end = (start + width).min(axis.len());
+        Batch {
+            axis,
+            anchor,
+            bands: self,
+            members: selector::Set::default(),
+            bounds: axis.id(start, w)..=axis.id(end - 1, w),
+        }
+    }
+
     pub(super) fn build(
         dims: [usize; 2],
         mut pairs: Vec<[u32; 2]>,

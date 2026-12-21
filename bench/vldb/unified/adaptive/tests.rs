@@ -469,3 +469,77 @@ fn routed_predicate_fragments_skip_absent_and_disjoint_object_ranges() {
     assert!(charges[1].0 > charges[0].0);
     assert!(charges[1].1 * 10 < charges[0].1);
 }
+
+fn triangle_truth(rows: &[Triple], origin: u64, [p, q, r]: Triple) -> u128 {
+    let mut n = 0;
+    for &[_, _, x] in rows.iter().filter(|&&[s, t, _]| s == origin && t == p) {
+        for &[_, _, y] in rows.iter().filter(|&&[s, t, _]| s == x && t == q) {
+            n += u128::from(rows.binary_search(&[origin, r, y]).is_ok());
+        }
+    }
+    n
+}
+
+#[test]
+fn counted_witnesses_match_exhaustive_set_graphs_and_all_predicate_combinations() {
+    for set in 0..256 {
+        let ids = [0, u64::MAX];
+        let mut rows = Vec::new();
+        for k in 0..8 {
+            if set & (1 << k) != 0 {
+                rows.push([ids[k / 4], ids[(k / 2) % 2], ids[k % 2]]);
+            }
+        }
+        for mode in [Strategy::Anchors, Strategy::Dual] {
+            let index = checked(&rows, mode, true);
+            for k in 0..16 {
+                let s = ids[k / 8];
+                let rel = [ids[k / 4 % 2], ids[k / 2 % 2], ids[k % 2]];
+                let n = triangle_truth(&rows, s, rel);
+                let mut work = Work::default();
+                assert_eq!(index.aggregate(s, rel, &mut work), n);
+                assert_eq!(
+                    crate::operations::aggregate(&index, s, rel, &mut Work::default()),
+                    n
+                );
+                assert_eq!(work.decoded, 0);
+            }
+        }
+    }
+}
+
+#[test]
+fn mixed_predicates_all_band_widths_and_fragmented_subjects() {
+    let rows = graph();
+    for bits in 0..=10 {
+        for cap in [96, usize::MAX] {
+            let policy = Policy {
+                strategy: Strategy::Anchors,
+                band_bits: Some(bits),
+                ..Policy::default()
+            };
+            let index =
+                Relation::streamed(rows.iter().copied().map(Ok), None, cap, policy, |_, _, _| 1)
+                    .unwrap();
+            for s in [0, 7, 13, 135, HI, HI - 13] {
+                for rel in [
+                    [0, 0, 0],
+                    [1, 0, 0],
+                    [0, 1, 0],
+                    [97, HI, HI],
+                    [HI, HI, HI],
+                    [0, 17, 17],
+                ] {
+                    let n = crate::operations::aggregate(&index, s, rel, &mut Work::default());
+                    let mut work = Work::default();
+                    assert_eq!(
+                        index.aggregate(s, rel, &mut work),
+                        n,
+                        "{bits} {cap} {s} {rel:?}"
+                    );
+                    assert_eq!(work.decoded, 0);
+                }
+            }
+        }
+    }
+}

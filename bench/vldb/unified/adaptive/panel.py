@@ -20,6 +20,8 @@ ANCHORS = ["anchors", "anchor4", "anchor7"]
 PRUNED = ["catalog", "pruned", "catalog7", "pruned7"]
 WINDOWS = ["window4", "window64"]
 ROUTES = ["route4", "route64", "trained_route4", "trained_route64"]
+FACTORS = ["sum_six", "sum_dual", "sum_pair", "sum_stream", "sum_fold",
+           "sum_10_pair", "sum_10_stream", "sum_10_fold"]
 OPS = ["spo", "sop", "pso", "pos", "osp", "ops", "contains", "seek", "fwd", "rev",
        "predicates", "pattern", "count", "intersect", "intersect_count", "join", "aggregate"]
 EXTRA = ["adjacent_count", "adjacent_merge"]
@@ -61,6 +63,8 @@ def plan(config):
 
 
 def operation_names(config):
+    if config["format"] == "tl-adaptive-factor-1":
+        return ["sum"]
     if config["format"] == "tl-adaptive-training-1":
         return OPS
     require(config["format"] == "tl-adaptive-training-2", "format")
@@ -74,7 +78,7 @@ def check(config, row, references):
     require(head["bytes"] == sum(head[k] for k in ("payload", "navigation", "replicas", "framing")),
             "byte accounting")
     require(bool(head["metered"]) and head["rows"] == config["data"][data]["rows"], "rows")
-    if arm not in ["cyclic", "six", "copy", "complete", *COVERS]:
+    if arm not in ["cyclic", "six", "copy", "complete", "sum_six", "sum_dual", *COVERS]:
         require(head["replicas"] == 0, "unexpected copied masks")
     require([op["op"] for op in ops] == operation_names(config), "incomplete operations")
     if len(ops) > len(OPS):
@@ -87,6 +91,12 @@ def check(config, row, references):
         require(len(op["ns"]) == n and all(v >= 0 for v in op["ns"]), "timer samples")
         if name in OPS[:6]:
             require(op["results"] == head["rows"] and op["decoded"] >= head["rows"], "scan")
+        if name == "sum":
+            require(op["results"] == n and 0 <= op["multi_buffered"] <= n, "aggregate cardinality")
+            if arm.endswith("_fold"):
+                require(op["decoded"] == op["sorted"] == 0, "compressed fold materialized triples")
+            if arm.endswith("_stream"):
+                require(op["buffered"] == 0, "streamed aggregate retained candidates")
         if head["engine"] == "adaptive" and name in ("count", "intersect", "intersect_count", "adjacent_count"):
             require(op["decoded"] == op["buffered"] == op["sorted"] == 0, "materialization")
     signature = [(op["op"], op["results"], op["hash"]) for op in ops]
@@ -139,7 +149,10 @@ def run(args):
     require(len(data) == len(args.cases), "duplicate datasets")
     code = [*HERE.rglob("*.rs"), Path(__file__), HERE.parent / "contract.rs",
             HERE.parent / "permutations.rs", HERE.parent / "operations.rs"]
-    config = dict(format="tl-adaptive-training-2", data=data, arms=args.arms, pairs=args.pairs,
+    modes = {arm in FACTORS for arm in args.arms}
+    require(len(modes) == 1, "cannot mix aggregate-only and general panels")
+    format_name = "tl-adaptive-factor-1" if True in modes else "tl-adaptive-training-2"
+    config = dict(format=format_name, data=data, arms=args.arms, pairs=args.pairs,
                   queries=args.queries, deadline=args.deadline, kernel=platform.release(),
                   os=platform.system(), machine=platform.machine(), boot=boot(), binary=checksum(binary),
                   revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=HERE).strip(),
@@ -191,6 +204,8 @@ def replay(path):
             measured = [r["events"][i+1] for r in attempts]
             ns = sorted(t for r in measured for t in r["ns"])
             logical = {k: measured[0][k] for k in ("results", "bytes", "decoded", "buffered", "sorted")}
+            if name == "sum":
+                logical["multi_buffered"] = measured[0]["multi_buffered"]
             require(all(all(m[k] == v for k, v in logical.items()) for m in measured), "work changed")
             operations[name] = dict(**logical, n=len(ns), p50_ns=statistics.median(ns),
                                     p95_ns=ns[(len(ns)*95-1)//100], p99_ns=ns[(len(ns)*99-1)//100])
@@ -212,7 +227,7 @@ def main():
     p.add_argument("--pairs", type=int, default=1)
     p.add_argument("--queries", type=int, default=96)
     p.add_argument("--deadline", type=float, default=180)
-    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+COVERS+BANDS+ANCHORS+PRUNED+WINDOWS+ROUTES+["margins"], default=ARMS)
+    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+COVERS+BANDS+ANCHORS+PRUNED+WINDOWS+ROUTES+FACTORS+["margins"], default=ARMS)
     p.add_argument("--cases", nargs="+", choices=[*GENERATED, "ontology", "citations"],
                    default=["ontology", "citations"])
     args = p.parse_args()

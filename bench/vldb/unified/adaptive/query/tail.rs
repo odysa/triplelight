@@ -6,7 +6,7 @@ use crate::contract::{Order, Work};
 
 type Prefix = (Order, [u64; 2]);
 
-enum Tail<'a> {
+pub(super) enum Tail<'a> {
     Neighbors(&'a Axis, Stripe<'a>),
     Chain {
         remaining: super::super::routing::Candidates<'a>,
@@ -42,7 +42,7 @@ impl<'a> Tail<'a> {
         Tail::Neighbors(out, part.grid.stripe(side, i, 0..out.len(), work))
     }
 
-    fn next(&mut self, work: &mut Work) -> Option<u64> {
+    pub(super) fn next(&mut self, work: &mut Work) -> Option<u64> {
         match self {
             Self::Empty => None,
             Self::Neighbors(axis, stripe) => Some(axis.id(stripe.next(work)?, work)),
@@ -88,7 +88,7 @@ impl<'a> Tail<'a> {
 }
 
 impl Relation {
-    fn tail(&self, (order, values): Prefix, work: &mut Work) -> Tail<'_> {
+    pub(super) fn tail(&self, (order, values): Prefix, work: &mut Work) -> Tail<'_> {
         if order[2] == 1 {
             let s = order[0] / 2;
             return Tail::Predicates(self.parts.iter(), values[s], values[1 - s]);

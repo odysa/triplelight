@@ -1,5 +1,6 @@
 //! Shared rank intervals and predicate routing for ordered visits,
 //! prefix cardinality and direct compressed intersections.
+mod aggregate;
 mod scan;
 mod tail;
 

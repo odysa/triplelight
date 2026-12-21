@@ -7,6 +7,7 @@ use super::super::{
     packed::{lower, Packed},
 };
 use super::pruning::Mask;
+use super::selector::Circuit;
 use crate::contract::Work;
 use std::{io, ops::Range};
 
@@ -172,6 +173,38 @@ impl Stream {
             before: 0,
         }
     }
+
+    /// One visit per edge word. Mark the anchor's single occurrence
+    /// per target and count every chosen witness of that same target.
+    pub(super) fn fold(
+        &self,
+        span: Range<usize>,
+        anchor: usize,
+        mut selected: Circuit,
+        w: &mut Work,
+    ) -> u64 {
+        let mut state = Fold::new();
+        let mut total = 0;
+        let mut cached = [0u64; super::choice::MAX_BITS];
+        for block in span.start / 64..span.end.div_ceil(64) {
+            let lo = span.start.saturating_sub(64 * block);
+            let hi = (span.end - 64 * block).min(64);
+            let live = (u64::MAX << lo) & (u64::MAX >> (64 - hi));
+            let at = block * (self.bits + 1);
+            let ends = self.data[at] & live;
+            let planes = &mut cached[..self.bits];
+            planes.copy_from_slice(&self.data[at + 1..at + 1 + self.bits]);
+            w.read_bytes += 8 * (1 + self.bits) as u64;
+            let mut marks = live;
+            for (i, &p) in planes.iter().enumerate() {
+                marks &= if anchor >> i & 1 != 0 { p } else { !p };
+            }
+            let witnesses = selected.evaluate(planes) & live;
+            total += state.step(ends, marks, witnesses, 1 << lo);
+        }
+        debug_assert!(!state.borrow && state.deferred == 0);
+        total
+    }
 }
 
 /// A local ordinal iterator. Only the enumerating path loads target
@@ -193,6 +226,47 @@ fn propagate(ends: u64, marks: u64, borrow: &mut bool) -> u64 {
     let (v, b) = v.overflowing_sub(u64::from(*borrow));
     *borrow = a || b;
     v ^ ends
+}
+
+/// A target straddling a word boundary has either seen its anchor
+/// already or may see it later. Only a borrow and a population are
+/// needed. No positions of deferred witnesses are retained.
+struct Fold {
+    borrow: bool,
+    deferred: u64,
+    starts_here: bool,
+}
+
+impl Fold {
+    fn new() -> Self {
+        Self {
+            borrow: false,
+            deferred: 0,
+            starts_here: true,
+        }
+    }
+
+    fn step(&mut self, ends: u64, marks: u64, witnesses: u64, first: u64) -> u64 {
+        let starts = (ends << 1) | if self.starts_here { first } else { 0 };
+        self.starts_here = ends >> 63 != 0;
+        let suffix = propagate(ends, marks, &mut self.borrow);
+        let mut prior = false;
+        let prefix =
+            propagate(starts.reverse_bits(), marks.reverse_bits(), &mut prior).reverse_bits();
+        let mut count = u64::from((witnesses & (prefix | suffix)).count_ones());
+        if prior {
+            count += self.deferred;
+        }
+        if ends == 0 {
+            self.deferred += u64::from(witnesses.count_ones());
+        } else {
+            let tail = witnesses
+                .checked_shr(64 - ends.leading_zeros())
+                .unwrap_or(0);
+            self.deferred = u64::from(tail.count_ones());
+        }
+        count
+    }
 }
 
 impl<'a> Hits<'a> {
@@ -329,4 +403,73 @@ fn exhaust_every_eight_bit_partition_and_distinct_origin_subset() {
     assert!(borrow);
     assert_eq!(propagate(7, 4, &mut borrow), 5);
     assert!(!borrow);
+}
+
+#[test]
+fn every_small_partition_anchor_and_witness_subset() {
+    for ends in 128..256u64 {
+        for marks in 0..256u64 {
+            let (mut first, mut active, mut covered, mut valid) = (0, false, 0u64, true);
+            for i in 0..8 {
+                if marks & (1 << i) != 0 {
+                    valid &= !active;
+                    active = true;
+                }
+                if ends & (1 << i) != 0 {
+                    if active {
+                        covered |= (1u64 << (i + 1)) - (1u64 << first);
+                    }
+                    first = i + 1;
+                    active = false;
+                }
+            }
+            if valid {
+                for chosen in 0..256u64 {
+                    let got = Fold::new().step(ends, marks, chosen, 1);
+                    assert_eq!(got, u64::from((chosen & covered).count_ones()));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn deferred_prefixes_across_words_match_a_segment_oracle() {
+    let mut seed = 6731u64;
+    let mut random = || {
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+        seed >> 32
+    };
+    for start in 0..64 {
+        for _ in 0..64 {
+            let n = 300 + random() as usize % 1700;
+            let mut ends = vec![0u64; n.div_ceil(64)];
+            let mut marks = ends.clone();
+            let witnesses: Vec<_> = ends.iter().map(|_| (random() << 32) | random()).collect();
+            let mut lo = start;
+            let mut expected = 0;
+            while lo < n {
+                let hi = n.min(lo + 1 + random() as usize % 190);
+                ends[(hi - 1) / 64] |= 1 << ((hi - 1) % 64);
+                if random() % 3 != 0 {
+                    let mark = lo + random() as usize % (hi - lo);
+                    marks[mark / 64] |= 1 << (mark % 64);
+                    for i in lo..hi {
+                        expected += (witnesses[i / 64] >> (i % 64)) & 1;
+                    }
+                }
+                lo = hi;
+            }
+            let mut state = Fold::new();
+            let mut actual = 0;
+            for i in 0..ends.len() {
+                let lo = if i == 0 { start } else { 0 };
+                let live = (u64::MAX << lo) & (u64::MAX >> (64 - (n - i * 64).min(64)));
+                actual += state.step(ends[i], marks[i], witnesses[i] & live, 1 << lo);
+            }
+            assert_eq!(actual, expected);
+            assert_eq!(state.deferred, 0);
+            assert!(!state.borrow);
+        }
+    }
 }

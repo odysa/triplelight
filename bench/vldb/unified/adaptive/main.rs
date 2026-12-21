@@ -28,6 +28,7 @@ fn main() {
     let right = (ORDERS[2], [0, 1]);
     loaded.intersect(left, right, &mut work, &mut |_| true);
     assert_eq!(loaded.intersect_count(left, right, &mut work), 1);
+    assert_eq!(loaded.aggregate(1, [0, 0, 0], &mut work), 0);
     println!("{work:?}");
 }
 #[cfg(test)]

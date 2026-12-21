@@ -134,11 +134,14 @@ fn batch(name: &str, n: usize, mut run: impl FnMut(usize, &mut Work, &mut Digest
     let mut times = Vec::with_capacity(n);
     let mut checksum = Digest::default();
     let mut work = Work::default();
+    let mut multi_buffered = 0;
     for i in 0..n {
+        let prior = work.buffered;
         let start = Instant::now();
         run(black_box(i), &mut work, &mut checksum);
         black_box(&checksum);
         times.push(start.elapsed().as_nanos());
+        multi_buffered += usize::from(work.buffered >= prior + 2);
         checksum.word(i as u64);
         checksum.word(checksum.count);
     }
@@ -150,7 +153,7 @@ fn batch(name: &str, n: usize, mut run: impl FnMut(usize, &mut Work, &mut Digest
     } = work;
     let Digest { hash, count } = checksum;
     println!(
-        r#"{{"op":"{name}","ns":{times:?},"bytes":{read_bytes},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"results":{count},"hash":{hash}}}"#
+        r#"{{"op":"{name}","ns":{times:?},"bytes":{read_bytes},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"multi_buffered":{multi_buffered},"results":{count},"hash":{hash}}}"#
     );
 }
 
@@ -199,7 +202,7 @@ fn materialized<T: Index>(index: &T, [s, p, t]: Triple, w: &mut Work) -> u64 {
     count
 }
 
-fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T) {
+fn prepare<T: Index>(rows: &[Triple], build: impl FnOnce(&[Triple]) -> T) -> T {
     let start = Instant::now();
     let built = build(black_box(rows));
     let build_ns = start.elapsed().as_nanos();
@@ -231,6 +234,11 @@ fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T
         rows.len()
     );
     drop(image);
+    index
+}
+
+fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T) {
+    let index = prepare(rows, build);
     let keys = trace(rows, q, 0x8840628);
     for (n, order) in ORDERS.into_iter().enumerate() {
         let name = ["spo", "sop", "pso", "pos", "osp", "ops"][n];
@@ -304,6 +312,56 @@ fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T
     });
 }
 
+fn streamed_count<T: Index>(index: &T, s: u64, [p, q, r]: Triple, w: &mut Work) -> u128 {
+    let mut n = 0;
+    let mut visit = Work::default();
+    neighbors(index, forward(s, p), &mut visit, &mut |x| {
+        n += u128::from(index.intersect_count(forward(x, q), forward(s, r), w));
+        true
+    });
+    w.read_bytes += visit.read_bytes;
+    w.buffered += visit.buffered;
+    w.sorted += visit.sorted;
+    w.decoded += visit.decoded;
+    n
+}
+
+fn sums<T: Index>(index: T, keys: &[Triple], compute: impl Fn(&T, u64, Triple, &mut Work) -> u128) {
+    batch("sum", keys.len(), |i, w, h| {
+        let [s, p, _] = keys[i];
+        let n = compute(&index, s, [p, p, p], w);
+        h.word((n >> 64) as u64);
+        h.id(n as u64);
+    });
+}
+
+fn factors(rows: &[Triple], n: usize, arm: &str) {
+    let keys = trace(rows, n, 0x8840628);
+    if arm == "sum_six" {
+        return sums(prepare(rows, Copies::<6>::build), &keys, aggregate);
+    }
+    let dual = arm == "sum_dual";
+    let options = Policy {
+        strategy: if dual {
+            Strategy::Dual
+        } else {
+            Strategy::Anchors
+        },
+        replicas: dual,
+        band_bits: arm.starts_with("sum_10_").then_some(10),
+        ..Policy::default()
+    };
+    let index = prepare(rows, |rows| {
+        Relation::with_policy(rows, options, |_, _, _| 0)
+    });
+    match arm.split('_').next_back().unwrap() {
+        "fold" => sums(index, &keys, Relation::aggregate),
+        "stream" => sums(index, &keys, streamed_count),
+        "dual" | "pair" => sums(index, &keys, aggregate),
+        _ => panic!("unknown aggregate arm"),
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
@@ -319,6 +377,9 @@ fn main() {
     let q = args.next().unwrap().parse::<usize>().unwrap();
     assert!(args.next().is_none() && q > 0);
     let rows = source(&data);
+    if arm.starts_with("sum_") {
+        return factors(&rows, q, &arm);
+    }
     match arm.as_str() {
         "one" => panel::<Copies<1>>(&rows, q, Copies::build),
         "cyclic" => panel::<Copies<3>>(&rows, q, Copies::build),
