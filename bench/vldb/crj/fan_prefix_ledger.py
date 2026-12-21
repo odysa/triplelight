@@ -14,12 +14,14 @@ from .prefixes.capture import LARGE, MANIFEST, REFERENCE, cohort, reference
 
 RESULTS = REFERENCE.parents[1] / "crj-fan-prefix"
 REVISIONS = {
+    "rescan1": "6ac5a5d0d63def7e661173ceea36631e683c4466",
     "depot1": "d3d14025b9e3a48dfc3750fb5d9c92a0895784dc",
     "depot2": "6201600b7b5a58b951d4b55dec7f3f69ed868a5d",
 }
 SHAPE = ("rows", "sources", "targets", "pairs")
 WORK = ("events", "edges", "rounds")
 FAN = ("fan_centers", "prefix_nodes", "tape_bytes", "prefix_skipped")
+RESCAN = ("rescan_default", "rescan_exceptions", "rescan_bytes")
 TRIAL = {"status", "memory_mib", "arm", "input_sha256"}
 COUNTERS = SHAPE + WORK + ("seeks", "peak_bytes")
 ORDERED = "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e"
@@ -28,6 +30,12 @@ ORDERED = "1f8d2fd06fbf8610b449bdf23add49db76662ea13fe4ff9a4f6746a27e7e464e"
 def plan(build):
     arms = ("meeting:1", "meeting:fan-prefix", "meeting:fan-exact", "sink4:fan-prefix",
             "sink4:off", "bid4-4:fan-prefix", "solo4:fan-prefix")
+    if build == "rescan1":
+        controls = (arms[0], "meeting:fan-online", arms[1], "sink4:off", "sink4:fan-prefix")
+        rescan = ("meeting:fan-rescan", "meeting:fan-rescan-all", "sink4:fan-rescan",
+                  "sink4:fan-rescan-all", "solo4:fan-rescan", "bid4-4:fan-rescan", "cycle-priced4:fan-rescan")
+        return (list(product((1024, 128, 96, 64, 48), controls + rescan))
+                + list(product((44, 40, 36, 32, 28, 24), rescan)))
     if build == "depot1":
         high = arms + ("meeting:fan-bag", "bid4-4:fan-bag", "cycle-priced4:fan-prefix")
         low = tuple(a for a in arms if a not in ("meeting:fan-exact", "bid4-4:fan-prefix"))
@@ -73,7 +81,7 @@ def validate(profile, build, ledger):
                 raise ValueError("unexpected refusal")
             if "partial" in row:
                 failed = row["partial"]
-                fields = COUNTERS + (("items",) if arm.startswith("bid") else ())
+                fields = COUNTERS + (("items",) if arm.startswith(("bid", "cycle-priced")) else ())
                 if (set(failed) != {"reason", *fields} or failed["reason"] not in ("capacity", "producer")
                         or any(type(failed[k]) is not int or failed[k] < 0 for k in fields)
                         or failed["peak_bytes"] > budget << 20):
@@ -86,8 +94,16 @@ def validate(profile, build, ledger):
         successful += 1
         policy, factor = arm.split(":")
         prefix = factor in ("fan-prefix", "fan-online", "fan-bag")
-        counters = COUNTERS + (FAN if prefix else ())
-        if (set(row) != TRIAL.union(counters, {"typed", "ordered_sha256"})
+        rescan = factor in ("fan-rescan", "fan-rescan-all")
+        counters = COUNTERS + (FAN if prefix or rescan else ())
+        if rescan:
+            counters += RESCAN[1:]
+            if row.get("rescan_default") is not False:
+                raise ValueError("unexpected majority verdict")
+        expected_fields = TRIAL.union(counters, {"typed", "ordered_sha256"})
+        if rescan:
+            expected_fields.add("rescan_default")
+        if (set(row) != expected_fields
                 or any(type(row[k]) is not int for k in counters)):
             raise ValueError("unexpected worker fields")
         p = predicted[policy]
@@ -96,6 +112,12 @@ def validate(profile, build, ledger):
                 or row["seeks"] != p.get("items", p["events"])
                 or not 0 < row["peak_bytes"] <= budget << 20):
             raise ValueError("reachability work or memory mismatch")
+        if rescan:
+            share = factor == "fan-rescan"
+            expected = (t["centers"], t["nodes"] if share else 0, 0, t["skipped"] if share else 0)
+            if (tuple(row[k] for k in FAN) != expected or row["rescan_exceptions"] != 8707
+                    or row["rescan_bytes"] != 327680 or row["rescan_bytes"] > row["peak_bytes"]):
+                raise ValueError("incorrect second-pass selection")
         if prefix:
             expected = (t["centers"], t["nodes"], 0 if factor == "fan-online" else t["tape"],
                         0 if factor == "fan-bag" else t["skipped"])
@@ -153,7 +175,7 @@ def project(binary, build, directory):
                 raise ValueError("unexpected worker selection")
             row.update(ordered_sha256=attempt["ordered_raw"], typed=attempt["typed"])
             row.update({k: batch[k] for k in COUNTERS})
-            row.update({k: batch[k] for k in FAN if k in batch})
+            row.update({k: batch[k] for k in FAN + RESCAN if k in batch})
         elif "typed" in attempt or "ordered_raw" in attempt or "id_rows" in attempt:
             raise ValueError("refused attempt with output")
         elif attempt["batches"]:
