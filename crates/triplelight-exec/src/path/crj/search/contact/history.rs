@@ -1,7 +1,7 @@
 //! One chronological nomination per column preserves the owner order
 //! across a delayed index build. A watermark is a one-based arrival
 //! ordinal on the column shore, never a clock or a count of paid ends.
-use super::{Plan, Role, Searches, Space, TermId};
+use super::{Plan, Role, Searches, Shore, Space, TermId};
 use std::fmt::Write;
 
 const PROPOSED: u32 = 1;
@@ -119,7 +119,7 @@ impl Ledger {
     /// Compress the selected nominations in place, in visit order.
     pub(super) fn replay(
         &mut self,
-        columns: &[TermId],
+        columns: Shore<'_>,
         survivors: impl Iterator<Item = (u32, Role)>,
         walks: &Searches<'_>,
         catalog: &mut impl Catalog,
@@ -135,7 +135,7 @@ impl Ledger {
         }
         for i in 0..log.items.len() {
             let item = log.items[i];
-            let role = walks.retained(!log.reverse, columns[item.column as usize])?;
+            let role = walks.retained(!log.reverse, columns.key(item.column as usize))?;
             if walks
                 .chronology(role, space)
                 .take_while(|&(ord, _)| ord <= item.watermark)
@@ -174,7 +174,7 @@ impl Ledger {
     /// determine which of two available certificates locks a row.
     pub(super) fn closed(
         &self,
-        columns: &[TermId],
+        columns: Shore<'_>,
         walks: &Searches<'_>,
         mut visit: impl FnMut(TermId, &mut Space<'_>) -> Option<()>,
         space: &mut Space<'_>,
@@ -187,7 +187,7 @@ impl Ledger {
             if mark & CLOSED == 0 {
                 continue;
             }
-            let role = walks.retained(!log.reverse, columns[j])?;
+            let role = walks.retained(!log.reverse, columns.key(j))?;
             let mut mark = super::END;
             let mut visited = 0usize;
             while let Some((id, v)) = walks.after(role, mark) {

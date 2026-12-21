@@ -10,6 +10,7 @@ mod frontier;
 mod history;
 mod rent;
 mod retire;
+mod window;
 
 use super::{END, Meter, Pair, Proof, Searches, Side, Space, TermId, UNBOUND};
 use crate::id_hash::IdMap;
@@ -27,6 +28,9 @@ pub(in crate::path::crj) enum Plan {
     Replay,
     Full,
     Restore,
+    Sorted,
+    Window,
+    Compact,
     Frontier,
     Pivot,
     Double,
@@ -42,6 +46,14 @@ pub(in crate::path::crj) enum Plan {
 }
 
 impl Plan {
+    fn windowed(self) -> bool {
+        matches!(self, Self::Window | Self::Compact)
+    }
+
+    fn linked(self) -> bool {
+        self.windowed() || matches!(self, Self::Retire | Self::Sorted)
+    }
+
     fn deferred(self) -> bool {
         matches!(self, Self::Replay | Self::Restore)
     }
@@ -85,6 +97,9 @@ impl Plan {
             Self::Replay => "replay",
             Self::Full => "full",
             Self::Restore => "restore",
+            Self::Sorted => "sorted",
+            Self::Window => "window",
+            Self::Compact => "compact",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
             Self::Double => "double",
@@ -172,6 +187,34 @@ impl<'a> Shore<'a> {
     ) -> Self {
         Self { keys, mass, rank }
     }
+
+    fn len(self) -> usize {
+        self.keys.len()
+    }
+
+    fn entries(self) -> impl ExactSizeIterator<Item = (usize, TermId)> + 'a {
+        self.keys.iter().copied().enumerate()
+    }
+
+    fn key(self, i: usize) -> TermId {
+        self.keys[i]
+    }
+    fn weight(self, i: usize) -> u64 {
+        self.mass[i]
+    }
+    fn contribution(self, i: usize, other: u64) -> Option<u64> {
+        self.mass[i].checked_mul(other)
+    }
+
+    /// A nonempty input without a hash directory is a validated
+    /// increasing weighted sequence. Flat inputs build the directory.
+    fn position(&self, key: TermId) -> Option<usize> {
+        if self.rank.is_empty() {
+            self.keys.binary_search(&key).ok()
+        } else {
+            self.rank.get(&key).copied()
+        }
+    }
 }
 
 /// The product caps both axes together at 2^24 IDs. The label order
@@ -235,7 +278,7 @@ impl Groups {
             return [direct, 0, 0];
         };
         let meet = if f == s { 0 } else { count(f) };
-        let single = columns.rank.get(&f).is_some_and(|&i| {
+        let single = columns.position(f).is_some_and(|i| {
             let r = self.first[i];
             r != UNBOUND && r != s && r != f
         });
@@ -252,7 +295,7 @@ impl Groups {
 
     fn exceptions(
         self,
-        weights: &[u64],
+        weights: Shore<'_>,
         active_rows: Option<usize>,
         space: &mut Space<'_>,
     ) -> Option<Option<(exceptions::Index, u64)>> {
@@ -308,6 +351,7 @@ struct Trial {
     retired: retire::Totals,
     guard: rent::Decision,
     history: history::Ledger,
+    window: window::Frozen,
     frontier: frontier::Stats,
     prelude: Option<[u64; 2]>,
     prelude_ns: u128,
@@ -323,7 +367,8 @@ impl Trial {
         result: Option<[u64; 3]>,
     ) {
         let [events, edges] = self.prelude.unwrap_or_else(|| meter.contact_work());
-        meter.contact_report(|s| {
+        let roles = self.window.roles(self.matched, self.probes, reverse);
+        meter.contact_report(roles,|s| {
             let status = match result {
                 None => "refused",
                 Some([_, _, 0]) => "certified",
@@ -343,7 +388,8 @@ impl Trial {
             if plan.dynamic() || self.guard.ranked() {
                 self.frontier.record(s);
             }
-            if plan==Plan::Retire || adaptive || plan.dynamic() {
+            if plan.windowed() {self.window.record(s);}
+            if plan.linked() || adaptive || plan.dynamic() {
                 self.retired.record(s);
             }
             write!(s, r#","contact_index_bytes":{},"contact_index_declined":{}"#, self.index_bytes, self.index_declined).unwrap();
@@ -563,7 +609,7 @@ pub(in crate::path::crj) struct Product<'a> {
 
 impl<'a> Product<'a> {
     fn orient(plan: Plan, [left, right]: [Shore<'a>; 2]) -> Self {
-        let reverse = left.keys.len() < right.keys.len();
+        let reverse = left.len() < right.len();
         let (rows, columns) = if reverse {
             (right, left)
         } else {
@@ -584,8 +630,8 @@ impl<'a> Product<'a> {
     /// Keep all trace labels in physical post-sweep order, even when
     /// it is the reverse shore that supplies the unmatched rows.
     fn pair(&self, i: usize, j: usize) -> Pair {
-        let row = self.rows.keys[i];
-        let column = self.columns.keys[j];
+        let row = self.rows.key(i);
+        let column = self.columns.key(j);
         if self.reverse {
             (column, row)
         } else {
@@ -597,10 +643,10 @@ impl<'a> Product<'a> {
         if self.trial.reserved == self.trial.redeemed {
             return false;
         }
-        let Some(i) = arrival.and_then(|v| self.rows.rank.get(&v)) else {
+        let Some(i) = arrival.and_then(|v| self.rows.position(v)) else {
             return false;
         };
-        let credit = &mut self.prepaid[*i];
+        let credit = &mut self.prepaid[i];
         if *credit != j as u32 {
             return false;
         }
@@ -615,30 +661,30 @@ impl<'a> Product<'a> {
         meter: &mut Meter,
         space: &mut Space<'_>,
     ) -> Option<()> {
-        let n = self.columns.keys.len();
+        let n = self.columns.len();
         self.groups.prepare(n)?;
         for i in 0..n {
             let pivot = walks.contact_pivot(self.pair(i, i), self.reverse, space)?;
             meter.round(space);
             walks.contact_step(pivot, false, meter, space)?;
             let first = walks.contact_step(pivot, true, meter, space)?;
-            self.groups.add(first, self.columns.mass[i])?;
+            self.groups.add(first, self.columns.weight(i))?;
             self.trial.matched += 1;
         }
-        if n == self.rows.keys.len() || self.groups.cardinalities()[1] == 0 {
+        if n == self.rows.len() || self.groups.cardinalities()[1] == 0 {
             return Some(());
         }
-        self.prepaid.try_reserve_exact(self.rows.keys.len()).ok()?;
-        self.prepaid.resize(self.rows.keys.len(), END);
+        self.prepaid.try_reserve_exact(self.rows.len()).ok()?;
+        self.prepaid.resize(self.rows.len(), END);
         if self.plan != Plan::Sample {
             self.candidates.prepare(n)?;
         }
-        for i in n..self.rows.keys.len() {
+        for i in n..self.rows.len() {
             if i.is_multiple_of(4096) {
                 space.check()
             }
-            let s = self.rows.keys[i];
-            let inspect = |j: usize| walks.anchor_state(self.reverse, self.columns.keys[j], s);
+            let s = self.rows.key(i);
+            let inspect = |j: usize| walks.anchor_state(self.reverse, self.columns.key(j), s);
             let j = if self.plan == Plan::Sample {
                 let Some(j) = self.groups.anchor(s) else {
                     continue;
@@ -689,17 +735,17 @@ impl<'a> Product<'a> {
             return Some(0);
         }
         let mut weight = 0u64;
-        for (j, &column) in self.columns.keys.iter().enumerate() {
+        for (j, column) in self.columns.entries() {
             if j.is_multiple_of(4096) {
                 space.check()
             }
             for s in walks.arrivals(Some(column), !self.reverse, space) {
-                let Some(&i) = self.rows.rank.get(&s) else {
+                let Some(i) = self.rows.position(s) else {
                     continue;
                 };
                 if walks.first_contact(s, self.reverse, space).is_none() {
-                    weight =
-                        weight.checked_add(self.rows.mass[i].checked_mul(self.columns.mass[j])?)?;
+                    weight = weight
+                        .checked_add(self.rows.weight(i).checked_mul(self.columns.weight(j))?)?;
                     self.trial.reverse_pairs += 1;
                 }
             }
@@ -713,7 +759,7 @@ impl<'a> Product<'a> {
     fn certificate(&mut self, walks: &Searches<'_>, space: &Space<'_>) -> Option<u64> {
         let mut weight = 0u64;
         let mut complete = true;
-        for (i, &s) in self.rows.keys.iter().enumerate() {
+        for (i, s) in self.rows.entries() {
             if i.is_multiple_of(4096) {
                 space.check()
             }
@@ -740,7 +786,7 @@ impl<'a> Product<'a> {
                 *total += count as u64;
             }
             self.trial.included += 1;
-            weight = weight.checked_add(self.rows.mass[i])?;
+            weight = weight.checked_add(self.rows.weight(i))?;
         }
         self.groups
             .scalar(complete.then_some(weight)?)?
@@ -815,7 +861,11 @@ impl<'a> Product<'a> {
         let proof = self.decide(walks, pivot, j, meter, space, protect)?;
         meter.decide(pivot.pair, proof, space)?;
         *calls += 1;
-        Some(if proof.yes() { self.columns.mass[j] } else { 0 })
+        Some(if proof.yes() {
+            self.columns.weight(j)
+        } else {
+            0
+        })
     }
 
     /// Credit the two first-contact buckets and at most one singleton
@@ -831,7 +881,7 @@ impl<'a> Product<'a> {
     ) -> Option<u64> {
         let (rows, columns) = (self.rows, self.columns);
         let mut sum = self.reverse_count(walks, space)?;
-        for (i, &s) in rows.keys.iter().enumerate() {
+        for (i, s) in rows.entries() {
             if i.is_multiple_of(4096) {
                 space.check()
             }
@@ -839,12 +889,12 @@ impl<'a> Product<'a> {
                 continue;
             };
             let mass = index.row(s, first, |j| {
-                if columns.keys[j] == first {
-                    return Some(columns.mass[j]);
+                if columns.key(j) == first {
+                    return Some(columns.weight(j));
                 }
                 self.visit(walks, i, j, calls, meter, space)
             })?;
-            sum = sum.checked_add(rows.mass[i].checked_mul(mass)?)?;
+            sum = sum.checked_add(rows.contribution(i, mass)?)?;
         }
         Some(sum)
     }
@@ -864,11 +914,16 @@ impl<'a> Product<'a> {
             && !self
                 .trial
                 .history
-                .prepare(policy, self.columns.keys.len(), self.reverse, space)
+                .prepare(policy, self.columns.len(), self.reverse, space)
         {
             self.trial.guard.request(0);
         }
         let mut progress = self.account(walks, space)?;
+        if self.plan.windowed() {
+            self.trial
+                .window
+                .freeze(self.rows, self.reverse, walks, space)?;
+        }
         loop {
             match self.linked(&mut active, progress, walks, calls, meter, space)? {
                 retire::Linked::Complete(sum) => return Some(sum),
@@ -904,10 +959,10 @@ impl<'a> Product<'a> {
             }
             self.trial.index_declined = true;
         }
-        if matches!(self.plan, Plan::Groups | Plan::Retire) {
-            let active = (self.plan == Plan::Retire).then_some(self.rows.keys.len());
+        if self.plan == Plan::Groups || self.plan.linked() {
+            let active = self.plan.linked().then_some(self.rows.len());
             let labels = std::mem::take(&mut self.groups);
-            if let Some((index, bytes)) = labels.exceptions(self.columns.mass, active, space)? {
+            if let Some((index, bytes)) = labels.exceptions(self.columns, active, space)? {
                 self.trial.index_bytes = bytes;
                 if active.is_some() {
                     return self.retire(index, walks, calls, meter, space);
@@ -917,10 +972,10 @@ impl<'a> Product<'a> {
             self.trial.index_declined = true;
         }
         let mut sum = 0u64;
-        for i in 0..self.rows.keys.len() {
-            for j in 0..self.columns.keys.len() {
+        for i in 0..self.rows.len() {
+            for j in 0..self.columns.len() {
                 let mass = self.visit(walks, i, j, calls, meter, space)?;
-                sum = sum.checked_add(self.rows.mass[i].checked_mul(mass)?)?;
+                sum = sum.checked_add(self.rows.contribution(i, mass)?)?;
             }
         }
         Some(sum)
@@ -949,21 +1004,21 @@ impl Product<'_> {
         }
         let result = accepted.and_then(|count| match count {
             Some(total) => {
-                let bulk = product.rows.keys.len() as u64 * product.columns.keys.len() as u64;
+                let bulk = product.rows.len() as u64 * product.columns.len() as u64;
                 Some([total, bulk, 0])
             }
             None => {
                 if plan.adaptive() {
                     product.plan = product.trial.guard.start(
                         plan,
-                        product.rows.keys.len(),
-                        product.columns.keys.len(),
+                        product.rows.len(),
+                        product.columns.len(),
                         cardinalities[1],
                         meter.contact_work()[0],
                     );
                 }
                 let total = product.resume(walks, calls, meter, space)?;
-                let cells = product.rows.keys.len() as u64 * product.columns.keys.len() as u64;
+                let cells = product.rows.len() as u64 * product.columns.len() as u64;
                 Some([total, cells.checked_sub(*calls as u64)?, *calls as u64])
             }
         });

@@ -32,6 +32,9 @@ pub(in crate::path) enum Strategy {
     ContactReplay,
     ContactFull,
     ContactRestore,
+    ContactSorted,
+    ContactWindow,
+    ContactCompact,
     ContactFrontier,
     ContactPivot,
     ContactDouble,
@@ -52,6 +55,12 @@ pub(in crate::path) enum Strategy {
 }
 
 impl Strategy {
+    /// Weighted factors have a checked, strictly increasing key order.
+    /// A flat occurrence bag cannot use this representation.
+    fn ordered(self) -> bool {
+        matches!(self, Self::ContactSorted | Self::ContactCompact)
+    }
+
     fn contact(self) -> Option<super::search::ContactPlan> {
         use super::search::ContactPlan;
         match self {
@@ -65,6 +74,9 @@ impl Strategy {
             Self::ContactReplay => Some(ContactPlan::Replay),
             Self::ContactFull => Some(ContactPlan::Full),
             Self::ContactRestore => Some(ContactPlan::Restore),
+            Self::ContactSorted => Some(ContactPlan::Sorted),
+            Self::ContactWindow => Some(ContactPlan::Window),
+            Self::ContactCompact => Some(ContactPlan::Compact),
             Self::ContactFrontier => Some(ContactPlan::Frontier),
             Self::ContactPivot => Some(ContactPlan::Pivot),
             Self::ContactDouble => Some(ContactPlan::Double),
@@ -105,7 +117,7 @@ struct Axis {
 
 impl Axis {
     fn new(values: &[TermId], check: impl Fn()) -> Self {
-        Self::collect(values.iter().map(|&id| (id, 1)), None, check)
+        Self::collect(values.iter().map(|&id| (id, 1)), None, false, check)
             .expect("a flat axis contains exactly one occurrence per entry")
     }
 
@@ -114,6 +126,7 @@ impl Axis {
     fn collect(
         values: impl ExactSizeIterator<Item = (TermId, u64)>,
         mut expected: Option<u128>,
+        ordered: bool,
         check: impl Fn(),
     ) -> Option<Self> {
         let mut axis = Self {
@@ -121,7 +134,11 @@ impl Axis {
             mass: Vec::with_capacity(values.len()),
             rank: IdMap::default(),
         };
-        axis.rank.reserve(values.len());
+        if ordered {
+            expected?;
+        } else {
+            axis.rank.reserve(values.len());
+        }
         for (i, (key, weight)) in values.enumerate() {
             if i.is_multiple_of(4096) {
                 check()
@@ -131,6 +148,11 @@ impl Axis {
                     return None;
                 }
                 *total = total.checked_sub(u128::from(weight))?;
+            }
+            if ordered {
+                axis.keys.push(key);
+                axis.mass.push(weight);
+                continue;
             }
             let j = *axis.rank.entry(key).or_insert_with(|| {
                 axis.keys.push(key);
@@ -421,7 +443,13 @@ fn reservation([n, m]: [u64; 2], strategy: Strategy, slots: Option<usize>, order
     // Two 8-byte axis arrays, raw IDs, the ID directory with slack and
     // control bytes fit in 128 bytes per occurrence. The remaining 128
     // cover the linked partition, groups and directory per live column.
-    let base = if slots.is_some() {
+    let base = if strategy.ordered() {
+        // Checked key and mass arrays need 16 bytes per term, plus
+        // 4 per unmatched probe reservation. The smaller shore holds
+        // first arrivals, links and the frequency map. Keep 128 bytes
+        // per column for this even when most columns share one key.
+        32 * total + 128 * n.min(m)
+    } else if slots.is_some() {
         128 * (total + columns)
     } else {
         256 * total
@@ -510,7 +538,7 @@ fn count_axes<I>(
     } else {
         batch.start_product(strategy == Strategy::Cells, distinct)?
     };
-    let charge = if slots
+    let charge = if (strategy.ordered() && !matches!(order, Order::Directed)) || slots
         .is_some_and(|k| k < 2 || contact.is_some() || matches!(strategy, Strategy::Cells | Strategy::Matching | Strategy::TwoMatched))
     {
         Err("policy")
