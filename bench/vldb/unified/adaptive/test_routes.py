@@ -75,6 +75,58 @@ class Routes(unittest.TestCase):
             self.assertEqual(candidate(rows)[0],(m+1,m+1))
             self.assertEqual(len(rows),m+2)
 
+    def test_retained_jumps_and_archive_digests(self):
+        from pathlib import Path
+        import axis_panel
+
+        def archives(path):
+            header,*events=axis_panel.records(path)
+            return [(r["case"],r["k"],r["layout"],r["image_sha256"],header["data"][r["case"]]["dump_sha256"])
+                    for r in events if r.get("task")=="build"]
+
+        root=Path(__file__).resolve().parent/"evidence"
+        trials={}
+        shared=0
+        from collections import Counter, defaultdict
+        pairs=defaultdict(Counter)
+        for path in sorted(root.glob("routes-*-v43.jsonl.gz")):
+            for key,cost in routes.compare(axis_panel.records(path),"direct",routes.MODES).items():
+                pairs[key].update(cost)
+            if "-splits-" not in path.name:
+                name=path.stem.replace("routes-","ordered-").replace("v43","v42")
+                before=archives(root/name)
+                self.assertEqual(archives(path),before)
+                shared+=len(before)
+            for r in axis_panel.replay(path):
+                key=r["case"],r["k"],r["layout"]
+                self.assertNotIn(key,trials)
+                trials[key]=r
+        self.assertEqual((len(trials),shared),(132,114))
+        for kind,q in (("scan",792),("peek",15_840)):
+            self.assertEqual(sum(row[kind]["queries"] for row in trials.values()),q)
+            for r in trials.values():
+                baseline=r[kind]
+                one=r["rotated"][kind]
+                two=r["minimum"][kind]
+                self.assertEqual(one["intervals"],two["intervals"])
+                self.assertLessEqual(two["intervals"],baseline["intervals"])
+                self.assertLessEqual(two["jumps"],one["jumps"])
+        expected={
+            ("scan","rotated"):(792,246,18,114,126),
+            ("scan","minimum"):(792,246,0,246,126),
+            ("peek","rotated"):(15840,2715,188,113,291),
+            ("peek","minimum"):(15840,2715,4,2711,291),
+        }
+        for key,cost in expected.items():
+            self.assertEqual(tuple(pairs[key][k] for k in ("calls","active","less","more","intervals")),cost)
+        idle=trials["idle",128,"occurrences"]
+        self.assertEqual(idle["rotated"]["scan"]["jumps"],49_152)
+        self.assertEqual(idle["minimum"]["scan"]["jumps"],0)
+        self.assertEqual(trials["split",128,"occurrences"]["minimum"]["scan"]["jumps"],49_152)
+        citation=trials["citations",128,"occurstrict"]
+        self.assertGreater(citation["minimum"]["scan"]["comparisons"],
+                           citation["rotated"]["scan"]["comparisons"])
+
 
 if __name__=="__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 """Paired primary and one-owner controls with physical reconstruction."""
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -266,8 +267,15 @@ def verify_build(header,row,builds):
             e["navigation"]==old["navigation"]+info["axis_bytes"]-12*info["groups"],"owner transfers")
 
 
+def records(path):
+    path=Path(path)
+    source=gzip.open if path.suffix==".gz" else open
+    with source(path,"rt",encoding="utf-8") as lines:
+        yield from map(json.loads,lines)
+
+
 def replay(path):
-    head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
+    head,*rows,footer=records(path)
     arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP],REPAIR:[PATCH],DIRECT:[OWN],JOINT:[PAIRED],ORDERED:[PAIRED],ROUTES:[PAIRED]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and

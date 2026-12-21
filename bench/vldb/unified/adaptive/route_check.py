@@ -209,3 +209,33 @@ def reconcile(record):
         for trial in (rotated,minimum):
             for key in ("slots","chosen","runs","native","reverse","after_decoded"):
                 require(old[key]==trial[key],"changed event set "+key)
+
+
+def compare(records,control,variants):
+    """Count paired differences for requests, before aggregating layouts."""
+    from collections import Counter
+
+    base={}
+    results={(task,v):Counter() for v in variants for task in ("scan","peek")}
+    for row in records:
+        task,_,mode=row.get("task","").partition("_")
+        if task not in ("scan","peek"):
+            continue
+        if mode==control:
+            base[task]=row
+            continue
+        if mode not in variants:
+            continue
+        prior=base[task]
+        require(all(row[k]==prior[k] for k in ("case","k","layout","order")),"alignment")
+        out=results[task,mode]
+        for x,y in zip(row["events"],prior["events"],strict=True):
+            require(all(x.get(k)==y.get(k) for k in ("kind","sample","order","hash","rows")),"different request")
+            out["calls"]+=1
+            out["active"]+=int(x["walk_natural"]>0)
+            out["less"]+=int(x["local_read_bytes"]<y["local_read_bytes"])
+            out["more"]+=int(x["local_read_bytes"]>y["local_read_bytes"])
+            out["intervals"]+=int(x["walk_intervals"]<y["walk_intervals"])
+            out["cursor_growth"]+=int(x["walk_peak_cursor_bytes"]>y["walk_peak_cursor_bytes"])
+            out["table_growth"]+=int(x["walk_peak_table_bytes"]>y.get("walk_peak_table_bytes",0))
+    return results
