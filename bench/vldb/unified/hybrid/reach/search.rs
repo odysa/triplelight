@@ -47,7 +47,7 @@ impl Cursor {
                     meet,
                     outer.then(|| root.epoch()),
                 );
-                stats.tables.replace([0; 2], reached.bytes(&discovered));
+                stats.tables.replace([0; 4], reached.bytes(&discovered));
                 Ok(slot.insert(Self {
                     order,
                     todo: VecDeque::from([root.key()]),
@@ -78,7 +78,7 @@ impl Cursor {
         budget.used -= self.records();
         stats
             .tables
-            .replace(self.reached.bytes(&self.discovered), [0; 2]);
+            .replace(self.reached.bytes(&self.discovered), [0; 4]);
     }
 
     fn arrived(&self, target: Endpoint<'_>) -> bool {

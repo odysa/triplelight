@@ -97,6 +97,12 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
                     Reuse::Stamped(Seed::Unit),
                     Reuse::Refined(Seed::Split),
                     Reuse::Stamped(Seed::Split),
+                    Reuse::Refined(Seed::Vector(8)),
+                    Reuse::Refined(Seed::Vector(64)),
+                    Reuse::Refined(Seed::Vector(usize::MAX)),
+                    Reuse::Stamped(Seed::Vector(8)),
+                    Reuse::Stamped(Seed::Vector(64)),
+                    Reuse::Stamped(Seed::Vector(usize::MAX)),
                 ] {
                     let plan = Navigator::prepare(
                         &db,

@@ -84,6 +84,12 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
         Some("epochunit") => Reuse::Stamped(Seed::Unit),
         Some("minsplit") => Reuse::Refined(Seed::Split),
         Some("epochsplit") => Reuse::Stamped(Seed::Split),
+        Some("min8") => Reuse::Refined(Seed::Vector(8)),
+        Some("min64") => Reuse::Refined(Seed::Vector(64)),
+        Some("minall") => Reuse::Refined(Seed::Vector(usize::MAX)),
+        Some("epoch8") => Reuse::Stamped(Seed::Vector(8)),
+        Some("epoch64") => Reuse::Stamped(Seed::Vector(64)),
+        Some("epochall") => Reuse::Stamped(Seed::Vector(usize::MAX)),
         _ => return Err(invalid("unknown discovery policy")),
     };
     let now = Instant::now();
@@ -140,6 +146,18 @@ pub(super) fn run<const J: bool>(args: &[String]) -> io::Result<()> {
                     "peak_bytes":counters.tables.peak[0],"peak_capacity_bytes":counters.tables.peak[1],
                     "inserted":counters.tables.inserts, "decreased":counters.tables.replacements,
                     "meeting_probes":counters.tables.probes, "payment_probes":counters.payment_probes,
+                });
+            }
+            if matches!(
+                reuse,
+                Reuse::Refined(Seed::Vector(_)) | Reuse::Stamped(Seed::Vector(_))
+            ) {
+                let t = &counters.tables;
+                out["vector"] = json!({
+                    "discovery_bytes":t.peak[2],"discovery_capacity":t.peak[3],
+                    "transient":t.transient[0],"transient_discovery":t.transient[1],
+                    "grows":t.grows,"copied_words":t.copied_words,"shifted_words":t.shifted_words,
+                    "lifts":t.lifts,"lifted_keys":t.lifted_keys,
                 });
             }
             if request.support.is_some() {
