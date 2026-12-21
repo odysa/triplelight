@@ -6,6 +6,8 @@ pub(crate) mod group;
 pub(crate) mod join;
 #[path = "prefix.rs"]
 pub(crate) mod prefix;
+#[path = "reach.rs"]
+pub(crate) mod reach;
 use crate::{
     contract::{Triple, Work, ORDERS},
     paged::{Archive, Query, Schedule, Traffic},
