@@ -176,3 +176,28 @@ open the result through the streaming validator and independently
 check six permutations on the small cases. Error checks cover bad
 limits and dimensions, partial reads, decreasing keys, malformed pairs,
 and a protected output. The external paper workload is separate.
+
+## Independent frozen 10M trial
+
+Use a worker compiled from `b0d7756e3f2c3268fa4f3c4d382a7c1345d7ddeb`
+with the release command above. The verifier targets only the previously
+published training control in `results/spans/scans/walk-large.jsonl`.
+Both original SHA-256 digests must match before the build.
+
+```sh
+nice -n 19 python3 -B study/fixtures/wire.py "$OUT/trial.jsonl" \
+  --exe "$OUT/scan" --rows "$SPO_SOURCE" --prior "$ARCHIVED_REVERSE_IMAGE"
+python3 -B study/fixtures/wire.py "$OUT/trial.jsonl"
+```
+
+One child at a time runs the plan, generated POS preparation, native
+wire conversion and independent ordered SPO replay. The harness checks
+every generated POS tuple, derives O word ranges from literal run
+boundaries and compares every output byte with the independent pinned
+image before replay. Hashing, POS sorting, control reading and audit
+passes are additional work. The scratch overlap limit is 310 decimal
+MB with 15 GiB left free. OS file-size limits constrain the known
+240,000,000-byte generated POS and the candidate file separately.
+This control-specific guard uses knowledge of the archived image.
+It must not be interpreted as a proportional storage bound on other
+graphs. Process peaks are diagnostic. Partial logs survive any failure.
