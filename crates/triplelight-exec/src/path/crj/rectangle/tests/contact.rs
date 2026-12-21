@@ -206,6 +206,20 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
     assert_eq!(field(&line, "contact_bulk"), (n - 1) * n);
     assert_eq!(field(&line, "events"), 2 * n + 4);
     assert_eq!(field(&line, "contact_index_bytes"), 512 + 24 + 12);
+    for sweep in [Sweep::Row, Sweep::Column] {
+        let retired = run(
+            Strategy::ContactRetire,
+            &graph,
+            [&left, &right],
+            sweep,
+            64 << 20,
+            Some(6 * (n - 1) * n),
+        );
+        println!("contact_gap_retired {n} {sweep:?} {retired}");
+        assert_eq!(field(&retired, "events"), 2 * n + 4);
+        assert_eq!(field(&retired, "pairs"), 1);
+        assert_eq!(field(&retired, "contact_negative_pairs"), 1);
+    }
     if let Some(admitted) = at_streaming_peak {
         let full = attempt(Strategy::ContactLive, 1 << 20);
         let upper = field(&full, "peak_bytes");
@@ -223,6 +237,12 @@ fn almost_hub(n: u64, at_streaming_peak: Option<bool>) {
         );
         assert!(field(&limited, "peak_bytes") <= upper);
         assert_eq!(field(&limited, "events"), field(&full, "events"));
+        if !admitted {
+            let denied = attempt(Strategy::ContactRetire, upper);
+            assert!(denied.contains(r#""contact_index_declined":true"#));
+            assert_eq!(field(&denied, "pairs"), n * n);
+            assert_eq!(field(&denied, "contact_negative_pairs"), 0);
+        }
     }
 }
 
@@ -346,5 +366,158 @@ fn disconnected_runs_remain_ordered_across_empty_columns() {
         assert_eq!(field(&line, "contact_bulk"), 48 * 48 - 42 * 32);
         let full = attempt(Strategy::ContactLive);
         assert_eq!(field(&full, "pairs"), 48 * 48);
+        let (events, visits, forward, future, replaced) = match sweep {
+            Sweep::Row => (2744, 80, 612, 317, 293),
+            _ => (2544, 74, 576, 282, 240),
+        };
+        assert_eq!(expected, 7753);
+        let retired = attempt(Strategy::ContactRetire);
+        println!("contact_blocks {sweep:?} {retired}");
+        assert_eq!(field(&retired, "events"), field(&line, "events"));
+        for (key, want) in [
+            ("events", events),
+            ("pairs", visits),
+            ("contact_negative_pairs", visits),
+            ("contact_forward_pairs", forward),
+            ("contact_future_pairs", future),
+            ("contact_replaced_pairs", replaced),
+        ] {
+            assert_eq!(field(&retired, key), want, "{key}");
+        }
     }
+}
+
+#[test]
+fn every_negative_retires_a_distinct_role_and_the_forest_bound_is_tight() {
+    for n in [2u64, 7, 64] {
+        let left: Vec<_> = (1..=n).map(|i| (TermId(i), 2)).collect();
+        let right: Vec<_> = (n + 1..=2 * n).map(|i| (TermId(i), 3)).collect();
+        let mut edges = Vec::new();
+        let mut next = 2 * n + 1;
+        for id in 1..=2 * n {
+            let mut vertex = id;
+            for _ in 0..if id == 1 || id == 2 * n { n } else { 1 } {
+                edges.push(if id <= n {
+                    [vertex, 8, next]
+                } else {
+                    [next, 8, vertex]
+                });
+                vertex = next;
+                next += 1;
+            }
+        }
+        let graph = Triples::new(&edges);
+        for sweep in [Sweep::Row, Sweep::Column] {
+            let attempt =
+                |strategy| run(strategy, &graph, [&left, &right], sweep, 1 << 20, Some(0));
+            let initial = attempt(Strategy::ContactGroups);
+            let line = attempt(Strategy::ContactRetire);
+            println!("contact_forest {n} {sweep:?} {line}");
+            assert_eq!(field(&initial, "pairs"), n * n);
+            assert_eq!(field(&line, "pairs"), 2 * n - 1);
+            assert_eq!(field(&line, "contact_negative_pairs"), 2 * n - 1);
+            assert_eq!(field(&line, "contact_closed_columns"), n);
+            assert_eq!(field(&line, "contact_closed_rows"), n);
+            assert_eq!(field(&line, "events"), 10 * n - 4);
+            assert_eq!(field(&initial, "events"), field(&line, "events"));
+        }
+    }
+}
+
+#[test]
+fn overlapping_roles_never_pay_the_same_positive_twice() {
+    let n = 127u64;
+    let left: Vec<_> = (1..=n).map(|i| (TermId(i), 2)).collect();
+    let right: Vec<_> = std::iter::once(1)
+        .chain(n + 1..2 * n)
+        .map(|j| (TermId(j), 3))
+        .collect();
+    let edges: Vec<_> = (2..=n)
+        .map(|i| [i, 8, 1])
+        .chain((n + 1..2 * n).map(|j| [1, 8, j]))
+        .collect();
+    let graph = crate::bgp::sorted_probe_tests::indexed(&edges);
+    for sweep in [Sweep::Row, Sweep::Column] {
+        let line = run(
+            Strategy::ContactRetire,
+            &graph,
+            [&left, &right],
+            sweep,
+            1 << 20,
+            Some(6 * (n * n - 1)),
+        );
+        println!("contact_overlap {sweep:?} {line}");
+        for key in [
+            "pairs",
+            "contact_negative_pairs",
+            "contact_closed_columns",
+            "contact_closed_rows",
+        ] {
+            assert_eq!(field(&line, key), 1);
+        }
+        for key in ["contact_forward_pairs", "contact_future_pairs"] {
+            assert_eq!(field(&line, key), n - 1);
+        }
+        assert_eq!(field(&line, "events"), 6 * n - 4);
+    }
+}
+#[test]
+fn already_settled_unopened_rows_never_receive_a_second_credit() {
+    let graph = Triples::new(&[[1, 8, 4], [4, 8, 5], [2, 8, 3]]);
+    let left = [(TermId(1), 2), (TermId(2), 3)];
+    let right = [(TermId(3), 5)];
+    for sweep in [Sweep::Row, Sweep::Column] {
+        let line = run(
+            Strategy::ContactRetire,
+            &graph,
+            [&left, &right],
+            sweep,
+            1 << 20,
+            Some(15),
+        );
+        println!("contact_unstarted {sweep:?} {line}");
+        for key in [
+            "pairs",
+            "contact_negative_pairs",
+            "contact_closed_columns",
+            "contact_reverse_pairs",
+            "contact_unopened",
+        ] {
+            assert_eq!(field(&line, key), 1);
+        }
+        assert_eq!(field(&line, "contact_future_pairs"), 0);
+        assert_eq!(field(&line, "events"), 6);
+    }
+}
+
+#[test]
+fn an_exhausted_row_replaces_a_prepaid_direct_singleton() {
+    let graph = Triples::new(&[[2, 8, 6], [6, 8, 7], [1, 8, 4], [3, 8, 4], [1, 8, 5]]);
+    let left = [(TermId(2), 2), (TermId(3), 3)];
+    let right = [(TermId(4), 5), (TermId(5), 7)];
+    let line = run(
+        Strategy::ContactRetire,
+        &graph,
+        [&left, &right],
+        Sweep::Row,
+        1 << 20,
+        Some(15),
+    );
+    println!("contact_singleton {line}");
+    for key in [
+        "pairs",
+        "contact_negative_pairs",
+        "contact_closed_columns",
+        "contact_closed_rows",
+    ] {
+        assert_eq!(field(&line, key), 2);
+    }
+    for key in [
+        "contact_forward_pairs",
+        "contact_future_pairs",
+        "contact_replaced_pairs",
+    ] {
+        assert_eq!(field(&line, key), 1);
+    }
+    assert_eq!(field(&line, "events"), 16);
 }
