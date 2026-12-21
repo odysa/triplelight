@@ -45,7 +45,9 @@ the original pool limits, directories, posting and coverage caps,
 decoded cache capacity and query-specific reservations unchanged.
 The unary projection, fence, sweep, carry, progressive and multiway
 filter paths use this charge. The two-way dense target route can
-succeed earlier via its separate posting admission. A rejected
+succeed earlier via its separate posting admission and a
+[source lease](packed-target-source.md). Earlier builds, including the
+frozen split comparison, omitted that source lease. A rejected
 filter may still admit a different established plan.
 
 Each successful portion is at most the outstanding deficit and the
