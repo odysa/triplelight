@@ -1,3 +1,6 @@
+mod join;
+#[path = "tests/paths.rs"]
+mod paths;
 use super::*;
 use crate::{
     adaptive::{Policy, Strategy},

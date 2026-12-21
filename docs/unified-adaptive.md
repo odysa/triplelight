@@ -2958,3 +2958,1574 @@ case its JSON receipt goes to stderr. A 100-million-row source would
 take 2,400,000,000 bytes before indexing. It has not been generated
 here. The listed 700 MiB envelope and raw-sort verification harness
 were sized for ten million.
+
+## Revision 18. A disk join with no repeated reads
+
+### Query and prior work
+
+For fixed s,p,q,r compute the sorted positive multiplicities
+
+```text
+X = { x | (s,p,x) }    Y = { y | (s,r,y) }
+c(y) = |{ x in X | (x,q,y) }|   for y in Y.
+```
+
+Summing c(y) gives the shared triangle aggregate. The operator
+emits a count per endpoint for use by later weighted queries.
+False callbacks stop emission after evaluation. The current disk
+path supports this fixed shape on a set of triples. It does not
+implement a general SPARQL evaluator.
+
+Early [spatial join work by Brinkhoff et al.](https://iapg.jade-hs.de/files/iapg/mitglieder/brinkhoff/paper/SIGMOD93.pdf)
+already coordinates hierarchical traversal through bounding boxes
+and page buffers. [Abadi et al.](https://web.stanford.edu/class/cs245/spr2019/readings/c-store-compression.pdf)
+integrate compression and execution, including aggregation.
+[Zhu et al.](https://www.vldb.org/pvldb/vol10/p889-zhu.pdf) use
+filters to propagate constraints between joins. The new question
+here is whether an operator can read the *exact union* of both
+anchor covers and an endpoint-filtered middle cover on one tree
+when those endpoints are unknown at the start.
+
+### Operator and proof
+
+```text
+Before     two sorted anchor neighborhoods
+              -> one complete forward q probe per x -> count hits in Y
+
+After      traverse both anchor covers together
+              -> save opened q candidates -> collect and sort X and Y
+              -> defer unopened q subtrees   |
+                                             v
+           apply exact endpoint sets to both collections
+              -> local compressed rectangle -> accumulate into c(y)
+```
+
+The [operator](../bench/vldb/unified/adaptive/paged/read/join.rs)
+uses the reader's selection and leaf interfaces. The reader has no
+dependency on the join. A subtree is an anchor candidate A when its
+S interval contains s and its P interval contains p or r. Traverse
+such children, collecting the two endpoint sets from local scans.
+If p = r, collect the common neighborhood only once. Save a visited
+leaf when its P interval also contains q. When a child outside A
+can contain q, defer its descriptor and leave the subtree unopened.
+All other children can be discarded.
+
+After extraction, sort the endpoint vectors. Each is distinct
+because the source is a set. Apply the middle condition M to saved
+leaves and deferred roots. It requires q in the P interval and at
+least one member of X and of Y in the respective S and O intervals.
+Sorted-vector lower bounds decide the latter tests exactly. Enter
+only qualifying deferred subtrees, testing M again at each child.
+Project the clipped X and Y onto the local axes through the
+[same rectangle view](../bench/vldb/unified/adaptive/query/aggregate.rs)
+as revision 14. Every middle triple has one owner. A matching
+triple therefore increments the correct y counter exactly once,
+even with equal predicates, self-loops or multiple x reaching y.
+
+A and M are ancestor-closed because child intervals shrink. For a
+nonempty file, let V include the footer and unconditional root.
+Every nonroot block read by the operator belongs to A ∪ M. Every
+block in A is visited in the first phase. For a block in M outside
+A, its first ancestor outside A, possibly itself, was deferred.
+The remaining path passes M. A leaf in both was saved. Thus the
+read blocks are exactly V ∪ A ∪ M. Saved leaves and deferred
+subtrees are disjoint, and no deferred subtree contains another.
+No byte is read twice. Empty files require the footer alone.
+
+Compare with a specified baseline using one open, reading both
+full anchor neighborhoods once (one when p=r) and, for nonempty
+X and Y, probing all rows (x,q,*) separately for each x. Let U
+be its union of distinct blocks. Each M-block contains q and
+spans at least one such x, so it belongs to U. Thus
+
+```text
+bytes(V ∪ A ∪ M) ≤ bytes(U) ≤ bytes of complete repeated probes.
+```
+
+This claim depends on complete forward probes. It makes no
+dominance claim for seek-based intersections or early termination.
+The [independent model](../bench/vldb/unified/adaptive/join_model.py)
+computes all three quantities from raw neighborhoods and rebuilt
+descriptors. It separately counts endpoint multiplicities by
+streaming the raw relation. The [byte guard](../bench/vldb/unified/adaptive/paged/tests/join.rs)
+checks every read position and fails on a second read, across all
+256 relations over two identifiers and larger split-root fixtures.
+
+The first phase uses the two endpoint vectors, saved local
+relations and a frontier of deferred descriptors. A deferred root
+has a traversed parent. There are at most 64 such children per
+visited internal node. M tests take logarithmic searches in X and
+Y. Projected indices, anchor sorting and any local decoding are
+charged separately. The reported saved bytes sum the original
+serialized lengths. Opened structures and allocator overhead are
+reflected separately in process RSS.
+
+### Diagnostics
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/forest-v18.jsonl)
+at `30c6ae46c07d9780983df2e5925bdfdb1cfdb218` compares 54
+requests with two plans in each direction of a mirrored schedule,
+216 executions total. All counts, endpoint digests, read bytes,
+seek counts and projected anchor decode counts agreed with the
+independent model. Images use known-length packing and K = 256.
+Columns report totals for one trace. The time columns use means
+of two starts per plan on the local machine.
+
+| Input | Nonempty | Witnesses | Repeated bytes | Union U | Actual bytes | Full triples decoded, repeated / actual | ms, repeated / actual |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 0/10 | 0 | 775,152 | 470,084 | 355,916 | 30 / 14 | 3.78 / 1.84 |
+| Citations | 10/10 | 3,453 | 23,704,576 | 5,597,144 | 2,926,264 | 13,259 / 481 | 135.08 / 20.06 |
+| Seeded 1M | 5/12 | 68 | 4,674,808 | 1,615,864 | 842,680 | 558 / 102 | 21.86 / 4.52 |
+| Complete | 8/10 | 131,072 | 6,632,472 | 314,424 | 314,424 | 133,120 / 2,048 | 37.28 / 2.69 |
+| Hub | 10/12 | 27,044 | 10,322,344 | 130,472 | 124,576 | 31,444 / 3,216 | 45.09 / 1.55 |
+
+On the complete graph the extra Y test saved zero bytes. On
+citations it removed 2,670,880 bytes beyond eliminating duplicate
+page reads. On ontology every answer was empty. The seeded graph
+is the small version of the ten-million-row generator. The complete
+fixture uses 128 subjects, four predicates and 128 objects. The hub
+has 512 subjects with two predicates. Subject zero reaches all
+objects through each predicate, all other neighborhoods have size
+12. Real-data subjects come from ten predetermined source
+positions per input. This small sample supports correctness and
+work attribution. Production query latency remains unmeasured.
+
+Retained candidate bytes peaked at 45,576 on citations, where the
+process high-water mark rose from 2,850,816 to 3,227,648 bytes.
+In general the number of retained leaves can grow with the anchor
+degree. This motivates exploiting predicate equality when a
+middle witness is the anchor itself.
+
+```sh
+python3 -B "$d/join_panel.py" "$new_join" --input "$registered_dumps" --binary /tmp/tl-panel
+python3 -B "$d/join_panel.py" --replay "$d/evidence/forest-v18.jsonl"
+```
+
+## Revision 19. Separate the starting subject as a witness
+
+### Invariant
+
+When q=p or q=r, the anchor extraction already gives the entire q
+row of s. The [join](../bench/vldb/unified/adaptive/paged/read/join.rs)
+can determine its contribution without reopening or retaining that
+row's owner. For s outside X it contributes zero. For s in X and
+q=r, increment every counter of Y by one. For s in X and q=p≠r,
+increment exactly the counters in X ∩ Y by merging the sorted
+vectors. A rank omission excludes x=s from subsequent local
+projections, retaining the original endpoint positions.
+
+```text
+Before   save every opened q candidate -> sort endpoints -> project X × Y
+After    release pure-s strips when q=p or q=r
+             -> sort endpoints -> count the x=s contribution if applicable
+             -> project remaining source ranks × Y
+```
+
+The resulting witnesses partition the original ones into x=s and
+x≠s. For equal anchor predicates the first part is handled from the
+anchor sets. With three different predicates the old plan applies.
+Every q descriptor containing s when q=p or q=r is an anchor
+candidate. Excluding s can only alter work inside blocks already
+covered by the anchor traversal. The two plans read identical file
+regions. The byte guard compares their complete position sets,
+including early output stops.
+
+### Bound independent of anchor degree
+
+Let U again denote the largest number of strips in one source
+window. Set b = 2 when q=p or q=r, otherwise b = 4. With a shared
+predicate we retain only strips spanning s and containing another
+subject. At most two mixed-S source windows qualify. For q different
+from both anchor predicates, an additional candidate in a pure-S
+window must span q and at least one other predicate. Among the
+pure-S windows at most two mixed-P windows can span q. Thus at
+most bU saved strips suffice. A single undivided root meets the
+bound trivially. No degree assumption enters this count.
+
+A deferred child's parent contains an anchor and spans q. For a
+shared predicate the child lacks s, so the parent is mixed in S.
+Otherwise a pure-S parent must be mixed in P. At height h above
+the leaves a qualifying parent wholly inside a source window
+is one of at most ⌊bU/64ʰ⌋ + 1, including the possible partial
+subtree. For parents crossing windows, enlarge to complete windows
+and apply the odd/even argument from exact lookup. Each parity
+class contributes at most b candidates. The extra term for mixed P
+only applies when the enlarged group has constant S. With H the
+root height, an upper bound on deferred descriptors for H ≥ 1 is
+
+```text
+64 · [1 + Σ(1 ≤ h < H) (⌊bU/64ʰ⌋ + 1 + 2b)] = O(U + H).
+```
+
+This bounds saved strips and subtree descriptors. The endpoint
+lists and counters are still O(|X|+|Y|) words. A high-degree
+subject can make that term linear.
+
+### Check and limitations
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/isolate-v19.jsonl)
+at `cb0a65767af79af6e6a5d24dda8964f5845a7f34` adds a single-subject
+graph with neighborhoods of 131,072, 65,536 and 32,768 targets.
+The 59 requests across six inputs, two plans and two mirrored
+starts gave 236 matching executions. Independent predictions cover
+the retained leaf lengths, reused leaves, deferred root count, file
+bytes and endpoint results.
+
+| Input | Peak saved bytes before / after | Projections before / after | Self contributions | Witnesses |
+|---|---:|---:|---:|---:|
+| Single subject | 278,528 / 0 | 2,048 / 512 | 327,680 | 393,216 |
+| Complete | 2,496 / 2,496 | 512 / 512 | 512 | 131,072 |
+| Hub | 3,460 / 2,916 | 145 / 135 | 1,584 | 27,044 |
+| Ontology | 39,828 / 39,828 | 32 / 32 | 0 | 0 |
+| Citations | 45,576 / 45,576 | 2,431 / 2,431 | 0 | 3,453 |
+| Seeded 1M | 63,064 / 63,064 | 107 / 107 | 24 | 68 |
+
+On the single-subject graph the peak went from 512 retained
+strips to none and process RSS from 6,750,208 to 5,914,624 bytes.
+The complete graph saved no strip and sometimes required two local
+source ranges around the omitted rank. Citations had no exploitable
+self witness in these requests. Concurrent machine load made this
+panel unsuitable for throughput comparisons.
+
+```sh
+python3 -B "$d/join_panel.py" "$new_isolation" --binary /tmp/tl-panel --input "$registered_dumps" --cases star complete hub ontology citations seeded --peel
+```
+
+## Revision 20. Share blocks and complete witness rows across requests
+
+### Batch semantics and related work
+
+The [operator](../bench/vldb/unified/adaptive/paged/read/batch.rs)
+takes up to 64 fixed-subject endpoint requests. Position is the
+request identity, including for duplicates. For each position it
+emits positive endpoint multiplicities in ascending ID order.
+These are independent triangle requests. CRJ reachability and
+dynamic frontier certificates remain separate research questions.
+
+Shared operators and tuple-to-query bitmaps are established
+[database techniques](https://www.vldb.org/pvldb/vol6/p637-psaroudakis.pdf#page=4).
+Bit fields for simultaneous independent graph searches also have
+direct [precedent in MS-BFS](https://db.in.tum.de/~kaufmann/papers/msbfs.pdf#page=4).
+Here the specific observation is that an extracted anchor row
+provides *all* middle witnesses for that row in any other request.
+This gives an exact union-of-reads proof even after removing the
+overlapping computations.
+
+```text
+Before    each request -> traverse its own covers -> local counts
+After     register distinct (subject,predicate) anchors
+              -> one traversal -> sorted neighborhoods
+              -> count all known middle rows from those neighborhoods
+              -> project only remaining rows on saved and deferred blocks
+              -> emit independently by request position
+```
+
+The [shared traversal](../bench/vldb/unified/adaptive/paged/read/deferred.rs)
+owns archive reads and consumes its pending state once. Single and
+batched join plans supply anchor and middle tests. A registry
+interns the at most 2B distinct anchors of B requests. For request
+i the known middle rows are exactly x ∈ Xᵢ with (x,qᵢ) in the
+registry. For each such x, intersect that registered neighborhood
+with Yᵢ and increment its matching counters. Remove x from the
+local matrix requests. Each original witness is counted either in
+this intersection or in one compressed owner strip. Position
+indices prevent pairs from different requests combining.
+
+Every descriptor covering a removed middle row also spans its
+registered anchor. Removing the row can only affect blocks already
+read by the first phase. Hence the full read set equals the union
+of the individual read sets. Each block is opened once in the
+batch. A single-subject strip can be discarded after extraction
+when all its possible q rows for that subject are registered.
+Otherwise a retained strip can be charged to an anchor (s,p) in
+its box. It either lies in one of two mixed-S windows covering s,
+or its source window has constant s and mixes p with at least one
+unregistered q, so lies in one of two mixed-P windows covering p.
+There are at most 4U saved strips per distinct anchor. This
+bound can exceed the whole archive and is separately capped by L.
+Endpoint vectors, output counters, filtered source vectors and
+the registry itself still require memory.
+
+### Independent read and result checks
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/shared-v20.jsonl)
+at `999b7fffe9399d8f6587d6e9af07600045cee078` compares independent
+revision 19 requests on a shared open file, batched page access
+without known-row elimination, and the batch reusing complete
+anchor rows. The [model](../bench/vldb/unified/adaptive/batch_model.py)
+checks the exact block union and the counts contributed by other
+queries' anchor rows. The Rust byte guard checks the union of
+individual *positions* for batches of size 1, 5 and 64, including
+early output stops. All 118 requests matched across the three plans
+and two process starts per plan.
+
+| Input | Requests | Witnesses | Single bytes | Batch bytes | Full triples decoded, single / batch | Contributions from other subjects | Remaining projections |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | 10 | 0 | 355,664 | 267,692 | 14 / 14 | 0 | 32 |
+| Citations | 10 | 3,453 | 2,926,012 | 1,269,988 | 481 / 481 | 0 | 2,431 |
+| Seeded | 12 | 68 | 842,372 | 405,972 | 102 / 45 | 0 | 107 |
+| Complete | 10 | 131,072 | 314,172 | 64,548 | 2,048 / 1,024 | 1,024 | 512 |
+| Hub | 12 | 27,044 | 124,268 | 27,148 | 3,216 / 1,072 | 108 | 134 |
+| Overlapping roots | 64 | 241,292 | 1,718,956 | 41,728 | 13,376 / 13,376 | 0 | 2,816 |
+
+The final case uses 64 roots. Each selects the same first 64
+sources, 16 sources shared with seven other requests and one
+private source. All select the same 128 targets. A modular predicate
+defines the middle edges. No requested middle row is a registered
+anchor, so eliminating known rows gives no improvement. In the
+complete case additional projection work can even outweigh sharing
+when a previously contiguous set becomes fragmented. On citations
+all ten queries had distinct anchors and gained only from sharing
+file access. The three resource dimensions need separate accounting.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_batch" --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/shared-v20.jsonl"
+```
+
+## Revision 21. Choose shared witnesses per strip
+
+[Matrix common subexpression elimination](https://www.sciencedirect.com/science/article/pii/S0021999113002209)
+and [closure optimization by a cut](https://publications.polymtl.ca/6083/1/EP-R-75-60_Picard.pdf#page=7)
+have direct precedent. This experiment concerns a narrower choice
+that follows from the residual rows of revision 20. Which disjoint
+row sets of a compressed predicate strip should be projected once
+for multiple requests, when each separate request only has to
+submit its target vector once? The design changes no stored bytes.
+
+```text
+Before    strip -> clipped per-request (X,Y) -> counts
+
+After     strip -> clipped requests -> row owners and column owners
+                  -> select complete groups or independent leftovers
+                  -> one compressed projection per selected group
+                      -> scatter by intersecting the two owner sets
+                  -> one residual projection per activated request
+                  -> add into the same per-request endpoint counters
+```
+
+### A restricted optimum
+
+Fix a predicate and a strip. Let Xᵢ and Yᵢ be the clipped lists for
+each request, omitting empty pairs. Group the distinct x by the
+nonempty set m of requests whose Xᵢ contains x. For group Gₘ let
+Uₘ be the union of Yᵢ for i in m. Sharing the entire group computes
+the count of rows of Gₘ reaching y for each y in Uₘ. A contribution
+goes to precisely the intersection of m with the requests selecting
+y. Group membership is constant for every x of the group, so no
+edge from a different request can enter that count. Each unshared
+group contributes via its own requests. The source groups partition
+the remaining rows, and revision 20 already removed all witnesses
+counted directly at the anchors. These disjoint contributions add
+to the requested endpoint frequencies.
+
+Let J equal the number of projection calls plus the number of
+submitted row and target labels. Sharing costs Sₘ = 1 + |Gₘ| + |Uₘ|.
+Rejecting a group costs Rₘ = |m| |Gₘ| in submitted rows. Each
+request i incident to any rejected group costs Dᵢ = 1 + |Yᵢ|
+once, since all its residual rows can be submitted together in
+sorted order. The [selector](../bench/vldb/unified/adaptive/paged/read/batch/signatures.rs)
+places a rejected group and every activated request on the source
+side of a cut. Source-to-group capacity Sₘ charges for sharing,
+group-to-sink Rₘ charges for rejection, request-to-sink Dᵢ charges
+for activation. Hard group-to-owner arcs enforce the incidence
+condition. With the independent cost below 2⁶¹ the hard capacity
+2⁶¹ exceeds a feasible cut. Above or at that bound the code uses
+the independent plan. A single request can also go directly to
+the rectangle operator.
+
+Every plan induces a cut with the same J. Conversely an optimal
+cut has exactly the required activated requests, as extraneous
+ones would cost a positive Dᵢ. Thus the computed optimum is at
+most either endpoint policy's J under this model. Equal cost to
+the independent plan takes the independent path. This result
+excludes partial group sharing and more general factorizations.
+J omits the cost of the selector, result scatter, compressed
+rank operations and cache behavior.
+
+The [independent checker](../bench/vldb/unified/adaptive/signature_model.py)
+rebuilds the clipped requests from raw input and the strip
+schedule. It starts with ∑ min(Sₘ,Rₘ), then allocates each
+positive Sₘ − Rₘ across the group's owners subject to each Dᵢ.
+Any feasible allocation lower-bounds the extra cost. A shared
+group pays the full difference, while the allocations of all
+rejected groups fit within the activated owner charges. The
+checker reroutes allocations on alternating paths. Attaining
+the resulting lower bound with the recorded projection counts
+certifies optimality independently of the Rust graph code.
+
+With B ≤ 64 requests, H submitted labels before sharing, A
+distinct rows, Z distinct targets, C row groups and T different
+target owner sets, ordered maps require O(H log(1+H)) setup.
+Group widths take O(CT) mask checks. The cut uses V = C+B+2
+vertices and E = B+2C+∑|m| arcs before residual edges, with the
+general O(V²E) blocking-flow bound. Sharing can scan Z targets
+per selected group. Each routed positive count uses a binary
+search in the destination vector. The workspace is O(H+V+E)
+beyond the retained strips and counters. Graph counters charge
+both residual directions in buffered positions. These counters
+omit allocator metadata and internal graph search stacks.
+Separate process RSS measurements include them.
+
+
+### Small fixtures and failures
+
+The [ledger](../bench/vldb/unified/adaptive/evidence/signatures-v21.jsonl)
+at `897dc43b79a0c6692dd990985a0e14d5a036e277` checks 126 requests.
+Each plan ran twice in opposite order against the same images.
+All ordered digests and multiplicities matched. The independently
+derived file bytes and seeks stayed unchanged for every plan.
+The three entries in each cell correspond to direct submission,
+sharing every class and the cut, respectively. Local bytes are
+nominal index inspections including repeated accesses within an
+opened strip. The final column reports means of the two process
+starts on a contended workstation for diagnosis only.
+
+| Fixture | J | Local bytes | Mean ms |
+|---|---:|---:|---:|
+| Ontology | 110 / 110 / 110 | 87,121 / 87,121 / 87,121 | 1.28 / 2.68 / 1.30 |
+| Citations | 23,232 / 24,965 / 23,232 | 3,767,191 / 3,878,672 / 3,767,191 | 10.40 / 14.02 / 26.51 |
+| Seeded 1M | 637 / 601 / 601 | 159,791 / 155,560 / 155,560 | 2.70 / 3.69 / 3.03 |
+| Complete | 16,768 / 4,192 / 4,192 | 669,152 / 200,480 / 200,480 | 1.23 / 1.20 / 1.28 |
+| Hub | 17,995 / 12,550 / 10,706 | 1,178,749 / 666,404 / 642,122 | 1.04 / 2.24 / 1.32 |
+| Overlapping roots | 117,184 / 23,787 / 23,770 | 6,539,770 / 2,078,983 / 2,092,524 | 6.63 / 6.55 / 6.63 |
+| Mixed groups | 1,146 / 351 / 283 | 121,142 / 53,488 / 48,064 | 0.16 / 0.18 / 0.21 |
+
+The new mixed fixture uses eight requests, a common set of 64
+middle rows, one pairwise row and one private row per request.
+All 702 witnesses agreed. Two local optima strictly improved on
+both endpoint policies. This is evidence that mixed plans exist.
+On the overlapping roots, J decreased further than sharing every
+class yet local bytes rose by 13,541. On citations the cut built
+5,581 vertices and 8,390 arcs and shared zero classes. Buffered
+positions increased from 20,614 to 79,050, with peak RSS of
+4,521,984 and 4,751,360 bytes respectively. The cost model misses
+real expenses even when it predicts its own objective exactly.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_cut" --binary /tmp/tl-panel --input "$registered_dumps" --cut
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/signatures-v21.jsonl"
+```
+
+## Revision 22. Share a physical source word across requests
+
+The cut in revision 21 can pay to optimize a plan that performs
+no sharing. The next experiment instead registers a mask for each
+source and target label once per predicate. It evaluates all
+requests on a single forward pass through the selected strips.
+Relevant precedents include [vertical bit-parallel scans](https://quickstep.cs.wisc.edu/pubs/bitweaving-extended.pdf#page=13),
+[multi-terminal decision diagrams](https://ris.utwente.nl/ws/portalfiles/portal/268939356/Baier1999multi_terminal.pdf#page=1)
+and [matrix operations on compressed graphs](https://link.springer.com/article/10.1007/s42979-022-01084-2).
+Here the test concerns adapting the decision to the endpoint masks
+in one occurrence word while handling two independent boundaries.
+
+```text
+Before    each selected strip -> clip each request
+               -> build row classes, target classes and flow network
+               -> many projections -> endpoint counters
+
+After     predicate -> register residual source and endpoint masks once
+               -> translate onto local ranks for each strip
+             /    -> project classes on the inverse directory
+            /     -> split each occurrence word by active source masks
+                         -> endpoint segments -> request counters
+```
+
+### Representation and proof
+
+The [registry](../bench/vldb/unified/adaptive/query/aggregate/registered.rs)
+maps each residual source x to its request bitset M(x), and each
+target y to N(y). Positions remain unique even for identical
+requests. A part need not be projected if the union of its source
+masks and the union of its target masks are disjoint. The rank
+control groups sources by M(x) restricted to the local target
+union. It uses revision 14's compressed column counting per group.
+
+The [word traversal](../bench/vldb/unified/adaptive/bands/owners.rs)
+instead consumes occurrences in (source band, target, source)
+order. Each physical word holds 64 occurrence positions, one
+terminal marker per position and b source-coordinate planes.
+The final word may have unused positions. Fill a local table of
+target ranks in segment order. An incomplete segment carries
+one rank into the following word. Let A be the bitwise union of
+N(y) over this word's target ranks.
+
+Within each source band overlapping the word, split the occupied
+positions recursively on descending source bits. Stop whenever
+all local ranks in the dyadic interval have the same M(x) ∩ A.
+A missing high half in the final band requires no bit test. Each
+actual split reads a plane at most once per word, since the word
+owns the plane cache even across a band boundary. The source
+groups partition the occupied positions exactly. For each group's
+first remaining position, the number of preceding terminal bits
+selects its target rank, and the next terminal bounds the segment.
+A missing next terminal means the segment continues through the
+end of the word. The group's population within this segment is
+added to every counter in M(x) ∩ A ∩ N(y). Since N(y) ⊆ A the
+restricted mask is exact. Repeated pieces of one segment or one
+target in multiple bands simply add.
+
+With n edges the selected part loads exactly ⌈n/64⌉ terminal
+words and at most b⌈n/64⌉ source words regardless of request
+overlap. This bound excludes axis lookups, occurrence boundaries,
+packed target labels and scatter. A part with h source and t
+target labels takes O(h+t) extra local positions. Registering H
+residual labels takes O(H log(1+H)) time and O(H) space. For each
+word-band intersection the interval tests inspect at most the
+band height times b+1 entries. There are at most n nonempty
+position-segment contributions per part. A contribution writes
+to at most 64 counters with a binary search for the target in
+each request. This last term can dominate even when plane traffic
+is low. The existing rank operator covers non-band parts.
+
+### Results and limits
+
+The [independent oracle](../bench/vldb/unified/adaptive/planes_model.py)
+recomputes the serialized size for each band width from raw
+triples, sorts the occurrences and predicts which planes
+distinguish owners on occupied dyadic intervals. It also predicts
+the exact number of routed partial counter writes. All predictions,
+ordered answers and file reads matched the [ledger](../bench/vldb/unified/adaptive/evidence/planes-v22.jsonl)
+at `1ae36a9f6b3661c7a06c578f12480c7b8428a7c6`. The 126 requests
+ran twice per method. A separate Rust test exercised all eleven
+widths from 0 through 10, 64 lanes, the slot fallback and targets
+with 257 incoming edges spanning several words.
+
+| Input | Direct local bytes | Cut | Rank control | Word pass | Source words used / available | Routed writes, ranks / words |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 87,121 | 87,121 | 90,584 | 98,045 | 56 / 224 | 0 / 0 |
+| Citations | 3,767,191 | 3,767,191 | 4,813,199 | 5,555,219 | 19,345 / 33,468 | 1,939 / 3,420 |
+| Seeded 1M | 159,791 | 155,560 | 200,429 | 211,580 | 104 / 428 | 15 / 24 |
+| Complete | 669,152 | 200,480 | 113,888 | 78,944 | 512 / 2,048 | 8,192 / 14,336 |
+| Hub | 1,178,749 | 642,122 | 194,645 | 76,573 | 292 / 1,320 | 3,738 / 6,929 |
+| Overlapping roots | 6,539,770 | 2,092,524 | 1,555,568 | 552,515 | 297 / 745 | 20,412 / 52,484 |
+| Mixed groups | 121,142 | 48,064 | 38,520 | 24,005 | 16 / 26 | 112 / 149 |
+
+These are total nominal local index reads including anchor
+extraction. The disk byte sets remain identical. On citations
+the word pass buffered 561,718 positions against 20,614 direct.
+The sample means were 9.05 and 7.61 ms with peak RSS of 4,751,360
+and 4,603,904 bytes respectively. On overlapping roots the
+corresponding times were 1.26 and 4.03 ms and RSS 3,424,256
+and 2,899,968 bytes. This shared workstation diagnostic cannot
+establish throughput. All three sparse fixtures show a local
+byte regression. Reducing source plane accesses alone leaves
+the local axes and scatter as potentially expensive operations.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_words" --binary /tmp/tl-panel --input "$registered_dumps" --planes
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/planes-v22.jsonl"
+```
+
+## Revision 23. A safe bound on local index reads
+
+The [sequential reader](../bench/vldb/unified/adaptive/packed.rs)
+consumes each packed word at most once. A reservoir of 128 bits
+handles every width through 64, including codes that cross word
+boundaries. The iterator charges the whole field up front, even
+when the rest of an axis is irrelevant. Apply this reader to
+the local axes, band ends and target ranks. Together with the
+preceding word traversal this visits only disjoint fields and a
+subset of the occurrence planes. It charges at most the size C
+of the entire strip for one such predicate projection. The
+shared predicate lookup precedes the comparison on both routes.
+
+```text
+Before    chosen predicate -> project ranks or scan physical words
+
+After     pure strip bounds and request lists -> lower bound L
+                  L >= C -> sequential fields, selective source planes
+                  L <  C -> original direct projection per request
+              mixed strip -> original direct projection per request
+```
+
+For the [decision](../bench/vldb/unified/adaptive/paged/read/batch.rs)
+restrict attention to a strip with one predicate, one part and
+the band representation. Its bounding box gives the exact
+minima and maxima of each axis. For a clipped nonempty request
+the direct implementation first reads a four-byte length and
+two endpoint IDs, charging at least 4 + 2×9 = 22 nominal bytes.
+Every clipped source then incurs a lower-bound lookup of 13
+bytes and an ID comparison costing at least 9. Even an absent
+label has a successor because it lies inside the bounds. If a
+clipped source equals either extreme, the source lookup must
+succeed and the direct method also probes every clipped target.
+
+Write aᵢ = 1 when a source at one of the bounds is present.
+For the nonempty clipped requests let L = 22∑(1+|Xᵢ|+aᵢ|Yᵢ|).
+Admit the sweep only if L≥C. The measured sweep charge must then
+be at most C, and the direct charge at least L. Other strips
+keep the direct plan. Lazy registration of the per-predicate
+owner maps adds memory and sorting but reads no index bytes.
+Hence total local index bytes cannot exceed the direct method
+under the current metering definitions. This guarantee depends
+on the concrete lookup implementation and requires rechecking
+if it changes. It gives no guarantee on CPU, allocator traffic,
+cache misses or latency.
+
+The [independent model](../bench/vldb/unified/adaptive/sweep_model.py)
+recomputes eligibility from raw edges, descriptor lengths and
+requests. It also predicts the exact charged sweep fields,
+including partial final words. The proof control runs the
+original algorithm on the same eligible strips and records
+its actual charge. The [ledger](../bench/vldb/unified/adaptive/evidence/sweep-v23.jsonl)
+at `9e7906a79e4e89665def0e2c9ef717ae9aff78f8` verifies per-run
+that the overall savings equal the difference on these strips.
+All ordered answers and file reads matched for 126 requests,
+four plans and two process starts each.
+
+| Input | Admitted / considered | Direct | Unrestricted sweep | Certified plan |
+|---|---:|---:|---:|---:|
+| Ontology | 0 / 18 | 87,121 | 90,667 | 87,121 |
+| Citations | 0 / 1,263 | 3,767,191 | 983,691 | 3,767,191 |
+| Seeded 1M | 0 / 73 | 159,791 | 127,563 | 159,791 |
+| Complete | 128 / 128 | 669,152 | 59,360 | 59,360 |
+| Hub | 48 / 48 | 1,178,749 | 45,991 | 287,445 |
+| Overlapping roots | 46 / 46 | 6,539,770 | 525,850 | 781,606 |
+| Mixed groups | 0 / 0 | 121,142 | 22,435 | 121,142 |
+
+The unrestricted sweep inspected fewer local bytes on citations
+yet buffered 561,718 positions versus 20,614 direct. Its two
+starts averaged 15.33 ms versus 7.53 ms direct. The bound rejected
+every citation strip and missed clear savings in the mixed
+fixture. On overlapping roots the certified plan buffered
+43,200 positions versus 149,126 direct and averaged 1.47 versus
+4.09 ms. Peak RSS rose from 2,899,968 to 3,424,256 bytes.
+These local timings are diagnostic.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_sweep" --binary /tmp/tl-panel --input "$registered_dumps" --sweep
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/sweep-v23.jsonl"
+```
+
+## Revision 24. Shared probes with a bound on mixed strips
+
+The [adaptive rank operator](../bench/vldb/unified/adaptive/query/aggregate/registered/bounded.rs)
+runs wherever revision 23 declined a complete sweep. It reuses
+the per-predicate owner maps. The operator collects only matched
+local ranks until a further full matrix pass qualifies.
+
+```text
+Before   declined strips -> repeat axis and matrix probes per request
+
+After    declined strips -> share clipped source probes
+                         -> use only surviving requests on the target axis
+                         -> retain sparse rank-owner pairs
+                         -> direct matrix probes on those ranks
+                            or one sweep paid by the axial savings
+```
+
+For each predicate part, clip the requests to the strip box
+and pay once for the same part source bounds previously read per
+request. Each distinct clipped source label x has a mask
+of interested requests. Probe the actual part axis once per label
+or scan the entire packed field. Let m be the population of
+the mask. An individual probe with actual charge d replaces
+m identical probes costing md. If a sweep is cheaper than the
+sum of the following lower bounds on all original probes, the
+operator charges the whole field instead. The base, length and
+gap width used to decide between them are already covered by the
+header charged in either case.
+
+A contiguous axis has an arithmetic rank calculation and an
+exact known comparison cost. Otherwise a probe of a value above
+the minimum incurs the 13-byte header plus at least
+⌊log₂(h+1)⌋ comparisons on h labels. The smaller subproblem
+after one comparison has ⌊(h−1)/2⌋ entries, giving the bound by
+induction. Each comparison costs at least 17 nominal bytes,
+with a possible additional word for a split code. A known
+in-range source also needs the final comparison. Values at or
+below the first label take the first-label comparison directly.
+The [axis implementation](../bench/vldb/unified/adaptive/packed.rs)
+tests these bounds on both contiguous and sparse axes with
+lengths 1 through 2,048.
+
+Only requests that matched a source proceed to the target axis.
+The same calculation applies there, omitting the final comparison
+whenever membership in the part's bounds is uncertain. Let D be
+the resulting lower bound on the original combined axis charge
+and A the charge actually incurred. The probes above give A ≤ D.
+The coalesced control always submits the exact original matrix
+rank lists reconstructed by filtering the rank-owner pairs.
+Hence it saves at least D−A. If D−A also covers the entire strip
+size, the hybrid can instead sweep the band's matrix fields for
+charge M at most that size. Even ignoring the original matrix
+probe cost, D−A−M remains a valid savings bound. This is a
+per-part decision using only the current part's savings. All
+unaffected and previously admitted sweeps retain their old costs.
+
+The [oracle](../bench/vldb/unified/adaptive/rank_model.py) independently
+reconstructs every binary search, including unsuccessful lookups and
+split-word comparisons. It predicts the exact coalesced savings and
+checks the hybrid bound on [known length](../bench/vldb/unified/adaptive/evidence/axis-auto-v24.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/axis-online-v24.jsonl)
+construction at `561e7cbdb8991a0d862cd6338d7097bc1682760c`.
+The same 126 requests and both process starts passed on all
+three plans for both construction schedules. Each cell below
+gives total nominal local bytes for revision 23 admission, then
+coalesced, then hybrid. File byte sets were unchanged.
+
+| Input | Known length | Online |
+|---|---:|---:|
+| Ontology | 87,121 / 86,342 / 86,342 | 43,820 / 43,173 / 43,173 |
+| Citations | 3,767,191 / 1,148,259 / 1,019,579 | 3,796,606 / 1,092,917 / 868,720 |
+| Seeded 1M | 159,791 / 126,357 / 126,221 | 117,891 / 86,863 / 86,665 |
+| Complete | 59,360 / 59,360 / 59,360 | 367,892 / 274,676 / 46,100 |
+| Hub | 287,445 / 62,960 / 46,081 | 478,136 / 86,432 / 39,989 |
+| Overlapping roots | 781,606 / 559,451 / 525,926 | 745,499 / 628,379 / 536,387 |
+| Mixed groups | 121,142 / 36,815 / 22,503 | 21,993 / 21,993 / 21,993 |
+
+The direct guarantee still only concerns nominal local reads.
+On citations the known-length hybrid made 822 further matrix
+sweeps. Buffered positions rose from 20,614 to 397,900,
+versus 29,711 for coalesced ranks. Times averaged 9.74, 10.63
+and 9.99 ms in column order, with peak RSS 4,440,064, 4,571,136
+and 4,833,280 bytes. The growth in buffers remains substantial
+and the tests do not establish a speedup.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_known" --binary /tmp/tl-panel --input "$registered_dumps" --ranks
+python3 -B "$d/batch_panel.py" "$new_online" --binary /tmp/tl-panel --input "$registered_dumps" --ranks --mode online
+```
+
+## Revision 25. Two search directions on one occurrence stream
+
+### Question and scope
+
+Can one query on the existing strip archive both advance several
+pending searches and share the underlying coordinate words across
+directions? The [search](../bench/vldb/unified/adaptive/paged/read/reach.rs)
+accepts an ordered list of fully bound ID pairs on one directed
+predicate. It answers existence under positive or reflexive
+transitive closure. A source and target can have the same ID. Each
+role has its own space of up to 64 distinct roots. Overflow returns
+an input error. Positions may repeat without limit within memory.
+The [driver](../bench/vldb/unified/adaptive/diagnostics/reach.rs)
+replays successful positions in order and sums their supplied
+unsigned weights in 128 bits. This covers the two bound-variable
+ID cases for a single predicate on this graph. General path syntax,
+unbound variables and SPARQL expression evaluation remain outside
+the experiment.
+
+```text
+Before
+  directory → matching strips → forward or reverse adjacency
+                             → shared anchored join counts
+After
+  ordered requests → root masks → matched root layers
+                                     ↓
+                       directory union over both axes
+                                     ↓
+                    predicate axes → one occurrence stream
+                                     ↓
+               source spans ↔ target masks, both directions
+                                     ↓
+              positive meetings and exhaustion → replay positions
+```
+
+The archive is unchanged. Several components have direct precedents.
+[MS-BFS](https://db.in.tum.de/~kaufmann/papers/msbfs.pdf#page=4)
+uses masks of simultaneous searches.
+[Orionet](https://www.cs.ucr.edu/~yihans/papers/2025/SPAA25/ppsp.pdf#page=8)
+shares progress over a batch of source-target demands.
+[Compressed sparse blocks](https://people.csail.mit.edu/jfineman/csb.pdf#page=1)
+support transpose operations, and
+[joint matrix products](https://onlinelibrary.wiley.com/doi/10.1002/cpe.6236)
+reuse matrix data across directions. Direct products on compressed
+graphs also have [earlier implementations](https://link.springer.com/article/10.1007/s42979-022-01084-2).
+This experiment asks specifically what two Boolean products can
+certify using the terminal counts, ordered source ranks and
+nonempty band axes already present in revision 17.
+
+### Compressed expansion
+
+For each matching strip, the [operator](../bench/vldb/unified/adaptive/query/reach.rs)
+maps the current forward and reverse masks to local labels. For
+every edge (x,y), the required forward output at y includes F(x)
+and the reverse output at x includes R(y). The combination is
+bitwise OR. This is independent of duplicates in the request list.
+When both frontiers miss the local labels the matrix is skipped.
+
+In one band, a target occurrence span holds strictly increasing
+source ranks. The [transfer](../bench/vldb/unified/adaptive/bands/transfer.rs)
+maintains a binary tree over 2ᵇ source slots, where b is the stored
+band width. A node covers h actual rows after excluding padding.
+It stores the union U and intersection I of F over those rows and
+a reverse mask V already guaranteed on all of them. Empty children
+contribute zero to OR and all ones to AND. Every source label has
+an occurrence in its band. Thus the intersection of R over the
+band's target labels is valid at its root, even with holes in the
+matrix.
+
+For one target y, a node receives its d occurrences restricted to
+that span. A binary search on the next coordinate plane splits the
+span exactly, since its higher bits are fixed. A zero span has no
+effect. At d=h all rows participate, so OR U into y and delay a
+reverse update of R(y) at that node. At 0<d<h the forward output
+must include I, and R(y) bits in V need no further work. If U is
+already covered and no reverse work remains, skip the entire
+span. Otherwise descend, then OR into V the intersection of the
+children's reverse masks. A final pass propagates all delayed
+reverse updates to the leaves. Induction on this partition proves
+both output vectors. The split control disables these shortcuts
+until singleton coordinates.
+
+The density variant augments each node with bit-sliced population
+counts of all 64 forward lanes. If a lane occurs on c rows with
+c>h−d, at least one of the d occupied ranks must supply that lane.
+The strict inequality matters when the occupied rows could be
+exactly the complement. Arithmetic uses ripple carries and a
+comparison on at most b+1 count bits. This adds initialization and
+scratch even when no shortcut succeeds.
+
+Each nonempty target span has at most 2ᵇ entries. It intersects at
+most 1+⌈2ᵇ/64⌉ consecutive occurrence words. A ring of this size
+keeps each touched coordinate plane resident for the span.
+Successive spans are disjoint and ordered, so a shared boundary
+word is still present on entry to the next span. Hence each
+(word, plane) is copied into the ring at most once, even when
+adjacent bands straddle a word. For n occurrences the charge is
+⌈n/64⌉ terminal words plus at most b⌈n/64⌉ source words, in
+addition to axis labels, target and boundary fields. This counts
+nominal field accesses. Tree probes and comparisons on the ring
+remain real CPU work.
+
+A segment of d entries visits at most 1+bd nonempty nodes.
+Splitting one node takes at most O(1+log(d+1)) comparisons and
+density testing takes O(b+1) word operations. Tree setup and
+finalization across a band take O(2ᵇ) nodes, with up to 11
+population words per node in the current implementation. The
+additional per-strip buffers hold both axes, their masks and
+outputs, one band of target labels and this tree. Root state
+uses ordered maps over reached and pending IDs per side. Extracting
+a matched frontier scans pending entries. Updates and lookups cost
+logarithmic time per ID. The diagnostic retains one receipt per
+round, including its selected root pairs. These costs can dominate
+a reduction in coordinate words.
+
+### Demand scheduling and the precise comparator
+
+Each direction starts with all its seeds reached and pending.
+Reflexive requests accept equal IDs immediately. The search
+chooses a greedy maximal matching of still undecided pairs in
+input order, or one pair for the serial control. Each chosen
+endpoint advances exactly one whole breadth-first layer. All
+roots in a direction share their frontier map, with a separate
+bit for each. A directory child is eligible if its predicate
+interval includes the predicate and either relevant axis interval
+intersects its frontier. The root is always visited on a nonempty
+archive. Each eligible span is read once during that round.
+Every productive edge is inside such a child at every ancestor.
+Even an empty filtered leaf is fully charged if visited.
+
+An arrival certifies a positive path against any opposite lane
+that has reached the same ID, including its seed. Publish this
+meeting before masking out visited IDs so that a cycle returning
+to its own seed still proves a positive diagonal. Commit the two
+sides sequentially so simultaneous arrivals meet too. Only fresh
+IDs enter the following frontier. A lane with none is exhausted.
+Thus every root follows an independent deterministic breadth-first
+search prefix even if scheduled at different rounds.
+
+For a positive shortest distance d, depths i and j certify the
+pair exactly when i+j≥d. Split a shortest path into two pieces
+within the depths for sufficiency. Any meeting supplies a path
+of length at most i+j for necessity. This includes a shortest
+positive cycle. A negative pair is decided precisely when either
+root exhausts, at its number of nonempty layers including the
+seed. The [oracle](../bench/vldb/unified/adaptive/reach_oracle.py)
+computes both directions independently from the raw graph.
+
+One unit here means one completed root layer. Fix any optimum
+feasible prefix vector and sum its remaining positive depth
+deficits. Each selected unresolved pair must have a deficit on
+at least one side by monotonicity. Selected endpoints are disjoint,
+so buying two layers per pair reduces that sum by at least the
+number of pairs. Total layers are at most twice optimum.
+This instantiates the project's CRJ charging argument and the
+general [two-variable covering bound](https://www.cs.ucr.edu/~neal/publication/Koufogiannakis13Greedy.pdf#page=1).
+[Parallel matching charges](https://people.idsia.ch/~grandoni/Pubblicazioni/GKP05cocoon.pdf#page=5)
+also have a long history. CRJ's event comparator counts finer
+cursor steps. A layer may expose arbitrarily many edges, and
+these bounds give no guarantee on events, bytes, CPU time or
+alternative reachability indexes.
+
+For the exact layer optimum, create one vertex per purchasable
+layer. A forward layer costs one on the sink side, a reverse
+layer one on the source side. Hard arcs enforce prefix closure
+in each chain. For a distance d add forward-to-reverse hard arcs
+between layers k and d+1−k for 1≤k≤d. A cut avoids all these
+arcs precisely when the two depths sum to at least d. For a
+negative request connect only the two exhaustion layers.
+A hard arc costs one more than buying every layer. Hence an
+ordinary minimum cut gives the optimum. Tests enumerate all
+depth allocations for all 2×2 distance matrices with values
+0 through 3 and uniform stop depth 3.
+
+### Measurements and negative controls
+
+[Receipts](../bench/vldb/unified/adaptive/evidence/reach-v25.jsonl)
+use source `8b79ca9867199422d5e9f22baf4452ae42b9dece`, a 256-row
+strip limit and the known-length builder. The oracle recreates
+the ordered 17×17 positive packets defined at
+`d823003afe86f379b7a2e7a8157925687cff6ada`. Both training packets
+match the canonical JSON hashes of the complete objects at
+`ab8daeed4030ae26b731ad18ab4969fb4e31109f`, including every distance,
+ID, duplicate and weight. Ontology accepts 20 positions of total
+weight 97 and citations 245 of weight 1,306 from 289 positions
+and total weight 1,504. The [model](../bench/vldb/unified/adaptive/reach_model.py)
+predicts each matching, frontier size, insertion count, exhaustion
+mask, directory and leaf read from the raw data, in addition to
+total decoded neighbors and covered occurrence volume.
+All 60 fresh child processes agreed. Each plan was run twice,
+once in each arm order. Times below are local diagnostic means,
+including archive open and weighted replay. The archive and trace
+were identical across all arms on a case. File bytes are bytes
+returned to the reader, including the footer once per query.
+The OS page cache may supply those bytes.
+
+| Input | Optimal layers | Matching layers / rounds | Serial layers / rounds | Matching bytes | Separate axes at same rounds | Serial bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Chain | 751 | 1,058 / 50 | 1,132 / 566 | 17,628 | 35,228 | 199,260 |
+| Complete | 1 | 2 / 1 | 2 / 1 | 8,300 | 12,204 | 8,300 |
+| Four fifths | 6 | 10 / 2 | 10 / 5 | 30,236 | 39,516 | 64,220 |
+| Hub | 250 | 278 / 22 | 350 / 175 | 300,820 | 493,512 | 1,767,476 |
+| Ontology | 56 | 112 / 8 | 112 / 56 | 1,866,988 | 2,814,964 | 6,851,036 |
+| Citations | 132 | 180 / 13 | 224 / 112 | 15,011,036 | 21,241,764 | 109,400,412 |
+
+The separate-axis column is an exact counterfactual with the
+same frontier sets, two separate directory visits per round and
+one common footer. Serial buys one pair per round and retains
+shared progress. It can choose different layer prefixes. The
+complete case has only one distinct target under this packet's
+stride, so the layer bound is tight there as well as on ontology.
+
+| Input | Neighbor local bytes | Exact local bytes | Split / exact / density source words | Neighbor / split / exact / density ms |
+|---|---:|---:|---:|---:|
+| Chain | 60,309 | 7,900 | 0 / 0 / 0 | 0.55 / 0.78 / 0.82 / 0.80 |
+| Complete | 10,779 | 1,530 | 240 / 0 / 0 | 0.23 / 0.59 / 0.20 / 0.21 |
+| Four fifths | 630,984 | 13,088 | 846 / 580 / 580 | 0.89 / 1.01 / 0.67 / 0.71 |
+| Hub | 2,685,672 | 164,633 | 12,032 / 11,390 / 11,390 | 4.87 / 15.88 / 11.11 / 12.15 |
+| Ontology | 2,347,449 | 998,791 | 15,942 / 6,527 / 6,527 | 9.83 / 38.75 / 18.75 / 19.84 |
+| Citations | 528,394,098 | 10,908,152 | 442,042 / 396,870 / 396,859 | 405.44 / 1,028.71 / 690.61 / 731.31 |
+
+The neighbor control merges masks for each ID and shares the
+same file cover. It decodes 1,046,042 neighbor entries on
+citations. The exact product touches spans for 3,560,148
+occurrences, resolves 896,918 at singleton ranks, handles
+71,662 by complete spans and prunes 2,591,568. Zero reconstructed
+triples in this path therefore still entails substantial coordinate
+work. Buffered positions rise from 304,511 to 20,917,348,
+and peak RSS from 5,308,416 to 5,914,624 bytes. Population tests
+certify 4,283 additional lane bits but save just 11 more plane
+words and increase buffered positions to 27,919,012. On both
+training graphs the direct neighbor control is faster despite
+much higher nominal local read charges. Reducing archive
+traffic through shared matching and reducing local work through
+the compressed product are separate hypotheses.
+
+[Expansion tests](../bench/vldb/unified/adaptive/query/reach/tests.rs)
+check all 512 directed graphs on three IDs, all 64 pairs of
+frontier subsets in independent lanes, and four forced widths.
+Long unaligned segments cover widths zero through ten.
+[Search tests](../bench/vldb/unified/adaptive/paged/tests/paths.rs)
+compare the four expansion modes and serial control to Floyd
+distances on all 512 graphs for both closures, including duplicate
+positions. All 4⁶ possible depth vectors supply a brute-force
+optimum per graph and closure. The extreme IDs zero and
+2⁶⁴−1 are ordinary labels.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -D warnings -O "$d/panel.rs" -o /tmp/tl-panel
+python3 -B "$d/reach_panel.py" "$new_receipts" --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$d/evidence/reach-v25.jsonl" --replay
+```
+
+## Revision 26. A physical byte comparator for shared searches
+
+### The problem changes when a block can serve both directions
+
+Revision 25 charged a whole layer as one unit and reopened blocks
+across rounds. Here the [reader](../bench/vldb/unified/adaptive/paged/read/reach/cache.rs)
+keeps every opened directory and parsed strip for this query.
+The footer costs 28 bytes once. Remaining block prices are their
+exact serialized lengths. A node ends after all its children in
+the file, so the exclusive end offset identifies its directory
+or leaf image uniquely. A directory can be priced from the row
+count and tree height before it is fetched. Each child becomes
+visible when its parent has been paid for and checked. No
+persistent index fields are added.
+
+```text
+Before
+  choose root matching → union of two axis covers → fetch → advance
+                             ↑                             |
+                             └────── next round ────────────┘
+After
+  unresolved pairs → needed blocks by root and direction
+                   ↙                                   ↘
+      fully resident layers                    missing directory or strip
+                  ↓                                     ↓
+          simultaneous products ← retained nodes ← block credits
+                  ↓
+       meetings and exhaustion → remaining requests
+```
+
+For every root r let P(r,k) be the union of all directory and
+leaf blocks required by the first k deterministic layers. Use
+exactly the revision 25 descriptor rule, including false hits and
+the unconditionally consulted root. Set P(r,0)=∅. A layer remains
+atomic for discovery. A partial layer cannot publish meetings.
+Define B* as the minimum weight of the union of all P(r,k) over
+feasible prefix allocations. A page used by a thousand roots
+in both directions has one price. Both the reader and this oracle
+may retain every block without eviction.
+
+The Boolean feasibility problem has a useful exact reduction.
+Each forbidden cell (i,j) of a demand yields a clause
+
+```text
+P(s,i+1) ⊆ purchased   OR   P(t,j+1) ⊆ purchased.
+```
+
+The maximal forbidden cells suffice by monotonicity. For shortest
+positive distance d they have i+j=d−1. For absence use the two
+exhaustion depths minus one. Distribute the two conjunctions in
+this clause. For every a in the first set and b in the second,
+the reader must buy a or b. Conversely if all those pairwise
+constraints hold, a missing a implies every b was bought.
+With prefix closure, the maximum supported depth per root then
+certifies every demand. Thus B* is exactly a weighted vertex
+cover cost on **physical archive blocks**. When a=b the block is
+mandatory. The same physical identifier can occur on either
+side and must be charged once. Duplicating it into two vertices
+would change the objective.
+
+The general weighted-cover method is established.
+[Bar-Yehuda and Even](https://csaws.cs.technion.ac.il/~reuven/PDF/vc_lr.pdf#page=2)
+give a two-approximation using local ratio, and the
+[primal-dual formulation](https://csaws.cs.technion.ac.il/~reuven/PDF/Bar98a.pdf#page=10)
+raises prices against vertex capacities.
+[Chen et al.](https://www.cs.du.edu/~sturtevant/papers/chen2017nbs.pdf#page=3)
+use a vertex cover of necessary state expansions in heuristic
+bidirectional search. The issue here is how to expose valid
+weighted constraints on demand when directories, frontier layers
+and the answer distances are still unknown. The physical
+identification of blocks across directions, the rule for revealing
+their conflicts and their consequences for this archive are the
+specific hypotheses.
+
+### Online rule and proof
+
+A survey passes two masks of root lanes down each already
+available directory. For a child, intersect the parent mask with
+the set of roots whose pending labels meet the corresponding
+axis interval. Stop at the first missing node on each branch.
+A missing directory counts as its own block, with no speculation
+about its children. If any unresolved root's whole next layer
+is available, execute all such layers together and publish the
+new certificates. Otherwise each unresolved endpoint has at
+least one visible miss.
+
+Take any unresolved pair at its present depths i,j. Any feasible
+optimum must advance at least one of the two prefixes beyond
+these depths. Thus **any** currently missing block of the next
+source layer and **any** currently missing block of the next target
+layer form a valid weighted-cover edge. This conclusion uses
+neither endpoint's future discoveries. It stays true after the
+reader changes its depths. Multiple conflicts can therefore be
+priced before publishing another layer.
+
+The [credit rule](../bench/vldb/unified/adaptive/paged/read/reach/cache/cover.rs)
+uses residual block capacities. Increase the price of a conflict
+by the lesser residual and charge both endpoints that amount.
+On a self-loop, charge just once. Open every newly saturated
+block. Keep partially paid credits even if their paying root
+has since finished. One control visits pairs in packet order and
+misses in file order. The shared variant first saturates every
+currently visible self-loop, identified by intersecting the
+missing block's masks with the unresolved demand relation. Each
+positive price increase saturates at least one block. Each
+advance finishes a finite layer. Therefore the process
+terminates and preserves the same acceptance semantics.
+
+Let D be cumulative increases, F the portion on self-loops,
+R the unspent credits and B the bytes read after the footer.
+Each dual constraint must be covered by some block of an
+optimum, and no block is charged above its price. Thus D≤B*.
+Conservation gives B+R=2D−F, so B≤2B*. The footer, when
+included on both sides, preserves that factor. No claim about
+the number of layers, CRJ cursor events, physical device
+transfers, or a different reachability index follows from this
+byte guarantee. Query-wide retention is necessary for this
+proof. A cache cap, eviction or partial publication would need
+a new analysis.
+
+The survey stores one temporary record per visited leaf hit or
+visible miss. With at most 64 roots per side, filtering a child
+costs two ordered-map range lookups plus scanning pending IDs
+until all requested lanes have been found or the interval ends.
+The simple implementation scans up to all visible offers for
+each unresolved pair in a payment round. The self-loop pass
+uses up to 64 mask tests per offer. A block may be inspected in
+many surveys but read only once. Memory includes the retained
+parsed block objects, ordered cache and residual-credit maps,
+root search state and receipts. Parsed structures and allocator
+overheads can far exceed serialized size.
+
+### Checks and results
+
+The independent [oracle](../bench/vldb/unified/adaptive/block_model.py)
+rebuilds the postorder layout from raw membership, forms complete
+layer sets by direct interval tests and simulates only the visible
+subset for each epoch. It checks the order-sensitive digest of
+every credit update, every ready and active mask, total credits,
+file bytes, counts of visited and executed nodes and neighbor
+or coordinate work. For the exact optimum, first buy the union
+of all self-loops across all maximal false cells. Recursively
+try both entire sides of each remaining unsatisfied clause,
+discarding branches no cheaper than a known feasible union.
+This is exponential in general and runs outside the reader.
+The [Rust tests](../bench/vldb/unified/adaptive/paged/tests/paths/blocks.rs)
+also enumerate every block subset directly on 512 three-node
+graphs under both path closures and four different request
+lists. They check answers, nonzero residuals on some inputs,
+strict suboptimality on others and the dual inequality against
+the true optimum.
+
+[Known length](../bench/vldb/unified/adaptive/evidence/blocks-auto-v26.jsonl)
+and [online construction](../bench/vldb/unified/adaptive/evidence/blocks-online-v26.jsonl)
+use source `c999fa2e8ca813522906e75e9e39938d110136f4`.
+All 144 fresh query processes agreed with the oracle. The
+revision 25 packets are unchanged. Three extra adversarial
+graphs have 16 disjoint groups of 4,096 edges each. One source
+reaches m targets and 4,096−m additional sources reach its first
+target. Subject and object IDs are disjoint. Take m=2,048,
+m=3,584 or m=256 times the group number cycling from 1 to 15.
+These groups expose disjoint alternatives that survive after
+forcing common pages.
+
+Each cell lists the exact optimum, the revision 25 matching
+with cache retention alone, paired credit, then self-loop
+priority. All numbers include the 28-byte footer. Ledgers store
+B* without the footer. The compressed-product control shared
+all file charges with self-loop priority.
+
+| Input | Known length bytes | Online bytes |
+|---|---:|---:|
+| Chain | 380 / 380 / 380 / 380 | 380 / 380 / 380 / 380 |
+| Complete | 6,116 / 8,300 / 8,300 / 6,116 | 8,468 / 8,468 / 11,596 / 9,412 |
+| Four fifths | 13,772 / 20,620 / 17,900 / 13,772 | 15,340 / 20,812 / 18,092 / 16,716 |
+| Hub | 15,588 / 15,588 / 15,588 / 15,588 | 17,164 / 17,164 / 17,164 / 17,164 |
+| Ontology | 267,916 / 277,884 / 277,884 / 267,916 | 291,156 / 300,956 / 300,956 / 300,956 |
+| Citations | 1,318,804 / 1,329,300 / 1,329,300 / 1,320,492 | 1,370,796 / 1,372,468 / 1,372,468 / 1,372,468 |
+| Equal | 62,884 / 123,812 / 108,580 / 96,612 | 62,564 / 123,492 / 109,892 / 99,012 |
+| Unequal | 33,700 / 146,852 / 51,108 / 38,052 | 33,380 / 146,532 / 51,332 / 40,452 |
+| Varying | 65,012 / 122,132 / 97,652 / 100,916 | 64,932 / 122,052 / 99,204 / 101,380 |
+
+On known-length citations, caching alone cuts revision 25's
+15,011,036 bytes to 1,329,300. The forced lower bound already
+requires 1,318,804 bytes. This leaves little opportunity to
+improve the physical read set through scheduling. Self-loop
+priority reads 8,808 fewer bytes than caching alone, but
+performs 341 layers versus 180. The revision 25 layer optimum
+is 132. The byte policy therefore exceeds twice the layer
+optimum. Mean time rises from 223.52 to 278.91 ms in this
+pair of diagnostic runs. Keeping the archive raises peak RSS
+to 9,879,552 bytes for cached matching versus 5,308,416 in the
+earlier nonretaining run. Online construction changes self-loop
+priority to 165 layers and 201.96 ms versus 180 layers and
+290.09 ms for cached matching, with identical file bytes.
+
+On the unequal groups caching alone exceeds four times the
+physical optimum. Self-loop priority cuts known-length peak RSS
+from 8,011,776 to 3,522,560 bytes and mean time from 19.23 to
+2.56 ms. The varying groups show a failure of that priority
+relative to ordinary paired credit. Even when the lower bound
+is exact the reader may buy too much. On the equal groups the
+dual reaches B*=62,856 but 96,584 bytes are read after the
+footer. Saturation permits a purchase without guaranteeing it
+will be necessary.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --blocks --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --blocks --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```
+
+## Revision 27. Leave funded blocks unread
+
+### A certificate for deferral
+
+The dual proof in revision 26 only requires that each opened
+block is fully funded. A fully funded block can wait until
+it is useful. Delayed spending resembles the deletion phase of
+[primal-dual algorithms](https://davidpwilliamson.net/work/publication/goemans-w-96/goemans-w-96.pdf#page=12).
+Here a deletion concerns a currently visible block and its
+credit persists across future search depths.
+
+```text
+Before
+  price conflicts → open every saturated block → advance available roots
+After
+  price conflicts → find roots covered by saturated blocks
+                 → remove blocks while retaining coverage
+                 → open remaining subset → advance available roots
+                             ↓
+                credits on deferred blocks survive
+```
+
+At a payment step all currently unresolved endpoints have
+visible misses. A root is eligible when every one of its visible
+misses is saturated. After pricing, each unresolved pair has
+at least one eligible endpoint. This follows because the
+pairing loop stops only when one side has no remaining capacity.
+Subsequent price increases preserve eligibility.
+
+To test removals, maintain masks of ineligible sources and
+targets. Considering a block for deferral adds every one of
+its users to the corresponding mask. Accept this change if
+the two resulting masks contain no unresolved pair. Testing a
+candidate needs at most 64 intersections with the unresolved
+demand rows. Try saturated blocks in decreasing byte cost with
+ties in file order. At completion every remaining block is
+necessary for this local choice. A failed deletion cannot
+become legal after further deletions, since the masks only grow.
+The result is inclusion-minimal. It need not have minimum cost.
+For example, the alternatives of one 9-byte block or two
+5-byte blocks can leave both 5-byte blocks.
+
+The second rule also considers all eligible sources plus any
+targets required by ineligible sources, and symmetrically for
+targets. Choose the cheapest actual union of the three candidates.
+The third rule first opens only common mandatory blocks whenever
+at least one is visible. It then repeats the survey. If none are
+visible it uses the second rule. The first two rules preserve
+a covered endpoint per pair. The third may make only partial
+progress through directories. All three open at least one new
+block on a payment step. Unread credits, including full ones,
+stay in R. No block can be charged twice and B+R=2D−F still
+holds.
+
+The [independent check](../bench/vldb/unified/adaptive/block_model.py)
+tries literal block-set deletions against all demand clauses.
+It verifies local minimality before the two directional
+alternatives and incorporates every selected end offset into
+the order-sensitive receipt. The existing three-node exhaustive
+subset test now exercises the three schedules, including an
+exact compressed transfer on the comparison policy.
+
+### Where delay matters
+
+[Known length](../bench/vldb/unified/adaptive/evidence/delay-auto-v27.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/delay-online-v27.jsonl)
+use `59d7f6003f0b552b54d439f75515d530e5c45b40`. All 180 queries
+passed independent replay. The table gives total archive bytes
+including the footer. Each cell lists immediate shared credit,
+deletion, then mandatory-only priority. The two directional
+alternatives did not improve on deletion for these packets, and
+changing that policy to the compressed transfer left its file
+and layer charges unchanged.
+
+| Input | Known length | Online |
+|---|---:|---:|
+| Chain | 380 / 380 / 380 | 380 / 380 / 380 |
+| Complete | 6,116 / 6,116 / 6,116 | 9,412 / 8,468 / 8,468 |
+| Four fifths | 13,772 / 13,772 / 13,772 | 16,716 / 15,340 / 15,340 |
+| Hub | 15,588 / 15,588 / 15,588 | 17,164 / 17,164 / 17,164 |
+| Ontology | 267,916 / 267,916 / 267,916 | 300,956 / 295,764 / 300,956 |
+| Citations | 1,320,492 / 1,320,492 / 1,319,628 | 1,372,468 / 1,372,468 / 1,372,468 |
+| Equal | 96,612 / 62,884 / 62,884 | 99,012 / 62,564 / 62,564 |
+| Unequal | 38,052 / 33,700 / 33,700 | 40,452 / 33,380 / 33,380 |
+| Varying | 100,916 / 65,012 / 65,012 | 101,380 / 64,932 / 64,932 |
+
+Deletion achieves the physical optimum on eight of nine
+known-length and seven of nine online cases, including all
+three adverse groups. On known-length equal groups, 34,048
+bytes remain credited and unopened. Peak RSS falls from
+6,782,976 to 5,521,408 bytes. The mandatory-only rule helps
+known-length citations by 864 bytes while costing 5,192 more
+bytes on online ontology than deletion. Known-length citations
+still uses 336 layers with that rule, more than twice the 132
+layer optimum. Local timings remain diagnostic. The direct
+mandatory-only reader took 388.21 ms there whereas cached
+matching in revision 26 took 223.52 ms in a separate run.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --delayed --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --delayed --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```
+
+## Revision 28. Price a whole search prefix, including its shared blocks
+
+### Objective and online algorithm
+
+The layer and byte counterexamples motivate a combined metric
+
+```text
+J(x) = bytes of the union of all P(r,xᵣ)
+     + sum of c(r,k) over all roots r and 1 ≤ k ≤ xᵣ.
+```
+
+Let J* be its minimum over feasible prefix vectors. Omit the
+common footer. Require positive deterministic action prices
+known before advancing their layers. Three sensitivity settings
+use 4,096 per layer, 8 per frontier position or 64 per frontier
+position. A position is an ID in one root's frontier even if
+several roots share that ID. The 8-unit case counts one
+unsigned ID, and 64 gives that work eight times the weight.
+The numbers are comparisons in chosen units. They do not
+estimate clock time, device reads or actual cache misses.
+
+```text
+Before
+  current directory misses → block credits → execute available layers
+After
+  current directory misses ──┐
+                             ├→ common credit rule → fetch selected blocks
+  private root-layer actions ┘                    → or execute priced layers
+```
+
+Add a private object of weight c(r,k) to every next layer.
+For any unresolved pair, advancing at least one endpoint is
+necessary. That endpoint requires both its missing physical
+blocks and its next private object. The revision 26 conflict
+argument therefore applies to arbitrary combinations of
+these objects. At most 128 private slots are live. Their keys
+are disjoint from file offsets. A slot is reused only after
+consuming its action. Unfinished credits cannot move to a later
+layer. The [implementation](../bench/vldb/unified/adaptive/paged/read/reach/cache/cover.rs)
+prices visible blocks in file order followed by private objects
+in root order. It uses the three-way selection of revision 27.
+If any selected file blocks remain, open only those and survey
+again. Otherwise consume the selected actions and advance those
+fully resident layers together. An unresolved pair cannot
+stall, since the chosen cover contains all current obligations
+on at least one side. A payment step opens a new block or
+executes a layer. With D, F and R as before, J+R=2D−F and
+D≤J*. Thus J≤2J*. In particular the guarantee applies to
+one chosen price metric at a time. It makes no simultaneous
+claim at other price settings.
+
+Recounting each pending lane is linear in total pending root
+positions per survey. The first implementation also does this
+for flat pricing. Each lane expands each ID at most once,
+and a graph of n triples has at most 2n endpoint IDs plus the
+lane seed. The implementation conservatively rejects zero rates
+and any rate for which the archive plus 128(2n+1) actions at
+that rate could overflow a 64-bit total.
+
+### An exact oracle parameterized by direction overlap
+
+The [oracle](../bench/vldb/unified/adaptive/joint_model.py)
+uses graph cuts with binary costs and hard implications, an
+established [optimization method](https://www.robots.ox.ac.uk/~cvrg/trinity2005/kolmogorov_zabih_pami04.pdf#page=4).
+The question here is which *physical* block prices can be added
+directly to the prefix cut. A physical block can have opposite
+purchase polarities when it appears on both axes.
+
+1. Restrict a root to the largest threshold of any incident
+   demand. A positive demand uses its distance as the threshold
+   for either side. A negative demand uses the corresponding
+   exhaustion depth. Removing later layers cannot invalidate
+   any certificate.
+2. Pay the union of all forced blocks from the maximal false
+   cells. For each other block, record the first required layer
+   on every root within the thresholds. Blocks with identical
+   lists are needed by exactly the same prefix vectors, so
+   merge them and sum their costs.
+3. Construct the revision 25 prefix network with the private
+   action costs as finite capacities. For a group appearing
+   only forward, charge its price on the sink side and add hard
+   arcs from that group to each first-use layer. Buying a
+   forward layer on the sink side then requires the group on
+   the sink side. For a reverse-only group reverse these arcs
+   and charge on the source side. The finite capacity of a cut
+   is exactly the work plus the selected groups. Every
+   feasible prefix vector induces such a cut at its actual cost.
+4. For a mixed group of price w, use two independent copies at
+   prices ⌊w/2⌋ and ⌈w/2⌉ with opposite polarities. A feasible
+   physical purchase can always buy both copies, hence this
+   gives a lower bound. Evaluate the resulting prefixes with
+   actual union prices for an upper bound. If a gap remains,
+   some mixed group has disagreeing purchase decisions. Branch
+   on paying the whole group unconditionally or forbidding
+   both copies. These cases exhaust all physical solutions.
+   Prune when the lower bound reaches the best feasible cost.
+   Hard capacities exceed the sum of every file and work cost.
+
+With g mixed support groups, the full binary tree has at most
+2^(g+1)−1 min-cut nodes. This concerns the untimed oracle.
+The network has one vertex per layer plus at most two per
+group. In addition to prefix and false-cell arcs it needs one
+implication per group and affected root. The two construction
+schedules and nine packets give 18 cases. After forcing, 16
+have g=0. Only the four-fifths graph has remaining overlap.
+Its 20 and 16 mixed blocks collapse to 4 and 6 groups.
+At flat price the oracle visited 9 and 13 cuts respectively.
+The two position prices required just one cut apiece. Price
+zero independently reproduced all 18 earlier file optima.
+Direct enumeration checks the cut and branching on 162 small
+distance and demand combinations. The Rust search additionally
+checks all 512 three-ID graphs with both closures, two demand
+lists and all three rates against brute-force prefix vectors.
+
+### Diagnostics
+
+[Known length](../bench/vldb/unified/adaptive/evidence/joint-auto-v28.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/joint-online-v28.jsonl)
+use `f271ca639fb2276a77904db56c7be47d4ab66b86`. All 216 query
+processes agreed with independent replay, including every
+private charge and credit update. Across all 18 cases the
+largest measured J/J* was 1.654 or less at flat price, 1.301
+or less at 8 per position and 1.878 or less at 64 per
+position. All controls were also evaluated under all three
+metrics. The table gives known-length citations with identical
+packet and archive. Timing and RSS are local diagnostics.
+
+| Policy | File bytes with footer | Layers | Positions | J/J* at 8 | Mean ms | Peak RSS bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Cached matching | 1,329,300 | 180 | 105,740 | 1.355 | 298.21 | 10,027,008 |
+| Delayed block cover | 1,320,492 | 339 | 219,981 | 1.919 | 368.21 | 9,158,656 |
+| 4,096 per layer | 1,329,300 | 159 | 71,160 | 1.183 | 195.61 | 9,568,256 |
+| 8 per position | 1,329,300 | 145 | 39,521 | 1.025 | 128.88 | 9,289,728 |
+| 64 per position | 1,329,300 | 149 | 45,741 | 1.056 | 137.48 | 9,338,880 |
+| 64 with exact transfer | 1,329,300 | 149 | 45,741 | 1.056 | 332.57 | 9,961,472 |
+
+At 8 per position on this input J*=1,329,272+275,800.
+The online algorithm spends 1,329,272+316,168. The alternative
+online construction uses 45,584 positions and 150 layers at
+the same rate, with 133.38 ms versus 272.97 for cached
+matching. Both policies there read 1,372,468 bytes. On
+known-length ontology the 8-unit reader also finds the
+optimal combined cost of 278,680, but takes 2.92 ms versus
+2.70 for cached matching. On equal groups it reads 123,812
+bytes versus 62,884 for delayed cover and takes 28.56 ms
+versus 15.02. Flat or position pricing can spend on the wrong
+direction before an easy exhaustion. The compressed transfer
+still costs time on both real inputs. These comparisons do
+not establish a general execution speedup or an event bound.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --joint --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --joint --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```
+
+## Revision 29. Give loaded endpoints query-local handles
+
+### Reuse across strips
+
+Repeatedly searching the local label axes and then updating a
+global map for every neighbor remained costly. The
+[registry](../bench/vldb/unified/adaptive/query/reach/registry.rs)
+interns each loaded predicate endpoint once across both roles
+and all strips in this query. This draws on established ideas
+of indexing nonempty axes in
+[hypersparse matrices](https://cs.ucsb.edu/sites/default/files/documents/2010-10.pdf#page=1)
+and combining vertex contributions across partitions in
+[PowerGraph](https://jegonzal.github.io/assets/papers/osdi-powergraph-final.pdf#page=7).
+The particular test here is whether the paid archive cover
+also closes the set of active occurrences in a growing
+query-local dictionary.
+
+```text
+Before
+  selected strips → local rank probes → global ID per neighbor → map updates
+After
+  selected strips → move predicate matrices, intern both label axes
+  active IDs → handles → local incidence or axis scan
+                     → OR into destination handles → one update per ID and role
+```
+
+Each group is the matching predicate part of one loaded strip.
+Move the existing matrix to the query context and replace each
+axis by a sequence of 32-bit handles in local rank order.
+Original term IDs retain their complete 64-bit domain. There
+is one stored edge payload. In the scan variant each eligible
+group inspects the active masks of its handles in rank order.
+In the linked variant each distinct handle has a head per axis.
+Each axis slot carries a pair of 32-bit values giving its group
+number and previous slot of that handle and role. Its local rank
+equals its own slot position minus the start of that group's
+axis. Heads and links use the maximum 32-bit slot value as
+the terminator. The registry returns an error before exceeding
+its supported handle, group or link range.
+
+Only loaded groups are registered. Once a layer can legally
+advance, every strip containing an active endpoint of its
+predicate is loaded, since its ancestors' descriptors must
+intersect that frontier. Conversely, every corresponding
+registered incidence must occur in the selected strips by
+the same argument. Thus traversing *all* links of the active
+handles reaches exactly the required local ranks. This would
+be unsound for a partially loaded layer. The implementation
+retains the survey and charges every selected strip even
+when links bypass local axis probes. Earlier layers do not
+need retroactive updates when another group is loaded.
+
+Both direct variants enumerate opposite local ranks from the
+unchanged matrix. They OR root masks into shared destination
+slots and send each nonempty result to the search map once per
+role. Outgoing masks are frozen before merging arrivals.
+A dirty list resets the touched accumulators. A fourth variant
+feeds the same handles to revision 25's exact two-sided
+transfer. The common decoded counter is zero on the handle
+paths, since they avoid reconstructing full triples. The
+separate rank counter reports every individually enumerated
+neighbor in the two direct variants.
+
+For n resident predicate edges, H labels on all local axes,
+V distinct IDs and G groups, V≤H≤2n. The handle sequences use
+4H bytes. Term IDs and four 64-bit directional masks add 40V.
+Links add 8H+8V bytes. This excludes the lookup table, active
+and dirty lists, group ranges, vector spare capacity, allocators,
+retained compressed matrices and ordinary search state. RSS
+includes these costs. Registration scans H labels and performs
+H expected constant-time hash operations. For each layer the
+scan variant examines the axes of every selected group.
+Linked traversal takes one lookup per distinct active ID per
+role and visits one slot per matching incidence. Both still
+pay the actual stripe probes. Nominal local reads count original
+field accesses, four-byte handle or head loads and eight-byte
+link reads. Hash and accumulation traffic are separate from
+this index metric.
+
+### Diagnostics
+
+[Known length](../bench/vldb/unified/adaptive/evidence/routes-auto-v29.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/routes-online-v29.jsonl)
+use `649fceea479e72dbe128eded6dfd0fda75dacf80`. The
+[oracle](../bench/vldb/unified/adaptive/route_model.py) derives
+each loaded group's labels, their union, all frontier hits,
+counts of emitted masks and per-layer slot and rank counts
+from the raw strips. All 144 child queries agreed, including
+identical file charges and layer schedules under revision 28's
+8-per-position policy. Tests also add groups in reverse order
+while alternating frontiers and empty resets, and exercise
+all four variants on the exhaustive three-node graphs.
+
+| Input | Direct local ms | Handles ms | Links ms | Exact transfer ms |
+|---|---:|---:|---:|---:|
+| Ontology, known | 3.66 | 7.74 | 7.41 | 11.18 |
+| Ontology, online | 4.59 | 10.88 | 8.11 | 12.24 |
+| Citations, known | 141.73 | 89.89 | 87.63 | 264.83 |
+| Citations, online | 195.16 | 105.89 | 109.88 | 312.36 |
+
+Known-length citations holds 27,770 IDs and 375,610 slots.
+Handles reduce 343,141 rank results to 67,674 emitted ID
+updates. Links replace 3,194,298 axis-slot tests by 164,511
+actual hits. Peak RSS goes from 9,191,424 bytes for local
+probes to 11,321,344 with handles and 17,661,952 with links.
+On online citations, links reduce nominal local reads from
+65,992,641 to 53,560,301 relative to handles, with little
+runtime benefit. Known-length ontology pays to intern 36,944
+IDs and 76,479 slots for only 746 hits and 1,674 rank
+results. Its linked reader uses 9,961,472 peak bytes versus
+3,833,856 locally. The large cost of registering cold axes
+and the continuing regression of the exact product rule out
+a blanket switch.
+
+```sh
+python3 -B "$d/reach_panel.py" "$new_known" --route --binary /tmp/tl-panel --input "$registered_dumps"
+python3 -B "$d/reach_panel.py" "$new_online" --route --mode online --binary /tmp/tl-panel --input "$registered_dumps"
+```

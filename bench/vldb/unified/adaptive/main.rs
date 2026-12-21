@@ -29,6 +29,80 @@ fn main() {
     loaded.intersect(left, right, &mut work, &mut |_| true);
     assert_eq!(loaded.intersect_count(left, right, &mut work), 1);
     assert_eq!(loaded.aggregate(1, [0, 0, 0], &mut work), 0);
+    let owners = adaptive::Owners::new(
+        [(0, &[0, 1][..], &[3, u64::MAX][..])].into_iter(),
+        &mut work,
+    );
+    let view = loaded.rectangle(0, &mut work).unwrap();
+    let mut found = 0;
+    let projected = owners.project(&view, true, view.can_sweep(), &mut work, |_, mask, n| {
+        assert_eq!(mask, 1);
+        found += n;
+    });
+    assert_eq!(found, 2);
+    assert_eq!(
+        (projected.calls, projected.rows, projected.columns),
+        (1, 2, 2)
+    );
+    assert_eq!(
+        (projected.terminals, projected.planes, projected.budget),
+        (0, 0, 0)
+    );
+    let mut repeated = 0;
+    let shared = owners.bounded(
+        &view,
+        1,
+        [0, u64::MAX],
+        Some(bytes.len() as u64),
+        &mut work,
+        |_, m, n| {
+            assert_eq!(m, 1);
+            repeated += n;
+        },
+    );
+    assert_eq!(found, repeated);
+    assert!(shared.axis_charge + shared.leaf_charge <= shared.axis_floor);
+    let frontier = [[(0, 1)].into(), [(3, 2)].into()];
+    for mode in [
+        adaptive::Expansion::Neighbors,
+        adaptive::Expansion::Split,
+        adaptive::Expansion::Exact,
+        adaptive::Expansion::Density,
+    ] {
+        let mut discovered = Default::default();
+        let mut cost = adaptive::Flow::default();
+        loaded.expand(0, &frontier, mode, &mut work, &mut cost, &mut discovered);
+        assert_eq!(discovered, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
+    }
+    for access in [
+        adaptive::Access::Local,
+        adaptive::Access::Handles,
+        adaptive::Access::Links,
+    ] {
+        let mut registry = adaptive::Registry::new(0, adaptive::Expansion::Neighbors, access);
+        let leaf: adaptive::Stored = registry
+            .store(Relation::open(&bytes).unwrap(), &mut work)
+            .unwrap();
+        let mut out = Default::default();
+        let mut cost = adaptive::Flow::default();
+        registry.expand(
+            std::iter::once(&leaf),
+            &frontier,
+            &mut work,
+            &mut cost,
+            &mut out,
+        );
+        assert_eq!(out, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
+        let receipt: adaptive::Residency = registry.receipt();
+        assert_eq!(
+            receipt.retained,
+            if access == adaptive::Access::Local {
+                0
+            } else {
+                2
+            }
+        );
+    }
     loaded.endpoint_counts(1, [0, 0, 0], &mut work, |_, _, _| {
         panic!("expected no endpoint")
     });

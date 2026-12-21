@@ -1,7 +1,13 @@
 //! The counting wrapper sees actual Read and Seek calls. Directory
 //! accounting and predicted bounds are computed by the reader itself.
+#[path = "group.rs"]
+pub(crate) mod group;
+#[path = "join.rs"]
+pub(crate) mod join;
 #[path = "prefix.rs"]
 pub(crate) mod prefix;
+#[path = "reach.rs"]
+pub(crate) mod reach;
 use crate::{
     contract::{Triple, Work, ORDERS},
     paged::{Archive, Query, Schedule, Traffic},

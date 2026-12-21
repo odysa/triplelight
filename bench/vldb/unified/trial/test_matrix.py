@@ -100,3 +100,62 @@ class Cases(unittest.TestCase):
                 self.assertTrue(proof["header"]["proof"])
                 self.assertFalse(timed["header"]["proof"])
                 self.assertEqual(timed["header"]["size"], build["header"]["size"])
+
+    @unittest.skipUnless(os.environ.get("RELATION_TRIAL"), "requires the trial binary")
+    def test_adaptive_layer(self):
+        binary = os.environ["RELATION_TRIAL"]
+        image = self.root / "strips"
+        request = self.root / "owners"
+        source = set(SPO.iter_unpack(self.path.read_bytes()))
+
+        def execute(tag, args, status="ok"):
+            folder = self.root / tag
+            receipt = run(folder, [binary, *args], {}, 20, sample=False)
+            self.assertEqual(receipt["status"], status, (folder / "stderr").read_text())
+            if status == "ok":
+                return json.loads((folder / "stdout").read_bytes())
+
+        execute("create", ["E-anchors", "build", str(self.path), str(image)])
+        lane = [
+            [[10, 0, 0], [MAX, 10, 9, 9]],
+            [[], [10]],
+            [[MAX, 10], [1, 9]],
+            [[9], [10]],
+        ]
+        command = ["E", "layer", str(image), str(request)]
+        configs = {
+            "local": ["neighbors", "split", "exact", "density"],
+            "handles": ["neighbors", "exact"],
+            "links": ["neighbors"],
+        }
+        for pred in (1, 3, MAX):
+            lanes = lane * 15 + lane[:3] + [[[MAX, 0], [MAX]]]
+            counts = [
+                sum(p == pred and s in xs and o in ys for s, p, o in source)
+                for xs, ys in lanes
+            ]
+            mask = sum((n > 0) << i for i, n in enumerate(counts))
+            for access, modes in configs.items():
+                for mode in modes:
+                    for bounded in (False, True):
+                        conf = dict(
+                            predicate=pred,
+                            lanes=lanes,
+                            bounded=bounded,
+                            access=access,
+                            expansion=mode,
+                        )
+                        request.write_text(json.dumps(conf))
+                        row = execute(f"{pred}-{access}-{mode}-{bounded}", command)
+                        self.assertEqual(row["counts"], counts)
+                        self.assertEqual(row["existence"], [mask, mask])
+        for n, change in enumerate(
+            (
+                dict(lanes=[]),
+                dict(lanes=lane * 17),
+                dict(expansion="split"),
+                dict(access="bad"),
+            )
+        ):
+            request.write_text(json.dumps({**conf, **change}))
+            execute(f"misuse-{n}", command, "failed")

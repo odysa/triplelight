@@ -1,0 +1,198 @@
+//! One weighted batch with explicit duplicate replay and layer receipts.
+use super::{Archive, Meter, Traffic};
+use crate::{
+    adaptive::{Access, Expansion, Flow, Residency},
+    paged::{reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff},
+};
+use std::{
+    fs::{self, File},
+    io,
+    time::Instant,
+};
+
+fn number(bytes: &[u8]) -> u64 {
+    u64::from_le_bytes(bytes[..8].try_into().unwrap())
+}
+
+pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
+    let data = fs::read(trace)?;
+    assert!(data.len() >= 16);
+    let predicate = number(&data);
+    let star = match number(&data[8..]) {
+        0 => false,
+        1 => true,
+        _ => panic!("invalid closure"),
+    };
+    let (rows, tail) = data[16..].as_chunks::<24>();
+    assert!(tail.is_empty());
+    let pairs: Vec<_> = rows.iter().map(|r| [number(r), number(&r[8..])]).collect();
+    let expansion = match method {
+        "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" | "reach_prune"
+        | "reach_choose" | "reach_forced" | "joint_cache" | "joint_delay" | "joint_layer"
+        | "joint_label" | "joint_line" | "route_local" | "route_handles" | "route_links" => {
+            Expansion::Neighbors
+        }
+        "reach_split" => Expansion::Split,
+        "reach_exact" | "reach_packed" | "reach_fold" | "joint_exact" | "route_packed" => {
+            Expansion::Exact
+        }
+        "reach_density" | "reach_serial" => Expansion::Density,
+        _ => unreachable!(),
+    };
+    let access = match method {
+        "route_handles" | "route_packed" => Access::Handles,
+        "route_links" => Access::Links,
+        _ => Access::Local,
+    };
+    let search = Search {
+        access,
+        predicate,
+        star,
+        expansion,
+        serial: method == "reach_serial",
+    };
+    let mut meter = Meter {
+        file: File::open(path)?,
+        bytes: 0,
+        reads: 0,
+        seeks: 0,
+    };
+    let mut t = Traffic::default();
+    let started = Instant::now();
+    let mut archive = Archive::open(&mut meter, &mut t)?;
+    let billing = match method {
+        "reach_cache" | "joint_cache" => Some(Billing::Matched),
+        "reach_pair" => Some(Billing::Paired),
+        "reach_shared" | "reach_packed" => Some(Billing::Shared),
+        "reach_prune" => Some(Billing::Prune),
+        "reach_choose" | "reach_fold" | "joint_delay" => Some(Billing::Choose),
+        "reach_forced" => Some(Billing::Forced),
+        "joint_layer" => Some(Billing::Combined(Tariff::Layer(4096))),
+        "joint_label" | "route_local" | "route_handles" | "route_links" | "route_packed" => {
+            Some(Billing::Combined(Tariff::Position(8)))
+        }
+        "joint_line" | "joint_exact" => Some(Billing::Combined(Tariff::Position(64))),
+        _ => None,
+    };
+    let (accepted, flow, rounds, epochs, residency) = if let Some(plan) = billing {
+        let Account {
+            accepted,
+            epochs,
+            residency,
+            flow,
+        } = retained(&mut archive, search, &pairs, plan, &mut t)?;
+        (accepted, flow, Vec::new(), epochs, residency)
+    } else {
+        let Proofs {
+            accepted,
+            rounds,
+            flow,
+        } = reach(&mut archive, search, &pairs, &mut t)?;
+        (accepted, flow, rounds, Vec::new(), Residency::default())
+    };
+    let mass: u128 = accepted
+        .iter()
+        .map(|&i| u128::from(number(&rows[i][16..])))
+        .sum();
+    let ns = started.elapsed().as_nanos();
+    let Meter {
+        bytes,
+        reads,
+        seeks,
+        ..
+    } = meter;
+    let Traffic {
+        directory,
+        images,
+        leaves,
+        local: w,
+        schedule,
+        ..
+    } = t;
+    assert_eq!(bytes, directory + images);
+    assert_eq!(seeks, leaves + schedule.directory_calls);
+    let Flow {
+        words,
+        budget,
+        terminals,
+        tested,
+        direct,
+        complete,
+        pruned,
+        thresholds,
+        entries,
+    } = flow;
+    let layers: usize = rounds.iter().map(|r| 2 * r.selected.len()).sum::<usize>()
+        + epochs
+            .iter()
+            .flat_map(|e| e.advance)
+            .map(|v| v.count_ones() as usize)
+            .sum::<usize>();
+    let count = rounds.len() + epochs.len();
+    let route = method.starts_with("route_");
+    let extra = if route {
+        let Residency {
+            vertices,
+            slots,
+            links,
+            groups,
+            retained,
+            lookups,
+            probes,
+            hits,
+            ranks,
+            emitted,
+        } = residency;
+        format!(
+            r#","vertices":{vertices},"slots":{slots},"links":{links},"groups":{groups},"retained":{retained},"lookups":{lookups},"probes":{probes},"hits":{hits},"ranks":{ranks},"emitted":{emitted}"#
+        )
+    } else {
+        String::new()
+    };
+    println!(
+        r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"layers":{layers},"rounds":{count},"mass":{mass},"accepted":{accepted:?},"words":{words},"budget":{budget},"terminals":{terminals},"tested":{tested},"direct":{direct},"complete":{complete},"pruned":{pruned},"thresholds":{thresholds},"entries":{entries},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}{extra}}}"#,
+        w.decoded, w.sorted, w.buffered, w.read_bytes
+    );
+    for Round {
+        selected,
+        frontier,
+        positions,
+        reached,
+        inserted,
+        exhausted,
+        bytes,
+        leaves,
+        blocks,
+    } in rounds
+    {
+        println!(
+            r#"{{"selected":{selected:?},"frontier":{frontier:?},"positions":{positions:?},"reached":{reached:?},"inserted":{inserted:?},"exhausted":{exhausted:?},"bytes":{bytes},"leaves":{leaves},"blocks":{blocks}}}"#
+        );
+    }
+    for Epoch {
+        active,
+        advance,
+        missing,
+        opened,
+        paid,
+        dual,
+        forced,
+        residual,
+        digest,
+        visited,
+        executed,
+        positions,
+        work,
+    } in epochs
+    {
+        let extra = if route || method.starts_with("joint_") {
+            format!(r#","positions":{positions},"work":{work}"#)
+        } else {
+            String::new()
+        };
+        println!(
+            r#"{{"active":{active:?},"advance":{advance:?},"missing":{missing},"opened":{opened},"paid":{paid},"dual":{dual},"forced":{forced},"residual":{residual},"digest":{digest},"visited":{visited},"executed":{executed}{extra}}}"#
+        );
+    }
+    Ok(())
+}

@@ -1,11 +1,13 @@
 //! Experimental predicate-local, bidirectional edge ownership. The only
 //! dependency is the shared ID relation contract.
 mod bands;
-mod cut;
+pub(crate) use bands::{Expansion, Flow};
+pub(crate) mod cut;
 mod image;
 mod matrix;
 mod packed;
 mod query;
+pub(crate) use query::{Access, Owners, Registry, Residency, Stored};
 mod routing;
 mod streamed;
 mod tiles;

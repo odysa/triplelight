@@ -1,10 +1,39 @@
 //! Fixed-subject triangle counts. Local witnesses share the anchor
 //! fold. The other source bands receive matching endpoint segments
 //! through the inverse directory, with one pending mask per band.
+mod registered;
+pub(crate) use registered::Owners;
+
 use super::super::{matrix::Matrix, Relation};
 use crate::contract::{Triple, Work};
 
+/// A view of the fragments of one predicate. The caller supplies
+/// strictly sorted endpoint sets and owns the accumulated result.
+pub(crate) struct Rectangle<'a>(&'a [super::Part]);
+
+impl Rectangle<'_> {
+    pub(crate) fn add(&self, xs: &[u64], ys: &[u64], counts: &mut [u64], w: &mut Work) {
+        assert_eq!(ys.len(), counts.len());
+        for part in self.0 {
+            let rows = part.project_sources(xs, w);
+            if rows.is_empty() {
+                continue;
+            }
+            let (targets, positions) =
+                part.project_targets(ys.iter().enumerate().map(|(i, &y)| (y, i)), w);
+            if !targets.is_empty() {
+                part.count_columns(&rows, &targets, w, |i, n| counts[positions[i]] += n);
+            }
+        }
+    }
+}
+
 impl Relation {
+    pub(crate) fn rectangle(&self, predicate: u64, w: &mut Work) -> Option<Rectangle<'_>> {
+        let parts = self.matching(predicate, None, w);
+        (!parts.is_empty()).then_some(Rectangle(parts))
+    }
+
     /// Count (x,y) satisfying (s,p,x), (x,q,y), (s,r,y). A repeated y
     /// contributes once for each qualifying x.
     pub fn aggregate(&self, s: u64, predicates: Triple, w: &mut Work) -> u128 {
@@ -111,10 +140,9 @@ impl Relation {
         w: &mut Work,
         mut emit: impl FnMut(u64, u64, &mut Work) -> bool,
     ) {
-        let parts = self.matching(q, None, w);
-        if parts.is_empty() {
+        let Some(rectangle) = self.rectangle(q, w) else {
             return;
-        }
+        };
         let xs = self.bindings(s, p, w);
         if xs.is_empty() {
             return;
@@ -126,17 +154,7 @@ impl Relation {
         }
         let mut counts = vec![0u64; ys.len()];
         w.buffered += counts.len() as u64;
-        for part in parts {
-            let rows = part.project_sources(&xs, w);
-            if rows.is_empty() {
-                continue;
-            }
-            let (targets, positions) =
-                part.project_targets(ys.iter().enumerate().map(|(i, &y)| (y, i)), w);
-            if !targets.is_empty() {
-                part.count_columns(&rows, &targets, w, |i, n| counts[positions[i]] += n);
-            }
-        }
+        rectangle.add(&xs, ys, &mut counts, w);
         for (&y, n) in ys.iter().zip(counts) {
             if n > 0 && !emit(y, n, w) {
                 break;

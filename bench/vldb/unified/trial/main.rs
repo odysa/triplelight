@@ -2,6 +2,7 @@
 //! The production adapters and research formats are only linked in this trial.
 #[path = "../adaptive/mod.rs"]
 pub mod adaptive;
+mod layer;
 #[path = "../operations.rs"]
 mod operations;
 #[path = "../permutations.rs"]
@@ -160,6 +161,9 @@ fn main() -> io::Result<()> {
         ));
     }
     production::set_cache_budget_mb(128)?;
+    if args[0] == "E" && args[1] == "layer" {
+        return layer::run(&args);
+    }
     #[cfg(feature = "fiber")]
     if args[1] == "reach" {
         return match args[0].as_str() {

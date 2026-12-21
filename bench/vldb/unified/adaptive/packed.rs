@@ -13,6 +13,27 @@ pub(super) struct Packed {
 }
 
 impl Packed {
+    /// Charge the complete packed field up front. The accumulator
+    /// consumes each stored word at most once, including split codes.
+    pub(super) fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
+        w.read_bytes += (5 + 8 * self.words.len()) as u64;
+        let width = self.width;
+        let mask = (1u128 << width) - 1;
+        let mut bits = 0;
+        let mut pending = 0u128;
+        let mut words = self.words.iter();
+        (0..self.len).map(move |_| {
+            if bits < width {
+                pending |= u128::from(*words.next().unwrap()) << bits;
+                bits += 64;
+            }
+            let value = (pending & mask) as u64;
+            pending >>= width;
+            bits -= width;
+            value
+        })
+    }
+
     pub(super) fn new(values: &[u64]) -> Self {
         let max = values.iter().copied().max().unwrap_or(0);
         Self::with_limit(values, max)
@@ -90,6 +111,32 @@ pub(super) struct Axis {
 }
 
 impl Axis {
+    pub(super) fn sweep_bytes(&self) -> u64 {
+        13 + 8 * self.gaps.words.len() as u64
+    }
+
+    /// Lower bound on the work of rank(). Its 13-byte header
+    /// supplies the base, number of labels and packed gap width.
+    pub(super) fn probe_floor(&self, id: u64, in_bounds: bool) -> u64 {
+        if self.gaps.width == 0 {
+            return 13 + 9 * u64::from(id.saturating_sub(self.first) < self.len() as u64);
+        }
+        if id <= self.first {
+            return 13 + 17;
+        }
+        let steps = (self.len() + 1).ilog2();
+        13 + 17 * (u64::from(steps) + u64::from(in_bounds))
+    }
+
+    pub(super) fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
+        w.read_bytes += 8;
+        let base = self.first;
+        self.gaps
+            .sweep(w)
+            .enumerate()
+            .map(move |(i, gap)| base + i as u64 + gap)
+    }
+
     pub(super) fn new(values: &[u64]) -> Self {
         let first = values[0];
         let gaps: Vec<_> = values
@@ -186,4 +233,62 @@ pub(super) fn ones(mut word: u64) -> impl Iterator<Item = usize> {
         word &= word - 1;
         Some(i)
     })
+}
+
+#[test]
+fn sequential_reservoir_charges_each_word_once_at_all_widths() {
+    let mut seed = 0x2cba6c3946d16e2du64;
+    for bits in 0..=64 {
+        let limit = ((1u128 << bits) - 1) as u64;
+        for n in [0, 1, 2, 63, 64, 65, 127, 128, 129] {
+            let values: Vec<_> = (0..n)
+                .map(|_| {
+                    seed = seed.rotate_left(19).wrapping_mul(0x9e3779b97f4a7c15);
+                    seed & limit
+                })
+                .collect();
+            let field = Packed::with_limit(&values, limit);
+            let mut w = Work::default();
+            let got: Vec<_> = field.sweep(&mut w).collect();
+            assert_eq!(values, got);
+            assert_eq!(w.read_bytes, 5 + 8 * (n * bits as u64).div_ceil(64));
+        }
+    }
+}
+
+#[test]
+fn rank_floor_includes_successors_missing_ids_and_endpoint_extremes() {
+    for n in 1usize..=2048 {
+        for dense in [false, true] {
+            let step = if dense { 1 } else { 97 };
+            let labels: Vec<_> = (0..n as u64).map(|i| 3 + step * i).collect();
+            let axis = Axis::new(&labels);
+            let mut w = Work::default();
+            assert!(axis.sweep(&mut w).eq(labels.iter().copied()));
+            assert_eq!(w.read_bytes, axis.sweep_bytes());
+            let last = labels[n - 1];
+            for key in [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                last / 2,
+                last - 1,
+                last,
+                last + 1,
+                u64::MAX,
+            ] {
+                let before = w.read_bytes;
+                let result = axis.rank(key, &mut w);
+                assert_eq!(result, labels.binary_search(&key).ok());
+                let actual = w.read_bytes - before;
+                assert!(axis.probe_floor(key, false) <= actual);
+                if (3..=last).contains(&key) {
+                    assert!(axis.probe_floor(key, true) <= actual);
+                }
+            }
+        }
+    }
 }

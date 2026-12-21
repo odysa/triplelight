@@ -499,6 +499,57 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let data = args.next().unwrap();
     let arm = args.next().unwrap();
+    if matches!(
+        arm.as_str(),
+        "reach_neighbors"
+            | "reach_split"
+            | "reach_exact"
+            | "reach_density"
+            | "reach_serial"
+            | "reach_cache"
+            | "reach_pair"
+            | "reach_shared"
+            | "reach_packed"
+            | "reach_prune"
+            | "reach_choose"
+            | "reach_fold"
+            | "reach_forced"
+            | "joint_cache"
+            | "joint_delay"
+            | "joint_layer"
+            | "joint_label"
+            | "joint_line"
+            | "joint_exact"
+            | "route_local"
+            | "route_handles"
+            | "route_links"
+            | "route_packed"
+    ) {
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::reach::probe(&data, &arm, &trace).unwrap();
+        return;
+    }
+    if matches!(
+        arm.as_str(),
+        "many_single"
+            | "many_pages"
+            | "many_stars"
+            | "many_classes"
+            | "many_cut"
+            | "many_ranks"
+            | "many_planes"
+            | "many_sweep"
+            | "many_proof"
+            | "many_admit"
+            | "many_coalesce"
+            | "many_hybrid"
+    ) {
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::group::probe(&data, &arm, &trace).unwrap();
+        return;
+    }
     if arm == "disk" {
         let order = args.next().unwrap().parse().unwrap();
         let batch = args.next().unwrap().parse().unwrap();
@@ -519,6 +570,13 @@ fn main() {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
         scan_meter::prefix::probe(&data, batch, &trace).unwrap();
+        return;
+    }
+    if matches!(arm.as_str(), "join_forest" | "join_repeat" | "join_peel") {
+        let batch = args.next().unwrap().parse().unwrap();
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::join::probe(&data, &arm, batch, &trace).unwrap();
         return;
     }
     if arm == "stream" {

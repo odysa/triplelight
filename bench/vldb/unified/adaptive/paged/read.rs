@@ -1,9 +1,16 @@
+mod batch;
+pub(crate) use batch::{batch, Batch, Sharing};
+mod deferred;
+pub(crate) use deferred::Join;
+mod join;
 mod merge;
+pub(crate) mod reach;
 use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
 use crate::{
     adaptive::Relation,
     contract::{Index, Order, Triple, Work, ORDERS},
 };
+pub(crate) use join::{endpoint_counts, Witnesses};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// All file bytes are counted in addition to local index accesses.
@@ -150,6 +157,12 @@ impl<R: Read + Seek> Archive<R> {
         q: Query<'_>,
         t: &mut Traffic,
     ) -> io::Result<Vec<(Triple, Span)>> {
+        self.select(span, t, |entry, child| {
+            q.lower(&entry).map(|key| (key, child))
+        })
+    }
+
+    fn directory(&self, span: Span) -> io::Result<(u64, u64)> {
         // This height spans at most 64 children and all but the last
         // child contain a complete power of 64 windows.
         let height = span.height - 1;
@@ -157,6 +170,17 @@ impl<R: Read + Seek> Archive<R> {
         let n = span.rows.div_ceil(width);
         let len = n * DESCRIPTOR as u64 + CHECK as u64;
         guard(n > 0 && n <= ARITY as u64 && len < span.bytes)?;
+        Ok((width, len))
+    }
+
+    fn select<T>(
+        &mut self,
+        span: Span,
+        t: &mut Traffic,
+        mut keep: impl FnMut(Entry, Span) -> Option<T>,
+    ) -> io::Result<Vec<T>> {
+        let (width, len) = self.directory(span)?;
+        let height = span.height - 1;
         let at = span.start + (span.bytes - len);
         self.source.seek(SeekFrom::Start(at))?;
         let mut data = vec![0u8; len as usize];
@@ -177,8 +201,8 @@ impl<R: Read + Seek> Archive<R> {
                 rows,
                 height,
             };
-            if let Some(key) = q.lower(&entry) {
-                out.push((key, child));
+            if let Some(item) = keep(entry, child) {
+                out.push(item);
                 t.local.buffered += 1;
             }
             start += entry.bytes;
