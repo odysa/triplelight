@@ -33,7 +33,7 @@ fn capacity_probe() {
     let blocks = ROWS.div_ceil(256) as usize;
     let mut plan = Plan::allocate(blocks).unwrap();
     for (i, slot) in plan.slots.iter_mut().enumerate() {
-        slot.offset = i as u64 + 1;
+        slot.place(i as u64 + 1);
     }
     let buckets: Buckets = (0..P as u64)
         .map(|i| {
@@ -121,9 +121,15 @@ fn resource_veto_and_corruption_are_distinct_and_do_not_publish() {
         assert!(!path.exists());
     }
     let input = Inputs::open(&dir, required, true).unwrap().unwrap();
-    let plan = Plan::collect(&input, true, [("unpriced", price)], true)
-        .unwrap()
-        .unwrap();
+    let plan = Plan::collect(
+        &input,
+        true,
+        [("unpriced", price)],
+        true,
+        schedule::Mode::Off,
+    )
+    .unwrap()
+    .unwrap();
     let osp = fs::read(dir.join("osp")).unwrap();
     let mut changed = osp.clone();
     changed[HEADER as usize + 1] ^= 1;
