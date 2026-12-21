@@ -1643,3 +1643,260 @@ python3 -B -m "$proof.contact_traces" "$private/retire" --policy retire \
 python3 -B -m "$proof.retire_units" "$private/unit.log" \
     | cmp - "$out/retire-units.json"
 ```
+
+## Suppressing positive exceptions without a pair table
+
+The [activation experiment](../bench/vldb/crj/rectangle_proof/activation.py)
+targets the positive obstruction above. Use ordinary unrestricted
+meeting, the larger endpoint factor as the logical rows and the same
+live prelude, group order, reservations and weighted ledger. Write $m$
+and $n$ for the two distinct role counts and $E$ for the number of
+private events including end markers. Each reached set contains only
+vertices reached by **positive-length** walks. The first arrivals
+$f_s$ and $r_t$ are fixed through the remainder of the sweep.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Static first-contact groups] --> B[Visit remaining cells]
+    B --> C[Retire exhausted roles]
+  end
+  subgraph After
+    D[Preclose exhausted columns] --> G[Global successor]
+    G --> L[Local successor for first row label]
+    L --> F[Current group and singleton tests]
+    F --> P[Visit unknown cell]
+    P --> R[Retire or activate new proofs]
+    R --> G
+  end
+```
+
+**Forward tests.** First remove all nonempty columns already exhausted
+in the prelude. Their complete projections supply the usual credits to
+all opened rows. Unopened rows are still handled separately. When the
+next live column is $t$, skip its entire remaining group if $r_t=s$ or
+$F_s$ now reaches $r_t$. Otherwise skip $t$ alone if $F_s$ reaches $t$
+or $R_t$ reaches $s$. The free star identity is handled separately
+even if the same vertex is present in both factors.
+
+**Symmetric test.** Also skip $t$ when $R_t$ now reaches $f_s$.
+That arrival makes the whole class of rows with first label $f_s$
+positive at this column. Store one fact per distinct arrival, never
+one per implied pair. The membership ablation performs the same
+logical test one column at a time.
+
+Each skip either credits a reached endpoint, concatenates two
+positive-length walks or uses the preexisting identity rule. The
+aggregate already tentatively credited every live column, so taking
+a positive skip requires no mass updates. A negative explicit
+decision still subtracts its column mass. Column closure and full
+row replacement are unchanged. The old sweep would have obtained the
+same answer at each skip with zero advances. If it would have closed
+a column, that closure is already accounted for. A row that is
+exhausted during an explicit call is replaced immediately. Induction
+on the original order therefore gives the **same ordered events**,
+including reservation redemptions. Every surviving visit is in the
+original order. This preserves the private event guarantee and also
+applies up to an event budget failure.
+
+### Sparse successor bound
+
+Flatten first-label groups into immutable contiguous intervals.
+A global deletion occurs when a column retires. A local deletion
+at $(a,j)$ occurs when the reverse cursor of column ordinal $j$
+reaches a tracked row label $a$. Track labels used by at least
+$\theta\ge1$ opened rows. Other labels still use the symmetric test
+by membership. There are at most
+$P=\min(E,n\lfloor m/\theta\rfloor)$ distinct local facts. A
+successful membership skip on an untracked label can be charged at
+most $\theta-1$ times per reverse arrival.
+
+For the global deletions maintain maximal contiguous deleted spans.
+Each member points to its span, so one dereference gives the next
+live ordinal. Merging adjacent spans rewrites the smaller side.
+Each rewritten member at least doubles its span and has
+$O(\log(n+1))$ rewrites. Initially a local deletion points to the
+next ordinal. Starting at the global successor, follow the current
+label's local pointers and apply the global successor after each
+hop. Compress traversed local pointers to the answer, which can be
+the end sentinel. Every bypassed ordinal remains hidden because
+deletions only accumulate.
+
+For $Q$ lookups the number of local hops is
+$O((P+Q)\log(n+1))$. Fix a lookup returning ordinal $z$. At visited
+$j$, let $d$ be the old local pointer distance. If $z-j\ge 2d$,
+compression at least doubles that pointer's distance. This can
+happen logarithmically often per stored deletion. Otherwise the
+next visited ordinal is at least $j+d$, more than halving the
+distance remaining to $z$. The other hops never increase this
+distance. Hence there are only logarithmically many hops of the
+second kind per lookup. This elementary bound needs no assumptions
+on the interleaving of local and global deletions.
+
+Every explicit call either consumes a new event or sees a cached
+meeting involving neither first label and neither direct endpoint.
+Call the latter count $D$. Both roles are live at entry, so a negative
+cannot be cached. The call count is at most $E+D$. A skipped group
+charges one distinct row arrival or one group named $s$ per row.
+A skipped direct singleton charges a distinct arrival or the free
+identity. Add at most one terminal lookup per row and the untracked
+label charges. Thus $Q=O(m+\theta E+D)$. At fixed threshold the
+extra index space is $O(m+n+P)$ and expected bookkeeping work is
+$O((m+n+E+D)\log(n+1))$, excluding traversal and ordinary meeting
+tests. Hash operations use expected constant time. The reference
+does not time these operations.
+
+### Promoting a meeting
+
+Allow at most $k$ promoted vertices. After a positive explicit call
+with no direct or first-label explanation and no already shared
+promoted vertex, promote the first forward arrival present on the
+reverse side, if space remains. This works for a paid call as well
+as a cached one. Keep the base global successor and one additional
+layer for each nonempty subset of the promoted vertices. A layer
+also hides every column whose reverse cursor has reached a vertex
+of that subset. For each lookup, use exactly the subset reached by
+the current forward cursor. This can change within a row.
+
+Promotion forks existing layers, initializes their local pointers
+from the underlying deletion facts and applies the new permanent
+hiding rule. Copying arbitrary compressed jumps between incomparable
+subsets would be unsafe. Future reverse arrivals update the relevant
+layers. A hidden pair has a common witness, so the same induction
+applies. If all possible deep meeting vertices belong to a set of
+size at most $k$, then $D\le k$. Every cached deep visit must
+promote a previously unused vertex, or it would have been skipped.
+A paid promotion uses one of these vertices too. This conditional
+bound makes no assumption that the first promoted vertex will be
+the most useful one.
+
+This version pays for up to $2^k$ layers. Extra space is
+$O(m+n+E+2^k(n+P))$ including ordered forward arrival lists. The
+work bound with variable parameters is
+$O((m+n+\theta E+D+2^k(n+E))\log(n+1)+kQ)$.
+The scan to select a promoted vertex runs at most $k$ times.
+This is a small fixed-budget design. It does not justify promoting
+an unrestricted number of vertices.
+
+### How many witnesses are needed?
+
+The [fixtures](../bench/vldb/crj/rectangle_proof/activation_shapes.py)
+all have $n$ sources and $n$ targets with unit weights, directed plus
+and all answers true. Counts below price **private BFS events**,
+including list ends. All lower bounds use the most permissive
+retained meeting model.
+
+* **Delayed.** Use $s_i\to x_i\to H\to t_j$ with private $x_i$.
+  Each of $n$ disjoint pairs requires four events. Buying three
+  per forward role and one per reverse role attains $4n$. Once
+  a row reaches $H$ it can skip the remaining group.
+* **Shared.** In the shared bridge above, the forward test alone
+  still makes $(n^2+3n-2)/2$ calls. The symmetric test saves the
+  $\sum_{i=2}^n(i-2)$ calls to columns already reaching $A$,
+  leaving $3n-2$. The membership version still inspects those
+  column ordinals. Promoting $H$ saves the $n-1$ cached deep
+  meetings and leaves $2n-1$ calls.
+* **Barrier.** All sources point to $A$. Use $A\to g\to t_0$ and
+  give $g$ another $2n$ private predecessors ordered before $A$.
+  Every other $t_j$ has exactly two predecessors $d,A$ in that
+  order, where $d$ has no incoming edges. Put $g$ first among
+  the successors of $A$. In every row the first column requires
+  two paired advances. Its reverse role has still not reached $A$.
+  In row one each other column reaches $A$ on its second event,
+  while the row hits that target. Those columns now settle every
+  subsequent row even though the first column is unresolved at
+  the start of each. An immutable skipped prefix per row label can
+  never advance past that first column. Membership takes $n^2$
+  inspections while sparse jumps take $2n-1$. Work is $8n-2$.
+* **Private.** Use $s_i\to x_i\to H\to y_j\to t_j$, all $x_i,y_j$
+  private. The same disjoint-pair proof as for Shared gives $6n$.
+  No role exhausts. With unique first labels, every direct or
+  first-label skip needs a distinct arrival, up to a constant
+  factor. Even with both directions indexed this leaves
+  $n^2-O(E)$ calls. One promoted $H$ suffices for all deep meetings.
+* **Split.** In Private let each $x_i$ point to both $H_0,H_1$ in
+  that order. Give the first half of the $y_j$ predecessor $H_0$
+  only and the others $H_1$ only. The first pivot on the first
+  half cannot skip the second half. There are still
+  $n^2/2-O(E)$ calls with one pivot. Two pivots suffice.
+
+**Barrier optimum.** For $n\ge2$ use three events per forward
+role, one on the first reverse role and two on every other reverse
+role, costing $5n-1$. If all forward prefixes have length at least
+three, each omitted two-event reverse proof on $j>0$ requires
+*every* forward cursor to reach $t_j$ directly. These are distinct
+events beyond depth three and pay for the missing two events. An
+omitted first reverse role also requires another direct arrival
+at $t_0$. If some forward prefix is shorter than three, then
+$R_{t_0}$ must reach $A$ at depth at least $2n+3$, and every other
+reverse role needs at least two events. In addition, each source
+needs a forward first event or a distinct direct discovery in
+$R_{t_1}$ beyond depth two. These disjoint charges total at least
+$5n+1$.
+
+**Split optimum.** For even $n\ge8$ use four events per forward
+role and three per reverse role, costing $7n$. Suppose $q>0$
+forward roles stop before depth four. No such row has reached any
+$y_j$, so all reverse roles need at least three events. Every
+second-half reverse role must also reach all $q$ corresponding
+$x_i$ or their sources. It reaches $H_1$ at depth three, then
+uses an end marker and at least $q$ more events. The excess
+$(n/2)(1+q)$ pays for all $4q$ possibly missing forward events.
+Otherwise all forward roles already have depth four. Each reverse
+role shorter than three requires all forward roles to reach its
+own $y_j$ or $t_j$ beyond depth four, paying for at least three
+missing events each.
+
+### Activation checks
+
+[Run the audit](../bench/vldb/crj/rectangle_proof/activation_checks.py)
+from the repository root. It includes all 9,018 meeting cases from
+the earlier grid, seeded and extended families. The ledger also
+records every increase in ordinal inspections from tracking only
+repeated labels instead of all labels, by family and zero-based
+case index within that family's meeting stream.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
+python3 -B -m "$proof.activation_checks" | cmp - "$out/activation.json"
+```
+
+All 71,870 ordered events agree with retirement in each ablation.
+The [ledger](../bench/results/crj-rectangle-proof/activation.json)
+distinguishes explicit calls, ordinal inspections after the
+successor, local pointer hops and stored distinct local facts.
+These have different costs. A fact can have multiple physical
+copies when pivots are enabled.
+
+| Policy | Explicit | Inspections | Hops | Facts | Cached deep |
+|---|---:|---:|---:|---:|---:|
+| Retire | 11,597 | — | — | — | — |
+| Forward tests | 8,989 | 27,545 | 0 | 0 | 282 |
+| Membership | 7,860 | 27,545 | 0 | 0 | 282 |
+| Repeated labels | 7,860 | 19,604 | 9,601 | 5,298 | 282 |
+| All labels | 7,860 | 15,556 | 14,373 | 11,866 | 282 |
+| One pivot | 7,742 | 15,269 | 14,066 | 11,866 | 164 |
+| Two pivots | 7,668 | 15,083 | 13,876 | 11,866 | 90 |
+
+Restricting the index to repeated labels costs extra inspections
+on **2,933** cases. Conversely, the all-label index pays more
+pointer hops than the inspections it saves over membership on
+these small cases. Many promotions save no visits. The ablation
+measures logical operations, with no implication for elapsed time.
+
+The same audit compares every ablation and an independent explicit
+minimum cut at $n=2,8,128$. The table below reports **only** the
+executed controls at $n=32{,}768$ except duplicate counts. Delayed
+also ran with one pivot, and Barrier with one pivot, with identical
+events and visits and no promotions. The large optima follow the
+formulas above. The audit does not materialize a billion-pair
+oracle or run quadratic control sweeps at that scale.
+
+| Family | Policy | OPT | Events | Explicit | Inspections | Hops |
+|---|---|---:|---:|---:|---:|---:|
+| Shared | All labels | 196,608 | 327,676 | 98,302 | 131,068 | 65,531 |
+| Shared | One pivot | 196,608 | 327,676 | 65,535 | 98,301 | 65,531 |
+| Delayed | Forward tests | 131,072 | 196,608 | 65,535 | 98,303 | 0 |
+| Barrier | All labels | 163,839 | 262,142 | 65,535 | 65,535 | 65,533 |
+| Private | One pivot | 196,608 | 327,676 | 131,065 | 131,065 | 0 |
+| Split | Two pivots | 229,376 | 393,208 | 163,830 | 163,830 | 0 |

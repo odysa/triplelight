@@ -71,10 +71,12 @@ class _Logged(_Product):
 
 
 class _Sweep(_Logged):
+    def _roster(self, columns, opened):
+        return _Buckets(self._right, columns), ()
+
     def _certificate(self, rows, columns):
         if self._active is None:
             return None
-        active = _Buckets(self._right, columns)
         stats = self._result
         opened = {s: i for i, (s, cursor) in enumerate(self._left.items())
                   if cursor.first is not _UNOPENED and cursor.first is not None}
@@ -87,6 +89,19 @@ class _Sweep(_Logged):
                     if s in untouched and (self._plus or s != t):
                         mass[s] += columns[t]
         prepaid = Counter()
+        active, complete = self._roster(columns, opened)
+
+        def close(t, rank):
+            stats.closed_columns += 1
+            for v in self._right[t].reached:
+                if opened.get(v, -1) > rank and (self._plus or t != v):
+                    stats.future_pairs += 1
+                    prepaid[v] += 1
+                    mass[v] += columns[t]
+
+        for t in complete:
+            close(t, -1)
+            active.drop(t)
         for s, rank in opened.items():
             row = self._left[s]
             meeting = self._model == "meeting" or self._model == "first" and row.first not in self._domain
@@ -102,12 +117,7 @@ class _Sweep(_Logged):
                 column = self._right[t]
                 if column.done:
                     remove.append(t)
-                    stats.closed_columns += 1
-                    for v in column.reached:
-                        if opened.get(v, -1) > rank and (self._plus or t != v):
-                            stats.future_pairs += 1
-                            prepaid[v] += 1
-                            mass[v] += columns[t]
+                    close(t, rank)
                 if row.done:
                     stats.closed_rows += 1
                     stats.replaced_pairs += prepaid[s]
@@ -131,9 +141,8 @@ class _Sweep(_Logged):
         return total
 
 
-def evaluate(graph, sources, targets, *, model="meeting", plus=True, inverse=False,
-             transpose=None, budget=None, trace=None, decisions=None, retire=True):
-    """Run the live-anchor policy, optionally recording ordered private deliveries."""
+def _run(runner, stats, graph, sources, targets, *, model, plus=True, inverse=False,
+         transpose=None, budget=None, trace=None, decisions=None, **options):
     if model not in ("first", "meeting", "direct"):
         raise ValueError("unknown proof family")
     if budget is not None and (type(budget) is not int or budget < 0):
@@ -143,13 +152,11 @@ def evaluate(graph, sources, targets, *, model="meeting", plus=True, inverse=Fal
         transpose = len(rows) < len(columns)
     if transpose:
         rows, columns, inverse = columns, rows, not inverse
-    stats = Retired() if retire else GroupedResult()
     if not rows or not columns:
         stats.count = 0
         return stats
-    runner = _Sweep if retire else _Logged
     product = runner(graph, rows, columns, plus, inverse, model, stats, budget,
-                     trace=trace, decisions=decisions)
+                     trace=trace, decisions=decisions, **options)
     try:
         product.prepare(rows, columns, "groups")
         stats.count = product.count(rows, columns)
@@ -158,3 +165,11 @@ def evaluate(graph, sources, targets, *, model="meeting", plus=True, inverse=Fal
     except OverflowError:
         stats.failure = "overflow"
     return stats
+
+
+def evaluate(graph, sources, targets, *, model="meeting", plus=True, inverse=False,
+             transpose=None, budget=None, trace=None, decisions=None, retire=True):
+    """Run the live-anchor policy, optionally recording ordered private deliveries."""
+    runner, stats = (_Sweep, Retired()) if retire else (_Logged, GroupedResult())
+    return _run(runner, stats, graph, sources, targets, model=model, plus=plus, inverse=inverse,
+                transpose=transpose, budget=budget, trace=trace, decisions=decisions)
