@@ -1,0 +1,321 @@
+//! Same-process reverse-access comparison. Link the production adapter as
+//! an external crate. The succinct implementation itself remains std-only.
+use production::{contract, Production};
+#[path = "mod.rs"]
+mod succinct;
+
+use contract::{Index, Order, Triple, Work};
+use std::collections::{BTreeMap, BTreeSet};
+use std::hint::black_box;
+use std::time::Instant;
+use succinct::Relation;
+
+const POS: Order = [1, 2, 0];
+type Pair = [u64; 2];
+
+/// A specialized, fully materialized sorted POS index. Its two kernels
+/// share the same arrays. Neither is a general-purpose RDF store.
+struct Postings {
+    keys: Vec<(Pair, usize)>,
+    subjects: Vec<u64>,
+}
+
+impl Postings {
+    fn build(rows: &[Triple]) -> Self {
+        let mut sorted = rows.to_vec();
+        sorted.sort_unstable_by_key(|&[s, p, o]| [p, o, s]);
+        let mut subjects = Vec::with_capacity(rows.len());
+        let mut keys = Vec::new();
+        for group in sorted.chunk_by(|a, b| a[1..] == b[1..]) {
+            keys.push(([group[0][1], group[0][2]], subjects.len()));
+            subjects.extend(group.iter().map(|t| t[0]));
+        }
+        keys.shrink_to_fit();
+        Self { keys, subjects }
+    }
+    fn bytes(&self) -> usize {
+        std::mem::size_of_val(self)
+            + self.keys.capacity() * std::mem::size_of::<(Pair, usize)>()
+            + self.subjects.capacity() * 8
+    }
+    fn list(&self, key: Pair) -> &[u64] {
+        let Ok(i) = self.keys.binary_search_by_key(&key, |x| x.0) else {
+            return &[];
+        };
+        let end = self.keys.get(i + 1).map_or(self.subjects.len(), |x| x.1);
+        &self.subjects[self.keys[i].1..end]
+    }
+}
+
+fn gallop(list: &[u64], lo: u64) -> &[u64] {
+    let (mut l, mut h) = (0, 1);
+    while h < list.len() && list[h] < lo {
+        l = h + 1;
+        h = 2 * h + 1;
+    }
+    let last = h.min(list.len());
+    &list[l + list[l..last].partition_point(|&x| x < lo)..]
+}
+
+fn common(mut a: &[u64], mut b: &[u64], skip: bool) -> u64 {
+    let mut n = 0;
+    while let (Some(&x), Some(&y)) = (a.first(), b.first()) {
+        match x.cmp(&y) {
+            std::cmp::Ordering::Less => a = if skip { gallop(a, y) } else { &a[1..] },
+            std::cmp::Ordering::Greater => b = if skip { gallop(b, x) } else { &b[1..] },
+            std::cmp::Ordering::Equal => {
+                n += 1;
+                a = &a[1..];
+                b = &b[1..];
+            }
+        }
+    }
+    n
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Query {
+    Seek(Pair, u64),
+    Count(Pair, Pair),
+}
+
+impl Query {
+    fn reference(self, oracle: &BTreeMap<Pair, BTreeSet<u64>>) -> Option<u64> {
+        match self {
+            Self::Seek(key, lo) => oracle.get(&key)?.range(lo..).next().copied(),
+            Self::Count(a, b) => Some(match (oracle.get(&a), oracle.get(&b)) {
+                (Some(x), Some(y)) => x.intersection(y).count() as u64,
+                _ => 0,
+            }),
+        }
+    }
+
+    fn index(self, index: &impl Index, w: &mut Work) -> Option<u64> {
+        match self {
+            Self::Seek(key, lo) => index.seek(POS, &key, lo, w).map(|row| row[0]),
+            Self::Count(a, b) => Some(index.intersect_count((POS, a), (POS, b), w)),
+        }
+    }
+
+    fn plain(self, lists: &Postings, skip: bool) -> Option<u64> {
+        match self {
+            Self::Seek(key, lo) => {
+                let list = lists.list(key);
+                list.get(list.partition_point(|&x| x < lo)).copied()
+            }
+            Self::Count(a, b) => Some(common(lists.list(a), lists.list(b), skip)),
+        }
+    }
+}
+
+struct Group {
+    name: &'static str,
+    probes: Vec<(Query, Option<u64>)>,
+}
+
+/// Queries are generated once, outside every measured region. All answers
+/// use independently populated ordered sets, including absent lower bounds.
+fn workload(rows: &[Triple], count: usize) -> Vec<Group> {
+    let mut reference = BTreeMap::<_, BTreeSet<_>>::new();
+    for &[s, p, o] in rows {
+        reference.entry([p, o]).or_default().insert(s);
+    }
+    let mut heavy: Vec<Pair> = reference.keys().copied().collect();
+    heavy.sort_unstable_by_key(|k| (std::cmp::Reverse(reference[k].len()), *k));
+    heavy.truncate(64);
+    assert!(heavy.len() > 1);
+    let stars: Vec<_> = rows
+        .chunk_by(|a, b| a[0] == b[0])
+        .filter(|r| r.len() > 1)
+        .collect();
+    let mut seed = 0xc01d_5e1e_c7ed_cafeu64;
+    let mut choose = |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed as usize % n
+    };
+    let mut batches = BTreeMap::<&str, Vec<Query>>::new();
+    let mut append = |name: &'static str, q: Query| batches.entry(name).or_default().push(q);
+    for _ in 0..count {
+        let [s, p, o] = rows[choose(rows.len())];
+        let [t, q, u] = rows[choose(rows.len())];
+        let a = [p, o];
+        let b = [q, u];
+        let i = choose(heavy.len());
+        let big = heavy[i];
+        let other = heavy[(i + 1 + choose(heavy.len() - 1)) % heavy.len()];
+        append("seek_hit", Query::Seek(a, s));
+        append("seek_bound", Query::Seek(a, t));
+        append("seek_heavy", Query::Seek(big, s));
+        append("seek_after", Query::Seek(a, u64::MAX));
+        append("seek_missing", Query::Seek([p, 0], s));
+        append("count_edge", Query::Count(a, b));
+        append("count_heavy", Query::Count(big, other));
+        append("count_skew", Query::Count(big, b));
+        append("count_self", Query::Count(a, a));
+        if !stars.is_empty() {
+            let star = stars[choose(stars.len())];
+            let i = choose(star.len());
+            let [_, p, o] = star[i];
+            let [_, q, u] = star[(i + 1 + choose(star.len() - 1)) % star.len()];
+            append("count_overlap", Query::Count([p, o], [q, u]));
+        }
+    }
+    batches
+        .into_iter()
+        .map(|(name, queries)| Group {
+            name,
+            probes: queries
+                .into_iter()
+                .map(|q| (q, q.reference(&reference)))
+                .collect(),
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Strategy {
+    Native,
+    Succinct,
+    Array,
+    Gallop,
+}
+
+struct Panel {
+    native: Production,
+    succinct: Relation,
+    lists: Postings,
+}
+
+impl Panel {
+    fn answer(&self, arm: Strategy, q: Query, w: &mut Work) -> Option<u64> {
+        match arm {
+            Strategy::Native => q.index(&self.native, w),
+            Strategy::Succinct => q.index(&self.succinct, w),
+            Strategy::Array => q.plain(&self.lists, false),
+            Strategy::Gallop => q.plain(&self.lists, true),
+        }
+    }
+
+    fn run(&self, arm: Strategy, group: &Group, round: usize, slot: usize) {
+        let n = group.probes.len();
+        let mut samples = Vec::with_capacity(n);
+        let mut work = Work::default();
+        let offset = round * 997 % n;
+        let (direct, fallback) = self.native.packed_counts();
+        let mut nonempty = 0;
+        let mut matched = 0;
+        for step in 0..n {
+            let (q, expected) = group.probes[(step + offset) % n];
+            let timer = Instant::now();
+            let actual = black_box(self.answer(arm, black_box(q), &mut work));
+            samples.push(timer.elapsed().as_nanos());
+            assert_eq!(actual, expected, "{arm:?} {q:?}");
+            let hits = match q {
+                Query::Seek(..) => actual.is_some() as u64,
+                Query::Count(..) => actual.unwrap(),
+            };
+            nonempty += (hits != 0) as u64;
+            matched += hits;
+        }
+        let (d, f) = self.native.packed_counts();
+        let total = samples.iter().sum::<u128>();
+        samples.sort_unstable();
+        let q = |p: usize| samples[(n * p).div_ceil(100) - 1];
+        let bytes = if matches!(arm, Strategy::Succinct) {
+            work.read_bytes.to_string()
+        } else {
+            String::new()
+        };
+        println!(
+            "{round},{slot},{},{arm:?},{n},{nonempty},{matched},{total},{},{},{},{},{bytes},{},{}",
+            group.name,
+            q(50),
+            q(95),
+            q(99),
+            q(100),
+            d - direct,
+            f - fallback
+        );
+    }
+
+    /// Round 0 is an explicitly reported primer. The four-arm intersection
+    /// order and three-arm seek order rotate through all starting slots.
+    fn exercise(&self, groups: &[Group], rounds: usize) {
+        println!("round,slot,group,strategy,calls,nonempty,matched,ns,p50_ns,p95_ns,p99_ns,max_ns,read_bytes,native_direct,native_fallback");
+        for round in 0..=rounds {
+            for (i, group) in groups.iter().enumerate() {
+                let mut arms = vec![Strategy::Native, Strategy::Succinct, Strategy::Array];
+                if matches!(group.probes[0].0, Query::Count(..)) {
+                    arms.push(Strategy::Gallop);
+                }
+                let first = (round + i) % arms.len();
+                arms.rotate_left(first);
+                for (slot, arm) in arms.into_iter().enumerate() {
+                    self.run(arm, group, round, slot);
+                }
+            }
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<_> = std::env::args().collect();
+    assert_eq!(args.len(), 5, "reverse_bench rows.bin db probes rounds");
+    let q: usize = args[3].parse().unwrap();
+    let rounds: usize = args[4].parse().unwrap();
+    assert!(q > 0 && rounds > 0 && rounds.is_multiple_of(12));
+    production::set_cache_budget_mb(32).unwrap();
+    let bytes = std::fs::read(&args[1]).unwrap();
+    assert!(bytes.len().is_multiple_of(24));
+    let rows: Vec<Triple> = bytes
+        .as_chunks::<24>()
+        .0
+        .iter()
+        .map(|t| {
+            std::array::from_fn(|i| u64::from_le_bytes(t[i * 8..i * 8 + 8].try_into().unwrap()))
+        })
+        .collect();
+    drop(bytes);
+    assert!(rows.windows(2).all(|w| w[0] < w[1]) && rows.iter().flatten().all(|&x| x != 0));
+    let groups = workload(&rows, q);
+    let index = Relation::build(&rows);
+    let mut image = Vec::new();
+    index.write(&mut image).unwrap();
+    drop(index);
+    let panel = Panel {
+        native: Production::attach(&args[2]).unwrap(),
+        succinct: Relation::open(&image).unwrap(),
+        lists: Postings::build(&rows),
+    };
+    println!("# triples={} succinct_bytes={} pos_only_allocated={} cache_mib=32 queries={q} rounds={rounds}",rows.len(),image.len(),panel.lists.bytes());
+    drop(image);
+    drop(rows);
+    panel.exercise(&groups, rounds);
+}
+
+#[cfg(test)]
+mod controls {
+    use super::*;
+    #[test]
+    fn binary_and_galloping_match_independent_sets() {
+        for a in 0..128u32 {
+            let values = |mask: u32| {
+                (0..7)
+                    .filter_map(|i| (mask & (1 << i) != 0).then_some(i as u64 * 3))
+                    .collect::<Vec<_>>()
+            };
+            let left = values(a);
+            for x in 0..=21 {
+                assert_eq!(gallop(&left, x), &left[left.partition_point(|&v| v < x)..]);
+            }
+            for b in 0..128u32 {
+                let right = values(b);
+                let expected = (a & b).count_ones() as u64;
+                assert_eq!(common(&left, &right, false), expected);
+                assert_eq!(common(&left, &right, true), expected);
+            }
+        }
+    }
+}
