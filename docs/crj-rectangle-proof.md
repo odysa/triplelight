@@ -1472,3 +1472,174 @@ python3 -B -m "$proof.price_checks" --profile "$out/price-profile.jsonl"
 nice -n 12 python3 -B -m "$proof.price_profile" --rounds 4 > price.local.jsonl
 python3 -B -m "$proof.price_checks" --profile price.local.jsonl
 ```
+
+## Retiring exhausted exceptions
+
+The [retirement reference](../bench/vldb/crj/rectangle_proof/retirement.py)
+keeps the initial live-anchor prelude and the grouped exception
+order. Consider a successful execution with the roster available.
+An explicit visit can end with either or both roles exhausted.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    L[First-label buckets] --> X[Visit immutable exceptions]
+    X --> P[Check for a cached sign]
+  end
+  subgraph After
+    G[Surviving buckets] --> V[Visit remaining exception]
+    V --> C[Exhausted column]
+    C --> U[Unlink for later rows]
+    U --> A[Credit future opened hits]
+    V --> R[Exhausted row]
+    R --> S[Replace whole row from arrivals]
+    V --> B[Neither exhausted]
+    B --> G
+  end
+```
+
+* When the column exhausts, remove it from all future groups,
+  including any singleton lookup. For every distinct demanded
+  source reached by that reverse cursor, credit the column's weight
+  to the corresponding **later opened** row. Exclude any free
+  diagonal. Untouched rows have already been settled in reverse.
+  Deferring removal until the current row ends is equivalent,
+  because each column occurs once per row.
+* When the row exhausts, discard all its provisional mass, including
+  previous column credits. Replace it with the sum of demanded
+  target weights reached by that forward cursor. Stop this row.
+  This replacement also applies when the same visit retired a column.
+* Add free active star identities separately. Check the final
+  weighted arithmetic before exposing an answer. The reference
+  uses an exact wide mass during provisional additions. Budget or
+  overflow failure returns no scalar.
+
+**Proof of equivalence.** A complete tape gives the exact sign of
+every incident non-free pair by direct discovery or exhaustion.
+Every removed visit would thus have purchased nothing, including
+no reservation redemption. Induction in the original group order
+preserves the entire ordered sequence of private deliveries. A
+removed column has one sign per future row, with each new positive
+credited once from its distinct arrival. All negative contributions
+are zero. Full-row replacement supersedes every earlier credit
+to that row. Consequently the same weighted answer and competitive
+purchase bound hold. Fewer explicit visits do not imply fewer edges.
+
+### A sharp bound on negative visits
+
+Let $m,n$ be the logical factor sizes, $E$ the number of delivered
+events and $U^+$ the number of **positive** first-contact exceptions.
+Each explicit negative requires at least one full endpoint, so its
+row or column cannot occur in any later explicit visit. In the
+bipartite graph of explicit negative visits, the earliest edge in
+a cycle would have both endpoints still needed later. This is
+impossible. Hence the graph is a forest. The number of explicit
+visits is at most
+
+$$
+ U^++\max(0,m+n-1).
+$$
+
+A live bucket iterator encounters at most two excluded classes per
+row, plus at most two excluded singletons. Removing entries and
+empty classes is constant work per deletion with linked rosters.
+Every closed tape is scanned for distinct arrivals at most once for
+retirement. Thus expected bookkeeping is $O(m+n+E+U^+)$ besides
+the cost of the traversals and proof tests themselves. The early
+roster refusal path has no such bound.
+
+**Sharp family.** Use $n$ sources and $n$ targets with $2n$ private
+disjoint chains, directed out of each source and into each target.
+The first source and last target chains each have $n$ edges. All
+others have one. Every pair is negative. All first events are
+distinct arrivals, so the unretired sweep visits $n^2$ exceptions.
+The first row uses two more rounds at each of the first $n-1$
+columns, exhausting them. Its final two rounds exhaust the row.
+The last column then consumes two rounds per remaining row.
+Both endpoints finish on the final visit. Thus $2n-1$ visits
+suffice. All $10n-4$ events are still purchased. A negative
+rectangle requires all of at least one shore to exhaust, so the
+optimum is $5n-2$. The forest and competitive bounds are tight
+on the same instance.
+
+**Positive obstruction.** Instead use paths
+$s_i\to A\to H\to B\to t_j$ with the three interior vertices shared
+by every pair. All first contacts miss. At $n\ge2$ no role exhausts.
+The first pair reaches $H$ on both sides after three events each.
+Later pairs advance through the opposite first label at depth five.
+In row $i$, up to $i-2$ earlier columns already see $A$. For $i>1$
+column $i-1$ advances to $A$ as the row reaches $H$. Column $i$
+then agrees at $H$. If present, column $i+1$ advances to $H$ as
+the row reaches $B$. Every later column has $B$ already. The
+last role in each orientation ends at depth three and every other
+role at depth five. Work is $10n-4$ with **all $n^2$ visits**.
+Each diagonal pair needs at least six total events, since a direct
+hit needs at least seven and any meeting spans four edges with at
+least two list ends. Buying every role through $H$ attains $6n$.
+This separates positive and negative visits at equal event counts.
+
+### Retirement checks
+
+The [reference ledger](../bench/results/crj-rectangle-proof/retire.json)
+compares both orders with independent relational closure. Each new
+explicit stream is an ordered subsequence of the original, with
+the same signs. The checks compare every private delivery by role,
+root, value and exhaustion, including repeated end markers. They
+also test the stronger per-edge assertion about later visits,
+both closures, orientation changes, missing IDs, checked overflow
+and budget refusal.
+
+| Family | Cases | Grouped visits | Retired visits | Explicit negatives | Cases saving visits |
+|---|---:|---:|---:|---:|---:|
+| Grid | 15,360 | 14,736 | 13,170 | 5,010 | 1,320 |
+| Seeded | 2,000 | 11,616 | 10,556 | 915 | 342 |
+| Extended | 10,000 | 31,705 | 28,475 | 2,341 | 793 |
+
+All 313,311 events agreed. The 36 larger synthetic controls used the
+same count formulas as pricing. Interleaved dropped from 229,376
+visits to seven in each direction. At $n=32{,}768$ the private
+chains used 65,535 visits and 327,676 events for 1,073,741,824
+cells. The latter unretired visit count is analytic. Only sizes two
+and 128 were run with both methods for the chains and bridge.
+
+At native source `bfaf463ef6dc7391bfb2133a8b10a65e05154656` the
+[weighted trace check](../bench/results/crj-rectangle-proof/contact-retire.json)
+covered 28 embedded executions. Visits fell from 80 to 72 with the
+same 316 events. It verifies that an omitted residual cell has a
+proof **at the point of omission**. The
+[unit dispatch check](../bench/results/crj-rectangle-proof/retire-units.json)
+compares 19 additional injected runs with a separate reconstruction
+of their integer graphs, axes, weights, traversal summaries and
+roster charges. The unit dispatch carries no answer scalar. The
+native asserts check their expected counts, and the reference
+computes them separately. Both capture sets reproduced on a second
+run. These plus-only checks do not establish HTTP performance or
+memory use outside the charged structures.
+
+The two directions of Blocks originally visited 1,344 cells each.
+They now visit 80 and 74 at the same 2,744 and 2,544 purchases.
+They issue 317 and 282 future credits, of which 293 and 240 are
+later superseded by whole-row replacement. A small additional
+case checks a prepaid first-direct singleton replaced in exactly
+this way. A separate test ensures a positive unopened row does
+not receive another credit. On the tested 64-bit build the charged
+roster is $516+16m+4n+28g$ bytes for $g$ distinct live labels,
+including a per-row ledger. This can cost more than the unretired
+group index.
+
+Use the earlier capture setup with the corresponding native checkout
+and weighted test worker. The unit command selects the 64-bit
+`triplelight-exec` library test executable.
+
+```sh
+python3 -B -m "$proof.retire_checks" | cmp - "$out/retire.json"
+python3 -B -m "$proof.capture_weighted" "$private/retire" \
+    --factor contact-retire --root "$native" --worker "$worker" \
+    --profile "$profile" --library "$library"
+python3 -B -m "$proof.contact_traces" "$private/retire" --policy retire \
+    | cmp - "$out/contact-retire.json"
+"$unit" path::crj::rectangle::tests::contact:: --test-threads 1 \
+    --nocapture > "$private/unit.log"
+python3 -B -m "$proof.retire_units" "$private/unit.log" \
+    | cmp - "$out/retire-units.json"
+```

@@ -97,6 +97,45 @@ def _certificate(job, rows, columns, pair, live):
     return complete, counters
 
 
+def _retire(job, rows, columns, candidates, closure):
+    # Explicitly inspect every skipped cell on tiny traces. A skipped cell
+    # must be settled by an already exhausted role before visiting it.
+    first = _first(job, job.row)
+    later = {s: i for i, s in enumerate(rows) if first.get(s) is not None}
+    prepaid = Counter()
+    closed, unlinked = set(), set()
+    fields = Counter(forward_pairs=0, future_pairs=0, replaced_pairs=0, negative_pairs=0)
+    visited, decisions = [], []
+    for key in candidates:
+        s, t = key[job.row], key[job.anchor]
+        if s in closed or t in unlinked:
+            answer = job._answer(key)
+            if answer is None or answer[1] != (key[1] in closure[key[0]]):
+                raise ArithmeticError("retirement hid an unresolved or wrong answer")
+            continue
+        visited.append(key)
+        result = job.resolve(key)
+        decisions.append(result)
+        paths = job._paths(key)
+        full = [p.done(k) for p, k in zip(paths, job._depths(key), strict=True)]
+        if not result[-1]:
+            if not any(full):
+                raise ArithmeticError("negative had no exhausted endpoint")
+            fields["negative_pairs"] += 1
+        if full[job.anchor]:
+            unlinked.add(t)
+            for v in rows:
+                if later.get(v, -1) > later[s] and v in paths[job.anchor].arrival:
+                    prepaid[v] += 1
+                    fields["future_pairs"] += 1
+        if full[job.row]:
+            closed.add(s)
+            fields["forward_pairs"] += sum(u in paths[job.row].arrival for u in columns)
+            fields["replaced_pairs"] += prepaid[s]
+    fields.update(closed_rows=len(closed), closed_columns=len(unlinked))
+    return visited, decisions, fields
+
+
 def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, policy):
     live = policy != "sample"
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
@@ -121,10 +160,11 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
     cells = [pair(s, t) for s, t in product(rows, columns)]
     if "contact_policy" in log or live:
         prefix.update(policy=policy, **extras)
-        if log["contact_index_declined"] or (log["contact_index_bytes"] > 0) != (policy == "groups" and not certified):
+        expected_index = policy in ("groups", "retire") and not certified
+        if log["contact_index_declined"] or (log["contact_index_bytes"] > 0) != expected_index:
             raise ValueError("missing grouping index or unexpected allocation")
     visited = [] if certified else cells
-    if policy == "groups":
+    if policy in ("groups", "retire"):
         visited = _exceptions(job, rows, columns, pair)
         prefix["bulk"] = len(cells) - len(visited)
         if (not visited) != certified:
@@ -134,7 +174,12 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
         proof = job._answer(key)
         if proof is None or proof[1] != (key[1] in closure[key[0]]):
             raise ArithmeticError("bulk certificate hides an unresolved or wrong answer")
-    decisions = [job.resolve(key) for key in visited]
+    if policy == "retire":
+        visited, decisions, changes = _retire(job, rows, columns, visited, closure)
+        prefix.update(changes)
+        prefix["bulk"] = len(cells) - len(visited)
+    else:
+        decisions = [job.resolve(key) for key in visited]
     if any(answer != (t in closure[s]) for _, s, t, _, answer in decisions):
         raise ArithmeticError("residual sign differs from independent transitive closure")
     expected = dict(v=1, strategy=mode, plus=True, inverse=inverse, predicate_known=True,
@@ -171,6 +216,6 @@ def audit(directory, *, policy):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("private", type=Path)
-    parser.add_argument("--policy", choices=("sample", "live", "groups"), default="sample")
+    parser.add_argument("--policy", choices=("sample", "live", "groups", "retire"), default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))
