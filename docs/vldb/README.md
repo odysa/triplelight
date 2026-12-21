@@ -89,3 +89,8 @@ file, omitting `--answers` and the path once installed in the tree.
 ```sh
 python3 -B -m docs.vldb.rescore --answers /path/to/answers.json
 ```
+
+The [per-run replay](rescore.md) also checks full timed logs from
+both deployments. It keeps additional completions, incomplete
+statuses, independently checked row counts and the separate
+single-blank reference for `c2rpqs/526` visible for each worker.

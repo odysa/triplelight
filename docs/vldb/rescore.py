@@ -18,7 +18,7 @@ COHORT = "d8bcc1c5f749b627ed02ef6e69b157e227749c708b0fd0c0a4300f2937f8d7fb"
 EXTRAS = {"c2rpqs/464", "c2rpqs/526"}
 
 
-def independent(path):
+def receipts(path):
     jena = reference("full")
     hdt = anchor_inputs()[0]["answers"]
     require(jena.keys() & hdt.keys() == {"c2rpqs/234"}
@@ -34,7 +34,11 @@ def independent(path):
     keys = sorted(batch.keys() - controls - EXTRAS)
     lines = "".join(key + "\n" for key in keys).encode()
     require(hashlib.sha256(lines).hexdigest() == COHORT, "supplement cohort")
-    return jena, hdt, {key: batch[key] for key in keys}
+    return jena, hdt, {key: batch[key] for key in keys}, {key: batch[key] for key in EXTRAS}
+
+
+def independent(path):
+    return receipts(path)[:3]
 
 
 def logs():
