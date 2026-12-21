@@ -1,7 +1,7 @@
 //! Successful projection work, separate from whole-query physical I/O.
 //! Preserve the cost of shared frames even when a speculative projection
 //! declines a mixed donor and the checked decoder must read both again.
-use super::{super::shared, TailSource};
+use super::{super::shared, TailSource, donor::Credit};
 use std::sync::OnceLock;
 
 pub(super) enum Delivery {
@@ -30,6 +30,10 @@ pub(super) struct Work {
     donor_bytes: u64,
     donor_rows: u64,
     donor_decoded_rows: u64,
+    reused_donors: u64,
+    avoided_bytes: u64,
+    grouped_calls: u64,
+    raw_overlap: u64,
 }
 
 impl Work {
@@ -47,6 +51,7 @@ impl Work {
         matched: usize,
         attempted: bool,
         path: Delivery,
+        credit: Credit,
     ) {
         self.frames += 1;
         self.payload_bytes += bytes.len() as u64;
@@ -78,10 +83,51 @@ impl Work {
             if ordinary {
                 self.donor_decoded_rows += rows as u64;
             }
+            self.reused(credit.lane);
+            self.grouped(credit.overlap, credit.lane);
+        }
+    }
+
+    /// Account for the omitted first donor of a speculative projection.
+    /// A mixed second donor still causes a full ordinary retry.
+    fn reused(&mut self, bytes: usize) {
+        if bytes != 0 {
+            self.reused_donors += 1;
+            self.avoided_bytes += bytes as u64;
+            self.donor_bytes -= bytes as u64;
+            self.donor_rows -= super::BLOCK_ROWS;
+        }
+    }
+
+    /// A grouped successor eliminates a positional call. Count its byte
+    /// overlap separately only when no lane certificate was available.
+    fn grouped(&mut self, overlap: usize, reused: usize) {
+        if overlap != 0 {
+            self.grouped_calls += 1;
+            if reused == 0 {
+                self.raw_overlap += overlap as u64;
+                self.donor_bytes -= overlap as u64;
+            } else {
+                debug_assert_eq!(overlap, reused);
+            }
         }
     }
 
     pub(super) fn report(self) {
+        if self.grouped_calls != 0 {
+            eprintln!(
+                "packed_run avoided_calls={} extra_bytes={}",
+                self.grouped_calls, self.raw_overlap,
+            );
+        }
+        if self.reused_donors != 0 {
+            eprintln!(
+                "packed_donor reused={} avoided_bytes={} avoided_rows={}",
+                self.reused_donors,
+                self.avoided_bytes,
+                self.reused_donors * super::BLOCK_ROWS
+            );
+        }
         if self.gap_mask_rows != 0 {
             let [w1, w2, w3, w4] = self.gap_widths;
             eprintln!(
@@ -114,6 +160,60 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reuse_saves_the_first_donor_even_when_the_second_declines() {
+        let mut work = Work::default();
+        let mut reference = [0; shared::REFERENCE];
+        reference[8] = 7;
+        reference[9] = 255;
+        reference[10..12].copy_from_slice(&61u16.to_le_bytes());
+        reference[16..18].copy_from_slice(&87u16.to_le_bytes());
+        work.add(
+            &reference,
+            256,
+            256,
+            true,
+            Delivery::Lane(TailSource::Shared),
+            Credit {
+                lane: 61,
+                overlap: 0,
+            },
+        );
+        assert_eq!((work.donor_bytes, work.donor_rows), (87, 256));
+        assert_eq!(work.donor_decoded_rows, 0);
+        work.add(
+            &reference,
+            256,
+            256,
+            true,
+            Delivery::Rows,
+            Credit {
+                lane: 61,
+                overlap: 61,
+            },
+        );
+        assert_eq!((work.donor_bytes, work.donor_rows), (322, 1024));
+        assert_eq!(work.donor_decoded_rows, 512);
+        assert_eq!((work.reused_donors, work.avoided_bytes), (2, 122));
+        assert_eq!((work.references, work.donor_retries), (2, 1));
+        assert_eq!((work.grouped_calls, work.raw_overlap), (1, 0));
+        // Prior donor mixed, its raw bytes are still in the group. The
+        // input must be visited again, despite omitting the physical read.
+        work.add(
+            &reference,
+            256,
+            256,
+            true,
+            Delivery::Rows,
+            Credit {
+                lane: 0,
+                overlap: 61,
+            },
+        );
+        assert_eq!((work.grouped_calls, work.raw_overlap), (2, 61));
+        assert_eq!((work.donor_bytes, work.donor_rows), (557, 2048));
+    }
+
+    #[test]
     fn count_mixed_donors_twice_but_only_one_decoded_projection() {
         let mut work = Work::default();
         let mut reference = [0u8; shared::REFERENCE];
@@ -121,7 +221,14 @@ mod tests {
         reference[9] = 63;
         reference[10..12].copy_from_slice(&300u16.to_le_bytes());
         reference[16..18].copy_from_slice(&87u16.to_le_bytes());
-        work.add(&reference, 127, 127, true, Delivery::Rows);
+        work.add(
+            &reference,
+            127,
+            127,
+            true,
+            Delivery::Rows,
+            Credit::default(),
+        );
         assert_eq!(work.donor_retries, 1);
         assert_eq!(work.donor_bytes, 774);
         assert_eq!((work.donor_rows, work.donor_decoded_rows), (640, 320));
@@ -131,10 +238,32 @@ mod tests {
             127,
             true,
             Delivery::Lane(TailSource::Shared),
+            Credit::default(),
         );
-        work.add(&reference, 127, 82, false, Delivery::Rows);
-        work.add(&[0; 90], 256, 256, true, Delivery::Lane(TailSource::Gap));
-        work.add(&[0; 283], 256, 256, false, Delivery::Mask);
+        work.add(
+            &reference,
+            127,
+            82,
+            false,
+            Delivery::Rows,
+            Credit::default(),
+        );
+        work.add(
+            &[0; 90],
+            256,
+            256,
+            true,
+            Delivery::Lane(TailSource::Gap),
+            Credit::default(),
+        );
+        work.add(
+            &[0; 283],
+            256,
+            256,
+            false,
+            Delivery::Mask,
+            Credit::default(),
+        );
         assert_eq!((work.frames, work.payload_bytes), (5, 439));
         assert_eq!((work.matched_rows, work.frame_rows), (848, 893));
         assert_eq!(

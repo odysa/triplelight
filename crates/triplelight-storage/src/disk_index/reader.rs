@@ -2,6 +2,7 @@
 //! uncached verification runs share all decoding and integrity checks.
 
 mod access;
+mod donor;
 mod fetch;
 
 use super::{
@@ -120,7 +121,7 @@ where
         mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
     ) -> io::Result<()> {
         let mut rows = Vec::new();
-        self.visit_frames(blocks, READ_BYTES, |i, n, bytes| {
+        self.visit_frames(blocks, READ_BYTES, |i, n, bytes, _| {
             timed_read(READ_INDEX, || self.decode_checked(i, n, bytes, &mut rows))?;
             visit(&rows)
         })
@@ -130,7 +131,7 @@ where
         &self,
         blocks: std::ops::Range<usize>,
         read_limit: usize,
-        mut visit: impl FnMut(usize, usize, &[u8]) -> io::Result<()>,
+        mut visit: impl FnMut(usize, usize, &[u8], &[u8]) -> io::Result<()>,
     ) -> io::Result<()> {
         if blocks.start > blocks.end || blocks.end > self.block_count() {
             return Err(invalid("block out of range"));
@@ -165,7 +166,9 @@ where
             for i in start..end {
                 let next = offset + self.blocks[i].length as usize;
                 let n = (self.rows - i as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
-                visit(i, n, &buf[offset..next])?;
+                // Lookahead never crosses this physical read or a gap in
+                // the selected logical windows.
+                visit(i, n, &buf[offset..next], &buf[offset..size])?;
                 offset = next;
             }
             start = end;
@@ -234,8 +237,20 @@ impl DiskIndex<3> {
         key: [TermId; 2],
         out: &mut [TermId; BLOCK_ROWS as usize],
     ) -> io::Result<Option<TailSource>> {
+        self.project_with(block, bytes, key, out, None, std::iter::empty()).map(|(source, _)| source)
+    }
+
+    fn project_with<'a>(
+        &self,
+        block: usize,
+        bytes: &[u8],
+        key: [TermId; 2],
+        out: &mut [TermId; BLOCK_ROWS as usize],
+        mut series: Option<&mut donor::Series<'_>>,
+        descriptors: impl Iterator<Item = &'a [u8]>,
+    ) -> io::Result<(Option<TailSource>, donor::Credit)> {
         if !self.supports_projected_tail() {
-            return Ok(None);
+            return Ok((None, donor::Credit::default()));
         }
         let Some(meta) = self.blocks.get(block) else {
             return Err(invalid("logical frame out of bounds"));
@@ -245,42 +260,26 @@ impl DiskIndex<3> {
         }
         self.verify_bytes(block, bytes)?;
         if self.last_keys[block][..2] != key {
-            return Ok(None);
+            return Ok((None, donor::Credit::default()));
         }
         let codec = self.codec.ok_or_else(|| invalid("missing lane codec"))?;
         let n = (self.rows - block as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
         let ids = &mut out[..n];
-        let source = if let Some(file) = &self.osp
+        let (source, saved) = if let Some(file) = &self.osp
             && bytes.len() == super::shared::REFERENCE
         {
-            let mut scratch = [TermId(0); BLOCK_ROWS as usize];
-            let mut filled = 0;
-            let mut mixed = false;
-            super::shared::visit_projection(file, bytes, n, |frame, count, selected| {
-                if mixed || codec.ordered_lane::<1>(frame, key, &mut scratch[..count])?.is_none() {
-                    mixed = true;
-                    return Ok(());
-                }
-                let part = &scratch[selected];
-                if filled != 0 && ids[filled - 1] >= part[0] {
-                    return Err(invalid("unordered OSP donor boundary"));
-                }
-                ids[filled..filled + part.len()].copy_from_slice(part);
-                filled += part.len();
-                Ok(())
-            })?;
-            if mixed {
-                return Ok(None);
+            let (complete, reused) = donor::Series::project(
+                (file, codec, key), block, bytes, ids, series.as_deref_mut(), descriptors,
+            )?;
+            if !complete {
+                return Ok((None, reused));
             }
-            if filled != n {
-                return Err(invalid("incomplete shared lane"));
-            }
-            TailSource::Shared
+            (TailSource::Shared, reused)
         } else {
             match codec.ordered_lane::<2>(bytes, key, ids)? {
-                None => return Ok(None),
-                Some(true) => TailSource::Gap,
-                Some(false) => TailSource::Plain,
+                None => return Ok((None, donor::Credit::default())),
+                Some(true) => (TailSource::Gap, donor::Credit::default()),
+                Some(false) => (TailSource::Plain, donor::Credit::default()),
             }
         };
         if ids[n - 1] != self.last_keys[block][2]
@@ -288,7 +287,10 @@ impl DiskIndex<3> {
         {
             return Err(invalid("wrong projected index fence"));
         }
-        Ok(Some(source))
+        if source == TailSource::Shared && let Some(s) = series {
+            s.commit(block, bytes, n);
+        }
+        Ok((Some(source), saved))
     }
 }
 
@@ -345,6 +347,35 @@ impl From<Range<u64>> for TailRange<'_> {
 }
 
 impl DiskIndex<3> {
+    /// Split the existing coalescing space between the local file and
+    /// optional raw donors. Do so before admitting posting workspace.
+    fn run_budget(&self) -> usize {
+        if self.osp.is_some()
+            && matches!(Projection::configured(), Projection::Shared | Projection::All)
+        {
+            donor::Series::run_budget()
+        } else {
+            0
+        }
+    }
+
+    /// Only an uninterrupted prefix of already selected complete POS
+    /// descriptors can authorize a grouped OSP read. Invalid metadata
+    /// stops planning. The ordinary logical validator reports it in order.
+    fn descriptors<'a>(
+        &'a self, block: usize, end: u64, key: [TermId; 2], raw: &'a [u8],
+    ) -> impl Iterator<Item = &'a [u8]> {
+        let complete = (end / BLOCK_ROWS) as usize;
+        (block..complete)
+            .zip(raw.as_chunks::<{ super::shared::REFERENCE }>().0)
+            .map_while(move |(rank, bytes)| {
+                (self.blocks[rank].length as usize == super::shared::REFERENCE
+                    && self.last_keys[rank][..2] == key
+                    && self.verify_bytes(rank, bytes).is_ok())
+                    .then_some(bytes.as_slice())
+            })
+    }
+
     /// Charge a posting build for the actual read cap plus its transient
     /// frame buffers. Return the cap with the row range so the reader and
     /// admission cannot choose different coalescing limits.
@@ -361,7 +392,8 @@ impl DiskIndex<3> {
         // Keep the normal cap on large pools. On a small pool, coalesce up
         // to an eighth of it, always allowing one legal triple frame.
         const MAX_FRAME: usize = 27 + 24 * BLOCK_ROWS as usize;
-        let mut cap = (limit / 8).clamp(MAX_FRAME, READ_BYTES);
+        let run = self.run_budget();
+        let mut cap = (limit / 8).clamp(MAX_FRAME, READ_BYTES - run);
         // Inspect at most 64 descriptors before admission. POS offsets are
         // not necessarily monotone, so an endpoint difference would be unsafe.
         if blocks.len() <= 64 {
@@ -370,7 +402,7 @@ impl DiskIndex<3> {
         // 6 KiB logical triples, 2 KiB projected lane, 2 KiB sparse repack,
         // 2 KiB codec scratch. A shared index can additionally read two raw
         // donors and hold decoded triples and an ordered donor lane.
-        let scratch = cap + (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 };
+        let scratch = run + cap + (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 };
         Ok((TailRange::All(rows, cap), scratch))
     }
 
@@ -396,10 +428,17 @@ impl DiskIndex<3> {
         let gap_mask = projection != Projection::Off
             && self.codec == Some(block_codec::Format::Adaptive)
             && *GAP_MASK.get_or_init(|| std::env::var("TL_PACKED_GAPS").as_deref() == Ok("words"));
+        let mut series = match (&self.osp, self.codec, projection) {
+            (Some(file), Some(codec), Projection::Shared | Projection::All) => {
+                donor::Series::configured(file, codec, prefix)
+            }
+            _ => None,
+        };
+        let read_limit = read_limit.min(READ_BYTES - self.run_budget());
         let mut lane = [TermId(0); BLOCK_ROWS as usize];
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
         let mut expected = None;
-        let mut visit = |i: usize, n: usize, bytes: &[u8]| {
+        let mut visit = |i: usize, n: usize, bytes: &[u8], raw: &[u8]| {
             if expected != Some(i) || i.is_multiple_of(16) { check() }
             expected = Some(i + 1);
             let base = i as u64 * BLOCK_ROWS;
@@ -407,6 +446,7 @@ impl DiskIndex<3> {
             let hi = (range.end - base).min(n as u64) as usize;
             timed_read(READ_INDEX, || {
                 let attempted = lo == 0 && hi == n && projection.accepts(bytes);
+                let mut credit = donor::Credit::default();
                 let delivered = if direct && lo == 0 && hi == BLOCK_ROWS as usize
                     && self.supports_lanes()
                     && block_codec::plain_tail(bytes, self.last_keys[i][2])
@@ -426,7 +466,15 @@ impl DiskIndex<3> {
                     accept(TailFrame::Gaps(gaps))?;
                     access::Delivery::Gaps(width, anchors)
                 } else if attempted
-                    && let Some(source) = self.project_tail(i, bytes, prefix, &mut lane)?
+                    && let Some(source) = (match series.as_deref_mut() {
+                        Some(s) => {
+                            let descriptors = self.descriptors(i, range.end, prefix, raw);
+                            let (kind, saved) = self.project_with(i, bytes, prefix, &mut lane, Some(s), descriptors)?;
+                            credit = saved;
+                            kind
+                        }
+                        None => self.project_tail(i, bytes, prefix, &mut lane)?,
+                    })
                 {
                     accept(TailFrame::Column(&lane[..n]))?;
                     access::Delivery::Lane(source)
@@ -438,7 +486,7 @@ impl DiskIndex<3> {
                     access::Delivery::Rows
                 };
                 if let Some(work) = work.as_mut() {
-                    work.add(bytes, n, hi - lo, attempted, delivered);
+                    work.add(bytes, n, hi - lo, attempted, delivered, credit);
                 }
                 Ok(())
             })
@@ -461,7 +509,7 @@ impl DiskIndex<3> {
                     }),
                     |rank, bytes| {
                         let n = (self.rows - rank as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
-                        visit(rank, n, bytes)
+                        visit(rank, n, bytes, &[])
                     },
                 )?;
             if !grouped {

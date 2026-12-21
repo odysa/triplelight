@@ -1,6 +1,9 @@
 //! Physical format of a POS block projected from one or two OSP frames.
 //! The encoder and decoder depend only on the immutable directory and
 //! the block codec. They never re-enter the index's cached read path.
+mod seam;
+pub(super) use seam::{Run, Seam};
+
 use super::{BLOCK_ROWS, DiskIndex, HEADER, invalid, read_exact_at_traced};
 use crate::{block_codec, model::TermId};
 use std::{fs::File, io, path::Path};
@@ -48,6 +51,18 @@ pub(super) fn visit_projection(
     source: &File,
     bytes: &[u8],
     n: usize,
+    visit: impl FnMut(&[u8], usize, std::ops::Range<usize>) -> io::Result<()>,
+) -> io::Result<()> {
+    visit_interval(source, None, bytes, n, visit)
+}
+
+// A run supplies only immutable raw bytes. Re-parse the actual descriptor,
+// bound the exact interval, and check both CRCs before any callback.
+fn visit_interval(
+    source: &File,
+    loaded: Option<(u64, &[u8])>,
+    bytes: &[u8],
+    n: usize,
     mut visit: impl FnMut(&[u8], usize, std::ops::Range<usize>) -> io::Result<()>,
 ) -> io::Result<()> {
     if bytes.len() != REFERENCE || !(1..=ROWS).contains(&n) {
@@ -69,8 +84,21 @@ pub(super) fn visit_projection(
     {
         return Err(invalid("invalid OSP reference"));
     }
-    let mut buf = [0; 2 * MAX_BYTES];
-    read_exact_at_traced(source, &mut buf[..sizes[0] + sizes[1]], offset, Some(4))?;
+    let size = sizes[0] + sizes[1];
+    let mut raw;
+    let buf = match loaded {
+        Some((start, cache)) => offset
+            .checked_sub(start)
+            .and_then(|at| usize::try_from(at).ok())
+            .and_then(|at| cache.get(at..))
+            .and_then(|tail| tail.get(..size))
+            .ok_or_else(|| invalid("OSP interval outside donor run"))?,
+        None => {
+            raw = [0; 2 * MAX_BYTES];
+            read_exact_at_traced(source, &mut raw[..size], offset, Some(4))?;
+            &raw[..size]
+        }
+    };
     for i in 0..=more {
         let at = 12 + 6 * i;
         let crc = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
