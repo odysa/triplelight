@@ -172,7 +172,9 @@ fn incremental_ownership_survives_growth_reordered_arrivals_and_reset() {
                 }
                 let mut flow = Flow::default();
                 assert_eq!(
-                    registry.expand(storage.iter(), &front, &mut work, &mut flow, &mut output),
+                    registry
+                        .expand(storage.iter(), &front, &mut work, &mut flow, &mut output)
+                        .unwrap(),
                     storage.len() as u64
                 );
                 assert_eq!(output, expected);
@@ -188,4 +190,59 @@ fn incremental_ownership_survives_growth_reordered_arrivals_and_reset() {
             assert_eq!(work.decoded, 0);
         }
     }
+}
+
+#[test]
+fn promotions_cover_registration_even_on_holes_and_disappearing_roles() {
+    let mut strips = Vec::new();
+    for scale in [1, 7, 89, 1613] {
+        let mut rows = Vec::new();
+        for k in 0..48u64 {
+            rows.push([scale * k, 1, 8_000 + 7 * k]);
+            rows.push([scale * k, 2, u64::MAX - k]);
+        }
+        strips.push(rows);
+    }
+    strips.push(vec![[0, 1, u64::MAX], [1, 1, 1], [u64::MAX, 1, 5]]);
+    let mut promoted = 0;
+    for fee in [12, 80, 256] {
+        let mut direct = Registry::new(1, Expansion::Neighbors, Access::Local);
+        let mut paid = Registry::new(1, Expansion::Neighbors, Access::Paid(fee));
+        let mut raw = vec![];
+        let mut linked = vec![];
+        let mut a = Work::default();
+        let mut b = Work::default();
+        for (k, rows) in strips.iter().enumerate() {
+            raw.push(direct.store(build(rows, 2), &mut a).unwrap());
+            linked.push(paid.store(build(rows, 2), &mut b).unwrap());
+            for iteration in 0..9 {
+                let front = std::array::from_fn(|side| {
+                    let range = match iteration {
+                        3 | 7 => 512,
+                        5 => 32,
+                        _ => 1,
+                    };
+                    (0..range)
+                        .map(|i| (if side == 1 { 8000 + i } else { 3 * i }, 1u64 << (i % 64)))
+                        .chain([(u64::MAX, 1), (k as u64, 2)])
+                        .collect()
+                });
+                let (before, old) = (a.read_bytes, b.read_bytes);
+                let (mut x, mut y) = (Default::default(), Default::default());
+                direct
+                    .expand(raw.iter(), &front, &mut a, &mut Flow::default(), &mut x)
+                    .unwrap();
+                paid.expand(linked.iter(), &front, &mut b, &mut Flow::default(), &mut y)
+                    .unwrap();
+                assert_eq!(x, y);
+                assert!(b.read_bytes - old <= a.read_bytes - before);
+            }
+        }
+        let stats = paid.receipt();
+        assert!(stats.floor >= stats.setup + stats.allowance);
+        assert_eq!(stats.allowance, stats.slots * u64::from(fee));
+        assert!(b.read_bytes + stats.floor - stats.setup <= a.read_bytes);
+        promoted += stats.groups;
+    }
+    assert!(promoted >= 3);
 }

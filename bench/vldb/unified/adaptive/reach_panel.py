@@ -31,7 +31,9 @@ JOINT = "tl-adaptive-reach-4"
 JOINT_METHODS = ("joint_cache","joint_delay","joint_layer","joint_label","joint_line","joint_exact")
 ROUTE="tl-adaptive-reach-5"
 ROUTE_METHODS=("route_local","route_handles","route_links","route_packed")
-SCHEDULES={ROUTE:ROUTE_METHODS,VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS,JOINT:JOINT_METHODS}
+SELECTIVE="tl-adaptive-reach-6"
+PAID_METHODS=("route_local","route_handles","route_links",*route_model.RATES)
+SCHEDULES={SELECTIVE:PAID_METHODS,ROUTE:ROUTE_METHODS,VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS,JOINT:JOINT_METHODS}
 PHYSICAL={BLOCKS:("cache","pair","shared"),DELAYED:("shared","prune","choose","forced")}
 BLOCK_CASES = (*CASES,"equal","unequal","varying")
 
@@ -66,7 +68,7 @@ def fixture(case,root,folder):
 def verify_blocks(plan,cost,rounds,forecast):
     arm = {"reach_packed":"shared","reach_fold":"choose","joint_delay":"choose",
            "joint_exact":"line"}.get(plan,plan.split("_",1)[1])
-    if plan in ROUTE_METHODS:
+    if plan in ROUTE_METHODS or plan in PAID_METHODS:
         arm="label"
         route_model.verify(plan,cost,forecast)
     ref = forecast[arm]
@@ -81,7 +83,7 @@ def verify_blocks(plan,cost,rounds,forecast):
             sum(r["opened"] for r in rounds)+1==cost["seeks"],"unpaid file reads")
     require(cost["ns"]>0 and cost["reads"]>=cost["seeks"] and
             cost["bytes"]==cost["images"]+cost["directory"],"file accounting")
-    if plan in JOINT_METHODS or plan in ROUTE_METHODS:
+    if plan in JOINT_METHODS or plan in ROUTE_METHODS or plan in PAID_METHODS:
         require(forecast["pure"]["total"]==best,"archive optimum disagrees")
         positions=sum(r["positions"] for r in rounds)
         work=sum(r["work"] for r in rounds)
@@ -102,6 +104,8 @@ def verify_blocks(plan,cost,rounds,forecast):
     handles = plan in ("route_handles","route_links")
     for k,value in metrics.items():
         expected=0 if (k=="decoded" and (transfer or handles)) or (k in ("entries","budget","terminals") and not transfer) else value
+        if k=="decoded" and plan in route_model.RATES:
+            expected-=cost["ranks"]
         require(cost[k]==expected,f"{k} {cost[k]} versus {expected}")
     require(cost["entries"]==cost["direct"]+cost["complete"]+cost["pruned"] and
             cost["words"]<=cost["budget"]<=10*cost["terminals"],"coordinate charges")
@@ -178,8 +182,10 @@ def run(args):
                     trace.write_bytes(struct.pack("<QQ",trial[0]["predicate"],0)+
                                       b"".join(struct.pack("<3Q",*d) for d in trial[1]))
                     row["trace_sha256"] = disk.sha(trace)
-                    if args.version in (JOINT,ROUTE):
+                    if args.version in (JOINT,ROUTE,SELECTIVE):
                         routes=route_model.AxisRoutes() if args.version==ROUTE else None
+                        if args.version==SELECTIVE:
+                            routes=route_model.PaidRoutes(source,data["rows"],trial[0]["predicate"],args.cap,args.mode)
                         row["forecast"] = joint_model.forecast(source,leaves,args.cap,args.mode,trial,routes)
                     elif args.version in PHYSICAL:
                         row["forecast"] = block_model.forecast(source,leaves,args.cap,args.mode,trial,PHYSICAL[args.version])
@@ -227,6 +233,13 @@ def replay(path):
         if head["format"]==VERSION:
             _,split,exact,density,_ = [r["events"][0]["words"] for r in plans[:len(METHODS)]]
             require(density<=exact<=split,"plane monotonicity")
+        if head["format"]==SELECTIVE:
+            local = plans[0]["events"][0]
+            for r in plans:
+                if r["task"] in route_model.RATES:
+                    c = r["events"][0]
+                    require(c["local_read_bytes"]+c["floor"]-c["setup"]<=local["local_read_bytes"],
+                            "local index read guarantee")
         for arm in methods:
             pair = [r for r in plans if r["task"]==arm]
             costs = [r["events"][0] for r in pair]
@@ -240,7 +253,7 @@ def replay(path):
                 fixed.update(dual=sum(e["dual"] for e in epochs),forced=sum(e["forced"] for e in epochs),
                              residual=epochs[-1]["residual"],minimum=build["forecast"]["oracle"]["forced"],
                              visited=sum(e["visited"] for e in epochs),executed=sum(e["executed"] for e in epochs))
-                if head["format"] in (JOINT,ROUTE):
+                if head["format"] in (JOINT,ROUTE,SELECTIVE):
                     terms=sum(e["positions"] for e in epochs)
                     bills={k:fixed["bytes"]-28+w*(terms if by_size else fixed["layers"])
                            for k,(w,by_size) in joint_model.RATES.items()}
@@ -268,6 +281,7 @@ def main():
     p.add_argument("--replay",action="store_true")
     group.add_argument("--joint",dest="version",action="store_const",const=JOINT)
     group.add_argument("--route",dest="version",action="store_const",const=ROUTE)
+    group.add_argument("--selective",dest="version",action="store_const",const=SELECTIVE)
     args = p.parse_args()
     if not args.cases:
         args.cases = CASES if args.version==VERSION else BLOCK_CASES
