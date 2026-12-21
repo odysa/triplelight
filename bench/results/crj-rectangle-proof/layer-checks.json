@@ -1,0 +1,190 @@
+{
+  "hidden": [
+    {
+      "depth": 1,
+      "lower": 5,
+      "ordinary": 6,
+      "shortcut": 5
+    },
+    {
+      "depth": 2,
+      "lower": 9,
+      "ordinary": 10,
+      "shortcut": 9
+    },
+    {
+      "depth": 3,
+      "lower": 13,
+      "ordinary": 14,
+      "shortcut": 13
+    },
+    {
+      "depth": 4,
+      "lower": 17,
+      "ordinary": 18,
+      "shortcut": 17
+    },
+    {
+      "depth": 5,
+      "lower": 21,
+      "ordinary": 22,
+      "shortcut": 21
+    },
+    {
+      "depth": 6,
+      "lower": 25,
+      "ordinary": 26,
+      "shortcut": 25
+    },
+    {
+      "depth": 7,
+      "lower": 29,
+      "ordinary": 30,
+      "shortcut": 29
+    },
+    {
+      "depth": 8,
+      "lower": 33,
+      "ordinary": 34,
+      "shortcut": 33
+    },
+    {
+      "depth": 9,
+      "lower": 37,
+      "ordinary": 38,
+      "shortcut": 37
+    },
+    {
+      "depth": 10,
+      "lower": 41,
+      "ordinary": 42,
+      "shortcut": 41
+    },
+    {
+      "depth": 11,
+      "lower": 45,
+      "ordinary": 46,
+      "shortcut": 45
+    },
+    {
+      "depth": 12,
+      "lower": 49,
+      "ordinary": 50,
+      "shortcut": 49
+    },
+    {
+      "depth": 13,
+      "lower": 53,
+      "ordinary": 54,
+      "shortcut": 53
+    },
+    {
+      "depth": 14,
+      "lower": 57,
+      "ordinary": 58,
+      "shortcut": 57
+    },
+    {
+      "depth": 15,
+      "lower": 61,
+      "ordinary": 62,
+      "shortcut": 61
+    },
+    {
+      "depth": 16,
+      "lower": 65,
+      "ordinary": 66,
+      "shortcut": 65
+    },
+    {
+      "depth": 32,
+      "lower": 129,
+      "ordinary": 130,
+      "shortcut": 129
+    },
+    {
+      "depth": 64,
+      "lower": 257,
+      "ordinary": 258,
+      "shortcut": 257
+    },
+    {
+      "depth": 128,
+      "lower": 513,
+      "ordinary": 514,
+      "shortcut": 513
+    }
+  ],
+  "prefix": [
+    {
+      "combined_beats_ends": 9689,
+      "combined_exact": 1988,
+      "combined_sum": 18215,
+      "cuts": 13747,
+      "ends_beats_layers": 0,
+      "ends_exact": 476,
+      "ends_sum": 7288,
+      "equal_beats_proportional": 0,
+      "graphs": 16,
+      "layers_beats_single": 0,
+      "layers_exact": 476,
+      "layers_sum": 7288,
+      "nodes": 2,
+      "packing_only_exact": 1059,
+      "packing_only_sum": 13544,
+      "products": 144,
+      "proportional_beats_equal": 136,
+      "single_exact": 476,
+      "single_sum": 7288,
+      "sum_opt": 36126,
+      "trials": 0
+    },
+    {
+      "combined_beats_ends": 8217,
+      "combined_exact": 1292,
+      "combined_sum": 25596,
+      "cuts": 10968,
+      "ends_beats_layers": 13,
+      "ends_exact": 532,
+      "ends_sum": 14990,
+      "equal_beats_proportional": 16,
+      "graphs": 512,
+      "layers_beats_single": 26,
+      "layers_exact": 530,
+      "layers_sum": 14977,
+      "nodes": 3,
+      "packing_only_exact": 643,
+      "packing_only_sum": 16585,
+      "products": 914,
+      "proportional_beats_equal": 521,
+      "single_exact": 529,
+      "single_sum": 14951,
+      "sum_opt": 56028,
+      "trials": 12
+    },
+    {
+      "combined_beats_ends": 15405,
+      "combined_exact": 976,
+      "combined_sum": 60172,
+      "cuts": 18865,
+      "ends_beats_layers": 48,
+      "ends_exact": 354,
+      "ends_sum": 38988,
+      "equal_beats_proportional": 94,
+      "graphs": 2000,
+      "layers_beats_single": 141,
+      "layers_exact": 351,
+      "layers_sum": 38939,
+      "nodes": 4,
+      "packing_only_exact": 475,
+      "packing_only_sum": 37366,
+      "products": 3773,
+      "proportional_beats_equal": 2528,
+      "single_exact": 347,
+      "single_sum": 38793,
+      "sum_opt": 164010,
+      "trials": 5
+    }
+  ],
+  "seed": 934
+}

@@ -1,0 +1,2277 @@
+{
+  "exhaustive": {
+    "forward_only": {
+      "capped": {
+        "bulk": 1092,
+        "calls": 6708,
+        "cheaper": 0,
+        "costlier": 0,
+        "events": 8448,
+        "exact": 266,
+        "optimal": 56,
+        "weak": 131
+      },
+      "center": {
+        "bulk": 1386,
+        "calls": 6294,
+        "cheaper": 4,
+        "costlier": 40,
+        "events": 8520,
+        "exact": 272,
+        "optimal": 56,
+        "weak": 153
+      },
+      "guarded": {
+        "bulk": 1092,
+        "calls": 6708,
+        "cheaper": 0,
+        "costlier": 0,
+        "events": 8448,
+        "exact": 266,
+        "optimal": 56,
+        "weak": 131
+      },
+      "match": {
+        "bulk": 0,
+        "calls": 7680,
+        "cheaper": 4,
+        "costlier": 40,
+        "events": 8520,
+        "exact": 272,
+        "optimal": 56,
+        "weak": 153
+      },
+      "pilot": {
+        "bulk": 1130,
+        "calls": 6550,
+        "cheaper": 2,
+        "costlier": 26,
+        "events": 8496,
+        "exact": 272,
+        "optimal": 58,
+        "weak": 143
+      },
+      "probe": {
+        "bulk": 0,
+        "calls": 7680,
+        "cheaper": 0,
+        "costlier": 0,
+        "events": 8448,
+        "exact": 266,
+        "optimal": 56,
+        "weak": 131
+      },
+      "row": {
+        "bulk": 0,
+        "calls": 7680,
+        "cheaper": 26,
+        "costlier": 617,
+        "events": 9878,
+        "exact": 149,
+        "optimal": 6,
+        "weak": 482
+      }
+    },
+    "forward_products": 1024,
+    "graphs": 512,
+    "transposes": 1024
+  },
+  "failures": [
+    {
+      "collision": false,
+      "length": 3,
+      "optimum": 15,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 18,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 18,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 12,
+          "matches": 3,
+          "paid": 30,
+          "price": {
+            "combined": 10,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 10,
+            "paid": 30,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 18,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 18,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 12,
+          "matches": 3,
+          "paid": 30,
+          "price": {
+            "combined": 10,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 10,
+            "paid": 30,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 18,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 18,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 18,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 18,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 18,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 18,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": true,
+      "length": 3,
+      "optimum": 15,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 26,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 26,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 12,
+          "matches": 3,
+          "paid": 30,
+          "price": {
+            "combined": 10,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 10,
+            "paid": 30,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 26,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 26,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 12,
+          "matches": 3,
+          "paid": 30,
+          "price": {
+            "combined": 10,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 10,
+            "paid": 30,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 12,
+          "matches": 2,
+          "paid": 30,
+          "price": {
+            "combined": 10,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 10,
+            "paid": 30,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 26,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 26,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 26,
+          "price": {
+            "combined": 11,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 9,
+            "paid": 26,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": false,
+      "length": 9,
+      "optimum": 39,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 42,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 42,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 36,
+          "matches": 3,
+          "paid": 78,
+          "price": {
+            "combined": 22,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 22,
+            "paid": 78,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 42,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 42,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 36,
+          "matches": 3,
+          "paid": 78,
+          "price": {
+            "combined": 22,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 22,
+            "paid": 78,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 42,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 42,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 42,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 42,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 42,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 42,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": true,
+      "length": 9,
+      "optimum": 39,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 50,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 50,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 36,
+          "matches": 3,
+          "paid": 78,
+          "price": {
+            "combined": 22,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 22,
+            "paid": 78,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 50,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 50,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 36,
+          "matches": 3,
+          "paid": 78,
+          "price": {
+            "combined": 22,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 22,
+            "paid": 78,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 36,
+          "matches": 2,
+          "paid": 78,
+          "price": {
+            "combined": 22,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 22,
+            "paid": 78,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 50,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 50,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 50,
+          "price": {
+            "combined": 23,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 21,
+            "paid": 50,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": false,
+      "length": 64,
+      "optimum": 259,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 262,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 262,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 256,
+          "matches": 3,
+          "paid": 518,
+          "price": {
+            "combined": 132,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 132,
+            "paid": 518,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 262,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 262,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 256,
+          "matches": 3,
+          "paid": 518,
+          "price": {
+            "combined": 132,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 132,
+            "paid": 518,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 262,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 262,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 262,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 262,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 262,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 262,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": true,
+      "length": 64,
+      "optimum": 259,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 270,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 270,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 256,
+          "matches": 3,
+          "paid": 518,
+          "price": {
+            "combined": 132,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 132,
+            "paid": 518,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 270,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 270,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 256,
+          "matches": 3,
+          "paid": 518,
+          "price": {
+            "combined": 132,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 132,
+            "paid": 518,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 256,
+          "matches": 2,
+          "paid": 518,
+          "price": {
+            "combined": 132,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 132,
+            "paid": 518,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 270,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 270,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 270,
+          "price": {
+            "combined": 133,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 131,
+            "paid": 270,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": false,
+      "length": 256,
+      "optimum": 1027,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 1030,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1030,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 1024,
+          "matches": 3,
+          "paid": 2054,
+          "price": {
+            "combined": 516,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 516,
+            "paid": 2054,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 1030,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1030,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 1024,
+          "matches": 3,
+          "paid": 2054,
+          "price": {
+            "combined": 516,
+            "ends": 0,
+            "equal": 0,
+            "layers": 0,
+            "packing_only": 516,
+            "paid": 2054,
+            "proportional": 0,
+            "single": 0
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 1,
+          "paid": 1030,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1030,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 1030,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1030,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 1,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 1030,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1030,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    },
+    {
+      "collision": true,
+      "length": 256,
+      "optimum": 1027,
+      "variants": {
+        "capped": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 1038,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1038,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "center": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 1024,
+          "matches": 3,
+          "paid": 2054,
+          "price": {
+            "combined": 516,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 516,
+            "paid": 2054,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "guarded": {
+          "bulk": 0,
+          "calls": 10,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 1,
+          "early": 0,
+          "matches": 1,
+          "paid": 1038,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1038,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "match": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 1024,
+          "matches": 3,
+          "paid": 2054,
+          "price": {
+            "combined": 516,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 516,
+            "paid": 2054,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "pilot": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 1024,
+          "matches": 2,
+          "paid": 2054,
+          "price": {
+            "combined": 516,
+            "ends": 3,
+            "equal": 3,
+            "layers": 3,
+            "packing_only": 516,
+            "paid": 2054,
+            "proportional": 3,
+            "single": 3
+          },
+          "residual": 8,
+          "witness": 7
+        },
+        "probe": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 6,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 1038,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1038,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        },
+        "row": {
+          "bulk": 0,
+          "calls": 9,
+          "compulsory": 0,
+          "count": 2,
+          "deferred": 0,
+          "early": 0,
+          "matches": 0,
+          "paid": 1038,
+          "price": {
+            "combined": 517,
+            "ends": 4,
+            "equal": 4,
+            "layers": 4,
+            "packing_only": 515,
+            "paid": 1038,
+            "proportional": 4,
+            "single": 4
+          },
+          "residual": 9,
+          "witness": null
+        }
+      }
+    }
+  ],
+  "limits": {
+    "complete": 7,
+    "invalid": 4,
+    "overflow": 1,
+    "refused": 348
+  },
+  "tight": [
+    {
+      "common": 32,
+      "denominator": 2,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 48,
+          "case": "upper",
+          "guarded": 64,
+          "n": 8
+        },
+        {
+          "baseline": 64,
+          "case": "lower",
+          "guarded": 48,
+          "n": 14
+        }
+      ]
+    },
+    {
+      "common": 48,
+      "denominator": 3,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 64,
+          "case": "upper",
+          "guarded": 80,
+          "n": 16
+        },
+        {
+          "baseline": 80,
+          "case": "lower",
+          "guarded": 64,
+          "n": 22
+        }
+      ]
+    },
+    {
+      "common": 48,
+      "denominator": 3,
+      "early": 32,
+      "numerator": 2,
+      "prices": [
+        {
+          "baseline": 80,
+          "case": "upper",
+          "guarded": 112,
+          "n": 8
+        },
+        {
+          "baseline": 112,
+          "case": "lower",
+          "guarded": 80,
+          "n": 22
+        }
+      ]
+    },
+    {
+      "common": 64,
+      "denominator": 4,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 80,
+          "case": "upper",
+          "guarded": 96,
+          "n": 24
+        },
+        {
+          "baseline": 96,
+          "case": "lower",
+          "guarded": 80,
+          "n": 30
+        }
+      ]
+    },
+    {
+      "common": 64,
+      "denominator": 4,
+      "early": 48,
+      "numerator": 3,
+      "prices": [
+        {
+          "baseline": 112,
+          "case": "upper",
+          "guarded": 160,
+          "n": 8
+        },
+        {
+          "baseline": 160,
+          "case": "lower",
+          "guarded": 112,
+          "n": 30
+        }
+      ]
+    },
+    {
+      "common": 80,
+      "denominator": 5,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 96,
+          "case": "upper",
+          "guarded": 112,
+          "n": 32
+        },
+        {
+          "baseline": 112,
+          "case": "lower",
+          "guarded": 96,
+          "n": 38
+        }
+      ]
+    },
+    {
+      "common": 80,
+      "denominator": 5,
+      "early": 32,
+      "numerator": 2,
+      "prices": [
+        {
+          "baseline": 112,
+          "case": "upper",
+          "guarded": 144,
+          "n": 24
+        },
+        {
+          "baseline": 144,
+          "case": "lower",
+          "guarded": 112,
+          "n": 38
+        }
+      ]
+    },
+    {
+      "common": 80,
+      "denominator": 5,
+      "early": 48,
+      "numerator": 3,
+      "prices": [
+        {
+          "baseline": 128,
+          "case": "upper",
+          "guarded": 176,
+          "n": 16
+        },
+        {
+          "baseline": 176,
+          "case": "lower",
+          "guarded": 128,
+          "n": 38
+        }
+      ]
+    },
+    {
+      "common": 80,
+      "denominator": 5,
+      "early": 64,
+      "numerator": 4,
+      "prices": [
+        {
+          "baseline": 144,
+          "case": "upper",
+          "guarded": 208,
+          "n": 8
+        },
+        {
+          "baseline": 208,
+          "case": "lower",
+          "guarded": 144,
+          "n": 38
+        }
+      ]
+    },
+    {
+      "common": 96,
+      "denominator": 6,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 112,
+          "case": "upper",
+          "guarded": 128,
+          "n": 40
+        },
+        {
+          "baseline": 128,
+          "case": "lower",
+          "guarded": 112,
+          "n": 46
+        }
+      ]
+    },
+    {
+      "common": 96,
+      "denominator": 6,
+      "early": 80,
+      "numerator": 5,
+      "prices": [
+        {
+          "baseline": 176,
+          "case": "upper",
+          "guarded": 256,
+          "n": 8
+        },
+        {
+          "baseline": 256,
+          "case": "lower",
+          "guarded": 176,
+          "n": 46
+        }
+      ]
+    },
+    {
+      "common": 112,
+      "denominator": 7,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 128,
+          "case": "upper",
+          "guarded": 144,
+          "n": 48
+        },
+        {
+          "baseline": 144,
+          "case": "lower",
+          "guarded": 128,
+          "n": 54
+        }
+      ]
+    },
+    {
+      "common": 112,
+      "denominator": 7,
+      "early": 32,
+      "numerator": 2,
+      "prices": [
+        {
+          "baseline": 144,
+          "case": "upper",
+          "guarded": 176,
+          "n": 40
+        },
+        {
+          "baseline": 176,
+          "case": "lower",
+          "guarded": 144,
+          "n": 54
+        }
+      ]
+    },
+    {
+      "common": 112,
+      "denominator": 7,
+      "early": 48,
+      "numerator": 3,
+      "prices": [
+        {
+          "baseline": 160,
+          "case": "upper",
+          "guarded": 208,
+          "n": 32
+        },
+        {
+          "baseline": 208,
+          "case": "lower",
+          "guarded": 160,
+          "n": 54
+        }
+      ]
+    },
+    {
+      "common": 112,
+      "denominator": 7,
+      "early": 64,
+      "numerator": 4,
+      "prices": [
+        {
+          "baseline": 176,
+          "case": "upper",
+          "guarded": 240,
+          "n": 24
+        },
+        {
+          "baseline": 240,
+          "case": "lower",
+          "guarded": 176,
+          "n": 54
+        }
+      ]
+    },
+    {
+      "common": 112,
+      "denominator": 7,
+      "early": 80,
+      "numerator": 5,
+      "prices": [
+        {
+          "baseline": 192,
+          "case": "upper",
+          "guarded": 272,
+          "n": 16
+        },
+        {
+          "baseline": 272,
+          "case": "lower",
+          "guarded": 192,
+          "n": 54
+        }
+      ]
+    },
+    {
+      "common": 112,
+      "denominator": 7,
+      "early": 96,
+      "numerator": 6,
+      "prices": [
+        {
+          "baseline": 208,
+          "case": "upper",
+          "guarded": 304,
+          "n": 8
+        },
+        {
+          "baseline": 304,
+          "case": "lower",
+          "guarded": 208,
+          "n": 54
+        }
+      ]
+    },
+    {
+      "common": 128,
+      "denominator": 8,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 144,
+          "case": "upper",
+          "guarded": 160,
+          "n": 56
+        },
+        {
+          "baseline": 160,
+          "case": "lower",
+          "guarded": 144,
+          "n": 62
+        }
+      ]
+    },
+    {
+      "common": 128,
+      "denominator": 8,
+      "early": 48,
+      "numerator": 3,
+      "prices": [
+        {
+          "baseline": 176,
+          "case": "upper",
+          "guarded": 224,
+          "n": 40
+        },
+        {
+          "baseline": 224,
+          "case": "lower",
+          "guarded": 176,
+          "n": 62
+        }
+      ]
+    },
+    {
+      "common": 128,
+      "denominator": 8,
+      "early": 80,
+      "numerator": 5,
+      "prices": [
+        {
+          "baseline": 208,
+          "case": "upper",
+          "guarded": 288,
+          "n": 24
+        },
+        {
+          "baseline": 288,
+          "case": "lower",
+          "guarded": 208,
+          "n": 62
+        }
+      ]
+    },
+    {
+      "common": 128,
+      "denominator": 8,
+      "early": 112,
+      "numerator": 7,
+      "prices": [
+        {
+          "baseline": 240,
+          "case": "upper",
+          "guarded": 352,
+          "n": 8
+        },
+        {
+          "baseline": 352,
+          "case": "lower",
+          "guarded": 240,
+          "n": 62
+        }
+      ]
+    },
+    {
+      "common": 144,
+      "denominator": 9,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 160,
+          "case": "upper",
+          "guarded": 176,
+          "n": 64
+        },
+        {
+          "baseline": 176,
+          "case": "lower",
+          "guarded": 160,
+          "n": 70
+        }
+      ]
+    },
+    {
+      "common": 144,
+      "denominator": 9,
+      "early": 32,
+      "numerator": 2,
+      "prices": [
+        {
+          "baseline": 176,
+          "case": "upper",
+          "guarded": 208,
+          "n": 56
+        },
+        {
+          "baseline": 208,
+          "case": "lower",
+          "guarded": 176,
+          "n": 70
+        }
+      ]
+    },
+    {
+      "common": 144,
+      "denominator": 9,
+      "early": 64,
+      "numerator": 4,
+      "prices": [
+        {
+          "baseline": 208,
+          "case": "upper",
+          "guarded": 272,
+          "n": 40
+        },
+        {
+          "baseline": 272,
+          "case": "lower",
+          "guarded": 208,
+          "n": 70
+        }
+      ]
+    },
+    {
+      "common": 144,
+      "denominator": 9,
+      "early": 80,
+      "numerator": 5,
+      "prices": [
+        {
+          "baseline": 224,
+          "case": "upper",
+          "guarded": 304,
+          "n": 32
+        },
+        {
+          "baseline": 304,
+          "case": "lower",
+          "guarded": 224,
+          "n": 70
+        }
+      ]
+    },
+    {
+      "common": 144,
+      "denominator": 9,
+      "early": 112,
+      "numerator": 7,
+      "prices": [
+        {
+          "baseline": 256,
+          "case": "upper",
+          "guarded": 368,
+          "n": 16
+        },
+        {
+          "baseline": 368,
+          "case": "lower",
+          "guarded": 256,
+          "n": 70
+        }
+      ]
+    },
+    {
+      "common": 144,
+      "denominator": 9,
+      "early": 128,
+      "numerator": 8,
+      "prices": [
+        {
+          "baseline": 272,
+          "case": "upper",
+          "guarded": 400,
+          "n": 8
+        },
+        {
+          "baseline": 400,
+          "case": "lower",
+          "guarded": 272,
+          "n": 70
+        }
+      ]
+    },
+    {
+      "common": 160,
+      "denominator": 10,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 176,
+          "case": "upper",
+          "guarded": 192,
+          "n": 72
+        },
+        {
+          "baseline": 192,
+          "case": "lower",
+          "guarded": 176,
+          "n": 78
+        }
+      ]
+    },
+    {
+      "common": 160,
+      "denominator": 10,
+      "early": 48,
+      "numerator": 3,
+      "prices": [
+        {
+          "baseline": 208,
+          "case": "upper",
+          "guarded": 256,
+          "n": 56
+        },
+        {
+          "baseline": 256,
+          "case": "lower",
+          "guarded": 208,
+          "n": 78
+        }
+      ]
+    },
+    {
+      "common": 160,
+      "denominator": 10,
+      "early": 112,
+      "numerator": 7,
+      "prices": [
+        {
+          "baseline": 272,
+          "case": "upper",
+          "guarded": 384,
+          "n": 24
+        },
+        {
+          "baseline": 384,
+          "case": "lower",
+          "guarded": 272,
+          "n": 78
+        }
+      ]
+    },
+    {
+      "common": 160,
+      "denominator": 10,
+      "early": 144,
+      "numerator": 9,
+      "prices": [
+        {
+          "baseline": 304,
+          "case": "upper",
+          "guarded": 448,
+          "n": 8
+        },
+        {
+          "baseline": 448,
+          "case": "lower",
+          "guarded": 304,
+          "n": 78
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 192,
+          "case": "upper",
+          "guarded": 208,
+          "n": 80
+        },
+        {
+          "baseline": 208,
+          "case": "lower",
+          "guarded": 192,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 32,
+      "numerator": 2,
+      "prices": [
+        {
+          "baseline": 208,
+          "case": "upper",
+          "guarded": 240,
+          "n": 72
+        },
+        {
+          "baseline": 240,
+          "case": "lower",
+          "guarded": 208,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 48,
+      "numerator": 3,
+      "prices": [
+        {
+          "baseline": 224,
+          "case": "upper",
+          "guarded": 272,
+          "n": 64
+        },
+        {
+          "baseline": 272,
+          "case": "lower",
+          "guarded": 224,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 64,
+      "numerator": 4,
+      "prices": [
+        {
+          "baseline": 240,
+          "case": "upper",
+          "guarded": 304,
+          "n": 56
+        },
+        {
+          "baseline": 304,
+          "case": "lower",
+          "guarded": 240,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 80,
+      "numerator": 5,
+      "prices": [
+        {
+          "baseline": 256,
+          "case": "upper",
+          "guarded": 336,
+          "n": 48
+        },
+        {
+          "baseline": 336,
+          "case": "lower",
+          "guarded": 256,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 96,
+      "numerator": 6,
+      "prices": [
+        {
+          "baseline": 272,
+          "case": "upper",
+          "guarded": 368,
+          "n": 40
+        },
+        {
+          "baseline": 368,
+          "case": "lower",
+          "guarded": 272,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 112,
+      "numerator": 7,
+      "prices": [
+        {
+          "baseline": 288,
+          "case": "upper",
+          "guarded": 400,
+          "n": 32
+        },
+        {
+          "baseline": 400,
+          "case": "lower",
+          "guarded": 288,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 128,
+      "numerator": 8,
+      "prices": [
+        {
+          "baseline": 304,
+          "case": "upper",
+          "guarded": 432,
+          "n": 24
+        },
+        {
+          "baseline": 432,
+          "case": "lower",
+          "guarded": 304,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 144,
+      "numerator": 9,
+      "prices": [
+        {
+          "baseline": 320,
+          "case": "upper",
+          "guarded": 464,
+          "n": 16
+        },
+        {
+          "baseline": 464,
+          "case": "lower",
+          "guarded": 320,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 176,
+      "denominator": 11,
+      "early": 160,
+      "numerator": 10,
+      "prices": [
+        {
+          "baseline": 336,
+          "case": "upper",
+          "guarded": 496,
+          "n": 8
+        },
+        {
+          "baseline": 496,
+          "case": "lower",
+          "guarded": 336,
+          "n": 86
+        }
+      ]
+    },
+    {
+      "common": 192,
+      "denominator": 12,
+      "early": 16,
+      "numerator": 1,
+      "prices": [
+        {
+          "baseline": 208,
+          "case": "upper",
+          "guarded": 224,
+          "n": 88
+        },
+        {
+          "baseline": 224,
+          "case": "lower",
+          "guarded": 208,
+          "n": 94
+        }
+      ]
+    },
+    {
+      "common": 192,
+      "denominator": 12,
+      "early": 80,
+      "numerator": 5,
+      "prices": [
+        {
+          "baseline": 272,
+          "case": "upper",
+          "guarded": 352,
+          "n": 56
+        },
+        {
+          "baseline": 352,
+          "case": "lower",
+          "guarded": 272,
+          "n": 94
+        }
+      ]
+    },
+    {
+      "common": 192,
+      "denominator": 12,
+      "early": 112,
+      "numerator": 7,
+      "prices": [
+        {
+          "baseline": 304,
+          "case": "upper",
+          "guarded": 416,
+          "n": 40
+        },
+        {
+          "baseline": 416,
+          "case": "lower",
+          "guarded": 304,
+          "n": 94
+        }
+      ]
+    },
+    {
+      "common": 192,
+      "denominator": 12,
+      "early": 176,
+      "numerator": 11,
+      "prices": [
+        {
+          "baseline": 368,
+          "case": "upper",
+          "guarded": 544,
+          "n": 8
+        },
+        {
+          "baseline": 544,
+          "case": "lower",
+          "guarded": 368,
+          "n": 94
+        }
+      ]
+    }
+  ]
+}
