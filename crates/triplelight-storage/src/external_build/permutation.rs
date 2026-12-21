@@ -16,9 +16,25 @@ const PAYLOAD_BITS: u32 = u32::BITS - TAG_BITS;
 const PAYLOADS: u64 = 1 << PAYLOAD_BITS;
 const COMPACT_MASK: u64 = (((1 << TAG_BITS) - 1) << 60) | (PAYLOADS - 1);
 
+pub(super) fn compact_fits(count: u64) -> bool {
+    count <= PAYLOADS
+}
+
+pub(super) fn compact(id: u64) -> io::Result<u32> {
+    if id & !COMPACT_MASK != 0 {
+        return Err(bad("dictionary ID exceeds scratch width"));
+    }
+    Ok(((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32))
+}
+
+pub(super) fn expand(packed: u32) -> u64 {
+    let n = u64::from(packed);
+    ((n >> PAYLOAD_BITS) << 60) | (n & (PAYLOADS - 1))
+}
+
 /// The base dictionary assigns consecutive ordinals under tags 1 through 4.
 /// Three bits retain these tags, leaving 29 for the ordinal. Big-endian order
-/// and equality are unchanged. Only the raw scratch file and sort runs use this layout.
+/// and equality are unchanged. The published store always uses full term IDs.
 #[derive(Clone, Copy)]
 pub(super) struct TripleLayout {
     compact: bool,
@@ -28,7 +44,7 @@ pub(super) struct TripleLayout {
 impl TripleLayout {
     pub(super) fn for_terms(count: u64) -> Self {
         Self {
-            compact: count <= PAYLOADS,
+            compact: compact_fits(count),
             ordered: crate::ALL_ORDERS,
             previous: [0; 3],
         }
@@ -57,11 +73,7 @@ impl TripleLayout {
         if self.compact {
             let mut row = [[0; 4]; 3];
             for (id, field) in ids.into_iter().zip(&mut row) {
-                if id & !COMPACT_MASK != 0 {
-                    return Err(bad("dictionary ID exceeds scratch width"));
-                }
-                let packed = ((id >> 60) << PAYLOAD_BITS) as u32 | (id as u32);
-                *field = packed.to_be_bytes();
+                *field = compact(id)?.to_be_bytes();
             }
             out.write_all(row.as_flattened())?;
         } else {
@@ -214,10 +226,8 @@ impl<const N: usize, const W: usize, S: Iterator<Item = io::Result<[u8; W]>>> It
                     }
                     let row = std::array::from_fn(|i| {
                         if W == 4 * N {
-                            let packed =
-                                u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap())
-                                    as u64;
-                            TermId(((packed >> PAYLOAD_BITS) << 60) | (packed & (PAYLOADS - 1)))
+                            let packed = u32::from_be_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
+                            TermId(expand(packed))
                         } else {
                             TermId(u64::from_be_bytes(
                                 bytes[i * 8..i * 8 + 8].try_into().unwrap(),

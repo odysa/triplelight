@@ -272,7 +272,7 @@ impl Builder {
         let mut direct = match &source {
             Rows::Occurrences => None,
             Rows::Shards(shards) => DirectMap::new(shards, mapping_budget),
-            Rows::Dictionary(input) => Some(input.translation(budget)?),
+            Rows::Dictionary(input) => Some(DirectMap::Codes(input.translation(budget)?)),
         };
         // FixedSort allocates its first run only when the direct table does not fit.
         let mut mapping = FixedSort::<17>::new(&scratch, mapping_budget)?;
@@ -356,7 +356,7 @@ impl Builder {
         let mut previous_id = None;
         let rows = self.triples + self.quads + self.graph_names;
         if let Rows::Dictionary(input) = source {
-            let table = direct.ok_or_else(|| bad("missing code translation"))?;
+            let Some(DirectMap::Codes(table)) = direct else { return Err(bad("missing code translation")) };
             self.triples = input.write(table, &mut triples, &mut layout)?;
         } else if let Rows::Shards(shards) = source {
             // The deduplicating parse reads N-Triples only; it has no quad or graph-name rows to remap.
@@ -717,7 +717,10 @@ fn write_triple_terms(dir: &Path) -> io::Result<[u8; 32]> {
 /// Shard-local IDs are dense by construction. When all ID translations fit within the
 /// mapping sort's existing budget, scatter directly by local ID instead of sorting.
 /// Zero cannot be a dictionary ID, so it identifies missing and duplicate assignments.
-struct DirectMap(Vec<Vec<u64>>);
+enum DirectMap {
+    Shards(Vec<Vec<u64>>),
+    Codes(coded::Translation),
+}
 impl DirectMap {
     fn new(shards: &[DedupShard], budget: usize) -> Option<Self> {
         let total = shards.iter().try_fold(0u64, |n, s| n.checked_add(s.locals))?;
@@ -730,14 +733,18 @@ impl DirectMap {
             table.resize(len, 0);
             tables.push(table);
         }
-        Some(Self(tables))
+        Some(Self::Shards(tables))
     }
     fn assign(&mut self, suffix: &[u8], term: TermId) -> io::Result<()> {
         let id = u64::from_be_bytes(suffix[..8].try_into().unwrap());
         if cfg!(feature = "rdf-12") && id == FREE_ROW && suffix[8] == FREE_POS { return Ok(()) }
         if suffix[8] != 0 { return Err(bad("invalid term assignment")) }
+        let tables = match self {
+            Self::Codes(table) => return table.assign(id, term),
+            Self::Shards(tables) => tables,
+        };
         let local = usize::try_from(id & ((1 << 56) - 1)).map_err(|_| bad("dedup local ID overflow"))?;
-        let slot = self.0.get_mut((id >> 56) as usize).and_then(|table| table.get_mut(local))
+        let slot = tables.get_mut((id >> 56) as usize).and_then(|table| table.get_mut(local))
             .ok_or_else(|| bad("invalid term assignment"))?;
         if *slot != 0 { return Err(bad("duplicate term assignment")) }
         *slot = term.0;
@@ -820,7 +827,8 @@ fn remap_sorted(
 fn remap_dedup(assignments: &mut FixedStream<17>, direct: Option<DirectMap>, shards: &[DedupShard], out: &mut impl Write, triples: u64, layout: &mut permutation::TripleLayout) -> io::Result<()> {
     let mut total = 0u64;
     for (shard, sh) in shards.iter().enumerate() {
-        if let Some(DirectMap(tables)) = &direct {
+        if let Some(table) = &direct {
+            let DirectMap::Shards(tables) = table else { return Err(bad("missing dedup shard")) };
             let ids = tables.get(shard).ok_or_else(|| bad("missing dedup shard"))?;
             if ids.len() as u64 != sh.locals || ids.contains(&0) { return Err(bad("dedup assignments do not cover every local ID")) }
             remap_rows(sh, out, layout, |local, _| {
