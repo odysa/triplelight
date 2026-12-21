@@ -1,6 +1,8 @@
 from collections import Counter
 from copy import deepcopy
+import json
 import os
+from pathlib import Path
 import sys
 import time
 import unittest
@@ -8,7 +10,7 @@ import unittest
 from factor_fixtures import fixtures, graph
 from factor_meter import Meter
 from factor_race import ROUTES, SIZES, difference, schedule, trace
-from factor_race_report import contrast, cost_check, predictions, width
+from factor_race_report import compact, contrast, cost_check, predictions, reduce, width
 
 
 class Race(unittest.TestCase):
@@ -55,6 +57,20 @@ class Race(unittest.TestCase):
                 for d, e, r in [(1, 1, 2), (3, 2, 6), (2, 3, 5), (2, 2, 3), (0, 5, 8)]]
         self.assertEqual(predictions(logical, rows), dict(logical_ties=1, measured_ties=1, agree=1,
                                                          disagree=2, above_logical_ratio=1))
+
+    def test_archived_capture_includes_all_assignments(self):
+        folder = Path(__file__).resolve().parents[2] / "results/optional-race"
+        report = compact(reduce(folder / "trials.jsonl.gz"))
+        expected = json.dumps(report, sort_keys=True, indent=2) + "\n"
+        self.assertEqual(expected, (folder / "report.json").read_text())
+        self.assertEqual(report["source"], "5233821bb87345fbb7a844739ae690bed5ef9a1a96bead4706f29760766204c8")
+        self.assertEqual(report["host"]["worker"]["revision"], "802999d9c548bf3b485cf31f8c5e191a57bedcf1")
+        for panel in report["panels"].values():
+            self.assertEqual(panel["outcomes"], {"ok": 768})
+            self.assertEqual(panel["processes"], 384)
+            self.assertEqual(len(panel["cases"]), 12)
+            self.assertEqual(panel["cases"]["spike"]["probes"]["race"], 9)
+            self.assertEqual(panel["summary"]["repeat"]["traced_index_bytes"]["zero_both"], 12)
 
     def test_trace_and_counter_checks(self):
         row = (b"plan_trace strategy=optional-mass patterns=0 in=1 out=1 us=15 descriptor_bytes=64 "
