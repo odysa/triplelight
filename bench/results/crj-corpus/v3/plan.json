@@ -1,0 +1,418 @@
+{
+  "format": "crj-v3-plan",
+  "driver": "3b5a555051cacb7ae4b45375840882f8f6b0445b",
+  "sources": {
+    "domain3": "8b631bad61c5af0c6761aaf58538dd0cbeb1ed38",
+    "crj467": "adf1826bb29dd4ffcf7e0fd0198b901e267dfd56",
+    "price1": "24c8d51d634c999d47ec6ba97911ae18f77c0809"
+  },
+  "packages_sha256": {
+    "domain3": "ad20fea317e504b78d0308ba26a379deff72ee8180e2d28de22c5768fc0c14f7",
+    "crj467": "eaa1fbe1c48e086b7c5160e68f9ea5d3711be442a9920760597ee017c4138745",
+    "price1": "716ecd036ec423e34f8d5a7c414a693d1650bed74dc4c7528019f780b96c92f3"
+  },
+  "workers_sha256": {
+    "domain3": {
+      "ids": "309678f11d8393d56aa442827081026351df2343c2bf6a19a2398624a9e3613b",
+      "http": "162c0314fd95c446fb51134ea8ea4268364bcca8e1ff2ac18a30adcd4eeb8b29"
+    },
+    "crj467": {
+      "ids": "5922bad51ce2f84a1ff7d1267717a54ca6e6a314a1e59f658149fc0027c0c72d",
+      "http": "b7dd1d625d03ed4739dc852d722d6360f96c5f5a015506c83dea9377fec57495"
+    },
+    "price1": {
+      "ids": "bdccd8c03c919b1b2ebaf0c549c5e7c6477113ee88b4c1e1ea8fc0574e317aa0",
+      "http": "0cc2b300328867a099c62bb3436de515e618c4163582606c58e7f1ef9af2deaa"
+    }
+  },
+  "machines": {
+    "wd2": {
+      "transfer": {
+        "script": "84c44b168e328b55ccb5be0a318e4a459cb45d401e65d4b0a519a31c909d5540",
+        "archive": "1bf756ec521730ad2e43fd7c80992c1739d0fa9ab18720d51598ed5530d25e4c",
+        "groups-v3.json": "5d07dfcd4494b16496a73ace98115a64bd6fba84c52c42b9036372a0a9cdd6a5",
+        "checked-v2.json": "d80e64115e41feda576c18adbc5e8c98ba378f119ab218d251648daa1ea27e4b"
+      },
+      "boot": "8d225b02b129ec86300da75f3c97e9c1056c40585243aacede72aa78ca65034d",
+      "trial_boot": "3be0d5dbb4133f9c379feec4581e89ce3a486aecf293ccc71c5c93a901b6abf0"
+    },
+    "wd1": {
+      "transfer": {
+        "script": "1488279ed2ef965b2069e2fa533309fe464f26b64a6e228db4e736bdd2f9bc4a",
+        "archive": "1bf756ec521730ad2e43fd7c80992c1739d0fa9ab18720d51598ed5530d25e4c",
+        "groups-v3.json": "5d07dfcd4494b16496a73ace98115a64bd6fba84c52c42b9036372a0a9cdd6a5",
+        "checked-v2.json": "d80e64115e41feda576c18adbc5e8c98ba378f119ab218d251648daa1ea27e4b"
+      },
+      "boot": "5f8f99156a64dbd325bf92fda6a40fe5be5bb8183f72540fdd2a01ba454e3bf0",
+      "trial_boot": "22f265cc1622e4c37de545e5341ba6eb61931326921eefaabd077b8259a33984"
+    }
+  },
+  "references_sha256": {
+    "crj-reference/independent-v1.json": "8137214ea35e989659e3e8205b624ed244a4c79a59ebe356b948a3cf1a8b81da",
+    "crj-support/independent.json": "88c1476dbe1df6f7b3786a37d8540070608d1e87a915397a373e4238b93c2784",
+    "crj-closed/independent.json": "88c657f9d046f9b74c48a0ea44fef2884f739571d0af2effab9ec7fb03870c47",
+    "crj-bridge/independent.json": "3ffe493deaa798b1f04fea6451683a033fa8c2c8884cf2d9c4ab643bbfe21999"
+  },
+  "prefixes_sha256": "e2a890354bd1ec404516e60f67ea3908decc75dcf91c8ac59a4d070c4012b161",
+  "cohorts": {
+    "core": [
+      "c2rpqs/234",
+      "c2rpqs/129",
+      "c2rpqs/133",
+      "c2rpqs/125",
+      "c2rpqs/126",
+      "c2rpqs/143",
+      "c2rpqs/124",
+      "c2rpqs/132",
+      "c2rpqs/127",
+      "c2rpqs/123"
+    ],
+    "covered": [
+      "c2rpqs/152",
+      "c2rpqs/217",
+      "c2rpqs/273",
+      "c2rpqs/6",
+      "paths/201"
+    ],
+    "domains": [
+      "c2rpqs/133",
+      "c2rpqs/132",
+      "c2rpqs/129"
+    ],
+    "anchor": [
+      "c2rpqs/217"
+    ]
+  },
+  "jobs": {
+    "bridge-crj467-domain3-ids": {
+      "machine": "wd2",
+      "mode": "ids",
+      "cohort": "anchor",
+      "diagnostics": true,
+      "arms": [
+        "main",
+        "disabled",
+        "integrated",
+        "bridge-scalar",
+        "bridge-bits",
+        "extended"
+      ],
+      "control": "main",
+      "workers": 6,
+      "attempts": 6,
+      "config_sha256": "c298cadbecd96e2ec9dc5004badfa34db4172da88509c2976c1c5a25afaa3e89"
+    },
+    "labels-crj467-domain3-ids": {
+      "machine": "wd2",
+      "mode": "ids",
+      "cohort": "domains",
+      "diagnostics": true,
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "control": "main",
+      "workers": 6,
+      "attempts": 18,
+      "config_sha256": "1ae01536a243b0fe280812283200b33e4a6febd5a4608dfd98cd025f0312ad30"
+    },
+    "costs-crj467-price1-ids": {
+      "machine": "wd2",
+      "mode": "ids",
+      "cohort": "core",
+      "diagnostics": true,
+      "arms": [
+        "main",
+        "disabled",
+        "paired",
+        "defer-direct",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "defer-reuse",
+        "defer-degree",
+        "memo-paired",
+        "union-paired",
+        "seal-paired",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted1-paired",
+        "weighted4-paired",
+        "weighted16-paired",
+        "weighted1-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting"
+      ],
+      "control": "main",
+      "workers": 21,
+      "attempts": 210,
+      "config_sha256": "9e571778479b08f8e0048ca58f87fb5dc179ad946584968297c125e0847c2f41"
+    },
+    "bridge-crj467-domain3-http": {
+      "machine": "wd2",
+      "mode": "http",
+      "cohort": "anchor",
+      "diagnostics": true,
+      "arms": [
+        "main",
+        "disabled",
+        "integrated",
+        "bridge-scalar",
+        "bridge-bits",
+        "extended"
+      ],
+      "control": "main",
+      "workers": 6,
+      "attempts": 6,
+      "config_sha256": "cab4cba620ee5c9aca4d29d0cd8019373d289a8d6aeba955795a6bf0526a6500"
+    },
+    "labels-crj467-domain3-http": {
+      "machine": "wd2",
+      "mode": "http",
+      "cohort": "domains",
+      "diagnostics": true,
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "control": "main",
+      "workers": 6,
+      "attempts": 18,
+      "config_sha256": "bc82ad44cc71d521bc560ebc7bbb9ba5d76100fd1abf5823d34de7a016ad39d6"
+    },
+    "costs-crj467-price1-http": {
+      "machine": "wd2",
+      "mode": "http",
+      "cohort": "core",
+      "diagnostics": true,
+      "arms": [
+        "main",
+        "disabled",
+        "paired",
+        "defer-direct",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "defer-reuse",
+        "defer-degree",
+        "memo-paired",
+        "union-paired",
+        "seal-paired",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted1-paired",
+        "weighted4-paired",
+        "weighted16-paired",
+        "weighted1-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting"
+      ],
+      "control": "main",
+      "workers": 21,
+      "attempts": 210,
+      "config_sha256": "d793b927bc030cc8d8e1fd48871f94ef68ac43d8b5b74e06799f1f281e26b045"
+    },
+    "bridgeTime-crj467-domain3-http": {
+      "machine": "wd2",
+      "mode": "http",
+      "cohort": "anchor",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "integrated",
+        "bridge-scalar",
+        "bridge-bits",
+        "extended"
+      ],
+      "control": "main",
+      "workers": 24,
+      "attempts": 24,
+      "config_sha256": "c4f0994ef4008ab3e858056b017f235c6de478da48aa4db8bee905154d25c732"
+    },
+    "labelsTime-crj467-domain3-http": {
+      "machine": "wd2",
+      "mode": "http",
+      "cohort": "domains",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "control": "main",
+      "workers": 24,
+      "attempts": 72,
+      "config_sha256": "32775fb0d5a713598d0be48302e48b3bc2eb5f095d74c58ef6a5b4d0ce2495b6"
+    },
+    "bridgeTime-crj467-domain3-ids": {
+      "machine": "wd2",
+      "mode": "ids",
+      "cohort": "anchor",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "integrated",
+        "bridge-scalar",
+        "bridge-bits",
+        "extended"
+      ],
+      "control": "main",
+      "workers": 24,
+      "attempts": 24,
+      "config_sha256": "47bf6f62e3adac3b6b9217f00ceecd54706081255477fd76365dae4e928a5e39"
+    },
+    "labelsTime-crj467-domain3-ids": {
+      "machine": "wd2",
+      "mode": "ids",
+      "cohort": "domains",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "meeting",
+        "meeting_filter",
+        "domain-scalar",
+        "domain-bits"
+      ],
+      "control": "main",
+      "workers": 24,
+      "attempts": 72,
+      "config_sha256": "1236afc96c860eb8bcca4af3b932ecd37bae4156d0aa4fc9d2373f01620507a3"
+    },
+    "costTime-crj467-price1-ids": {
+      "machine": "wd1",
+      "mode": "ids",
+      "cohort": "core",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "paired",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting"
+      ],
+      "control": "main",
+      "workers": 36,
+      "attempts": 360,
+      "config_sha256": "1508931edd6ccbac15fdcb00fc93a7b33f0587e1ae0050d49d54c1ec8c4fe0a7"
+    },
+    "costTime-crj467-price1-http": {
+      "machine": "wd1",
+      "mode": "http",
+      "cohort": "core",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "paired",
+        "meeting",
+        "defer-forward",
+        "defer-reverse",
+        "memo-meeting",
+        "union-meeting",
+        "seal-meeting"
+      ],
+      "control": "main",
+      "workers": 36,
+      "attempts": 360,
+      "config_sha256": "380e0d300f60f7d92bf2abe62d021eb5803ff194cb8e99dc4f67d70ccab2ac55"
+    },
+    "pricedTime-crj467-price1-http": {
+      "machine": "wd1",
+      "mode": "http",
+      "cohort": "core",
+      "diagnostics": false,
+      "arms": [
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted1-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting"
+      ],
+      "control": "meeting",
+      "workers": 24,
+      "attempts": 240,
+      "config_sha256": "da1842e81b06968667f331a6b48a66851f886189ac88553a4f84b9961f211449"
+    },
+    "extraTime-crj467-domain3-http": {
+      "machine": "wd1",
+      "mode": "http",
+      "cohort": "covered",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "support-scalar",
+        "support-bits",
+        "closed-domain",
+        "closed-vertices",
+        "closed-components",
+        "extended"
+      ],
+      "control": "main",
+      "workers": 32,
+      "attempts": 160,
+      "config_sha256": "5feb2fc9af45d41622524d400ad283580471cf9edc11462f199698b8bb2e4837"
+    },
+    "pricedTime-crj467-price1-ids": {
+      "machine": "wd1",
+      "mode": "ids",
+      "cohort": "core",
+      "diagnostics": false,
+      "arms": [
+        "meeting",
+        "union-meeting",
+        "seal-meeting",
+        "weighted1-meeting",
+        "weighted4-meeting",
+        "weighted16-meeting"
+      ],
+      "control": "meeting",
+      "workers": 24,
+      "attempts": 240,
+      "config_sha256": "ee3390b03be8a455c187c8901be7dd766efd6affa808230775503232472e691b"
+    },
+    "extraTime-crj467-domain3-ids": {
+      "machine": "wd1",
+      "mode": "ids",
+      "cohort": "covered",
+      "diagnostics": false,
+      "arms": [
+        "main",
+        "disabled",
+        "support-scalar",
+        "support-bits",
+        "closed-domain",
+        "closed-vertices",
+        "closed-components",
+        "extended"
+      ],
+      "control": "main",
+      "workers": 32,
+      "attempts": 160,
+      "config_sha256": "55c4b1e4eb82435e89031ad8dc83ce36ac78803e308822f3eba7ca6556d290c7"
+    }
+  },
+  "scheduled_workers": 346,
+  "scheduled_attempts": 2180
+}

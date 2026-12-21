@@ -26,11 +26,11 @@ PAIRS = {
 }
 
 
-def normalized(row):
+def normalized(row, channels=CHANNELS):
     """Only remove clocks and byte high-water marks from the diagnostic comparison."""
     omit = {"scheduler_ns", "probe_ns", "elapsed_ns", "peak_bytes", "support_bytes"}
     return {name: [{k: v for k, v in record.items() if k not in omit} for record in row[name]]
-            for name in CHANNELS if row.get(name)}
+            for name in channels if row.get(name)}
 
 
 def pair(groups, left, right, mode, diagnostic, keys):

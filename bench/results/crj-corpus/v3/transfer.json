@@ -1,0 +1,5273 @@
+{
+  "format": "crj-v3-transfer",
+  "training_sha256": "1359ee7ad0cb46449ac05346e979561d5ff5d71c10d07f9a409b259a0e7073ec",
+  "wd2_sha256": {
+    "costs-crj467-price1-ids": "ccefd6e179e5ac461e3fc8af65fa204639ae54e1bd37864fa4cbe059101934e7",
+    "costs-crj467-price1-http": "bf3c5f2ae3ae396c8ca5f6b4590e77d6343e3f926a9f0526297c51fb8fe193ff"
+  },
+  "cohorts": {
+    "held": {
+      "digests": {
+        "ids": "7642cedcdb24e7116dbd468a2056d6b873deb57f8cfb241ea45c02438727b1a1",
+        "http": "b1ae9453cc6afcccebe752e973930acd40a0b114b062ce253a35db04b012f2c9"
+      },
+      "counts": {
+        "empty-column-16": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "empty-row-16": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "cross-16": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "mixed-16": {
+          "union-paired": [
+            66,
+            66
+          ],
+          "seal-paired": [
+            66,
+            66
+          ],
+          "weighted1-paired": [
+            66,
+            66
+          ],
+          "weighted4-paired": [
+            66,
+            66
+          ],
+          "weighted16-paired": [
+            66,
+            66
+          ],
+          "union-meeting": [
+            66,
+            66
+          ],
+          "seal-meeting": [
+            66,
+            66
+          ],
+          "weighted1-meeting": [
+            66,
+            66
+          ],
+          "weighted4-meeting": [
+            66,
+            66
+          ],
+          "weighted16-meeting": [
+            66,
+            66
+          ]
+        },
+        "mixed-late-center-16": {
+          "union-paired": [
+            132,
+            132
+          ],
+          "seal-paired": [
+            132,
+            132
+          ],
+          "weighted1-paired": [
+            132,
+            132
+          ],
+          "weighted4-paired": [
+            132,
+            132
+          ],
+          "weighted16-paired": [
+            132,
+            132
+          ],
+          "union-meeting": [
+            132,
+            132
+          ],
+          "seal-meeting": [
+            132,
+            132
+          ],
+          "weighted1-meeting": [
+            132,
+            132
+          ],
+          "weighted4-meeting": [
+            132,
+            132
+          ],
+          "weighted16-meeting": [
+            132,
+            132
+          ]
+        },
+        "dense-16": {
+          "union-paired": [
+            755,
+            512
+          ],
+          "seal-paired": [
+            755,
+            512
+          ],
+          "weighted1-paired": [
+            756,
+            513
+          ],
+          "weighted4-paired": [
+            755,
+            512
+          ],
+          "weighted16-paired": [
+            755,
+            512
+          ],
+          "union-meeting": [
+            36,
+            36
+          ],
+          "seal-meeting": [
+            36,
+            36
+          ],
+          "weighted1-meeting": [
+            36,
+            36
+          ],
+          "weighted4-meeting": [
+            36,
+            36
+          ],
+          "weighted16-meeting": [
+            36,
+            36
+          ]
+        },
+        "disjoint-16": {
+          "union-paired": [
+            96,
+            96
+          ],
+          "seal-paired": [
+            96,
+            96
+          ],
+          "weighted1-paired": [
+            96,
+            96
+          ],
+          "weighted4-paired": [
+            96,
+            96
+          ],
+          "weighted16-paired": [
+            96,
+            96
+          ],
+          "union-meeting": [
+            96,
+            96
+          ],
+          "seal-meeting": [
+            96,
+            96
+          ],
+          "weighted1-meeting": [
+            96,
+            96
+          ],
+          "weighted4-meeting": [
+            96,
+            96
+          ],
+          "weighted16-meeting": [
+            96,
+            96
+          ]
+        },
+        "direct-16": {
+          "union-paired": [
+            32,
+            32
+          ],
+          "seal-paired": [
+            32,
+            32
+          ],
+          "weighted1-paired": [
+            32,
+            32
+          ],
+          "weighted4-paired": [
+            32,
+            32
+          ],
+          "weighted16-paired": [
+            32,
+            32
+          ],
+          "union-meeting": [
+            32,
+            32
+          ],
+          "seal-meeting": [
+            32,
+            32
+          ],
+          "weighted1-meeting": [
+            32,
+            32
+          ],
+          "weighted4-meeting": [
+            32,
+            32
+          ],
+          "weighted16-meeting": [
+            32,
+            32
+          ]
+        },
+        "duplicates-16": {
+          "union-paired": [
+            12,
+            12
+          ],
+          "seal-paired": [
+            12,
+            12
+          ],
+          "weighted1-paired": [
+            12,
+            12
+          ],
+          "weighted4-paired": [
+            12,
+            12
+          ],
+          "weighted16-paired": [
+            12,
+            12
+          ],
+          "union-meeting": [
+            12,
+            12
+          ],
+          "seal-meeting": [
+            12,
+            12
+          ],
+          "weighted1-meeting": [
+            12,
+            12
+          ],
+          "weighted4-meeting": [
+            12,
+            12
+          ],
+          "weighted16-meeting": [
+            12,
+            12
+          ]
+        },
+        "sorted-16": {
+          "union-paired": [
+            12,
+            12
+          ],
+          "seal-paired": [
+            12,
+            12
+          ],
+          "weighted1-paired": [
+            12,
+            12
+          ],
+          "weighted4-paired": [
+            12,
+            12
+          ],
+          "weighted16-paired": [
+            12,
+            12
+          ],
+          "union-meeting": [
+            12,
+            12
+          ],
+          "seal-meeting": [
+            12,
+            12
+          ],
+          "weighted1-meeting": [
+            12,
+            12
+          ],
+          "weighted4-meeting": [
+            12,
+            12
+          ],
+          "weighted16-meeting": [
+            12,
+            12
+          ]
+        },
+        "geometric-16": {
+          "union-paired": [
+            126,
+            126
+          ],
+          "seal-paired": [
+            126,
+            126
+          ],
+          "weighted1-paired": [
+            126,
+            126
+          ],
+          "weighted4-paired": [
+            126,
+            126
+          ],
+          "weighted16-paired": [
+            126,
+            126
+          ],
+          "union-meeting": [
+            93,
+            84
+          ],
+          "seal-meeting": [
+            93,
+            84
+          ],
+          "weighted1-meeting": [
+            94,
+            87
+          ],
+          "weighted4-meeting": [
+            94,
+            85
+          ],
+          "weighted16-meeting": [
+            93,
+            84
+          ]
+        },
+        "long-inverse-16": {
+          "union-paired": [
+            1056,
+            126
+          ],
+          "seal-paired": [
+            1056,
+            126
+          ],
+          "weighted1-paired": [
+            1056,
+            126
+          ],
+          "weighted4-paired": [
+            1056,
+            126
+          ],
+          "weighted16-paired": [
+            1056,
+            126
+          ],
+          "union-meeting": [
+            512,
+            62
+          ],
+          "seal-meeting": [
+            512,
+            62
+          ],
+          "weighted1-meeting": [
+            512,
+            62
+          ],
+          "weighted4-meeting": [
+            512,
+            62
+          ],
+          "weighted16-meeting": [
+            512,
+            62
+          ]
+        },
+        "hub-16": {
+          "union-paired": [
+            20,
+            20
+          ],
+          "seal-paired": [
+            20,
+            20
+          ],
+          "weighted1-paired": [
+            20,
+            20
+          ],
+          "weighted4-paired": [
+            20,
+            20
+          ],
+          "weighted16-paired": [
+            20,
+            20
+          ],
+          "union-meeting": [
+            20,
+            20
+          ],
+          "seal-meeting": [
+            20,
+            20
+          ],
+          "weighted1-meeting": [
+            20,
+            20
+          ],
+          "weighted4-meeting": [
+            20,
+            20
+          ],
+          "weighted16-meeting": [
+            20,
+            20
+          ]
+        },
+        "nonempty-return-16": {
+          "union-paired": [
+            40,
+            40
+          ],
+          "seal-paired": [
+            40,
+            40
+          ],
+          "weighted1-paired": [
+            40,
+            40
+          ],
+          "weighted4-paired": [
+            40,
+            40
+          ],
+          "weighted16-paired": [
+            40,
+            40
+          ],
+          "union-meeting": [
+            8,
+            8
+          ],
+          "seal-meeting": [
+            8,
+            8
+          ],
+          "weighted1-meeting": [
+            8,
+            8
+          ],
+          "weighted4-meeting": [
+            8,
+            8
+          ],
+          "weighted16-meeting": [
+            8,
+            8
+          ]
+        },
+        "identity-16": {
+          "union-paired": [
+            4,
+            4
+          ],
+          "seal-paired": [
+            4,
+            4
+          ],
+          "weighted1-paired": [
+            4,
+            4
+          ],
+          "weighted4-paired": [
+            4,
+            4
+          ],
+          "weighted16-paired": [
+            4,
+            4
+          ],
+          "union-meeting": [
+            4,
+            4
+          ],
+          "seal-meeting": [
+            4,
+            4
+          ],
+          "weighted1-meeting": [
+            4,
+            4
+          ],
+          "weighted4-meeting": [
+            4,
+            4
+          ],
+          "weighted16-meeting": [
+            4,
+            4
+          ]
+        },
+        "empty-column-64": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "empty-row-64": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "cross-64": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "mixed-64": {
+          "union-paired": [
+            258,
+            258
+          ],
+          "seal-paired": [
+            258,
+            258
+          ],
+          "weighted1-paired": [
+            258,
+            258
+          ],
+          "weighted4-paired": [
+            258,
+            258
+          ],
+          "weighted16-paired": [
+            258,
+            258
+          ],
+          "union-meeting": [
+            258,
+            258
+          ],
+          "seal-meeting": [
+            258,
+            258
+          ],
+          "weighted1-meeting": [
+            258,
+            258
+          ],
+          "weighted4-meeting": [
+            258,
+            258
+          ],
+          "weighted16-meeting": [
+            258,
+            258
+          ]
+        },
+        "mixed-late-center-64": {
+          "union-paired": [
+            516,
+            516
+          ],
+          "seal-paired": [
+            516,
+            516
+          ],
+          "weighted1-paired": [
+            516,
+            516
+          ],
+          "weighted4-paired": [
+            516,
+            516
+          ],
+          "weighted16-paired": [
+            516,
+            516
+          ],
+          "union-meeting": [
+            516,
+            516
+          ],
+          "seal-meeting": [
+            516,
+            516
+          ],
+          "weighted1-meeting": [
+            516,
+            516
+          ],
+          "weighted4-meeting": [
+            516,
+            516
+          ],
+          "weighted16-meeting": [
+            516,
+            516
+          ]
+        },
+        "dense-64": {
+          "union-paired": [
+            12227,
+            8192
+          ],
+          "seal-paired": [
+            12227,
+            8192
+          ],
+          "weighted1-paired": [
+            12228,
+            8193
+          ],
+          "weighted4-paired": [
+            12227,
+            8192
+          ],
+          "weighted16-paired": [
+            12227,
+            8192
+          ],
+          "union-meeting": [
+            132,
+            132
+          ],
+          "seal-meeting": [
+            132,
+            132
+          ],
+          "weighted1-meeting": [
+            132,
+            132
+          ],
+          "weighted4-meeting": [
+            132,
+            132
+          ],
+          "weighted16-meeting": [
+            132,
+            132
+          ]
+        },
+        "disjoint-64": {
+          "union-paired": [
+            384,
+            384
+          ],
+          "seal-paired": [
+            384,
+            384
+          ],
+          "weighted1-paired": [
+            384,
+            384
+          ],
+          "weighted4-paired": [
+            384,
+            384
+          ],
+          "weighted16-paired": [
+            384,
+            384
+          ],
+          "union-meeting": [
+            384,
+            384
+          ],
+          "seal-meeting": [
+            384,
+            384
+          ],
+          "weighted1-meeting": [
+            384,
+            384
+          ],
+          "weighted4-meeting": [
+            384,
+            384
+          ],
+          "weighted16-meeting": [
+            384,
+            384
+          ]
+        },
+        "direct-64": {
+          "union-paired": [
+            128,
+            128
+          ],
+          "seal-paired": [
+            128,
+            128
+          ],
+          "weighted1-paired": [
+            128,
+            128
+          ],
+          "weighted4-paired": [
+            128,
+            128
+          ],
+          "weighted16-paired": [
+            128,
+            128
+          ],
+          "union-meeting": [
+            128,
+            128
+          ],
+          "seal-meeting": [
+            128,
+            128
+          ],
+          "weighted1-meeting": [
+            128,
+            128
+          ],
+          "weighted4-meeting": [
+            128,
+            128
+          ],
+          "weighted16-meeting": [
+            128,
+            128
+          ]
+        },
+        "duplicates-64": {
+          "union-paired": [
+            12,
+            12
+          ],
+          "seal-paired": [
+            12,
+            12
+          ],
+          "weighted1-paired": [
+            12,
+            12
+          ],
+          "weighted4-paired": [
+            12,
+            12
+          ],
+          "weighted16-paired": [
+            12,
+            12
+          ],
+          "union-meeting": [
+            12,
+            12
+          ],
+          "seal-meeting": [
+            12,
+            12
+          ],
+          "weighted1-meeting": [
+            12,
+            12
+          ],
+          "weighted4-meeting": [
+            12,
+            12
+          ],
+          "weighted16-meeting": [
+            12,
+            12
+          ]
+        },
+        "sorted-64": {
+          "union-paired": [
+            12,
+            12
+          ],
+          "seal-paired": [
+            12,
+            12
+          ],
+          "weighted1-paired": [
+            12,
+            12
+          ],
+          "weighted4-paired": [
+            12,
+            12
+          ],
+          "weighted16-paired": [
+            12,
+            12
+          ],
+          "union-meeting": [
+            12,
+            12
+          ],
+          "seal-meeting": [
+            12,
+            12
+          ],
+          "weighted1-meeting": [
+            12,
+            12
+          ],
+          "weighted4-meeting": [
+            12,
+            12
+          ],
+          "weighted16-meeting": [
+            12,
+            12
+          ]
+        },
+        "geometric-64": {
+          "union-paired": [
+            510,
+            510
+          ],
+          "seal-paired": [
+            510,
+            510
+          ],
+          "weighted1-paired": [
+            510,
+            510
+          ],
+          "weighted4-paired": [
+            510,
+            510
+          ],
+          "weighted16-paired": [
+            510,
+            510
+          ],
+          "union-meeting": [
+            381,
+            340
+          ],
+          "seal-meeting": [
+            381,
+            340
+          ],
+          "weighted1-meeting": [
+            382,
+            354
+          ],
+          "weighted4-meeting": [
+            382,
+            347
+          ],
+          "weighted16-meeting": [
+            381,
+            342
+          ]
+        },
+        "long-inverse-64": {
+          "union-paired": [
+            16512,
+            510
+          ],
+          "seal-paired": [
+            16512,
+            510
+          ],
+          "weighted1-paired": [
+            16512,
+            510
+          ],
+          "weighted4-paired": [
+            16512,
+            510
+          ],
+          "weighted16-paired": [
+            16512,
+            510
+          ],
+          "union-meeting": [
+            8192,
+            254
+          ],
+          "seal-meeting": [
+            8192,
+            254
+          ],
+          "weighted1-meeting": [
+            8192,
+            254
+          ],
+          "weighted4-meeting": [
+            8192,
+            254
+          ],
+          "weighted16-meeting": [
+            8192,
+            254
+          ]
+        },
+        "hub-64": {
+          "union-paired": [
+            68,
+            68
+          ],
+          "seal-paired": [
+            68,
+            68
+          ],
+          "weighted1-paired": [
+            68,
+            68
+          ],
+          "weighted4-paired": [
+            68,
+            68
+          ],
+          "weighted16-paired": [
+            68,
+            68
+          ],
+          "union-meeting": [
+            68,
+            68
+          ],
+          "seal-meeting": [
+            68,
+            68
+          ],
+          "weighted1-meeting": [
+            68,
+            68
+          ],
+          "weighted4-meeting": [
+            68,
+            68
+          ],
+          "weighted16-meeting": [
+            68,
+            68
+          ]
+        },
+        "nonempty-return-64": {
+          "union-paired": [
+            136,
+            136
+          ],
+          "seal-paired": [
+            136,
+            136
+          ],
+          "weighted1-paired": [
+            136,
+            136
+          ],
+          "weighted4-paired": [
+            136,
+            136
+          ],
+          "weighted16-paired": [
+            136,
+            136
+          ],
+          "union-meeting": [
+            8,
+            8
+          ],
+          "seal-meeting": [
+            8,
+            8
+          ],
+          "weighted1-meeting": [
+            8,
+            8
+          ],
+          "weighted4-meeting": [
+            8,
+            8
+          ],
+          "weighted16-meeting": [
+            8,
+            8
+          ]
+        },
+        "identity-64": {
+          "union-paired": [
+            4,
+            4
+          ],
+          "seal-paired": [
+            4,
+            4
+          ],
+          "weighted1-paired": [
+            4,
+            4
+          ],
+          "weighted4-paired": [
+            4,
+            4
+          ],
+          "weighted16-paired": [
+            4,
+            4
+          ],
+          "union-meeting": [
+            4,
+            4
+          ],
+          "seal-meeting": [
+            4,
+            4
+          ],
+          "weighted1-meeting": [
+            4,
+            4
+          ],
+          "weighted4-meeting": [
+            4,
+            4
+          ],
+          "weighted16-meeting": [
+            4,
+            4
+          ]
+        },
+        "empty-column-256": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "empty-row-256": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "cross-256": {
+          "union-paired": [
+            2,
+            2
+          ],
+          "seal-paired": [
+            2,
+            2
+          ],
+          "weighted1-paired": [
+            2,
+            2
+          ],
+          "weighted4-paired": [
+            2,
+            2
+          ],
+          "weighted16-paired": [
+            2,
+            2
+          ],
+          "union-meeting": [
+            2,
+            2
+          ],
+          "seal-meeting": [
+            2,
+            2
+          ],
+          "weighted1-meeting": [
+            2,
+            2
+          ],
+          "weighted4-meeting": [
+            2,
+            2
+          ],
+          "weighted16-meeting": [
+            2,
+            2
+          ]
+        },
+        "mixed-256": {
+          "union-paired": [
+            1026,
+            1026
+          ],
+          "seal-paired": [
+            1026,
+            1026
+          ],
+          "weighted1-paired": [
+            1026,
+            1026
+          ],
+          "weighted4-paired": [
+            1026,
+            1026
+          ],
+          "weighted16-paired": [
+            1026,
+            1026
+          ],
+          "union-meeting": [
+            1026,
+            1026
+          ],
+          "seal-meeting": [
+            1026,
+            1026
+          ],
+          "weighted1-meeting": [
+            1026,
+            1026
+          ],
+          "weighted4-meeting": [
+            1026,
+            1026
+          ],
+          "weighted16-meeting": [
+            1026,
+            1026
+          ]
+        },
+        "mixed-late-center-256": {
+          "union-paired": [
+            2052,
+            2052
+          ],
+          "seal-paired": [
+            2052,
+            2052
+          ],
+          "weighted1-paired": [
+            2052,
+            2052
+          ],
+          "weighted4-paired": [
+            2052,
+            2052
+          ],
+          "weighted16-paired": [
+            2052,
+            2052
+          ],
+          "union-meeting": [
+            2052,
+            2052
+          ],
+          "seal-meeting": [
+            2052,
+            2052
+          ],
+          "weighted1-meeting": [
+            2052,
+            2052
+          ],
+          "weighted4-meeting": [
+            2052,
+            2052
+          ],
+          "weighted16-meeting": [
+            2052,
+            2052
+          ]
+        },
+        "dense-256": {
+          "union-paired": [
+            196355,
+            131072
+          ],
+          "seal-paired": [
+            196355,
+            131072
+          ],
+          "weighted1-paired": [
+            196356,
+            131073
+          ],
+          "weighted4-paired": [
+            196355,
+            131072
+          ],
+          "weighted16-paired": [
+            196355,
+            131072
+          ],
+          "union-meeting": [
+            516,
+            516
+          ],
+          "seal-meeting": [
+            516,
+            516
+          ],
+          "weighted1-meeting": [
+            516,
+            516
+          ],
+          "weighted4-meeting": [
+            516,
+            516
+          ],
+          "weighted16-meeting": [
+            516,
+            516
+          ]
+        },
+        "disjoint-256": {
+          "union-paired": [
+            1536,
+            1536
+          ],
+          "seal-paired": [
+            1536,
+            1536
+          ],
+          "weighted1-paired": [
+            1536,
+            1536
+          ],
+          "weighted4-paired": [
+            1536,
+            1536
+          ],
+          "weighted16-paired": [
+            1536,
+            1536
+          ],
+          "union-meeting": [
+            1536,
+            1536
+          ],
+          "seal-meeting": [
+            1536,
+            1536
+          ],
+          "weighted1-meeting": [
+            1536,
+            1536
+          ],
+          "weighted4-meeting": [
+            1536,
+            1536
+          ],
+          "weighted16-meeting": [
+            1536,
+            1536
+          ]
+        },
+        "direct-256": {
+          "union-paired": [
+            512,
+            512
+          ],
+          "seal-paired": [
+            512,
+            512
+          ],
+          "weighted1-paired": [
+            512,
+            512
+          ],
+          "weighted4-paired": [
+            512,
+            512
+          ],
+          "weighted16-paired": [
+            512,
+            512
+          ],
+          "union-meeting": [
+            512,
+            512
+          ],
+          "seal-meeting": [
+            512,
+            512
+          ],
+          "weighted1-meeting": [
+            512,
+            512
+          ],
+          "weighted4-meeting": [
+            512,
+            512
+          ],
+          "weighted16-meeting": [
+            512,
+            512
+          ]
+        },
+        "duplicates-256": {
+          "union-paired": [
+            12,
+            12
+          ],
+          "seal-paired": [
+            12,
+            12
+          ],
+          "weighted1-paired": [
+            12,
+            12
+          ],
+          "weighted4-paired": [
+            12,
+            12
+          ],
+          "weighted16-paired": [
+            12,
+            12
+          ],
+          "union-meeting": [
+            12,
+            12
+          ],
+          "seal-meeting": [
+            12,
+            12
+          ],
+          "weighted1-meeting": [
+            12,
+            12
+          ],
+          "weighted4-meeting": [
+            12,
+            12
+          ],
+          "weighted16-meeting": [
+            12,
+            12
+          ]
+        },
+        "sorted-256": {
+          "union-paired": [
+            12,
+            12
+          ],
+          "seal-paired": [
+            12,
+            12
+          ],
+          "weighted1-paired": [
+            12,
+            12
+          ],
+          "weighted4-paired": [
+            12,
+            12
+          ],
+          "weighted16-paired": [
+            12,
+            12
+          ],
+          "union-meeting": [
+            12,
+            12
+          ],
+          "seal-meeting": [
+            12,
+            12
+          ],
+          "weighted1-meeting": [
+            12,
+            12
+          ],
+          "weighted4-meeting": [
+            12,
+            12
+          ],
+          "weighted16-meeting": [
+            12,
+            12
+          ]
+        },
+        "geometric-256": {
+          "union-paired": [
+            2046,
+            2046
+          ],
+          "seal-paired": [
+            2046,
+            2046
+          ],
+          "weighted1-paired": [
+            2046,
+            2046
+          ],
+          "weighted4-paired": [
+            2046,
+            2046
+          ],
+          "weighted16-paired": [
+            2046,
+            2046
+          ],
+          "union-meeting": [
+            1533,
+            1364
+          ],
+          "seal-meeting": [
+            1533,
+            1364
+          ],
+          "weighted1-meeting": [
+            1533,
+            1420
+          ],
+          "weighted4-meeting": [
+            1533,
+            1392
+          ],
+          "weighted16-meeting": [
+            1534,
+            1373
+          ]
+        },
+        "long-inverse-256": {
+          "union-paired": [
+            262656,
+            2046
+          ],
+          "seal-paired": [
+            262656,
+            2046
+          ],
+          "weighted1-paired": [
+            262656,
+            2046
+          ],
+          "weighted4-paired": [
+            262656,
+            2046
+          ],
+          "weighted16-paired": [
+            262656,
+            2046
+          ],
+          "union-meeting": [
+            131072,
+            1022
+          ],
+          "seal-meeting": [
+            131072,
+            1022
+          ],
+          "weighted1-meeting": [
+            131072,
+            1022
+          ],
+          "weighted4-meeting": [
+            131072,
+            1022
+          ],
+          "weighted16-meeting": [
+            131072,
+            1022
+          ]
+        },
+        "hub-256": {
+          "union-paired": [
+            260,
+            260
+          ],
+          "seal-paired": [
+            260,
+            260
+          ],
+          "weighted1-paired": [
+            260,
+            260
+          ],
+          "weighted4-paired": [
+            260,
+            260
+          ],
+          "weighted16-paired": [
+            260,
+            260
+          ],
+          "union-meeting": [
+            260,
+            260
+          ],
+          "seal-meeting": [
+            260,
+            260
+          ],
+          "weighted1-meeting": [
+            260,
+            260
+          ],
+          "weighted4-meeting": [
+            260,
+            260
+          ],
+          "weighted16-meeting": [
+            260,
+            260
+          ]
+        },
+        "nonempty-return-256": {
+          "union-paired": [
+            520,
+            520
+          ],
+          "seal-paired": [
+            520,
+            520
+          ],
+          "weighted1-paired": [
+            520,
+            520
+          ],
+          "weighted4-paired": [
+            520,
+            520
+          ],
+          "weighted16-paired": [
+            520,
+            520
+          ],
+          "union-meeting": [
+            8,
+            8
+          ],
+          "seal-meeting": [
+            8,
+            8
+          ],
+          "weighted1-meeting": [
+            8,
+            8
+          ],
+          "weighted4-meeting": [
+            8,
+            8
+          ],
+          "weighted16-meeting": [
+            8,
+            8
+          ]
+        },
+        "identity-256": {
+          "union-paired": [
+            4,
+            4
+          ],
+          "seal-paired": [
+            4,
+            4
+          ],
+          "weighted1-paired": [
+            4,
+            4
+          ],
+          "weighted4-paired": [
+            4,
+            4
+          ],
+          "weighted16-paired": [
+            4,
+            4
+          ],
+          "union-meeting": [
+            4,
+            4
+          ],
+          "seal-meeting": [
+            4,
+            4
+          ],
+          "weighted1-meeting": [
+            4,
+            4
+          ],
+          "weighted4-meeting": [
+            4,
+            4
+          ],
+          "weighted16-meeting": [
+            4,
+            4
+          ]
+        }
+      },
+      "excluded": {
+        "one-slot-16": "unmatched",
+        "anchor-16": "unmatched",
+        "absent-link-16": "zero endpoint",
+        "one-slot-64": "unmatched",
+        "anchor-64": "unmatched",
+        "absent-link-64": "zero endpoint",
+        "one-slot-256": "unmatched",
+        "anchor-256": "unmatched",
+        "absent-link-256": "zero endpoint"
+      },
+      "locked": {
+        "pooled/pure": "union-meeting",
+        "pooled/mixed": "union-meeting",
+        "any_mix/pure": "union-meeting",
+        "any_mix/mixed": "union-meeting"
+      },
+      "performance": {
+        "union-meeting": {
+          "expected": [
+            149679,
+            11022
+          ],
+          "pooled_ratio": [
+            1,
+            1
+          ],
+          "any_mix_ratio": [
+            1,
+            1
+          ],
+          "by_query": {
+            "empty-column-16": [
+              1,
+              1
+            ],
+            "empty-row-16": [
+              1,
+              1
+            ],
+            "cross-16": [
+              1,
+              1
+            ],
+            "mixed-16": [
+              1,
+              1
+            ],
+            "mixed-late-center-16": [
+              1,
+              1
+            ],
+            "dense-16": [
+              1,
+              1
+            ],
+            "disjoint-16": [
+              1,
+              1
+            ],
+            "direct-16": [
+              1,
+              1
+            ],
+            "duplicates-16": [
+              1,
+              1
+            ],
+            "sorted-16": [
+              1,
+              1
+            ],
+            "geometric-16": [
+              1,
+              1
+            ],
+            "long-inverse-16": [
+              1,
+              1
+            ],
+            "hub-16": [
+              1,
+              1
+            ],
+            "nonempty-return-16": [
+              1,
+              1
+            ],
+            "identity-16": [
+              1,
+              1
+            ],
+            "empty-column-64": [
+              1,
+              1
+            ],
+            "empty-row-64": [
+              1,
+              1
+            ],
+            "cross-64": [
+              1,
+              1
+            ],
+            "mixed-64": [
+              1,
+              1
+            ],
+            "mixed-late-center-64": [
+              1,
+              1
+            ],
+            "dense-64": [
+              1,
+              1
+            ],
+            "disjoint-64": [
+              1,
+              1
+            ],
+            "direct-64": [
+              1,
+              1
+            ],
+            "duplicates-64": [
+              1,
+              1
+            ],
+            "sorted-64": [
+              1,
+              1
+            ],
+            "geometric-64": [
+              1,
+              1
+            ],
+            "long-inverse-64": [
+              1,
+              1
+            ],
+            "hub-64": [
+              1,
+              1
+            ],
+            "nonempty-return-64": [
+              1,
+              1
+            ],
+            "identity-64": [
+              1,
+              1
+            ],
+            "empty-column-256": [
+              1,
+              1
+            ],
+            "empty-row-256": [
+              1,
+              1
+            ],
+            "cross-256": [
+              1,
+              1
+            ],
+            "mixed-256": [
+              1,
+              1
+            ],
+            "mixed-late-center-256": [
+              1,
+              1
+            ],
+            "dense-256": [
+              1,
+              1
+            ],
+            "disjoint-256": [
+              1,
+              1
+            ],
+            "direct-256": [
+              1,
+              1
+            ],
+            "duplicates-256": [
+              1,
+              1
+            ],
+            "sorted-256": [
+              1,
+              1
+            ],
+            "geometric-256": [
+              1,
+              1
+            ],
+            "long-inverse-256": [
+              1,
+              1
+            ],
+            "hub-256": [
+              1,
+              1
+            ],
+            "nonempty-return-256": [
+              1,
+              1
+            ],
+            "identity-256": [
+              1,
+              1
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 160701,
+              "excess": 0,
+              "by_id": {
+                "empty-column-16": 0,
+                "empty-row-16": 0,
+                "cross-16": 0,
+                "mixed-16": 0,
+                "mixed-late-center-16": 0,
+                "dense-16": 0,
+                "disjoint-16": 0,
+                "direct-16": 0,
+                "duplicates-16": 0,
+                "sorted-16": 0,
+                "geometric-16": 0,
+                "long-inverse-16": 0,
+                "hub-16": 0,
+                "nonempty-return-16": 0,
+                "identity-16": 0,
+                "empty-column-64": 0,
+                "empty-row-64": 0,
+                "cross-64": 0,
+                "mixed-64": 0,
+                "mixed-late-center-64": 0,
+                "dense-64": 0,
+                "disjoint-64": 0,
+                "direct-64": 0,
+                "duplicates-64": 0,
+                "sorted-64": 0,
+                "geometric-64": 0,
+                "long-inverse-64": 0,
+                "hub-64": 0,
+                "nonempty-return-64": 0,
+                "identity-64": 0,
+                "empty-column-256": 0,
+                "empty-row-256": 0,
+                "cross-256": 0,
+                "mixed-256": 0,
+                "mixed-late-center-256": 0,
+                "dense-256": 0,
+                "disjoint-256": 0,
+                "direct-256": 0,
+                "duplicates-256": 0,
+                "sorted-256": 0,
+                "geometric-256": 0,
+                "long-inverse-256": 0,
+                "hub-256": 0,
+                "nonempty-return-256": 0,
+                "identity-256": 0
+              }
+            },
+            "4": {
+              "chooser": 193767,
+              "excess": 0,
+              "by_id": {
+                "empty-column-16": 0,
+                "empty-row-16": 0,
+                "cross-16": 0,
+                "mixed-16": 0,
+                "mixed-late-center-16": 0,
+                "dense-16": 0,
+                "disjoint-16": 0,
+                "direct-16": 0,
+                "duplicates-16": 0,
+                "sorted-16": 0,
+                "geometric-16": 0,
+                "long-inverse-16": 0,
+                "hub-16": 0,
+                "nonempty-return-16": 0,
+                "identity-16": 0,
+                "empty-column-64": 0,
+                "empty-row-64": 0,
+                "cross-64": 0,
+                "mixed-64": 0,
+                "mixed-late-center-64": 0,
+                "dense-64": 0,
+                "disjoint-64": 0,
+                "direct-64": 0,
+                "duplicates-64": 0,
+                "sorted-64": 0,
+                "geometric-64": 0,
+                "long-inverse-64": 0,
+                "hub-64": 0,
+                "nonempty-return-64": 0,
+                "identity-64": 0,
+                "empty-column-256": 0,
+                "empty-row-256": 0,
+                "cross-256": 0,
+                "mixed-256": 0,
+                "mixed-late-center-256": 0,
+                "dense-256": 0,
+                "disjoint-256": 0,
+                "direct-256": 0,
+                "duplicates-256": 0,
+                "sorted-256": 0,
+                "geometric-256": 0,
+                "long-inverse-256": 0,
+                "hub-256": 0,
+                "nonempty-return-256": 0,
+                "identity-256": 0
+              }
+            },
+            "16": {
+              "chooser": 326031,
+              "excess": 0,
+              "by_id": {
+                "empty-column-16": 0,
+                "empty-row-16": 0,
+                "cross-16": 0,
+                "mixed-16": 0,
+                "mixed-late-center-16": 0,
+                "dense-16": 0,
+                "disjoint-16": 0,
+                "direct-16": 0,
+                "duplicates-16": 0,
+                "sorted-16": 0,
+                "geometric-16": 0,
+                "long-inverse-16": 0,
+                "hub-16": 0,
+                "nonempty-return-16": 0,
+                "identity-16": 0,
+                "empty-column-64": 0,
+                "empty-row-64": 0,
+                "cross-64": 0,
+                "mixed-64": 0,
+                "mixed-late-center-64": 0,
+                "dense-64": 0,
+                "disjoint-64": 0,
+                "direct-64": 0,
+                "duplicates-64": 0,
+                "sorted-64": 0,
+                "geometric-64": 0,
+                "long-inverse-64": 0,
+                "hub-64": 0,
+                "nonempty-return-64": 0,
+                "identity-64": 0,
+                "empty-column-256": 0,
+                "empty-row-256": 0,
+                "cross-256": 0,
+                "mixed-256": 0,
+                "mixed-late-center-256": 0,
+                "dense-256": 0,
+                "disjoint-256": 0,
+                "direct-256": 0,
+                "duplicates-256": 0,
+                "sorted-256": 0,
+                "geometric-256": 0,
+                "long-inverse-256": 0,
+                "hub-256": 0,
+                "nonempty-return-256": 0,
+                "identity-256": 0
+              }
+            }
+          }
+        },
+        "seal-meeting": {
+          "expected": [
+            149679,
+            11022
+          ],
+          "pooled_ratio": [
+            1,
+            1
+          ],
+          "any_mix_ratio": [
+            1,
+            1
+          ],
+          "by_query": {
+            "empty-column-16": [
+              1,
+              1
+            ],
+            "empty-row-16": [
+              1,
+              1
+            ],
+            "cross-16": [
+              1,
+              1
+            ],
+            "mixed-16": [
+              1,
+              1
+            ],
+            "mixed-late-center-16": [
+              1,
+              1
+            ],
+            "dense-16": [
+              1,
+              1
+            ],
+            "disjoint-16": [
+              1,
+              1
+            ],
+            "direct-16": [
+              1,
+              1
+            ],
+            "duplicates-16": [
+              1,
+              1
+            ],
+            "sorted-16": [
+              1,
+              1
+            ],
+            "geometric-16": [
+              1,
+              1
+            ],
+            "long-inverse-16": [
+              1,
+              1
+            ],
+            "hub-16": [
+              1,
+              1
+            ],
+            "nonempty-return-16": [
+              1,
+              1
+            ],
+            "identity-16": [
+              1,
+              1
+            ],
+            "empty-column-64": [
+              1,
+              1
+            ],
+            "empty-row-64": [
+              1,
+              1
+            ],
+            "cross-64": [
+              1,
+              1
+            ],
+            "mixed-64": [
+              1,
+              1
+            ],
+            "mixed-late-center-64": [
+              1,
+              1
+            ],
+            "dense-64": [
+              1,
+              1
+            ],
+            "disjoint-64": [
+              1,
+              1
+            ],
+            "direct-64": [
+              1,
+              1
+            ],
+            "duplicates-64": [
+              1,
+              1
+            ],
+            "sorted-64": [
+              1,
+              1
+            ],
+            "geometric-64": [
+              1,
+              1
+            ],
+            "long-inverse-64": [
+              1,
+              1
+            ],
+            "hub-64": [
+              1,
+              1
+            ],
+            "nonempty-return-64": [
+              1,
+              1
+            ],
+            "identity-64": [
+              1,
+              1
+            ],
+            "empty-column-256": [
+              1,
+              1
+            ],
+            "empty-row-256": [
+              1,
+              1
+            ],
+            "cross-256": [
+              1,
+              1
+            ],
+            "mixed-256": [
+              1,
+              1
+            ],
+            "mixed-late-center-256": [
+              1,
+              1
+            ],
+            "dense-256": [
+              1,
+              1
+            ],
+            "disjoint-256": [
+              1,
+              1
+            ],
+            "direct-256": [
+              1,
+              1
+            ],
+            "duplicates-256": [
+              1,
+              1
+            ],
+            "sorted-256": [
+              1,
+              1
+            ],
+            "geometric-256": [
+              1,
+              1
+            ],
+            "long-inverse-256": [
+              1,
+              1
+            ],
+            "hub-256": [
+              1,
+              1
+            ],
+            "nonempty-return-256": [
+              1,
+              1
+            ],
+            "identity-256": [
+              1,
+              1
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 160701,
+              "excess": 0,
+              "by_id": {
+                "empty-column-16": 0,
+                "empty-row-16": 0,
+                "cross-16": 0,
+                "mixed-16": 0,
+                "mixed-late-center-16": 0,
+                "dense-16": 0,
+                "disjoint-16": 0,
+                "direct-16": 0,
+                "duplicates-16": 0,
+                "sorted-16": 0,
+                "geometric-16": 0,
+                "long-inverse-16": 0,
+                "hub-16": 0,
+                "nonempty-return-16": 0,
+                "identity-16": 0,
+                "empty-column-64": 0,
+                "empty-row-64": 0,
+                "cross-64": 0,
+                "mixed-64": 0,
+                "mixed-late-center-64": 0,
+                "dense-64": 0,
+                "disjoint-64": 0,
+                "direct-64": 0,
+                "duplicates-64": 0,
+                "sorted-64": 0,
+                "geometric-64": 0,
+                "long-inverse-64": 0,
+                "hub-64": 0,
+                "nonempty-return-64": 0,
+                "identity-64": 0,
+                "empty-column-256": 0,
+                "empty-row-256": 0,
+                "cross-256": 0,
+                "mixed-256": 0,
+                "mixed-late-center-256": 0,
+                "dense-256": 0,
+                "disjoint-256": 0,
+                "direct-256": 0,
+                "duplicates-256": 0,
+                "sorted-256": 0,
+                "geometric-256": 0,
+                "long-inverse-256": 0,
+                "hub-256": 0,
+                "nonempty-return-256": 0,
+                "identity-256": 0
+              }
+            },
+            "4": {
+              "chooser": 193767,
+              "excess": 0,
+              "by_id": {
+                "empty-column-16": 0,
+                "empty-row-16": 0,
+                "cross-16": 0,
+                "mixed-16": 0,
+                "mixed-late-center-16": 0,
+                "dense-16": 0,
+                "disjoint-16": 0,
+                "direct-16": 0,
+                "duplicates-16": 0,
+                "sorted-16": 0,
+                "geometric-16": 0,
+                "long-inverse-16": 0,
+                "hub-16": 0,
+                "nonempty-return-16": 0,
+                "identity-16": 0,
+                "empty-column-64": 0,
+                "empty-row-64": 0,
+                "cross-64": 0,
+                "mixed-64": 0,
+                "mixed-late-center-64": 0,
+                "dense-64": 0,
+                "disjoint-64": 0,
+                "direct-64": 0,
+                "duplicates-64": 0,
+                "sorted-64": 0,
+                "geometric-64": 0,
+                "long-inverse-64": 0,
+                "hub-64": 0,
+                "nonempty-return-64": 0,
+                "identity-64": 0,
+                "empty-column-256": 0,
+                "empty-row-256": 0,
+                "cross-256": 0,
+                "mixed-256": 0,
+                "mixed-late-center-256": 0,
+                "dense-256": 0,
+                "disjoint-256": 0,
+                "direct-256": 0,
+                "duplicates-256": 0,
+                "sorted-256": 0,
+                "geometric-256": 0,
+                "long-inverse-256": 0,
+                "hub-256": 0,
+                "nonempty-return-256": 0,
+                "identity-256": 0
+              }
+            },
+            "16": {
+              "chooser": 326031,
+              "excess": 0,
+              "by_id": {
+                "empty-column-16": 0,
+                "empty-row-16": 0,
+                "cross-16": 0,
+                "mixed-16": 0,
+                "mixed-late-center-16": 0,
+                "dense-16": 0,
+                "disjoint-16": 0,
+                "direct-16": 0,
+                "duplicates-16": 0,
+                "sorted-16": 0,
+                "geometric-16": 0,
+                "long-inverse-16": 0,
+                "hub-16": 0,
+                "nonempty-return-16": 0,
+                "identity-16": 0,
+                "empty-column-64": 0,
+                "empty-row-64": 0,
+                "cross-64": 0,
+                "mixed-64": 0,
+                "mixed-late-center-64": 0,
+                "dense-64": 0,
+                "disjoint-64": 0,
+                "direct-64": 0,
+                "duplicates-64": 0,
+                "sorted-64": 0,
+                "geometric-64": 0,
+                "long-inverse-64": 0,
+                "hub-64": 0,
+                "nonempty-return-64": 0,
+                "identity-64": 0,
+                "empty-column-256": 0,
+                "empty-row-256": 0,
+                "cross-256": 0,
+                "mixed-256": 0,
+                "mixed-late-center-256": 0,
+                "dense-256": 0,
+                "disjoint-256": 0,
+                "direct-256": 0,
+                "duplicates-256": 0,
+                "sorted-256": 0,
+                "geometric-256": 0,
+                "long-inverse-256": 0,
+                "hub-256": 0,
+                "nonempty-return-256": 0,
+                "identity-256": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "tails": {
+      "digests": {
+        "ids": "f7c3ddcb8889229ce154f3ae3ca12718a1e2d73cd7034d821abedf95821cb9fd",
+        "http": "e6a3bbce053cccf6514763a268dbaa6acad2655b2c274f716a1badf6d60d1bca"
+      },
+      "counts": {
+        "shared-sinks-8": {
+          "union-paired": [
+            185,
+            66
+          ],
+          "seal-paired": [
+            66,
+            66
+          ],
+          "weighted1-paired": [
+            241,
+            122
+          ],
+          "weighted4-paired": [
+            206,
+            87
+          ],
+          "weighted16-paired": [
+            192,
+            73
+          ],
+          "union-meeting": [
+            185,
+            66
+          ],
+          "seal-meeting": [
+            66,
+            66
+          ],
+          "weighted1-meeting": [
+            241,
+            122
+          ],
+          "weighted4-meeting": [
+            206,
+            87
+          ],
+          "weighted16-meeting": [
+            192,
+            73
+          ]
+        },
+        "shared-sources-8": {
+          "union-paired": [
+            185,
+            66
+          ],
+          "seal-paired": [
+            66,
+            66
+          ],
+          "weighted1-paired": [
+            241,
+            122
+          ],
+          "weighted4-paired": [
+            206,
+            87
+          ],
+          "weighted16-paired": [
+            192,
+            73
+          ],
+          "union-meeting": [
+            185,
+            66
+          ],
+          "seal-meeting": [
+            66,
+            66
+          ],
+          "weighted1-meeting": [
+            241,
+            122
+          ],
+          "weighted4-meeting": [
+            206,
+            87
+          ],
+          "weighted16-meeting": [
+            192,
+            73
+          ]
+        },
+        "private-sinks-8": {
+          "union-paired": [
+            304,
+            304
+          ],
+          "seal-paired": [
+            304,
+            304
+          ],
+          "weighted1-paired": [
+            304,
+            304
+          ],
+          "weighted4-paired": [
+            304,
+            304
+          ],
+          "weighted16-paired": [
+            304,
+            304
+          ],
+          "union-meeting": [
+            304,
+            304
+          ],
+          "seal-meeting": [
+            304,
+            304
+          ],
+          "weighted1-meeting": [
+            304,
+            304
+          ],
+          "weighted4-meeting": [
+            304,
+            304
+          ],
+          "weighted16-meeting": [
+            304,
+            304
+          ]
+        },
+        "shared-hits-8": {
+          "union-paired": [
+            213,
+            66
+          ],
+          "seal-paired": [
+            206,
+            66
+          ],
+          "weighted1-paired": [
+            256,
+            109
+          ],
+          "weighted4-paired": [
+            228,
+            81
+          ],
+          "weighted16-paired": [
+            213,
+            66
+          ],
+          "union-meeting": [
+            185,
+            66
+          ],
+          "seal-meeting": [
+            66,
+            66
+          ],
+          "weighted1-meeting": [
+            241,
+            122
+          ],
+          "weighted4-meeting": [
+            206,
+            87
+          ],
+          "weighted16-meeting": [
+            192,
+            73
+          ]
+        },
+        "cheap-misses-8": {
+          "union-paired": [
+            185,
+            66
+          ],
+          "seal-paired": [
+            66,
+            66
+          ],
+          "weighted1-paired": [
+            87,
+            73
+          ],
+          "weighted4-paired": [
+            108,
+            73
+          ],
+          "weighted16-paired": [
+            192,
+            73
+          ],
+          "union-meeting": [
+            185,
+            66
+          ],
+          "seal-meeting": [
+            66,
+            66
+          ],
+          "weighted1-meeting": [
+            87,
+            73
+          ],
+          "weighted4-meeting": [
+            108,
+            73
+          ],
+          "weighted16-meeting": [
+            192,
+            73
+          ]
+        },
+        "shared-sinks-32": {
+          "union-paired": [
+            2273,
+            258
+          ],
+          "seal-paired": [
+            258,
+            258
+          ],
+          "weighted1-paired": [
+            3265,
+            1250
+          ],
+          "weighted4-paired": [
+            2676,
+            661
+          ],
+          "weighted16-paired": [
+            2366,
+            351
+          ],
+          "union-meeting": [
+            2273,
+            258
+          ],
+          "seal-meeting": [
+            258,
+            258
+          ],
+          "weighted1-meeting": [
+            3265,
+            1250
+          ],
+          "weighted4-meeting": [
+            2676,
+            661
+          ],
+          "weighted16-meeting": [
+            2366,
+            351
+          ]
+        },
+        "shared-sources-32": {
+          "union-paired": [
+            2273,
+            258
+          ],
+          "seal-paired": [
+            258,
+            258
+          ],
+          "weighted1-paired": [
+            3265,
+            1250
+          ],
+          "weighted4-paired": [
+            2676,
+            661
+          ],
+          "weighted16-paired": [
+            2366,
+            351
+          ],
+          "union-meeting": [
+            2273,
+            258
+          ],
+          "seal-meeting": [
+            258,
+            258
+          ],
+          "weighted1-meeting": [
+            3265,
+            1250
+          ],
+          "weighted4-meeting": [
+            2676,
+            661
+          ],
+          "weighted16-meeting": [
+            2366,
+            351
+          ]
+        },
+        "private-sinks-32": {
+          "union-paired": [
+            4288,
+            4288
+          ],
+          "seal-paired": [
+            4288,
+            4288
+          ],
+          "weighted1-paired": [
+            4288,
+            4288
+          ],
+          "weighted4-paired": [
+            4288,
+            4288
+          ],
+          "weighted16-paired": [
+            4288,
+            4288
+          ],
+          "union-meeting": [
+            4288,
+            4288
+          ],
+          "seal-meeting": [
+            4288,
+            4288
+          ],
+          "weighted1-meeting": [
+            4288,
+            4288
+          ],
+          "weighted4-meeting": [
+            4288,
+            4288
+          ],
+          "weighted16-meeting": [
+            4288,
+            4288
+          ]
+        },
+        "shared-hits-32": {
+          "union-paired": [
+            2769,
+            258
+          ],
+          "seal-paired": [
+            2738,
+            258
+          ],
+          "weighted1-paired": [
+            3520,
+            1009
+          ],
+          "weighted4-paired": [
+            3060,
+            549
+          ],
+          "weighted16-paired": [
+            2844,
+            333
+          ],
+          "union-meeting": [
+            2273,
+            258
+          ],
+          "seal-meeting": [
+            258,
+            258
+          ],
+          "weighted1-meeting": [
+            3265,
+            1250
+          ],
+          "weighted4-meeting": [
+            2676,
+            661
+          ],
+          "weighted16-meeting": [
+            2366,
+            351
+          ]
+        },
+        "cheap-misses-32": {
+          "union-paired": [
+            2273,
+            258
+          ],
+          "seal-paired": [
+            258,
+            258
+          ],
+          "weighted1-paired": [
+            351,
+            289
+          ],
+          "weighted4-paired": [
+            444,
+            289
+          ],
+          "weighted16-paired": [
+            816,
+            289
+          ],
+          "union-meeting": [
+            2273,
+            258
+          ],
+          "seal-meeting": [
+            258,
+            258
+          ],
+          "weighted1-meeting": [
+            351,
+            289
+          ],
+          "weighted4-meeting": [
+            444,
+            289
+          ],
+          "weighted16-meeting": [
+            816,
+            289
+          ]
+        },
+        "shared-sinks-128": {
+          "union-paired": [
+            33665,
+            1026
+          ],
+          "seal-paired": [
+            1026,
+            1026
+          ],
+          "weighted1-paired": [
+            49921,
+            17282
+          ],
+          "weighted4-paired": [
+            40142,
+            7503
+          ],
+          "weighted16-paired": [
+            35570,
+            2931
+          ],
+          "union-meeting": [
+            33665,
+            1026
+          ],
+          "seal-meeting": [
+            1026,
+            1026
+          ],
+          "weighted1-meeting": [
+            49921,
+            17282
+          ],
+          "weighted4-meeting": [
+            40142,
+            7503
+          ],
+          "weighted16-meeting": [
+            35570,
+            2931
+          ]
+        },
+        "shared-sources-128": {
+          "union-paired": [
+            33665,
+            1026
+          ],
+          "seal-paired": [
+            1026,
+            1026
+          ],
+          "weighted1-paired": [
+            49921,
+            17282
+          ],
+          "weighted4-paired": [
+            40142,
+            7503
+          ],
+          "weighted16-paired": [
+            35570,
+            2931
+          ],
+          "union-meeting": [
+            33665,
+            1026
+          ],
+          "seal-meeting": [
+            1026,
+            1026
+          ],
+          "weighted1-meeting": [
+            49921,
+            17282
+          ],
+          "weighted4-meeting": [
+            40142,
+            7503
+          ],
+          "weighted16-meeting": [
+            35570,
+            2931
+          ]
+        },
+        "private-sinks-128": {
+          "union-paired": [
+            66304,
+            66304
+          ],
+          "seal-paired": [
+            66304,
+            66304
+          ],
+          "weighted1-paired": [
+            66304,
+            66304
+          ],
+          "weighted4-paired": [
+            66304,
+            66304
+          ],
+          "weighted16-paired": [
+            66304,
+            66304
+          ],
+          "union-meeting": [
+            66304,
+            66304
+          ],
+          "seal-meeting": [
+            66304,
+            66304
+          ],
+          "weighted1-meeting": [
+            66304,
+            66304
+          ],
+          "weighted4-meeting": [
+            66304,
+            66304
+          ],
+          "weighted16-meeting": [
+            66304,
+            66304
+          ]
+        },
+        "shared-hits-128": {
+          "union-paired": [
+            41793,
+            1026
+          ],
+          "seal-paired": [
+            41666,
+            1026
+          ],
+          "weighted1-paired": [
+            54016,
+            13249
+          ],
+          "weighted4-paired": [
+            46644,
+            5877
+          ],
+          "weighted16-paired": [
+            43173,
+            2406
+          ],
+          "union-meeting": [
+            33665,
+            1026
+          ],
+          "seal-meeting": [
+            1026,
+            1026
+          ],
+          "weighted1-meeting": [
+            49921,
+            17282
+          ],
+          "weighted4-meeting": [
+            40142,
+            7503
+          ],
+          "weighted16-meeting": [
+            35570,
+            2931
+          ]
+        },
+        "cheap-misses-128": {
+          "union-paired": [
+            33665,
+            1026
+          ],
+          "seal-paired": [
+            1026,
+            1026
+          ],
+          "weighted1-paired": [
+            1407,
+            1153
+          ],
+          "weighted4-paired": [
+            1788,
+            1153
+          ],
+          "weighted16-paired": [
+            3312,
+            1153
+          ],
+          "union-meeting": [
+            33665,
+            1026
+          ],
+          "seal-meeting": [
+            1026,
+            1026
+          ],
+          "weighted1-meeting": [
+            1407,
+            1153
+          ],
+          "weighted4-meeting": [
+            1788,
+            1153
+          ],
+          "weighted16-meeting": [
+            3312,
+            1153
+          ]
+        }
+      },
+      "excluded": {},
+      "locked": {
+        "pooled/pure": "union-meeting",
+        "pooled/mixed": "union-meeting",
+        "any_mix/pure": "union-meeting",
+        "any_mix/mixed": "union-meeting"
+      },
+      "performance": {
+        "union-meeting": {
+          "expected": [
+            215388,
+            76296
+          ],
+          "pooled_ratio": [
+            17949,
+            6358
+          ],
+          "any_mix_ratio": [
+            33665,
+            1026
+          ],
+          "by_query": {
+            "shared-sinks-8": [
+              185,
+              66
+            ],
+            "shared-sources-8": [
+              185,
+              66
+            ],
+            "private-sinks-8": [
+              1,
+              1
+            ],
+            "shared-hits-8": [
+              185,
+              66
+            ],
+            "cheap-misses-8": [
+              185,
+              66
+            ],
+            "shared-sinks-32": [
+              2273,
+              258
+            ],
+            "shared-sources-32": [
+              2273,
+              258
+            ],
+            "private-sinks-32": [
+              1,
+              1
+            ],
+            "shared-hits-32": [
+              2273,
+              258
+            ],
+            "cheap-misses-32": [
+              2273,
+              258
+            ],
+            "shared-sinks-128": [
+              33665,
+              1026
+            ],
+            "shared-sources-128": [
+              33665,
+              1026
+            ],
+            "private-sinks-128": [
+              1,
+              1
+            ],
+            "shared-hits-128": [
+              33665,
+              1026
+            ],
+            "cheap-misses-128": [
+              33665,
+              1026
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 152592,
+              "excess": 139092,
+              "by_id": {
+                "shared-sinks-8": 119,
+                "shared-sources-8": 119,
+                "private-sinks-8": 0,
+                "shared-hits-8": 119,
+                "cheap-misses-8": 119,
+                "shared-sinks-32": 2015,
+                "shared-sources-32": 2015,
+                "private-sinks-32": 0,
+                "shared-hits-32": 2015,
+                "cheap-misses-32": 2015,
+                "shared-sinks-128": 32639,
+                "shared-sources-128": 32639,
+                "private-sinks-128": 0,
+                "shared-hits-128": 32639,
+                "cheap-misses-128": 32639
+              }
+            },
+            "4": {
+              "chooser": 381480,
+              "excess": 139092,
+              "by_id": {
+                "shared-sinks-8": 119,
+                "shared-sources-8": 119,
+                "private-sinks-8": 0,
+                "shared-hits-8": 119,
+                "cheap-misses-8": 119,
+                "shared-sinks-32": 2015,
+                "shared-sources-32": 2015,
+                "private-sinks-32": 0,
+                "shared-hits-32": 2015,
+                "cheap-misses-32": 2015,
+                "shared-sinks-128": 32639,
+                "shared-sources-128": 32639,
+                "private-sinks-128": 0,
+                "shared-hits-128": 32639,
+                "cheap-misses-128": 32639
+              }
+            },
+            "16": {
+              "chooser": 1297032,
+              "excess": 139092,
+              "by_id": {
+                "shared-sinks-8": 119,
+                "shared-sources-8": 119,
+                "private-sinks-8": 0,
+                "shared-hits-8": 119,
+                "cheap-misses-8": 119,
+                "shared-sinks-32": 2015,
+                "shared-sources-32": 2015,
+                "private-sinks-32": 0,
+                "shared-hits-32": 2015,
+                "cheap-misses-32": 2015,
+                "shared-sinks-128": 32639,
+                "shared-sources-128": 32639,
+                "private-sinks-128": 0,
+                "shared-hits-128": 32639,
+                "cheap-misses-128": 32639
+              }
+            }
+          }
+        },
+        "seal-meeting": {
+          "expected": [
+            76296,
+            76296
+          ],
+          "pooled_ratio": [
+            1,
+            1
+          ],
+          "any_mix_ratio": [
+            1,
+            1
+          ],
+          "by_query": {
+            "shared-sinks-8": [
+              1,
+              1
+            ],
+            "shared-sources-8": [
+              1,
+              1
+            ],
+            "private-sinks-8": [
+              1,
+              1
+            ],
+            "shared-hits-8": [
+              1,
+              1
+            ],
+            "cheap-misses-8": [
+              1,
+              1
+            ],
+            "shared-sinks-32": [
+              1,
+              1
+            ],
+            "shared-sources-32": [
+              1,
+              1
+            ],
+            "private-sinks-32": [
+              1,
+              1
+            ],
+            "shared-hits-32": [
+              1,
+              1
+            ],
+            "cheap-misses-32": [
+              1,
+              1
+            ],
+            "shared-sinks-128": [
+              1,
+              1
+            ],
+            "shared-sources-128": [
+              1,
+              1
+            ],
+            "private-sinks-128": [
+              1,
+              1
+            ],
+            "shared-hits-128": [
+              1,
+              1
+            ],
+            "cheap-misses-128": [
+              1,
+              1
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 152592,
+              "excess": 0,
+              "by_id": {
+                "shared-sinks-8": 0,
+                "shared-sources-8": 0,
+                "private-sinks-8": 0,
+                "shared-hits-8": 0,
+                "cheap-misses-8": 0,
+                "shared-sinks-32": 0,
+                "shared-sources-32": 0,
+                "private-sinks-32": 0,
+                "shared-hits-32": 0,
+                "cheap-misses-32": 0,
+                "shared-sinks-128": 0,
+                "shared-sources-128": 0,
+                "private-sinks-128": 0,
+                "shared-hits-128": 0,
+                "cheap-misses-128": 0
+              }
+            },
+            "4": {
+              "chooser": 381480,
+              "excess": 0,
+              "by_id": {
+                "shared-sinks-8": 0,
+                "shared-sources-8": 0,
+                "private-sinks-8": 0,
+                "shared-hits-8": 0,
+                "cheap-misses-8": 0,
+                "shared-sinks-32": 0,
+                "shared-sources-32": 0,
+                "private-sinks-32": 0,
+                "shared-hits-32": 0,
+                "cheap-misses-32": 0,
+                "shared-sinks-128": 0,
+                "shared-sources-128": 0,
+                "private-sinks-128": 0,
+                "shared-hits-128": 0,
+                "cheap-misses-128": 0
+              }
+            },
+            "16": {
+              "chooser": 1297032,
+              "excess": 0,
+              "by_id": {
+                "shared-sinks-8": 0,
+                "shared-sources-8": 0,
+                "private-sinks-8": 0,
+                "shared-hits-8": 0,
+                "cheap-misses-8": 0,
+                "shared-sinks-32": 0,
+                "shared-sources-32": 0,
+                "private-sinks-32": 0,
+                "shared-hits-32": 0,
+                "cheap-misses-32": 0,
+                "shared-sinks-128": 0,
+                "shared-sources-128": 0,
+                "private-sinks-128": 0,
+                "shared-hits-128": 0,
+                "cheap-misses-128": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "tradeoff": {
+      "digests": {
+        "ids": "b0030759387d598159af7aa662c26529482ecade80c09267023e1ce3568a596f",
+        "http": "642628b64568c55b85580d250aba5c7d3b2fd251bf810c951d4f34215e9184f4"
+      },
+      "counts": {
+        "tradeoff-forward-16": {
+          "union-paired": [
+            531,
+            130
+          ],
+          "seal-paired": [
+            325,
+            130
+          ],
+          "weighted1-paired": [
+            330,
+            126
+          ],
+          "weighted4-paired": [
+            420,
+            135
+          ],
+          "weighted16-paired": [
+            524,
+            144
+          ],
+          "union-meeting": [
+            531,
+            130
+          ],
+          "seal-meeting": [
+            325,
+            130
+          ],
+          "weighted1-meeting": [
+            330,
+            126
+          ],
+          "weighted4-meeting": [
+            420,
+            135
+          ],
+          "weighted16-meeting": [
+            524,
+            144
+          ]
+        },
+        "tradeoff-reverse-16": {
+          "union-paired": [
+            531,
+            130
+          ],
+          "seal-paired": [
+            325,
+            130
+          ],
+          "weighted1-paired": [
+            330,
+            126
+          ],
+          "weighted4-paired": [
+            420,
+            135
+          ],
+          "weighted16-paired": [
+            524,
+            144
+          ],
+          "union-meeting": [
+            531,
+            130
+          ],
+          "seal-meeting": [
+            325,
+            130
+          ],
+          "weighted1-meeting": [
+            330,
+            126
+          ],
+          "weighted4-meeting": [
+            420,
+            135
+          ],
+          "weighted16-meeting": [
+            524,
+            144
+          ]
+        },
+        "tradeoff-forward-64": {
+          "union-paired": [
+            7783,
+            514
+          ],
+          "seal-paired": [
+            1833,
+            514
+          ],
+          "weighted1-paired": [
+            2610,
+            734
+          ],
+          "weighted4-paired": [
+            3828,
+            755
+          ],
+          "weighted16-paired": [
+            7471,
+            837
+          ],
+          "union-meeting": [
+            7783,
+            514
+          ],
+          "seal-meeting": [
+            1833,
+            514
+          ],
+          "weighted1-meeting": [
+            2610,
+            734
+          ],
+          "weighted4-meeting": [
+            3828,
+            755
+          ],
+          "weighted16-meeting": [
+            7471,
+            837
+          ]
+        },
+        "tradeoff-reverse-64": {
+          "union-paired": [
+            7783,
+            514
+          ],
+          "seal-paired": [
+            1833,
+            514
+          ],
+          "weighted1-paired": [
+            2610,
+            734
+          ],
+          "weighted4-paired": [
+            3828,
+            755
+          ],
+          "weighted16-paired": [
+            7471,
+            837
+          ],
+          "union-meeting": [
+            7783,
+            514
+          ],
+          "seal-meeting": [
+            1833,
+            514
+          ],
+          "weighted1-meeting": [
+            2610,
+            734
+          ],
+          "weighted4-meeting": [
+            3828,
+            755
+          ],
+          "weighted16-meeting": [
+            7471,
+            837
+          ]
+        },
+        "tradeoff-forward-256": {
+          "union-paired": [
+            125391,
+            2050
+          ],
+          "seal-paired": [
+            11473,
+            2050
+          ],
+          "weighted1-paired": [
+            20706,
+            4926
+          ],
+          "weighted4-paired": [
+            31956,
+            4971
+          ],
+          "weighted16-paired": [
+            74256,
+            5151
+          ],
+          "union-meeting": [
+            125391,
+            2050
+          ],
+          "seal-meeting": [
+            11473,
+            2050
+          ],
+          "weighted1-meeting": [
+            20706,
+            4926
+          ],
+          "weighted4-meeting": [
+            31956,
+            4971
+          ],
+          "weighted16-meeting": [
+            74256,
+            5151
+          ]
+        },
+        "tradeoff-reverse-256": {
+          "union-paired": [
+            125391,
+            2050
+          ],
+          "seal-paired": [
+            11473,
+            2050
+          ],
+          "weighted1-paired": [
+            20706,
+            4926
+          ],
+          "weighted4-paired": [
+            31956,
+            4971
+          ],
+          "weighted16-paired": [
+            74256,
+            5151
+          ],
+          "union-meeting": [
+            125391,
+            2050
+          ],
+          "seal-meeting": [
+            11473,
+            2050
+          ],
+          "weighted1-meeting": [
+            20706,
+            4926
+          ],
+          "weighted4-meeting": [
+            31956,
+            4971
+          ],
+          "weighted16-meeting": [
+            74256,
+            5151
+          ]
+        }
+      },
+      "excluded": {},
+      "locked": {
+        "pooled/pure": "union-meeting",
+        "pooled/mixed": "union-meeting",
+        "any_mix/pure": "union-meeting",
+        "any_mix/mixed": "union-meeting"
+      },
+      "performance": {
+        "union-meeting": {
+          "expected": [
+            267410,
+            5388
+          ],
+          "pooled_ratio": [
+            133705,
+            13631
+          ],
+          "any_mix_ratio": [
+            17913,
+            1639
+          ],
+          "by_query": {
+            "tradeoff-forward-16": [
+              531,
+              325
+            ],
+            "tradeoff-reverse-16": [
+              531,
+              325
+            ],
+            "tradeoff-forward-64": [
+              7783,
+              1833
+            ],
+            "tradeoff-reverse-64": [
+              7783,
+              1833
+            ],
+            "tradeoff-forward-256": [
+              17913,
+              1639
+            ],
+            "tradeoff-reverse-256": [
+              17913,
+              1639
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 32650,
+              "excess": 240148,
+              "by_id": {
+                "tradeoff-forward-16": 206,
+                "tradeoff-reverse-16": 206,
+                "tradeoff-forward-64": 5950,
+                "tradeoff-reverse-64": 5950,
+                "tradeoff-forward-256": 113918,
+                "tradeoff-reverse-256": 113918
+              }
+            },
+            "4": {
+              "chooser": 48792,
+              "excess": 240170,
+              "by_id": {
+                "tradeoff-forward-16": 217,
+                "tradeoff-reverse-16": 217,
+                "tradeoff-forward-64": 5950,
+                "tradeoff-reverse-64": 5950,
+                "tradeoff-forward-256": 113918,
+                "tradeoff-reverse-256": 113918
+              }
+            },
+            "16": {
+              "chooser": 113352,
+              "excess": 240266,
+              "by_id": {
+                "tradeoff-forward-16": 265,
+                "tradeoff-reverse-16": 265,
+                "tradeoff-forward-64": 5950,
+                "tradeoff-reverse-64": 5950,
+                "tradeoff-forward-256": 113918,
+                "tradeoff-reverse-256": 113918
+              }
+            }
+          }
+        },
+        "seal-meeting": {
+          "expected": [
+            27262,
+            5388
+          ],
+          "pooled_ratio": [
+            1347,
+            1345
+          ],
+          "any_mix_ratio": [
+            65,
+            63
+          ],
+          "by_query": {
+            "tradeoff-forward-16": [
+              65,
+              63
+            ],
+            "tradeoff-reverse-16": [
+              65,
+              63
+            ],
+            "tradeoff-forward-64": [
+              1,
+              1
+            ],
+            "tradeoff-reverse-64": [
+              1,
+              1
+            ],
+            "tradeoff-forward-256": [
+              1,
+              1
+            ],
+            "tradeoff-reverse-256": [
+              1,
+              1
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 32650,
+              "excess": 0,
+              "by_id": {
+                "tradeoff-forward-16": 0,
+                "tradeoff-reverse-16": 0,
+                "tradeoff-forward-64": 0,
+                "tradeoff-reverse-64": 0,
+                "tradeoff-forward-256": 0,
+                "tradeoff-reverse-256": 0
+              }
+            },
+            "4": {
+              "chooser": 48792,
+              "excess": 22,
+              "by_id": {
+                "tradeoff-forward-16": 11,
+                "tradeoff-reverse-16": 11,
+                "tradeoff-forward-64": 0,
+                "tradeoff-reverse-64": 0,
+                "tradeoff-forward-256": 0,
+                "tradeoff-reverse-256": 0
+              }
+            },
+            "16": {
+              "chooser": 113352,
+              "excess": 118,
+              "by_id": {
+                "tradeoff-forward-16": 59,
+                "tradeoff-reverse-16": 59,
+                "tradeoff-forward-64": 0,
+                "tradeoff-reverse-64": 0,
+                "tradeoff-forward-256": 0,
+                "tradeoff-reverse-256": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "costs-crj467-price1-ids": {
+      "counts": {
+        "c2rpqs/234": {
+          "union-paired": [
+            358,
+            358
+          ],
+          "seal-paired": [
+            358,
+            358
+          ],
+          "weighted1-paired": [
+            358,
+            358
+          ],
+          "weighted4-paired": [
+            358,
+            358
+          ],
+          "weighted16-paired": [
+            358,
+            358
+          ],
+          "union-meeting": [
+            358,
+            358
+          ],
+          "seal-meeting": [
+            358,
+            358
+          ],
+          "weighted1-meeting": [
+            358,
+            358
+          ],
+          "weighted4-meeting": [
+            358,
+            358
+          ],
+          "weighted16-meeting": [
+            358,
+            358
+          ]
+        },
+        "c2rpqs/129": {
+          "union-paired": [
+            2938,
+            318
+          ],
+          "seal-paired": [
+            2335,
+            318
+          ],
+          "weighted1-paired": [
+            3409,
+            326
+          ],
+          "weighted4-paired": [
+            3404,
+            330
+          ],
+          "weighted16-paired": [
+            3164,
+            322
+          ],
+          "union-meeting": [
+            2816,
+            316
+          ],
+          "seal-meeting": [
+            2120,
+            316
+          ],
+          "weighted1-meeting": [
+            3307,
+            326
+          ],
+          "weighted4-meeting": [
+            3193,
+            330
+          ],
+          "weighted16-meeting": [
+            2982,
+            322
+          ]
+        },
+        "c2rpqs/133": {
+          "union-paired": [
+            3061,
+            322
+          ],
+          "seal-paired": [
+            2409,
+            322
+          ],
+          "weighted1-paired": [
+            3456,
+            333
+          ],
+          "weighted4-paired": [
+            3465,
+            336
+          ],
+          "weighted16-paired": [
+            3287,
+            331
+          ],
+          "union-meeting": [
+            2940,
+            320
+          ],
+          "seal-meeting": [
+            2194,
+            320
+          ],
+          "weighted1-meeting": [
+            3346,
+            333
+          ],
+          "weighted4-meeting": [
+            3257,
+            336
+          ],
+          "weighted16-meeting": [
+            3102,
+            330
+          ]
+        },
+        "c2rpqs/125": {
+          "union-paired": [
+            3053,
+            318
+          ],
+          "seal-paired": [
+            2402,
+            318
+          ],
+          "weighted1-paired": [
+            3418,
+            327
+          ],
+          "weighted4-paired": [
+            3419,
+            331
+          ],
+          "weighted16-paired": [
+            3205,
+            322
+          ],
+          "union-meeting": [
+            2929,
+            316
+          ],
+          "seal-meeting": [
+            2183,
+            316
+          ],
+          "weighted1-meeting": [
+            3312,
+            327
+          ],
+          "weighted4-meeting": [
+            3205,
+            330
+          ],
+          "weighted16-meeting": [
+            3031,
+            322
+          ]
+        },
+        "c2rpqs/126": {
+          "union-paired": [
+            705,
+            212
+          ],
+          "seal-paired": [
+            696,
+            212
+          ],
+          "weighted1-paired": [
+            928,
+            255
+          ],
+          "weighted4-paired": [
+            852,
+            241
+          ],
+          "weighted16-paired": [
+            777,
+            226
+          ],
+          "union-meeting": [
+            619,
+            196
+          ],
+          "seal-meeting": [
+            613,
+            196
+          ],
+          "weighted1-meeting": [
+            833,
+            251
+          ],
+          "weighted4-meeting": [
+            728,
+            229
+          ],
+          "weighted16-meeting": [
+            645,
+            206
+          ]
+        },
+        "c2rpqs/143": {
+          "union-paired": [
+            588733,
+            68548
+          ],
+          "seal-paired": [
+            561422,
+            68548
+          ],
+          "weighted1-paired": [
+            584065,
+            154029
+          ],
+          "weighted4-paired": [
+            552516,
+            108894
+          ],
+          "weighted16-paired": [
+            556805,
+            82761
+          ],
+          "union-meeting": [
+            586917,
+            68446
+          ],
+          "seal-meeting": [
+            559621,
+            68446
+          ],
+          "weighted1-meeting": [
+            582592,
+            153731
+          ],
+          "weighted4-meeting": [
+            551313,
+            108740
+          ],
+          "weighted16-meeting": [
+            554946,
+            82583
+          ]
+        },
+        "c2rpqs/124": {
+          "union-paired": [
+            986,
+            188
+          ],
+          "seal-paired": [
+            583,
+            188
+          ],
+          "weighted1-paired": [
+            1069,
+            198
+          ],
+          "weighted4-paired": [
+            1047,
+            194
+          ],
+          "weighted16-paired": [
+            993,
+            192
+          ],
+          "union-meeting": [
+            986,
+            188
+          ],
+          "seal-meeting": [
+            583,
+            188
+          ],
+          "weighted1-meeting": [
+            1069,
+            198
+          ],
+          "weighted4-meeting": [
+            1047,
+            194
+          ],
+          "weighted16-meeting": [
+            993,
+            192
+          ]
+        },
+        "c2rpqs/132": {
+          "union-paired": [
+            3053,
+            318
+          ],
+          "seal-paired": [
+            2402,
+            318
+          ],
+          "weighted1-paired": [
+            3418,
+            327
+          ],
+          "weighted4-paired": [
+            3419,
+            331
+          ],
+          "weighted16-paired": [
+            3205,
+            322
+          ],
+          "union-meeting": [
+            2929,
+            316
+          ],
+          "seal-meeting": [
+            2183,
+            316
+          ],
+          "weighted1-meeting": [
+            3312,
+            327
+          ],
+          "weighted4-meeting": [
+            3205,
+            330
+          ],
+          "weighted16-meeting": [
+            3031,
+            322
+          ]
+        },
+        "c2rpqs/127": {
+          "union-paired": [
+            1144,
+            206
+          ],
+          "seal-paired": [
+            849,
+            206
+          ],
+          "weighted1-paired": [
+            1750,
+            256
+          ],
+          "weighted4-paired": [
+            1630,
+            247
+          ],
+          "weighted16-paired": [
+            1498,
+            235
+          ],
+          "union-meeting": [
+            1142,
+            206
+          ],
+          "seal-meeting": [
+            847,
+            206
+          ],
+          "weighted1-meeting": [
+            1745,
+            257
+          ],
+          "weighted4-meeting": [
+            1632,
+            246
+          ],
+          "weighted16-meeting": [
+            1520,
+            233
+          ]
+        },
+        "c2rpqs/123": {
+          "union-paired": [
+            1290,
+            228
+          ],
+          "seal-paired": [
+            995,
+            228
+          ],
+          "weighted1-paired": [
+            1653,
+            257
+          ],
+          "weighted4-paired": [
+            1596,
+            249
+          ],
+          "weighted16-paired": [
+            1440,
+            243
+          ],
+          "union-meeting": [
+            1287,
+            228
+          ],
+          "seal-meeting": [
+            992,
+            228
+          ],
+          "weighted1-meeting": [
+            1645,
+            257
+          ],
+          "weighted4-meeting": [
+            1592,
+            248
+          ],
+          "weighted16-meeting": [
+            1432,
+            243
+          ]
+        }
+      },
+      "excluded": {},
+      "locked": {
+        "pooled/pure": "union-meeting",
+        "pooled/mixed": "union-meeting",
+        "any_mix/pure": "union-meeting",
+        "any_mix/mixed": "union-meeting"
+      },
+      "performance": {
+        "union-meeting": {
+          "expected": [
+            602923,
+            70890
+          ],
+          "pooled_ratio": [
+            602923,
+            563386
+          ],
+          "any_mix_ratio": [
+            986,
+            583
+          ],
+          "by_query": {
+            "c2rpqs/234": [
+              1,
+              1
+            ],
+            "c2rpqs/129": [
+              352,
+              265
+            ],
+            "c2rpqs/133": [
+              1470,
+              1097
+            ],
+            "c2rpqs/125": [
+              2929,
+              2183
+            ],
+            "c2rpqs/126": [
+              619,
+              613
+            ],
+            "c2rpqs/143": [
+              65213,
+              61257
+            ],
+            "c2rpqs/124": [
+              986,
+              583
+            ],
+            "c2rpqs/132": [
+              2929,
+              2183
+            ],
+            "c2rpqs/127": [
+              1142,
+              847
+            ],
+            "c2rpqs/123": [
+              1287,
+              992
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 642584,
+              "excess": 31229,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 696,
+                "c2rpqs/133": 746,
+                "c2rpqs/125": 746,
+                "c2rpqs/126": 6,
+                "c2rpqs/143": 27296,
+                "c2rpqs/124": 403,
+                "c2rpqs/132": 746,
+                "c2rpqs/127": 295,
+                "c2rpqs/123": 295
+              }
+            },
+            "4": {
+              "chooser": 855254,
+              "excess": 31229,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 696,
+                "c2rpqs/133": 746,
+                "c2rpqs/125": 746,
+                "c2rpqs/126": 6,
+                "c2rpqs/143": 27296,
+                "c2rpqs/124": 403,
+                "c2rpqs/132": 746,
+                "c2rpqs/127": 295,
+                "c2rpqs/123": 295
+              }
+            },
+            "16": {
+              "chooser": 1705934,
+              "excess": 31229,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 696,
+                "c2rpqs/133": 746,
+                "c2rpqs/125": 746,
+                "c2rpqs/126": 6,
+                "c2rpqs/143": 27296,
+                "c2rpqs/124": 403,
+                "c2rpqs/132": 746,
+                "c2rpqs/127": 295,
+                "c2rpqs/123": 295
+              }
+            }
+          }
+        },
+        "seal-meeting": {
+          "expected": [
+            571694,
+            70890
+          ],
+          "pooled_ratio": [
+            285847,
+            281693
+          ],
+          "any_mix_ratio": [
+            559621,
+            551313
+          ],
+          "by_query": {
+            "c2rpqs/234": [
+              1,
+              1
+            ],
+            "c2rpqs/129": [
+              1,
+              1
+            ],
+            "c2rpqs/133": [
+              1,
+              1
+            ],
+            "c2rpqs/125": [
+              1,
+              1
+            ],
+            "c2rpqs/126": [
+              1,
+              1
+            ],
+            "c2rpqs/143": [
+              559621,
+              551313
+            ],
+            "c2rpqs/124": [
+              1,
+              1
+            ],
+            "c2rpqs/132": [
+              1,
+              1
+            ],
+            "c2rpqs/127": [
+              1,
+              1
+            ],
+            "c2rpqs/123": [
+              1,
+              1
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 642584,
+              "excess": 0,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 0,
+                "c2rpqs/133": 0,
+                "c2rpqs/125": 0,
+                "c2rpqs/126": 0,
+                "c2rpqs/143": 0,
+                "c2rpqs/124": 0,
+                "c2rpqs/132": 0,
+                "c2rpqs/127": 0,
+                "c2rpqs/123": 0
+              }
+            },
+            "4": {
+              "chooser": 855254,
+              "excess": 0,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 0,
+                "c2rpqs/133": 0,
+                "c2rpqs/125": 0,
+                "c2rpqs/126": 0,
+                "c2rpqs/143": 0,
+                "c2rpqs/124": 0,
+                "c2rpqs/132": 0,
+                "c2rpqs/127": 0,
+                "c2rpqs/123": 0
+              }
+            },
+            "16": {
+              "chooser": 1705934,
+              "excess": 0,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 0,
+                "c2rpqs/133": 0,
+                "c2rpqs/125": 0,
+                "c2rpqs/126": 0,
+                "c2rpqs/143": 0,
+                "c2rpqs/124": 0,
+                "c2rpqs/132": 0,
+                "c2rpqs/127": 0,
+                "c2rpqs/123": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "costs-crj467-price1-http": {
+      "counts": {
+        "c2rpqs/234": {
+          "union-paired": [
+            358,
+            358
+          ],
+          "seal-paired": [
+            358,
+            358
+          ],
+          "weighted1-paired": [
+            358,
+            358
+          ],
+          "weighted4-paired": [
+            358,
+            358
+          ],
+          "weighted16-paired": [
+            358,
+            358
+          ],
+          "union-meeting": [
+            358,
+            358
+          ],
+          "seal-meeting": [
+            358,
+            358
+          ],
+          "weighted1-meeting": [
+            358,
+            358
+          ],
+          "weighted4-meeting": [
+            358,
+            358
+          ],
+          "weighted16-meeting": [
+            358,
+            358
+          ]
+        },
+        "c2rpqs/129": {
+          "union-paired": [
+            2938,
+            318
+          ],
+          "seal-paired": [
+            2335,
+            318
+          ],
+          "weighted1-paired": [
+            3409,
+            326
+          ],
+          "weighted4-paired": [
+            3404,
+            330
+          ],
+          "weighted16-paired": [
+            3164,
+            322
+          ],
+          "union-meeting": [
+            2816,
+            316
+          ],
+          "seal-meeting": [
+            2120,
+            316
+          ],
+          "weighted1-meeting": [
+            3307,
+            326
+          ],
+          "weighted4-meeting": [
+            3193,
+            330
+          ],
+          "weighted16-meeting": [
+            2982,
+            322
+          ]
+        },
+        "c2rpqs/133": {
+          "union-paired": [
+            3061,
+            322
+          ],
+          "seal-paired": [
+            2409,
+            322
+          ],
+          "weighted1-paired": [
+            3456,
+            333
+          ],
+          "weighted4-paired": [
+            3465,
+            336
+          ],
+          "weighted16-paired": [
+            3287,
+            331
+          ],
+          "union-meeting": [
+            2940,
+            320
+          ],
+          "seal-meeting": [
+            2194,
+            320
+          ],
+          "weighted1-meeting": [
+            3346,
+            333
+          ],
+          "weighted4-meeting": [
+            3257,
+            336
+          ],
+          "weighted16-meeting": [
+            3102,
+            330
+          ]
+        },
+        "c2rpqs/125": {
+          "union-paired": [
+            3053,
+            318
+          ],
+          "seal-paired": [
+            2402,
+            318
+          ],
+          "weighted1-paired": [
+            3418,
+            327
+          ],
+          "weighted4-paired": [
+            3419,
+            331
+          ],
+          "weighted16-paired": [
+            3205,
+            322
+          ],
+          "union-meeting": [
+            2929,
+            316
+          ],
+          "seal-meeting": [
+            2183,
+            316
+          ],
+          "weighted1-meeting": [
+            3312,
+            327
+          ],
+          "weighted4-meeting": [
+            3205,
+            330
+          ],
+          "weighted16-meeting": [
+            3031,
+            322
+          ]
+        },
+        "c2rpqs/126": {
+          "union-paired": [
+            705,
+            212
+          ],
+          "seal-paired": [
+            696,
+            212
+          ],
+          "weighted1-paired": [
+            928,
+            255
+          ],
+          "weighted4-paired": [
+            852,
+            241
+          ],
+          "weighted16-paired": [
+            777,
+            226
+          ],
+          "union-meeting": [
+            619,
+            196
+          ],
+          "seal-meeting": [
+            613,
+            196
+          ],
+          "weighted1-meeting": [
+            833,
+            251
+          ],
+          "weighted4-meeting": [
+            728,
+            229
+          ],
+          "weighted16-meeting": [
+            645,
+            206
+          ]
+        },
+        "c2rpqs/143": {
+          "union-paired": [
+            588733,
+            68548
+          ],
+          "seal-paired": [
+            561422,
+            68548
+          ],
+          "weighted1-paired": [
+            584065,
+            154029
+          ],
+          "weighted4-paired": [
+            552516,
+            108894
+          ],
+          "weighted16-paired": [
+            556805,
+            82761
+          ],
+          "union-meeting": [
+            586917,
+            68446
+          ],
+          "seal-meeting": [
+            559621,
+            68446
+          ],
+          "weighted1-meeting": [
+            582592,
+            153731
+          ],
+          "weighted4-meeting": [
+            551313,
+            108740
+          ],
+          "weighted16-meeting": [
+            554946,
+            82583
+          ]
+        },
+        "c2rpqs/124": {
+          "union-paired": [
+            986,
+            188
+          ],
+          "seal-paired": [
+            583,
+            188
+          ],
+          "weighted1-paired": [
+            1069,
+            198
+          ],
+          "weighted4-paired": [
+            1047,
+            194
+          ],
+          "weighted16-paired": [
+            993,
+            192
+          ],
+          "union-meeting": [
+            986,
+            188
+          ],
+          "seal-meeting": [
+            583,
+            188
+          ],
+          "weighted1-meeting": [
+            1069,
+            198
+          ],
+          "weighted4-meeting": [
+            1047,
+            194
+          ],
+          "weighted16-meeting": [
+            993,
+            192
+          ]
+        },
+        "c2rpqs/132": {
+          "union-paired": [
+            3053,
+            318
+          ],
+          "seal-paired": [
+            2402,
+            318
+          ],
+          "weighted1-paired": [
+            3418,
+            327
+          ],
+          "weighted4-paired": [
+            3419,
+            331
+          ],
+          "weighted16-paired": [
+            3205,
+            322
+          ],
+          "union-meeting": [
+            2929,
+            316
+          ],
+          "seal-meeting": [
+            2183,
+            316
+          ],
+          "weighted1-meeting": [
+            3312,
+            327
+          ],
+          "weighted4-meeting": [
+            3205,
+            330
+          ],
+          "weighted16-meeting": [
+            3031,
+            322
+          ]
+        },
+        "c2rpqs/127": {
+          "union-paired": [
+            1144,
+            206
+          ],
+          "seal-paired": [
+            849,
+            206
+          ],
+          "weighted1-paired": [
+            1750,
+            256
+          ],
+          "weighted4-paired": [
+            1630,
+            247
+          ],
+          "weighted16-paired": [
+            1498,
+            235
+          ],
+          "union-meeting": [
+            1142,
+            206
+          ],
+          "seal-meeting": [
+            847,
+            206
+          ],
+          "weighted1-meeting": [
+            1745,
+            257
+          ],
+          "weighted4-meeting": [
+            1632,
+            246
+          ],
+          "weighted16-meeting": [
+            1520,
+            233
+          ]
+        },
+        "c2rpqs/123": {
+          "union-paired": [
+            1290,
+            228
+          ],
+          "seal-paired": [
+            995,
+            228
+          ],
+          "weighted1-paired": [
+            1653,
+            257
+          ],
+          "weighted4-paired": [
+            1596,
+            249
+          ],
+          "weighted16-paired": [
+            1440,
+            243
+          ],
+          "union-meeting": [
+            1287,
+            228
+          ],
+          "seal-meeting": [
+            992,
+            228
+          ],
+          "weighted1-meeting": [
+            1645,
+            257
+          ],
+          "weighted4-meeting": [
+            1592,
+            248
+          ],
+          "weighted16-meeting": [
+            1432,
+            243
+          ]
+        }
+      },
+      "excluded": {},
+      "locked": {
+        "pooled/pure": "union-meeting",
+        "pooled/mixed": "union-meeting",
+        "any_mix/pure": "union-meeting",
+        "any_mix/mixed": "union-meeting"
+      },
+      "performance": {
+        "union-meeting": {
+          "expected": [
+            602923,
+            70890
+          ],
+          "pooled_ratio": [
+            602923,
+            563386
+          ],
+          "any_mix_ratio": [
+            986,
+            583
+          ],
+          "by_query": {
+            "c2rpqs/234": [
+              1,
+              1
+            ],
+            "c2rpqs/129": [
+              352,
+              265
+            ],
+            "c2rpqs/133": [
+              1470,
+              1097
+            ],
+            "c2rpqs/125": [
+              2929,
+              2183
+            ],
+            "c2rpqs/126": [
+              619,
+              613
+            ],
+            "c2rpqs/143": [
+              65213,
+              61257
+            ],
+            "c2rpqs/124": [
+              986,
+              583
+            ],
+            "c2rpqs/132": [
+              2929,
+              2183
+            ],
+            "c2rpqs/127": [
+              1142,
+              847
+            ],
+            "c2rpqs/123": [
+              1287,
+              992
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 642584,
+              "excess": 31229,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 696,
+                "c2rpqs/133": 746,
+                "c2rpqs/125": 746,
+                "c2rpqs/126": 6,
+                "c2rpqs/143": 27296,
+                "c2rpqs/124": 403,
+                "c2rpqs/132": 746,
+                "c2rpqs/127": 295,
+                "c2rpqs/123": 295
+              }
+            },
+            "4": {
+              "chooser": 855254,
+              "excess": 31229,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 696,
+                "c2rpqs/133": 746,
+                "c2rpqs/125": 746,
+                "c2rpqs/126": 6,
+                "c2rpqs/143": 27296,
+                "c2rpqs/124": 403,
+                "c2rpqs/132": 746,
+                "c2rpqs/127": 295,
+                "c2rpqs/123": 295
+              }
+            },
+            "16": {
+              "chooser": 1705934,
+              "excess": 31229,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 696,
+                "c2rpqs/133": 746,
+                "c2rpqs/125": 746,
+                "c2rpqs/126": 6,
+                "c2rpqs/143": 27296,
+                "c2rpqs/124": 403,
+                "c2rpqs/132": 746,
+                "c2rpqs/127": 295,
+                "c2rpqs/123": 295
+              }
+            }
+          }
+        },
+        "seal-meeting": {
+          "expected": [
+            571694,
+            70890
+          ],
+          "pooled_ratio": [
+            285847,
+            281693
+          ],
+          "any_mix_ratio": [
+            559621,
+            551313
+          ],
+          "by_query": {
+            "c2rpqs/234": [
+              1,
+              1
+            ],
+            "c2rpqs/129": [
+              1,
+              1
+            ],
+            "c2rpqs/133": [
+              1,
+              1
+            ],
+            "c2rpqs/125": [
+              1,
+              1
+            ],
+            "c2rpqs/126": [
+              1,
+              1
+            ],
+            "c2rpqs/143": [
+              559621,
+              551313
+            ],
+            "c2rpqs/124": [
+              1,
+              1
+            ],
+            "c2rpqs/132": [
+              1,
+              1
+            ],
+            "c2rpqs/127": [
+              1,
+              1
+            ],
+            "c2rpqs/123": [
+              1,
+              1
+            ]
+          },
+          "at_price": {
+            "1": {
+              "chooser": 642584,
+              "excess": 0,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 0,
+                "c2rpqs/133": 0,
+                "c2rpqs/125": 0,
+                "c2rpqs/126": 0,
+                "c2rpqs/143": 0,
+                "c2rpqs/124": 0,
+                "c2rpqs/132": 0,
+                "c2rpqs/127": 0,
+                "c2rpqs/123": 0
+              }
+            },
+            "4": {
+              "chooser": 855254,
+              "excess": 0,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 0,
+                "c2rpqs/133": 0,
+                "c2rpqs/125": 0,
+                "c2rpqs/126": 0,
+                "c2rpqs/143": 0,
+                "c2rpqs/124": 0,
+                "c2rpqs/132": 0,
+                "c2rpqs/127": 0,
+                "c2rpqs/123": 0
+              }
+            },
+            "16": {
+              "chooser": 1705934,
+              "excess": 0,
+              "by_id": {
+                "c2rpqs/234": 0,
+                "c2rpqs/129": 0,
+                "c2rpqs/133": 0,
+                "c2rpqs/125": 0,
+                "c2rpqs/126": 0,
+                "c2rpqs/143": 0,
+                "c2rpqs/124": 0,
+                "c2rpqs/132": 0,
+                "c2rpqs/127": 0,
+                "c2rpqs/123": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

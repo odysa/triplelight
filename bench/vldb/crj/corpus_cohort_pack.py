@@ -58,20 +58,25 @@ def contract(tag, observer):
         campaign = pinned(PRODUCTS, PRODUCTS_HASH) if answer else pinned(corpus.TRAINING, corpus.TRAINING_HASH)
         binaries = campaign["binaries"]
     diagnostic = phase not in ("timing", "filtered")
+    options = trial_options(keys, mode, arms, diagnostic, answer, binaries[mode], observer["kernel"])
+    if extended:
+        options["policy_controls"] = {arm: v2.policy(arm) for arm in arms}
+    return keys, options
+
+
+def trial_options(keys, mode, arms, diagnostic, expanded, workers, kernel):
     order = [[0, arm] for arm in arms] if diagnostic else list(map(list, schedule(arms, 2)))
     options = dict(format="crj-trials-v1", mode=mode, expected_triples=wd.SUPPORT["expected_triples"],
                    dataset=dict(dataset=wd.SUPPORT["dataset"], graph_variant=wd.DERIVED,
                                 mapping_sha256=wd.SUPPORT["mapping_sha256"], source_hdt_sha256=wd.SUPPORT["hdt_sha256"],
                                 cohort_sha256=digest(encoded(keys))),
-                   kernel=observer["kernel"], binaries=binaries[mode], store=wd.STORE,
+                   kernel=kernel, binaries=workers, store=wd.STORE,
                    cache_mib=6144, memory_mib=1024, stats=False, threads=4,
-                   max_rows=1_000_000 if answer else 100_000, max_bytes=(512 if answer else 32) << 20,
-                   timeout_s=180 if answer else 60, grace_s=2, tick_hz=100, cgroup_v2=cp.BUDGETS["cgroup_v2"],
+                   max_rows=1_000_000 if expanded else 100_000, max_bytes=(512 if expanded else 32) << 20,
+                   timeout_s=180 if expanded else 60, grace_s=2, tick_hz=100, cgroup_v2=cp.BUDGETS["cgroup_v2"],
                    runs=1, warmups=0, diagnostics=diagnostic, schedule=order,
                    factor_policy={"matching": "matching"} if "matching" in arms else {})
-    if extended:
-        options["policy_controls"] = {arm: v2.policy(arm) for arm in arms}
-    return keys, options
+    return options
 
 
 def members(options):
@@ -109,8 +114,8 @@ def group_metrics(data, delta):
             all(data[k] is None or uint(data[k]) for k in counters), "invalid cgroup counters")
 
 
-def check_batch(row, arm, settings=None):
-    fields = cp.BATCH_FIELDS | {"counts", "probe_ns", "peak_bytes", "trace_omitted"}
+def batch_envelope(row, arm, settings, extra_fields, extra_fallbacks):
+    fields = cp.BATCH_FIELDS | {"counts", "probe_ns", "peak_bytes", "trace_omitted"} | extra_fields
     strategies = {"paired", "hub"} if arm == "matching" else {arm}
     if settings:
         fields.update(("pruned_edges", "gap_hits", "walk_hits"))
@@ -122,6 +127,7 @@ def check_batch(row, arm, settings=None):
     require(arm not in ("main", "disabled") and row["strategy"] in strategies and row["trace_omitted"] is False,
             "unattributed batch")
     reasons = {"capacity", "policy", "staging"} if settings else {"capacity", "policy"}
+    reasons.update(extra_fallbacks)
     fallback = row["reason"] in reasons
     require(row["reason"] in cp.observe.REASONS | reasons
             and row["fallback"] is fallback and row["eligible"] is (fallback or row["reason"] == "eligible"),
@@ -130,24 +136,26 @@ def check_batch(row, arm, settings=None):
     numeric = row.keys() - boolean - {"strategy", "reason"}
     require(all(type(row[k]) is bool for k in boolean) and all(uint(row[k]) for k in numeric)
             and row["v"] == 1 and row["edges"] <= row["events"], "invalid event counters")
-    strategy = row["strategy"]
-    if row["eligible"] and not fallback and arm != "matching" and strategy not in ("hub", "two"):
-        multiplier = 2 if strategy in ("paired", "meeting", "independent") else 1
-        require(row["events"] == multiplier * row["rounds"], "unfinished round")
     if not row["eligible"]:
         require(not any(row[k] for k in ("edges", "seeks", "events", "rounds", "counts")), "unattributed work")
+
+
+def check_batch(row, arm, settings=None):
+    batch_envelope(row, arm, settings, set(), set())
+    strategy = row["strategy"]
+    if row["eligible"] and not row["fallback"] and arm != "matching" and strategy not in ("hub", "two"):
+        multiplier = 2 if strategy in ("paired", "meeting", "independent") else 1
+        require(row["events"] == multiplier * row["rounds"], "unfinished round")
 
 
 def exit_code(value):
     return value is None or (type(value) is int and -255 <= value <= 255)
 
 
-def sample(row, m):
+def sample_envelope(row, m, streams):
     fields = {"block", "worker", "arm", "repeat", "id", "status", "wall_ns", "start", "cgroup"}
     if m["diagnostics"]:
         fields.add("batches")
-    streams = v2.streams(m, row["arm"])
-    settings = m.get("policy_controls", {}).get(row["arm"])
     fields.update(name + "_stats" for name in streams)
     clock = m["mode"] + "_ns"
     numeric = {clock, "id_rows", "cpu_ticks", "hwm_bytes", "bytes", "observed_rows", "http_status"}
@@ -169,6 +177,13 @@ def sample(row, m):
         require("typed" not in row, "partial fingerprint")
     if m["diagnostics"]:
         require(isinstance(row["batches"], list), "missing diagnostic records")
+
+
+def sample(row, m):
+    streams = v2.streams(m, row["arm"])
+    sample_envelope(row, m, streams)
+    if m["diagnostics"]:
+        settings = m.get("policy_controls", {}).get(row["arm"])
         for b in row["batches"]:
             check_batch(b, row["arm"], settings)
         for name in streams:
@@ -247,9 +262,7 @@ def validate(run, tag, observer):
     return meta, arms, workers(meta, groups, leaves)
 
 
-def pack(root, tag, observer):
-    _, options = contract(tag, observer)
-    expected = members(options)
+def private_archive(root, tag, observer, expected, sources, packages=None):
     folder = root / tag
     require({p.name for p in folder.iterdir()} == expected, "subgroup file set")
     files = {k: (folder / k).read_bytes() for k in sorted(expected)}
@@ -265,8 +278,10 @@ def pack(root, tag, observer):
     _, main, release, mode = tag.split("-")
     for role, label in (("main", main), ("release", release)):
         installed = cp.build(root, label)
-        require(installed["source"] == SOURCES[label] and installed["workers"][mode] == trial["binaries"][role],
+        require(installed["source"] == sources[label] and installed["workers"][mode] == trial["binaries"][role],
                 "wrong subgroup build")
+        if packages is not None:
+            require(installed["package_sha256"] == packages[label], "wrong subgroup package")
     require(all(meta["query_sha256"][k] == v for k, v in trial["query_sha256"].items()), "query binding")
     stamp = datetime.strptime(trial["timestamp"], "%Y-%m-%dT%H:%M:%SZ")
     times = {"receipt": int(stamp.replace(tzinfo=timezone.utc).timestamp())}
@@ -277,6 +292,12 @@ def pack(root, tag, observer):
     out = dict(format="crj-cohort-v1", tag=tag, archive_sha256=signature,
                boot_sha256=digest(meta["boot"].encode()), trial_boot_sha256=digest((meta["boot"] + "\n").encode()),
                utc_seconds=times, files={k: raw.decode() for k, raw in files.items()})
+    return out
+
+
+def pack(root, tag, observer):
+    _, options = contract(tag, observer)
+    out = private_archive(root, tag, observer, members(options), SOURCES)
     if tag in AGE_TAGS:
         out["prepared_sha256"] = digest((root / "trials.ready").read_bytes())
     if tag in v2.TAGS:
