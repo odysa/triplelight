@@ -424,12 +424,16 @@ mod tests {
     fn options(mode: Mode) -> Config { Config::new(mode) }
 
     use super::protocol::{Layout, SignRule, SlotMode};
-    const LAYOUTS: [Option<Layout>; 10] = [None, Some(Layout::Plain), Some(Layout::Suffix),
+    const LAYOUTS: [Option<Layout>; 14] = [None, Some(Layout::Plain), Some(Layout::Suffix),
         Some(Layout::Slot(SlotMode::Direct)), Some(Layout::Slot(SlotMode::Bits)),
         Some(Layout::Slot(SlotMode::Linked)), Some(Layout::Slot(SlotMode::Minority)),
         Some(Layout::Slot(SlotMode::Prefix(SignRule::Exact))),
         Some(Layout::Slot(SlotMode::Prefix(SignRule::Twice))),
-        Some(Layout::Slot(SlotMode::Prefix(SignRule::Guard)))];
+        Some(Layout::Slot(SlotMode::Prefix(SignRule::Guard))),
+        Some(Layout::Slot(SlotMode::List { early: false })),
+        Some(Layout::Slot(SlotMode::List { early: true })),
+        Some(Layout::Slot(SlotMode::Bitmap { early: false })),
+        Some(Layout::Slot(SlotMode::Bitmap { early: true }))];
 
     #[test]
     fn all_three_node_graphs_and_schedulers_match_positive_and_nullable_closures() {
