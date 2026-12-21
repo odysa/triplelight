@@ -6833,3 +6833,275 @@ do
     fi
 done
 ```
+
+## Revision 39. Can the values of one occurrence column define the whole relation?
+
+The small savings on the two training graphs in revision 38
+came from asking whether the two sorted sets and their
+degrees almost determine a matching. Yet many labels in a
+strip occur **once**. Sending those values in increasing
+order and then transmitting the order of their occurrences
+can be wasteful. This experiment gives exactly one of the
+two columns the option to carry those occurrences in the
+order of the other endpoint. Its alphabet, permutation and
+local incidence planes become *derived state*. The expensive
+case is a query opening many short strips for very few rows.
+
+```text
+Before, revision 38
+  SPO windows → rank cuts → predicate
+                              ├── two sorted label sets
+                              └── matrix of their local ranks
+
+After, revision 39
+  same windows, predicates and cuts
+    ├── retained revision 38 layout
+    └── either S or O in the run order of its peer
+           ├── file   sorted peer IDs, run boundaries if needed,
+           │          actual endpoint displacement at each slot
+           └── open   order slot indices by (displacement, slot)
+                         ├── compact one representative per value
+                         └── scatter dense ranks → query planes
+  both paths → common stripe, transpose, merge and count operators
+```
+
+[HDT BitmapTriples](https://www.rdfhdt.org/hdt-binary-format/)
+already uses a sequence of IDs and end markers for adjacency.
+[O'Neil and Quass](https://courses.cs.duke.edu/spring03/cps216/papers/oneil-quass-1997.pdf#page=4)
+describe the projection of a value per row and a bit-sliced
+view of those values. [BtrBlocks](https://www.cs.cit.tum.de/fileadmin/w00cfj/dis/papers/btrblocks.pdf#page=2)
+adapts the encoding of a block, including dictionary and
+frame-of-reference compression. Building a query index
+on demand is also established. For example, [stochastic
+database cracking](https://arxiv.org/abs/1203.0055)
+studies adaptive changes retained across queries.
+This experiment asks a narrower question. Given either
+orientation, one local matrix budget and the *actual*
+ID span on each axis, which endpoint, if any, should own
+a slot sequence from which both its sorted label set and
+all incidence access paths can be recovered? The proof
+and trials below concern that decision. The file is
+immutable. There is no cross-query learning here.
+
+### Choice and representation
+
+The [source](../bench/vldb/unified/adaptive/matrix/position/authority.rs)
+is opt-in as `occurrencesK`, with K in rows. Assume a
+nonempty predicate part of n ≤ 256 edges with distinct
+endpoint counts dⱼ and global-ID spans Xⱼ, for j = 0 (S)
+or 1 (O). Let w(t) be the bit length of t including
+w(0) = 0. Let L = ⌈n/8⌉ and uⱼ be 1 if the nonzero
+degrees along j differ and 0 otherwise. Let B be the
+revision 38 minimum matrix size after the tag. Set
+
+```text
+Wⱼ = 8⌈dⱼ w(Xⱼ − (dⱼ−1)) / 64⌉
+Zⱼ = 8⌈ n w(Xⱼ)          / 64⌉
+
+L₀ = min( W₀ + W₁ + B, Z₀ + W₁ + L u₁, Z₁ + W₀ + L u₀ ).
+```
+
+W is the packed sorted gap column, Z the price of
+encoding *every* ID occurrence relative to the minimum.
+Omit a Z alternative when its span is zero. Break ties
+in displayed order. The minimum is exact within these
+three choices because each pays the same two 13-byte
+axis headers, matrix tag, predicate and count. Each part
+can decide independently under a fixed strip schedule.
+This does not optimize the cuts, global term numbering or
+CPU time. Parts larger than 256 retain the anchor fallback.
+The per-edge values may repeat. All repetitions are paid
+in the payload. The edge is represented once, with no
+second copy of a sorted alphabet for the occurrence side.
+
+The new [axis reader](../bench/vldb/unified/adaptive/packed/axis.rs)
+interprets the high bit of the width as the occurrence
+flag, stores n in the count field and uses width 1 through
+64 in the low seven bits. The tag of the matrix is
+12 + major + 2uₘₐⱼₒᵣ, major = 1−j. If uₘₐⱼₒᵣ = 1, the
+only transmitted matrix body is the little-endian L-byte
+mask marking final positions of runs. Otherwise each of
+the dₘₐⱼₒᵣ labels owns n/dₘₐⱼₒᵣ positions. Both axes
+cannot set the flag. The archive retains the revision 38
+envelope. Earlier readers reject a flagged width. The
+new reader accepts old images.
+
+**Reconstruction.** For each increasing peer ID,
+concatenating the strictly increasing opposite IDs
+specifies precisely its edge set. The mask or common
+degree partitions the slots uniquely. Ordering slot
+indices by (packed value, index) puts equal IDs together.
+Every change of value starts a new rank. Save the first
+index of that run and scatter the rank back to all original
+slots. Compacting the first indices into the order vector
+is safe since the number of runs never exceeds the number
+of consumed indices. Representatives map ranks back to IDs
+by rereading their original slot. Rank bit planes obtained
+from the scatter therefore give exactly the original local
+matrix in the selected orientation. Duplicate targets in a
+run are invalid. The reader also checks coverage, mask
+padding, span arithmetic and the direction tag. A monotone
+renaming preserves every subsequent local comparison, so
+the existing merge yields all six global orders. For equal
+scan schedules the file bytes read can only decrease.
+An unchanged directory and candidate set imply equal
+numbers of seeks and equal pending row counts, independent
+of the extra CPU and local traffic.
+
+### What is generated and charged
+
+Per occurrence part, assigning slots by degree prefix
+sums fits in O(n) work once the local pairs are present.
+Computing the ordinary alternative still runs the revision
+38 selector. Each open sorts n one-byte indices using the
+packed column, with O(n log n) comparisons, and forms the
+planes in O(n w(dⱼ−1)) bit operations. With sorted ranks,
+lower bound on the distinct values costs O(log dⱼ) probes
+and indexing a representative needs one slot lookup and
+at most two packed words. The other axis and the existing
+plane queries follow revision 37. A forward scan can thus
+pay for reverse navigation even if the query never asks
+for it. Repeated cold opens pay the sorting cost again.
+
+The diagnostic meters separately include the following.
+
+* Each open adds n sorted positions and 3n + dⱼ buffered
+  items, covering the order, rank scatter, incidence slots
+  and dⱼ representatives. The serialized IDs stay packed.
+  Sorting and compacting charge one width byte plus 8 or
+  16 packed bytes on every value lookup, even repeated
+  comparisons. `rank_reads` reports these logical accesses.
+* During one open the additional navigation bytes are bounded
+  by the sum of dⱼ + L w(dⱼ−1) over its occurrence parts
+  plus twice the largest n among them. The sum is the
+  representative arrays and rank planes. The last term
+  covers the slot order and temporary ranks. This
+  `peak_rank_bytes` model is leaf-local. It excludes
+  object headers, allocator rounding, stack, the on-disk
+  marker, external queues and retention of separate opened
+  leaves. It is not a process RSS or cache-miss estimate.
+* Queries pay for subsequent accesses via representatives
+  separately. A full ordered sweep of a generated axis
+  charges a 13-byte header plus a representative byte,
+  width byte and one or two packed words per ID. Archive
+  diagnostics use the metered restore path. The original
+  in-memory `Index::open` interface has no work argument.
+
+### Paired controls
+
+The [archive packet](../bench/vldb/unified/adaptive/axis_panel.py)
+uses source `89b7d5109b2bb34cba20be91e0c0dc34befec650`
+and the same raw input for revision 38 local (`repaired`),
+its strict endpoint placement (`fixstrict`), and the new
+local occurrence choice. These are complete numeric
+archive sizes including navigation. Add the same 219,531
+dictionary bytes to each ontology arm and 155,204 to
+each citations arm. The synthetic controls have no term
+dictionary. Both real graphs are training inputs.
+
+| Input | K | Local | Strict | Occurrences | Generated slots | Packed bytes read for ranks per complete pass |
+|---|---:|---:|---:|---:|---:|---:|
+| [Ontology](../bench/vldb/unified/adaptive/evidence/occurrence-real-128-v39.jsonl) | 128 | 295,124 | 254,440 | 243,672 | 71,496 | 11,204,258 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/occurrence-real-128-v39.jsonl) | 128 | 1,152,291 | 1,003,326 | 983,538 | 351,783 | 54,278,971 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/occurrence-skew-128-v39.jsonl) | 128 | 4,751,514 | 4,355,680 | 4,283,549 | 763,471 | 106,476,509 |
+| [Wide](../bench/vldb/unified/adaptive/evidence/occurrence-wide-128-v39.jsonl) | 128 | 9,265,074 | 8,679,903 | 8,640,090 | 1,000,000 | 245,835,252 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/occurrence-real-256-v39.jsonl) | 256 | 271,944 | 223,133 | 211,757 | 71,494 | 12,812,734 |
+| [Citations](../bench/vldb/unified/adaptive/evidence/occurrence-real-256-v39.jsonl) | 256 | 979,787 | 801,789 | 814,938 | 350,503 | 61,408,229 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/occurrence-skew-256-v39.jsonl) | 256 | 3,780,316 | 3,252,714 | 3,230,255 | 794,687 | 124,853,131 |
+| [Wide](../bench/vldb/unified/adaptive/evidence/occurrence-wide-256-v39.jsonl) | 256 | 8,984,106 | 8,198,114 | 8,234,140 | 1,000,000 | 283,192,964 |
+
+At K = 128 eight more controls activated zero occurrence
+columns. [Cycle, switch and shuffle](../bench/vldb/unified/adaptive/evidence/occurrence-toy-128-v39.jsonl)
+remained at 64,036, 65,060 and 112,676 bytes.
+[Sweep and parallel](../bench/vldb/unified/adaptive/evidence/occurrence-defects-128-v39.jsonl)
+remained at 81,460 and 80,932 bytes. So did
+[thin](../bench/vldb/unified/adaptive/evidence/occurrence-thin-128-v39.jsonl)
+at 800,164, [braid](../bench/vldb/unified/adaptive/evidence/occurrence-braid-128-v39.jsonl)
+at 1,989,284 and [cube](../bench/vldb/unified/adaptive/evidence/occurrence-cube-128-v39.jsonl)
+at 2,407,324. The upper bound on scratch plus retained
+rank bytes per activated leaf reached 496 bytes at K = 128
+and 1,024 at K = 256.
+
+All 48 builds, 288 fresh full scans and 5,760 prefix
+events matched independent reconstruction, raw order
+digests and the query oracle. Of 1,920 requests to the
+occurrence arm, 954 transferred fewer file bytes than
+the local control and 966 tied. Every seek count and peak
+pending-row count tied. Exactly those 954 requests with
+file savings paid for additional rank generation. In
+total the arm transferred 31,622,856 file bytes and
+performed 273,492,542 logical packed bytes of rank work.
+Strict placement transferred fewer bytes (30,967,050),
+at 23,829 seeks against 20,668 for each local arm.
+
+The extra work matters. On wide at K = 256 the six fresh
+scans took 1,456.12 ms in total against 712.73 ms for
+the local control. Strict placement produced a smaller
+file there and on citations at that cap. On skew at
+K = 128 the scan totals were 1,740.97 and 1,253.94 ms,
+and the builds took 177.00 and 172.66 ms respectively.
+These are single-pass shared-host diagnostics. There
+is no isolated cold-cache or throughput inference.
+
+The endpoint-count packet adds 27 independent builds and
+135 fresh query processes. All 720 answers matched raw
+counts. The 144 row controls decoded 59,324,496 triples.
+The 576 direct answers decoded zero complete triples,
+yet eagerly preparing each leaf for all directions made
+local read costs worse. In [the wide inference
+packet](../bench/vldb/unified/adaptive/evidence/occurrence-degrees-wide-128-v39.jsonl)
+96,319,338 local read bytes rose to 1,784,870,666 even
+as file reads fell from 64,875,782 to 60,500,550.
+Strict placement read 31,964,906 file and 69,773,956
+local bytes in that packet. In [the real
+packet](../bench/vldb/unified/adaptive/evidence/occurrence-degrees-real-128-v39.jsonl),
+ontology's 15,996,739 local bytes rose to 120,684,667
+and citations' 60,104,505 to 417,199,941. In
+[skew](../bench/vldb/unified/adaptive/evidence/occurrence-degrees-skew-128-v39.jsonl),
+51,258,761 rose to 564,327,012. This falsifies the
+assumption that keeping a count operator over incidence
+planes preserves low local traffic when the planes have
+to be generated on every open.
+
+### Verification and reproduction
+
+The [independent verifier](../bench/vldb/unified/adaptive/occurrence_check.py)
+sorts the raw local edge set in either major order and
+builds all candidate payloads at the selected price. It
+checks every byte of the chosen direct columns and masks,
+the existing matrix oracle for the rest, and generated
+work counts. Additional tests use every width from 1 to
+64, axes near the maximum ID, crossed words and damaged
+records. The standalone structural audit initially
+flagged the expanded root and the residual packing
+module. The axis and its charges now share an interface
+above the raw bit store. Clippy's return-type warning
+was resolved by naming the recovered slot ranks. A
+missing test import was fixed. Repository and standalone
+deslop and standalone Clippy passed, as did 76 panel and
+50 standalone Rust tests (overlapping), plus 83 Python
+tests at the source pin.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel40"
+for tag in real skew wide toy defects thin braid cube
+do
+    packet=("$tag")
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = defects ]; then packet=(sweep parallel); fi
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    caps=(128)
+    case "$tag" in real|skew|wide) caps+=(256);; esac
+    for k in "${caps[@]}"
+    do
+        name="$new/occurrence-$tag-$k-v39.jsonl"
+        nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel40" --occurrences --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+    case "$tag" in thin|braid|cube) continue;; esac
+    name="$new/occurrence-degrees-$tag-128-v39.jsonl"
+    nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel40" --occurrences --cap 128 --cases "${packet[@]}"
+    python3 -B "$d/degree_panel.py" "$name" --replay
+done
+```
