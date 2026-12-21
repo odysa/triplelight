@@ -23,6 +23,7 @@ use std::{
 use words::Words;
 
 const LISTS: usize = 8;
+const BATCH_WORDS: usize = 1024;
 const SLOTS: usize = 32;
 // The selective filter and progressive coverage retain their own
 // 512-row threshold. Only full posting construction is tunable.
