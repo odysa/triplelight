@@ -303,6 +303,9 @@ impl Panel {
                 if self.expanded.is_some() {
                     arms.push(Strategy::Dense);
                     arms.extend(self.variants);
+                    if round > rounds * arms.len() {
+                        continue;
+                    }
                 }
                 let first = (round + i) % arms.len();
                 arms.rotate_left(first);
@@ -318,11 +321,14 @@ fn main() {
     let args: Vec<_> = std::env::args().collect();
     use Strategy::*;
     let variants = match (args.len(), args.get(5).map(String::as_str)) {
-        (5,None)|(6,Some("frontier"))=> [Leaves16,Leaves64,Leaves256],
-        (10,Some("forward"))=>[Degree,Uniform,Adaptive],
-        (10,Some("pruned"))=>[Pruned,Uniform,Adaptive],
-        (10,Some("envelope"))=>[Pruned,Shared,All],
-        _=>panic!("reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive | pruned off pruned uniform adaptive | envelope off pruned shared all]")
+        (5, None) | (6, Some("frontier")) => [Leaves16, Leaves64, Leaves256],
+        (10, Some("forward")) => [Degree, Uniform, Adaptive],
+        (10, Some("pruned")) => [Pruned, Uniform, Adaptive],
+        (10, Some("envelope")) => [Pruned, Shared, All],
+        _ => panic!(concat!(
+            "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive",
+            " | pruned off pruned uniform adaptive | envelope off pruned shared all]"
+        ))
     };
     let forward = args.len() == 10;
     let frontier = args.len() > 5;
