@@ -50,6 +50,16 @@ class Dispatch(unittest.TestCase):
             with self.assertRaises(ValueError):
                 events(bad)
 
+    def test_completed_folds_are_distinct_from_built_postings(self):
+        log = b"packed_intersection inputs=3 rows=161"
+        empty = b"packed_intersection inputs=8 rows=0"
+        out = events(b"\n".join([log, empty, log + b" garbage"]))
+        self.assertEqual(out, {"intersection.inputs3": 1, "intersection.inputs8": 1, "intersection.rows": 161})
+        for bad in (log.replace(b"=3", b"=1"), log.replace(b"=3", b"=9"),
+                    log.replace(b"161", str(1 << 64).encode())):
+            with self.assertRaises(ValueError):
+                events(bad)
+
     def test_gap_mask_anchors_and_widths(self):
         row = b"packed_gap_mask rows=765 anchors=8 width1=1 width2=0 width3=2 width4=0"
         self.assertEqual(events(row), {"gap_mask.rows": 765, "gap_mask.anchors": 8,

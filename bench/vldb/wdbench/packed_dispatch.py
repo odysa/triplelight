@@ -121,6 +121,14 @@ def events(raw):
                 if frames:
                     counts[f"gap_mask.width{width}"] += frames
             continue
+        folded = re.fullmatch(rb"packed_intersection inputs=(\d+) rows=(\d+)", line)
+        if folded:
+            width, produced = map(int, folded.groups())
+            if not 2 <= width <= 8 or produced >= 1 << 64:
+                raise ValueError("invalid posting intersection")
+            counts[f"intersection.inputs{width}"] += 1
+            counts["intersection.rows"] += produced
+            continue
         unary = re.fullmatch(rb"packed_unary rows=(\d+) direct_frames=(\d+)", line)
         if unary:
             counts["unary.calls"] += 1
