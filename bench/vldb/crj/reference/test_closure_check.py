@@ -2,7 +2,8 @@ from io import BytesIO
 import json
 import unittest
 
-from closure_check import read_bag
+from closure_check import prefix_125, read_bag
+from prepare import Case
 from run_queries import canonical
 
 
@@ -19,6 +20,19 @@ class FullBags(unittest.TestCase):
                        b"D 1 urn:a\nD 1 urn:a\nE 1\n"):
             with self.assertRaises(ValueError):
                 read_bag(BytesIO(b"H x\nR 1\n" + suffix), {"x"})
+
+    def test_prefix_strips_only_the_fixed_tail_of_the_selected_query(self):
+        base = b"SELECT * WHERE { ?x1 <urn:a> ?x2 . ?x1 (<urn:b>)+ ?x2 . "
+        tail = b"?x2 (<urn:c>)+ <urn:d> .  }"
+        case = Case("c2rpqs", 125, base + tail)
+        prefix = prefix_125(case)
+        self.assertEqual(prefix.query, base + b"}")
+        self.assertEqual(prefix.variables, case.variables)
+        for other in (Case("c2rpqs", 124, case.query), prefix,
+                      Case("c2rpqs", 125, base + tail.replace(b"<urn:d>", b"?x3")),
+                      Case("c2rpqs", 125, base + tail.replace(b"+", b"*"))):
+            with self.assertRaises(ValueError):
+                prefix_125(other)
 
     def test_empty_projection_checked(self):
         self.assertEqual(read_bag(BytesIO(b"H x\nE 0\n"), {"x"})[0], 0)
