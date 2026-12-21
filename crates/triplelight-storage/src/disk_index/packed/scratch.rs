@@ -94,12 +94,11 @@ impl DiskIndex<3> {
         rows: Range<u64>,
         owner: &Pool,
         indexes: &[Option<Self>],
-        targets: impl ExactSizeIterator<Item = (&'a Self, usize)>,
+        targets: impl ExactSizeIterator<Item = (&'a Self, &'a Range<u64>)>,
     ) -> io::Result<Option<(Workspace, TailRange<'static>)>> {
         let (span, bytes) = if by_role() {
             let (span, source) = self.posting_span(rows, usize::MAX)?;
-            let other =
-                target_bytes(targets.map(|(index, frames)| index.filtered_workspace(frames)));
+            let other = target_bytes(targets.map(|(index, rows)| index.filtered_workspace(rows)));
             if tracing() {
                 eprintln!("packed_roles source={source} targets={other}");
             }
