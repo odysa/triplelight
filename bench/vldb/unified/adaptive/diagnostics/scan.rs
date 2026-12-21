@@ -1,5 +1,7 @@
 //! The counting wrapper sees actual Read and Seek calls. Directory
 //! accounting and predicted bounds are computed by the reader itself.
+#[path = "prefix.rs"]
+pub(crate) mod prefix;
 use crate::{
     contract::{Triple, Work, ORDERS},
     paged::{Archive, Query, Schedule, Traffic},
@@ -48,7 +50,7 @@ fn finish(mut digest: Digest) -> u64 {
 
 /// Separate, untimed correctness process. The caller supplies a
 /// maximum source size and launches it only for bounded fixtures.
-pub(super) fn truth(mut rows: Vec<Triple>) {
+pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
     for (i, order) in ORDERS.into_iter().enumerate() {
         rows.sort_unstable_by_key(|row| order.map(|k| row[k]));
         let mut digest = Digest::default();
@@ -58,6 +60,9 @@ pub(super) fn truth(mut rows: Vec<Triple>) {
         let count = digest.count;
         let hash = finish(digest);
         println!(r#"{{"order":{i},"rows":{count},"hash":{hash}}}"#);
+        if let Some(path) = trace {
+            prefix::answers(path, i, &rows).unwrap();
+        }
     }
 }
 
