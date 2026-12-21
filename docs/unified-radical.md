@@ -3407,3 +3407,179 @@ rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/i
 python3 -B study/fixtures/pages.py "$OUT/panel.jsonl" --exe "$OUT/pages" --sources "$SOURCE"
 python3 -B study/fixtures/pages.py "$OUT/large.jsonl" --exe "$OUT/pages" --large --rows "$SPO"
 ```
+
+## Ordered full scans using monotone posting lists
+
+Reconstructing 10M rows in SPO from the 42,515,517-byte reverse
+image inspected 9,844,353,112 nominal packed bytes. The point access
+path inverted a posting permutation and located a label group for
+individual local slots. For a complete scan, the image already
+contains a collection of monotone event streams.
+
+**Before**
+
+```text
+owner rank → covering heads → local slots → inverse cycles
+                                          → label predecessor → SPO
+packed columns → address diagnostics
+construction → separate replay model
+```
+
+**After**
+
+```text
+reverse posting lists → one cursor per terminal → future owner blocks
+                                              → current 4,096 slots
+head ranges in start order ───────────────────→ active long labels
+                                              + singleton merge → SPO
+incidence owns cycle navigation and ordered posting traversal
+packed columns, construction and scan arrays → independent diagnostics
+```
+
+**Scope.** The opt-in method accepts a validated reverse map, ordinary
+subject order and implicit singleton receivers. It supports both raw
+and folded head directories. The token and subject counts must fit
+in u32 and the target must be 64-bit. All RDF IDs still use the full
+u64 domain. The method declines incompatible or over-budget scans
+before any callback. Its admitted loop stops on the first false
+callback. The original point, prefix, arbitrary-order
+paths remain available under their existing contracts.
+
+**Why scheduling works.** Each label t owns a contiguous list in
+posting order. The images of those postings under the stored reverse
+permutation are strictly increasing local slots. Distinct runs of the
+label occupy disjoint subject intervals. Their order therefore agrees
+with head order and hence with local slot order. Together the lists
+partition [0,C). Partition that target range into blocks of 4,096
+positions. Each unfinished label places exactly one cursor on the
+block of its next local slot.
+
+Process the blocks in order. For every cursor on the current block,
+place its label at each remaining local position in that block. At
+the first later block, move the cursor there. Exhausted cursors drop
+out. Monotonicity prevents a cursor from returning to a processed
+block. Coverage and disjointness fill every slot once, including
+every live offset of a short final block. The next block can overwrite
+the same array without clearing it. The positions of the current block
+are now directly readable in order, with no comparison of individual
+posting keys.
+
+Multiple-list future event scheduling appears in
+[Brown's calendar queues](https://doi.org/10.1145/63039.63045).
+Monotone integer keys also underlie
+[Ahuja, Mehlhorn, Orlin and Tarjan's radix heaps](https://www.princeton.edu/~alaink/Orf467F11/AhujaRadixHeap.pdf).
+Here the local slots are a dense exact permutation. There are no ties,
+missing locations, dynamic bucket widths or priority distributions to
+model. The bound follows from this property of the grammar's incidence
+map. We make no claim to invent bucketed queues.
+
+**Cursor word.** Let D be the number of distinct labels. A cursor
+stores a next-label link of ⌈log₂(D+1)⌉ bits including a sentinel,
+and a posting ordinal of ⌈log₂ C⌉ bits. When these leave at least 12
+bits, also store the target residue modulo 4,096. Otherwise reread
+the first local slot of each activated cursor. The remaining bits
+encode the positive count of postings left including the current one
+when it fits. Zero signals a reload of the end offset. The two reload
+counts are reported separately. No overflow can create an ambiguous
+cursor. The empty graph requires none.
+
+For X nonempty (label,block) pairs, D≤X≤C. The schedule creates
+exactly X entries over a complete scan. It reads C reverse slots
+and D label boundaries, plus at most X reloads of each. The forced
+scatter control instead allocates C label ranks, writes each directly
+to its local slot, and consumes this full temporary transpose in order.
+It reads C reverse slots and D label boundaries with no reloads.
+The two methods apply the same owner sweep. These controls explicitly
+charge the memory of transient redundant data.
+
+**Ordered emission.** Heads arrive in increasing start order with
+decreasing end at each tie. Retire expired labels. Collect new
+nonsingleton labels with their end ranks, sort this incoming list
+only if needed, and merge from the back into the current sorted list.
+Per rank there is at most one singleton head, always last at that
+start. Merge its already sorted labels directly with the active list.
+Thus a giant singleton never enters the persistent active set. Distinct
+active heads cannot share a label, by the disjoint owner invariant.
+Induction on ranks shows that the output contains exactly the sorted
+unique labels at each subject, including when one label expires and
+another run of it begins at the same rank.
+
+Let a_r be the number of newly active long labels at rank r. Each
+inspection of a carried label can be charged to a current or preceding
+row. The total work is O(C+D+H+N+Σ a_r log(a_r+1)) with a constant
+cost per head on a raw directory. Charge folded-directory lookups
+separately when selected. The merge buffer contains only long labels.
+Any active set has size at most K=min(D,N−C), since a long label
+contributes at least one incidence beyond its token. When a 4S-byte
+difference array costs less than 16K bytes and fits the budget, a
+prepass obtains the exact peak k. Add each long head's degree at
+its start and subtract at the end. Modular u32 prefix sums give
+the exact counts because all active counts fit. Otherwise set k=K.
+
+**Admission and metering.** The difference array is released before
+allocating the two 8k-byte active buffers. With B=4,096, the additional
+requested vector storage is
+
+| Forced method | Requested bytes beyond active buffers |
+| --- | ---: |
+| Blocks | 8D + 4⌈C/B⌉ + 4 min(B,C) |
+| Scatter | 4C |
+
+`Smaller` chooses the lesser expression, preferring scatter at a tie.
+Compare the greater of preflight and scan allocations to the caller's
+byte limit. Vector reservations use fallible exact requests. The limit
+excludes the resident index, output sink, allocator slack, stack and
+optional observation state. Rejections can leave metered preflight
+reads. A first output may require substantial preparation under both
+methods, so the operation stays opt-in for complete scans.
+
+Packed reads use the common counter including rereads and base values.
+Count every scheduled cursor and placed label as one buffered and one
+ordered position. Also charge difference-array updates and active
+buffer writes as buffered positions, and the inputs to any incoming
+sort and explicit active-list merge as ordered positions. The final
+singleton merge streams to the sink. Each emitted triple increments
+the decode count. The first-result read count is captured inside the
+scan. The earlier point path uses a separately charged one-row seek
+for its first-result count on panel inputs.
+
+**Locality protocol.** The footprint build streams each metered
+eight-byte packed access into a cold eight-way 64-byte-line LRU model
+at the serialized offset, with aligned image origin. Count a second
+line when an eight-byte access straddles a boundary. Independently
+model the slot buffer, bucket heads and cursor links with aligned
+origins. Count each placement and consumption, each head replacement
+and read, and each cursor store and reload. Initialization, active
+buffers, preflight array traffic and interactions between modeled
+arrays are excluded. Packed preflight reads are included. The 32 KiB
+and 2 MiB simulations use 266,240 bytes of tags per modeled region on
+this platform, plus temporary construction and instrumentation state.
+This layer is shared with the streaming construction diagnostics.
+The placement of cycle inversion within incidence and the separate
+diagnostics layer leave packed columns responsible for data and address
+registration.
+
+**Fixed checks.** Compare all 4,096 subsets of a four-subject,
+three-label universe with duplicate rows and extreme IDs, four grammar
+shapes and three scan policies. Include touching, overlapping and
+nested spans, a large singleton, crossing blocks, end-count overflow,
+early stops, scratch refusals, incompatible formats and agreement
+with cold distinct-line counting where arrays fit. Then compare the
+six million-row synthetic and two public training inputs from the page
+protocol. Rebuild byte-identical images and compare full streams to
+the input with the old point path, scatter and blocks, one process per
+method. On 10M use the immutable image and prior complete point-scan
+counter. Verify both new methods on the full input. Report first
+reads, full reads, scratch, work, process peaks and modeled traffic
+without inferring latency. Each scan process opens and validates its
+image before metering the query. The CLI permits 256 MiB of requested
+scan vectors.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/scan"
+"$OUT/scan" blocks-spo file "$SPO" 65536 unused "$IMAGE"
+"$OUT/scan" scatter-spo file "$SPO" 65536 unused "$IMAGE"
+python3 -B study/fixtures/scans/spo.py "$OUT/small.jsonl" --exe "$OUT/scan" --sources "$SOURCE"
+python3 -B study/fixtures/scans/spo.py "$OUT/large.jsonl" --exe "$OUT/scan" --large --rows "$SPO" --image "$IMAGE"
+```

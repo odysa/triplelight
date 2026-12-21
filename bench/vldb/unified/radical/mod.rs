@@ -2,14 +2,15 @@
 //! One label = (predicate, object). Its owner rules form an antichain
 //! of subject intervals. The incidence can use one map or a mirrored pair.
 mod access;
-mod cycle;
+#[cfg(feature = "footprint")]
+mod diagnostics;
 mod grammar;
 mod incidence;
 pub use grammar::Shape;
-pub use incidence::Routing;
+pub use incidence::{Routing, ScanMethod, ScanWork};
 mod packed;
 #[cfg(feature = "footprint")]
-pub use packed::footprint::Lines;
+pub use diagnostics::Lines;
 pub mod reach;
 mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
@@ -228,6 +229,16 @@ impl Relation {
     pub fn footprint<R>(&self, read: impl FnOnce(&mut Work) -> R) -> (R, Work, Lines) {
         self.body()
             .inspect(16 + 8 * u64::from(self.stride().is_some()), read)
+    }
+    /// Streaming line-fill model for one packed-image operation. The
+    /// optional auxiliary channels are used by a full SPO sweep only.
+    #[cfg(feature = "footprint")]
+    pub fn cache_model<R>(
+        &self,
+        read: impl FnOnce(&mut Work) -> R,
+    ) -> (R, Work, [diagnostics::cache::Counts; 4]) {
+        self.body()
+            .trace(16 + 8 * u64::from(self.stride().is_some()), read)
     }
     /// End at the logical owner or receiver group, including rank lookup.
     #[cfg(feature = "footprint")]
