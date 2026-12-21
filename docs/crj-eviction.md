@@ -629,3 +629,129 @@ raise that to 9,103. The 47 surviving intervals all contain the exact
 answer. The example above is grid case 1,147. Tests also compare
 temporal cut values with explicit token charges, enumerate all splits
 on short calendars, and check large coordinates through one billion.
+## Materializing a virtual prefix schedule
+
+A change of minimum cover can refill cursors whose next use is distant.
+[The physical adapter](../bench/vldb/crj/eviction/materialize.py)
+separates these refills from actual traversal. Its inputs are a stream
+of virtual resize commands and probes, with the original capacity $k$.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    R[Replace cover] --> F[Materialize every prefix]
+    F --> Q[Probe current demand]
+  end
+  subgraph After
+    V[Virtual cover] --> H[Hold size requests]
+    H --> P{Current physical proof}
+    P -->|yes| O[Answer]
+    P -->|no| D[Discard only surplus suffixes]
+    D --> A[Fetch cheaper missing endpoint first]
+    A --> P
+    P -->|failed after covering both endpoints| V
+  end
+```
+
+Let $v$ and $p$ be the virtual and physical prefix vectors, each initially
+zero. Virtual shrinkage can discard the same physical suffix immediately
+(`defer`), or keep it as surplus until a fetch needs room (`retain`).
+Probe residents first. Fetch only the missing events of the cheaper
+current endpoint and check again before fetching the other one. To
+preserve the exact scheduler trajectory, mask every arrival and list
+exhaustion beyond $\min(p_i,v_i)$. Both policies see the same definitive
+verdict as the virtual test. Monotonicity says that an earlier decisive
+subprefix proves the full virtual cell.
+
+**Accounting.** Physical loads always bring a coordinate toward, at most
+to, its virtual level. Only coordinates exceeding their virtual levels
+pay for these loads with discards. This always suffices because
+$\sum_i v_i\le k$. Take $\Phi=\sum_i (v_i-p_i)^+$. Each physical purchase
+decreases $\Phi$ by one. Physical discards and virtual shrinks cannot
+increase it, and each virtual purchase increases it by at most one.
+Thus physical purchases never exceed virtual purchases, even at an
+aborted prefix. The extra live dictionaries have $O(k)$ entries.
+
+A third mode (`bypass`) lets the physical proof use all current arrivals,
+including surplus. Such a proof can finish a request at a virtual cell
+which would have failed. If neither side proves it, continue fetching
+until physical lengths cover both virtual endpoints. Only then report a
+failure. Thus every failure still produces a necessary matching edge,
+so all phase bounds apply to the modified trajectory. The deficit proof
+still compares that trajectory's physical and virtual costs. A different
+trajectory can cost more than `retain`. For example, take edges
+$(0,2),(0,3),(1,0),(1,1),(2,0),(2,1)$ and demands $(1,3),(0,0)$ under
+plus with no meetings. On `near` at $k=5$ the eager, deferred, retained
+and bypass costs are 26, 24, 19 and 20. Both requests are true.
+
+During one occurrence, keep just maximal failed cells. They form an
+antichain of size at most $k+1$, indexed by the first length. A dominated
+test needs no traversal. With one-sided certificates the two failed axis
+maxima can be combined. With meetings this is unsound. Cells $(2,0)$ and
+$(0,2)$ may both fail while $(1,1)$ succeeds. Discard the failure set
+after every decision. A negative reachability answer is a **decided**
+cell. The adapter carries no cross-occurrence answer table. The tests
+also preserve an initial clipping bug, where a zero-based first arrival
+leaked through a length-zero prefix. Arrival positions now start at one.
+
+## Frozen WDBench replay protocol
+
+Use the [original and expanded prefix captures](crj-prefix-inspection.md)
+and the same immutable graph. Keep inputs, traces and emitted per-pair
+files private. The capture command checks the original query hashes,
+manifest, reader hash, raw trace hashes, ordered demands, both strategies'
+ordered verdicts and the prior typed results against the independent
+reference. It replays the paired trace's events through index 512 for
+each role-root against sorted on-disk lists and continues each such
+cursor to index 512 or exhaustion. Every inspected event is charged
+once in the capture even though the same prefix supports both models.
+Captured paired and meeting event sequences can differ.
+
+For every distinct demand, emit direct axis positions and, separately,
+the nondominated interior meetings with $x+y\le512$. A missing axis
+uses the sentinel 513. A direct discovery, exhaustion or interior meeting
+must agree with the stored Boolean. Without any such certificate at
+the cap, use only the obstruction at that cap. A reported minimum of
+513 is a lower bound. These clipped staircases are exact on every
+allocation with $x+y\le512$, enough for the following frozen design.
+
+* Profile capacities 64, 96, 128, 192, 256 and 512. Record all blocked
+  demands and the zero-based position of the first obstruction. Start
+  every stream empty. With at most 2,000 requests use eight temporal
+  price passes for each feasible case, otherwise keep the largest minimum
+  request cost and the sum of individual minima as bounds.
+* Use the first, central and last six keys for independent empty-cache
+  windows. Round the central start down. Compare each temporal estimate
+  with the exact calendar solver when at most 100,000 calendars exist.
+  Keep larger instances marked `limit`. Window optima concern windows
+  alone.
+* Run `flush` and `near` at $k=128,256$ on **all** demand sequences,
+  including blocked cases. For each policy observe eager, deferred and
+  retained verdicts in lockstep. Run bypass separately. Keep every
+  refusal, all work to that point and its serviced prefix length.
+  A refused run produces no query result.
+
+These are logical event experiments on archived distinct demand keys.
+They exercise the scheduler with a hidden staircase for each Boolean
+verdict. They measure neither engine latency nor memory in bytes.
+They cannot verify a new execution of an entire SPARQL query or replace
+the full WDBench corpus comparison. All ten queries have already been
+studied, so this evidence is exploratory.
+
+```sh
+umask 077
+python3 -B -m bench.vldb.crj.eviction.capture "$source" "$store" "$reader" \
+  "$original" "$expanded" "$private" > "$receipts"
+python3 -B -m bench.vldb.crj.eviction.batches ranges "$private" \
+  > "$out/ranges.jsonl"
+python3 -B -m bench.vldb.crj.eviction.batches schedules "$private" \
+  > "$out/schedules.jsonl"
+python3 -B -m bench.vldb.crj.eviction.batches verify
+```
+
+`$private` is a new directory. `$original` and `$expanded` contain the
+corresponding private `paired.trace` and `meeting.trace` files. Set
+`$out` to `bench/results/crj-eviction` in a fresh worktree. The optional
+`--flow "$flow"` argument to `ranges` accepts the prefix flow accelerator,
+which is checked in Python. The final command checks public aggregate
+consistency. Reproducing the actual counts requires the private files.
