@@ -136,3 +136,21 @@ class Certificates(TestCase):
                                 for i,j,_ in edges))
                 self.assertEqual(actual["total"],best)
         self.assertGreater(branched,0)
+
+    def test_joint_physical_and_private_frontiers(self):
+        from pathlib import Path
+        import reach_panel
+        for mode in ("auto","online"):
+            log=Path(__file__).parent/"evidence"/("joint-"+mode+"-v28.jsonl")
+            rows=list(reach_panel.replay(log))
+            self.assertEqual(len(rows),54)
+            for cache,delay,flat,label,line,exact in zip(*(rows[i::6] for i in range(6)),strict=True):
+                for tag,sample in [("layer",flat),("label",label),("line",line)]:
+                    self.assertLessEqual(sample["prices"][tag],2*sample["optimal"][tag])
+                for field in ("positions","layers","bytes","prices","optimal"):
+                    self.assertEqual(line[field],exact[field])
+                if cache["case"]=="citations":
+                    self.assertLess(2*label["positions"],cache["positions"])
+                    self.assertGreater(delay["prices"]["line"],2*delay["optimal"]["line"])
+                if cache["case"]=="equal":
+                    self.assertGreater(label["bytes"],delay["bytes"])
