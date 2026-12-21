@@ -1,0 +1,21 @@
+{
+  "conflicts": [],
+  "nonzero": {
+    "combined": 9054,
+    "direct": 8823,
+    "domain": 3372,
+    "lifted": 959,
+    "optional": 8870,
+    "partition": 8870,
+    "paths": 8870,
+    "product": 9054,
+    "separator": 2287
+  },
+  "patterns": 55,
+  "records_sha256": "66b011e402633082649254c1d4d6df5575f77fa99bdbce39f655e8a934d4b190",
+  "totals": {
+    "graphs": 260,
+    "targets": 14300,
+    "tests": 128700
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "ceiling": 100000,
+  "certified": 818,
+  "certified_with_injections": 940,
+  "direct_sources": 699,
+  "disputes_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+  "exact": 1248,
+  "exact_controls": {
+    "best": 321,
+    "combined": 321,
+    "direct": 269,
+    "domain": 223,
+    "lifts": 321,
+    "optional": 311,
+    "partition": 311,
+    "paths": 311,
+    "product": 321,
+    "separator": 321
+  },
+  "extra_checks": {
+    "best": {
+      "additional": 0,
+      "improved": 9,
+      "lower": 0
+    },
+    "lifts": {
+      "additional": 0,
+      "improved": 8,
+      "lower": 0
+    },
+    "separator": {
+      "additional": 0,
+      "improved": 1,
+      "lower": 0
+    }
+  },
+  "format": "wd-variable-onto-v1",
+  "initial_unknown": 594,
+  "known": 2064,
+  "lower_bounds": {
+    "best": {
+      "above": 122,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 20,
+        "multiple_bgps": 18,
+        "opts": 44,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "disjoint": 13,
+        "product": 29,
+        "witness": 68
+      },
+      "over_sha256": "bb0aa4451cd8961c62e25d3249c9b43a1040ee19921ae528ebedc13014d81b34",
+      "positive": 148
+    },
+    "combined": {
+      "above": 122,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 20,
+        "multiple_bgps": 18,
+        "opts": 44,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "disjoint": 7,
+        "product": 29,
+        "witness": 74
+      },
+      "over_sha256": "bb0aa4451cd8961c62e25d3249c9b43a1040ee19921ae528ebedc13014d81b34",
+      "positive": 148
+    },
+    "direct": {
+      "above": 88,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 8,
+        "multiple_bgps": 6,
+        "opts": 37,
+        "paths": 37
+      },
+      "operation": {
+        "alternative": 12,
+        "witness": 76
+      },
+      "over_sha256": "b1e1594791577bde4c9bf9154da2256f3132d05916e9696177dbb0dc02c32000",
+      "positive": 117
+    },
+    "domain": {
+      "above": 17,
+      "assigned": 594,
+      "family": {
+        "paths": 17
+      },
+      "operation": {
+        "alternative": 2,
+        "witness": 15
+      },
+      "over_sha256": "4012c0df14589a012a656355508a29561a0795a181e3f61bd390e4686ccdeaf3",
+      "positive": 22
+    },
+    "lifts": {
+      "above": 122,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 20,
+        "multiple_bgps": 18,
+        "opts": 44,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "disjoint": 13,
+        "product": 29,
+        "witness": 68
+      },
+      "over_sha256": "bb0aa4451cd8961c62e25d3249c9b43a1040ee19921ae528ebedc13014d81b34",
+      "positive": 148
+    },
+    "optional": {
+      "above": 98,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 12,
+        "multiple_bgps": 8,
+        "opts": 38,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "witness": 86
+      },
+      "over_sha256": "b3f55a62bd4a1f9070293257765ac880e3f5a9ae12e2d421c1fb6d71ad8eafe4",
+      "positive": 127
+    },
+    "partition": {
+      "above": 98,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 12,
+        "multiple_bgps": 8,
+        "opts": 38,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "disjoint": 8,
+        "witness": 78
+      },
+      "over_sha256": "b3f55a62bd4a1f9070293257765ac880e3f5a9ae12e2d421c1fb6d71ad8eafe4",
+      "positive": 127
+    },
+    "paths": {
+      "above": 97,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 12,
+        "multiple_bgps": 8,
+        "opts": 37,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "witness": 85
+      },
+      "over_sha256": "8baff984212b764df3c6974ff0015aa2cf8fbc6f4262971b3896dc07f05ee5a8",
+      "positive": 126
+    },
+    "product": {
+      "above": 122,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 20,
+        "multiple_bgps": 18,
+        "opts": 44,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "product": 29,
+        "witness": 81
+      },
+      "over_sha256": "bb0aa4451cd8961c62e25d3249c9b43a1040ee19921ae528ebedc13014d81b34",
+      "positive": 148
+    },
+    "separator": {
+      "above": 122,
+      "assigned": 594,
+      "family": {
+        "c2rpqs": 20,
+        "multiple_bgps": 18,
+        "opts": 44,
+        "paths": 40
+      },
+      "operation": {
+        "alternative": 12,
+        "disjoint": 7,
+        "product": 29,
+        "witness": 74
+      },
+      "over_sha256": "bb0aa4451cd8961c62e25d3249c9b43a1040ee19921ae528ebedc13014d81b34",
+      "positive": 148
+    }
+  },
+  "manifest": "29e281fee6dd4002e6dfa561afade14c37754ac20996f8edaf96fceb633ef44e",
+  "nested": {
+    "exposure_sha256": "6145b7d63b95802ead4bd30e970f7788f08a5d7e75fc92d768684a96109f0144",
+    "nested": 2,
+    "nested_sha256": "564004b4f6bb346c18bee7080f54f8b2abc946e9a027a4878950ff12f4b82fec",
+    "possible_scope_conflicts": 1
+  },
+  "original": 2658,
+  "path_sources": 918,
+  "prior_only": true,
+  "proof_sha256": "07016f44dbfacc13f6f76a07b9aafd1fb950eafd9c9501ce605c71974ac555a3",
+  "ref": {
+    "blank_526": {
+      "blank_cells": 1,
+      "blank_nodes": 1,
+      "normalized_bag_sha256": "4f6ddaada159b5771cd863a228430a31e74db870ae91978a55e2b9a3459ac12c",
+      "rows": 1193507
+    },
+    "earlier_hdt_sha256": "b8ed9f5dc288638e25713609962b21265cc6b31f0b50ce505b90e9ca4c2fd94c",
+    "jena_counts_sha256": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+    "jena_sha256": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "ordinary": {
+      "challenge_464": 1,
+      "earlier_hdt_only": 15,
+      "jena": 1065,
+      "supplement": 138
+    },
+    "supplement_sha256": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d"
+  },
+  "registration": "348243dee5081d8704251a0f13b029e0140748905dfb615ca3a2bc3b8e579c89",
+  "syntax_sha256": "b65c4e18a65786f752efa765c9102afc92cea6208943d0c01429dfa8fb5386c8",
+  "violations": 0,
+  "witness_uses": {
+    "@subject": 20,
+    "jena": 546,
+    "jena_blank": 1,
+    "jena_row_threshold": 241,
+    "supplement": 3
+  }
+}
