@@ -1,0 +1,291 @@
+{
+  "adversaries": {
+    "owners": {
+      "new_vs_bound": {
+        "best": "263/666",
+        "better": 125,
+        "equal": 0,
+        "worse": 0,
+        "worst": "1795/1799"
+      },
+      "new_vs_old": {
+        "best": "359/376",
+        "better": 25,
+        "equal": 80,
+        "worse": 20,
+        "worst": "1368/1351"
+      },
+      "whole_vs_bound": {
+        "best": "55/81",
+        "better": 125,
+        "equal": 0,
+        "worse": 0,
+        "worst": "769/771"
+      }
+    },
+    "repeat": {
+      "new_vs_bound": {
+        "best": "115/168",
+        "better": 25,
+        "equal": 0,
+        "worse": 0,
+        "worst": "489/490"
+      },
+      "new_vs_old": {
+        "best": "5635/5508",
+        "better": 0,
+        "equal": 0,
+        "worse": 25,
+        "worst": "20739/19124"
+      },
+      "whole_vs_bound": {
+        "best": "2/3",
+        "better": 25,
+        "equal": 0,
+        "worse": 0,
+        "worst": "2/3"
+      }
+    },
+    "single": {
+      "new_vs_bound": {
+        "best": "50/111",
+        "better": 100,
+        "equal": 0,
+        "worse": 0,
+        "worst": "513/515"
+      },
+      "new_vs_old": {
+        "best": "1",
+        "better": 0,
+        "equal": 80,
+        "worse": 20,
+        "worst": "2838/2753"
+      },
+      "whole_vs_bound": {
+        "best": "65/108",
+        "better": 100,
+        "equal": 0,
+        "worse": 0,
+        "worst": "385/412"
+      }
+    },
+    "sponsor": {
+      "new_vs_bound": {
+        "best": "415/666",
+        "better": 100,
+        "equal": 0,
+        "worse": 0,
+        "worst": "8965/8981"
+      },
+      "new_vs_old": {
+        "best": "112/113",
+        "better": 20,
+        "equal": 80,
+        "worse": 0,
+        "worst": "1"
+      },
+      "whole_vs_bound": {
+        "best": "50/81",
+        "better": 100,
+        "equal": 0,
+        "worse": 0,
+        "worst": "7255/7704"
+      }
+    }
+  },
+  "counts": {
+    "other": 4450,
+    "single_dimension": 5606,
+    "two_primaries": 37177,
+    "two_spokes": 1079
+  },
+  "prices": {
+    "all": {
+      "new_vs_bound": {
+        "best": "33/91",
+        "better": 32370,
+        "equal": 2833,
+        "worse": 0,
+        "worst": "1"
+      },
+      "new_vs_full": {
+        "best": "1798557547186681282559/2370406613471677382656",
+        "better": 1604,
+        "equal": 33596,
+        "worse": 3,
+        "worst": "22299/21299"
+      },
+      "new_vs_old": {
+        "best": "3213/3328",
+        "better": 1340,
+        "equal": 33824,
+        "worse": 39,
+        "worst": "1446/1421"
+      },
+      "whole_vs_bound": {
+        "best": "5/9",
+        "better": 31110,
+        "equal": 4093,
+        "worse": 0,
+        "worst": "1"
+      },
+      "whole_vs_clipped": {
+        "best": "1",
+        "better": 0,
+        "equal": 34829,
+        "worse": 374,
+        "worst": "57/47"
+      }
+    },
+    "other": {
+      "new_vs_bound": {
+        "best": "33/91",
+        "better": 3567,
+        "equal": 0,
+        "worse": 0,
+        "worst": "49168568522217624365396074373195614284234635047/54383580971872902409813832491636276245117187500"
+      },
+      "new_vs_full": {
+        "best": "299875053638860976916045110912258/369693291318160510848161751945921",
+        "better": 225,
+        "equal": 3339,
+        "worse": 3,
+        "worst": "22299/21299"
+      },
+      "new_vs_old": {
+        "best": "1",
+        "better": 0,
+        "equal": 3567,
+        "worse": 0,
+        "worst": "1"
+      },
+      "whole_vs_bound": {
+        "best": "5/9",
+        "better": 3567,
+        "equal": 0,
+        "worse": 0,
+        "worst": "2/3"
+      },
+      "whole_vs_clipped": {
+        "best": "1",
+        "better": 0,
+        "equal": 3535,
+        "worse": 32,
+        "worst": "54/47"
+      }
+    },
+    "single_dimension": {
+      "new_vs_bound": {
+        "best": "1/2",
+        "better": 1260,
+        "equal": 2833,
+        "worse": 0,
+        "worst": "1"
+      },
+      "new_vs_full": {
+        "best": "1",
+        "better": 0,
+        "equal": 4093,
+        "worse": 0,
+        "worst": "1"
+      },
+      "new_vs_old": {
+        "best": "1",
+        "better": 0,
+        "equal": 4093,
+        "worse": 0,
+        "worst": "1"
+      },
+      "whole_vs_bound": {
+        "best": "1",
+        "better": 0,
+        "equal": 4093,
+        "worse": 0,
+        "worst": "1"
+      },
+      "whole_vs_clipped": {
+        "best": "1",
+        "better": 0,
+        "equal": 4093,
+        "worse": 0,
+        "worst": "1"
+      }
+    },
+    "two_primaries": {
+      "new_vs_bound": {
+        "best": "4/9",
+        "better": 26875,
+        "equal": 0,
+        "worse": 0,
+        "worst": "4159740788621503889407/4496393867966703206400"
+      },
+      "new_vs_full": {
+        "best": "1798557547186681282559/2370406613471677382656",
+        "better": 1340,
+        "equal": 25535,
+        "worse": 0,
+        "worst": "1"
+      },
+      "new_vs_old": {
+        "best": "3213/3328",
+        "better": 1340,
+        "equal": 25535,
+        "worse": 0,
+        "worst": "1"
+      },
+      "whole_vs_bound": {
+        "best": "2/3",
+        "better": 26875,
+        "equal": 0,
+        "worse": 0,
+        "worst": "4/5"
+      },
+      "whole_vs_clipped": {
+        "best": "1",
+        "better": 0,
+        "equal": 26550,
+        "worse": 325,
+        "worst": "6/5"
+      }
+    },
+    "two_spokes": {
+      "new_vs_bound": {
+        "best": "15/28",
+        "better": 668,
+        "equal": 0,
+        "worse": 0,
+        "worst": "113311566069643688621672165170465/142688638754377741029115062154566"
+      },
+      "new_vs_full": {
+        "best": "226623132139287377243344330340930/296441369818586911175460971374593",
+        "better": 39,
+        "equal": 629,
+        "worse": 0,
+        "worst": "1"
+      },
+      "new_vs_old": {
+        "best": "1",
+        "better": 0,
+        "equal": 629,
+        "worse": 39,
+        "worst": "1446/1421"
+      },
+      "whole_vs_bound": {
+        "best": "5/9",
+        "better": 668,
+        "equal": 0,
+        "worse": 0,
+        "worst": "171/235"
+      },
+      "whole_vs_clipped": {
+        "best": "1",
+        "better": 0,
+        "equal": 651,
+        "worse": 17,
+        "worst": "57/47"
+      }
+    }
+  },
+  "schema": 1,
+  "uncompressed_sha256": "c4c608fc3c0ab8ccd1a2db09fac0b9d85331c9ed763609c75ff1e5e208a570c8"
+}
