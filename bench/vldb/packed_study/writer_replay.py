@@ -101,12 +101,12 @@ def synthetic(rows, chains=96):
         yield bytes(record)
 
 
-def forecast(exe, rows, data):
+def forecast(exe, rows, data, option="--writers"):
     source = sha256()
     size = 0
     machine = host()
     start = time.monotonic_ns()
-    with subprocess.Popen([exe, str(rows), "--writers"], stdin=subprocess.PIPE,
+    with subprocess.Popen([exe, str(rows), option], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as job:
         for part in data:
             source.update(part)
