@@ -17,20 +17,29 @@ fn main() {
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();
     let loaded = Relation::open(&bytes).unwrap();
-    let mut suffix = Vec::new();
-    adaptive::OrderedRequest::new(ORDERS[0], &[], 0, None, Some([0, 0, u64::MAX]))
-        .unwrap()
-        .visit(
-            &bytes,
-            &mut Work::default(),
-            &mut adaptive::Traversal::default(),
-            &mut |row| {
-                suffix.push(row);
-                true
-            },
-        )
-        .unwrap();
-    assert_eq!(suffix, rows[2..]);
+    for order in [
+        adaptive::RunOrder::Stored,
+        adaptive::RunOrder::Rotated,
+        adaptive::RunOrder::Minimum,
+    ] {
+        let mut suffix = Vec::new();
+        adaptive::OrderedRequest::new(ORDERS[0], &[], 0, None, Some([0, 0, u64::MAX]))
+            .unwrap()
+            .visit(
+                &bytes,
+                &mut Work::default(),
+                &mut adaptive::Traversal {
+                    order,
+                    ..Default::default()
+                },
+                &mut |row| {
+                    suffix.push(row);
+                    true
+                },
+            )
+            .unwrap();
+        assert_eq!(suffix, rows[2..]);
+    }
     let mut native = adaptive::Natural::default();
     let margins = Relation::natural_degrees(
         &bytes,

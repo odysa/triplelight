@@ -5,12 +5,52 @@ use std::io;
 
 const EMPTY: u16 = u16::MAX;
 
+/// A cyclically split peer contributes a prefix at the start
+/// of a run and a suffix at the end of the previous run. Every
+/// intermediate peer is whole. Only those two joins can jump
+/// over other accepted slots. Byte 255 cannot have a successor.
+#[derive(Debug)]
 struct Head {
     value: u64,
-    slot: u16,
-    end: u16,
+    slot: u8,
+    last: u8,
     owner: u8,
+    skips: [[u8; 2]; 2],
 }
+
+impl Head {
+    fn new(at: usize, owner: usize, value: u64) -> Self {
+        Self {
+            value,
+            slot: at as u8,
+            last: at as u8,
+            owner: owner as u8,
+            skips: [[u8::MAX, 0]; 2],
+        }
+    }
+
+    fn append(&mut self, first: u8, last: u8, jump: bool) -> io::Result<()> {
+        guard(self.last < first && first <= last)?;
+        if jump {
+            guard(self.last + 1 < first)?;
+            let index = usize::from(self.skips[0][0] != u8::MAX);
+            guard(self.skips[index][0] == u8::MAX)?;
+            self.skips[index] = [self.last, first];
+        }
+        self.last = last;
+        Ok(())
+    }
+
+    fn skip(&self) -> Option<usize> {
+        self.skips
+            .iter()
+            .find_map(|&[a, b]| (a == self.slot).then_some(usize::from(b)))
+    }
+}
+
+mod planner;
+pub(super) use planner::Planner;
+pub(crate) use planner::RunOrder;
 
 #[derive(Default)]
 pub(super) struct Merge {
@@ -19,19 +59,27 @@ pub(super) struct Merge {
     matches: u64,
     duels: u64,
     linear: usize,
+    jumps: bool,
 }
 
 impl Merge {
+    /// Publish only a completed run. The caller receives its
+    /// inclusive physical span and count of explicit jumps.
+    fn publish(&mut self, head: Head) -> (u64, u64) {
+        let length = u64::from(head.last - head.slot) + 1;
+        let jumps = head.skips.iter().filter(|s| s[0] != u8::MAX).count() as u64;
+        self.jumps |= jumps > 0;
+        self.heads.push(head);
+        (length, jumps)
+    }
+
     pub(super) fn start(&mut self, at: usize, n: usize, value: u64) {
         if let Some(last) = self.heads.last_mut() {
-            last.end = at as u16;
+            last.last = (at - 1) as u8;
         }
-        self.heads.push(Head {
-            value,
-            slot: at as u16,
-            end: n as u16,
-            owner: 0,
-        });
+        let mut head = Head::new(at, 0, value);
+        head.last = (n - 1) as u8;
+        self.heads.push(head);
     }
 
     /// Internal nodes cache only a winning run number. A retired
@@ -58,7 +106,7 @@ impl Merge {
     }
 
     /// The intersection with one nondecreasing stretch is contiguous.
-    /// During validation extend its exclusive end or start a new head.
+    /// During validation extend its last slot or start a new head.
     pub(super) fn accept(
         &mut self,
         at: usize,
@@ -68,15 +116,10 @@ impl Merge {
     ) -> io::Result<()> {
         if continuing {
             let last = self.heads.last_mut().unwrap();
-            guard(usize::from(last.end) == at)?;
-            last.end += 1;
+            guard(usize::from(last.last) + 1 == at)?;
+            last.last = at as u8;
         } else {
-            self.heads.push(Head {
-                value,
-                slot: at as u16,
-                end: (at + 1) as u16,
-                owner: owner as u8,
-            });
+            self.heads.push(Head::new(at, owner, value));
         }
         Ok(())
     }
@@ -105,11 +148,11 @@ impl Merge {
     }
 
     /// In peer order concatenate. In opposite order take the winner.
-    /// In either case the next owner differs by the current end bit.
+    /// The callback counts owner ends up to the next selected slot.
     pub(super) fn next(
         &mut self,
         column: &Occurrences,
-        ended: impl FnOnce(usize) -> bool,
+        advance: impl FnOnce(usize, Option<usize>, bool) -> (usize, usize),
         w: &mut Work,
     ) -> Option<(u64, usize, bool)> {
         let transposed = !self.tree.is_empty();
@@ -121,11 +164,14 @@ impl Merge {
         };
         let head = self.heads.get_mut(j)?;
         let item = (head.value, usize::from(head.owner));
-        head.slot += 1;
-        let refill = head.slot < head.end;
+        let refill = head.slot < head.last;
         if refill {
-            head.owner += u8::from(ended(usize::from(head.slot) - 1));
-            head.value = column.offset(usize::from(head.slot), w);
+            let skip = if self.jumps { head.skip() } else { None };
+            let (next, ends) = advance(usize::from(head.slot), skip, self.jumps);
+            debug_assert!(next > usize::from(head.slot) && next <= usize::from(head.last));
+            head.owner += ends as u8;
+            head.slot = next as u8;
+            head.value = column.offset(next, w);
         } else if transposed {
             self.tree[r + j] = EMPTY;
         } else {
@@ -152,7 +198,7 @@ impl Merge {
         let r = self.prepare(true);
         guard(r > 0)?;
         let mut emitted = 0u64;
-        while let Some((value, _, _)) = self.next(column, |_| false, w) {
+        while let Some((value, _, _)) = self.next(column, |i, _, _| (i + 1, 0), w) {
             let id = base + value;
             if let Some((_, mass)) = out.last_mut().filter(|p| p.0 == id) {
                 *mass += 1;

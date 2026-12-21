@@ -8,6 +8,7 @@ use super::{
     guard, Axis, Endpoints, Input, Work,
 };
 use merge::Merge;
+pub(crate) use merge::RunOrder;
 pub(crate) use select::Traversal;
 pub(in crate::adaptive) use select::{Cursor, Ordered, Window};
 use std::io;

@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from itertools import permutations
 
 import natural_check
+import route_check
 import scale_panel
 from panel import require
 
@@ -87,7 +88,8 @@ def add(total,bill):
 
 class Forecast:
     """Keep only counters. Each raw part is consumed with its own leaf."""
-    def __init__(self,samples):
+    def __init__(self,samples,mode=None):
+        self.mode=mode
         self.full={i:Counter() for i in (0,2)}
         self.peek=[]
         self.requests=defaultdict(list)
@@ -102,12 +104,21 @@ class Forecast:
                     self.requests[key].append(len(self.peek))
                     self.peek.append(Counter())
 
+    def project(self,bill,part,first,edges,selected=None):
+        if self.mode and part.carrier==first:
+            route_check.account(bill,part,edges,selected,self.mode)
+        else:
+            before=bill["refills"]
+            account(bill,part,first,selected)
+            if self.mode:
+                bill["steps"]+=bill["refills"]-before
+
     def capture(self,profiles,entry,edges,labels,axis):
         for first,total in self.full.items():
             bill=Counter()
             for part in profiles:
-                account(bill,part,first)
-            add(total,bill)
+                self.project(bill,part,first,edges[part.p])
+            (route_check.combine if self.mode else add)(total,bill)
         for (fixed,lower,first),indices in self.requests.items():
             if lower and entry.high[lower[0]]<lower[1]:
                 continue
@@ -117,15 +128,27 @@ class Forecast:
             bill=Counter()
             for part in profiles:
                 selected=clip(part,edges[part.p],axis,labels,fixed,lower)
-                account(bill,part,first,selected)
+                self.project(bill,part,first,edges[part.p],selected)
             for i in indices:
-                add(self.peek[i],bill)
+                (route_check.combine if self.mode else add)(self.peek[i],bill)
 
     def payload(self):
         return dict(full=[self.full[i] for i in (0,2)],peek=self.peek)
 
 
-def check(actual,reference,plan,full):
+class Family:
+    def __init__(self,samples):
+        self.plans={"direct":Forecast(samples),**{k:Forecast(samples,k) for k in route_check.MODES}}
+
+    def capture(self,*args):
+        for forecast in self.plans.values():
+            forecast.capture(*args)
+
+    def payload(self):
+        return {k:p.payload() for k,p in self.plans.items()}
+
+
+def check(actual,reference,plan,full,routed=False):
     early=actual.get("kind")=="seek"
     if full:
         fields=("file_bytes","file_read_bytes","file_reads","file_seeks","window_reads","window_bytes",
@@ -138,8 +161,9 @@ def check(actual,reference,plan,full):
         require(actual[key]==reference[key],"changed output or physical schedule: "+key)
     for field in ("generated_parts","generated_slots","representatives","rank_planes","rank_reads","peak_rank_bytes"):
         require(actual[field]==0,"retained inverse: "+field)
-    t={k:actual["walk_"+k] for k in (*KEYS,*PEAKS)}
-    for name in KEYS:
+    metrics=KEYS+route_check.FIELDS if routed else KEYS
+    t={k:actual["walk_"+k] for k in (*metrics,*PEAKS)}
+    for name in metrics:
         bound=plan.get(name,0)
         require((t[name]<=bound if early else t[name]==bound),
                 f"direct {name} actual {t[name]} predicted {bound} order {actual['order']}")
@@ -148,7 +172,13 @@ def check(actual,reference,plan,full):
     consumed=t["native"]+t["reverse"]
     require(t["refills"]<=consumed<=t["chosen"]<=t["slots"] and
             t["intervals"]<=t["runs"]<=t["slots"] and t["comparisons"]<=t["updates"],"iteration bounds")
-    require(t["cache_reads"]==9*consumed+2*t["reverse"]+t["refills"]+4*t["updates"]+16*t["comparisons"]
+    controls=t["refills"]
+    if routed:
+        require(t["followed"]<=t["jumps"] and t["steps"]>=t["refills"]
+                and t["span"]<=2*t["slots"],"jump bounds")
+        require(early or t["followed"]==t["jumps"],"unfollowed skip")
+        controls=t["steps"]+t["jump_reads"]+t["table_reads"]
+    require(t["cache_reads"]==9*consumed+2*t["reverse"]+controls+4*t["updates"]+16*t["comparisons"]
             and actual["local_read_bytes"]>=t["cache_reads"]+t["packed_reads"],"unreported read work")
     require(max(t["peak_cursor_bytes"],t["peak_stream_bytes"],t["peak_parts_bytes"])<=t["peak_control_bytes"]
             <=t["peak_cursor_bytes"]+t["peak_stream_bytes"]+t["peak_parts_bytes"],"control storage bounds")
@@ -164,31 +194,33 @@ def check(actual,reference,plan,full):
 
 
 class Pair:
-    def __init__(self,forecast):
+    def __init__(self,forecast,routed=False):
+        self.routed=routed
         self.forecast=forecast
         self.scans=[]
 
     def scan(self,rank,event,old):
         require(len(self.scans)==rank,"unpaired full scan")
-        check(event,old,self.forecast["full"][lead(rank)//2],True)
+        check(event,old,self.forecast["full"][lead(rank)//2],True,self.routed)
         self.scans.append((event,old))
 
     def finish(self,probes,old):
         require(len(self.scans)==6,"missing scan")
         pairs=[]
         for event,control,plan in zip(probes,old,self.forecast["peek"],strict=True):
-            check(event,control,plan,False)
+            check(event,control,plan,False,self.routed)
             pairs.append((event,control))
-        return dict(scan=reduce(self.scans),peek=reduce(pairs))
+        return dict(scan=reduce(self.scans,self.routed),peek=reduce(pairs,self.routed))
 
 
-def reduce(pairs):
+def reduce(pairs,routed=False):
     result=dict(queries=len(pairs),higher_read_bytes=sum(
         a["local_read_bytes"]>b["local_read_bytes"] for a,b in pairs))
     for key in ("local_read_bytes","buffered","sorted","decoded","ns","rank_reads"):
         for index,name in enumerate(("after","before")):
             result[name+"_"+key]=sum(p[index][key] for p in pairs)
-    for key in (*KEYS,*PEAKS):
+    metrics=KEYS+route_check.FIELDS if routed else KEYS
+    for key in (*metrics,*PEAKS):
         collect=max if key.startswith("peak_") else sum
         result[key]=collect(a["walk_"+key] for a,_ in pairs)
     result["peak_rank_bytes"]=max(b["peak_rank_bytes"] for _,b in pairs)

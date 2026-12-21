@@ -75,6 +75,20 @@ pub(super) fn projection(s: &Schedule) -> String {
     )
 }
 
+fn variant(arm: &str) -> Option<crate::adaptive::Traversal> {
+    use crate::adaptive::RunOrder;
+    let order = match arm.split_once('_')?.1 {
+        "direct" => RunOrder::Stored,
+        "rotated" => RunOrder::Rotated,
+        "minimum" => RunOrder::Minimum,
+        _ => unreachable!(),
+    };
+    Some(crate::adaptive::Traversal {
+        order,
+        ..Default::default()
+    })
+}
+
 fn traversal(s: &Schedule) -> String {
     let Some(t) = &s.traversal else {
         return String::new();
@@ -99,6 +113,20 @@ fn traversal(s: &Schedule) -> String {
         t.peak_parts_bytes,
         t.peak_stream_bytes,
         t.peak_control_bytes
+    ) + &format!(
+        r#","walk_peers":{},"walk_natural":{},"walk_splits":{},"walk_jumps":{},"walk_followed":{},"walk_jump_reads":{},"walk_span":{},"walk_steps":{},"walk_table_reads":{},"walk_table_entries":{},"walk_setup_reads":{},"walk_peak_table_bytes":{}"#,
+        t.peers,
+        t.natural,
+        t.splits,
+        t.jumps,
+        t.followed,
+        t.jump_reads,
+        t.span,
+        t.steps,
+        t.table_reads,
+        t.table_entries,
+        t.setup_reads,
+        t.peak_table_bytes
     )
 }
 
@@ -120,7 +148,7 @@ pub(super) fn truth(mut rows: Vec<Triple>, trace: Option<&str>) {
     }
 }
 
-pub(super) fn probe(path: &str, rank: usize, batch: usize, ordered: bool) -> io::Result<()> {
+pub(super) fn probe(path: &str, rank: usize, batch: usize, arm: &str) -> io::Result<()> {
     let order = ORDERS[rank];
     let file = File::open(path)?;
     let length = file.metadata()?.len();
@@ -131,7 +159,7 @@ pub(super) fn probe(path: &str, rank: usize, batch: usize, ordered: bool) -> io:
         bytes: 0,
     };
     let mut traffic = Traffic::default();
-    traffic.schedule.traversal = ordered.then(Default::default);
+    traffic.schedule.traversal = variant(arm);
     let mut digest = Digest::default();
     let mut previous = None;
     let query = Query::new(order, &[], 0, None)?;
