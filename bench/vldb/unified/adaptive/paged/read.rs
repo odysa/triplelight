@@ -1,3 +1,7 @@
+mod batch;
+pub(crate) use batch::{batch, Batch, Sharing};
+mod deferred;
+pub(crate) use deferred::Join;
 mod join;
 mod merge;
 use super::{checksum, guard, read_word, Entry, ARITY, CHECK, DESCRIPTOR, FOOTER, GRID, MAGIC};
@@ -5,7 +9,7 @@ use crate::{
     adaptive::Relation,
     contract::{Index, Order, Triple, Work, ORDERS},
 };
-pub(crate) use join::{endpoint_counts, Join, Witnesses};
+pub(crate) use join::{endpoint_counts, Witnesses};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// All file bytes are counted in addition to local index accesses.
