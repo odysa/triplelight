@@ -1,6 +1,9 @@
 //! Choose POS cut positions before local OPS transposition. A band of
 //! l strips and t predicates can induce at most l*t local matrices.
+mod coverage;
+use super::Plan;
 use crate::contract::Triple;
+use coverage::Coverage;
 use std::ops::RangeInclusive;
 
 #[derive(Clone, Copy)]
@@ -36,11 +39,27 @@ fn spans(rows: &[Triple], k: usize) -> Vec<Span> {
         .collect()
 }
 
+#[derive(Clone, Copy)]
+enum Rule<'a> {
+    Bounded,
+    Elastic,
+    Overlap(&'a Coverage, usize),
+}
+
+impl Rule<'_> {
+    fn shift(self, at: usize) -> Self {
+        match self {
+            Self::Overlap(profile, offset) => Self::Overlap(profile, offset + at),
+            _ => self,
+        }
+    }
+}
+
 struct Costs<'a> {
     runs: &'a [Span],
     backward: bool,
     width: usize,
-    elastic: bool,
+    rule: Rule<'a>,
 }
 
 impl Costs<'_> {
@@ -60,7 +79,7 @@ impl Costs<'_> {
     fn earliest(&self, end: usize) -> usize {
         let n = self.runs.len();
         let cap = end.saturating_sub(self.width);
-        if !self.elastic || cap == 0 {
+        if !matches!(self.rule, Rule::Elastic) || cap == 0 {
             return cap;
         }
         if self.backward {
@@ -75,7 +94,7 @@ impl Costs<'_> {
     fn latest(&self, start: usize) -> usize {
         let n = self.runs.len();
         let cap = n.min(start + self.width);
-        if !self.elastic || cap == n {
+        if !matches!(self.rule, Rule::Elastic) || cap == n {
             return cap;
         }
         if self.backward {
@@ -122,8 +141,24 @@ impl Costs<'_> {
         for step in 1..=count {
             let h = self.latest(reachable);
             let last = (h - 1).min(reachable);
-            reachable = h;
             self.update(&old, &mut new, step..=h, step - 1..=last);
+            let mut next = h;
+            if let Rule::Overlap(profile, at) = self.rule {
+                let view = profile.view(at..at + n, self.backward);
+                // On a direct suffix the exact fragment price is
+                // additive. The excess over direct cost is monotone
+                // on the predecessor row, so choose the earliest cut.
+                let far = view.reach(reachable);
+                for (end, best) in new.iter_mut().enumerate().take(far + 1).skip(step) {
+                    let (i, price) = view.price(step - 1, end);
+                    let direct = old[i] + price;
+                    if end > h || direct < *best {
+                        *best = direct
+                    }
+                }
+                next = next.max(far);
+            }
+            reachable = next;
             std::mem::swap(&mut old, &mut new);
         }
         old.truncate(reachable + 1);
@@ -133,9 +168,9 @@ impl Costs<'_> {
 
 /// Recover one minimum partition in linear space. Meet at the first
 /// optimal middle boundary and release both rows before recursing.
-fn split(runs: &[Span], width: usize, count: usize, elastic: bool, output: &mut Vec<usize>) {
+fn split(runs: &[Span], width: usize, count: usize, rule: Rule<'_>, output: &mut Vec<usize>) {
     let n = runs.len();
-    if count == 1 || count == n || (!elastic && count * width == n) {
+    if count == 1 || count == n || (matches!(rule, Rule::Bounded) && count * width == n) {
         output.extend(std::iter::repeat_n(n / count, count));
         return;
     }
@@ -145,14 +180,14 @@ fn split(runs: &[Span], width: usize, count: usize, elastic: bool, output: &mut 
         let left = Costs {
             runs,
             width,
-            elastic,
+            rule,
             backward: false,
         }
         .row(a);
         let right = Costs {
             runs,
             width,
-            elastic,
+            rule,
             backward: true,
         }
         .row(b);
@@ -160,38 +195,45 @@ fn split(runs: &[Span], width: usize, count: usize, elastic: bool, output: &mut 
         let hi = (left.len() - 1).min(n - b);
         (lo..=hi).min_by_key(|&i| left[i] + right[n - i]).unwrap()
     };
-    split(&runs[..mid], width, a, elastic, output);
-    split(&runs[mid..], width, b, elastic, output);
+    split(&runs[..mid], width, a, rule, output);
+    split(&runs[mid..], width, b, rule.shift(mid), output);
 }
 
-fn lengths(rows: &[Triple], k: usize, r: usize, elastic: bool) -> Vec<usize> {
+fn lengths(rows: &[Triple], k: usize, r: usize, rule: Rule<'_>) -> Vec<usize> {
     let n = rows.len().div_ceil(k);
     if n <= r {
         return vec![1; n];
     }
-    if !elastic && n == r * r {
+    if matches!(rule, Rule::Bounded) && n == r * r {
         return vec![r; r];
     }
     let mut out = Vec::with_capacity(r);
-    split(&spans(rows, k), r, r, elastic, &mut out);
+    split(&spans(rows, k), r, r, rule, &mut out);
     out
 }
 
-pub(super) fn transpose(rows: &mut [Triple], k: usize, r: usize, elastic: bool) {
-    let mut at = 0;
-    for len in lengths(rows, k, r, elastic) {
-        let end = (at + len * k).min(rows.len());
-        let band = &mut rows[at..end];
-        // Single-predicate bands already agree on POS and OPS.
-        // A single strip is immediately ordered by SPO for its writer.
-        if len > 1
-            && band[0][1] != band[band.len() - 1][1]
-            && (!elastic || !band.is_sorted_by_key(|r| r[2]))
-        {
+pub(super) fn transpose(rows: &mut [Triple], k: usize, r: usize, plan: Plan, base: u64) {
+    let profile = matches!(plan, Plan::Overlap(_)).then(|| Coverage::new(rows, k, base));
+    let rule = match (&profile, plan) {
+        (Some(p), _) => Rule::Overlap(p, 0),
+        (_, Plan::Elastic(_)) => Rule::Elastic,
+        _ => Rule::Bounded,
+    };
+    let mut start = 0;
+    for len in lengths(rows, k, r, rule) {
+        let end = start + len;
+        let limit = (end * k).min(rows.len());
+        let band = &mut rows[start * k..limit];
+        let direct = match rule {
+            Rule::Overlap(p, _) => p.direct(start..end),
+            Rule::Elastic => band.is_sorted_by_key(|r| r[2]),
+            Rule::Bounded => band[0][1] == band[band.len() - 1][1],
+        };
+        if len > 1 && !direct {
             debug_assert!(len <= r);
             band.sort_unstable_by_key(|&[s, p, o]| [o, p, s]);
         }
-        at = end;
+        start = end;
     }
 }
 

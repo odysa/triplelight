@@ -115,11 +115,11 @@ def episodes(total, online):
 
 def adaptive_dimensions(n,k,batch,mode,predicates=None):
     """Input-independent bounds. An optional global cardinality tightens them."""
-    require(n > 0 and 0 < k < 1 << 32 and batch > 0 and mode in ("auto","online","monge","rolling","elastic","dynamic"), "dimensions")
+    require(n > 0 and 0 < k < 1 << 32 and batch > 0 and mode in ("auto","online","monge","rolling","elastic","dynamic","overlap","sliding"), "dimensions")
     require(predicates is None or predicates > 0, "predicate cardinality")
     strips = ceiling(n,k)
     largest = budget = epochs = 0
-    for e,actual,r in episodes(strips,mode in ("online","rolling","dynamic")):
+    for e,actual,r in episodes(strips,mode in ("online","rolling","dynamic","sliding")):
         t = min(predicates or r,r)
         m = min(actual,ceiling(isqrt(e*t-1)+1,r)*r)
         largest = max(largest,m)

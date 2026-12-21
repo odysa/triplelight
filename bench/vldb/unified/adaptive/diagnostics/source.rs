@@ -45,25 +45,18 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
         ..Policy::default()
     };
     let full = cap == "loaded";
-    let auto = cap.strip_prefix("auto");
-    let online = cap.strip_prefix("online");
-    let monge = cap.strip_prefix("monge");
-    let rolling = cap.strip_prefix("rolling");
-    let elastic = cap.strip_prefix("elastic");
-    let dynamic = cap.strip_prefix("dynamic");
+    let schedule = [
+        "auto", "online", "monge", "rolling", "elastic", "dynamic", "overlap", "sliding",
+    ]
+    .into_iter()
+    .find_map(|name| cap.strip_prefix(name).map(|k| (name, k)));
     let (limit, factor) = if let Some(grid) = cap.strip_prefix("grid") {
         let (k, r) = grid.split_once('x').expect("grid KxR");
         (
             k.parse::<usize>().expect("strip rows"),
             Some(r.parse::<usize>().expect("slice count")),
         )
-    } else if let Some(width) = auto
-        .or(online)
-        .or(monge)
-        .or(rolling)
-        .or(elastic)
-        .or(dynamic)
-    {
+    } else if let Some((_, width)) = schedule {
         (width.parse::<usize>().expect("strip rows"), None)
     } else if full {
         (0, None)
@@ -78,20 +71,18 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     let clock = Instant::now();
     let file = File::open(data)?;
     let bytes = file.metadata()?.len();
-    let (mode, plan) = if auto.is_some() {
-        ("auto", Some(Plan::Known(bytes / 24)))
-    } else if online.is_some() {
-        ("online", Some(Plan::Online))
-    } else if monge.is_some() {
-        ("monge", Some(Plan::Bounded(Some(bytes / 24))))
-    } else if rolling.is_some() {
-        ("rolling", Some(Plan::Bounded(None)))
-    } else if elastic.is_some() {
-        ("elastic", Some(Plan::Elastic(Some(bytes / 24))))
-    } else if dynamic.is_some() {
-        ("dynamic", Some(Plan::Elastic(None)))
-    } else {
-        ("fixed", factor.map(Plan::Fixed))
+    let mode = schedule.map_or("fixed", |(name, _)| name);
+    let n = bytes / 24;
+    let plan = match mode {
+        "auto" => Some(Plan::Known(n)),
+        "online" => Some(Plan::Online),
+        "monge" => Some(Plan::Bounded(Some(n))),
+        "rolling" => Some(Plan::Bounded(None)),
+        "elastic" => Some(Plan::Elastic(Some(n))),
+        "dynamic" => Some(Plan::Elastic(None)),
+        "overlap" => Some(Plan::Overlap(Some(n))),
+        "sliding" => Some(Plan::Overlap(None)),
+        _ => factor.map(Plan::Fixed),
     };
     let mut count = 0u64;
     let source = rows(BufReader::with_capacity(BUFFER, file)).inspect(|_| count += 1);
