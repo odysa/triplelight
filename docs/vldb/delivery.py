@@ -15,6 +15,7 @@ def load(name):
 
 
 def partition(labels, verified):
+    labels = Counter(labels)
     independent = labels["prior"] + labels["independent_update"]
     additional = labels["refusal"] + labels["control"]
     remaining = labels["unresolved"] + labels["within_rows"] - verified
@@ -42,7 +43,7 @@ def coverage(data):
         require(set(statuses["ok"]) == {"within_rows"}, name)
         verified.add(statuses["ok"]["within_rows"])
         if name.endswith("-meeting"):
-            refused.add(partition(Counter(statuses["memory_limit"]), 0))
+            refused.add(partition(statuses["memory_limit"], 0))
     require(verified == {1211} and len(refused) == 1, "different comparison cohorts")
     memory = refused.pop()
     require(sum(memory) == 752, "different meeting refusal count")
@@ -54,6 +55,18 @@ def coverage(data):
         require(corpus[f"{level}_delivery_ceiling"] == count, level)
         require(corpus[f"{level}_comparison_ceiling"] == count - blanks, level)
     return (("Assigned", all_cases), ("Memory", memory))
+
+
+def calibrated(data):
+    require(data["agreement"]["exact_inputs"].get("subject") == 1148 and
+            data["agreement"]["exact_inputs"].get("calibrated") == 44 and
+            "extended" not in data["agreement"]["exact_inputs"], "post-primary tier")
+    require(data["evidence"]["calibrated"]["prior"] ==
+            {"exact": 7, "threshold": 19, "unknown": 18}, "changed overlap")
+    require(data["evidence"]["calibrated"]["parent"] ==
+            "fa7dbefcf743fcba75965ac2445819429d071f115de6a9ece08b9252bc99b202",
+            "changed subject ledger")
+    return coverage(data)
 
 
 def products():
@@ -75,7 +88,7 @@ def products():
 
 def rows():
     products()
-    return coverage(load("wd-output-limits/injection.json"))
+    return calibrated(load("wd-output-limits/calibrated.json"))
 
 
 def description():

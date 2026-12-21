@@ -7,13 +7,19 @@ from . import delivery
 
 class Delivery(unittest.TestCase):
     def setUp(self):
-        self.data = delivery.load("wd-output-limits/injection.json")
+        self.data = delivery.load("wd-output-limits/calibrated.json")
 
     def test_disjoint(self):
         rows = delivery.coverage(self.data)
         self.assertEqual([sum(row) for _, row in rows], [2658, 752])
         self.assertEqual([row[0] for _, row in rows], [1211, 0])
         self.assertEqual([row[3] for _, row in rows], [29, 1])
+
+    def test_calibration(self):
+        delivery.calibrated(self.data)
+        self.data["agreement"]["exact_inputs"]["extended"] = 2
+        with self.assertRaises(ValueError):
+            delivery.calibrated(self.data)
 
     def test_conditional(self):
         self.data["corpus"]["combined_comparison_ceiling"] += 1

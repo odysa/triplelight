@@ -676,6 +676,12 @@ With charges revealed only after choosing each cell, this
 costs at most twice the minimum peak. This is sharp for deterministic
 policies and excludes temporary workspace.
 
+In a [profile-selected test](../../bench/vldb/unified/radical/results/spans/heads/completion.md)
+on an $8\times8$ matching complement, this rule returns weight
+275 under 128 KiB. Both straight sweeps refuse. Peak reservations
+are 124,750 bytes online and 120,526 with the best order supplied.
+Learning that order costs 146,636 bytes.
+
 Outside this model, a reverse cursor can [close](role-support.md)
 once exhausted or after reaching every remaining source. Credit
 those weights once, then release its witnesses. A [seed](role-seed.md)
@@ -1127,26 +1133,26 @@ HTTP hit the byte cap with count unknown. Its HDT reference
 normalizes one blank node. Each job rejected 44 other answers for
 unsupported blanks.
 
-What would more working memory buy? An [answer-size
-audit](output_limits/injection.md) places 954 results above the
-100,000-row cap independently of these workers. Another 29
-under-limit answers contain blank nodes the frozen scorer rejects.
-Even with infinite execution resources, this limits the score to
-1,675 of 2,658. Accepting size evidence from the store snapshot
-lowers that ceiling to 1,565. In each meeting run, 527 of 752
-memory refusals already exceed the row cap under that assumption.
+Would more memory help? An [HDT subject scan](output_limits/subject.md)
+raises independent exclusions above 100,000 rows from 954 to
+1,120. Two joint checks timed out on one control. After a reordered
+run returned its 65 rows, a [separate calibration](output_limits/calibrated.md)
+admitted 44 sizes, raising exclusions to 1,138. Another 29 smaller
+answers contain unsupported blanks, limiting the score to 1,491.
+Accepting snapshot arithmetic lowers this to 1,457. Then 589 of
+752 memory refusals per meeting run already exceed the cap.
 
 **Figure 5. Delivery limits on WDBench.** Bars show shares of all
 assignments and of memory refusals in each meeting sweep. Over
 denotes independent evidence above the row cap. Extra adds cases
 supported only by the snapshot. Blank counts independently witnessed
-under-limit blanks. Other includes seven small refusals and cases
+under-limit blanks. Other includes eight small refusals and cases
 without a conclusive classification.
 
 | Cases | Typed | Over | Extra | Blank | Other |
 |---|---:|---:|---:|---:|---:|
-| Assigned | 1,211 | 954 | 110 | 29 | 354 |
-| Memory | 0 | 419 | 108 | 1 | 224 |
+| Assigned | 1,211 | 1,138 | 34 | 29 | 246 |
+| Memory | 0 | 555 | 34 | 1 | 162 |
 
 Aggregation changes this constraint. On seven disconnected
 OPTIONAL queries that exceeded memory, HDT enumerated 82,508,043
@@ -1402,15 +1408,12 @@ ordered operations and accounting for every auxiliary structure.
 and [shared tensor slices](https://link.springer.com/chapter/10.1007/978-3-031-19433-7_4)
 offer alternatives to independent ordered files.
 [Ren and Wang](https://www.vldb.org/pvldb/vol8/p617-ren.pdf#page=5)
-already group equivalent vertices for exact matching. Hashing the
-Hypertrie shares equal tensor slices under different keys.
-Section 3.4 prices information left in the endpoint maps.
+group equivalent vertices for exact matching. Section 3.4 prices
+the remaining endpoint maps.
 [Graph grammars](https://doi.org/10.1016/j.is.2018.03.002) support
 reachability directly. [Fan et al.](https://doi.org/10.1145/2213836.2213855)
-compress relative to a query class. Theorem 1 asks whether two
-searches interrupted during adjacency scans can still certify an
-answer at their corresponding cuts. This is stronger than preserving
-the answer at exhaustion and requires a common ID order.
+compress relative to a query class. Theorem 1 retains certificates
+even at intermediate cuts under a common ID order.
 
 Our directory question is related
 to [succinct cell probes](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
@@ -1467,23 +1470,18 @@ already gives a constant for fixed positive augmentation. The
 
 ## 8. Limitations and conclusion
 
-Equal directed neighborhoods let a search suppress repeated
-arrivals without losing a meeting at the next pause. This
-preserves the offline bound. Delaying a direct proof until its
-chosen ID is covered also protects the paired schedule. Neither
-bound pays for finding the next compressed entry or for keeping
-enough cursors resident.
+Equal directed neighborhoods let a search suppress arrivals
+while preserving meetings at every pause and the offline bound.
+Waiting for the chosen ID also protects paired work. Both bounds
+exclude the costs of compressed access and resident cursors.
 
-A storage reduction, a search saving and an end-to-end gain
-need three distinct checks. On expanded YAGO most savings came
-before role grouping. On the synthetic products the main latency
-gain survived with the original layout. On WDBench only ten queries
-reached the measured search, and fewer than half of all requests
-produced verified answers. Native SPARQL now computes both
-weights and consumes them in the search on two ordered layouts.
-The class reader still takes weights as input. Its savings require
-a [joint test](architecture.md) with the same query producer,
-term decoding, memory limits and cache state.
+On expanded YAGO most storage savings preceded role grouping.
+On synthetic products the main latency gain survived with the
+original layout. Of 2,658 WDBench queries just ten reached this
+search and 1,211 overall had verified answers. Native SPARQL
+produces and consumes weights on two ordered layouts. The class
+reader takes weights as input and needs a [joint test](architecture.md)
+under the same producer, term decoding, memory and cache state.
 
 ## Artifact guide
 
