@@ -5,13 +5,14 @@ mod build;
 mod read;
 #[cfg(test)]
 mod tests;
-pub(super) use build::write;
+pub(super) use build::{grid, write};
 pub(super) use read::{Archive, Query, Schedule, Traffic};
 
 use crate::contract::Triple;
 use std::io;
 
 const MAGIC: &[u8; 8] = b"TLPAGE01";
+const GRID: &[u8; 8] = b"TLGRID01";
 const ARITY: usize = 64;
 const DESCRIPTOR: usize = 56;
 const FOOTER: usize = 28;
