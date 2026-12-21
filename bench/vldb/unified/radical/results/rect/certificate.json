@@ -1,0 +1,58 @@
+{
+  "uniform": {
+    "alpha": 1,
+    "checked": 65536,
+    "tight": 63738,
+    "largest_gap": 3,
+    "first_largest": {
+      "mask": 32766,
+      "seam_optimum": 8,
+      "seam_bound": 5
+    },
+    "witness_4415": [
+      5,
+      5
+    ]
+  },
+  "directional": {
+    "alpha": 3,
+    "checked": 65536,
+    "tight": 65536,
+    "largest_gap": 0,
+    "first_largest": null,
+    "witness_4415": [
+      9,
+      9
+    ]
+  },
+  "unequal": {
+    "alpha": 3,
+    "checked": 65536,
+    "tight": 55521,
+    "largest_gap": 11,
+    "first_largest": {
+      "mask": 32766,
+      "seam_optimum": 23,
+      "seam_bound": 12
+    },
+    "witness_4415": [
+      11,
+      11
+    ]
+  },
+  "only_seams": {
+    "alpha": 0,
+    "checked": 65536,
+    "tight": 53339,
+    "largest_gap": 11,
+    "first_largest": {
+      "mask": 32766,
+      "seam_optimum": 14,
+      "seam_bound": 3
+    },
+    "witness_4415": [
+      2,
+      2
+    ]
+  }
+}

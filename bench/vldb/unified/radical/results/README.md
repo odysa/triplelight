@@ -578,3 +578,60 @@ cd bench/vldb/unified/radical
 python3 -B study/tilings.py results/rect/small.jsonl
 python3 -B study/tilings.py results/rect/structural.jsonl
 ```
+
+## Both probe directions on one image
+
+The [small run](rect/small-joint.jsonl) and [large run](rect/joint.jsonl)
+use 78643289ef8776756488f7924ce0bb8a73751220 with the previous
+five-layout receipts pinned by hash. All 28 additional images verified
+six independent complete ordered scans each. Both demand passes
+on every reopened index recovered its objective using zero emitted
+triples. Peak large-study process RSS was 428,490,752 bytes. These
+are one-worker shared-host structural observations.
+
+The [independent first-rectangle oracle](rect/certificate.json) checked
+four costs on all 65,536 four-by-four grids. The geometric lower bound
+was tight on 63,738 unit grids, every directional grid, 55,521 unequal
+grids with α = 3 and 53,339 with α = 0. The largest gaps were three,
+zero, eleven and eleven respectively. The transfer solver matched the
+independent optimal cost on every mask under all four schedules.
+
+Each score below counts three units per rectangle and weighted
+matching visits in both directions. The control minimum uses the
+same score for the five previous images. The next two columns allow
+one million units of transition work, first with zero cache then with
+65,536 occupied cells of cache. The final columns give the tightened
+lower bound and serialized size for the second image.
+
+| Graph | Best control | No reuse | Reuse | Lower | Bytes |
+|---|---:|---:|---:|---:|---:|
+| steps | 4,466,704 | 4,466,704 | 4,466,704 | 4,466,704 | 6,750,288 |
+| grid | 2,365,280 | 2,365,280 | 2,365,280 | 40,619 | 32,928 |
+| comb | 3,533,396 | 3,533,396 | 3,533,396 | 3,533,396 | 3,179,096 |
+| flip | 2,355,992 | 2,355,992 | 2,355,992 | 2,355,992 | 12,208 |
+| shift | 1,544,206 | 1,543,224 | 1,439,754 | 1,439,754 | 1,550,352 |
+| hub | 6,522,297 | 6,522,297 | 6,522,297 | 6,522,297 | 10,318,760 |
+| GO-basic | 491,746 | 491,645 | 491,645 | 491,645 | 644,024 |
+| citations | 2,649,050 | 2,648,924 | 2,648,924 | 2,648,924 | 1,366,064 |
+
+Shift consumed 264,099 transfer units for 41 distinct priced components
+and reused 14,669 patches from 2,508 cached cells. Disabling reuse spent
+999,493 units for 143 transfers and deferred 14,567. The cache lowers
+the score by 6.7% but increases the image from 1,376,136 to 1,550,352
+bytes for the same 102,943 rectangles. Steps used four exact solves
+and 99,996 hits with no change in score. Grid exposed a large unresolved
+gap because both strip directions penetrate its 998 by 998 solid core.
+Its best transfer width of 999 exceeds the admitted mask size.
+
+GO-basic has 61,029 regions and just 215 irregular ones. The cached
+solver used 35 transfers and 180 hits. Citations has 342,393 regions
+and 133 irregular ones, with 33 transfers and 100 hits. Their combined
+scores improve by only 101 and 126, respectively, against the best
+control. Neither the region count nor the objective certifies a
+physical read or timing improvement.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/tilings.py results/rect/small-joint.jsonl --controls results/rect/small.jsonl
+python3 -B study/tilings.py results/rect/joint.jsonl --controls results/rect/structural.jsonl
+```
