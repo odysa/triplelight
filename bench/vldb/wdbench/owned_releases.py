@@ -12,7 +12,7 @@ FORMAT = "wdbench-releases-v1"
 BUILD = {"TL_ADAPTIVE", "TL_SHARED_POS", "TL_TERM_PACK", "TL_PACK_FENCES", "TL_POS_CALL_BYTES",
          "TL_BUILD_RUNS", "TL_BUILD_CODES", "TL_BUILD_TERMS"}
 QUERY = {
-    "TL_CRJ", "TL_CRJ_FRAME", "TL_CRJ_FRAME_ORDER", "TL_CRJ_SWEEP", "TL_CRJ_FACTOR", "TL_CRJ_SUPPORT",
+    "TL_CRJ", "TL_CRJ_SELECT", "TL_CRJ_FRAME", "TL_CRJ_FRAME_ORDER", "TL_CRJ_SWEEP", "TL_CRJ_FACTOR", "TL_CRJ_SUPPORT",
     "TL_CRJ_DOMAIN", "TL_CRJ_CLOSED", "TL_CRJ_OPEN", "TL_CRJ_BRIDGE", "TL_CRJ_DIAGONAL", "TL_CRJ_DISJOINT",
     "TL_CRJ_DEGREE", "TL_CRJ_STRIP", "TL_CRJ_STRIP_RETIRE", "TL_FACTOR_COUNT", "TL_FACTOR_ROOTS",
     "TL_REPR_INTERSECT", "TL_FAST_V5", "TL_PACKED_BGP", "TL_PACKED_BORROW", "TL_PACKED_FETCH",
@@ -26,13 +26,18 @@ def canonical(data):
 
 
 def options(data):
-    require(isinstance(data, dict) and data.keys() == {"build", "query"}, "separate builder and reader settings")
+    require(isinstance(data, dict) and data.keys() in ({"build", "query"}, {"build", "query", "contrast"}),
+            "separate builder and reader settings")
     for key, names in (("build", BUILD), ("query", QUERY)):
         flags = data[key]
         require(isinstance(flags, dict) and flags.keys() <= names
                 and all(isinstance(v, str) and re.fullmatch("[A-Za-z0-9_-]{1,40}", v) for v in flags.values()),
                 "unregistered release option")
     query = data["query"]
+    if "TL_CRJ_SELECT" in query:
+        require(query["TL_CRJ_SELECT"] == "bound", "unknown bound selector")
+    if "contrast" in data:
+        require(data["contrast"] == "selection" and "TL_CRJ_SELECT" in query, "invalid selection contrast")
     if "TL_PACKED_MIN_ROWS" in query:
         floor = query["TL_PACKED_MIN_ROWS"]
         require(floor.isdecimal() and 32 <= int(floor) <= 512, "packed posting floor")
@@ -60,14 +65,29 @@ def checksum(settings):
     return digest(canonical(settings))
 
 
-def child_hash(pid, binary, expected):
+def selector_key(binary):
+    """Reject predating releases early. A matching string alone cannot prove execution."""
+    require(b"TL_CRJ_SELECT" in binary, "worker lacks selector key")
+
+
+def startup_binary(panel, arm, mode):
+    """The selector experiment additionally hashes the running executable after each exec."""
+    if "TL_CRJ_SELECT" in panel["settings"]["query"]:
+        return panel["releases"][arm]["workers"][mode]["binary_sha256"]
+    return None
+
+
+def child_hash(pid, binary, expected, binary_sha256=None):
     """Check the actual Linux process on every start. Save no unrelated environment data."""
     root = Path("/proc") / str(pid)
     require((root / "exe").samefile(binary), "worker executable changed")
+    if binary_sha256 is not None:
+        require(digest((root / "exe").read_bytes()) == binary_sha256, "running executable digest changed")
     fields = (root / "environ").read_bytes().split(b"\0")
-    flags = [tuple(x.decode("ascii").split("=", 1)) for x in fields if x.startswith(b"TL_")]
+    flags = [tuple(x.decode("ascii").split("=", 1)) for x in fields if x.startswith((b"TL_", b"TRIPLELIGHT_"))]
     require(len(flags) == len(expected) and dict(flags) == expected
-            and b"RAYON_NUM_THREADS=4" in fields, "worker received different controls")
+            and [x for x in fields if x.startswith(b"RAYON_NUM_THREADS=")] == [b"RAYON_NUM_THREADS=4"],
+            "worker received different controls")
     return checksum(expected)
 
 
@@ -83,7 +103,11 @@ def bind(standard, panel):
         require(checksum(panel[name]) == panel[name + "_sha256"], name + " identity")
     releases(panel["releases"])
     query = options(panel["settings"])
-    per_arm = {"base": {}, "integrated": query}
+    base = {}
+    if panel["settings"].get("contrast") == "selection":
+        require(panel["releases"]["base"]["label"] == "sys1", "selection contrast needs identical binaries")
+        base = {k: v for k, v in query.items() if k != "TL_CRJ_SELECT"}
+    per_arm = {"base": base, "integrated": query}
     return dict(standard, format=FORMAT, panel=panel,
                 settings={a: per_arm[a] for a in dict.fromkeys(standard["schedule"])})
 
@@ -116,4 +140,8 @@ class Deployment:
         for arm, record in self.panel["releases"].items():
             for mode, receipt in record["workers"].items():
                 path = self.binary(arm, mode)
-                require(path.is_file() and digest(path.read_bytes()) == receipt["binary_sha256"], "changed worker")
+                require(path.is_file(), "missing worker")
+                binary = path.read_bytes()
+                require(digest(binary) == receipt["binary_sha256"], "changed worker")
+                if arm == "integrated" and startup_binary(self.panel, arm, mode) is not None:
+                    selector_key(binary)

@@ -7,7 +7,7 @@ import tarfile
 
 from audit_pack import parse, require, sha
 from owned_protocol import BINARY, revision
-from owned_releases import canonical, checksum, options, releases
+from owned_releases import canonical, checksum, options, releases, selector_key
 from prepare import digest
 
 
@@ -24,23 +24,30 @@ def source(folder, label):
     return path, commit, expected
 
 
-def worker(tar, member, destination, archive):
+def worker(tar, member, destination, archive, *, selector=False):
     entries = [m for m in tar if m.name == member]
     require(len(entries) == 1 and entries[0].isfile(), "expected one regular worker " + member)
     payload = tar.extractfile(entries[0]).read()
     require(payload.startswith(b"\x7fELF"), "expected a Linux executable")
+    if selector:
+        selector_key(payload)
     with destination.open("xb") as stream:
         stream.write(payload)
     destination.chmod(0o700)
     return dict(archive_sha256=archive, binary_sha256=digest(payload))
 
 
-def install(folder, output, label):
+def install(folder, output, label, *, selector=False):
     root = output / label
     root.mkdir()
     path, commit, archive = source(folder, label)
     workers = {}
     with tarfile.open(path, "r:gz") as tar:
+        if selector:
+            pins = [x for x in tar if x.name == label + "/revision"]
+            require(len(pins) == 1 and pins[0].isfile()
+                    and tar.extractfile(pins[0]).read().decode("ascii").strip() == commit,
+                    "selector release revision drift")
         for mode, name in BINARY.items():
             member = label + "/" + name
             if label == "fresh1" and mode == "owned" and member not in tar.getnames():
@@ -49,7 +56,7 @@ def install(folder, output, label):
                 with tarfile.open(owned_path, "r:gz") as extra:
                     workers[mode] = worker(extra, name, root / name, owned_sha)
             else:
-                workers[mode] = worker(tar, member, root / name, archive)
+                workers[mode] = worker(tar, member, root / name, archive, selector=selector)
     return dict(label=label, revision=commit, workers=workers)
 
 
@@ -58,9 +65,10 @@ def prepare(folder, output, base, settings, expected):
     flags = parse(raw)
     require(base in {"sysref1", "fresh1", "sys1"} and canonical(flags) == raw and checksum(flags) == expected,
             "invalid base, settings hash or encoding")
-    options(flags)
+    query = options(flags)
+    require("contrast" not in flags or base == "sys1", "selection contrast needs identical binaries")
     output.mkdir(mode=0o700)
-    integrated = install(folder, output, "sys1")
+    integrated = install(folder, output, "sys1", selector="TL_CRJ_SELECT" in query)
     control = integrated if base == "sys1" else install(folder, output, base)
     data = dict(base=control, integrated=integrated)
     releases(data)

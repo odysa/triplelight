@@ -43,6 +43,7 @@ are enabled in timed runs.
 | Suite | Cases | Policy option | Attempts per job | Rows | Body | Deadline plus grace |
 |---|---:|---|---:|---:|---:|---:|
 | `cohort` | 15 | `mirror` | 120 | 1,000,000 | 512 MiB | 180 + 2 s |
+| [`bound7`](result-releases.md#bound-selection-on-the-same-release) | 7 | `mirror` | 56 | 100,000 | 32 MiB | 60 + 2 s |
 | `gate` | 30 | `base` or `integrated` | 30 | 100,000 | 32 MiB | 60 + 2 s |
 | `full` | 2,658 | `base` or `integrated` | 2,658 | 100,000 | 32 MiB | 60 + 2 s |
 | `cold124`, `cold125`, `cold129`, `cold234` | 1 per job | `mirror` | 16 | 100,000 | 32 MiB | 60 + 2 s |
