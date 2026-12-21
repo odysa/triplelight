@@ -29,7 +29,17 @@ HISTORY = Path(__file__).resolve().parents[2] / "results/vldb-bound-selection/gu
 LIMITS = {"standard": [100_000, 32 << 20], "wide": [2_000_000, 256 << 20]}
 
 
-def schedule(compact=False):
+# Fixed after the first compact mirror, before opening either tight cell.
+PREDICTED_PEAK = (1 << 21)*16 + 8192*16 + 1193507*40
+
+
+def schedule(compact=False, boundary=False):
+    if boundary:
+        require(not compact, "boundary check is a separate panel")
+        high = (PREDICTED_PEAK + (1 << 20) - 1) >> 20
+        for i, cap in enumerate((high, high-1, high-1, high)):
+            yield dict(case=MIXED, budget_mib=cap, limits="wide", mirror=i//2, arm="compact")
+        return
     panels = ((MIXED, [1024, 96], "wide"),) if compact else (
         (SHORT, [1024], "standard"),
         (MIXED, [1024], "standard"),
@@ -246,8 +256,10 @@ def capture(args):
     require(not any(k.startswith(("TL_", "TRIPLELIGHT_")) for k in os.environ), "inherited controls")
     os.umask(0o077)
     meta = panel()
-    if args.compact:
+    if args.compact or args.boundary:
         meta["prior_panel"] = earlier()[1]
+    if args.boundary:
+        meta["predicted_peak"] = PREDICTED_PEAK
     check_hdt(args.hdt_answers)
     selected = select_queries(args.source, meta)
     require(digest((args.store / "MANIFEST").read_bytes()) == meta["manifest"], "wrong graph")
@@ -259,7 +271,7 @@ def capture(args):
             print(json.dumps(data, sort_keys=True, separators=(",", ":")), file=sink, flush=True)
 
         save(meta)
-        for n, trial in enumerate(schedule(args.compact), 1):
+        for n, trial in enumerate(schedule(args.compact, args.boundary), 1):
             if args.stop_before and time.time() >= args.stop_before:
                 print("end of assigned window", file=sys.stderr)
                 break
@@ -284,6 +296,9 @@ def physical_order():
 def verify(path):
     meta, *rows = [json.loads(line, object_pairs_hook=unique) for line in path.read_bytes().splitlines()]
     compact = "prior_panel" in meta
+    boundary = "predicted_peak" in meta
+    if boundary:
+        require(compact and meta.pop("predicted_peak") == PREDICTED_PEAK, "different boundary")
     if compact:
         previous, checksum = earlier()
         require(meta.pop("prior_panel") == checksum, "wrong prior panel")
@@ -293,7 +308,7 @@ def verify(path):
     if compact:
         order[MIXED], = {r["ordered"] for r in verify(previous)
                          if r["case"] == MIXED and r["status"] == "ok"}
-    expected = list(schedule(compact))
+    expected = list(schedule(compact and not boundary, boundary))
     require(len(rows) == len(expected), "incomplete schedule")
     for trial, row in zip(expected, rows):
         require(all(row[k] == v and type(row[k]) is type(v) for k, v in trial.items()), "wrong cell order")
@@ -337,7 +352,9 @@ def main():
         run.add_argument(key, type=Path)
     run.add_argument("--revision", required=True)
     run.add_argument("--stop-before", type=int)
-    run.add_argument("--compact", action="store_true", help="separate bounded replay follow-up")
+    mode = run.add_mutually_exclusive_group()
+    mode.add_argument("--compact", action="store_true", help="separate bounded replay follow-up")
+    mode.add_argument("--boundary", action="store_true", help="check adjacent MiB caps on compact replay")
     check = sub.add_parser("verify")
     check.add_argument("receipt", type=Path)
     check.add_argument("--hdt-answers", type=Path)
