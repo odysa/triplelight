@@ -142,7 +142,30 @@ def colored():
         yield atoms
 
 
-SUITES = ("typed", "canonical", "masks")
+def paired(anchor):
+    # Include the two pending WDBench shapes, their reversals and operations
+    # with the same label on both sides of the interior state.
+    for left, right in ((P, P), (P, Q), (("^", P), Q), (P, ("^", Q)),
+                        (P, ("*", Q)), (("*", P), Q),
+                        (("^", Q), ("*", ("^", P))), (("*", ("^", Q)), ("^", P))):
+        for outer in ("+", "*"):
+            route = (outer, ("/", left, right))
+            yield [(anchor, route, X)]
+            yield [(X, route, anchor)]
+    yield [(anchor, ("+", ("^", ("/", P, ("*", Q)))), X), (X, P, Y)]
+    yield [(X, ("*", ("/", ("^", P), Q)), anchor), (X, ("+", ("/", Q, P)), Y)]
+    yield [(anchor, ("*", ("/", P, Q)), X), (anchor, ("+", ("/", P, ("*", Q))), X)]
+    yield [(X, ("+", ("/", ("^", P), Q)), anchor), (X, "?p", Y), (Y, ("*", ("/", P, Q)), Y)]
+
+
+def paired_open():
+    for route in (("+", ("/", P, Q)), ("*", ("/", P, ("*", Q))), ("+", ("/", ("*", P), Q)),
+                  ("*", ("/", ("^", P), Q))):
+        yield [(X, route, Y)]
+        yield [(X, route, X)]
+
+
+SUITES = ("typed", "canonical", "masks", "paired")
 
 
 def bags(suite):
@@ -152,14 +175,21 @@ def bags(suite):
             adjusted = TYPED.replace("01", "2", 1)
             dataset = [(s, p, adjusted if o == TYPED else o) for s, p, o in GRAPH]
         return dataset, [(text(q), explicit(dataset, q)) for q in colored()]
-    if suite != "masks":
+    if suite not in ("masks", "paired"):
         raise ValueError("unknown fixture")
     all_rows, tests, free = [], [], {}
+    if suite == "paired":
+        base = bags("canonical")[0]
+        all_rows.extend(base)
+        tests.extend((text(q), explicit(base, q)) for anchor in (A, C, MISS) for q in paired(anchor))
+        for q in paired_open():
+            free[text(q)] = explicit(base, q)
     for mask in range(512):
         anchor, db = graph(mask)
         all_rows.extend(db)
-        tests.extend((text(q), explicit(db, q)) for q in patterns(anchor))
-        for q in unanchored():
+        specific = paired(anchor) if suite == "paired" else patterns(anchor)
+        tests.extend((text(q), explicit(db, q)) for q in specific)
+        for q in paired_open() if suite == "paired" else unanchored():
             # These free patterns are connected, so one mapping cannot cross components.
             free.setdefault(text(q), []).extend(explicit(db, q))
     return all_rows, tests + list(free.items())
@@ -173,7 +203,9 @@ def cases(suite):
 def negatives():
     return [
         ("SELECT ?x WHERE { ?x " + P + " ?y }", "projection"),
-        (text([(X, ("+", ("/", P, Q)), A)]), "nested"),
+        (text([(X, ("+", ("/", ("/", P, Q), P)), A)]), "nested"),
+        (text([(X, ("+", ("/", ("*", P), ("*", Q))), A)]), "nested"),
+        (text([(X, ("?", ("/", P, Q)), A)]), "nested"),
         ("SELECT * WHERE { ?x !" + P + " ?y }", "operator"),
         (text([(X, "?p", Y), (Y, "?p", Z)]), "predicate_join"),
         (text([(X, P, Y), (Y, Q, Z), (Z, R, X)]), "cycle"),

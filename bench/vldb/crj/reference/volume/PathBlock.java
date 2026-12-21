@@ -27,9 +27,34 @@ final class PathBlock {
         Step turn() { return new Step(predicate, !inverse); }
     }
 
-    record Route(Operation kind, List<Step> choices) {
+    // A paired body has exactly two links, with at most one starred position.
+    enum Pair {
+        NONE, EXACT, LEADING, TRAILING;
+
+        Pair turn() {
+            return switch (this) {
+                case LEADING -> TRAILING;
+                case TRAILING -> LEADING;
+                default -> this;
+            };
+        }
+    }
+
+    record Route(Operation kind, List<Step> choices, Pair pair) {
+        Route(Operation kind, List<Step> choices) {
+            this(kind, choices, Pair.NONE);
+        }
+
+        Route {
+            if (pair != Pair.NONE && (choices.size() != 2 || (kind != Operation.STAR && kind != Operation.PLUS)))
+                throw new IllegalArgumentException("invalid paired path");
+        }
+
         boolean direct() { return kind == Operation.DIRECT; }
-        Route turn() { return new Route(kind, choices.stream().map(Step::turn).toList()); }
+        Route turn() {
+            if (pair == Pair.NONE) return new Route(kind, choices.stream().map(Step::turn).toList());
+            return new Route(kind, List.of(choices.get(1).turn(), choices.get(0).turn()), pair.turn());
+        }
     }
 
     record Atom(Term start, Route route, Term end) {
@@ -61,6 +86,28 @@ final class PathBlock {
         else throw new Invalid("nested");
     }
 
+    private record Side(Step link, boolean star) {}
+
+    private static Side side(Path path, boolean inverse, boolean star) {
+        if (path instanceof P_Inverse p) return side(p.getSubPath(), !inverse, star);
+        if (!star && path instanceof P_ZeroOrMore1 p) return side(p.getSubPath(), inverse, true);
+        if (path instanceof P_Link p) return new Side(step(p, inverse), star);
+        throw new Invalid("nested");
+    }
+
+    private static Route repetition(Operation kind, Path body) {
+        if (body instanceof P_Inverse inverse) return repetition(kind, inverse.getSubPath()).turn();
+        if (body instanceof P_Seq sequence && kind != Operation.MAYBE) {
+            Side left = side(sequence.getLeft(), false, false), right = side(sequence.getRight(), false, false);
+            if (left.star() && right.star()) throw new Invalid("nested");
+            Pair pair = left.star() ? Pair.LEADING : right.star() ? Pair.TRAILING : Pair.EXACT;
+            return new Route(kind, List.of(left.link(), right.link()), pair);
+        }
+        var links = new ArrayList<Step>();
+        choices(body, false, links);
+        return new Route(kind, List.copyOf(links));
+    }
+
     private static List<List<Atom>> join(List<List<Atom>> a, List<List<Atom>> b) {
         if ((long)a.size() * b.size() > 64) throw new Invalid("width");
         var all = new ArrayList<List<Atom>>();
@@ -85,19 +132,18 @@ final class PathBlock {
             if (either.size() > 64) throw new Invalid("width");
             return either;
         }
-        Operation kind;
-        var links = new ArrayList<Step>();
+        Route route;
         if (path instanceof P_Link p) {
-            kind = Operation.DIRECT;
-            links.add(step(p, false));
+            route = new Route(Operation.DIRECT, List.of(step(p, false)));
         } else {
+            Operation kind;
             if (path instanceof P_ZeroOrMore1) kind = Operation.STAR;
             else if (path instanceof P_OneOrMore1) kind = Operation.PLUS;
             else if (path instanceof P_ZeroOrOne) kind = Operation.MAYBE;
             else throw new Invalid("operator");
-            choices(((P_Path1)path).getSubPath(), false, links);
+            route = repetition(kind, ((P_Path1)path).getSubPath());
         }
-        return List.of(List.of(new Atom(left, new Route(kind, List.copyOf(links)), right)));
+        return List.of(List.of(new Atom(left, route, right)));
     }
 
     private static void variable(Map<Node, Integer> uses, Node node) {

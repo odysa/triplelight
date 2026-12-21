@@ -3,12 +3,12 @@
   "format": "wd-path-volume-graph-checks-v1",
   "sources": {
     "vldb/crj/reference/volume/HdtVolume.java": "fa4904c46eec179ac7eb292336f29fc2252c6bb700ba9f351c347e593478d76c",
-    "vldb/crj/reference/volume/PathBlock.java": "241d9c240d0c619b7a8e678c8c9ef4bba571258b48136b775edcdd7dace44e70",
+    "vldb/crj/reference/volume/PathBlock.java": "cf1d39e94d9496a241e41ba01811e12aa99b7eb517511bb0a90d20282a7a71e9",
     "vldb/crj/reference/volume/PathTree.java": "b3a26aec0f7817c9f855855452565a42ce674ddacbaa1a8e47db69bff336ea84",
     "vldb/crj/reference/volume/VolumeCount.java": "61fb0c9749a4a1b4afe58f945e097447784fd8034c98fa6e61903b48c99469ac",
-    "vldb/crj/reference/volume/VolumeGraph.java": "962f8bc204e82d3c409dfbe13aa64723ddf7731fe5d76adb45390422fc4e9561",
+    "vldb/crj/reference/volume/VolumeGraph.java": "134afc0d340fec135f48addc676ff2c946e68d25913e278a8a6ff6bfa431d006",
     "vldb/crj/reference/volume/VolumeMeter.java": "a6908a159b77d0d40f92bf10653c57d1dcf8c0941e3f925cc22e0f038db2589e",
-    "vldb/crj/reference/volume/VolumeReach.java": "547b7fc47f7ac2dbd00f7f0bb0cd24fc298096b6c964710afb1e37877397c00e"
+    "vldb/crj/reference/volume/VolumeReach.java": "f0e2fb294bc4f32a28979eef7851b01634d1d3b4731ecc5160182a1fa6623c82"
   },
   "suites": {
     "canonical": {
@@ -199,6 +199,86 @@
         }
       }
     },
+    "paired": {
+      "arq": {
+        "differences": [],
+        "graph": {
+          "expected": {
+            "rows": 6165,
+            "sha256": "4b708a811c64e4e70cde3afb9464880db297b54d0d5840cd40198a1d9ff92bd9"
+          },
+          "i": -1,
+          "peer": {
+            "rows": 6165,
+            "sha256": "4b708a811c64e4e70cde3afb9464880db297b54d0d5840cd40198a1d9ff92bd9"
+          },
+          "query_sha256": "dab3891081bcd39898fa154675c0d147665f9b3a5aae251f3dfa296b697ef999",
+          "status": "match"
+        },
+        "records_sha256": "ade28f5200b983b7797b3fe3086969061f4c7d851f33a40b5c73a0502e0a2c31",
+        "statuses": {
+          "match": 18548
+        }
+      },
+      "cases": 18548,
+      "explicit_sha256": "d050b4cd1aca187250aee90735da2902dbe777e9b78efa31978b58cce48dd3af",
+      "negative": 0,
+      "queries_sha256": "e30c694db3a87d1aa8185861b618520d2951019a3445220876f135a87a6b302f",
+      "source_sha256": "8c25b0277142ac013bd43b5f93af9ca11f4e931232adb3968a62dee6764e672c",
+      "syntax": {
+        "ready": 18548
+      },
+      "workers": {
+        "fixture": {
+          "differences": [],
+          "graph": {
+            "objects": 1548,
+            "predicates": 3,
+            "shared": 1540,
+            "subjects": 1541,
+            "triples": 6165
+          },
+          "peak_live": 1505,
+          "records_sha256": "ef973bfeba747dae209486d80e5b66e1feaac6b4bd6aa124fff43061f050f11a",
+          "results": {
+            "count": 18548
+          },
+          "totals": {
+            "discoveries": 166969,
+            "hits": 4123,
+            "lookups": 22217,
+            "searches": 161016,
+            "traversals": 30834,
+            "visits": 292726,
+            "writes": 18094
+          }
+        },
+        "uncached": {
+          "differences": [],
+          "graph": {
+            "objects": 1548,
+            "predicates": 3,
+            "shared": 1540,
+            "subjects": 1541,
+            "triples": 6165
+          },
+          "peak_live": 1505,
+          "records_sha256": "f4b6598d59d9db7111396e44d58537c93f87d2492130375bd28dcec635ddccd7",
+          "results": {
+            "count": 18548
+          },
+          "totals": {
+            "discoveries": 189124,
+            "hits": 0,
+            "lookups": 0,
+            "searches": 183322,
+            "traversals": 34955,
+            "visits": 327051,
+            "writes": 0
+          }
+        }
+      }
+    },
     "typed": {
       "arq": {
         "differences": [
@@ -249,15 +329,15 @@
         }
       },
       "cases": 302,
-      "explicit_sha256": "dbafa77a0e939f6ec089a879ffc41732dbf830e89b4eee10681b9fb21951f23e",
-      "negative": 9,
-      "queries_sha256": "ff6f0bf4fa39a6ee9e86f61b8d49ae7d61643f82691eb06598e222df8f99b9da",
+      "explicit_sha256": "3978324851ce98078a46eb56d958c8d773b261d47783082c880db70ceb1e1e52",
+      "negative": 11,
+      "queries_sha256": "4f3fd343fa6a0647b0a19b2215222710a485d0e87c629dd1f58230463500d401",
       "source_sha256": "42ed6d0f950485ffbfa8da3b7ae9a162f182adcca6de030c93eed5b296715669",
       "syntax": {
         "algebra": 1,
         "constant": 1,
         "cycle": 1,
-        "nested": 1,
+        "nested": 3,
         "no_seed": 1,
         "operator": 1,
         "predicate_join": 1,
@@ -275,13 +355,13 @@
             "triples": 21
           },
           "peak_live": 15,
-          "records_sha256": "5ba61cdf235417448b9555354d0199996997ab364009d5153d51122ca3e8de1e",
+          "records_sha256": "d1edf40fba4f55b19b07f6aeaa9a648a20b5212044ab5582f9d0cf15118ecba6",
           "results": {
             "algebra": 1,
             "constant": 1,
             "count": 302,
             "cycle": 1,
-            "nested": 1,
+            "nested": 3,
             "no_seed": 1,
             "operator": 1,
             "overflow": 1,
@@ -308,13 +388,13 @@
             "triples": 21
           },
           "peak_live": 19,
-          "records_sha256": "265d4e45b868a2da5f40f2518bbea7992319fdf31bb248154ca00d2191f65f89",
+          "records_sha256": "14e9de87ce3c6b542e08098a7378ea2e5dbd23708ef2d43d25fadcd91a1d3114",
           "results": {
             "algebra": 1,
             "constant": 1,
             "count": 302,
             "cycle": 1,
-            "nested": 1,
+            "nested": 3,
             "no_seed": 1,
             "operator": 1,
             "overflow": 1,

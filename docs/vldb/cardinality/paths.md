@@ -116,6 +116,33 @@ change a downstream multiplication. Wrapping the alternatives in a single
    before such a zero, yields a refusal. Search, discovery, frontier and
    elapsed limits have the same refusal semantics.
 
+### Two-state extension for repeated pairs
+
+The initial registration rejects nested bodies. Two count-only cases have
+shapes `(p/q*)+` and `(^p/q)+`. Both admit a particularly small automaton
+on the graph. Let $E$ be a complete endpoint state and $I$ the state
+between links. Start in $E$ at the seed. A link may be forward or inverse.
+
+| Repeated body | From $E$ | From $I$ |
+|---|---|---|
+| `p/q` | follow p to $I$ | follow q to $E$ |
+| `p/q*` | follow p to $I$ | follow q to $I$ or move freely to $E$ |
+| `p*/q` | move freely to $I$ | follow p to $I$ or q to $E$ |
+
+Each excursion $E$ to the next $E$ consumes exactly one word in the body.
+Each such word has an excursion. Every excursion consumes at least one
+graph edge. Thus exploring each reachable pair (term, state) once and
+projecting only $E$ gives the desired endpoint set. For a positive path
+include the initial term only on a return transition to $E$. For a star
+include it on the appropriate identity domain. A free move cannot create
+a spurious empty positive walk because two starred positions are rejected.
+Reversing a path reverses the pair, inverts both links and exchanges the
+leading and trailing star. Both orientations have the same proof.
+For unanchored enumeration the union of both links' possible first sources
+is a sufficient superset. A signed queue code distinguishes $I$ from $E$,
+so the original queue cap applies jointly to both states. A query can
+exhaust its frontier even when the output set alone would fit.
+
 The graph adapter uses one subject code per subject, preserving shared
 subject/object IDs. Add the subject count to each object-only code.
 A separate range of 65,536 codes names absent explicit terms. The adapter
@@ -123,7 +150,8 @@ checks dictionary round trips on bound terms and every iterator hit against
 its search. Distinct term codes are not assumed to have numeric or lexical
 value semantics.
 
-There is one traversal bitmap and a segmented queue. Traversal completes
+The worker stores endpoint marks and a segmented queue. A paired body
+uses a second, lazily allocated bitmap for interior states. Traversal completes
 and its marks are cleared before evaluating weighted child subtrees. Child
 queues use an appended region, restored on exit even on rejection. This
 allows a stack of materialized endpoint sets with only one active bitmap.
@@ -163,7 +191,7 @@ A single Java worker uses one processor and a 768 MiB heap. Each attempted
 query has ceilings of 20 million searches, 150 million visited hits and
 150 million discoveries. The live queue holds at most $2^{26}$ integer
 codes (256 MiB) and the cache has $2^{21}$ key/value pairs (32 MiB raw
-arrays). The bitmap, query structures and other JVM objects consume
+arrays). The one or two bitmaps, query structures and other JVM objects consume
 additional heap. File mappings and resident pages are outside the heap.
 These are limits, not measurements of peak resident set size.
 
