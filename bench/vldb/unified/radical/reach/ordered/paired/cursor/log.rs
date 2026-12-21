@@ -89,6 +89,15 @@ impl<R: Record> Log<R> {
         (0..self.len()).map(|i| self.at(i))
     }
 
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn retained(&self) -> usize {
+        let allocations = match self {
+            Self::Flat(v) => usize::from(v.capacity() != 0),
+            Self::Paged { blocks, .. } => blocks.len() + usize::from(blocks.capacity() != 0),
+        };
+        self.bytes() + 64 * allocations
+    }
+
     pub fn bytes(&self) -> usize {
         match self {
             Self::Flat(v) => size_of::<R>() * v.capacity(),

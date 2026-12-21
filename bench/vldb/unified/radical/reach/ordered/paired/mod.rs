@@ -1,6 +1,8 @@
 //! Exact p+ products over independent weighted endpoint bags. Keep one
 //! FIFO per endpoint class, and no materialized query graph.
 mod cursor;
+#[cfg(any(test, feature = "clock-profile"))]
+pub mod lifetime;
 mod links;
 mod positions;
 mod sweep;
@@ -225,6 +227,49 @@ struct Request<'a> {
     layout: Layout,
 }
 impl Request<'_> {
+    fn signatures(
+        &self,
+        db: &Relation,
+        terms: &Range<usize>,
+        stats: &mut Stats,
+        budget: &mut Budget,
+        w: &mut Work,
+    ) -> Result<(Demand, Demand), Failure> {
+        let before = w.read_bytes;
+        let left = Demand::group(
+            self.left,
+            |s, emit, w| {
+                stats.distinct[0] += 1;
+                db.source_signature(terms, s, emit, w)
+            },
+            budget,
+            w,
+        )?;
+        stats.setup_bytes[1] = w.read_bytes - before;
+        let before = w.read_bytes;
+        let right = Demand::group(
+            self.right,
+            |t, emit, w| {
+                stats.distinct[1] += 1;
+                db.object_signature(self.predicate, t, emit, w)
+            },
+            budget,
+            w,
+        )?;
+        stats.setup_bytes[2] = w.read_bytes - before;
+        Ok((left, right))
+    }
+
+    fn activate(&self, graph: &Graph<'_>, stats: &mut Stats) -> Schedule {
+        stats.sliced =
+            matches!(self.schedule, Schedule::Charge { sliced: true }) && graph.resumable();
+        stats.funded = matches!(self.schedule, Schedule::Funded) && graph.resumable();
+        match self.schedule {
+            Schedule::Funded if !stats.funded => Schedule::Charge { sliced: false },
+            policy => policy,
+        }
+    }
+
     fn evaluate(
         &self,
         db: &Relation,
@@ -244,36 +289,9 @@ impl Request<'_> {
         if !self.trace && terms.is_empty() {
             return Ok(product);
         }
-        let before = w.read_bytes;
-        let left = Demand::group(
-            self.left,
-            |s, emit, w| {
-                product.stats.distinct[0] += 1;
-                db.source_signature(&terms, s, emit, w)
-            },
-            budget,
-            w,
-        )?;
-        product.stats.setup_bytes[1] = w.read_bytes - before;
-        let before = w.read_bytes;
-        let right = Demand::group(
-            self.right,
-            |t, emit, w| {
-                product.stats.distinct[1] += 1;
-                db.object_signature(p, t, emit, w)
-            },
-            budget,
-            w,
-        )?;
-        product.stats.setup_bytes[2] = w.read_bytes - before;
+        let (left, right) = self.signatures(db, &terms, &mut product.stats, budget, w)?;
         let graph = Graph::new(db, terms);
-        product.stats.sliced =
-            matches!(self.schedule, Schedule::Charge { sliced: true }) && graph.resumable();
-        product.stats.funded = matches!(self.schedule, Schedule::Funded) && graph.resumable();
-        let schedule = match self.schedule {
-            Schedule::Funded if !product.stats.funded => Schedule::Charge { sliced: false },
-            policy => policy,
-        };
+        let schedule = self.activate(&graph, &mut product.stats);
         product.stats.classes = [left.len(), right.len()];
         if (0..left.len()).any(|i| !left.heads(i).is_empty())
             && (0..right.len()).any(|j| !right.heads(j).is_empty())

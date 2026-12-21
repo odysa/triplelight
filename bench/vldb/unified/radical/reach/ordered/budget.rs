@@ -51,6 +51,25 @@ impl Budget {
         })
     }
 
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn event(limit: usize) -> Self {
+        Self {
+            ledger: Some(Ledger::default()),
+            ..Self::new(limit)
+        }
+    }
+
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn used(&self) -> usize {
+        self.used
+    }
+
+    #[cfg(any(test, feature = "clock-profile"))]
+    pub fn preallocate<T>(&mut self, n: usize) -> Result<Vec<T>, Failure> {
+        self.allocate::<T>(n)?;
+        Ok(Vec::with_capacity(n))
+    }
+
     pub fn ledger(&self) -> Option<Ledger> {
         self.ledger
     }

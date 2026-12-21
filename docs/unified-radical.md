@@ -4027,3 +4027,20 @@ Forward preserves packed address order. Reverse can change that order
 and needs to sort returned rectangles. Both retain the same nominal
 packed work and witness chains. A singleton return through an entire
 cycle can pay more because the live trace and retained chain overlap.
+
+### Scheduling the lifetimes of ordered searches
+
+```text
+Before    ordered product → fixed traversal → cumulative allocation allowance
+After     ordered product → local partner orders → row and column prefixes
+                                                → close clock at last partner
+                                                → retain trace if requested
+```
+
+The [lifetime bounds](../bench/vldb/unified/radical/study/fixtures/head_pairs/clock-bounds.md)
+compare the least possible peak across orders with an online
+rule that uses only incurred charges. The [replay and checks](../bench/vldb/unified/radical/study/fixtures/head_pairs/clock-tests.md)
+preserve same-clock partner order, shortest positive distances,
+weighted hits and witnesses. The result applies to monotone private
+reservations, measured before terminal refunds. It gives no such
+guarantee about operating-system memory or cache traffic.
