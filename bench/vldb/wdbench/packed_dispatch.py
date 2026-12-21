@@ -77,10 +77,10 @@ def events(raw):
             rb"packed_tail action=(build|hit) shape=(dense|sparse) rows=\d+ bytes=\d+ "
             rb"direct_frames=(\d+) osp_frames=(\d+) gap_frames=(\d+)", line)
         filtered = re.fullmatch(
-            rb"packed_filter mode=(sweep|fence|carry|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
+            rb"packed_filter mode=(sweep|fence|carry|progressive|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
             rb"direct_frames=(\d+)", line)
         multi = re.fullmatch(
-            rb"packed_multi policy=(window|feedback|carry|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
+            rb"packed_multi policy=(window|feedback|carry|progressive|adaptive) input_rows=\d+ rounds=(\d+) changes=(\d+) "
             rb"resident=(\d+) target_blocks=(\d+) visits=(\d+) direct_frames=(\d+)", line)
         scratch = re.fullmatch(rb"packed_scratch source=(local|borrowed|declined) requested=1048576", line)
         directory = re.fullmatch(rb"packed_directory method=(restart|resume|gallop) words=(\d+) comparisons=(\d+)", line)
@@ -102,6 +102,13 @@ def events(raw):
             counts["directory." + directory[1].decode()] += 1
             counts["directory.words"] += int(directory[2])
             counts["directory.comparisons"] += int(directory[3])
+        coverage = re.fullmatch(rb"packed_progressive targets=(\d+) reused=(\d+)", line)
+        if coverage:
+            targets, reused = map(int, coverage.groups())
+            if targets > 7 or (not targets and reused):
+                raise ValueError("invalid progressive coverage")
+            counts["coverage.targets"] += targets
+            counts["coverage.reused"] += reused
         replay = re.fullmatch(rb"packed_carry replays=(\d+)", line)
         if replay and int(replay[1]):
             counts["frames.replays"] += int(replay[1])
@@ -234,9 +241,9 @@ def main():
     parser.add_argument("--ids", type=Path)
     parser.add_argument("--http", type=Path)
     parser.add_argument("--reference", type=Path)
-    parser.add_argument("--filter", choices=("off", "sweep", "fence", "carry", "target", "adaptive", "hybrid"), default="off")
+    parser.add_argument("--filter", choices=("off", "sweep", "fence", "carry", "progressive", "target", "adaptive", "hybrid"), default="off")
     parser.add_argument("--order", choices=("off", "guarded", "pair"), default="off")
-    parser.add_argument("--multi", choices=("off", "window", "feedback", "carry", "adaptive"), default="off")
+    parser.add_argument("--multi", choices=("off", "window", "feedback", "carry", "progressive", "adaptive"), default="off")
     parser.add_argument("--search", choices=("restart", "resume", "gallop"), default="restart")
     parser.add_argument("--fetch", choices=("off", "exact", "twice", "quad"), default="off")
     parser.add_argument("--borrow", action="store_true", help="allow one scratch loan from a sibling index")

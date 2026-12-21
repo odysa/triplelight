@@ -29,16 +29,21 @@ pub(super) struct Layout {
     jumps: usize,
 }
 
+/// Both complete and progressive projections admit the same dense spans.
+pub(super) fn dense_span(lo: TermId, hi: TermId, count: u64) -> Option<(u64, usize)> {
+    let base = lo.0 >> 6;
+    let words = (hi.0 >> 6).checked_sub(base)? + 1;
+    // Reject very sparse ID spans. Two bitmap words cost the same
+    // payload as two raw IDs. Keep at least a factor of two margin.
+    if words > count / 2 || words >= u64::from(u32::MAX) {
+        return None;
+    }
+    Some((base, usize::try_from(words).ok()?))
+}
+
 impl Layout {
     pub(super) fn new(lo: TermId, hi: TermId, count: u64) -> Option<Self> {
-        let base = lo.0 >> 6;
-        let words = (hi.0 >> 6).checked_sub(base)? + 1;
-        // Reject very sparse ID spans. Two bitmap words cost the same
-        // payload as two raw IDs. Keep at least a factor of two margin.
-        if words > count / 2 || words >= u64::from(u32::MAX) {
-            return None;
-        }
-        let words = usize::try_from(words).ok()?;
+        let (base, words) = dense_span(lo, hi, count)?;
         Some(Self {
             base,
             words,

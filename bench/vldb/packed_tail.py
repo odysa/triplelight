@@ -318,7 +318,7 @@ def bench(args):
                         sample = measure(url, text, 1)
                         if sample["rows_sha256"] != info["answers"][name]:
                             raise ValueError(f"answer mismatch {arm} {name} diagnostic")
-                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_directory ", "packed_fetch "))
+                        checks[name] = events(("packed_tail ", "packed_seed ", "packed_filter ", "packed_multi ", "packed_scratch ", "packed_carry ", "packed_progressive ", "packed_directory ", "packed_fetch "))
                         save()
 
 
@@ -339,9 +339,9 @@ def main():
                      help="run a separate untimed HTTP trace after all timings")
     run.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
     run.add_argument("--layouts", nargs="+", choices=LAYOUTS, default=["adaptive"])
-    run.add_argument("--filter", choices=("sweep", "fence", "carry", "target", "adaptive", "hybrid"),
+    run.add_argument("--filter", choices=("sweep", "fence", "carry", "progressive", "target", "adaptive", "hybrid"),
                      help="apply a bounded streaming filter to small or skewed tail pairs")
-    run.add_argument("--multi", choices=("off", "window", "feedback", "carry", "adaptive"),
+    run.add_argument("--multi", choices=("off", "window", "feedback", "carry", "progressive", "adaptive"),
                      help="multi-list shrinking mask suite using the --needles fixture")
     run.add_argument("--search", choices=("restart", "resume", "gallop"), default="restart",
                      help="locate ascending candidate words in the block directory")

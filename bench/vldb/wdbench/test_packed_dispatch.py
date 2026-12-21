@@ -75,6 +75,19 @@ class Dispatch(unittest.TestCase):
             with self.assertRaises(ValueError):
                 events(bad)
 
+    def test_progressive_coverage_is_separate_from_read_and_carry(self):
+        parsed = events(b"packed_progressive targets=2 reused=31\n"
+                        b"packed_multi policy=progressive input_rows=220 rounds=2 changes=0 "
+                        b"resident=0 target_blocks=80 visits=11 direct_frames=12")
+        self.assertEqual(parsed["coverage.targets"], 2)
+        self.assertEqual(parsed["coverage.reused"], 31)
+        self.assertEqual(parsed["frames.visits"], 11)
+        self.assertEqual(parsed["multi.progressive"], 1)
+        self.assertNotIn("frames.replays", parsed)
+        for bad in (b"packed_progressive targets=0 reused=8", b"packed_progressive targets=8 reused=0"):
+            with self.assertRaises(ValueError):
+                events(bad)
+
     def test_boundary_replays_are_separate_from_checked_reads(self):
         raw = (b"packed_carry replays=6\n"
                b"packed_carry replays=8 partial\n"
