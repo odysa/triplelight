@@ -59,6 +59,9 @@ jobs:
           python3 -B -m bench.vldb.spill.lengths | cmp - bench/results/runtime-accounting/stream/lengths-plan.tsv
           python3 -B -m bench.vldb.spill.lengths_words | cmp - bench/results/runtime-accounting/stream/lengths-words-plan.tsv
           python3 -B -m bench.vldb.spill.lengths_report | cmp - bench/results/runtime-accounting/stream/lengths-summary.json
+          python3 -B -m unittest bench.vldb.spill.test_contraction
+          python3 -B -m bench.vldb.spill.contraction | cmp - bench/results/runtime-accounting/stream/contraction-plan.tsv
+          python3 -B -m bench.vldb.spill.contraction_report | cmp - bench/results/runtime-accounting/stream/contraction-summary.json
       - name: Verify RDF orders, ranges and mixed-order joins on the storage controls
         run: |
           cd bench/vldb/unified
