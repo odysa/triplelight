@@ -56,11 +56,29 @@ fn frequent(input: &[Triple], budget: usize) -> (usize, Vec<u64>) {
     (n, ranked.into_iter().take(budget).map(|x| x.0).collect())
 }
 
+/// Reuse the sort needed for the residual object's local alphabet.
+/// Distinct SPO edges appear exactly once before this pass. The threshold
+/// leaves at most CANDIDATES survivors, independent of the input size.
+fn frequencies(sorted: &[u64], budget: usize) -> (usize, Vec<u64>) {
+    let n = sorted.len();
+    let floor = (n / (CANDIDATES + 1) + 1).max(64);
+    let mut ranked: Vec<_> = sorted
+        .chunk_by(|a, b| a == b)
+        .filter(|group| group.len() >= floor)
+        .map(|group| (std::cmp::Reverse(group.len()), group[0]))
+        .collect();
+    ranked.sort_unstable();
+    (n, ranked.into_iter().take(budget).map(|k| k.1).collect())
+}
+
 /// For a ranked object prefix of length j, a subject participates iff
 /// the minimum rank among its incident objects is below j. This prices
 /// every prefix in a single SPO pass, without building tentative masks.
-fn choose(input: &[Triple], budget: usize) -> Vec<Pair> {
-    let (n, labels) = frequent(input, budget);
+fn choose(input: &[Triple], budget: usize, sorted: Option<&[u64]>) -> Vec<Pair> {
+    let (n, labels) = match sorted {
+        Some(objects) => frequencies(objects, budget),
+        None => frequent(input, budget),
+    };
     if labels.is_empty() {
         return Vec::new();
     }
@@ -104,11 +122,15 @@ impl Terminals {
         ]
     }
 
-    pub(super) fn factor(input: &[Triple], budget: usize) -> (Option<Self>, Vec<u64>) {
+    pub(super) fn factor(
+        input: &[Triple],
+        budget: usize,
+        sorted: Option<&[u64]>,
+    ) -> (Option<Self>, Vec<u64>) {
         if budget == 0 || input.len() < 64 {
             return (None, Vec::new());
         }
-        let keys = choose(input, budget.min(MAX_ROWS));
+        let keys = choose(input, budget.min(MAX_ROWS), sorted);
         if keys.is_empty() {
             return (None, Vec::new());
         }
@@ -144,6 +166,18 @@ impl Terminals {
             })
             .collect();
         (Some(Self { subjects, rows }), removed)
+    }
+
+    /// The extraction unit is an entire O label. Project the remaining
+    /// alphabet by merging sorted keys, with no second object sort.
+    pub(super) fn exclude_objects(&self, ids: &mut Vec<u64>) {
+        let mut rows = self.rows.as_slice();
+        ids.retain(|&id| {
+            while rows.first().is_some_and(|row| row.key[0] < id) {
+                rows = &rows[1..];
+            }
+            rows.first().is_none_or(|row| row.key[0] != id)
+        });
     }
 
     fn at(&self, k: Pair, w: &mut Work) -> usize {

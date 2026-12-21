@@ -749,3 +749,39 @@ fn weighted_hit_uses_less_work_than_enumeration() {
         assert_eq!(direct.decoded, generic.decoded);
     }
 }
+
+#[test]
+fn ranked_alphabet_assembly_matches_every_byte_of_streaming_selection() {
+    let check = |rows: &[Triple], budget: usize| {
+        let compile = |ranked| {
+            let relation = Relation::compile(rows, budget, ranked);
+            let mut bytes = Vec::new();
+            relation.write(&mut bytes).unwrap();
+            (relation.decomposition(), bytes)
+        };
+        let control = compile(false);
+        assert_eq!(control, compile(true));
+        control.0
+    };
+    assert_eq!(check(&[], 1), [0; 3]);
+    let mut rows = Vec::new();
+    for s in 0..127 {
+        rows.extend([[s, 0, 0], [s, 0, 0], [s, 1, u64::MAX]]);
+        if s % 2 == 0 {
+            rows.extend([[s, 2, u64::MAX]; 3]);
+        }
+        rows.push([s, 3, s + 7]);
+    }
+    for budget in [0, 1, 2, 4, 16, 64, 256, 4096] {
+        check(&rows, budget);
+    }
+    let all: Vec<_> = (0..125).map(|s| [s, 0, 0]).collect();
+    assert_eq!(check(&all, 1), [1, 125, 125]);
+    let mut border: Vec<_> = (0..64)
+        .flat_map(|s| (0..4097).map(move |o| [s, 0, o]))
+        .collect();
+    assert_eq!(check(&border, 4), [0; 3]);
+    border.pop();
+    border.push([64, 0, 0]);
+    assert_eq!(check(&border, 4), [1, 65, 65]);
+}

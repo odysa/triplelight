@@ -38,11 +38,30 @@ impl Relation {
     /// Collect local alphabets and route the second pass with predicate
     /// counters. The staging array has only object ordinals, never triples.
     pub(super) fn construct(input: &[Triple], budget: usize) -> Self {
-        let (terminals, removed) = Terminals::factor(input, budget);
+        let ranked = std::env::var("TL_SUCCINCT_BUILD").as_deref() == Ok("ranked");
+        Self::compile(input, budget, ranked)
+    }
+
+    fn compile(input: &[Triple], budget: usize, ranked: bool) -> Self {
+        let preordered = ranked && budget != 0;
+        let mut objects = Vec::new();
+        if preordered {
+            objects.reserve_exact(input.len());
+            objects.extend(distinct(input, &[]).map(|[_, _, o]| o));
+            objects.sort_unstable();
+        }
+        let (terminals, removed) = Terminals::factor(input, budget, preordered.then_some(&objects));
+        if preordered {
+            objects.dedup();
+            if let Some(leaves) = &terminals {
+                leaves.exclude_objects(&mut objects);
+            }
+            objects.shrink_to_fit();
+        }
         let mut subjects = Vec::new();
         let mut starts = Vec::new();
         let mut labels = Vec::new();
-        let mut objects = Vec::new();
+        let mut n = 0;
         for [s, p, o] in distinct(input, &removed) {
             if subjects.last() != Some(&s) {
                 subjects.push(s);
@@ -51,13 +70,20 @@ impl Relation {
             } else if labels.last() != Some(&p) {
                 labels.push(p);
             }
-            objects.push(o);
+            if !preordered {
+                objects.push(o);
+            }
+            n += 1;
         }
-        let (m, n) = (labels.len(), objects.len());
+        let m = labels.len();
         let domain = [
             Alphabet::sorted(subjects),
             Alphabet::distinct(labels.clone()),
-            Alphabet::distinct(objects),
+            if preordered {
+                Alphabet::sorted(objects)
+            } else {
+                Alphabet::distinct(objects)
+            },
         ];
         let subjects = Bits::starts(m, starts.into_iter());
         let by_id = |col: usize, id: u64| domain[col].lower(id, &mut Work::default());
