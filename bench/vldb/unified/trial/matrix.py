@@ -30,7 +30,13 @@ WALKS = {
     for name in ("G-role", "G-joint", "G-role-span", "G-joint-span")
     for walk in ("page", "step", "both")
 }
+GAPS = {
+    f"{name}-{gap}": (name + "-both", gap)
+    for name in ("G-role-span", "G-joint-span")
+    for gap in ("bounded", "aliases", "owners")
+}
 ABLATIONS = (
+    *GAPS,
     *WALKS,
     *CUTS,
     *SUCCINCT,
@@ -52,6 +58,8 @@ ABLATIONS = (
 
 
 def engine(arm):
+    if arm in GAPS:
+        return engine(GAPS[arm][0])
     if arm in WALKS:
         return engine(WALKS[arm][0])
     if arm == "native":
@@ -60,6 +68,9 @@ def engine(arm):
 
 
 def options(arm):
+    if arm in GAPS:
+        name, gap = GAPS[arm]
+        return dict(options(name), TL_FIBER_GAP=gap)
     if arm in WALKS:
         name, walk = WALKS[arm]
         return dict(options(name), TL_FIBER_WALK=walk)

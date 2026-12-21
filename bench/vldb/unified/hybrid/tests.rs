@@ -205,3 +205,70 @@ fn predicate_successor_does_not_sort_the_suffix() {
     assert_eq!(total.sorted, 0);
     assert!(total.decoded < rows.len() as u64);
 }
+
+#[test]
+fn successor_repairs_interleaved_aliases_and_sparse_holes() {
+    let mut rows: Vec<_> = (0..211)
+        .flat_map(|s| {
+            let t = s % 29;
+            let first = if t == 1 { u64::MAX } else { 500 + (t * 7) % 19 };
+            [
+                [s, t % 11, first],
+                [s, t % 2, first.wrapping_add(88)],
+                [s, t % 3, t + 1],
+            ]
+        })
+        .collect();
+    rows.extend([[u64::MAX, 1, 4], [u64::MAX, 1, 8], [u64::MAX, 1, 88]]);
+    rows.sort_unstable();
+    for joint in [false, true] {
+        fn check<const J: bool>(rows: &[Triple]) {
+            let mut g = reopen::<J>(rows);
+            g.walk = Walk::Both;
+            for order in ORDERS {
+                let mut sorted = rows.to_vec();
+                sorted.sort_unstable_by_key(|r| order.map(|i| r[i]));
+                for r in rows.iter().step_by(22) {
+                    let key = order.map(|i| r[i]);
+                    for len in 1..=2 {
+                        let bound = &key[..len];
+                        for lo in [0, 1, 13, 16, 27, 48, 99, 183, 490, 501, 509, 585, u64::MAX] {
+                            let answer = sorted
+                                .iter()
+                                .find(|r| {
+                                    let k = order.map(|i| r[i]);
+                                    k.starts_with(bound) && k[len] >= lo
+                                })
+                                .copied();
+                            for how in [Gap::Aliases, Gap::Owners, Gap::Bounded] {
+                                g.gap = how;
+                                let mut work = Work::default();
+                                assert_eq!(
+                                    g.seek(order, bound, lo, &mut work),
+                                    answer,
+                                    "{how:?} {order:?} {bound:?} {lo}"
+                                );
+                                // SOP and OSP still transpose disjoint bands
+                                // inside D. The combined charge cannot exceed
+                                // that one quotient prefix. G adds no sort.
+                                if len == 1 && order[2] == 1 {
+                                    let mut inner = Work::default();
+                                    let owners = g.prefix(order, bound, &mut inner);
+                                    let n = g.core.count(order, &owners[..len], &mut inner);
+                                    assert!(work.sorted <= n, "{order:?} {bound:?} {how:?} {lo}");
+                                } else {
+                                    assert_eq!(work.sorted, 0, "{order:?} {bound:?} {how:?} {lo}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if joint {
+            check::<true>(&rows);
+        } else {
+            check::<false>(&rows);
+        }
+    }
+}

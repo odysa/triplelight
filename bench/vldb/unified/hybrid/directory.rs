@@ -110,10 +110,14 @@ impl Directory {
     }
 
     pub(super) fn representative(&self, id: u64, w: &mut Work) -> u64 {
-        self.exceptions.lookup(id, w).map_or(id, |rank| {
-            let (code, _) = self.ownership.route(rank, w);
-            self.heads.get(code, w)
-        })
+        self.exceptions
+            .lookup(id, w)
+            .map_or(id, |rank| self.owner_at(rank, w))
+    }
+
+    pub(super) fn owner_at(&self, rank: usize, w: &mut Work) -> u64 {
+        let (code, _) = self.ownership.route(rank, w);
+        self.heads.get(code, w)
     }
 
     pub(super) fn span(&self, owner: u64, lo: u64, hi: Option<u64>, w: &mut Work) -> Range<usize> {
