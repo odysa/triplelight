@@ -64,6 +64,9 @@ jobs:
       - name: Verify reachability workloads, trial receipts and reference framing
         run: |
           TL_CRJ=paired TL_CRJ_FACTOR=matching cargo test --locked --features server,async --test query reachability::
+          for policy in fan-single fan-exact fan-restrict; do
+            TL_CRJ=meeting TL_CRJ_FACTOR="$policy" cargo test --locked --features server,async --test query reachability::repeated_pairs
+          done
           TL_CRJ=paired TL_CRJ_FACTOR=two_matched cargo test --locked --features server,async --test query reachability::
           TL_CRJ=paired TL_CRJ_FACTOR=two TL_CRJ_STRIP=2 TL_CRJ_STRIP_RETIRE=1 cargo test --locked --features server,async --test query reachability::
           python3 -B -m unittest discover -s bench/vldb/crj -p test_trials.py
@@ -169,6 +172,7 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch report > "$RUNNER_TEMP/crj-spokes-ledger.json"
           python3 -B -m bench.vldb.crj.postings.spoke_dispatch --ablate report > "$RUNNER_TEMP/crj-axes-ledger.json"
           python3 -B bench/vldb/crj/posting_relay.py report bench/results/crj-posting-relay/ledger.json.gz --verify bench/results/crj-posting-relay/report.json
+          python3 -B bench/vldb/crj/posting_fan.py report bench/results/crj-posting-fan/ledger.json.gz --verify bench/results/crj-posting-fan/report.json
           python3 -B -m unittest discover -s bench/vldb/crj -p 'test_posting_*.py'
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-posting-balance > "$RUNNER_TEMP/crj-posting-balance.json"
           cmp bench/results/crj-posting-balance/summary.json "$RUNNER_TEMP/crj-posting-balance.json"

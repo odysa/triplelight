@@ -146,6 +146,7 @@ pub(super) struct Meter {
     cap: Option<Cap>,
     factor_bytes: u64,
     input_bytes: u64,
+    masks: Option<[u64; 5]>,
     factor_request: u64,
 }
 
@@ -178,6 +179,11 @@ impl Meter {
     /// the product, recycling cursors and all individual pivot intervals.
     pub(super) fn product_elapsed(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.total_ns = t.elapsed().as_nanos() }
+    }
+
+    pub(super) fn masked(&mut self, started: Option<Instant>, cache: Option<&super::masks::Masks<'_>>) {
+        self.product_elapsed(started);
+        self.masks = cache.map(super::masks::Masks::summary);
     }
 
     /// Separate already materialized solution mappings from incremental
@@ -411,6 +417,10 @@ impl Meter {
         if let Some(path) = &cfg.log {
             let Counts { sources, targets, pairs } = cardinalities;
             let mut product = String::new();
+            if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
+                use std::fmt::Write;
+                write!(&mut product, ",\"mask_bytes\":{bytes},\"mask_fills\":{fills},\"mask_hits\":{hits},\"mask_restricted\":{restricted},\"mask_skipped\":{skipped}").unwrap();
+            }
             if self.input_bytes != 0 {
                 use std::fmt::Write;
                 write!(&mut product, ",\"input_bytes\":{},\"scratch_bytes\":{}", self.input_bytes, peak - self.input_bytes).unwrap();

@@ -3,6 +3,8 @@
 //! whole batch is decided. Failure drops the complete speculation.
 mod index;
 mod labels;
+mod masks;
+pub(super) use masks::Reuse;
 mod protocol;
 pub(super) mod rectangle;
 mod returns;
@@ -156,6 +158,26 @@ impl<'g> Crj<'g> {
     }
 
     fn check(&self) { self.space.check() }
+
+    /// One execution owns the full mask directory and its charge,
+    /// from the first center to the last. Bindings stay with the producer.
+    pub(super) fn masked_fan(
+        &mut self, reuse: Reuse, budget: Option<&MemoryBudget>, normal: bool,
+        scan: impl FnOnce(&mut dyn FnMut(TermId, &[TermId]) -> Option<()>) -> Option<()>,
+        mut emit: impl FnMut(TermId, TermId, TermId),
+    ) -> Option<usize> {
+        let started = self.meter.begin();
+        let mut cache = masks::Masks::new(reuse, budget);
+        let mut rows = 0usize;
+        let result = scan(&mut |center, group| {
+            rows = rows.checked_add(group.len().checked_mul(group.len())?)?;
+            masks::Masks::select(cache.as_mut(), group,
+                |x, y| if normal { self.test(x, y) } else { self.test(y, x) },
+                |x, y| emit(center, x, y))
+        });
+        self.meter.masked(started, cache.as_ref());
+        result.map(|_| rows)
+    }
 
     fn record_product(&self, keys: [&[TermId]; 2], mass: [&[u64]; 2], stats: [u64; 3]) {
         self.meter.factor(self.cfg, keys, mass, stats)

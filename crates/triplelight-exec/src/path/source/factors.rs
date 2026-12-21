@@ -9,7 +9,7 @@ use crate::{
     Ctx, Row, UNBOUND,
     bgp::choose_perm,
     model::{Perm, TermId},
-    path::{Crj, crj::rectangle},
+    path::{Crj, crj::{Reuse, rectangle}},
     pattern::Slot,
     sparql::{GraphPattern, TermPattern, TriplePattern},
     storage::Snapshot,
@@ -21,6 +21,7 @@ use std::sync::OnceLock;
 enum Policy {
     Adaptive,
     Filter,
+    Masked(Reuse),
     Count(rectangle::Strategy),
 }
 
@@ -28,6 +29,9 @@ fn policy() -> Option<Policy> {
     static POLICY: OnceLock<Option<Policy>> = OnceLock::new();
     *POLICY.get_or_init(|| match std::env::var("TL_CRJ_FACTOR").as_deref() {
         Ok("1") => Some(Policy::Filter),
+        Ok("fan-single") => Some(Policy::Masked(Reuse::Singleton)),
+        Ok("fan-exact") => Some(Policy::Masked(Reuse::Exact)),
+        Ok("fan-restrict") => Some(Policy::Masked(Reuse::Restrict)),
         Ok("retire") => Some(Policy::Count(rectangle::Strategy::Retire)),
         Ok("hub") => Some(Policy::Count(rectangle::Strategy::Hub)),
         Ok("matching") => Some(Policy::Count(rectangle::Strategy::Matching)),
@@ -223,12 +227,21 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
                     as usize;
                 let _held = self.reserve(limit as u64 * 8);
                 let mut group = Vec::with_capacity(limit);
-                let mut replay = |center: TermId, members: &[TermId]| {
-                    row[c] = center;
-                    batch.product(&mut row, x, members, members, &mut emit)
-                };
-                on_data!(self, |g| fan(g, p, &mut group, &mut replay, || self
-                    .check()))?;
+                if let Some(Policy::Masked(reuse)) = policy() {
+                    batch.count = batch.crj.masked_fan(reuse, self.budget, x == s,
+                        |visit| on_data!(self, |g| fan(g, p, &mut group, visit, || self.check())),
+                        |center, first, second| {
+                            row[c] = center;
+                            row[x] = first;
+                            row[y] = second;
+                            emit(&row);
+                        })?;
+                } else {
+                    on_data!(self, |g| fan(g, p, &mut group, |center, members| {
+                        row[c] = center;
+                        batch.product(&mut row, x, members, members, &mut emit)
+                    }, || self.check()))?;
+                }
                 return Some(out.values);
             }
             if let (Some((x, px, kx)), Some((y, py, ky))) = (axis(&a), axis(&b))
@@ -278,7 +291,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             return None;
         };
         let policy = policy()?;
-        if matches!(policy, Policy::Filter) { return None; }
+        if matches!(policy, Policy::Filter | Policy::Masked(_)) { return None; }
         let GraphPattern::Bgp { patterns } = &**left else {
             return None;
         };
@@ -313,7 +326,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         let (n, m) = (self.count(p, &k), self.count(q, &h));
         let slots = rectangle::strip_slots();
         let (strategy, slots) = match policy {
-            Policy::Filter => return None,
+            Policy::Filter | Policy::Masked(_) => return None,
             Policy::Count(strategy) => (strategy, slots),
             Policy::Adaptive => rectangle::select([n, m], self.budget.map_or(u64::MAX, |b| b.available()), slots),
         };
