@@ -227,6 +227,9 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.sign_prefix | cmp - bench/results/crj-posting-oracle/sign-prefix/model.json
           python3 -B -m bench.vldb.crj.postings.sign_minimax | cmp - bench/results/crj-posting-oracle/sign-prefix/minimax.json
           python3 -B -m bench.vldb.crj.postings.sign_report | cmp - bench/results/crj-posting-oracle/sign-prefix/report.json
+          python3 -B -m bench.vldb.crj.postings.sign_index | cmp - bench/results/crj-posting-oracle/sign-index/model.json
+          python3 -B -m bench.vldb.crj.postings.index_report | cmp - bench/results/crj-posting-oracle/sign-index/report.json
+          python3 -B -m bench.vldb.crj.postings.index_locality | cmp - bench/results/crj-posting-oracle/sign-index/locality-report.json
           python3 -B -m bench.vldb.crj.postings.linked_dispatch report | cmp - bench/results/crj-posting-oracle/links/report.json
           python3 -B -m bench.vldb.crj.postings.sink_price_checks | cmp - bench/results/crj-posting-oracle/sink/price-checks.json
           python3 -B -m bench.vldb.crj.postings.sink_price_dispatch report > "$RUNNER_TEMP/crj-sink-price.json"
