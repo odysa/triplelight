@@ -215,7 +215,7 @@ def receipts(arm, target):
     return files
 
 
-def build(args, directory, release, arm):
+def build(args, directory, release, arm, *, io_blocks=False):
     binary = release / "triplelight"
     target = directory / "db"
     command = [binary, "build-disk", args.source, target, "--build-external",
@@ -224,7 +224,7 @@ def build(args, directory, release, arm):
     with ThreadPoolExecutor(max_workers=1) as thread:
         observer = thread.submit(monitor, directory, args.interval, done)
         try:
-            result = measure(arm, command)
+            result = measure(arm, command, io_blocks=io_blocks)
         finally:
             done.set()
         result.update(observer.result())
