@@ -199,6 +199,15 @@ impl Mask {
         }
     }
 
+    pub(super) fn owners(&self, span: Span, w: &mut Work, mut visit: impl FnMut(usize, &mut Work)) {
+        if !span.is_empty() {
+            let mut cursor = self.cursor(span, w);
+            while let Some(row) = cursor.next(w) {
+                visit(row, w);
+            }
+        }
+    }
+
     fn word_count(&self, x: Span, other: &Self, y: Span, w: &mut Work) -> u64 {
         let mut lo = self.owner(x.start, w).max(other.owner(y.start, w));
         let hi = self.owner(x.end - 1, w).min(other.owner(y.end - 1, w)) + 1;

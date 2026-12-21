@@ -35,7 +35,7 @@ impl Detached {
         end.checked_sub(1).map(|i| &self.columns[i])
     }
 
-    fn internal(&self, rows: &Span, w: &mut Work) -> Span {
+    pub(super) fn internal(&self, rows: &Span, w: &mut Work) -> Span {
         self.inner.axis().expand(self.live.map(rows, w), w)
     }
 

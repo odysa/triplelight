@@ -2707,3 +2707,76 @@ nice -n 16 python3 "$U/cut_scale.py" --data "$D" --builder "$BUILDER" \
 ```
 
 Omit all flags to audit the two archived ledgers.
+
+## A51. Carry and restore across noncontiguous column moves
+
+A49 uses two ordered spaces with disjoint object domains. A PS lookup
+must consider every moved column. Repeating that scalar procedure
+across all `m` PS rows can cost `m k` probes on `k` moved labels.
+The A51 traversal keeps A49's exact bytes and uses A46 on the residual
+space. It is disabled along with the other bulk paths unless requested
+through `TL_SUCCINCT_SWEEP=all TL_SUCCINCT_FORK_SCAN=all`.
+The `carry` fork setting selects only the object-first and POS route.
+
+```text
+Before   enumerate PS rows → probe k masks for each row + navigate retained rows
+
+After    PS owner tags ┬→ live compaction → projection carry ┐
+                       └→ gather each mask once → direct tags ┴→ merge object runs
+         PS objects    ← merge row runs ← insert holes in A46 retained packets
+                                      ↑  count then scatter each mask
+```
+
+**Carry.** A query span of PS rows has `m'` owners and `t'` moved
+occurrences among `n'` edges. Keep the original tags in scratch if
+`m'` slots fit. Visit the selected object columns from high code to
+low, reserving each run from the right edge of the main arena. Populate
+each run from low PS ordinal to high by a sequential one-select stream.
+If scratch fits only `t'`, write the runs to scratch, compact retained
+owners in place, then copy the direct runs to the right. The i-th
+retained owner always comes from position at least i. This leaves
+at least `n'−t'` positions on the left, which suffice for A45 to
+carry the retained owners. Merge the two increasing streams of object
+codes. No code occurs in both. The merged runs inherit PS order and
+feed the existing OSP, OPS and POS consumers. A stopped sink halts
+both streams. A full POS scan performs this once per predicate, so
+there can still be `k|P|` direct interval probes even when most
+predicate slices are empty.
+
+**Restore.** Start with the `N` retained labels recovered in PS order
+at the front of an `n`-slot arena. Count direct degrees into `m`
+cursors and shift the retained stream right by `t=n−N`. At each
+retained row, reserve a direct prefix for it and every intervening
+direct-only row, then copy its retained run. Any prefix has added at
+most `t` labels, so the next copy can only move left or stay in place.
+A final prefix step consumes direct-only rows after the last retained
+one. The cursors now point to each direct gap. Visit the moved columns
+in increasing code order and scatter to those gaps. Each becomes a
+strictly increasing sequence, with the cursor at the start of the
+retained suffix. Evacuate the direct prefix of every overlapping row
+and merge forward. Set semantics bound this prefix by `k`. This proves
+the restored values and delimiter are precisely the PS runs required by
+A46, including the all-moved and one-retained-row cases.
+
+The carry plane requires `max(⌊n'/2⌋,min(m',t'))` auxiliary slots
+behind the `n'` payload. A bound for the complete PS axis suffices for
+every predicate slice. For restore let `M=V(n)/4` and let `C=V(N)/4`
+if inner delimiters must be reconstructed, zero for a flat residual.
+Before the output consumer's separate admission check the peak in
+32-bit slots is at most
+
+```text
+n + max(⌊N/2⌋ + 2C, m + M + max(C, k · [N>0])) .
+```
+
+The two phases reuse the same allocation. Each old temporary delimiter
+is dropped before the next phase's merge buffer. These are query-owned
+buffers under A46's 64 MiB limit. The image, allocator, stack, result
+sink and external dictionary are separate. Work includes repeated mask
+header reads, sequential mask words, direct scatter, copies, cursor and
+delimiter writes, and an additional sort charge for each row requiring
+a two-run merge. Temporary delimiter traversals within restore are
+excluded from nominal index reads. A rejected post-restore consumer
+still charges the work before the fallback. The procedure removes a
+multiplicative scalar probe factor from full row scans but does not
+provide a bound on time to the first result.

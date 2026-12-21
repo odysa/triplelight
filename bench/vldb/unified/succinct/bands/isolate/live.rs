@@ -141,3 +141,60 @@ impl Rows {
         }
     }
 }
+
+/// Sequential select of logical PS owners starting at retained ordinal i.
+/// A sparse complement keeps one moving boundary through consecutive holes.
+pub(super) enum Cursor<'a> {
+    Dense(super::super::super::bits::Ones<'a>),
+    Linear {
+        row: usize,
+        holes: usize,
+        end: usize,
+        pairs: &'a [u64],
+    },
+}
+
+impl Rows {
+    pub(super) fn cursor(&self, i: usize, w: &mut Work) -> Cursor<'_> {
+        match self {
+            Self::Empty => unreachable!("empty row stream"),
+            Self::Dense(bits) => Cursor::Dense(bits.ones_at(i, w)),
+            Self::All => Cursor::Linear {
+                row: i,
+                holes: 0,
+                end: 0,
+                pairs: &[],
+            },
+            Self::Holes { count, pairs } => {
+                let row = self.owner(i, w);
+                Cursor::Linear {
+                    row,
+                    holes: row - i,
+                    end: *count,
+                    pairs,
+                }
+            }
+        }
+    }
+}
+
+impl Cursor<'_> {
+    pub(super) fn next(&mut self, w: &mut Work) -> usize {
+        match self {
+            Self::Dense(bits) => bits.next(w),
+            Self::Linear {
+                row,
+                holes,
+                end,
+                pairs,
+            } => {
+                while *holes < *end && at(pairs, *holes, w) == *row {
+                    *holes += 1;
+                    *row += 1;
+                }
+                *row += 1;
+                *row - 1
+            }
+        }
+    }
+}

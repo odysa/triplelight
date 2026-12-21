@@ -1,7 +1,7 @@
 //! Carry a sorted stream through overlapping child projections. Reserve
 //! one position per pending right row, not its final edge mass. After
 //! the left subtree completes, its entire region is reusable.
-use super::{Bands, Level, Projection, Span, Work};
+use super::{Bands, Bits, Level, Projection, Span, Work};
 type Leaf<'a> = dyn FnMut(u32, &mut [u32], &mut Work) -> bool + 'a;
 
 impl Level {
@@ -89,6 +89,26 @@ impl Level {
     }
 }
 
+fn expand_tags(cuts: &Bits, rows: Span, tags: &mut [u32], w: &mut Work) -> Span {
+    let edges = cuts.expand(rows.clone(), w);
+    let tags = &mut tags[..edges.len()];
+    let extra = tags.len() - rows.len();
+    if extra != 0 {
+        tags.copy_within(..rows.len(), extra);
+        let mut next = extra;
+        cuts.runs(edges.clone(), w, |run, _| {
+            let tag = tags[next];
+            next += 1;
+            tags[run].fill(tag);
+            true
+        });
+        w.buffered += (tags.len() + rows.len()) as u64;
+        w.sorted += extra as u64;
+    }
+
+    edges
+}
+
 impl Bands {
     pub(in super::super::super) fn carry_forks(
         &self,
@@ -98,7 +118,14 @@ impl Bands {
         w: &mut Work,
         emit: &mut Leaf,
     ) -> bool {
+        if let Some(split) = self.detached() {
+            return split.carry(rows, tags, tmp, w, emit);
+        }
         w.sorted += rows.len() as u64;
+        if let Some(flat) = self.flat() {
+            let edges = expand_tags(self.starts(), rows, tags, w);
+            return flat.carry_tail(edges.clone(), &mut tags[..edges.len()], tmp, w, emit);
+        }
         self.branch()
             .unwrap()
             .route((0, 0), rows, tags, tmp, w, emit)
@@ -122,21 +149,8 @@ impl Projection<'_> {
             if self.tree.suffix == 0 {
                 return emit(base, &mut tags[..rows.len()], w);
             }
-            let edges = self.packets.expand(rows.clone(), w);
+            let edges = expand_tags(self.packets, rows, tags, w);
             let tags = &mut tags[..edges.len()];
-            let extra = tags.len() - rows.len();
-            if extra != 0 {
-                tags.copy_within(..rows.len(), extra);
-                let mut next = extra;
-                self.packets.runs(edges.clone(), w, |run, _| {
-                    let tag = tags[next];
-                    next += 1;
-                    tags[run].fill(tag);
-                    true
-                });
-                w.buffered += (tags.len() + rows.len()) as u64;
-                w.sorted += extra as u64;
-            }
             return self
                 .suffix
                 .carry_tail(edges, tags, tmp, w, &mut |o, g, w| emit(base + o, g, w));

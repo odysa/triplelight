@@ -13,6 +13,7 @@ mod mask;
 mod query;
 #[cfg(test)]
 mod tests;
+mod transport;
 use live::Rows;
 use mask::{price, Mask};
 

@@ -11,6 +11,12 @@ use sha2::{Digest, Sha256};
 use std::time::Instant;
 
 fn run<const PROOF: bool>(index: &succinct::Relation, spec: &str) {
+    // The optional /N requests exactly the first N rows of this order.
+    // Bounded observations are kept distinct from complete order proofs.
+    let (spec, limit) = spec.split_once('/').map_or((spec, u64::MAX), |(q,n)| {
+        (q,n.parse().unwrap())
+    });
+    assert!(limit>0);
     let mut fields = spec.split(':');
     let slot = fields.next().unwrap();
     let order: usize = fields.next().unwrap().parse().unwrap();
@@ -29,7 +35,7 @@ fn run<const PROOF: bool>(index: &succinct::Relation, spec: &str) {
                 hash.update(v.to_le_bytes());
             }
         }
-        true
+        rows<limit
     });
     std::hint::black_box((&hash, fold, rows));
     let ns = start.elapsed().as_nanos();
