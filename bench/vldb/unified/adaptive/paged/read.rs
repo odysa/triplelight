@@ -5,7 +5,7 @@ use crate::{
     adaptive::Relation,
     contract::{Index, Order, Triple, Work, ORDERS},
 };
-pub(crate) use join::{endpoint_counts, Join};
+pub(crate) use join::{endpoint_counts, Join, Witnesses};
 use std::io::{self, Read, Seek, SeekFrom};
 
 /// All file bytes are counted in addition to local index accesses.
