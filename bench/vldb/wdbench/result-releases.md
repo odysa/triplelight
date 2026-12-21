@@ -51,8 +51,14 @@ different file format may have no applicable work.
 The collector rejects inherited engine options. On every initial
 launch or restart it checks that `/proc/PID/exe` identifies the selected
 binary and that the initial process environment contains exactly the
-declared `TL_*` settings and four Rayon threads. The startup record
-stores a digest of those query settings. Attestation is outside
+declared `TL_*` settings, four Rayon threads, the launcher's loopback
+host and the exact scratch directory for that start. In a delegated
+group this is the per-process spill directory. The startup record
+stores a digest of the query settings without recording private paths.
+The first Linux CI run of this extension rejected all nine live checks.
+The harness compared its own two `TRIPLELIGHT_*` fields against the
+query-only list. The corrected check verifies both separately and rejects
+duplicate, omitted or changed transport controls. Attestation is outside
 the request timers. It verifies delivery of the settings. Establishing
 operator eligibility or actual selection requires independent diagnostics.
 

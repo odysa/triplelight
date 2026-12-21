@@ -123,17 +123,24 @@ class Selector(unittest.TestCase):
             binary.write_bytes(b"frozen")
             (proc / "exe").symlink_to(binary)
             env = b"RAYON_NUM_THREADS=4\0TL_CRJ_SELECT=bound\0"
+            env += b"TRIPLELIGHT_HOST=127.0.0.1\0TRIPLELIGHT_SCRATCH_DIR=spill=1\0"
             flags = {"TL_CRJ_SELECT": "bound"}
             with patch.object(release, "Path", return_value=root):
                 for extra in (b"TL_CRJ_SELECT=bound\0", b"TRIPLELIGHT_TRACE=1\0", b"RAYON_NUM_THREADS=8\0"):
                     (proc / "environ").write_bytes(env + extra)
                     with self.assertRaisesRegex(ValueError, "controls"):
-                        release.child_hash(99, binary, flags, digest(b"frozen"))
+                        release.child_hash(99, binary, flags, digest(b"frozen"), scratch="spill=1")
                 (proc / "environ").write_bytes(env)
-                self.assertEqual(release.child_hash(99, binary, flags, digest(b"frozen")), release.checksum(flags))
+                attested = release.child_hash(99, binary, flags, digest(b"frozen"), scratch="spill=1")
+                self.assertEqual(attested, release.checksum(flags))
+                for altered in (env.replace(b"127.0.0.1", b"0.0.0.0"), env.replace(b"spill=1", b"spill=2"),
+                                env + b"TRIPLELIGHT_HOST=127.0.0.1\0", env.split(b"TRIPLELIGHT_HOST")[0]):
+                    (proc / "environ").write_bytes(altered)
+                    with self.assertRaisesRegex(ValueError, "controls"):
+                        release.child_hash(99, binary, flags, digest(b"frozen"), scratch="spill=1")
                 binary.write_bytes(b"altered")
                 with self.assertRaisesRegex(ValueError, "digest"):
-                    release.child_hash(99, binary, flags, digest(b"frozen"))
+                    release.child_hash(99, binary, flags, digest(b"frozen"), scratch="spill=1")
 
     def test_older_binary_and_revision_drift_fail_before_running(self):
         for revision, target in (("a", None), ("b", None), *(("a", m) for m in protocol.BINARY)):

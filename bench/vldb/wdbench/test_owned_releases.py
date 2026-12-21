@@ -180,14 +180,15 @@ class Deployment(unittest.TestCase):
             binary.touch()
             (proc / "exe").symlink_to(binary)
             env = proc / "environ"
-            env.write_bytes(b"TL_CRJ=paired\0RAYON_NUM_THREADS=4\0PATH=hidden\0")
+            env.write_bytes(b"TL_CRJ=paired\0RAYON_NUM_THREADS=4\0PATH=hidden\0"
+                            b"TRIPLELIGHT_HOST=127.0.0.1\0TRIPLELIGHT_SCRATCH_DIR=spill\0")
             with patch.object(pair, "Path", return_value=root):
-                self.assertEqual(pair.child_hash(123, binary, {"TL_CRJ": "paired"}),
+                self.assertEqual(pair.child_hash(123, binary, {"TL_CRJ": "paired"}, scratch="spill"),
                                  pair.checksum({"TL_CRJ": "paired"}))
                 with self.assertRaisesRegex(ValueError, "different controls"):
-                    pair.child_hash(123, binary, {})
+                    pair.child_hash(123, binary, {}, scratch="spill")
                 with self.assertRaisesRegex(ValueError, "executable changed"):
-                    pair.child_hash(123, env, {"TL_CRJ": "paired"})
+                    pair.child_hash(123, env, {"TL_CRJ": "paired"}, scratch="spill")
 
     def test_launch_selection_and_journal(self):
         expected = as_panel()

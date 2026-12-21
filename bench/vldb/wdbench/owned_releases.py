@@ -77,17 +77,20 @@ def startup_binary(panel, arm, mode):
     return None
 
 
-def child_hash(pid, binary, expected, binary_sha256=None):
+def child_hash(pid, binary, expected, binary_sha256=None, *, scratch):
     """Check the actual Linux process on every start. Save no unrelated environment data."""
     root = Path("/proc") / str(pid)
     require((root / "exe").samefile(binary), "worker executable changed")
     if binary_sha256 is not None:
         require(digest((root / "exe").read_bytes()) == binary_sha256, "running executable digest changed")
     fields = (root / "environ").read_bytes().split(b"\0")
-    flags = [tuple(x.decode("ascii").split("=", 1)) for x in fields if x.startswith((b"TL_", b"TRIPLELIGHT_"))]
-    require(len(flags) == len(expected) and dict(flags) == expected
-            and [x for x in fields if x.startswith(b"RAYON_NUM_THREADS=")] == [b"RAYON_NUM_THREADS=4"],
-            "worker received different controls")
+    # Worker.start always pins loopback and a private directory. In a
+    # delegated group each restart has a new child spill directory.
+    actual = [x for x in fields if x.startswith((b"TL_", b"TRIPLELIGHT_", b"RAYON_NUM_THREADS="))]
+    wanted = [f"{k}={v}".encode("ascii") for k, v in expected.items()]
+    wanted.extend((b"TRIPLELIGHT_HOST=127.0.0.1", b"TRIPLELIGHT_SCRATCH_DIR=" + os.fsencode(scratch),
+                   b"RAYON_NUM_THREADS=4"))
+    require(sorted(actual) == sorted(wanted), "worker received different controls")
     return checksum(expected)
 
 

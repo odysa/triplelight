@@ -83,7 +83,9 @@ class ObservedWorker(Worker):
         else:
             super().start(environment=releases.environment(settings))
             self.worker_sha256 = getattr(self.args, "startup_binary", None)
-            self.settings_sha256 = releases.child_hash(self.proc.pid, self.binary, settings, self.worker_sha256)
+            scratch = self.spill.name if self.spill is not None else self.scratch
+            self.settings_sha256 = releases.child_hash(self.proc.pid, self.binary, settings, self.worker_sha256,
+                                                       scratch=scratch)
         self.setup = time.perf_counter_ns() - begin
 
     def ask(self, query):
