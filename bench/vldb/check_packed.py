@@ -16,7 +16,7 @@ from pathlib import Path
 import struct
 
 PACKED = {b"RDFIDX05": b"RDFIDX07", b"RDFIDX06": b"RDFIDX08",
-          b"RDFPOS01": b"RDFPOS11", b"RDFPOS02": b"RDFPOS12"}
+          b"RDFPOS01": b"RDFPOS13", b"RDFPOS02": b"RDFPOS14"}
 ORDERS = ("spo", "pso", "osp", "pos", "sop", "ops")
 HEADER = struct.Struct("<8sQQ")
 FENCE = struct.Struct("<QQQIII")
