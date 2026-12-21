@@ -1,5 +1,6 @@
 //! Validate the work bound against calls observed at the snapshot boundary.
 mod intersection;
+mod joined;
 mod union;
 
 use super::*;
@@ -130,6 +131,18 @@ fn dense_sparse_and_disjoint_sources_across_all_widths() {
                 let extra = run(Mode::Exceptions).probes();
                 let race = run(Mode::Race);
                 let combined = run(Mode::Union);
+                let joined = run(Mode::Joined);
+                if base == 2 {
+                    assert_eq!((joined.joined, joined.live), (1, 11));
+                    assert!(joined.probes() <= extra);
+                    if width >= 4 {
+                        assert!(joined.probes() <= direct);
+                    } else {
+                        assert!(3 * joined.probes() <= 4 * direct);
+                    }
+                } else {
+                    assert_eq!(joined.probes(), combined.probes());
+                }
                 if base == 1 && width > 2 {
                     assert_eq!(
                         (combined.unions, combined.sources, combined.aliases),

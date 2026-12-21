@@ -30,6 +30,19 @@ pub(super) fn count<S: Snapshot + ?Sized>(
         return rows.into();
     }
     let anchor = |correct| Route::new(star, first, rows, correct);
+    // Joined components need their complete mandatory scan even for
+    // the exception route. Reuse the live weight at its owning root.
+    let mode = if matches!(mode, Mode::Joined) && !star.optional.is_empty() {
+        if !star.optional.iter().any(|s| s.can_repeat()) {
+            return anchor(true).finish(work, check);
+        }
+        if !singleton {
+            return super::intersect::joined(star, first, work, check);
+        }
+        Mode::Union
+    } else {
+        mode
+    };
     if matches!(mode, Mode::Intersect | Mode::Union)
         && let Some(answer) =
             super::intersect::try_count(star, rows, matches!(mode, Mode::Union), work, check)
@@ -41,7 +54,7 @@ pub(super) fn count<S: Snapshot + ?Sized>(
     }
     let sparse = !star.optional.is_empty()
         && match mode {
-            Mode::Direct | Mode::Race | Mode::Intersect | Mode::Union => false,
+            Mode::Direct | Mode::Race | Mode::Intersect | Mode::Union | Mode::Joined => false,
             Mode::Exceptions => true,
             Mode::Auto => {
                 singleton

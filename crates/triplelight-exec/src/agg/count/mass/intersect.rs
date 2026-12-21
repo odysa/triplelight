@@ -63,13 +63,15 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
         };
         if held && key == target {
             work.meetings += 1;
-            let known = (!base.can_repeat()).then_some((0, 1));
+            let unit = !base.can_repeat();
             let delta = match &mut right {
                 Support::Single(index, cursor) => {
                     let n = cursor.degree(key, work);
-                    star.correction(key, *index, n, known, work)
+                    star.correction(key, *index, n, unit.then_some((0, 1)), work)
                 }
-                Support::Union(heads) => heads.correction(star, key, known, work),
+                Support::Union(heads) => {
+                    heads.correction(star, key, unit.then_some(Mass::ONE), work)
+                }
             };
             total = total.plus(delta);
             let Some(next) = key.0.checked_add(1) else {
@@ -95,4 +97,44 @@ pub(super) fn try_count<S: Snapshot + ?Sized>(
         optional = !optional;
     }
     Some(total)
+}
+
+/// With several mandatory postings their join weight is unavailable
+/// from prefix totals. Visit every source key as in the forced routes,
+/// retaining optional heads only across roots that survived the join.
+pub(super) fn joined<S: Snapshot + ?Sized>(
+    star: &Star<'_, S>,
+    first: usize,
+    work: &mut Work,
+    check: &dyn Fn(),
+) -> Mass {
+    let mut left = star.mandatory[first].roots(star.graph);
+    let mut heads = Heads::new(star, work);
+    let mut pending = Some(crate::UNBOUND);
+    let mut total = Mass::ZERO;
+    work.joined += 1;
+    work.intersections += 1;
+    work.exceptions += 1;
+    // Every mandatory total was resolved and positive on entry.
+    work.base_probes += star.mandatory.len() as u128;
+    let mut start = work.probes();
+    while let Some((key, n)) = left.next(work, check) {
+        let weight = star.weight(key, Some((first, n)), work);
+        if weight == Mass::ZERO {
+            continue;
+        }
+        work.base_probes += work.probes() - start;
+        work.live += 1;
+        total = total.plus(weight);
+        if pending.is_some_and(|k| k < key) {
+            pending = heads.seek(star, key, work, check);
+        }
+        if pending == Some(key) {
+            work.meetings += 1;
+            total = total.plus(heads.correction(star, key, Some(weight), work));
+        }
+        start = work.probes();
+    }
+    work.base_probes += work.probes() - start;
+    total
 }
