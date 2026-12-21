@@ -1231,3 +1231,106 @@ turns common atom selection into an exact width-sensitive cover problem
 while bounding the number of runtime references by one. This is a
 hypothesis about a useful combination of invariants. The observed ties
 argue against centering a novelty claim on the optimizer alone.
+
+## A38. In-place expansion of shared supports
+
+A37 saved bytes but invalidated the ordinary bulk operator's assumption
+that every PS row had exactly one symbol in X. A38
+(`f6615db4beb9abc3ea76d6fb88396212d08a5861`) assigns each atom an
+ordinal on its **first use** by predicates in predicate order. The first
+predicate using an atom pays for it with some of its output slots.
+
+```mermaid
+flowchart LR
+    U[Unary markers] --> A[Atom owners in subject order]
+    A --> T[Stable LSD traversal of r atoms]
+    T --> M[First r positions of m-slot arena]
+    D[Programs in reverse predicate order] --> M
+    M --> E[All m logical PS owners in place]
+    E --> Y[Existing bulk B and Y]
+    E --> C[Stable SP order by permutation cycles]
+```
+
+**Prefix space invariant.** Let `a_p` be the starting PS position of p.
+Every atom consumed by a predicate before p has a distinct first user
+before p. A direct atom has size equal to that user's support. Either
+kind of residual has strictly smaller size. Thus these atoms occupy a
+prefix ending at or before `a_p`. The source of p's own program begins
+no later than `a_p` and ends no later than `a_(p+1)`. Processing programs
+backwards therefore protects all future reads. The implementation checks
+both inequalities for compatibility with earlier images and falls back
+to independent list extraction on failure.
+
+For a positive core, copy the residual suffix to its final position,
+write the progression, then copy the residual prefix. The two copies
+permit overlap. For a complement, evacuate its h holes to partition
+scratch. If the actual support has length d, then `h < d` by strict
+contraction. Those h subjects occur under other predicates since the
+subject alphabet contains only observed IDs. Therefore `h ≤ m−d` and
+`h ≤ floor(m/2)`. No additional arena is needed. The PS owner pass takes
+`O(P+S+m+r(1+w(k)))` time in m output slots plus at most `floor(m/2)`
+required scratch. Output positions with no atom source are written
+directly from arithmetic. A bound-predicate scan can bypass the whole
+pass and use at most one inverse atom walk per residual incidence.
+
+For subject-major traversal A38 counts PS owners by subject, assigns
+each a unique SP destination in predicate order, packs destination
+and predicate in one 32-bit slot and resolves the permutation by cycles.
+Each swap fixes at least one destination. This adds linear work and a
+subject directory. Admission requires `w(m)+w(P) ≤ 32` and enough room
+under the ordinary 64 MiB operator cap. The old tiled route assumes
+ordinary X, so this revision retains a scalar fallback when the global
+signed sweep cannot fit. Larger graphs remain an open problem.
+
+### Replay and counterexamples
+
+The [real pilot panel](../bench/vldb/unified/succinct/results/forest-a38-pilot.jsonl)
+rotates six options through all six slots, with one independent executable
+invocation per option in each rotation. Each invocation checks every
+ordered row, 256 probes of each pair orientation, and their intersections.
+The figures below are medians of the sum of six full-order scan times
+within each process, in milliseconds. The flat column module and the flat
+A31 sweep are both important controls.
+
+| Graph | Flat columns | Flat sweep | Intern sweep | Positive sweep | Cover scalar | Cover sweep |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 41.201 | 19.226 | 20.274 | 18.807 | 340.132 | 19.081 |
+| Citations | 252.107 | 145.131 | 139.543 | 138.379 | 1723.715 | 146.418 |
+
+The [split panel](../bench/vldb/unified/succinct/results/forest-a38-split.jsonl)
+uses the A28 externally verified SHA-256 and fold sink. Each of three
+images passed ten ordered proofs covering all six permutations and
+four predicate prefixes, 67,760,000 returned triples per arm. Timed
+processes rotate the three images over three slots. Slot IDs 305, 315,
+447, 189, 275 and 0 measure two bound predicates, followed by OPS, PSO,
+POS and SPO. Median CPU time includes process startup and reopen.
+
+| Split 10M | Edge image B | Process peak RSS B, median | CPU s | OPS ms | PSO ms | POS ms | SPO ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Flat sweep | 32695584 | 164151296 | 1.660 | 324 | 368 | 416 | 400 |
+| Positive | 28274608 | 148504576 | 1.817 | 335 | 319 | 347 | 574 |
+| Cover | 28274608 | 150028288 | 1.640 | 317 | 318 | 347 | 517 |
+
+This restores bulk access and reveals a 29% cover SPO regression. The
+cycle permutation is a likely cause. Equal positive and cover sizes
+produce different programs, and the runs have visible timing noise.
+Three local rounds, uncontrolled load and an in-memory relation cannot
+establish end-to-end speed or cold-cache effects. The experiment passed
+83 Rust tests, all five separate 262-case runs with sweep dispatch and
+the project structural check.
+
+For reproduction compile `main.rs` as in A37 and `transport_bench.rs`
+as in A28 from the A38 revision. The latter links only the verifier
+dependency. Supply the same immutable rows and three freshly built images.
+
+```sh
+python3 "$U/forest_panel.py"
+python3 "$U/forest_panel.py" --driver "$MAIN" --data "$D" --output /tmp/new-pilot.jsonl
+for mode in off positive cover; do
+  TL_SUCCINCT_BUILD=fused TL_SUCCINCT_FOREST="$mode" "$MAIN" \
+    "@$D/l4-10m-adaptive/rows.bin" 10000000 1 build "/tmp/new-$mode.image"
+done
+python3 "$U/forest_panel.py" --driver "$SWEEP" \
+  --split /tmp/new-off.image /tmp/new-positive.image /tmp/new-cover.image \
+  --output /tmp/new-split.jsonl
+```
