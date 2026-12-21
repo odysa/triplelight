@@ -1,0 +1,322 @@
+{
+  "exhaustive": {
+    "both_extended": 93832,
+    "delta": 609114,
+    "matrices": 160856,
+    "opt": 1544468,
+    "peak": 1610374,
+    "promoted_served": 91784,
+    "promotions": 1290184,
+    "schedules": 321712,
+    "tight": 1200
+  },
+  "families": {
+    "lower-0": {
+      "both_extended": 0,
+      "delta": 1,
+      "opt": 1,
+      "peak": 2,
+      "promotions": 3
+    },
+    "lower-1": {
+      "both_extended": 0,
+      "delta": 1,
+      "opt": 1,
+      "peak": 2,
+      "promotions": 3
+    },
+    "scratch-16-0": {
+      "both_extended": 27,
+      "delta": 1,
+      "opt": 15,
+      "peak": 43,
+      "promoted_served": 1,
+      "promotions": 31
+    },
+    "scratch-16-1": {
+      "both_extended": 27,
+      "delta": 1,
+      "opt": 15,
+      "peak": 43,
+      "promoted_served": 1,
+      "promotions": 31
+    },
+    "scratch-3-0": {
+      "both_extended": 0,
+      "delta": 1,
+      "opt": 2,
+      "peak": 4,
+      "promotions": 5
+    },
+    "scratch-3-1": {
+      "both_extended": 0,
+      "delta": 1,
+      "opt": 2,
+      "peak": 4,
+      "promotions": 5
+    },
+    "scratch-32-0": {
+      "both_extended": 59,
+      "delta": 1,
+      "opt": 31,
+      "peak": 91,
+      "promoted_served": 1,
+      "promotions": 63
+    },
+    "scratch-32-1": {
+      "both_extended": 59,
+      "delta": 1,
+      "opt": 31,
+      "peak": 91,
+      "promoted_served": 1,
+      "promotions": 63
+    },
+    "scratch-4-0": {
+      "both_extended": 3,
+      "delta": 1,
+      "opt": 3,
+      "peak": 7,
+      "promoted_served": 1,
+      "promotions": 7
+    },
+    "scratch-4-1": {
+      "both_extended": 3,
+      "delta": 1,
+      "opt": 3,
+      "peak": 7,
+      "promoted_served": 1,
+      "promotions": 7
+    },
+    "scratch-5-0": {
+      "both_extended": 5,
+      "delta": 1,
+      "opt": 4,
+      "peak": 10,
+      "promoted_served": 1,
+      "promotions": 9
+    },
+    "scratch-5-1": {
+      "both_extended": 5,
+      "delta": 1,
+      "opt": 4,
+      "peak": 10,
+      "promoted_served": 1,
+      "promotions": 9
+    },
+    "scratch-6-0": {
+      "both_extended": 7,
+      "delta": 1,
+      "opt": 5,
+      "peak": 13,
+      "promoted_served": 1,
+      "promotions": 11
+    },
+    "scratch-6-1": {
+      "both_extended": 7,
+      "delta": 1,
+      "opt": 5,
+      "peak": 13,
+      "promoted_served": 1,
+      "promotions": 11
+    },
+    "scratch-7-0": {
+      "both_extended": 9,
+      "delta": 1,
+      "opt": 6,
+      "peak": 16,
+      "promoted_served": 1,
+      "promotions": 13
+    },
+    "scratch-7-1": {
+      "both_extended": 9,
+      "delta": 1,
+      "opt": 6,
+      "peak": 16,
+      "promoted_served": 1,
+      "promotions": 13
+    },
+    "shrink-16": {
+      "both_extended": 28,
+      "delta": 2,
+      "opt": 2,
+      "peak": 30,
+      "promoted_served": 1,
+      "promotions": 31
+    },
+    "shrink-3": {
+      "both_extended": 2,
+      "delta": 2,
+      "opt": 2,
+      "peak": 4,
+      "promoted_served": 1,
+      "promotions": 5
+    },
+    "shrink-32": {
+      "both_extended": 60,
+      "delta": 2,
+      "opt": 2,
+      "peak": 62,
+      "promoted_served": 1,
+      "promotions": 63
+    },
+    "shrink-4": {
+      "both_extended": 4,
+      "delta": 2,
+      "opt": 2,
+      "peak": 6,
+      "promoted_served": 1,
+      "promotions": 7
+    },
+    "shrink-5": {
+      "both_extended": 6,
+      "delta": 2,
+      "opt": 2,
+      "peak": 8,
+      "promoted_served": 1,
+      "promotions": 9
+    },
+    "shrink-6": {
+      "both_extended": 8,
+      "delta": 2,
+      "opt": 2,
+      "peak": 10,
+      "promoted_served": 1,
+      "promotions": 11
+    },
+    "shrink-7": {
+      "both_extended": 10,
+      "delta": 2,
+      "opt": 2,
+      "peak": 12,
+      "promoted_served": 1,
+      "promotions": 13
+    },
+    "total-16": {
+      "both_extended": 28,
+      "delta": 1,
+      "opt": 14,
+      "peak": 29,
+      "promoted_served": 1,
+      "promotions": 31
+    },
+    "total-3": {
+      "both_extended": 2,
+      "delta": 1,
+      "opt": 1,
+      "peak": 3,
+      "promoted_served": 1,
+      "promotions": 5
+    },
+    "total-32": {
+      "both_extended": 60,
+      "delta": 1,
+      "opt": 30,
+      "peak": 61,
+      "promoted_served": 1,
+      "promotions": 63
+    },
+    "total-4": {
+      "both_extended": 4,
+      "delta": 1,
+      "opt": 2,
+      "peak": 5,
+      "promoted_served": 1,
+      "promotions": 7
+    },
+    "total-5": {
+      "both_extended": 6,
+      "delta": 1,
+      "opt": 3,
+      "peak": 7,
+      "promoted_served": 1,
+      "promotions": 9
+    },
+    "total-6": {
+      "both_extended": 8,
+      "delta": 1,
+      "opt": 4,
+      "peak": 9,
+      "promoted_served": 1,
+      "promotions": 11
+    },
+    "total-7": {
+      "both_extended": 10,
+      "delta": 1,
+      "opt": 5,
+      "peak": 11,
+      "promoted_served": 1,
+      "promotions": 13
+    },
+    "total-scratch-16": {
+      "both_extended": 28,
+      "delta": 1,
+      "opt": 14,
+      "peak": 42,
+      "promoted_served": 1,
+      "promotions": 31
+    },
+    "total-scratch-3": {
+      "both_extended": 2,
+      "delta": 1,
+      "opt": 1,
+      "peak": 3,
+      "promoted_served": 1,
+      "promotions": 5
+    },
+    "total-scratch-32": {
+      "both_extended": 60,
+      "delta": 1,
+      "opt": 30,
+      "peak": 90,
+      "promoted_served": 1,
+      "promotions": 63
+    },
+    "total-scratch-4": {
+      "both_extended": 4,
+      "delta": 1,
+      "opt": 2,
+      "peak": 6,
+      "promoted_served": 1,
+      "promotions": 7
+    },
+    "total-scratch-5": {
+      "both_extended": 6,
+      "delta": 1,
+      "opt": 3,
+      "peak": 9,
+      "promoted_served": 1,
+      "promotions": 9
+    },
+    "total-scratch-6": {
+      "both_extended": 8,
+      "delta": 1,
+      "opt": 4,
+      "peak": 12,
+      "promoted_served": 1,
+      "promotions": 11
+    },
+    "total-scratch-7": {
+      "both_extended": 10,
+      "delta": 1,
+      "opt": 5,
+      "peak": 15,
+      "promoted_served": 1,
+      "promotions": 13
+    }
+  },
+  "mixed": {
+    "both_extended": 80613,
+    "delta": 838528,
+    "fold_less": 1514,
+    "fold_more": 997,
+    "fold_peak": 4107698,
+    "matrices": 10000,
+    "opt": 5328276,
+    "peak": 5442644,
+    "promoted_served": 25365,
+    "promotions": 140000,
+    "row_folded": 13312,
+    "schedules": 20000,
+    "tight": 0
+  }
+}
