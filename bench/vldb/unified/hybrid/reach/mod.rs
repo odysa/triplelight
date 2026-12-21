@@ -2,6 +2,7 @@
 //! Reached endpoint roles and expandable roles are distinct. Only an actual
 //! RDF ID, never equality of two unrelated leaders, certifies a meeting.
 mod factors;
+mod heads;
 mod marks;
 mod row;
 mod search;
@@ -28,11 +29,13 @@ pub enum Projection {
     Cells,
     /// Within each list also suppress aliases of prior continuation classes.
     Marks,
+    /// Identical marks, obtained lazily without building terminal masks.
+    Stream,
 }
 
 impl Projection {
     fn live_only(self) -> bool {
-        matches!(self, Self::Cells | Self::Marks)
+        matches!(self, Self::Cells | Self::Marks | Self::Stream)
     }
 }
 
@@ -69,6 +72,7 @@ pub struct Stats {
     pub alias_reads: u64,
     pub suppressed: u64,
     pub seeks: u64,
+    pub positions: u64,
     pub steps: u64,
     pub reused: u64,
     pub meetings: u64,
@@ -97,6 +101,7 @@ pub struct Navigator<'a, const JOINT: bool> {
     db: &'a Fibers<JOINT>,
     mode: Projection,
     masks: [Mask; 2],
+    positions: bool,
 }
 
 impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
@@ -108,14 +113,28 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
         prep: &mut Preparation,
     ) -> Result<Self, Failure> {
         let mut masks = [Mask::All, Mask::All];
-        if mode.live_only() || mode == Projection::Coalesced {
+        if matches!(
+            mode,
+            Projection::Coalesced | Projection::Cells | Projection::Marks
+        ) {
             let mut words = max_words;
             for (index, axis) in [0, 2].into_iter().enumerate() {
                 masks[index] =
                     Mask::build(db, axis, mode.live_only(), &mut words, max_owner_keys, prep)?;
             }
         }
-        Ok(Self { db, mode, masks })
+        Ok(Self {
+            db,
+            mode,
+            masks,
+            positions: false,
+        })
+    }
+
+    /// Retain one interval per active list, including its inverse position.
+    pub fn positions(mut self) -> Self {
+        self.positions = true;
+        self
     }
 
     fn has_predicate(&self, p: u64, work: &mut Work) -> bool {

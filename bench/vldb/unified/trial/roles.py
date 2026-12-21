@@ -12,7 +12,7 @@ else:
     from resources import identity, run
 
 ORDERS = ("Meeting", "Paired", "Early", "Forward", "Reverse")
-MODES = ("Raw", "Group", "Coalesced", "Cells", "Marks")
+MODES = ("Raw", "Group", "Coalesced", "Cells", "Marks", "Stream")
 FLAGS = {"TL_SUCCINCT_CUTS": "span", "TL_FIBER_GAP": "bounded", "TL_FIBER_WALK": "both"}
 
 
@@ -40,7 +40,8 @@ def validate(q):
 
 
 def check(row, request, expected, joint):
-    require(row["schema"] == "fiber-reach-v1", "reader version")
+    require(row["schema"] == "fiber-reach-v2", "reader version")
+    require(row["positions"] == request["positions"], "navigation")
     require(row["arm"] == ("joint" if joint else "role") + "-fibers", "arm")
     require(all(row[k] == request[k] for k in ("policy", "projection")), "variant")
     if "failure" in row:
@@ -75,6 +76,7 @@ def launch(args):
         mask_words=args.mask_words,
         owner_keys=args.owner_keys,
         records=args.records,
+        positions=args.positions,
     )
     jobs = list(product(args.policies, args.modes))
     require(jobs and len(jobs) == len(set(jobs)), "launch schedule")
@@ -127,6 +129,7 @@ if __name__ == "__main__":
         p.add_argument(key, type=Path)
     p.add_argument("--policies", choices=ORDERS, nargs="+", default=ORDERS)
     p.add_argument("--modes", choices=MODES, nargs="+", default=MODES)
+    p.add_argument("--positions", action="store_true")
     p.add_argument("--joint", action="store_true")
     p.add_argument("--timeout", type=int, default=180)
     p.add_argument("--mask-words", type=int, default=2**19)
