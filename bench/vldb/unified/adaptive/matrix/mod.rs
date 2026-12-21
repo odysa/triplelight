@@ -5,6 +5,7 @@ mod cover;
 mod directory;
 mod margins;
 mod pairing;
+mod position;
 use super::{
     bands::{BandStripe, Bands, LocalSink},
     image::{guard, Input, Sink},
@@ -233,6 +234,7 @@ impl SlotStripe<'_> {
 pub(super) enum Matrix {
     Slots(Slots),
     Bands(Bands),
+    Positions(position::Positions),
 }
 
 impl Matrix {
@@ -242,6 +244,20 @@ impl Matrix {
         policy: Policy,
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
+        if [Strategy::Positions, Strategy::Products, Strategy::Aligned].contains(&policy.strategy) {
+            if pairs.len() <= position::LIMIT {
+                return Self::Positions(position::Positions::build(&pairs, dims, policy.strategy));
+            }
+            return Self::Bands(Bands::build(
+                dims,
+                pairs,
+                Policy {
+                    strategy: Strategy::Anchors,
+                    ..policy
+                },
+                demand,
+            ));
+        }
         if [Strategy::Bands, Strategy::Balanced].contains(&policy.strategy)
             || policy.strategy.addressed()
         {
@@ -261,6 +277,14 @@ impl Matrix {
         match self {
             Self::Slots(grid) => Stripe::Slots(grid.stripe(side, origin, limits, work)),
             Self::Bands(grid) => Stripe::Bands(grid.stripe(side, origin, limits, work)),
+            Self::Positions(grid) => Stripe::Positions(grid.stripe(side, origin, limits, work)),
+        }
+    }
+
+    pub(super) fn degree(&self, side: usize, origin: usize, extent: usize, work: &mut Work) -> u64 {
+        match self {
+            Self::Positions(grid) => grid.degree(side, origin, work),
+            _ => self.stripe(side, origin, 0..extent, work).count(work),
         }
     }
 
@@ -268,12 +292,17 @@ impl Matrix {
         match self {
             Self::Slots(grid) => grid.save(sink),
             Self::Bands(grid) => grid.save(sink),
+            Self::Positions(grid) => grid.save(sink),
         }
     }
 
     pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
         let kind = src.u8()?;
-        if (5..=7).contains(&kind) {
+        if kind >= 8 {
+            Ok(Self::Positions(position::Positions::open(
+                src, dims, count, kind,
+            )?))
+        } else if (5..=7).contains(&kind) {
             Ok(Self::Bands(Bands::open(src, dims, count, kind)?))
         } else {
             Ok(Self::Slots(Slots::open(src, dims, count, kind)?))
@@ -284,6 +313,7 @@ impl Matrix {
 pub(super) enum Stripe<'a> {
     Slots(SlotStripe<'a>),
     Bands(BandStripe<'a>),
+    Positions(position::Mask),
 }
 
 impl Stripe<'_> {
@@ -291,6 +321,7 @@ impl Stripe<'_> {
         match self {
             Self::Slots(s) => s.word(work),
             Self::Bands(s) => s.word(work),
+            Self::Positions(mask) => mask.word(),
         }
     }
 
@@ -298,6 +329,7 @@ impl Stripe<'_> {
         match self {
             Self::Slots(s) => s.next(work),
             Self::Bands(s) => s.next(work),
+            Self::Positions(mask) => mask.next(),
         }
     }
 

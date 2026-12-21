@@ -13,6 +13,7 @@ import axis_check
 import disk_panel as disk
 import page_check
 import panel
+import position_check as position
 from panel import require
 import scale_panel
 import seeded
@@ -22,21 +23,27 @@ VERSION="tl-axis-placement-1"
 LAYOUTS={"auto":("auto",0),"solo":("auto",1),"pooled":("auto",64),
          "online":("online",0),"streamed":("online",64)}
 DELAY="tl-axis-placement-2"
+POSITION="tl-axis-placement-3"
+MAP=["auto",*position.ARMS]
 FEES={"late":None,"strict":0,"priced":64}
 LATE=[*list(LAYOUTS)[:3],*FEES]
 CASES=("ontology","citations","skew","cube","braid","wide","thin")
 
 
 def context(layout):
+    if layout in position.ARMS:
+        return ("aligned",64) if layout in position.FEES else (layout,0)
     return ("auto",64) if layout in FEES else LAYOUTS[layout]
 
 
 def covered(arm,trial,base,physical=""):
-    if arm not in FEES:
+    fees=position.FEES if arm in position.FEES else FEES
+    if arm in position.ARMS or arm in fees:
+        require(trial["peak_pending_rows"]==base["peak_pending_rows"],"uncoupled queue")
+    if arm not in fees:
         return
-    require(trial["peak_pending_rows"]==base["peak_pending_rows"],"uncoupled queue")
-    if FEES[arm] is not None:
-        for price in (0,FEES[arm]):
+    if fees[arm] is not None:
+        for price in (0,fees[arm]):
             def charge(e):
                 return e[physical+"bytes"]+price*e[physical+"seeks"]
             require(charge(trial)<=charge(base),"per-request cost")
@@ -98,12 +105,12 @@ def measure(args):
             d["samples"]=trace(case,paths[case],d["rows"])
         files=[*ROOT.rglob("*.rs"),*ROOT.glob("*.py"),
                *(ROOT.parent/(f+".rs") for f in ["contract","operations","permutations"])]
-        head=dict(format=DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
+        head=dict(format=POSITION if args.positions else DELAY if args.deferred else VERSION,binary=disk.sha(exe),caps=args.caps,data=meta,
                   boot=panel.boot(),os=platform.system(),kernel=platform.release(),machine=platform.machine(),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
                   compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
                   code={str(p.relative_to(ROOT.parent)):disk.sha(p) for p in sorted(files)},
-                  arms=LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
+                  arms=MAP if args.positions else LATE if args.deferred else list(LAYOUTS) if args.online else list(LAYOUTS)[:3],
                   deadline=args.deadline,reserve_gib=args.reserve_gib)
         save(head)
         image,spill,queries=(temp/name for name in ("image","spill","queries"))
@@ -124,11 +131,14 @@ def measure(args):
                     row.update(image_sha256=disk.sha(image),length=image.stat().st_size,
                                scratch_length=spill.stat().st_size)
                     if not limit:
-                        row["baseline"]=page_check.validate(url,image,n,k,mode=parent)
+                        row["baseline"]=page_check.validate(url,image,n,k,mode="auto" if args.positions else parent)
                     if args.deferred:
                         row["body_sha256"]=hashlib.sha256(image.read_bytes()[:-28]).hexdigest()
-                    row["audit"],row["plans"]=axis_check.audit(image,n,k,limit,samples,
-                                                                arm in FEES,FEES.get(arm))
+                    if arm in position.ARMS:
+                        row["audit"],row["plans"],row["positions"]=position.audit(url,image,n,k,arm,samples)
+                    else:
+                        row["audit"],row["plans"]=axis_check.audit(image,n,k,limit,samples,
+                                                                    arm in FEES,FEES.get(arm))
                 elif task=="scan":
                     row.update(attempt(image,"disk",rank,str(k)))
                 else:
@@ -152,7 +162,8 @@ def verify_build(header,row,builds):
     k=row["k"]
     info=row["audit"]
     parent,h=context(row["layout"])
-    lazy=row["layout"] in FEES
+    mapped=row["layout"] in position.ARMS
+    lazy=row["layout"] in FEES or row["layout"] in position.FEES
     base=builds[parent]
     require(n==e["rows"]==e["checked"] and n*24==e["input_bytes"],"SPO rows")
     require(e["mode"]==row["layout"] and e["limit"]==k and e["windows"]==(n+k-1)//k,"plan")
@@ -179,7 +190,22 @@ def verify_build(header,row,builds):
         require(row["baseline"]["nodes"]==info["directories"] and info["groups"]==0,"old tree")
     require(info["groups"]==e["axis_pages"] and info["axis_ids"]==e["axis_ids"] and
             info["axis_bytes"]==e["axis_bytes"] and e["axis_rejected"]==0,"axis totals")
-    expected=52*e["parts"]+28*e["windows"]+8*info["directories"]+28+12*info["groups"]
+    if mapped:
+        counts=row["positions"]
+        require(counts["parts"]==e["parts"] and
+                counts["rows"]==n==sum(counts[k] for k in position.SHAPES),"position coverage")
+        require(e["navigation"]==56*(e["windows"]+info["directories"]-1)+
+                info["axis_bytes"]-12*info["groups"],"position navigation")
+        require(e["payload"]==24*e["parts"]+counts["body"]+counts["gaps"]-info["removed"],
+                "matrix accounting")
+        require((e["parts"],e["windows"])==(builds["auto"]["events"][0]["parts"],
+                                            builds["auto"]["events"][0]["windows"]),"new tile plan")
+        if row["layout"] in ("products","aligned","mapstrict"):
+            prev={"products":"positions","aligned":"products","mapstrict":"aligned"}[row["layout"]]
+            require(row["length"]<=builds[prev]["length"],"larger body")
+        if h:
+            require(counts==base["positions"],"changed position assignment")
+    expected=(15 if mapped else 52)*e["parts"]+28*e["windows"]+8*info["directories"]+28+12*info["groups"]
     require(expected==e["framing"],"framing")
     old=base["events"][0]
     require(e["parts"]==old["parts"] and e["payload"]==old["payload"]-info["removed"] and
@@ -188,7 +214,7 @@ def verify_build(header,row,builds):
 
 def replay(path):
     head,*rows,footer=map(json.loads,Path(path).read_text().splitlines())
-    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE]}
+    arms={VERSION:[list(LAYOUTS),list(LAYOUTS)[:3]],DELAY:[LATE],POSITION:[MAP]}
     require(footer["complete"] and head["arms"] in arms[head["format"]],"panel")
     require(footer["data"]=={c:d["dump_sha256"] for c,d in head["data"].items()} and
             all(head[k]==footer[k] for k in ("boot","binary")),"identity")
@@ -205,6 +231,7 @@ def replay(path):
         if task=="build":
             if arm=="auto":
                 builds={}
+            if arm=="auto":
                 full=[]
             builds[arm]=row
             verify_build(head,row,builds)
@@ -225,6 +252,8 @@ def replay(path):
             if arm=="auto":
                 full.append(e)
             covered(arm,e,full[rank],"file_")
+            if arm=="aligned":
+                full[rank]=e
             peak=max(peak,e["peak_queue_bytes"])
             peak_axis=max(peak_axis,e["peak_axis_bytes"])
             queued=max(queued,e["peak_pending_rows"])
@@ -242,6 +271,8 @@ def replay(path):
                         f"{field} actual {answer[field]} expected {bound} {c}/{arm}/{answer['kind']}")
             require(answer["bytes"]==answer["images"]+answer["directory"] and
                     answer["reads"]>=answer["seeks"],"physical counters")
+        if arm=="aligned":
+            baseline=row["events"]
         rec=dict(case=c,layout=arm,k=k,bytes=build["length"],rss=build["rss"],
                  build_ms=round(event["build_write_ns"]/1e6,2),scans_ms=round(scan_ns/1e6,2),
                  queued=queued,peak=peak,peak_axis=peak_axis,groups=event["axis_pages"],
@@ -250,6 +281,9 @@ def replay(path):
             batch=[r for r in row["events"] if r["kind"]==kind and r["order"]==order]
             for f in ("bytes","leaves","seeks","axis_rejected"):
                 rec[name+"_"+f]=sum(r[f] for r in batch)
+        if arm in position.ARMS:
+            rec.update(body=build["positions"]["body"],**{f:build["positions"].get(f,0)
+                       for f in (*position.SHAPES,"shifted","reflected")})
         yield rec
 
 
@@ -262,13 +296,15 @@ def main():
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--online",action="store_true")
     mode.add_argument("--deferred",action="store_true")
-    p.add_argument("--cases",nargs="+",choices=CASES,default=list(CASES))
+    mode.add_argument("--positions",action="store_true")
+    p.add_argument("--cases",nargs="+",choices=(*CASES,*position.SHAPED),default=list(CASES))
     p.add_argument("--caps",type=int,nargs="+",default=[128])
     p.add_argument("--deadline",type=int,default=120)
     p.add_argument("--reserve-gib",type=int,default=15)
     args=p.parse_args()
     if not args.replay:
         require(args.input and args.binary and min(args.caps)>0,"binary, input and caps required")
+        require(not args.positions or max(args.caps)<=256,"position audit limit")
         measure(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))
 

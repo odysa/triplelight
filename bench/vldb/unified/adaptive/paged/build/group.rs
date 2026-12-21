@@ -45,6 +45,7 @@ impl Strip {
         writer: &mut Writer,
         axis: Option<usize>,
         first: Option<Header>,
+        strategy: Strategy,
     ) -> io::Result<()> {
         if let Some(axis) = axis {
             let ids = &self.labels[axis / 2];
@@ -53,7 +54,7 @@ impl Strip {
             }
         }
         let policy = Policy {
-            strategy: Strategy::Anchors,
+            strategy,
             ..Policy::default()
         };
         let leaf = Relation::streamed(
@@ -144,24 +145,31 @@ fn cuts(strips: &[Strip], limit: usize, charge: Option<usize>) -> Vec<Option<Cho
     chosen
 }
 
-fn flush(
-    writer: &mut Writer,
-    strips: &mut Vec<Strip>,
+#[derive(Clone, Copy)]
+struct Placement {
+    strategy: Strategy,
     limit: usize,
-    charge: Option<usize>,
-) -> io::Result<()> {
-    let choices = cuts(strips, limit, charge);
+    fee: Option<usize>,
+}
+
+fn flush(writer: &mut Writer, strips: &mut Vec<Strip>, placement: Placement) -> io::Result<()> {
+    let choices = cuts(strips, placement.limit, placement.fee);
     let mut i = 0;
     while i < strips.len() {
         let Some(Choice { domain, header }) = choices[i] else {
-            strips[i].emit(writer, None, None)?;
+            strips[i].emit(writer, None, None, placement.strategy)?;
             i += 1;
             continue;
         };
         let batch = &mut strips[i..i + header.strips];
         writer.axis_page(&Strip::page(batch, domain, header)?)?;
         for (j, s) in batch.iter_mut().enumerate() {
-            s.emit(writer, Some(header.axis), (j == 0).then_some(header))?;
+            s.emit(
+                writer,
+                Some(header.axis),
+                (j == 0).then_some(header),
+                placement.strategy,
+            )?;
         }
         i += header.strips;
     }
@@ -176,7 +184,18 @@ pub(crate) fn grouped(
     plan: Plan,
     limit: usize,
 ) -> io::Result<Size> {
-    transfer(input, out, cap, plan, limit, ATLAS, None)
+    transfer(
+        input,
+        out,
+        cap,
+        plan,
+        ATLAS,
+        Placement {
+            strategy: Strategy::Anchors,
+            limit,
+            fee: None,
+        },
+    )
 }
 
 pub(crate) fn deferred(
@@ -185,8 +204,20 @@ pub(crate) fn deferred(
     cap: usize,
     plan: Plan,
     fee: Option<usize>,
+    strategy: Strategy,
 ) -> io::Result<Size> {
-    transfer(input, out, cap, plan, ARITY, LAZY, fee)
+    transfer(
+        input,
+        out,
+        cap,
+        plan,
+        LAZY,
+        Placement {
+            strategy,
+            limit: ARITY,
+            fee,
+        },
+    )
 }
 
 fn transfer(
@@ -194,22 +225,23 @@ fn transfer(
     out: &mut dyn Write,
     cap: usize,
     plan: Plan,
-    limit: usize,
     magic: &'static [u8; 8],
-    fee: Option<usize>,
+    mut placement: Placement,
 ) -> io::Result<Size> {
-    guard((1..=ARITY).contains(&limit))?;
+    guard((1..=ARITY).contains(&placement.limit))?;
     let mut writer = Writer::new(out, cap, Policy::default(), magic)?;
     let mut pending = Vec::with_capacity(ARITY);
     let count = partition::partition(input, cap, plan, |strip| {
         pending.push(Strip::new(strip));
         if pending.len() == ARITY {
-            flush(&mut writer, &mut pending, limit, fee)?
+            flush(&mut writer, &mut pending, placement)?
         }
         Ok(())
     })?;
     // An image with just one leaf has no parent descriptor.
-    let allowed = if count <= cap as u64 { 0 } else { limit };
-    flush(&mut writer, &mut pending, allowed, fee)?;
+    if count <= cap as u64 {
+        placement.limit = 0;
+    }
+    flush(&mut writer, &mut pending, placement)?;
     writer.finish(count, cap as u32)
 }

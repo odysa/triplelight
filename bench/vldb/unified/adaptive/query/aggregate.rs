@@ -24,7 +24,7 @@ impl Rectangle<'_> {
                 let mass = if axis.len() == part.count {
                     1
                 } else {
-                    part.grid.stripe(side, rank, 0..end, w).count(w)
+                    part.grid.degree(side, rank, end, w)
                 };
                 emit(label, mass);
             }
