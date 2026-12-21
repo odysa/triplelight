@@ -162,6 +162,7 @@ fn flag([x, y]: Key) -> u64 {
 struct Residents {
     slots: [Option<Arc<Posting>>; SLOTS],
     partial: [Option<Arc<progressive::Coverage>>; SLOTS],
+    history: progressive::History,
     checked: Option<Arc<certificates::Checked>>,
     hand: usize,
     generation: u64,
@@ -179,6 +180,7 @@ impl Residents {
     fn clear(&mut self) {
         self.slots.fill(None);
         self.partial.fill(None);
+        self.history = progressive::History::default();
         self.checked = None;
         self.generation = self.generation.wrapping_add(1);
     }
