@@ -1,0 +1,41 @@
+{
+  "graphs": {
+    "delayed": {
+      "caps": 790,
+      "fallbacks": 750,
+      "runs": 120,
+      "scalar": 23004,
+      "smaller": 120,
+      "switches": 12,
+      "timelines": 20
+    },
+    "random": {
+      "runs": 6144,
+      "scalar": 2042220,
+      "smaller": 2160,
+      "switches": 244,
+      "timelines": 1024
+    },
+    "seed": 8961,
+    "tiny": {
+      "runs": 12288,
+      "scalar": 536064,
+      "smaller": 204,
+      "switches": 0,
+      "timelines": 2048
+    }
+  },
+  "limits": {
+    "cases": 556,
+    "fallback": 150,
+    "invalid": 3,
+    "refused": 552
+  },
+  "streams": {
+    "pairs": 2099201,
+    "prefixes": 23040,
+    "replacements": 112,
+    "seed": 45191,
+    "streams": 144
+  }
+}

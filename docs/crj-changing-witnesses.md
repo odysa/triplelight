@@ -356,3 +356,8 @@ nice -n19 python3 -B -m "$proof.hot_checks" | cmp - "$out/hot-checks.json"
 nice -n19 python3 -B -m "$proof.hot_panel" | cmp - "$out/hot-panel.jsonl"
 nice -n19 python3 -B -m "$proof.hot_panel" --wide | cmp - "$out/hot-wide.jsonl"
 ```
+
+The [live-pair extension](crj-future-witnesses.md)
+uses the ordinary rank front to avoid backfilling expired
+keys. It also tests when expired products would misprice
+a transfer and gives a separate bound on simultaneous keys.
