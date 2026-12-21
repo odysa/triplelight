@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from evidence import DUMPS, RESULTS, SYNTHETIC, assemble, read, require, stem
+from evidence import BANDS, DUMPS, RESULTS, SYNTHETIC, assemble, band_env, read, require, stem
 
 FIXTURES = (*SYNTHETIC, *DUMPS)
 ARMS = {
@@ -43,10 +43,13 @@ def process(text):
 
 
 def invocation(driver, params, image, arm):
-    budget, mode = ARMS[arm]
     command = ["/usr/bin/time", *timing(), "/usr/bin/nice", "-n", "16",
                driver, *params, "1", "build", image]
-    env = {"TL_SUCCINCT_BUILD": mode, "TL_SUCCINCT_LEAVES": str(budget), "LC_ALL": "C"}
+    if arm in BANDS:
+        env = {**band_env(arm), "LC_ALL": "C"}
+    else:
+        budget, mode = ARMS[arm]
+        env = {"TL_SUCCINCT_BUILD": mode, "TL_SUCCINCT_LEAVES": str(budget), "LC_ALL": "C"}
     p = subprocess.run(command, env=env, text=True, capture_output=True)
     require(p.returncode == 0, (p.returncode, p.stdout, p.stderr))
     meta = dict(kv.split("=") for kv in p.stdout.splitlines()[1].split()[1:])
@@ -56,16 +59,16 @@ def invocation(driver, params, image, arm):
     return [*[meta[k] for k in (*TIMES, *COMPONENTS)], digest, *process(p.stderr)]
 
 
-def replay(data, path):
+def replay(data, path, chain=False):
     sources = {}
     for name, (n, digest) in DUMPS.items():
         source = data / f"l4-pilot-{name}/rows.bin"
         require(sha256(source.read_bytes()).hexdigest() == digest, source)
         sources[name] = (f"@{source}", n)
-    arms = list(ARMS)
+    arms = list(BANDS if chain else ARMS)
     with tempfile.TemporaryDirectory() as temp:
         scratch = Path(temp)
-        driver = assemble(scratch, "a11-64", "uniform")
+        driver = assemble(scratch, arms[0] if chain else "a11-64", "uniform")
         with path.open("x", newline="") as output:
             writer = csv.writer(output, lineterminator="\n")
             writer.writerow(FIELDS)
@@ -79,13 +82,15 @@ def replay(data, path):
                         output.flush()
 
 
-def audit(path):
+def audit(path, chain=False):
+    arms = BANDS if chain else ARMS
     retained = defaultdict(list)
     hashes, summary = {}, {}
     seats, tickets = set(), set()
     for name in FIXTURES:
-        for arm, (budget, _) in ARMS.items():
-            meta, _ = read(RESULTS / ("a11-64" if budget else "a5") / f"{stem(name)}.csv")
+        for arm in arms:
+            version = arm if chain else ("a11-64" if ARMS[arm][0] else "a5")
+            meta, _ = read(RESULTS / version / f"{stem(name)}.csv")
             summary[name, arm] = meta
     with path.open(newline="") as source:
         records = csv.DictReader(source)
@@ -93,7 +98,7 @@ def audit(path):
         for row in records:
             name, arm = row["fixture"], row["arm"]
             seat, rd = int(row["slot"]), int(row["round"])
-            require(0 <= rd <= len(ARMS) and 0 <= seat < len(ARMS), row)
+            require(0 <= rd <= len(arms) and 0 <= seat < len(arms), row)
             require((name, rd, seat) not in seats and (name, rd, arm) not in tickets, row)
             seats.add((name, rd, seat))
             tickets.add((name, rd, arm))
@@ -101,17 +106,20 @@ def audit(path):
             require(all(row[k] == expected[k] for k in ("n", *COMPONENTS)), row)
             require(all(int(row[k]) > 0 for k in (*TIMES, "process_rss_bytes")), row)
             require(all(float(row[f"process_{k}_s"]) >= 0 for k in ("real", "user", "sys")), row)
-            key = (name, ARMS[arm][0])
+            if chain:
+                key = (name, arm.split("-")[1], expected["band_mask"])
+            else:
+                key = (name, ARMS[arm][0])
             digest = row["sha256"]
             require(re.fullmatch("[0-9a-f]{64}", digest) and hashes.setdefault(key, digest) == digest, row)
             if rd:
                 retained[name, arm].append(row)
-    require(len(tickets) == len(FIXTURES) * len(ARMS) * (len(ARMS) + 1), path)
+    require(len(tickets) == len(FIXTURES) * len(arms) * (len(arms) + 1), path)
     out = csv.writer(sys.stdout, lineterminator="\n")
     out.writerow(("fixture", "arm", "image", "median_build_ms", "median_million_edges_s",
                   "median_process_user_s", "median_process_sys_s", "median_process_rss_mib"))
     for (fixture, arm), batch in sorted(retained.items()):
-        require(Counter(int(r["slot"]) for r in batch) == Counter(range(len(ARMS))), (fixture, arm))
+        require(Counter(int(r["slot"]) for r in batch) == Counter(range(len(arms))), (fixture, arm))
         ms = median(int(r["build_ns"]) for r in batch) / 1e6
         rate = int(batch[0]["n"]) / (1000 * ms)
         stats = [median(float(r[f"process_{k}"]) for r in batch)
@@ -124,9 +132,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--chain", action="store_true", help="A18 recursive band study")
     args = parser.parse_args()
     if bool(args.data) != bool(args.output):
         parser.error("replay needs both --data and --output")
     if args.output:
-        replay(args.data, args.output)
-    audit(args.output or RESULTS / "build-a11.csv")
+        replay(args.data, args.output, args.chain)
+    name = "build-a18.csv" if args.chain else "build-a11.csv"
+    audit(args.output or RESULTS / name, args.chain)

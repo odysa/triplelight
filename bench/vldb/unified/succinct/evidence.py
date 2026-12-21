@@ -31,6 +31,12 @@ DIRECTORIES = {
 }
 A17 = "3f7a5115acb4ab2262f22d36f65f45526170d7e8"
 ENVELOPES = {f"a17-{mode}": A17 for mode in ("off", "shared", "all")}
+A18 = "026d5d9550be87e447d39e9449666239428633ab"
+BANDS = {
+    f"a18-{arm}-{policy}": A18
+    for arm in ("core", "shared")
+    for policy in ("off", "one", "optimal")
+}
 REVISIONS = {
     "a1": "2f54243570f4301b9beadb9ac18659e2ab93a4aa",
     "a2": "c4e246349cb642d75965cc6687d12b4d992bd9a4",
@@ -44,6 +50,7 @@ REVISIONS = {
     **SLICES,
     **DIRECTORIES,
     **ENVELOPES,
+    **BANDS,
 }
 SCALE = {
     "a5-10m": REVISIONS["a5"],
@@ -96,7 +103,7 @@ def audit(path, fixture, version):
     for op, r in rows.items():
         require(0 <= r["p50_ns"] <= r["p95_ns"] <= r["p99_ns"] <= r["ns"], (path, op))
         require(all(value >= 0 for value in r.values()), (path, op))
-    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES or version in ENVELOPES
+    leaves = version.endswith("-64") or version in SLICES or version in DIRECTORIES or version in ENVELOPES or version in BANDS
     for order in ("spo", "sop", "pso", "pos", "osp", "ops"):
         r = rows[f"scan_{order}"]
         require(r["calls"] == 1 and r["decoded"] == r["matched"] == n, path)
@@ -147,6 +154,30 @@ def audit_all():
             if expected is None:
                 expected = outputs
             require(outputs == expected, (fixture, version, "result divergence"))
+            if version in BANDS:
+                release, base, plan = version.split("-")
+                meta, _ = read(path)
+                cuts = int(meta["band_mask"])
+                require(cuts >= 0 and cuts % 2 == 0 and (plan != "one" or cuts.bit_count() <= 1), path)
+                flat = f"{release}-{base}-off"
+                root, flat_rows = read(RESULTS / flat / path.name)
+                if plan == "off":
+                    require(cuts == 0, path)
+                else:
+                    previous = flat if plan == "one" else f"{release}-{base}-one"
+                    comparison, _ = read(RESULTS / previous / path.name)
+                    require(int(meta["image"]) <= int(comparison["image"]), path)
+                if cuts:
+                    require(int(meta["image"]) < int(root["image"]), path)
+                    require(int(meta["framing"]) == int(root["framing"]) + 16, path)
+                else:
+                    require(meta["image"] == root["image"], path)
+                    require(all(row == tuple(flat_rows[op][k] for k in COUNTERS)
+                                for op, row in counters.items()), (path, "fallback work diverged"))
+                if base == "shared" and plan == "off":
+                    original = RESULTS / "a17-shared" / path.name
+                    require(counters == audit(original, fixture, "a17-shared"), path)
+                    require(read(original)[0]["image"] == meta["image"], path)
             if version in ENVELOPES:
                 meta, _ = read(path)
                 control, _ = read(RESULTS / "a16-pruned" / path.name)
@@ -227,6 +258,16 @@ def assemble(directory, version, fixture):
     return exe
 
 
+def band_env(version):
+    _, base, policy = version.split("-")
+    env = dict(TL_SUCCINCT_CHAIN=policy, TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused")
+    if base == "shared":
+        env.update(TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SLICES="priced",
+                   TL_SUCCINCT_CERTIFICATES="rows", TL_SUCCINCT_INTERSECT="word",
+                   TL_SUCCINCT_DIRECTORY="pruned", TL_SUCCINCT_ENVELOPE="shared")
+    return env
+
+
 def replay(version, fixture, source, output):
     expected = RESULTS / version / f"{stem(fixture)}.csv"
     if version in SCALE:
@@ -246,7 +287,9 @@ def replay(version, fixture, source, output):
         timing = "-l" if platform.system() == "Darwin" else "-v"
         with path.open("xb") as out, path.with_suffix(".time").open("xb") as err:
             env = {k: v for k, v in os.environ.items() if not k.startswith("TL_SUCCINCT_")}
-            if version in DIRECTORIES or version in ENVELOPES:
+            if version in BANDS:
+                env.update(band_env(version))
+            elif version in DIRECTORIES or version in ENVELOPES:
                 env.update(TL_SUCCINCT_LEAVES="256", TL_SUCCINCT_SLICES="priced",
                            TL_SUCCINCT_SEEK="pair", TL_SUCCINCT_BUILD="fused",
                            TL_SUCCINCT_CERTIFICATES="rows", TL_SUCCINCT_INTERSECT="word",
@@ -278,6 +321,8 @@ def replay(version, fixture, source, output):
     original, _ = read(expected)
     for k in ("image", "payload", "navigation", "replicas", "framing"):
         require(m[k] == original[k], f"image mismatch {k}")
+    if version in BANDS:
+        require(m["band_mask"] == original["band_mask"], "different split")
     print(f"Replayed {version} {fixture} with identical work counts and image size.")
 
 

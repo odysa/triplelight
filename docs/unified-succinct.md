@@ -544,3 +544,92 @@ True matches total 37,428,865. Most of the reduction comes from negative evidenc
 | Heavy × edge | 3,655 | 5,482 | 4,234 | 3,813 | 375 | 385 |
 
 Shared edge p50/p95/p99 were 3.13/11.06/15.25 µs vs native 6.35/11.60/15.35. On top-64 pairs shared p99 was 38.71 vs native 18.42 µs. Allowing singleton replication helped top-64 p50 substantially more than the uniform-pair counts suggest, 17.65 to 15.98 µs. Overlap totals were close to native but shared p99 remained worse at 21.67 vs 13.37 µs. None of these local in-process results establish an end-to-end SPARQL improvement.
+
+## A18 recursive weighted transposition
+
+A18 (`026d5d95`) targets a different source of redundancy. In each PS row, many sorted object ordinals may share a high prefix. The ordinary wavelet representation sends those high bits through every stable partition once per edge. Can a row send each observed high prefix only once, without losing reverse navigation? This study treats the A1 transposition itself as a recursive representation primitive. It applies independently to the entire graph or to the residual graph after signed extraction.
+
+### Representation
+
+Each nonempty row is a strictly increasing list of D-bit object ordinals, with `D=⌈lg |O|⌉`. Split this width at selected suffix lengths `D > j₁ > … > jₖ = 0`. At each stage, partition every current row into maximal runs with the same next digit. A digit has `jᵢ₋₁−jᵢ` bits, with `j₀=D`. Keep one digit per run and one delimiter bit per retained digit, set on each row's first digit. Represent the digit sequence by an MSD wavelet matrix. Concatenate the suffix lists **in the stable terminal order of the retained digits**. Each retained digit corresponds to exactly one nonempty child row. Continue on those rows. At suffix width zero every digit already identifies one actual edge because the triples are distinct.
+
+`TLSUCC08` prefixes the ordinary image header with 16 bytes holding its identifier and a bitmask of positive suffix widths. Persist the bands deepest first. The bottom delimiter length is the residual edge count, and each higher length is exactly the next delimiter's one count. This avoids per-band size fields. The top delimiter must have one bit set per PS group. A flat image remains byte-identical to the earlier format. Each incidence belongs to one terminal digit, with its path of shared prefix digits and no stored inverse permutation.
+
+```mermaid
+flowchart TB
+  subgraph before["Flat object stream"]
+    S["One PS group"] --> B["One position per edge"]
+    B --> Y["All D bits at every position"]
+  end
+  subgraph after["Recursive transposition"]
+    G["PS groups"] --> A["Starts of high digits"]
+    A --> H["Stable high-digit matrix"]
+    H -->|"one child per terminal occurrence"| W["Starts of suffix rows"]
+    W --> P["Next stable digit matrix"]
+    P -->|"repeat through suffix zero"| L["One terminal per edge"]
+    L -->|"select, then row owner"| P
+    P -->|"select, then row owner"| H
+    G --> E["Monotone cumulative excess"]
+    A --> E
+    E --> Q["Exact group counts and full-domain proof"]
+  end
+```
+
+**Correctness.** Within each row a digit appears once, in sorted order, and its remaining suffixes remain sorted and distinct. Stable transposition preserves the order of all rows having that digit. For any consecutive set of current rows, expand its two row boundaries to digit positions, then map those cuts through the exact digit's matrix ranks. The result selects precisely the corresponding consecutive child rows, even if the interval is empty. Repeating this operation proves the weighted boundary theorem by induction down to the final digits. Inverting a terminal position uses inverse select and delimiter ownership once per level. Thus the terminal stream for a full object still has PS order. A fixed predicate substream has strictly increasing subjects. Numeric range enumeration descends digits in increasing order. Multi-row PO seeks and the reverse interval COUNT proof remain valid unchanged at the logical level.
+
+**Joining two PS rows.** Synchronize their high-digit searches. Each surviving high digit determines a different child-row ordinal in each operand. Intersect those suffix rows recursively and emit in digit order. These subanswers are disjoint. A complete high-digit row alone cannot prove full coverage. For instance, two lists containing only even and only odd codes can both hit every high prefix. The tests include this counterexample and every nonempty cut mask for a seven-bit graph with uneven multiplicities and several predicates. Both early termination and complete enumeration are checked.
+
+### Restoring the degree shortcut
+
+The first prototype (`f3b10742`) [lost the bounded-work full-domain certificate](../bench/vldb/unified/succinct/results/bands/uncounted-interval.txt) because the top-level cardinality counts packets. Let `Pᵢ` be the number of high-digit packets before PS group i, and `Tᵢ` its original edge boundary. The surplus `Eᵢ=Tᵢ−Pᵢ` is monotone because each packet contains at least one edge. For a consecutive interval of whole PS groups, the edge mass is exactly its packet count plus the difference of the two surplus values. This restores exact degree and allows full-domain COUNT when the true weight reaches the object alphabet size. A complete high-digit count is a cheap necessary filter before computing that weight.
+
+With m PS groups, n edges and M top packets, the final surplus is `F=n−M`. F=0 needs no storage. Otherwise set `b=bit_length(⌊F/m⌋)`. Retain m low values of b bits and a unary high vector of length `m+⌊F/2ᵇ⌋` with ones at `i+⌊Eᵢ/2ᵇ⌋`. The final boundary is implicit. Charge the entire Elias–Fano structure as navigation. The arithmetic must use PS order throughout. `b17dd453` [failed an irregular-order test](../bench/vldb/unified/succinct/results/bands/mixed-order.txt) by subtracting PS cuts from offsets originally emitted in SP order. Enumerating both delimiter sets in increasing physical order fixes the underflow and removes the need to sort any offset array.
+
+### Exact space optimization
+
+Define `Mⱼ` as the total number of distinct `O≫j` prefixes counted separately within each PS row. Then `M₀=n` and `M_D=m`. For each adjacent pair x,y in the same sorted row accumulate one count in `f[bit_length(x XOR y)]`. The pair crosses a prefix boundary at j exactly when its histogram position exceeds j. Every row contributes one first prefix. Thus
+
+`Mⱼ = m + Σ_{r>j} f[r]`.
+
+These values are independent of the other chosen cuts. A higher-level stable transposition only reorders rows. It cannot merge two runs across different parent prefixes. This is the property that permits pricing exponentially many split sets from one adjacent-pair pass.
+
+A sampled bitvector of length x occupies exactly `V(x)=8(⌈x/64⌉+⌈x/512⌉)` bytes. For any arc from width h to j, its complete matrix and delimiter cost is `(h−j+1)V(Mⱼ)`. Add `V(m+⌊F/2ᵇ⌋)+8⌈mb/64⌉` to a top split arc with positive surplus. A nonempty cut set pays the 16-byte extension. The minimum-cost continuation from width h is the minimum, over allowed j<h, of that arc cost plus the optimum continuation at j, starting with zero at width zero. The first arc uniquely decomposes any solution. Induction proves exact optimality among these band choices. Internal digit widths are capped at 20 for construction memory. The final digit can use the remaining word width. Flat wins a tie. The search takes `O(n+D²)` time and `O(D)` additional words including the histogram.
+
+The [separate Python checker](../bench/vldb/unified/succinct/band_score.py) recomputes whole-object admission with explicit subject sets, directly counts occupied prefixes per row, and enumerates every legal mask on both 15-bit pilot graphs. All 65,536 candidate prices across the four graph and extraction combinations agree with the chosen minimum and the measured flat, one-cut and optimal image totals. Use `band_score.py` to recompute the optimum from the [recorded counts](../bench/vldb/unified/succinct/results/bands/packets.csv), or `band_score.py --data <pilot-root> --output <new.csv>` to regenerate them. This claim concerns the total image price given the chosen physical family and extraction. Other decompositions can be smaller.
+
+**Construction and access costs.** Stable terminal digit order is reversed-bit order for each MSD matrix. Histogram the edge mass by reversed digit and scatter each suffix once into that bucket. The first edge of each run starts a child row. Write one high digit at the front of the consumed source array and discard unused capacity. No edge sort joins these layers. A loose bound for the object cascade is `O(kn + Σᵢ (jᵢ₋₁−jᵢ)M_{jᵢ} + Σ_{i<k}2^(jᵢ₋₁−jᵢ))` operations with k band matrices. Temporary ordinal space is linear in n, with at most one active scatter histogram and up to three symbol columns while packing high digits. All earlier local-ID mapping costs remain. Exact forward-to-reverse cuts spend D rank layers plus up to k−1 extra delimiter selects. Inversion spends D select layers and k row-owner ranks. A synchronous intersection also pays for each matched prefix expansion, even if suffixes turn out disjoint. These costs can outweigh saved bytes. Full ordinal sweeps invert the bands bottom-up with the same stable histogram rule and transient columns. A18 falls back to the scalar six-order implementation for a split residual above the full-column threshold, and declines the A7 lift for split inputs. The earlier windowed fast path applies to flat streams.
+
+**Prior work.** [The wavelet matrix](https://arxiv.org/abs/1405.1220) establishes stable layered partitions. [Run-bounded FM-indexes](https://drops.dagstuhl.de/storage/00lipics/lipics-vol265-sea2023/LIPIcs.SEA.2023.7/LIPIcs.SEA.2023.7.pdf) already exploit run heads and lengths. [Partitioned Elias–Fano](https://homepages.dcc.ufmg.br/~mirella/DCC851/Exemplos%20Artigos/ottaviano-SIGIR2014-bestpaper.pdf) uses partition-cost optimization. [Faster Wavelet Tree Queries](https://arxiv.org/abs/2302.09239) explores multiary wavelet primitives, and [Trie-Compressed Intersectable Sets](https://arxiv.org/abs/2212.00946) treats synchronized compressed intersection. A18 investigates a specific combination of invariants. Each sorted row contracts prefix occurrences independently, transposes children by the parent's stable terminal order and preserves a common reverse occurrence coordinate. The same adjacent-change histogram prices every depth, including the extra exact-weight navigation term. We have no priority result for that combination.
+
+### A18 results and limitations
+
+Set `TL_SUCCINCT_BUILD=fused TL_SUCCINCT_SEEK=pair` and independently vary `TL_SUCCINCT_CHAIN=off|one|optimal`. One allows at most one split. Optimal selects any number by the recurrence above. Both compare with the flat image. The second panel also applies A17's pruned, shared-only switches at 256 extracted rows. The [294 construction runs](../bench/vldb/unified/succinct/results/build-a18.csv) use one primer and six balanced rotations of six arms per fixture. Audit with `build_panel.py --chain` or rebuild from the pinned commit with `--data <pilot-root> --output <new.csv>`. All six policy images are also covered by `evidence.py` with names such as `a18-core-optimal` and `a18-shared-one`.
+
+| Fixture and extraction | Chain | Image B | Median build ms | Median open ms | Process RSS MiB |
+|---|---|---:|---:|---:|---:|
+| Citations core | Flat | 805,456 | 32.68 | 0.31 | 25.36 |
+| Citations core | One | 698,552 | 33.51 | 1.30 | 25.60 |
+| Citations core | Optimal | 672,512 | 37.24 | 1.29 | 28.21 |
+| Citations shared | Flat | 801,624 | 58.57 | 1.14 | 27.44 |
+| Citations shared | One | 725,560 | 59.70 | 1.97 | 27.53 |
+| Citations shared | Optimal | 709,832 | 62.19 | 2.13 | 28.19 |
+| Repeated 1M core | Flat | 1,547,200 | 59.44 | 0.63 | 43.85 |
+| Repeated 1M core | One | 705,016 | 50.03 | 0.35 | 42.82 |
+| Repeated 1M core | Optimal | 563,872 | 60.17 | 0.28 | 42.81 |
+| Repeated 1M shared | Flat | 1,167,432 | 92.89 | 1.32 | 41.23 |
+| Repeated 1M shared | One | 536,256 | 84.57 | 1.11 | 40.02 |
+| Repeated 1M shared | Optimal | 430,416 | 91.04 | 1.07 | 40.05 |
+
+[Core](../bench/vldb/unified/succinct/results/a18-core-optimal/) citations chose suffix lengths 13, 11 and 9. The four streams contain 48,599, 106,043, 191,423 and 352,807 digits. The image fell 16.5% to 1.91 bytes per triple before the shared term dictionary. Build slowed by 14% and open by about four times. Extraction and partitioning interact. Factoring out frequent objects makes the remaining streams less compressible, so the [combined](../bench/vldb/unified/succinct/results/a18-shared-optimal/) image was 37,320 B larger than the optimal core. On repeated data one cut improved space and build time simultaneously. The other five fixtures retained flat storage. Planning time on these inputs has no image payoff.
+
+| Citations core, local probes | Flat | One | Optimal |
+|---|---:|---:|---:|
+| Full SPO sweep ms | 48.46 | 45.31 | 41.48 |
+| Reverse adjacency p50 µs | 71.67 | 66.33 | 55.42 |
+| Reverse adjacency p99 µs | 3,921.67 | 3,433.83 | 3,066.75 |
+| PO seek hit p50 µs | 0.88 | 0.96 | 1.13 |
+| SP seek hit p50 µs | 0.88 | 1.33 | 1.38 |
+| SP common COUNT p50 µs | 1.75 | 2.29 | 3.04 |
+| SP common COUNT p99 µs | 10.08 | 12.17 | 14.96 |
+
+These [flat](../bench/vldb/unified/succinct/results/a18-core-off/), [one-cut](../bench/vldb/unified/succinct/results/a18-core-one/) and optimal query runs were separate diagnostics with 512 probes per operation. Only construction used balanced rotations here. Optimal charged 2,861,336 nominal bytes for the forward common counts vs flat 1,492,600. Reverse adjacency's lower median still hides expensive positive lists. At 256 extracted rows combined optimal reverse adjacency p99 was 168 µs. Shared-only flat remained faster for SP COUNT intersections. This is a storage improvement with a substantial point-query penalty.
