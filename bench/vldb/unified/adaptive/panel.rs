@@ -553,6 +553,13 @@ fn main() {
         scan_meter::group::probe(&data, &arm, &trace).unwrap();
         return;
     }
+    if let Some(mode) = arm.strip_prefix("degree_") {
+        let cap = args.next().unwrap().parse().unwrap();
+        let trace = args.next().unwrap();
+        assert!(args.next().is_none());
+        scan_meter::degree::probe(&data, mode, cap, &trace).unwrap();
+        return;
+    }
     if arm == "disk" {
         let order = args.next().unwrap().parse().unwrap();
         let batch = args.next().unwrap().parse().unwrap();

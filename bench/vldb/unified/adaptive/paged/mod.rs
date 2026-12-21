@@ -11,7 +11,8 @@ pub(super) use read::reach::{
     reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff,
 };
 pub(super) use read::{
-    batch, endpoint_counts, Archive, Batch, Join, Query, Schedule, Sharing, Traffic, Witnesses,
+    batch, degree_join, endpoint_counts, Archive, Batch, DegreePlan, DegreeStats, Join, Query,
+    Schedule, Sharing, Traffic, Witnesses,
 };
 
 use crate::contract::Triple;

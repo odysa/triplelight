@@ -2,19 +2,11 @@
 //! cursor represents an unread axis page by exactly its first ordinary
 //! candidate key, including ties. On activation it restores the same
 //! competitors, with zero-read markers for rejected owners.
-use super::{Archive, Entry, Query, Span, Traffic, Triple};
-use crate::paged::{
-    atlas::{decode, Header},
-    guard, DESCRIPTOR,
+use super::{
+    directory::{Cluster, Section},
+    Archive, Query, Span, Traffic, Triple,
 };
-use std::io::{self, Read, Seek, SeekFrom};
-
-pub(super) struct Cluster {
-    first: u64,
-    rows: u64,
-    header: Header,
-    entries: Box<[Entry]>,
-}
+use std::io::{self, Read, Seek};
 
 pub(super) enum Project {
     Labels { axis: usize, labels: Vec<u64> },
@@ -31,7 +23,7 @@ impl Project {
             size_of::<Self>()
                 + match p.as_ref() {
                     Self::Labels { labels, .. } => labels.capacity() * 8,
-                    Self::Waiting(c) => size_of::<Cluster>() + size_of_val(c.entries.as_ref()),
+                    Self::Waiting(c) => c.retained(),
                     Self::Rejected => 0,
                 }
         })
@@ -84,33 +76,12 @@ impl<R: Read + Seek> Archive<R> {
         q: Query<'_>,
         t: &mut Traffic,
     ) -> io::Result<Vec<Candidate>> {
-        let h = page.header;
-        let mut buf = vec![0; h.bytes];
-        self.source.seek(SeekFrom::Start(page.first))?;
-        self.source.read_exact(&mut buf)?;
-        t.directory += h.bytes as u64;
-        t.schedule.directory_calls += 1;
-        t.schedule.projection.pages += 1;
-        t.schedule.projection.bytes += h.bytes as u64;
-        let lists = decode(&page.entries, h.axis, &buf, self.cap)?;
-        t.schedule.projection.ids += lists.iter().map(|v| v.len() as u64).sum::<u64>();
-        let mut start = page.first + h.bytes as u64;
-        let mut remaining = page.rows;
+        let lists = self.labels(page, t)?;
         let mut out = Vec::new();
-        for (e, labels) in page.entries.iter().zip(lists) {
-            let rows = remaining.min(self.cap);
-            let child = Span {
-                start,
-                bytes: e.bytes,
-                rows,
-                height: 0,
-            };
-            start += e.bytes;
-            remaining -= rows;
-            guard(labels.len() as u64 <= rows)?;
-            let Some(key) = q.lower(e) else { continue };
+        for ((e, child), labels) in page.strips(self.cap).zip(lists) {
+            let Some(key) = q.lower(&e) else { continue };
             let mut view = Some(Box::new(Project::Labels {
-                axis: h.axis,
+                axis: page.axis(),
                 labels,
             }));
             if Project::local(&view, q, &mut [0; 3]).is_none() {
@@ -150,71 +121,35 @@ impl<R: Read + Seek> Archive<R> {
         if !self.atlas || span.height > 1 {
             return self.select(span, t, |e, s| q.lower(&e).map(|key| (key, s, None)));
         }
-        let (_, at, data) = self.descriptors(span, t)?;
-        let mut entries = data
-            .as_chunks::<DESCRIPTOR>()
-            .0
-            .iter()
-            .map(|raw| Entry::read(raw))
-            .collect::<io::Result<Vec<_>>>()?;
-        let mut remaining = span.rows;
-        let mut start = span.start;
-        let mut cursor = 0;
         let mut out = Vec::new();
-        while cursor < entries.len() {
-            let (first, _) = Header::split(entries[cursor].bytes)?;
-            let n = first.map_or(1, |h| h.strips);
-            guard(cursor + n <= entries.len())?;
-            let batch = &mut entries[cursor..cursor + n];
-            let pool_at = start;
-            let available = remaining;
-            if let Some(h) = first {
-                guard(h.bytes as u64 <= at - start)?;
-                start += h.bytes as u64;
-            }
-            let mut winner: Option<(Triple, Span)> = None;
-            for (i, e) in batch.iter_mut().enumerate() {
-                let (tag, bytes) = Header::split(e.bytes)?;
-                guard((i == 0 || tag.is_none()) && bytes <= at - start)?;
-                e.bytes = bytes;
-                let rows = remaining.min(self.cap);
-                let child = Span {
-                    start,
-                    bytes,
-                    rows,
-                    height: 0,
-                };
-                start += bytes;
-                remaining -= rows;
-                if let Some(key) = q.lower(e) {
-                    // Physical iteration order already breaks equal-key ties.
-                    if winner.is_none_or(|(k, _)| key < k) {
-                        winner = Some((key, child))
-                    }
-                }
-            }
-            if let Some((key, child)) = winner {
-                if let Some(header) = first {
-                    let page = Cluster {
-                        first: pool_at,
-                        rows: available - remaining,
-                        header,
-                        entries: batch.into(),
-                    };
-                    if self.lazy {
-                        out.push((key, child, Some(Box::new(Project::Waiting(Box::new(page))))));
+        for child in self.sections(span, t)? {
+            match child {
+                Section::Independent(e, span) => {
+                    if let Some(key) = q.lower(&e) {
+                        out.push((key, span, None));
                         t.local.buffered += 1;
-                    } else {
-                        out.extend(self.activate(&page, q, t)?);
                     }
-                } else {
-                    out.push((key, child, None));
-                    t.local.buffered += 1;
+                }
+                Section::Group(page) => {
+                    let winner = page
+                        .strips(self.cap)
+                        .filter_map(|(e, s)| q.lower(&e).map(|k| (k, s)))
+                        .min_by_key(|&(key, s)| (key, s.start));
+                    if let Some((key, first)) = winner {
+                        if self.lazy {
+                            out.push((
+                                key,
+                                first,
+                                Some(Box::new(Project::Waiting(Box::new(page)))),
+                            ));
+                            t.local.buffered += 1;
+                        } else {
+                            out.extend(self.activate(&page, q, t)?);
+                        }
+                    }
                 }
             }
-            cursor += n;
         }
-        guard(start == at && remaining == 0)?;
         Ok(out)
     }
 }

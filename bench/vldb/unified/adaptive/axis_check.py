@@ -124,7 +124,7 @@ def original(body,entry,lent,axis):
     return body,stats,count
 
 
-def audit(image,n,k,limit,trace,lazy=False,fee=None):
+def audit(image,n,k,limit,trace,lazy=False,fee=None,observe=None):
     rebuilt=hashlib.sha256()
     leaves,loans=[],[]
     stats=Counter(groups=0,pooled=0,owners=0,axis_bytes=0,axis_ids=0,s=0,o=0,
@@ -145,6 +145,8 @@ def audit(image,n,k,limit,trace,lazy=False,fee=None):
             restored=framed(payload)
             stats["removed"]+=len(restored)-d.length
             rebuilt.update(restored)
+            if observe is not None:
+                observe(rows,d,group,axis,len(ids) if ids else 0)
             leaves.append((rows,d))
             loans.append((group,axis,wanted.intersection(ids) if ids else None))
             return len(restored),fields
