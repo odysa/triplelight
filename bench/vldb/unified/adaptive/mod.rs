@@ -6,6 +6,7 @@ mod image;
 mod matrix;
 mod packed;
 mod query;
+pub(crate) use query::Owners;
 mod routing;
 mod streamed;
 mod tiles;

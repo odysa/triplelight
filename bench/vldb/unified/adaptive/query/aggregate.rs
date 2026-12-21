@@ -1,6 +1,9 @@
 //! Fixed-subject triangle counts. Local witnesses share the anchor
 //! fold. The other source bands receive matching endpoint segments
 //! through the inverse directory, with one pending mask per band.
+mod registered;
+pub(crate) use registered::Owners;
+
 use super::super::{matrix::Matrix, Relation};
 use crate::contract::{Triple, Work};
 

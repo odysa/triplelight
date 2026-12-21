@@ -29,6 +29,25 @@ fn main() {
     loaded.intersect(left, right, &mut work, &mut |_| true);
     assert_eq!(loaded.intersect_count(left, right, &mut work), 1);
     assert_eq!(loaded.aggregate(1, [0, 0, 0], &mut work), 0);
+    let owners = adaptive::Owners::new(
+        [(0, &[0, 1][..], &[3, u64::MAX][..])].into_iter(),
+        &mut work,
+    );
+    let view = loaded.rectangle(0, &mut work).unwrap();
+    let mut found = 0;
+    let projected = owners.project(&view, true, &mut work, |_, mask, n| {
+        assert_eq!(mask, 1);
+        found += n;
+    });
+    assert_eq!(found, 2);
+    assert_eq!(
+        (projected.calls, projected.rows, projected.columns),
+        (1, 2, 2)
+    );
+    assert_eq!(
+        (projected.terminals, projected.planes, projected.budget),
+        (0, 0, 0)
+    );
     loaded.endpoint_counts(1, [0, 0, 0], &mut work, |_, _, _| {
         panic!("expected no endpoint")
     });

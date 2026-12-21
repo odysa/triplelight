@@ -3,6 +3,7 @@
 //! An inverse route lists occupied bands, with no local row positions.
 mod choice;
 mod inverse;
+mod owners;
 mod pruning;
 mod rectangle;
 mod selector;

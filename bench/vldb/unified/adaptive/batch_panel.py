@@ -13,6 +13,7 @@ import disk_panel as disk
 import join_panel
 import page_check
 import panel
+import planes_model
 from panel import require
 import signature_model
 
@@ -21,6 +22,9 @@ VERSION = "tl-batch-1"
 METHODS = ("many_single","many_pages","many_stars")
 SIGNATURES = "tl-batch-2"
 SIGNATURE_METHODS = ("many_stars","many_classes","many_cut")
+PLANES = "tl-batch-3"
+PLANE_METHODS = ("many_stars","many_cut","many_ranks","many_planes")
+SCHEDULES = {VERSION:METHODS,SIGNATURES:SIGNATURE_METHODS,PLANES:PLANE_METHODS}
 CASES = (*join_panel.CASES,"fan")
 SIGNATURE_CASES = (*CASES,"patch")
 
@@ -69,7 +73,7 @@ def verify(row,build):
     plan = row["task"]
     cost,*answers = row["events"]
     require(answers==ref["answers"],"ordered endpoints")
-    check = "many_stars" if plan in SIGNATURE_METHODS else plan
+    check = plan if plan in METHODS else "many_stars"
     for key,value in ref[check].items():
         require(cost[key]==value,f"{key} {cost[key]} vs {value}")
     require(cost["ns"]>0 and cost["reads"]>=cost["seeks"] and
@@ -80,21 +84,27 @@ def verify(row,build):
     if check=="many_stars":
         u = build["audit"]["cuts"]["largest"]
         require(cost["saved_leaves"]<=4*u*cost["unique_stars"],"retention")
-    if "projection" in build:
+    if "projection" in build and plan in SIGNATURE_METHODS:
         prices = build["projection"]["prices"]
         actual = cost["projected"]+cost["row_labels"]+cost["column_labels"]
         require(prices[plan]==actual and prices["many_stars"]==cost["baseline"],"projection objective")
         require(prices["many_cut"]<=min(prices.values()),"optimality")
         if plan!="many_cut":
             require(cost["vertices"]==cost["arcs"]==0,"unexpected graph")
+    if "words" in build and plan in ("many_ranks","many_planes"):
+        for key,value in build["words"][plan].items():
+            require(cost[key]==value,f"{key} {cost[key]} vs {value}")
+        require(cost["planes"]<=cost["budget"]<=10*cost["terminals"],"plane visits")
+        require(cost["vertices"]==cost["arcs"]==0,"unexpected graph")
 
 
 def run(args):
     binary = args.binary.resolve(strict=True)
     files = [*HERE.rglob("*.rs"),*HERE.glob("*.py"),HERE.parent/"contract.rs",
              HERE.parent/"operations.rs",HERE.parent/"permutations.rs"]
-    methods = SIGNATURE_METHODS if args.cut else METHODS
-    head = dict(format=SIGNATURES if args.cut else VERSION,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
+    version = PLANES if args.planes else SIGNATURES if args.cut else VERSION
+    methods = SCHEDULES[version]
+    head = dict(format=version,cases=args.cases,cap=args.cap,mode=args.mode,deadline=args.deadline,
                 machine=platform.machine(),os=platform.system(),kernel=platform.release(),boot=panel.boot(),
                 revision=subprocess.check_output(["git","rev-parse","HEAD"],text=True,cwd=HERE).strip(),
                 compiler=subprocess.check_output(["rustc","+1.100.0","-vV"],text=True).splitlines(),
@@ -118,8 +128,10 @@ def run(args):
                     row["image_sha256"] = disk.sha(image)
                     row["audit"] = page_check.validate(source,image,data["rows"],args.cap,leaves,0,args.mode)
                     row["forecast"] = batch_model.expected(source,queries,leaves)
-                    if args.cut:
+                    if args.cut or args.planes:
                         row["projection"] = signature_model.forecast(source,queries,data["rows"],args.cap,args.mode)
+                    if args.planes:
+                        row["words"] = planes_model.forecast(source,queries,data["rows"],args.cap,args.mode)
                     build = row
                     append(row)
                     for pos,plan in enumerate(methods+methods[::-1]):
@@ -137,9 +149,9 @@ def run(args):
 
 def replay(path):
     head,*rows,tail = map(json.loads,path.read_text().splitlines())
-    require(head["format"] in (VERSION,SIGNATURES) and tail.get("success") and head["binary"]==tail["binary"]
+    require(head["format"] in SCHEDULES and tail.get("success") and head["binary"]==tail["binary"]
             and head["boot"]==tail["boot"],"ledger")
-    methods = SIGNATURE_METHODS if head["format"]==SIGNATURES else METHODS
+    methods = SCHEDULES[head["format"]]
     plan = methods+methods[::-1]
     require(len(rows)==len(head["cases"])*(1+len(plan)),"schedule")
     for case in head["cases"]:
@@ -150,7 +162,8 @@ def replay(path):
         require(src["scratch_bytes"]==0 and src["checked"]==build["rows"] and src["mode"]==head["mode"],
                 "source")
         answers = build["forecast"]["answers"]
-        require(("projection" in build)==(head["format"]==SIGNATURES),"missing price check")
+        require(("projection" in build)==(head["format"]!=VERSION),"missing price check")
+        require(("words" in build)==(head["format"]==PLANES),"missing word check")
         require(len(answers)==len(build["queries"])>0,"trace")
         for i,(r,arm) in enumerate(zip(plans,plan,strict=True)):
             require(r["position"]==i and r["task"]==arm and r["case"]==case,"trace")
@@ -160,7 +173,7 @@ def replay(path):
             costs = [r["events"][0] for r in pair]
             fixed = {k:v for k,v in costs[0].items() if k not in ("ns","reads")}
             require(all(costs[1][k]==v for k,v in fixed.items()),"changed work")
-            if "projection" in build:
+            if "projection" in build and arm in SIGNATURE_METHODS:
                 fixed.update(price=build["projection"]["prices"][arm],mixed=build["projection"]["mixed"])
             yield dict(case=case,plan=arm,queries=len(answers),witnesses=sum(e["witnesses"] for e in answers),
                        ms=statistics.mean(c["ns"] for c in costs)/1e6,peak=max(r["rss"] for r in pair),**fixed)
@@ -174,12 +187,14 @@ def main():
     p.add_argument("--cap",type=int,default=256)
     p.add_argument("--mode",choices=["online","auto"],default="auto")
     p.add_argument("--cases",nargs="+",choices=SIGNATURE_CASES)
-    p.add_argument("--cut",action="store_true")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--cut",action="store_true")
+    group.add_argument("--planes",action="store_true")
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
     args = p.parse_args()
     if not args.cases:
-        args.cases = SIGNATURE_CASES if args.cut else CASES
+        args.cases = SIGNATURE_CASES if args.cut or args.planes else CASES
     if not args.replay:
         run(args)
     print(json.dumps(list(replay(args.ledger)),indent=2))

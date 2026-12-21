@@ -1,6 +1,7 @@
 //! Shared rank intervals and predicate routing for ordered visits,
 //! prefix cardinality and direct compressed intersections.
 mod aggregate;
+pub(crate) use aggregate::Owners;
 mod scan;
 mod tail;
 

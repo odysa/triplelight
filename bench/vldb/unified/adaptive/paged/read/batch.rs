@@ -7,7 +7,10 @@ use super::{
     deferred::{Anchors, Join, Middle, Pending},
     Archive, Entry, Relation, Traffic,
 };
-use crate::contract::{Index, Work};
+use crate::{
+    adaptive::Owners,
+    contract::{Index, Work},
+};
 use std::{
     borrow::Cow,
     collections::BTreeMap,
@@ -21,6 +24,8 @@ pub(crate) enum Sharing {
     Stars,
     Classes,
     Cut,
+    Ranks,
+    Planes,
 }
 
 impl Sharing {
@@ -42,6 +47,9 @@ pub(crate) struct Batch {
     pub(crate) route_writes: u64,
     pub(crate) vertices: u64,
     pub(crate) arcs: u64,
+    pub(crate) terminals: u64,
+    pub(crate) planes: u64,
+    pub(crate) budget: u64,
 }
 
 impl Batch {
@@ -107,13 +115,25 @@ impl Registry {
             unique_stars: self.rows.len(),
             ..Batch::default()
         };
-        let requests = queries
+        let requests: Vec<_> = queries
             .iter()
             .map(|&spec| self.prepare(spec, &mut stats, w))
             .collect();
         w.buffered += queries.len() as u64;
+        let mut registered = BTreeMap::new();
+        if matches!(self.sharing, Sharing::Ranks | Sharing::Planes) {
+            for (&q, &mask) in &self.owners {
+                let lanes = indices(mask).map(|i| {
+                    let request = &requests[i];
+                    (i, request.xs.as_ref(), request.ys)
+                });
+                registered.insert(q, Owners::new(lanes, w));
+                w.buffered += 1;
+            }
+        }
         Group {
             requests,
+            registered,
             owners: &self.owners,
             sharing: self.sharing,
             stats,
@@ -221,6 +241,7 @@ fn indices(mut mask: u64) -> impl Iterator<Item = usize> {
 
 struct Group<'a> {
     requests: Vec<Request<'a>>,
+    registered: BTreeMap<u64, Owners>,
     owners: &'a BTreeMap<u64, u64>,
     sharing: Sharing,
     stats: Batch,
@@ -251,6 +272,28 @@ impl Middle for Group<'_> {
             let Some(rectangle) = leaf.rectangle(q, w) else {
                 continue;
             };
+            if let Some(lanes) = self.registered.get(&q) {
+                let cost = lanes.project(
+                    &rectangle,
+                    matches!(self.sharing, Sharing::Planes),
+                    w,
+                    |y, owners, n| {
+                        for i in indices(owners) {
+                            let r = &mut self.requests[i];
+                            let j = r.ys.binary_search(&y).expect("registered endpoint");
+                            r.counts[j] += n;
+                            self.stats.route_writes += 1;
+                        }
+                    },
+                );
+                self.stats.join.projected += cost.calls;
+                self.stats.row_labels += cost.rows;
+                self.stats.column_labels += cost.columns;
+                self.stats.terminals += cost.terminals;
+                self.stats.planes += cost.planes;
+                self.stats.budget += cost.budget;
+                continue;
+            }
             if matches!(self.sharing, Sharing::Classes | Sharing::Cut) {
                 self.stats.join.axis_checks += 4 * u64::from(mask.count_ones());
                 let mut tasks: Vec<signatures::Window<'_>> = self

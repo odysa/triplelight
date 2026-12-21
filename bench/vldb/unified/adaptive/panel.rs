@@ -501,7 +501,13 @@ fn main() {
     let arm = args.next().unwrap();
     if matches!(
         arm.as_str(),
-        "many_single" | "many_pages" | "many_stars" | "many_classes" | "many_cut"
+        "many_single"
+            | "many_pages"
+            | "many_stars"
+            | "many_classes"
+            | "many_cut"
+            | "many_ranks"
+            | "many_planes"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
