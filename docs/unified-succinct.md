@@ -3874,3 +3874,41 @@ It assumes no other concurrent query in the process. Allocator slack,
 runtime reservation, producer and dictionary memory, output materialization
 and throughput need measurement. Build via A60 and reopen via A61 to
 avoid the two larger raw copies in the resident control.
+
+## A58 experiment registration · degree-preserving exchanges
+
+Freeze the following near-function stress test before recording the
+A58 panel. Use the Rust drivers at `708487b3a` with the [exchange
+generator](../bench/vldb/unified/succinct/shift_packets.py) and
+[panel](../bench/vldb/unified/succinct/shift_panel.py). The two real
+training dumps repeat the forced A56 proposal `detach-planes-64` and
+`detach-shift-64`. The synthetic runs fix the automatic support and
+`closure-planes-64` versus `closure-shift-64`.
+
+Use the one-million-edge regular source of A53. Pair owner `i` with
+`i+50,000` in ascending order. Skip pairs having the same bucket.
+Exchange owner `i`'s lane-zero label and its partner's lane-one label
+for the first `e` eligible pairs. The two new incidences were absent
+because the buckets differ. Every row degree and every object frequency
+is unchanged. Exactly two lanes at two owners deviate per exchange.
+The doses are `0, 1, 8, 64, 512, 2048, 2875, 2876, 4096`. Relative to
+A56, assume A52 retains the same 256 labels and 100,000 live owners.
+For positive `e` the predicted saving is then
+`max(0, 92056−32−32e)` bytes. This predicts the last 24-byte gain at
+2,875 exchanges and a rejection at 2,876. Preserve an unexpected choice
+or a failed prediction. The zero dose must reproduce A56 exactly.
+
+Rebuild the four arms in ABBA order per dose. Retain all four probe
+traces, including first cycles, and use the last three cycles of each
+for descriptive latency. Independently generate point references and
+six full ordered digests in Python. Each candidate performs all six
+full proof scans once and timed scans twice. Compare every changed
+position directly against the old mask. The shared host is uncontrolled.
+No throughput inference follows from two repetitions. Check the pilot
+builds and every new source via `python3 -B shift_panel.py --replay`.
+
+```sh
+python3 -B -m unittest test_shift_packets
+python3 -B shift_panel.py --data "$DATA" --builder "$MAIN58" \
+  --driver "$PROBES58" --sweep "$SWEEP58" --output "$EMPTY"
+```
