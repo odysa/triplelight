@@ -19,9 +19,13 @@ end-to-end cost.
 * [Directory bounds](navigation.md) separate queries answered from a
   fixed summary from queries that decide whether to continue after
   probing the graph. The [finite check](navigation.py) tests both.
-  A [general rate bound](directory-rate.md) and a
-  [packed storage study](directory-shifts.md) show how much the
-  remaining payload and the public tables matter.
+  A [general rate bound](directory-rate.md) prices the directory.
+  The [joint bound](directory-joint.md) prices the rest of the
+  store at this rate and gives the first-order one-bit tradeoff.
+  A [finite modal code](directory-modal.md) attains the exact
+  payload minimum on a family of ternary blocks. A
+  [packed storage study](directory-shifts.md) counts metadata
+  and public tables in finite implementations.
 * [The experiment ledger](experiments.md) regenerates the measured
   denominators, the storage frontier and conditional space budgets
   from checked campaign reports.
@@ -48,3 +52,40 @@ The unified comparison is in progress. Data from earlier prototypes
 remain tied to their measured revisions. A control called `main` in
 a historical table always names its frozen binary. See the relevant
 campaign manifest before making a cross-version comparison.
+
+## Rescoring the four full WDBench runs
+
+Table 4 uses the [original logs](../../bench/results/crj-corpus)
+for `8627e703` and `83c9f768` on the same mapped graph. A
+[separate check](rescore.py) compares the count and typed multiset
+digest of every completed query against independent evaluation. The
+denominator is the common set of completed queries in each of the four
+logs. Count a query only once across logs and references.
+
+| Independent reference | Completed queries covered | Result rows |
+|---|---:|---:|
+| [Jena, mapped graph](../perf-vldb-wave75.md) | 1,065 | 8,201,720 |
+| [Earlier HDT references](../../bench/vldb/wdbench/owned_protocol.py) | 9 | 22,082 |
+| Union, after removing `c2rpqs/234` once | 1,073 | 8,223,793 |
+| Additional direct HDT evaluation | 138 | 656,254 |
+| All completed queries per log | 1,211 | 8,880,047 |
+
+The supplement targets 126 `c2rpqs`, eight `paths`, three
+`multiple_bgps` and one `opts` query. It includes 18 controls with
+existing answers and two separate targets, `c2rpqs/464` and
+`c2rpqs/526`. None of these 20 count toward the additional 138.
+The independent evaluator resolves HDT IDs to typed RDF terms and
+sorts projected rows before hashing. The checker requires equal
+per-query counts and digests across all four logs. These are new
+checks of archived outcomes. They leave timings and the 1,447
+incomplete requests in each log unchanged.
+
+The independent evaluation under `bench/vldb/crj/reference/tail`
+produced `bench/results/wdbench-hdt-tail/answers.json` with SHA-256
+`7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d`.
+Its separate release is pending. Run the command below with that
+file, omitting `--answers` and the path once installed in the tree.
+
+```sh
+python3 -B -m docs.vldb.rescore --answers /path/to/answers.json
+```

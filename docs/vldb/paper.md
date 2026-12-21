@@ -303,12 +303,24 @@ Relative to that translate, a $b$-bit field holds each literal or,
 on a flexible column, one reserved miss code. A miss reads earlier
 tags to locate its digit in a sequence of $m-t$ base-$L$ residuals.
 
-This construction allows a directory-dependent payload. At fixed
-$C,b$ and $t/m\ge1-1/B$, [the rate calculation](directory-rate.md)
-gives $m\log_2 C+O(\log m)$ bits for both together, excluding public
-tables. Even then the tables can be enormous. A count given the
-degrees, a first match and a full list also impose different demands
-on a physical reader.
+The payload can depend on the directory. At fixed $C,b$ and
+$t/m\ge1-1/B$, [both together](directory-rate.md) take
+$m\log_2 C+O(\log m)$ bits, excluding public tables. Lower fast
+fractions can cost more when the directory must be minimal.
+With three possible ranks and one-third fast on one bit, every
+sublinear directory forces total space of at least $5m/3-o(m)$
+bits, above $m\log_2 3$. The [proof](directory-joint.md) groups
+queries by the first address. If $k$ queries finish on the same
+bit value, that bit can trigger only when all $k$ ranks agree with
+their specified answers. Sharing an address can therefore make
+the bit less informative. An equality mask for a most frequent
+rank and a bit per exception attain the bound up to rounding.
+
+With 82 ternary answers, 28 required fast and three directory
+states, marking every mode occurrence needs 135 payload bits.
+The [finite code](directory-modal.md) hides a match on selected
+inputs to reuse smaller masks' spare codes, reaching the 134-bit
+minimum. This excludes using a fourth directory state.
 
 ## 4. Executing on projections and factors
 
@@ -823,23 +835,19 @@ HDT is a separate sensitivity check. The
 all bindings, without an added limit, for 280 single BGP, 681 multiple
 BGP, 498 optional, 660 path and 539 conjunctive path cases.
 
-For full coverage we use a GCP N2 high-memory VM with four vCPUs,
-four Rayon threads, a 6 GiB index cache, a 1 GiB query budget, a
-12 GiB worker cgroup without swap and statistics disabled. The engine
-deadline is 60 seconds with two seconds of supervisor grace. A complete
-typed answer must fit 100,000 rows and 32 MiB. A memory refusal,
-worker death, cap or unsupported comparison stays in the denominator.
-The HTTP client drains the body over loopback. The embedded ID timer
-ends after consuming identifiers, before typed export. Owned Rust also
-materializes terms where that interface is measured. A worker restart
-can change later cache history. Independent process starts form the
-replication units in repeated studies. A single sweep supports a census.
+Full coverage used a GCP high-memory N2 with four vCPUs and four
+Rayon threads, 6 GiB index cache, 1 GiB query budget, 12 GiB cgroup,
+no swap or statistics, 60 s deadline and 2 s supervisor grace.
+Caps were 100,000 rows and 32 MiB. Refusals, deaths, capped and
+unsupported results stay in the denominator. HTTP drains loopback
+responses. ID timers stop before typed export. Owned Rust materializes
+terms. Restarts change cache history. Treat independent process starts
+as replicates and single sweeps as censuses.
 
-Typed comparison checks names, term kinds, lexical forms, datatypes,
-languages, unbound slots and multiplicities. Ordered answers require
-sequence checks allowing ties. The full sweeps separate unsupported
-blank-node answers. Agreement between two APIs of the same executor
-cannot establish independent equivalence.
+We check names, term kinds, lexical forms, datatypes, languages,
+unbound slots and multiplicities, respecting order up to ties.
+Full sweeps separate unsupported blank nodes. Agreement across APIs
+of one executor cannot verify correctness independently.
 
 For §2 a [training suite](https://github.com/odysa/triplelight/blob/9cf487c1696f6a0de0d3deac29acab00b0ce30fd/bench/vldb/system/oxigraph.md) crosses
 seven graph families with four sizes and nine queries. PyOxigraph
@@ -943,6 +951,18 @@ input a 64-center table saved 247 bytes before bit packing and lost
 results, no tested table won on any of 15 generated inputs.
 All 29,097,984 reverse queries were exact. The test excludes forward
 access and timing.
+
+On [SP²Bench](https://arxiv.org/abs/0806.4627)
+an [independent panel](https://github.com/odysa/triplelight/blob/e0e2d4098b5511db57ba9f94057676599452c35b/bench/results/system-sp2-v1/README.md)
+compared `3264a034` with `55fd50c1`. At 1,000,206 triples the
+store shrank from 20.472 to 17.230 bytes per triple. Of 3,242,638
+saved bytes, 2,687,520 came from adaptive coding, 482,487 from term
+packing and 72,631 from the interaction of adaptation and sharing.
+Sharing alone saved zero. On a shared M1 Max the median of two
+builds took 6.4% longer. Across all three scales, 944 of 1,224
+primary attempts verified. The rest hit memory, time or embedded
+Boolean-result limits. Separate expression tests exposed discrepancies
+in both releases. This workload has no variable-length paths.
 
 ### 6.3 Do packed sources and reused joins reinforce each other?
 
@@ -1098,6 +1118,13 @@ replays at 32 MiB the cover beat meeting 24 times but paid
 first paid 151,152. All 3,840 attempts across splits, budgets and
 policies returned the generated bag.
 
+A [sparse product oracle](https://github.com/odysa/triplelight/blob/4764b3e2d78d277f9cbc7d94305312da65908223/docs/crj-rectangle-proof.md#exact-offline-cuts-for-products-with-exceptions)
+agreed with the Cartesian cut and independent branching on 17,360
+cases. On a $32{,}768$-by-$32{,}768$ synthetic product with one
+exception it used 196,609 directed arcs. The exact optimum was
+131,069 events, compared with 196,604 online. The product counts
+potential demand pairs, independently of stored triple count.
+
 An [exhaustive check](../../bench/results/crj-theory/exhaustive.json)
 enumerated 160,000 monotone instances on two sources and two targets
 with 256 length vectors per instance. Over 3,530,026 memoized states
@@ -1175,13 +1202,13 @@ checks and cleanup.
 | HTTP meeting | 13.688 | 760.201 | 3,012.949 | 0.223 |
 
 The four runs agreed on 8,880,047 rows including 110 empty answers.
-The independent HDT check covers nine active completions out of ten
-selected. A Jena gate covers thirteen complete cases out of thirty. A separate
-[historical audit](../perf-vldb-wave75.md) at `fe5f68e8` matched all
-1,065 complete same-graph Jena bags on both interfaces, totaling
-8,201,720 rows with 100 empty bags. TripleLight alone completed 146
-and neither returned a complete bag on 1,447. That audit does not
-verify a later executable.
+We [rescored](rescore.py)
+the archived bags against [Jena](../perf-vldb-wave75.md) and HDT
+on the same graph. Their earlier references covered 1,073 distinct
+queries. Direct HDT evaluation matched all remaining 138 completed
+queries (656,254 rows). This verifies every completed bag in Table 4.
+The 1,447 incomplete queries per run and later binaries remain outside
+this comparison.
 
 Among 1,211 matched cases, 541 ID and 728 HTTP clocks increased.
 Geometric means of the paired ratios were 1.229 and 1.004.
@@ -1237,16 +1264,6 @@ The last policy therefore spent 2.33 to 2.41 times that optimum,
 excluding scheduler work. At $(128,96)$ only eight of nine attempted
 batches completed.
 
-The [minimum-root control](../../bench/vldb/crj/oracle/cover.py)
-gives each distinct unresolved pair unit cost on either endpoint.
-On Figure 1 the two extremes of the minimum cut select both sources
-or both targets. They pay twelve and eleven events. For a source
-pointing to $d$ sinks and two unreachable targets with empty incoming
-lists, the unique smallest cover pays $2d+1$ events. Two reverse
-list ends suffice. Even an exact root optimum can be arbitrarily far
-from a prefix optimum. Table 6 does not include this reference
-simulation or a native minimum-cover timer.
-
 With diagnostics disabled, [two mirrored blocks](../crj-corpus-mirror-results.md)
 provided four process starts per policy and interface, with no warmup.
 Each interface returned 288 independently matched bags from 320
@@ -1299,15 +1316,23 @@ scalar producer the ratios were 1.06–1.09. Across eleven selected
 queries, 468 diagnostic and 192 timed assignments produced 627
 independent HDT matches, 30 memory refusals and three deadlines.
 
+A [training study](https://github.com/odysa/triplelight/blob/f0200c22a29888e8962f972d724ef52e66ce9f47/bench/vldb/crj/bound_selection.md)
+moved a unary path test to the key producer. A bounded preview
+first established the original greedy order from unfiltered rows.
+On four selected cases at 1 GiB, join-step outputs fell from
+50,971,628 to 340,418 while inferred predicate tests rose 3.00%.
+Compaction alone raised all four reservation peaks. Across 396
+untimed attempts including controls and lower budgets, 176 verified,
+218 hit memory limits and two timed out.
+
 ### 6.8 External controls
 
-An [earlier comparison](../perf-vldb-wave50.md) at `b1ee041a` ran
-54 generated requests on one N2 boot. Each process had a 24 GiB
-cgroup with swap disabled. Six paired starts alternated order. Each
-used one warm pass and one timed pass. QLever ran in a container
-with a checked result-cache clear before each request. The other
-engines ran natively. HTTP drained SELECT JSON. The owned
-interface constructed RDF terms on both sides.
+At `b1ee041a` an [earlier study](../perf-vldb-wave50.md) ran
+54 generated requests on one N2 boot. Each arm had a 24 GiB
+cgroup without swap. Six paired starts alternated order, with
+one warm and one timed pass. Containerized QLever cleared its
+result cache per request. Other engines ran natively. HTTP drained
+SELECT JSON and the owned interface built RDF terms.
 
 **Table 7. Historical warm controls.** Median over six blocks of
 within-block geometric mean peer time divided by TripleLight time.
@@ -1322,15 +1347,12 @@ LUBM 100 had fourteen labels and twelve distinct texts.
 | Oxigraph 0.5.14 owned | 5.088 | 25.534 | 34.657 |
 
 Two BSBM QLever launches had startup and metadata failures. On the
-completed attempt thirteen of twenty texts differed from the strict
-Fuseki reference across every block. A [separate study](../perf-vldb-wave22.md)
-including `a7be7448` used one start per competitor profile and unequal
-engine limits. Virtuoso 7.2.18-dev passed 14/14 LUBM and 20/20 WatDiv
-comparisons but only 13/20 BSBM. Explicit string typing affected
-that comparison. Term-level and serialization differences need
-classification before interpreting a digest mismatch. These historical
-profiles predate the combined operator. They cannot establish its
-relative performance.
+completed attempt 13/20 texts differed from the strict Fuseki
+reference in every block. In a [separate study](../perf-vldb-wave22.md)
+with unequal limits and one start, Virtuoso 7.2.18-dev passed
+14/14 LUBM, 20/20 WatDiv and 13/20 BSBM comparisons. Explicit
+string typing affected BSBM. Both studies predate the combined
+operator.
 
 ## 7. Related work
 
@@ -1339,11 +1361,15 @@ uses compressed permutations and merge joins.
 [Hexastore](https://www.vldb.org/pvldb/vol1/1453965.pdf) already shares
 terminal lists. [HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf)
 adds reverse access to a compact triple store. Most directly,
-[Perego, Pibiri and Venturini](https://arxiv.org/pdf/1904.07619#page=7)
-encode POS subjects by their ranks among an object's OSP children.
-Our reference consumes a checked interval of ordered rows and can
-replace a whole local payload. A head-to-head implementation of their
-rank translation is missing. One bidirectional
+[Perego, Pibiri and Venturini](https://pages.di.unipi.it/pibiri/papers/RDF20.pdf#page=7)
+§3.2 compress POS via OSP subtrees. Each subject becomes its rank
+among an object's children. Their lookup per match slowed `?PO`
+roughly threefold in their experiments. [WebGraph](https://vigna.di.unimi.it/ftp/papers/WebGraphI.pdf#page=3)
+copies blocks from earlier lists. [Pibiri](https://pages.di.unipi.it/pibiri/papers/Slicing.pdf#page=5)
+§3.1 represents full and empty chunks implicitly. Here a descriptor
+replaces a POS payload only for an exact ordered interval in one
+or two OSP frames. A direct comparison with per-subject ranks is
+missing. One bidirectional
 [Ring](https://doi.org/10.1145/3644824) supplies all six orders for
 Leapfrog Triejoin. The [RDFCSA](https://link.springer.com/article/10.1007/s11227-022-04890-w)
 [multijoin extension](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf)
@@ -1362,6 +1388,8 @@ to [succinct cell probes](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
 and [queries with a sketch](https://doi.org/10.4230/LIPIcs.CCC.2026.41).
 Section 3.3 guarantees a minimum fraction of fast reverse lists
 over independent columns while allowing slower answers elsewhere.
+[Local compression](https://people.eecs.berkeley.edu/~courtade/pdfs/PananjadyCourtade_LocalDecodableTIT2018.pdf)
+also studies adaptive bit probes, including for sparse words.
 [CliffGuard](https://doi.org/10.1145/2723372.2749454) studies physical
 design under workload uncertainty. The frame study uses a
 [budget on deviations](https://doi.org/10.1007/s10107-003-0396-4)
@@ -1415,37 +1443,27 @@ precedents, comparison requirements and counterexamples.
 
 ## 8. Limitations and conclusion
 
-Each operator must preserve what its consumer observes. The reader
-returns ordered IDs, the factor preserves the binding bag and the
-search supplies a Boolean proof. Reuse reduced the marginal value
-of packed access. A second witness resolved an adversarial product
-but cost time on a small common hub. On the selected WDBench cohort,
-the largest change in completion came before traversal.
+Ordered IDs, binding multiplicity and Boolean reachability impose
+different constraints on reuse. Packing helped less once queries
+reused postings. A second witness helped an adversarial product
+and cost time on a small hub. In the selected WDBench cohort the
+largest change in completion preceded traversal.
 
-A full-corpus comparison of the weighted producer, shared adaptive
-frames and CRJ together remains open. It should hold the dictionary,
-codecs and budget fixed, remove each optimization in turn and report
-when the demand itself changes. The coverage study lacks owned Rust
-results, independent answers for all completions, repeated cold trials
-and concurrent throughput on that configuration. A policy developed
-on these WDBench cohorts needs an independent workload.
+A full-corpus comparison of weighted producers, adaptive shared
+frames and CRJ together remains open. Hold codecs, dictionary
+and budgets fixed, remove each optimization and record changes
+in demand. Coverage lacks owned results, independent verification
+of every completion, repeated cold trials and concurrent throughput.
 
-The [bidirectional storage experiment](architecture.md) tests three
-hypotheses for replacing the four files. Succinct navigation could
-recover other orders, selective replication could make the most
-expensive lookups local, and repeated neighborhoods could share
-one representation. A common boundary requires six ordered views,
-including the cost of any sorting. The decisive test crosses each
-layout with direct intersections, endpoint weights and CRJ on the
-same queries. No result above establishes that these gains compose.
+The [bidirectional experiment](architecture.md) compares navigation,
+selective replication and shared neighborhoods under six logical
+orders. Each needs testing with intersections, weighted factors
+and CRJ on an independent workload.
 
 ## Artifact guide
 
-Run `python3 -B -m docs.vldb.evidence` at the repository root
-to check all seven tables against the archived summaries. Replace
-`evidence` with `example.check` for the query, `navigation` for
-reverse access, `chasing` for fractional bounds or `sweep` for
-the fixed streams. Each study records its revisions and replay
-commands. The [corpus protocol](../../bench/vldb/wdbench/README.md)
-specifies graph acquisition, mapping and answers. Rebuilding private
-traces requires the underlying graph and binaries.
+Run `python3 -B -m docs.vldb.evidence` to check the seven tables.
+Replace `evidence` by `example.check` for the query, `navigation`
+for reverse access, `chasing` for fractional bounds or `sweep` for
+fixed streams. Recreating private traces needs the [mapped graph](../../bench/vldb/wdbench/README.md)
+and pinned binaries.

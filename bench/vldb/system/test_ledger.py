@@ -6,6 +6,31 @@ import ledger
 
 
 class Ledger(unittest.TestCase):
+    def test_sp2_separates_primary_coverage_factorial_savings_and_expression_controls(self):
+        folder = ledger.RESULTS / "system-sp2-v1"
+        reports = [json.loads((folder / f"{name}.json").read_bytes())
+                   for name in ("summary", "factorial", "requests", "comparison")]
+        text = "\n".join(ledger.sp2(*reports))
+        self.assertIn("1,224 primary requests, 944 verified", text)
+        self.assertIn("| AS | 72,631 |", text)
+        self.assertIn("rose by 204,892 byte-equivalents", text)
+        self.assertIn("| second | 468 | 76 | 68 |", text)
+        for index, fields, why in (
+            (0, ("panels", "1000000", "modes", "ids", "prime", "main", "statuses",
+                 "unexpected_result"), "denominator"),
+            (1, ("bytes_saved", "AS", "pos"), "factorial interaction"),
+            (2, ("layout", "AS", "calls"), "request charge"),
+            (2, ("extra_bytes",), "donor traffic"),
+            (3, ("matrix", "system-ids", "agrees"), "comparison"),
+        ):
+            bad = copy.deepcopy(reports)
+            target = bad[index]
+            for field in fields[:-1]:
+                target = target[field]
+            target[fields[-1]] += 1
+            with self.assertRaisesRegex(ValueError, why):
+                list(ledger.sp2(*bad))
+
     def test_unified_budgets_include_dictionary_manifest_and_integer_caps(self):
         store = json.loads((ledger.RESULTS / "vldb-wave48/import.json").read_bytes())
         rows = [line for line in ledger.unified(store) if line.startswith("| ")]

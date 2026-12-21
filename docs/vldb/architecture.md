@@ -87,6 +87,30 @@ spurious pairs.
 | Runtime | Admission, release, cancellation, spill and peak counters | Attribute private allocations once. Observe process RSS, cgroup peaks and shared caches separately. |
 | API | Owned RDF terms, IDs or HTTP results | Shared SPARQL semantics, different clocks. Preserve types, language tags, unbound positions, duplicates and applicable ordering. |
 
+### Where storage and execution can change the bag
+
+The [bound selection experiment](https://github.com/odysa/triplelight/blob/f0200c22a29888e8962f972d724ef52e66ce9f47/bench/vldb/crj/bound_selection.md)
+moves a path test to a producer only after its key is bound.
+It first derives the original suffix order from unfiltered witnesses.
+A failed preview leaves the order unchanged. In four WDBench training
+cases, it reduced the sum of join outputs from 50,971,628 to 340,418
+at 1 GiB. The inferred path-test count increased 3.00%. The comparison
+includes repeated bindings. It neither counts graph edges nor predicts
+elapsed time. Across all seven cases the largest reservation was
+unchanged.
+
+The [row replay experiment](https://github.com/odysa/triplelight/blob/6970eab1b94a4c56be38da709698a2d6f0930c3f/docs/crj-replay-integration.md)
+changes how an explicit demand refers back to each occurrence.
+Alternative layouts can store an ordinal, borrow endpoint fields or
+link repeated occurrences. Commit must restore bindings in the original
+order. On refusal every borrowed field must still be recoverable.
+These layouts are distinct from a factor carrying weights and a
+separate replay recipe. On a 25,519-triple planted graph, all 126
+requests matched the independent bag. The 108 alternatives matched
+their hash controls on the ordered trace and counters. The experiment
+holds search fixed when both policies fit. A smaller layout may change
+admission and therefore which traversal runs.
+
 ### What a trace must demonstrate
 
 1. Record the actual plan, fallback reason, graph, snapshot, formats,
@@ -160,8 +184,8 @@ or a new resumable cursor, including work to find the end of a list.
 
 ### Logical operations and cost attribution
 
-The initial Rust boundary in `bench/vldb/unified/contract.rs`
-(revision `efff5d26`) consumes sorted SPO triples of opaque 64-bit IDs,
+The [Rust relation interface](https://github.com/odysa/triplelight/blob/5a11acbd898072132d5ee0f8239a651b5ff9ea0f/bench/vldb/unified/contract.rs)
+consumes sorted SPO triples of opaque 64-bit IDs,
 including zero and the maximum ID. Duplicates leave a single edge.
 Check results again after opening the serialized image alone with
 the same format version. Every visit emits canonical `[s,p,o]` rows
@@ -183,6 +207,26 @@ immediately. Charge work already performed before the first delivery.
 | Intersection and count | `intersect` and `intersect_count` on two length-two prefixes, compare final IDs | Default buffers the left list and scans the right, count uses the same stream. IDs must use a common domain. |
 | Multiway join and aggregation | Compose ordered access and higher operators | No general join, grouping, typed evaluation or HTTP boundary in this trait. Report absent adapters as unsupported. |
 
+### Implemented controls
+
+The [reference implementations](https://github.com/odysa/triplelight/blob/5a11acbd898072132d5ee0f8239a651b5ff9ea0f/docs/vldb/unified.md)
+encode SPO alone, cyclic SPO/POS/OSP, or all six orders with one
+codec. A full key and offset every 128 rows support page search.
+Each delta stores the first changed field, its increment and the
+remaining absolute IDs. A direct seek pays a binary search and
+decodes at most one page before delivery. To synthesize another
+order, inspect the best available prefix and sort matching rows.
+Even a one-row request can require buffering a whole list.
+
+These three controls pass the common Rust checks on all 256 subsets
+of a two-ID cube and six additional boundary fixtures, with duplicated
+input, fresh open and reopen. A 4,096-row reverse seek exposes the
+buffering cost. The triangle test joins three fixed predicates at
+one subject, keeping each pair of witnesses and comparing the count
+with enumeration. This establishes a reference for candidate tests.
+The deployed four-order reader and end-to-end SPARQL trial each
+require separate controls.
+
 ### Physical accounting
 
 1. Reconcile the entire image with four disjoint charges for payload,
@@ -193,7 +237,12 @@ immediately. Charge work already performed before the first delivery.
    redundant information even if there is one field called payload.
    Report auxiliary information that survives a fresh open separately
    from any reconstructed resident copy. The [directory analysis](navigation.md)
-   gives a controlled family for checking such claims.
+   gives a controlled family for checking such claims. Holding its
+   rate to the minimum can force [extra payload bits](directory-joint.md)
+   even with adaptive probes. The [finite code](directory-modal.md)
+   prices single-answer reverse lists with no forward operation.
+   An index with six ordered views must also charge for the other
+   access paths.
 2. Distinguish the cost of building from sorted IDs from ingestion.
    Charge parsing, dictionary construction, remapping, deduplication,
    external sorts, merge passes, image writing, reopen and any rebuild
