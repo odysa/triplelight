@@ -1,0 +1,30 @@
+{
+  "capped": {
+    "bulk": 1073709056,
+    "calls": 32768,
+    "compulsory": 65544,
+    "count": 6442156035,
+    "deferred": 0,
+    "early": 262136,
+    "matches": 32768,
+    "paid": 327680,
+    "price": {
+      "combined": 327680,
+      "ends": 327680,
+      "equal": 327680,
+      "layers": 327680,
+      "packing_only": 163840,
+      "paid": 327680,
+      "proportional": 327680,
+      "single": 327680
+    },
+    "residual": 0,
+    "witness": 1
+  },
+  "cells": 1073741824,
+  "depth": 2,
+  "edges": 196608,
+  "n": 32768,
+  "optimum": 327680,
+  "paired_formula": 589814
+}

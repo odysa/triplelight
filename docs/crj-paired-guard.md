@@ -297,3 +297,7 @@ out=bench/results/crj-rectangle-proof
 python3 -B -m "$proof.center_checks" | cmp - "$out/center-checks.json"
 python3 -B -m "$proof.layer_checks" | cmp - "$out/layer-checks.json"
 ```
+
+The [prefix calculator](crj-layer-prices.md) gives a separate
+lower bound, the same orders on larger synthetic inputs, and a
+wide product verified without enumerating its billion cells.
