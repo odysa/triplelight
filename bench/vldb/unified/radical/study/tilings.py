@@ -13,6 +13,11 @@ from ledger import digest, REAL
 
 LAYOUTS = ("vertical", "horizontal", "minimum", "subject", "label")
 JOINT = ("joint", "reuse")
+DIRECTORIES = tuple(
+    f"span-{shape}-reverse{mode}"
+    for shape in ("runs", "minimum")
+    for mode in ("", "-search", "-rank")
+)
 GRAPHS = ("steps", "grid", "comb", "flip", "shift", "hub")
 
 
@@ -74,6 +79,8 @@ def campaign(args):
         manifest.update(
             schema="tile-joint-1", controls=digest(args.controls), layouts=JOINT
         )
+    if args.spans:
+        manifest.update(schema="tile-spans-1", layouts=DIRECTORIES)
     if args.pair:
         manifest.update(
             schema="tile-fringe-1", pair=digest(args.pair), layouts=["peel"]
@@ -244,6 +251,91 @@ def verify_pair(path, controls, fringe=None):
     print(f"{count} joint images, {count * 6} scans, both objectives checked")
 
 
+def verify_spans(path, controls):
+    verify(controls)
+    with controls.open() as stream:
+        baseline, *fixed, _ = map(json.loads, stream)
+    with path.open() as stream:
+        manifest, *events, footer = map(json.loads, stream)
+    if (
+        manifest["schema"] != "tile-spans-1"
+        or manifest["controls"] != digest(controls)
+        or any(manifest[k] != baseline[k] for k in ("n", "source", "graphs"))
+        or manifest["layouts"] != list(DIRECTORIES)
+        or footer != {"failed": 0, "unchanged": True}
+        or [(e["graph"], e["layout"]) for e in events]
+        != list(product(manifest["graphs"], DIRECTORIES))
+    ):
+        raise ValueError("incomplete span study")
+    for graph in manifest["graphs"]:
+        minimum = next(
+            e for e in fixed if e["graph"] == graph and e["layout"] == "minimum"
+        )
+        images = [e for e in events if e["graph"] == graph]
+        if any(
+            minimum[k] != images[3][k]
+            for k in (
+                "n",
+                "labels",
+                "subjects",
+                "bytes",
+                "tiles",
+                "outgoing",
+                "incoming",
+                "f_read",
+                "r_read",
+            )
+        ):
+            raise ValueError("old minimum-count image changed")
+        for offset in (0, 3):
+            trio = images[offset : offset + 3]
+            old = trio[0]
+            for method, e in enumerate(trio):
+                if (
+                    e["verified"] != 6
+                    or e["price"] != 3
+                    or e["bytes"]
+                    != sum(e[k] for k in ("payload", "nav", "replicas", "framing"))
+                    or e["process_peak_bytes"] > 2 << 30
+                    or any(e[k] != minimum[k] for k in ("n", "subjects", "labels"))
+                    or any(
+                        e[k] != old[k]
+                        for k in (
+                            "heads",
+                            "receivers",
+                            "tiles",
+                            "replicas",
+                            "outgoing",
+                            "incoming",
+                        )
+                    )
+                    or e["witnesses"] != images[0]["witnesses"]
+                    or any(e[f"found{i}"] != images[0][f"found{i}"] for i in range(6))
+                ):
+                    raise ValueError("image, memory or query mismatch")
+                changed = 0
+                for side in ("head", "receiver"):
+                    code = e[f"{side}_code"]
+                    records = e[f"{side}_records"]
+                    if (
+                        code not in (0, method)
+                        or not 0 <= records < e[side + "s"]
+                        or bool(code) != bool(records)
+                    ):
+                        raise ValueError("incorrect group count or method")
+                    changed += int(bool(code))
+                if (
+                    e["bytes"] > old["bytes"]
+                    or (e["bytes"] < old["bytes"]) != bool(changed)
+                    or e["framing"]
+                    != old["framing"] + changed * 17 * (3 if method == 2 else 1)
+                ):
+                    raise ValueError("span image charge did not improve")
+    print(
+        f"{len(events)} directory images, {len(events) * 6} complete scans, sizes and probes verified"
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path)
@@ -251,13 +343,18 @@ def main():
     parser.add_argument("--sources", type=Path)
     parser.add_argument("--controls", type=Path)
     parser.add_argument("--pair", type=Path)
+    parser.add_argument("--spans", action="store_true")
     parser.add_argument("--n", type=int, default=1_000_000)
     args = parser.parse_args()
+    if args.spans and (not args.controls or args.pair):
+        parser.error("--spans requires --controls alone")
     if args.pair and not args.controls:
         parser.error("--pair requires --controls")
     if args.exe:
         campaign(args)
-    if args.pair:
+    if args.spans:
+        verify_spans(args.out, args.controls)
+    elif args.pair:
         verify_pair(args.pair, args.controls, args.out)
     elif args.controls:
         verify_pair(args.out, args.controls)

@@ -12,6 +12,7 @@ pub mod reach;
 mod rect;
 pub use rect::{Cover, GeometryWork, JointGoal, JointReport, Probe, Workload};
 mod spans;
+pub use spans::SpanIndex;
 pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
@@ -160,25 +161,40 @@ impl Relation {
         self.mapping.label(position, &self.by_label, w)
     }
 
-    fn columns(&self) -> Vec<&Column> {
-        let [starts, lengths, links] = self.ranges.columns();
-        let mut columns = vec![
-            &self.subjects,
-            starts,
-            lengths,
-            &self.p,
-            &self.o,
-            &self.by_label,
-            self.mapping.direct(),
-            links,
-            &self.reversed,
-            &self.by_subject,
-        ];
-        self.mapping.append(&mut columns);
+    /// Keep the smaller serialized directory independently on each
+    /// axis. The incidence permutation and logical heads are unchanged.
+    pub fn fold_spans(mut self, method: SpanIndex) -> Self {
+        self.ranges = self.ranges.fold(method);
+        self.receivers = self.receivers.fold(method);
+        self
+    }
+
+    /// Logical subject heads, PO heads and their incidence count.
+    pub fn incidence_dimensions(&self) -> [usize; 3] {
+        [self.heads(), self.by_label.len() - 1, self.mapping.len()]
+    }
+
+    /// Method and physical record count for each folded catalog.
+    pub fn span_indexes(&self) -> [Option<(SpanIndex, usize)>; 2] {
+        [self.ranges.index(), self.receivers.index()]
+    }
+
+    fn body(&self) -> packed::Body<'_> {
+        let mut body = packed::Body::default();
+        body.payload([&self.subjects]);
+        self.ranges.payload(&mut body);
+        body.payload([&self.p, &self.o, &self.by_label]);
+        self.mapping.payload(&mut body);
+        self.ranges.links(&mut body);
+        body.navigation([&self.reversed]);
+        self.mapping.lookup(&mut body, &self.by_subject);
         if !self.receivers.implicit() {
-            columns.extend(self.receivers.columns());
+            self.receivers.payload(&mut body);
+            self.receivers.links(&mut body);
         }
-        columns
+        self.ranges.extension(&mut body);
+        self.receivers.extension(&mut body);
+        body
     }
 
     /// Same checks as Index::open. Report the transition from reading
@@ -188,10 +204,9 @@ impl Relation {
             .strip_prefix(b"TLRA")
             .and_then(|x| x.split_first())
             .ok_or_else(invalid)?;
-        let (version, rest) = image_tail
-            .strip_prefix(b"00")
-            .and_then(|x| x.split_first())
-            .ok_or_else(invalid)?;
+        let [left, right, version, rest @ ..] = image_tail else {
+            return Err(invalid());
+        };
         if !(b'1'..=b'6').contains(version) {
             return Err(invalid());
         }
@@ -207,7 +222,7 @@ impl Relation {
         let o = read()?;
         let by_label = read()?;
         let direct = read()?;
-        let relation = Self {
+        let mut relation = Self {
             total,
             subjects,
             p,
@@ -230,6 +245,8 @@ impl Relation {
                 _ => return Err(invalid()),
             },
         };
+        relation.ranges.read_directory(*left, &mut image)?;
+        relation.receivers.read_directory(*right, &mut image)?;
         if !image.is_empty() {
             return Err(invalid());
         }
@@ -323,17 +340,9 @@ impl Index for Relation {
         Self::build_with(sorted, Shape::Balanced)
     }
     fn size(&self) -> Size {
-        let cols = self.columns();
-        let core = cols.len() - if self.receivers.implicit() { 0 } else { 3 };
-        let replicas = core - self.mapping.replica_columns();
-        let sum = |slice: &[&Column]| slice.iter().map(|c| c.bytes()).sum::<u64>();
-        let [starts, lengths, links] = self.receivers.columns();
-        Size {
-            payload: sum(&cols[..7]) + starts.bytes() + lengths.bytes(),
-            navigation: sum(&cols[7..replicas]) + links.bytes(),
-            replicas: sum(&cols[replicas..core]),
-            framing: 16 + packed::HEADER * cols.len() as u64,
-        }
+        let mut size = self.body().size();
+        size.framing += 16;
+        size
     }
     fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
         let mut version = *b"TLRAD001";
@@ -344,13 +353,12 @@ impl Index for Relation {
                 b'X'
             };
         }
+        version[5] = self.ranges.code();
+        version[6] = self.receivers.code();
         version[7] += self.mapping.routing() as u8 + 3 * u8::from(self.ranges.crossing());
         out.write_all(&version)?;
         out.write_all(&self.total.to_le_bytes())?;
-        for col in self.columns() {
-            col.write(out)?;
-        }
-        Ok(())
+        self.body().write(out)
     }
     fn open(image: &[u8]) -> io::Result<Self> {
         Self::open_observed(image, || {})

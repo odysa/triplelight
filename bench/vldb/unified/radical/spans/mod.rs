@@ -1,7 +1,11 @@
 //! Start-ordered rule spans. Laminar ranges follow their nearest active
 //! parent. Otherwise an implicit interval tree prunes by largest end.
-use super::packed::{invalid, Column};
+mod directory;
+mod fold;
+use super::packed::{invalid, Body, Column};
 use crate::contract::Work;
+use directory::Directory;
+pub use directory::SpanIndex;
 use std::cmp::Reverse;
 use std::io;
 use std::ops::Range;
@@ -11,6 +15,7 @@ pub(super) struct Spans {
     lengths: Column,
     links: Column,
     crossing: bool,
+    directory: Option<Directory>,
 }
 
 fn maxima(
@@ -75,11 +80,31 @@ impl Spans {
             lengths,
             links,
             crossing,
+            directory: None,
         }
     }
 
-    pub fn columns(&self) -> [&Column; 3] {
-        [&self.starts, &self.lengths, &self.links]
+    pub fn payload<'a>(&'a self, body: &mut Body<'a>) {
+        body.payload([&self.starts, &self.lengths]);
+    }
+
+    pub fn links<'a>(&'a self, body: &mut Body<'a>) {
+        body.navigation([&self.links]);
+    }
+
+    pub fn extension<'a>(&'a self, body: &mut Body<'a>) {
+        if let Some(directory) = &self.directory {
+            body.navigation(directory.columns());
+        }
+    }
+
+    fn bytes(&self) -> u64 {
+        let mut body = Body::default();
+        self.payload(&mut body);
+        self.links(&mut body);
+        self.extension(&mut body);
+        let size = body.size();
+        size.framing + size.navigation + size.payload
     }
 
     pub fn implicit(&self) -> bool {
@@ -100,6 +125,9 @@ impl Spans {
         if self.starts.len() != self.lengths.len() || self.links.len() != self.starts.len() {
             return Err(invalid());
         }
+        if let Some(d) = &self.directory {
+            d.validate(self.starts.len(), heads)?;
+        }
         if self.starts.len() == 0 {
             return if heads == subjects && !self.crossing {
                 Ok(())
@@ -107,33 +135,45 @@ impl Spans {
                 Err(invalid())
             };
         }
-        if self.starts.len() != heads {
+        if self.directory.is_none() && self.starts.len() != heads {
             return Err(invalid());
         }
         let mut w = Work::default();
         let mut previous = None;
         let mut covered = 0;
-        for i in 0..heads {
+        let mut prior = None;
+        for i in 0..self.starts.len() {
             let start = self.starts.get(i, &mut w) as usize;
             let len = self.lengths.get(i, &mut w) as usize;
             if start > covered || start >= subjects || len == 0 || len > subjects - start {
                 return Err(invalid());
             }
             let end = start + len;
-            if previous.is_some_and(|p| p >= (start, Reverse(end))) {
+            let count = self
+                .directory
+                .as_ref()
+                .map_or(1, |d| d.ids(i, &mut w).len());
+            if len % count != 0 {
                 return Err(invalid());
             }
-            previous = Some((start, Reverse(end)));
+            let width = len / count;
+            if previous.is_some_and(|p| p >= (start, Reverse(start + width)))
+                || (self.directory.is_some() && prior == Some((start, width)))
+            {
+                return Err(invalid());
+            }
+            previous = Some((end - width, Reverse(end)));
+            prior = Some((end, width));
             covered = covered.max(end);
         }
-        let (crossing, links) = navigation(heads, |i| self.span(i, &mut w));
+        let (crossing, links) = navigation(self.starts.len(), |i| self.raw(i, &mut w));
         if covered != subjects || self.crossing != crossing || self.links != Column::new(&links) {
             return Err(invalid());
         }
         Ok(())
     }
 
-    pub fn span(&self, id: usize, w: &mut Work) -> Range<usize> {
+    fn raw(&self, id: usize, w: &mut Work) -> Range<usize> {
         if self.starts.len() == 0 {
             return id..id + 1;
         }
@@ -143,7 +183,7 @@ impl Spans {
 
     /// The boolean given to the visitor certifies a singleton result when
     /// known. Crossing ranges can require merging several label lists.
-    pub fn covering(
+    fn locate(
         &self,
         rank: usize,
         w: &mut Work,
@@ -167,7 +207,7 @@ impl Spans {
         let mut first = true;
         loop {
             let delta = self.links.get(low, w) as usize;
-            if self.span(low, w).end > rank {
+            if self.raw(low, w).end > rank {
                 if !emit(low, first && delta == 0, w) {
                     return false;
                 }
@@ -202,6 +242,9 @@ impl Spans {
             emit(i, window.start..end, w);
             true
         });
+        if let Some(d) = &self.directory {
+            return self.later(d, window, w, emit);
+        }
         let start = super::partition(0..self.starts.len(), |i| {
             self.starts.get(i, w) <= window.start as u64
         });
@@ -225,7 +268,7 @@ impl Spans {
             return true;
         }
         let mid = block.start + block.len() / 2;
-        let here = self.span(mid, w);
+        let here = self.raw(mid, w);
         if here.end + self.links.get(mid, w) as usize <= rank {
             return true;
         }

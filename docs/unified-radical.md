@@ -2082,3 +2082,176 @@ python3 -B study/tilings.py "$OUT/small-fringe.jsonl" --exe "$OUT/tilings" --n 1
 python3 -B study/tilings.py "$OUT/fringe.jsonl" --exe "$OUT/tilings" --sources "$SOURCE" --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
 python3 -B study/tilings.py "$OUT/fringe.jsonl" --controls results/rect/structural.jsonl --pair results/rect/joint.jsonl
 ```
+
+## Grouping consecutive equal-width spans without changing incidence
+
+The one-exception counterexample charges an entire receiver catalog
+for a single length-two span. A different representation can remove
+that cost while preserving the exact incidence and query operators.
+Both subject heads and PO receiver heads have the same structure.
+Each has an interval, sorted first by its starting rank, then by
+decreasing end rank. On either axis, group a maximal sequence of
+equal-length logical intervals where each ends exactly at the start
+of its successor. The group record stores their union. Separate head
+boundaries identify the represented logical IDs. Only directory
+records are grouped. Every logical head retains its own incidence list.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    P[Start and length per logical head] --> A[One navigation record per head]
+    A --> I[Incidence permutation]
+    P --> S[Position-based byte accounting]
+  end
+  subgraph After
+    M[Union interval per equal-width sequence] --> D[Group navigation]
+    Q[Logical head boundaries] --> T[Translate one matching piece]
+    D --> T
+    R[Optional group-start rank] --> T
+    T --> Z[Same incidence permutation]
+    M --> B[Ordered columns with byte roles]
+    Q --> B
+    R --> B
+    Z --> B
+    B --> W[Shared writer and size computation]
+  end
+```
+
+### Operations and proof
+
+Let the group interval be [a,b) and its logical head interval [i,j).
+Set d = (b−a)/(j−i), a positive integer. The logical head i+k
+owns [a+kd, a+(k+1)d). At any rank r inside the group exactly one
+logical head matches, namely i + floor((r−a)/d). Thus projecting each
+matching group preserves **every** head and multiplicity including
+coincident groups and overlaps. The underlying ordered pairs, ranges
+and control flow for intersections, weighted counts and positive
+reachability remain the same at the logical level.
+
+Group starts retain increasing order with ties. At a common start
+the group with the smaller physical end can now be first. Keep the
+existing crossing-aware interval search even for these ties. A
+previously nested logical catalog can require that search after
+grouping. The reverse implication needed by the stack aggregate
+is safe. If a later group overlaps an earlier one, its start is
+at or beyond the start of the earlier group's **last** logical
+piece by original sort order. If the groups nest, the later group
+lies wholly within that last piece. A grouped catalog accepted as
+stack-navigable cannot hide a logical crossing. A nonoverlapping
+group catalog likewise certifies nonoverlapping logical intervals.
+
+For a window, first report the logical pieces covering its left
+endpoint. Enumerate all later logical starts before the right
+endpoint. Among groups starting no later than the left endpoint
+only the last of those groups can still contain such a later start,
+again by logical order. Start there, computing the first eligible
+piece by division. Clip the output to the window. This covers
+intervals beginning within a long group even when the group starts
+well before the query.
+
+Let H be logical head count and G physical group count. Both variants
+store G+1 strictly increasing logical boundaries, encoded after
+subtracting the position, with residuals in [0,H−G]. `Search` finds
+the owner by a predecessor search in O(log(G+1)) inspected words.
+`Rank` additionally marks the first logical ID of each group in a
+bit vector. A packed prefix population per 64-bit word and the
+population through the target bit give the owning group in constant
+time. This uses the established [bitvector rank technique](https://users.dcc.uchile.cl/~gnavarro/ps/wea05.pdf).
+The two positions delimiting a group then need constant work. Point
+queries in physical-rank space use the existing parent links or
+subtree maximum search over G records, followed by constant work per
+match. Explicit reconstruction of the H ungrouped records is unnecessary.
+
+### Construction and wire
+
+Form groups in one scan with O(G) stored records. Rebuild navigation
+on the groups, including the existing fallback when an end crosses
+a previous interval. The rank variant also visits H/64 words rounded
+up. The prototype folds an existing index in memory, temporarily
+retaining its old directory. The opt-in
+`Relation::fold_spans(SpanIndex::Search)` or `SpanIndex::Rank`
+keeps a group catalog only if its full serialized cost with navigation
+and framing is **strictly smaller** on that axis. Otherwise retain
+the original catalog. An implicit all-singleton catalog stays implicit.
+An already grouped axis is left unchanged. CLI layout names accept
+an optional `-search` or `-rank` suffix after routing.
+
+In the eight-byte relation header, zero-based bytes five and six
+select the subject and receiver directories independently. ASCII 0
+keeps the previous layout, 1 appends the boundary column and 2 appends
+that column, packed marks and prefix populations. These extensions
+come after all existing columns, subject first. The old start,
+length and link columns now contain group records on active axes.
+Old readers requiring two zeros reject extensions. Existing images
+remain accepted. The writer emits the previous bytes by default.
+Neither the production format nor its APIs change.
+
+Validation checks increasing canonical boundaries from zero to H,
+a strict count reduction, exact rank columns when present, positive
+piece width, divisibility and domain coverage. Logical order follows
+by checking the last piece of each group against the first of the next.
+Consecutive mergeable groups are rejected. Navigation is verified
+on the group records before checking the logical incidence lists.
+No marks or directory entries are reconstructed for subsequent
+queries. Rank validation rebuilds a temporary reference bit vector.
+
+A structure check identified external knowledge of three span fields
+when accounting relied on serialized position. The span and incidence
+modules now register their own ordered columns with byte roles. The
+same registration drives serialization and all size totals. Group
+offsets, marks and prefix populations count as navigation. Every
+additional column contributes its own 17-byte framing charge. No
+baseline exceptions were added.
+
+**Revisiting the counterexample.** With D = 2ᵏ labels and one
+exceptional merge, the receiver groups cover [0,2) and [2,D), with
+logical boundaries 0, 1, D−1. For 10 ≤ k ≤ 21 the start, length
+and boundary columns each need one data word. The disjoint group
+links need none. The receiver extension including the four headers
+costs 92 bytes independently of D in this range. The search image
+costs 329 + 3Dk/8 versus 237 + (3Dk+D)/8 for the ungrouped run
+control. The grouped difference is 92 − D/8. At D = 65,536 the
+original 131,123-byte increase becomes an 8,100-byte reduction.
+Tests check serialized sizes, reopen and scans at k = 10, 12 and 16.
+
+### Verification and fixed structural study
+
+Enumerate all subsets of the 15 intervals on five ranks in logical
+order. Of 32,768 catalogs, 30,649 cover every rank and 11,839 admit
+grouping. Evaluate both grouping methods on these candidate catalogs
+even if tiny headers would cause rejection. In 488 cases the grouped
+catalog requires crossing search despite a nested logical catalog.
+Check each logical interval, point, certified unique result, early
+termination and clipped window against independent enumeration.
+Separate malformed cases exercise invalid widths, order, duplicated
+logical spans, framing and index data. Reopen a relation with both
+axes folded under all three incidence routes and verify six full
+orders, prefix probes, mixed-order intersection, bag-preserving
+witness counts and positive reachability. On the two structural
+training dumps, the unchanged default, reverse run and reverse minimum
+images were also compared byte by byte with the earlier frozen writer.
+
+Keep the same six synthetic shapes, two structural training inputs
+and previous fixed-price controls. Under reverse routing, build
+the ordinary run and exact minimum-count layouts, each ungrouped
+and with each of the two opt-in methods. Use one process per image
+on a shared machine with a 2 GiB ceiling. Keep every result, including
+when no axis accepts grouping. Check the old minimum image size and
+query counters against the hashed earlier ledger. Verify six complete
+scans by independent sorting after reopening. Probe all active
+keys with the earlier demand weights. Check the two-arm witness
+count for the first SPO predicate against the sum of squared degrees.
+For each of six orders take 1,024 row positions spaced by integer
+floor, seek the two-field prefix with its actual last ID and repeat
+with last ID plus one when representable. Check the sorted successor
+or exact absence. Metered inspections count repeated accesses and
+exclude validation. Peak RSS includes construction, open and checking.
+There is no elapsed-time objective.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/tilings.rs -o "$OUT/tilings"
+python3 -B study/tilings.py "$OUT/small-spans.jsonl" --exe "$OUT/tilings" --spans --controls results/rect/small.jsonl --n 1600
+python3 -B study/tilings.py "$OUT/spans.jsonl" --exe "$OUT/tilings" --spans --controls results/rect/structural.jsonl --sources "$SOURCE"
+python3 -B study/tilings.py "$OUT/spans.jsonl" --spans --controls results/rect/structural.jsonl
+```
