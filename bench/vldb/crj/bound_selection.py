@@ -23,6 +23,7 @@ CONTROL_HASHES = {
     "c2rpqs/272": "046492905e1a36cf90596ab9b90486ac107899d4ec47b49b5c40499ab1b71aca",
 }
 CONTROLS = tuple(CONTROL_HASHES)
+LADDER = (64, 32, 16, 8, 4, 2, 1)
 HISTORY = REFERENCE.parent.parent / "vldb-wave75"
 ARM = ("baseline", "unset", "bound")
 MAX_ROWS, MAX_BYTES = 1_000_000, 512 << 20
@@ -36,11 +37,14 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def design():
-    for cap, scheduler, keys in [
+def design(ladder=False):
+    cells = [
         (1024, "default", PRIMARY + CONTROLS), (1024, "meeting", PRIMARY),
         (128, "default", PRIMARY), (96, "default", PRIMARY),
-    ]:
+    ]
+    if ladder:
+        cells = [(cap, "default", PRIMARY) for cap in LADDER]
+    for cap, scheduler, keys in cells:
         forward = [(key, arm) for key in keys for arm in ARM]
         for mirror, order in enumerate((forward, reversed(forward))):
             for key, arm in order:
@@ -169,10 +173,12 @@ def capture(args):
     require(re.fullmatch("[0-9a-f]{40}", args.revision), "candidate revision")
     meta.update(revision=args.revision, baseline_worker=digest(args.baseline.read_bytes()),
                 candidate_worker=digest(args.candidate.read_bytes()))
+    if args.ladder:
+        meta["memory_ladder"] = list(LADDER)
     args.private.mkdir(mode=0o700)
     with (args.private / "runs.jsonl").open("x") as sink:
         print(json.dumps(meta, sort_keys=True, separators=(",", ":")), file=sink, flush=True)
-        for n, trial in enumerate(design(), 1):
+        for n, trial in enumerate(design(args.ladder), 1):
             if args.stop_before and time.time() >= args.stop_before:
                 print("end of assigned window", file=sys.stderr)
                 break
@@ -220,13 +226,16 @@ def plan_check(plan, bound):
 def verify(path):
     answers, meta = oracle()
     head, *rows = [json.loads(line) for line in path.read_bytes().splitlines()]
+    ladder = "memory_ladder" in head
+    if ladder:
+        meta["memory_ladder"] = list(LADDER)
     require(set(head) == set(meta) | {"revision", "baseline_worker", "candidate_worker"}
             and all(head[k] == v for k, v in meta.items()), "unexpected measurement protocol")
     require(re.fullmatch("[0-9a-f]{40}", head["revision"])
             and all(re.fullmatch("[0-9a-f]{64}", value) for value in
                     (*head["queries"].values(), head["baseline_worker"], head["candidate_worker"])),
             "invalid provenance")
-    expected = list(design())
+    expected = list(design(ladder))
     require(len(rows) == len(expected), "missing attempts")
     ordered, plans, outcomes = {}, {}, Counter()
     for row, trial in zip(rows, expected):
@@ -266,6 +275,7 @@ if __name__ == "__main__":
     for name in ("source", "store", "baseline", "candidate", "private"):
         run.add_argument(name, type=Path)
     run.add_argument("--revision", required=True)
+    run.add_argument("--ladder", action="store_true", help="lower-memory follow-up on the four primaries")
     run.add_argument("--stop-before", type=float, help="latest launch in Unix seconds")
     commands.add_parser("verify").add_argument("file", type=Path)
     args = parser.parse_args()

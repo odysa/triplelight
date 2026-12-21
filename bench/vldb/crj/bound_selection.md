@@ -169,3 +169,17 @@ diagnostic trace `path_selection=lookahead` records success,
 `selection_probes` gives the witness lookup count, and
 `selection_choices` counts proved choices excluding the final
 forced pattern. These counters exclude the scorer's own counts.
+
+### Conditional lower-memory diagnostic
+
+Before observing any streaming-worker result, fix a follow-up condition.
+If all four primaries match their independent bags in both passes of
+the enabled streaming arm at 96 MiB, run the same default-scheduler
+mirrored design at 64, 32, 16, 8, 4, 2 and 1 MiB. Keep all three arms,
+for 168 fresh workers in a separate ledger. Do not stop at the first
+failure or assume completion is monotone in budget. Record the lowest
+tested cap with two correct replies for each primary. Compare the sum
+of step output counts with each primary removed in turn to expose
+dependence on one case. Report the largest reservation and its fraction
+of the four separate peaks. A sum of per-query peaks does not measure
+concurrent or process memory.
