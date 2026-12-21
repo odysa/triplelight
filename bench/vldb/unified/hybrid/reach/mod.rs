@@ -102,6 +102,8 @@ pub struct Navigator<'a, const JOINT: bool> {
     mode: Projection,
     masks: [Mask; 2],
     positions: bool,
+    retire: bool,
+    defer: bool,
 }
 
 impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
@@ -128,12 +130,26 @@ impl<'a, const JOINT: bool> Navigator<'a, JOINT> {
             mode,
             masks,
             positions: false,
+            retire: false,
+            defer: false,
         })
     }
 
     /// Retain one interval per active list, including its inverse position.
     pub fn positions(mut self) -> Self {
         self.positions = true;
+        self
+    }
+
+    /// Retire a root when the ordered product will never pivot on it again.
+    pub fn retire(mut self) -> Self {
+        self.retire = true;
+        self
+    }
+
+    /// Avoid starting a cursor if the shared opposite cursor decides the pivot.
+    pub fn defer(mut self) -> Self {
+        self.defer = true;
         self
     }
 

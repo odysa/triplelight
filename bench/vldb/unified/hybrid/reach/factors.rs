@@ -128,10 +128,24 @@ impl<const J: bool> Navigator<'_, J> {
             return Ok(total);
         }
         let mut searches = Searches::new(p, schedule);
-        for &s in &demand.left.order {
-            let a = demand.left.by_class[&s];
-            for &t in &demand.right.order {
-                let b = demand.right.by_class[&t];
+        // Column-major pivots for a reverse-only search permute independent
+        // cursors, preserving the sequence of demands within each one.
+        let reverse = self.retire && schedule == Schedule::Reverse;
+        let (outer, inner) = if reverse {
+            (&demand.right, &demand.left)
+        } else {
+            (&demand.left, &demand.right)
+        };
+        let fixed = budget.used;
+        for &root in &outer.order {
+            let a = outer.by_class[&root];
+            for &other in &inner.order {
+                let b = inner.by_class[&other];
+                let [s, t] = if reverse {
+                    [other, root]
+                } else {
+                    [root, other]
+                };
                 let mass = a.checked_mul(b).ok_or(Failure::Overflow)?;
                 let due = mass - demand.diagonal.get(&[s, t]).copied().unwrap_or(0);
                 if due == 0 {
@@ -143,6 +157,12 @@ impl<const J: bool> Navigator<'_, J> {
                     total = total.checked_add(due).ok_or(Failure::Overflow)?;
                 }
                 stats.reused += u64::from(stats.events == before);
+            }
+            if self.retire {
+                searches.retire(root, &mut budget);
+                if matches!(schedule, Schedule::Forward | Schedule::Reverse) {
+                    debug_assert_eq!(budget.used, fixed);
+                }
             }
         }
         Ok(total)

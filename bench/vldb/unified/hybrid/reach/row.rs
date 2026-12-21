@@ -55,6 +55,11 @@ impl Row {
         }
     }
 
+    /// An in-progress list inherits the queue record removed on open.
+    pub(super) fn records(&self) -> usize {
+        1 + self.tails.len() + self.marked.len()
+    }
+
     fn resume<const J: bool>(
         &mut self,
         nav: &Navigator<J>,
