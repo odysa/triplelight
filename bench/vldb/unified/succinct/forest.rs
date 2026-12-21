@@ -12,6 +12,7 @@ mod cover;
 mod image;
 #[cfg(test)]
 mod tests;
+mod transpose;
 
 const LIMIT: usize = 1024;
 const SIGN: u32 = 1 << 31;

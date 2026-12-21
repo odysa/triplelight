@@ -3,7 +3,64 @@
 use super::{footprint, width, Sink, Sweep};
 use crate::contract::Work;
 
+/// Advance the PS runs for a subject's sorted predicate iterator. Both
+/// materialized labels and generated memberships use this same sink.
+struct Rows<'a> {
+    scan: &'a Sweep<'a>,
+    objects: Vec<u32>,
+    next: Vec<u32>,
+    pairs: Option<Vec<u32>>,
+    shift: usize,
+}
+
+impl Rows<'_> {
+    fn send<const TRANSPOSE: bool>(
+        &mut self,
+        s: u32,
+        predicates: impl Iterator<Item = u32>,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        for p in predicates {
+            if TRANSPOSE {
+                w.sorted += 1;
+            }
+            let range = self.scan.advance(&mut self.next, p, w);
+            if let Some(pairs) = &mut self.pairs {
+                w.buffered += range.len() as u64;
+                pairs.extend(self.objects[range].iter().map(|o| (o << self.shift) | p));
+            } else if !self.objects[range].iter().all(|&o| emit([s, p, o], w)) {
+                return false;
+            }
+        }
+        if let Some(pairs) = &mut self.pairs {
+            if !pairs.is_sorted() {
+                w.sorted += pairs.len() as u64;
+                pairs.sort_unstable();
+            }
+            let low = (1u32 << self.shift) - 1;
+            for &key in pairs.iter() {
+                if !emit([s, key & low, key >> self.shift], w) {
+                    return false;
+                }
+            }
+            pairs.clear();
+        }
+        true
+    }
+}
+
 impl Sweep<'_> {
+    fn source(&self, objects: Vec<u32>, pairs: Option<usize>, w: &mut Work) -> Rows<'_> {
+        Rows {
+            scan: self,
+            objects,
+            next: self.initial(w),
+            pairs: pairs.map(Vec::with_capacity),
+            shift: width(self.index.domain[1].len()),
+        }
+    }
+
     pub(super) fn predicates_first(&self, w: &mut Work, emit: &mut Sink) {
         let n = self.cuts.len();
         let m = self.cuts.ones();
@@ -102,12 +159,56 @@ impl Sweep<'_> {
         true
     }
 
+    /// The sum of the largest group under each predicate bounds every
+    /// subject degree. This admission test does not consume the stream.
+    pub(super) fn sop_bound(&self, w: &mut Work) -> usize {
+        let mut total = 0;
+        for p in 0..self.index.domain[1].len() {
+            let mut maximum = 0;
+            let edges = self.cuts.expand(self.index.p_rows(p, w), w);
+            self.cuts.runs(edges, w, |r, _| {
+                maximum = maximum.max(r.len());
+                true
+            });
+            total += maximum;
+        }
+        total
+    }
+
+    pub(super) fn transpose_scan(&self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
+        let Some(forest) = &self.index.forest else {
+            return false;
+        };
+        let n = self.cuts.len();
+        let p = self.index.domain[1].len();
+        let shift = width(p);
+        if footprint(n) > self.budget || sop && shift + width(self.index.domain[2].len()) > 32 {
+            return false;
+        }
+        let maximum = if sop { self.sop_bound(w) } else { 0 };
+        if n + p + maximum + forest.transpose_slots() > self.budget {
+            return false;
+        }
+        let objects = self.objects.restore(n, self.budget, w);
+        let mut rows = self.source(objects, sop.then_some(maximum), w);
+        forest.ordered(self.index, w, &mut |s, members, w| {
+            rows.send::<true>(s, members, w, emit)
+        });
+        true
+    }
+
     pub(super) fn subjects_first(&self, sop: bool, w: &mut Work, emit: &mut Sink) -> bool {
         let n = self.cuts.len();
         let m = self.cuts.ones();
         let predicates = self.index.domain[1].len();
         let shift = width(predicates);
         let signed = self.index.forest.is_some();
+        if signed
+            && std::env::var("TL_SUCCINCT_SOURCE").as_deref() == Ok("transpose")
+            && self.transpose_scan(sop, w, emit)
+        {
+            return true;
+        }
         let directory = if signed {
             self.index.domain[0].len()
         } else {
@@ -119,7 +220,6 @@ impl Sweep<'_> {
         {
             return false;
         }
-        let low = (1u32 << shift) - 1;
         let objects = self.objects.restore(n, self.budget, w);
         let (labels, ends) = if signed {
             self.transpose_programs(m, shift, w)
@@ -146,33 +246,12 @@ impl Sweep<'_> {
                 return false;
             }
         }
-        let mut pairs = Vec::with_capacity(maximum);
-        let mut next = self.initial(w);
+        let mut rows = self.source(objects, sop.then_some(maximum), w);
         let mut s = 0;
         self.subject_runs(&ends, m, w, |r, w| {
-            for &p in &labels[r] {
-                let range = self.advance(&mut next, p, w);
-                if sop {
-                    w.buffered += range.len() as u64;
-                    pairs.extend(objects[range].iter().map(|o| (o << shift) | p));
-                } else if !objects[range].iter().all(|&o| emit([s, p, o], w)) {
-                    return false;
-                }
-            }
-            if sop {
-                if !pairs.is_sorted() {
-                    w.sorted += pairs.len() as u64;
-                    pairs.sort_unstable();
-                }
-                for &key in &pairs {
-                    if !emit([s, key & low, key >> shift], w) {
-                        return false;
-                    }
-                }
-                pairs.clear();
-            }
+            let keep = rows.send::<false>(s, labels[r].iter().copied(), w, emit);
             s += 1;
-            true
+            keep
         });
         true
     }
