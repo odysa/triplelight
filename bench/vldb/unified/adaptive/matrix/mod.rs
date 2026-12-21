@@ -6,11 +6,12 @@ mod directory;
 mod margins;
 mod pairing;
 mod position;
+mod tiles;
 use super::{
     bands::{BandStripe, Bands, LocalSink},
     image::{guard, Input, Sink},
     packed::{Endpoints, SlotRanks},
-    tiles, Policy, Strategy,
+    Policy, Strategy,
 };
 use crate::contract::Work;
 use directory::Directory;

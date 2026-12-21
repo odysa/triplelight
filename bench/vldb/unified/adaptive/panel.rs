@@ -560,11 +560,14 @@ fn main() {
         scan_meter::degree::probe(&data, mode, cap, &trace).unwrap();
         return;
     }
-    if matches!(arm.as_str(), "disk" | "disk_direct") {
+    if matches!(
+        arm.as_str(),
+        "disk" | "disk_direct" | "disk_rotated" | "disk_minimum" | "disk_forward"
+    ) {
         let order = args.next().unwrap().parse().unwrap();
         let batch = args.next().unwrap().parse().unwrap();
         assert!(args.next().is_none());
-        scan_meter::probe(&data, order, batch, arm == "disk_direct").unwrap();
+        scan_meter::probe(&data, order, batch, &arm).unwrap();
         return;
     }
     if arm == "truth" {
@@ -575,11 +578,14 @@ fn main() {
         scan_meter::truth(source(&data), trace.as_deref());
         return;
     }
-    if matches!(arm.as_str(), "peek" | "peek_direct") {
+    if matches!(
+        arm.as_str(),
+        "peek" | "peek_direct" | "peek_rotated" | "peek_minimum" | "peek_forward"
+    ) {
         let batch = args.next().unwrap().parse().unwrap();
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
-        scan_meter::prefix::probe(&data, batch, &trace, arm == "peek_direct").unwrap();
+        scan_meter::prefix::probe(&data, batch, &trace, &arm).unwrap();
         return;
     }
     if matches!(arm.as_str(), "join_forest" | "join_repeat" | "join_peel") {

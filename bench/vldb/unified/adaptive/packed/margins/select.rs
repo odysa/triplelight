@@ -1,6 +1,9 @@
 //! Clip lexical suffixes and endpoint intervals on the packed values.
 //! Both coordinates are nondecreasing until the occurrence value falls.
-use super::{merge::Merge, Bound, Columns};
+use super::{
+    merge::{Merge, Planner, RunOrder},
+    Bound, Columns,
+};
 use crate::{
     adaptive::{
         image::{guard, Input},
@@ -12,6 +15,19 @@ use std::io;
 
 #[derive(Default)]
 pub(crate) struct Traversal {
+    pub(crate) order: RunOrder,
+    pub(crate) peers: u64,
+    pub(crate) natural: u64,
+    pub(crate) splits: u64,
+    pub(crate) jumps: u64,
+    pub(crate) followed: u64,
+    pub(crate) jump_reads: u64,
+    pub(crate) span: u64,
+    pub(crate) steps: u64,
+    pub(crate) table_reads: u64,
+    pub(crate) table_entries: u64,
+    pub(crate) setup_reads: u64,
+    pub(crate) peak_table_bytes: u64,
     pub(crate) parts: u64,
     pub(crate) slots: u64,
     pub(crate) runs: u64,
@@ -108,6 +124,7 @@ pub(in crate::adaptive) struct Cursor {
     base: u64,
     merge: Merge,
     ends: Vec<u8>,
+    arranged: bool,
     reverse: bool,
     ordering: bool,
 }
@@ -126,7 +143,9 @@ impl Traversal {
 
 impl Cursor {
     /// The leader has the smallest requested key. Advance just its
-    /// source. Every slot between the two cuts is also a match.
+    /// source. A stored run is a contiguous interval. A routed
+    /// run visits the accepted positions between its end points,
+    /// except for up to two skips over other accepted positions.
     pub(in crate::adaptive) fn next(
         &mut self,
         w: &mut Work,
@@ -134,16 +153,40 @@ impl Cursor {
     ) -> Option<[u64; 2]> {
         let (updates, duels) = self.merge.counters();
         let mut packed = Work::default();
+        let mut steps = 0;
+        let mut jump_reads = 0;
         let (value, rank, refill) = self.merge.next(
             &self.source.values,
-            |i| self.ends[i / 8] & (1 << (i % 8)) != 0,
+            |i, jump, has_jumps| {
+                if !self.arranged {
+                    steps = 1;
+                    return (i + 1, usize::from(self.ends[i / 8] & (1 << (i % 8)) != 0));
+                }
+                t.followed += u64::from(jump.is_some());
+                jump_reads = 4 * u64::from(has_jumps);
+                let bound = jump.unwrap_or(i + 1);
+                let (mut slot, mut owners) = (i, 0);
+                loop {
+                    // Bit 0 ends the current list. Bit 1 admits the next
+                    // physical slot after query clipping.
+                    let bits = self.ends[slot / 4] >> (2 * (slot % 4));
+                    owners += usize::from(bits & 1);
+                    steps += 1;
+                    slot += 1;
+                    if slot >= bound && bits & 2 != 0 {
+                        break (slot, owners);
+                    }
+                }
+            },
             &mut packed,
         )?;
+        t.steps += steps;
+        t.jump_reads += jump_reads;
         let (after, next) = self.merge.counters();
         t.tree((after - updates, next - duels), w);
         t.packed_reads += packed.read_bytes;
         w.read_bytes += packed.read_bytes;
-        t.cache(9 + 2 * u64::from(self.reverse) + u64::from(refill), w);
+        t.cache(9 + 2 * u64::from(self.reverse) + steps + jump_reads, w);
         if refill {
             t.refills += 1;
             w.buffered += 1;
@@ -176,6 +219,8 @@ impl Cursor {
         let filter = request.map(|q| Clipped::new(q, &source, w));
         let reverse = filter.as_ref().is_some_and(|f| f.leading != source.major);
         let mut merge = Merge::default();
+        let mut planner = Planner::new(if reverse { t.order } else { RunOrder::Stored }, n);
+        let arranged = planner.is_some();
         let mut mask = Vec::new();
         let mut packed = Work::default();
         let mut active = false;
@@ -186,13 +231,28 @@ impl Cursor {
             }
             let mut pair = [slot.value; 2];
             pair[source.major] = slot.owner as u64;
-            if filter.as_ref().is_some_and(|f| f.keep(pair)) {
+            let keep = filter.as_ref().is_some_and(|f| f.keep(pair));
+            t.chosen += u64::from(keep);
+            if let Some(plan) = planner.as_mut() {
+                plan.accept(&slot, keep, &mut merge)?;
+                if keep && mask.is_empty() {
+                    mask = vec![0u8; n.div_ceil(4)];
+                }
+                if !mask.is_empty() {
+                    let i = slot.index;
+                    if keep && i > 0 {
+                        mask[(i - 1) / 4] |= 2 << (2 * ((i - 1) % 4));
+                    }
+                    if slot.end {
+                        mask[i / 4] |= 1 << (2 * (i % 4));
+                    }
+                }
+            } else if keep {
                 if mask.is_empty() {
                     mask = vec![0u8; n.div_ceil(8)];
                 }
                 merge.accept(slot.index, slot.owner, slot.value, active)?;
                 active = true;
-                t.chosen += 1;
                 if slot.end {
                     mask[slot.index / 8] |= 1 << (slot.index % 8);
                 }
@@ -200,6 +260,21 @@ impl Cursor {
             Ok(())
         })?;
         guard(owners == source.peer.len())?;
+        if let Some(plan) = planner {
+            let before = packed.read_bytes;
+            let bill = plan.finish(n, &source.values, &mut packed, &mut merge)?;
+            t.setup_reads += packed.read_bytes - before;
+            t.natural += bill.original;
+            t.peers += bill.peers;
+            t.splits += bill.splits;
+            t.jumps += bill.jumps;
+            t.span += bill.span;
+            t.table_reads += bill.table_reads;
+            t.table_entries += bill.table_entries;
+            t.cache(bill.table_reads, w);
+            t.peak_table_bytes = t.peak_table_bytes.max(bill.scratch);
+            w.buffered += bill.table_entries;
+        }
         w.read_bytes += packed.read_bytes;
         t.packed_reads += packed.read_bytes;
         t.slots += n as u64;
@@ -220,6 +295,7 @@ impl Cursor {
             base,
             merge,
             ends: mask,
+            arranged,
             reverse,
             ordering,
         }))

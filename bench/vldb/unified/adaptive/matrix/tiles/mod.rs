@@ -1,13 +1,13 @@
 //! Nonempty 64 by 64 local submatrices. Each masked tile is serialized
 //! directly, including optional copies and exact opposite-group summaries.
 mod plan;
-use super::{
+use crate::adaptive::Prices;
+use crate::adaptive::{
     image::{guard, Field, Input, Sink},
     packed::ones,
     packed::Packed,
 };
 use crate::contract::Work;
-pub use plan::Prices;
 use plan::{groups, Demand, Masks, Plan};
 use std::io;
 

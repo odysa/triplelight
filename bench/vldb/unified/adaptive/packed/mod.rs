@@ -4,7 +4,7 @@
 mod axis;
 mod margins;
 pub(super) use margins::{Cursor, Ordered, Window};
-pub(crate) use margins::{Natural, Traversal};
+pub(crate) use margins::{Natural, RunOrder, Traversal};
 #[cfg(test)]
 mod tests;
 use super::image::{guard, Field, Input, Sink};
