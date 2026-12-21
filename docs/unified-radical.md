@@ -1012,3 +1012,52 @@ the streaming code was added. Each core mechanism now owns its own
 module tree. Independent executable studies and their Python drivers
 live in `radical/study/`. The index surface in `radical/mod.rs`
 and the common contract are unchanged.
+
+### Stream construction protocol
+
+First measure one million rows per synthetic graph. Each ordered
+subject contributes sixteen edges with the same four predicate groups
+as the first study. Identical, cluster, stripe and shift retain their
+earlier definitions. Unique and wide use the earlier affine object
+mapping with modulus 2²⁴ for compatibility with ten million rows.
+The multiplier is odd, making the mapping injective on this range.
+Wide also sets the high bit for alternate offsets. Compare whole
+input, independent blocks and boundary stitching, each with the
+reverse slot map. The block size is 65,536 distinct rows. Use two
+process starts in mirrored method order. The two real training sets
+run once per layout with structural results only.
+
+The measured interval includes generating sorted IDs or reading them,
+deduplication, grouping, sorter spill and merge, building every packed
+column and shortcut, writing the full output image and synchronizing
+its data. It excludes parsing RDF syntax, term assignment, initial SPO
+ordering and query service setup. Temporary file synchronization is not
+forced. The driver retains the scratch file until after writing the
+image, measures both logical length and allocated blocks, and removes
+the private directory after readback. A resident peak covers only the
+construction process. Each separate verification process opens its own
+image. For every order on generated data verify strict monotonicity,
+membership of each emitted triple using the generator formula, and
+the exact distinct count N. Since the generator produces N distinct
+triples, these three properties prove equality. On the real inputs
+compare every emitted triple against a separately sorted source.
+Readback latency is excluded.
+
+Require a successful initial ledger and the same executable before the
+ten million row phase. This phase measures one stitched build per
+cluster, shift, unique and wide graph. It omits the monolithic method
+whose memory scales with materialized source rows and sorting arrays.
+Keep the temporary file plus image below 850 MiB per build. The larger
+runs are single observations, so they describe feasibility only.
+The synthetic ID generator supports up to 2²⁴ rows. The Rust iterator
+itself has no such generator bound.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/ingest.rs -o "$OUT/ingest"
+python3 -B study/ingest.py "$OUT/ingest-1m.gz" --exe "$OUT/ingest" --sources "$SOURCE"
+python3 -B study/ingest.py "$OUT/ingest-1m.gz" > "$OUT/ingest-1m.json"
+python3 -B study/ingest.py "$OUT/ingest-10m.gz" --exe "$OUT/ingest" \
+  --large --prerequisite "$OUT/ingest-1m.gz"
+python3 -B study/ingest.py "$OUT/ingest-10m.gz" > "$OUT/ingest-10m.json"
+```
