@@ -49,7 +49,8 @@ class _Roster:
         self._owners = {}
         self._promoted = {}
         self._support = defaultdict(set)
-        self._dense = set()
+        self._dense = {}
+        self._reverse = arrivals.right
         self._postings = 0
         self._pointers = defaultdict(_Pointers)
         self._mask = None
@@ -67,7 +68,6 @@ class _Roster:
                 plan = "fold" if policy == "switch" else policy
                 self._mask = Masks(self._n, plan, stop_after=memo_stop)
             self._pos = {t: j for j, t in enumerate(columns)}
-            self._reverse = arrivals.right
         self.fields = Counter(contact_group_skips=0, contact_direct_skips=0, contact_paid=0,
                               contact_local_hops=0, contact_ordinal_checks=0,
                               contact_index_bytes=_index(m, self._n, len(self._after), policy))
@@ -113,9 +113,14 @@ class _Roster:
             else:
                 self._postings += 1
         self._support[v].add(t)
-        if (self.policy in ("dense", "runs", "bits", *PACKED) and self._n > 1
-                and 2 * len(self._support[v]) >= self._n):
-            self._dense.add(v)
+        if v in self._dense:
+            self._dense[v].add(t)
+        elif (self.policy in ("dense", "runs", "bits", *PACKED) and self._n > 1
+              and 2 * len(self._support[v]) >= self._n):
+            # A layer sees retained evidence in *all* columns at birth.
+            # If priming later stalls, it can contain more than the
+            # directory count used for the universal test.
+            self._dense[v] = {u for u in self._columns if v in self._reverse[u]}
 
     def _cover(self, v):
         if self.policy in ("prefix", "double") or self._full or self._released:
@@ -179,10 +184,10 @@ class _Roster:
                 self._until += 1
             self._after_rank = self._until
             return True
-        if self._lock is not None and t in self._support[self._lock]:
+        if self._lock is not None and t in self._dense[self._lock]:
             self.fields["rank_dense_jumps"] += 1
             self._until = j + 1
-            while self._until < self._n and self._columns[self._until] in self._support[self._lock]:
+            while self._until < self._n and self._columns[self._until] in self._dense[self._lock]:
                 self._until += 1
             return True
         return False
@@ -309,13 +314,21 @@ class _Roster:
         return self.fields
 
 
-def replay(job, rows, columns, closure, policy, *, release=None, renewal=None, **limits):
+def replay(job, rows, columns, closure, policy, *, release=None, renewal=None, carried=None, **limits):
     seen = _Observed(job)
     buckets = {}
     for t in columns:
         if seen.right[t]:
             buckets.setdefault(next(iter(seen.right[t])), []).append(t)
     ordered = [t for bucket in buckets.values() for t in bucket]
+    prepaid = Counter()
+    if carried is not None:
+        # Preserve original bucket order even if a retired column was
+        # its group's earliest member. Whole-row replacements still
+        # project onto *all* target IDs, including retired columns.
+        expired, credits = carried
+        ordered = [t for t in ordered if t not in expired]
+        prepaid.update(credits)
     opened = [s for s in rows if seen.left.get(s)]
     if renewal is not None:
         if release is not None:
@@ -323,7 +336,6 @@ def replay(job, rows, columns, closure, policy, *, release=None, renewal=None, *
         labels = [next(iter(seen.left[s])) for s in opened]
         renewal.install(opened, labels, ordered, limits.get("slot_width", 31))
     roster = _Roster(policy, ordered, seen, len(rows), renewal=renewal, **limits)
-    prepaid = Counter()
     fields = Counter(preclosed=0, closed_rows=0, closed_columns=0, forward_pairs=0,
                      future_pairs=0, replaced_pairs=0, negative_pairs=0)
 

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from ..oracle.cut import minimum
-from . import activation_dispatch, rank_dispatch
+from . import activation_dispatch, rank_dispatch, rent
 from .probe_traces import _Replay
 from .rectangle_checks import _staircase
 from .traces import _expect
@@ -142,7 +142,7 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
     ranked = policy in ("double", "prefix", "universal", "dense", "runs", "bits",
                         *rank_dispatch.PACKED)
     rank_fields = {}
-    active = ranked or policy in ("frontier", "pivot")
+    active = ranked or policy in ("frontier", "pivot", *rent.ADAPTIVE)
     graph, distinct, bag_size, scalar, inverse = _input(data, ordinal, sweep, factors, plan)
     m, n = map(len, distinct)
     transpose = m < n
@@ -180,7 +180,10 @@ def _trial(data, ordinal, sweep, mode, factors, stats, plan, log, trace, *, poli
         if proof is None or proof[1] != (key[1] in closure[key[0]]):
             raise ArithmeticError("bulk certificate hides an unresolved or wrong answer")
     if active or policy == "retire":
-        if not active:
+        if policy in rent.ADAPTIVE:
+            visited, decisions, rank_fields = rent.replay(job, rows, columns, closure, policy)
+            changes = {}
+        elif not active:
             visited, decisions, changes = _retire(job, rows, columns, visited, closure)
         elif certified:
             visited, decisions, changes = [], [], activation_dispatch.fields()
@@ -231,7 +234,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("private", type=Path)
     policies = ("sample", "live", "groups", "retire", "frontier", "pivot", "double",
-                "prefix", "universal", "dense", "runs", "bits", *rank_dispatch.PACKED)
+                "prefix", "universal", "dense", "runs", "bits", *rank_dispatch.PACKED,
+                *rent.ADAPTIVE)
     parser.add_argument("--policy", choices=policies, default="sample")
     args = parser.parse_args()
     print(json.dumps(audit(args.private, policy=args.policy), indent=2, sort_keys=True))
