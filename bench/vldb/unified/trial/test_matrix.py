@@ -159,3 +159,55 @@ class Cases(unittest.TestCase):
         ):
             request.write_text(json.dumps({**conf, **change}))
             execute(f"misuse-{n}", command, "failed")
+
+
+class Focus(unittest.TestCase):
+    def test_exact_postings_and_triangles(self):
+        from random import Random
+
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "sample"
+            graph = [
+                (s, p, o) for s in range(11) for p in (4, 7, MAX) for o in range(13)
+            ]
+            graph.extend([(MAX, 4, MAX), (0, 4, 1 << 63), (7, 7, MAX)])
+            for seed in range(20):
+                rng = Random(seed)
+                rows = sorted(rng.sample(graph, 150))
+                path.write_bytes(b"".join(SPO.pack(*r) for r in rows))
+                full = Reference(path, 7, seed)
+                subset = Reference(path, 7, seed, len(rows))
+                self.assertLess(len(subset.rows), len(rows))
+                self.assertEqual(full.sample, subset.sample)
+                for ref in (full, subset):
+                    ref.ordered()
+                    ref.neighbors()
+                    ref.triangles()
+                keep = [
+                    (q, dict(a, slot=None))
+                    for q, a in zip(full.questions, full.answers)
+                    if not a["cohort"].startswith("full-")
+                    and a["cohort"] not in {"mask-0", "mask-1", "mask-2", "mask-4"}
+                ]
+                self.assertEqual(
+                    keep,
+                    [
+                        (q, dict(a, slot=None))
+                        for q, a in zip(subset.questions, subset.answers)
+                    ],
+                )
+
+    def test_invalid_or_over_budget(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "sample"
+            r = SPO.pack(0, 1, 2)
+            for raw in (
+                b"",
+                r + r,
+                r + b"!",
+                r + SPO.pack(0, 1, 3),
+                r + SPO.pack(0, 1, 0),
+            ):
+                path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    Reference(path, 2, 31, 1)

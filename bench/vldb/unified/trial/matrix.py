@@ -35,7 +35,24 @@ GAPS = {
     for name in ("G-role-span", "G-joint-span")
     for gap in ("bounded", "aliases", "owners")
 }
+VARIANTS = {
+    "D-fixed": (
+        "D-span",
+        dict(
+            TL_SUCCINCT_SWEEP="all",
+            TL_SUCCINCT_ROUTE="fan",
+            TL_SUCCINCT_SPILL="pair",
+            TL_SUCCINCT_POS="compact",
+            TL_SUCCINCT_SELECT="table",
+        ),
+    ),
+    **{
+        f"G-build-{mode}": ("G-role-span-bounded", {"TL_FIBER_BUILD": mode})
+        for mode in ("subjects", "refine", "bands", "ranked")
+    },
+}
 ABLATIONS = (
+    *VARIANTS,
     *GAPS,
     *WALKS,
     *CUTS,
@@ -58,6 +75,8 @@ ABLATIONS = (
 
 
 def engine(arm):
+    if arm in VARIANTS:
+        return engine(VARIANTS[arm][0])
     if arm in GAPS:
         return engine(GAPS[arm][0])
     if arm in WALKS:
@@ -68,6 +87,9 @@ def engine(arm):
 
 
 def options(arm):
+    if arm in VARIANTS:
+        base, flags = VARIANTS[arm]
+        return dict(options(base), **flags)
     if arm in GAPS:
         name, gap = GAPS[arm]
         return dict(options(name), TL_FIBER_GAP=gap)
