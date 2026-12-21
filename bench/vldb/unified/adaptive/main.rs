@@ -48,6 +48,20 @@ fn main() {
         (projected.terminals, projected.planes, projected.budget),
         (0, 0, 0)
     );
+    let mut repeated = 0;
+    let shared = owners.bounded(
+        &view,
+        1,
+        [0, u64::MAX],
+        Some(bytes.len() as u64),
+        &mut work,
+        |_, m, n| {
+            assert_eq!(m, 1);
+            repeated += n;
+        },
+    );
+    assert_eq!(found, repeated);
+    assert!(shared.axis_charge + shared.leaf_charge <= shared.axis_floor);
     loaded.endpoint_counts(1, [0, 0, 0], &mut work, |_, _, _| {
         panic!("expected no endpoint")
     });

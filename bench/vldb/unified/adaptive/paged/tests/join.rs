@@ -175,6 +175,7 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
     let mut limit = u64::MAX;
     let mut direct = 0;
     let mut charged = 0;
+    let mut ceiling = 0;
     for mode in [
         Sharing::Pages,
         Sharing::Stars,
@@ -185,6 +186,8 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
         Sharing::Sweep,
         Sharing::Proof,
         Sharing::Admit,
+        Sharing::Coalesce,
+        Sharing::Hybrid,
     ] {
         let mut source = fresh();
         let mut t = Traffic::default();
@@ -211,6 +214,9 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
             floor,
             cap,
             measured,
+            axis_floor,
+            axis_charge,
+            leaf_charge,
             ..
         } = stats;
         let price = join.projected + row_labels + column_labels;
@@ -231,6 +237,11 @@ fn compare_batch(image: &[u8], queries: &[[u64; 4]], stop: usize) {
                 assert!(measured <= cap && cap <= floor);
                 assert_eq!(direct - charged + measured, t.local.read_bytes);
                 assert!(t.local.read_bytes <= direct);
+                ceiling = t.local.read_bytes;
+            }
+            Sharing::Coalesce | Sharing::Hybrid => {
+                assert!(axis_charge + leaf_charge <= axis_floor);
+                assert!(t.local.read_bytes + axis_floor - axis_charge - leaf_charge <= ceiling);
             }
         }
         assert!(unique_stars <= 2 * queries.len());

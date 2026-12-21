@@ -15,6 +15,7 @@ import page_check
 import panel
 import planes_model
 from panel import require
+import rank_model
 import signature_model
 import sweep_model
 
@@ -26,8 +27,10 @@ SIGNATURE_METHODS = ("many_stars","many_classes","many_cut")
 PLANES = "tl-batch-3"
 PLANE_METHODS = ("many_stars","many_cut","many_ranks","many_planes")
 SWEEP = "tl-batch-4"
+RANKS = "tl-batch-5"
 SCHEDULES = {VERSION:METHODS,SIGNATURES:SIGNATURE_METHODS,PLANES:PLANE_METHODS,
-             SWEEP:("many_stars","many_sweep","many_proof","many_admit")}
+             SWEEP:("many_stars","many_sweep","many_proof","many_admit"),
+             RANKS:("many_admit","many_coalesce","many_hybrid")}
 CASES = (*join_panel.CASES,"fan")
 SIGNATURE_CASES = (*CASES,"patch")
 
@@ -102,6 +105,11 @@ def verify(row,build):
     if "bound" in build and plan in build["bound"]:
         for key,value in build["bound"][plan].items():
             require(cost[key]==value,f"{key} {cost[key]} vs {value}")
+    if "rank" in build and plan!="many_admit":
+        for key,value in build["rank"][plan].items():
+            require(cost[key]==value,f"{key} {cost[key]} vs {value}")
+        for key in ("cap","floor","considered","qualified","measured"):
+            require(cost[key]==build["bound"]["many_admit"][key],"changed admission")
 
 
 def run(args):
@@ -138,9 +146,12 @@ def run(args):
                         row["projection"] = signature_model.forecast(source,queries,data["rows"],args.cap,args.mode)
                     if version==PLANES:
                         row["words"] = planes_model.forecast(source,queries,data["rows"],args.cap,args.mode)
-                    if version==SWEEP:
+                    if version in (SWEEP,RANKS):
                         row["bound"] = sweep_model.forecast(source,queries,data["rows"],args.cap,args.mode,leaves)
+                    if version==SWEEP:
                         row["bound"]["many_sweep"] = planes_model.forecast(source,queries,data["rows"],args.cap,args.mode)["many_planes"]
+                    if version==RANKS:
+                        row["rank"] = rank_model.forecast(source,queries,data["rows"],args.cap,args.mode,leaves)
                     build = row
                     append(row)
                     for pos,plan in enumerate(methods+methods[::-1]):
@@ -173,7 +184,8 @@ def replay(path):
         answers = build["forecast"]["answers"]
         require(("projection" in build)==(head["format"] in (SIGNATURES,PLANES)),"missing price check")
         require(("words" in build)==(head["format"]==PLANES),"missing word check")
-        require(("bound" in build)==(head["format"]==SWEEP),"missing sweep check")
+        require(("bound" in build)==(head["format"] in (SWEEP,RANKS)),"missing sweep check")
+        require(("rank" in build)==(head["format"]==RANKS),"missing rank check")
         require(len(answers)==len(build["queries"])>0,"trace")
         for i,(r,arm) in enumerate(zip(plans,plan,strict=True)):
             require(r["position"]==i and r["task"]==arm and r["case"]==case,"trace")
@@ -181,6 +193,9 @@ def replay(path):
         if head["format"]==SWEEP:
             sweep_model.compare(plans[:4])
             sweep_model.compare(plans[4:][::-1])
+        if head["format"]==RANKS:
+            rank_model.compare(plans[:3],build["rank"])
+            rank_model.compare(plans[3:][::-1],build["rank"])
         for arm in methods:
             pair = [r for r in plans if r["task"]==arm]
             costs = [r["events"][0] for r in pair]
@@ -205,6 +220,7 @@ def main():
     group.add_argument("--cut",dest="version",action="store_const",const=SIGNATURES)
     group.add_argument("--planes",dest="version",action="store_const",const=PLANES)
     group.add_argument("--sweep",dest="version",action="store_const",const=SWEEP)
+    group.add_argument("--ranks",dest="version",action="store_const",const=RANKS)
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
     args = p.parse_args()

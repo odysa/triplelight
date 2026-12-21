@@ -511,6 +511,8 @@ fn main() {
             | "many_sweep"
             | "many_proof"
             | "many_admit"
+            | "many_coalesce"
+            | "many_hybrid"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());
