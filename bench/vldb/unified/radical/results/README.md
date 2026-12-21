@@ -122,3 +122,68 @@ on these graphs.
 cd bench/vldb/unified/radical
 python3 -B ledger.py results/local-1m.gz | cmp - results/local-1m.json
 ```
+
+## Single incidence mapping
+
+At revision 8b645a5fffced97ff1c4fdc11a8093519c2375fa the third
+[ledger](cycles-1m.gz) and [summary](cycles-1m.json) compare six variants.
+All 96 processes and 576 full reopened scans succeeded. The two single
+directions have identical serialized sizes in this sample. A permutation
+and its inverse have the same cycle lengths. Packed shortcut distributions
+can differ on other instances.
+
+| Graph | Balanced two maps | Balanced single | Flat two maps | Flat single |
+|---|---:|---:|---:|---:|
+| identical | 0.00024 | 0.00028 | 2.65653 | 2.96297 |
+| cluster | 1.90602 | 1.66475 | 5.24523 | 3.93278 |
+| stripe | 5.24523 | 3.93277 | 5.24523 | 3.93277 |
+| five | 3.65358 | 2.92300 | 5.85647 | 4.41902 |
+| hub | 10.09596 | 8.61944 | 10.37720 | 8.68975 |
+| random | 9.90646 | 8.21902 | 9.90646 | 8.21902 |
+| wide | 15.40646 | 13.71900 | 15.40646 | 13.71900 |
+| GO-basic subset | 8.58626 | 7.22408 | 7.19698 | 5.73108 |
+| Citations | 4.58844 | 3.52389 | 4.42831 | 3.35621 |
+
+Index B/t includes all framing and shortcuts. Adding the unchanged
+dictionary to the flat single layout gives 8.80161 B/t for GO-basic
+and 3.79612 for citations. Their sampled predecessor arrays consume
+9,504 and 52,392 bytes, respectively. The flat single layout pays more
+on identical neighborhoods, as predicted for a dense incidence matrix.
+
+**Inverse lookup is expensive.** The following shared-host medians
+use the balanced grammar. F and R indicate the direction of the direct
+slot map. Forward and reverse report complete adjacency calls. The
+intersection column counts common subjects without emitting them.
+
+| Graph | Map | Forward ns | Reverse ns | Intersection ns | Star ms | Open ms |
+|---|---|---:|---:|---:|---:|---:|
+| cluster | both | 1,042 | 1,042 | 417 | 3.55 | 7.99 |
+| cluster | F | 2,792 | 3,459 | 5,020 | 44.54 | 67.71 |
+| cluster | R | 5,250 | 2,000 | 2,292 | 96.79 | 68.94 |
+| stripe | both | 584 | 1,625 | 1,959 | 4.65 | 14.88 |
+| stripe | F | 1,709 | 84,916 | 164,584 | 76.46 | 587.95 |
+| stripe | R | 7,479 | 33,542 | 65,042 | 286.84 | 634.11 |
+| random | both | 792 | 209 | 583 | 4.66 | 55.18 |
+| random | F | 667 | 625 | 2,708 | 4.90 | 693.54 |
+| random | R | 7,312 | 375 | 875 | 165.93 | 640.75 |
+
+On stripes, the F map reduces bytes by 25% but reads 20,999,168
+logical bytes for 127 reverse probes, against 748,200 with two maps.
+Even the R version reads 8,764,392 bytes. Its direct slot lookup still
+has to recover a head by binary search. Random labels each have exactly
+one owner, removing this search for the forward direction. The F version
+then reads exactly the same number of logical bytes as two maps on
+forward probes and star counts, despite timing variation. Opening
+validates every incidence, so the cost of an inverse walk is paid at
+least once per token.
+
+On the flat GO-basic layout, the F map raises logical reads for the
+three two-arm counts from 13,629,552 to 97,040,016. The R map raises
+them to 253,836,504. All three versions emit the same bag count and
+reconstruct zero full triples. The storage reduction fails to guarantee
+an execution benefit.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B ledger.py results/cycles-1m.gz | cmp - results/cycles-1m.json
+```
