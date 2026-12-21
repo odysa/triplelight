@@ -2,10 +2,7 @@
 //! The reader owns proof construction. This module only admits storage,
 //! pins the allocation during a fold and drops it with the prior epoch.
 use super::{Charge, DiskIndex, Key, Pool, Reservation, Residents, tracing};
-use crate::disk_index::{
-    certified::Marks,
-    reader::{TailFrame, TailRange},
-};
+use crate::disk_index::reader::{Marks, TailFrame, TailRange};
 use std::{
     io,
     sync::{Arc, OnceLock},
@@ -41,27 +38,27 @@ impl Pool {
         patches: bool,
     ) -> io::Result<Option<Arc<Checked>>> {
         let limit = (self.limit / 8).min(1 << 20);
-        let Some(bits) = Marks::bytes(ranks)
-            .and_then(|b| b.checked_add(size_of::<Checked>() + 64))
-            .filter(|&b| b <= limit)
+        let overhead = size_of::<Checked>() + 64;
+        let Some((bitmap, extra, allocate)) = limit
+            .checked_sub(overhead)
+            .and_then(|budget| Marks::plan(owner, ranks, patches, budget))
         else {
             return Ok(None);
         };
         if let Some(hit) = self.resident()?.pin_marks() {
             return Ok(Some(hit));
         }
-        let patches = patches && Marks::patch_charge() <= limit - bits;
-        let extra = if patches { Marks::patch_charge() } else { 0 };
+        let bits = bitmap + overhead;
         let Some((charge, generation)) = self.reserve(bits + extra, Reservation::Coverage)? else {
             return Ok(None);
         };
-        let Some(marks) = Marks::new(owner, ranks, patches) else {
+        let Some(marks) = allocate() else {
             return Ok(None);
         };
         Ok(self.resident()?.install_marks(generation, || {
             if tracing() {
                 eprintln!("packed_certificate_pool bytes={bits} ranks={ranks}");
-                if patches {
+                if extra > 0 {
                     eprintln!("packed_patch_pool bytes={extra}");
                 }
             }

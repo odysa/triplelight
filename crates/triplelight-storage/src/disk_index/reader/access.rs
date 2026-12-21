@@ -2,8 +2,9 @@
 //! Preserve the cost of shared frames even when a speculative projection
 //! declines a mixed donor and the checked decoder must read both again.
 use super::{
-    super::{certified::Proof, shared},
+    super::shared,
     TailSource,
+    certified::Proof,
     donor::Credit,
 };
 use std::sync::OnceLock;

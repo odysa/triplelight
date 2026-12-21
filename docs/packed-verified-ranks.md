@@ -46,6 +46,13 @@ flowchart LR
     V --> O
 ```
 
+The integrated reader keeps the proof state behind the same boundary
+as physical validation. Only the reader can publish or trim a rank.
+The packed pool can account for, allocate and pin the opaque marks,
+then discard them on an epoch change. The earlier measured builds
+exposed the proof operations to the whole disk index. The narrower
+interface changes no charge, check or stored byte.
+
 ## Validity and memory
 
 Let consecutive directory entries end with $(p,o,a)$ and $(p,o,b)$.

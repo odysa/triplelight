@@ -17,22 +17,29 @@ pub(super) enum Proof {
 /// Charged storage is created by the index's packed pool. Only the reader
 /// can mark a rank. Publication is monotone, so concurrent cold scans can
 /// duplicate reads but cannot expose a provisional lane.
-pub(super) struct Marks {
+pub(in crate::disk_index) struct Marks {
     owner: u64,
     words: Box<[AtomicU64]>,
     patches: Option<Box<patches::Table>>,
 }
 
 impl Marks {
-    pub(super) fn bytes(ranks: usize) -> Option<usize> {
-        ranks.div_ceil(64).checked_mul(size_of::<AtomicU64>())
+    /// Quote the bitmap and optional table together. Pin the allocation
+    /// recipe to those exact charges across the caller's reservation.
+    pub(in crate::disk_index) fn plan(
+        owner: u64,
+        ranks: usize,
+        patches: bool,
+        budget: usize,
+    ) -> Option<(usize, usize, impl FnOnce() -> Option<Self>)> {
+        let bits = ranks.div_ceil(64).checked_mul(size_of::<AtomicU64>())?;
+        let remaining = budget.checked_sub(bits)?;
+        let patches = patches && patches::Table::charge() <= remaining;
+        let extra = if patches { patches::Table::charge() } else { 0 };
+        Some((bits, extra, move || Self::new(owner, ranks, patches)))
     }
 
-    pub(super) fn patch_charge() -> usize {
-        patches::Table::charge()
-    }
-
-    pub(super) fn new(owner: u64, ranks: usize, patches: bool) -> Option<Self> {
+    fn new(owner: u64, ranks: usize, patches: bool) -> Option<Self> {
         let len = ranks.div_ceil(64);
         let mut words = Vec::new();
         words.try_reserve_exact(len).ok()?;
@@ -147,6 +154,28 @@ impl Span<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn allocation_uses_only_the_quoted_bitmap_and_optional_table() {
+        let table = patches::Table::charge();
+        for ranks in [1usize, 64, 65] {
+            let words = ranks.div_ceil(64);
+            let bytes = words * size_of::<AtomicU64>();
+            assert!(Marks::plan(3, ranks, true, bytes - 1).is_none());
+            for (patches, room, charge) in [
+                (true, bytes, 0),
+                (true, bytes + table - 1, 0),
+                (true, bytes + table, table),
+                (false, bytes + table, 0),
+            ] {
+                let (bitmap, extra, allocate) = Marks::plan(3, ranks, patches, room).unwrap();
+                let marks = allocate().unwrap();
+                assert_eq!((bitmap, extra), (bytes, charge));
+                assert_eq!(marks.words.len(), words);
+                assert_eq!(marks.patches.is_some(), charge != 0);
+            }
+        }
+    }
 
     #[test]
     fn every_alignment_and_terminal_id() {

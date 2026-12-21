@@ -114,7 +114,7 @@ impl Interval<'_> {
         }
     }
 
-    pub(in crate::disk_index) fn source(self) -> super::Proof {
+    pub(in crate::disk_index::reader) fn source(self) -> super::Proof {
         if self.patch.is_some() {
             super::Proof::Patched
         } else {

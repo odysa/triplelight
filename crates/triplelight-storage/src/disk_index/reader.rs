@@ -2,11 +2,15 @@
 //! uncached verification runs share all decoding and integrity checks.
 
 mod access;
+mod certified;
 mod donor;
 mod fetch;
 
+// The packed pool owns the allocation and its lifetime. Only this
+// reader can establish a proof from validated physical frames.
+pub(super) use certified::Marks;
 use super::{
-    BLOCK_ROWS, DiskIndex, READ_INDEX, SupportedWidth, Width, certified, decode_row, invalid,
+    BLOCK_ROWS, DiskIndex, READ_INDEX, SupportedWidth, Width, decode_row, invalid,
     read_exact_at_traced, row_bytes, timed_read,
 };
 use crate::{block_codec, model::TermId};
@@ -483,7 +487,7 @@ impl DiskIndex<3> {
     /// checked output in this thread's block memo.
     pub(super) fn fold_frames<'a>(
         &self, prefix: [TermId; 2], span: impl Into<TailRange<'a>>, direct: bool,
-        marks: Option<&certified::Marks>, check: &dyn Fn(),
+        marks: Option<&Marks>, check: &dyn Fn(),
         mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
     ) -> io::Result<usize> {
         let (range, windows, read_limit) = match span.into() {

@@ -129,7 +129,11 @@ fn exercise(version: IndexVersion, patches: bool) {
             .is_err()
     );
     assert_eq!(scan(&index, FULL, FULL), 0);
-    let charge = size_of::<Checked>() + 64 + 8 + if patches { Marks::patch_charge() } else { 0 };
+    let (bitmap, table, _) =
+        Marks::plan(index.instance, index.block_count(), patches, pool.limit).unwrap();
+    assert_eq!(bitmap, 8);
+    assert_eq!(table > 0, patches);
+    let charge = size_of::<Checked>() + 64 + bitmap + table;
     let extra = usize::from(patches);
     assert_eq!(available() + charge, pool.limit);
     let before = cache_trace_snapshot();
