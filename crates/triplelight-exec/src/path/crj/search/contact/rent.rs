@@ -51,7 +51,7 @@ impl Decision {
         self.remaining = m as u64 * live as u64;
         self.restore = match plan {
             Plan::Replay => Some(Plan::Paid),
-            Plan::Restore => Some(Plan::Full),
+            Plan::Restore | Plan::Recover => Some(Plan::Full),
             _ => None,
         };
         self.state = if plan != Plan::Forecast {
@@ -63,6 +63,8 @@ impl Decision {
         };
         if self.ranked() {
             Plan::Switch
+        } else if plan == Plan::Recover {
+            Plan::Compact
         } else {
             Plan::Retire
         }

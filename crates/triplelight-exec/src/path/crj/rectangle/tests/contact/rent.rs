@@ -51,6 +51,14 @@ fn profile(name: &str, n: u64) {
         let ranked = trial(Strategy::ContactSwitch);
         let forecast = trial(Strategy::ContactForecast);
         let rent = trial(Strategy::ContactRent);
+        if n == 127 && matches!(name, "anchor" | "credit") {
+            let control = trial(Strategy::ContactRestore);
+            let recovered = trial(Strategy::ContactRecover);
+            for line in [&control, &recovered] {
+                println!("contact_recover {name} {n} {sweep:?} {line}");
+            }
+            super::window::recovered(&control, &recovered);
+        }
         for record in [&retired, &ranked, &forecast, &rent] {
             println!("contact_rent {name} {n} {sweep:?} {record}");
             for field_name in [

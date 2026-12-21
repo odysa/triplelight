@@ -31,6 +31,7 @@ pub(in crate::path::crj) enum Plan {
     Sorted,
     Window,
     Compact,
+    Recover,
     Frontier,
     Pivot,
     Double,
@@ -47,7 +48,7 @@ pub(in crate::path::crj) enum Plan {
 
 impl Plan {
     fn windowed(self) -> bool {
-        matches!(self, Self::Window | Self::Compact)
+        matches!(self, Self::Window | Self::Compact | Self::Recover)
     }
 
     fn linked(self) -> bool {
@@ -55,7 +56,7 @@ impl Plan {
     }
 
     fn deferred(self) -> bool {
-        matches!(self, Self::Replay | Self::Restore)
+        matches!(self, Self::Replay | Self::Restore | Self::Recover)
     }
 
     fn adaptive(self) -> bool {
@@ -100,6 +101,7 @@ impl Plan {
             Self::Sorted => "sorted",
             Self::Window => "window",
             Self::Compact => "compact",
+            Self::Recover => "recover",
             Self::Frontier => "frontier",
             Self::Pivot => "pivot",
             Self::Double => "double",
