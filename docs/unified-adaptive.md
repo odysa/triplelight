@@ -3516,3 +3516,84 @@ the local axes and scatter as potentially expensive operations.
 python3 -B "$d/batch_panel.py" "$new_words" --binary /tmp/tl-panel --input "$registered_dumps" --planes
 python3 -B "$d/batch_panel.py" --replay "$d/evidence/planes-v22.jsonl"
 ```
+
+## Revision 23. A safe bound on local index reads
+
+The [sequential reader](../bench/vldb/unified/adaptive/packed.rs)
+consumes each packed word at most once. A reservoir of 128 bits
+handles every width through 64, including codes that cross word
+boundaries. The iterator charges the whole field up front, even
+when the rest of an axis is irrelevant. Apply this reader to
+the local axes, band ends and target ranks. Together with the
+preceding word traversal this visits only disjoint fields and a
+subset of the occurrence planes. It charges at most the size C
+of the entire strip for one such predicate projection. The
+shared predicate lookup precedes the comparison on both routes.
+
+```text
+Before    chosen predicate -> project ranks or scan physical words
+
+After     pure strip bounds and request lists -> lower bound L
+                  L >= C -> sequential fields, selective source planes
+                  L <  C -> original direct projection per request
+              mixed strip -> original direct projection per request
+```
+
+For the [decision](../bench/vldb/unified/adaptive/paged/read/batch.rs)
+restrict attention to a strip with one predicate, one part and
+the band representation. Its bounding box gives the exact
+minima and maxima of each axis. For a clipped nonempty request
+the direct implementation first reads a four-byte length and
+two endpoint IDs, charging at least 4 + 2×9 = 22 nominal bytes.
+Every clipped source then incurs a lower-bound lookup of 13
+bytes and an ID comparison costing at least 9. Even an absent
+label has a successor because it lies inside the bounds. If a
+clipped source equals either extreme, the source lookup must
+succeed and the direct method also probes every clipped target.
+
+Write aᵢ = 1 when a source at one of the bounds is present.
+For the nonempty clipped requests let L = 22∑(1+|Xᵢ|+aᵢ|Yᵢ|).
+Admit the sweep only if L≥C. The measured sweep charge must then
+be at most C, and the direct charge at least L. Other strips
+keep the direct plan. Lazy registration of the per-predicate
+owner maps adds memory and sorting but reads no index bytes.
+Hence total local index bytes cannot exceed the direct method
+under the current metering definitions. This guarantee depends
+on the concrete lookup implementation and requires rechecking
+if it changes. It gives no guarantee on CPU, allocator traffic,
+cache misses or latency.
+
+The [independent model](../bench/vldb/unified/adaptive/sweep_model.py)
+recomputes eligibility from raw edges, descriptor lengths and
+requests. It also predicts the exact charged sweep fields,
+including partial final words. The proof control runs the
+original algorithm on the same eligible strips and records
+its actual charge. The [ledger](../bench/vldb/unified/adaptive/evidence/sweep-v23.jsonl)
+at `9e7906a79e4e89665def0e2c9ef717ae9aff78f8` verifies per-run
+that the overall savings equal the difference on these strips.
+All ordered answers and file reads matched for 126 requests,
+four plans and two process starts each.
+
+| Input | Admitted / considered | Direct | Unrestricted sweep | Certified plan |
+|---|---:|---:|---:|---:|
+| Ontology | 0 / 18 | 87,121 | 90,667 | 87,121 |
+| Citations | 0 / 1,263 | 3,767,191 | 983,691 | 3,767,191 |
+| Seeded 1M | 0 / 73 | 159,791 | 127,563 | 159,791 |
+| Complete | 128 / 128 | 669,152 | 59,360 | 59,360 |
+| Hub | 48 / 48 | 1,178,749 | 45,991 | 287,445 |
+| Overlapping roots | 46 / 46 | 6,539,770 | 525,850 | 781,606 |
+| Mixed groups | 0 / 0 | 121,142 | 22,435 | 121,142 |
+
+The unrestricted sweep inspected fewer local bytes on citations
+yet buffered 561,718 positions versus 20,614 direct. Its two
+starts averaged 15.33 ms versus 7.53 ms direct. The bound rejected
+every citation strip and missed clear savings in the mixed
+fixture. On overlapping roots the certified plan buffered
+43,200 positions versus 149,126 direct and averaged 1.47 versus
+4.09 ms. Peak RSS rose from 2,899,968 to 3,424,256 bytes.
+These local timings are diagnostic.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_sweep" --binary /tmp/tl-panel --input "$registered_dumps" --sweep
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/sweep-v23.jsonl"
+```

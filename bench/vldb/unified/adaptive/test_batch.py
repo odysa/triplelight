@@ -9,6 +9,22 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Batch(unittest.TestCase):
+    def test_sweep_bounds_and_rejected_opportunities(self):
+        rows = list(batch_panel.replay(ROOT / "sweep-v23.jsonl"))
+        self.assertEqual(len(rows),28)
+        for direct,sweep,proof,admit in zip(*(rows[i::4] for i in range(4)),strict=True):
+            self.assertEqual(proof["measured"]-admit["measured"],
+                             direct["local_read_bytes"]-admit["local_read_bytes"])
+            self.assertLessEqual(admit["local_read_bytes"],direct["local_read_bytes"])
+            if admit["case"]=="citations":
+                self.assertEqual((admit["considered"],admit["qualified"]),(1263,0))
+                self.assertLess(sweep["local_read_bytes"],direct["local_read_bytes"])
+            if admit["case"]=="ontology":
+                self.assertGreater(sweep["local_read_bytes"],direct["local_read_bytes"])
+            if admit["case"]=="complete":
+                self.assertEqual(admit["qualified"],128)
+                self.assertEqual((proof["measured"],admit["measured"]),(624896,15104))
+
     def test_plane_model_and_sparse_losses(self):
         rows = list(batch_panel.replay(ROOT / "planes-v22.jsonl"))
         self.assertEqual(len(rows),28)
