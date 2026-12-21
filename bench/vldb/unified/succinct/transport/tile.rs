@@ -1,8 +1,10 @@
 //! Bridge bounded output tiles with two monotone inverse walks. A
 //! fixed high-O prefix preserves its input order. Within a predicate,
 //! the induced PS ordinals also increase, then map to rising SP ranks.
+mod owners;
 use super::{footprint, width, Sink, Span, Sweep, Work};
 use crate::contract::Order;
+use owners::Owners;
 use std::sync::OnceLock;
 
 #[derive(Clone, Copy)]
@@ -46,6 +48,7 @@ struct Tile {
     tags: Vec<u32>,
     tmp: Vec<u32>,
     reuse: bool,
+    owners: Option<Owners>,
 }
 
 impl Tile {
@@ -54,6 +57,15 @@ impl Tile {
             tags: vec![0; capacity],
             tmp: vec![0; capacity],
             reuse,
+            owners: None,
+        }
+    }
+
+    fn planned(index: &Sweep<'_>, capacity: usize, reuse: bool, w: &mut Work) -> Self {
+        let owners = Owners::configured(index, capacity, w);
+        Self {
+            owners,
+            ..Self::new(capacity, reuse)
         }
     }
 
@@ -73,7 +85,10 @@ impl Tile {
         let cap = self.tags.len();
         matrix.partitions(edges, cap, w, &mut |r, remaining, base, w| {
             let mut edge_at = matrix.back_cursor(remaining, self.reuse, w);
-            let mut sp_at = index.index.predicates.back_cursor(0, self.reuse, w);
+            let mut owner_at = self.owners.as_ref().map(|map| map.walk(first));
+            let mut sp_at = owner_at
+                .is_none()
+                .then(|| index.index.predicates.back_cursor(0, self.reuse, w));
             let mut group_at = index.cuts.owner_cursor(w);
             let mut subject_at = index.index.subjects.owner_cursor(w);
             let mut previous = usize::MAX;
@@ -88,18 +103,22 @@ impl Tile {
                     let (_, edge) = edge_at(position, w);
                     let g = group_at(edge, w);
                     if g != previous {
-                        let s =
-                            if groups.contains(&g) && groups.len() == index.index.domain[0].len() {
-                                g - groups.start
-                            } else {
-                                let (label, sp) = sp_at(g, w);
-                                if !groups.contains(&g) {
-                                    p = label;
-                                    groups = index.index.p_rows(p, w);
-                                }
-                                debug_assert_eq!(p, label);
-                                subject_at(sp, w)
-                            };
+                        let s = if let Some(walk) = &mut owner_at {
+                            let (which, s) = walk(g);
+                            p = which;
+                            s
+                        } else if groups.contains(&g) && groups.len() == index.index.domain[0].len()
+                        {
+                            g - groups.start
+                        } else {
+                            let (label, sp) = sp_at.as_mut().unwrap()(g, w);
+                            if !groups.contains(&g) {
+                                p = label;
+                                groups = index.index.p_rows(p, w);
+                            }
+                            debug_assert_eq!(p, label);
+                            subject_at(sp, w)
+                        };
                         previous = g;
                         tag = layout.pack(s, p);
                     }
@@ -189,7 +208,7 @@ impl Sweep<'_> {
             return true;
         }
         if order[0] == 1 {
-            let mut tile = Tile::new(capacity, reuse);
+            let mut tile = Tile::planned(self, capacity, reuse, w);
             for p in 0..self.index.domain[1].len() {
                 let groups = self.index.p_rows(p, w);
                 if !tile.region(self, Layout::Fixed(p), groups, w, emit) {
@@ -212,7 +231,13 @@ impl Sweep<'_> {
             return false;
         }
         let shift = width(self.index.domain[if osp { 1 } else { 0 }].len());
-        Tile::new(capacity, reuse).region(self, Layout::Object { osp, shift }, 0..0, w, emit);
+        Tile::planned(self, capacity, reuse, w).region(
+            self,
+            Layout::Object { osp, shift },
+            0..0,
+            w,
+            emit,
+        );
         true
     }
 }
