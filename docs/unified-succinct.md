@@ -1881,3 +1881,113 @@ python3 "$U/fork_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" 
 ```
 
 Running without arguments checks the archived accounting and answers.
+
+## A44. Local reverse intersection at the first fork
+
+The same `TLSUCC13` images support a different reverse COUNT operator.
+[A binary relation wavelet tree](https://arxiv.org/abs/1201.3602)
+already maintains two child-presence maps. [Multi-BRWT](https://doi.org/10.1089/cmb.2019.0324)
+also explores hierarchical projected bitmaps, and [Li et al. on selection pushdown](https://www.microsoft.com/en-us/research/wp-content/uploads/2023/06/parquet-select-sigmod23.pdf)
+describe deposit and extract operations for compressed selections.
+The specific hypothesis here is that both the fork count and local
+inverse order of A43 can replace the PS domain when intersecting
+tails. The experiment uses portable software deposition. It makes
+no priority claim for bitmap projection or for common-prefix pruning.
+
+```text
+A40    object a → rank or select → PS ordinal ← rank or select ← object b
+
+A44    PS slice for p → stable shared high digits → local U
+                                                 /       \
+                                    L-active rows         R-active rows
+                                    ↑ pull low a          ↑ pull low b
+                                        └── count on L ∩ R ──┘
+```
+
+Fix two distinct objects of one predicate and map its PS span through
+their common high digits. Each surviving row appears once in this
+local interval U, in increasing subject order. A subject containing
+both objects must survive. If an object has as many occurrences as
+U has cells, it occupies every cell and the answer is the other
+occurrence count. If the keys diverge in a binary level, let L and R
+be the positions with a child on the corresponding side. Since every
+cell has at least one child, the exact number of forks is
+`f = |L| + |R| − |U|`. A zero f certifies absence. If each tail fills
+its respective child, f is the answer. Both tests need only rank
+differences and the two tail lengths.
+
+Otherwise pull each leaf to its side of this split. At the suffix
+cut, A7 lifting marks an occurrence in its packet. Distinct RDF edges
+give at most one matching occurrence per packet for a fixed object.
+At an earlier level, filtered stable order gives child index
+`rank(side,i)` for every surviving parent position i, where rank
+counts strictly earlier positions. Deposit the child selection at the
+set positions of the side plane. Induction proves exact membership
+at every step. At divergence the answer is the popcount of the two
+deposits ANDed together. The fused version consumes child words
+in rank order, skips nonfork words and tests at most three sparse
+fork positions directly. No PS subject is decoded. If both objects
+reach the same suffix packet domain, simply AND those packet masks.
+Distinct predicates, enumeration and over-budget requests use the
+existing ordered path.
+
+For each descending path, order the lengths of the local bit domains
+as `u_i`, including expanded suffix spans. Source reads are bounded
+by rank and packet-boundary lookups plus `O(sum_i ceil(u_i/64))`
+words per path. Software deposit additionally visits up to one bit
+per selected position per level. Localizing at the shared prefix
+removes all word scans above the split. Each mask holds at most
+`2^23` logical bits and a guard word. At most three are simultaneously
+live, plus `O(D)` control state. `buffered` charges every temporary
+logical bit and the A7 path endpoints cumulatively, including failed
+requests. The dynamic gate requires at least eight occurrences on the
+shorter tail and at most 512 active cells per shorter occurrence
+after applying the constant-count certificates. These are exploratory
+parameters without a competitive guarantee.
+
+[Four warm training panels](../bench/vldb/unified/succinct/results/fork-join-a44/)
+use ten count strata, 128 probes per stratum, one primer and ten
+balanced rotations. Each arm opens the same file. Numbers below are
+median per-rotation p50 in µs. Full pulls back to the PS root, Local
+stops at the common prefix, Merge fuses the split and Plan adds the
+gate. Native used its fallback in the citations panel.
+
+| Dataset and h | Pair sample | Native | A1 | Rank | Full | Local | Merge | Plan |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Citations 6 | top 16 | 23.69 | 882.81 | 855.25 | 101.44 | 86.88 | 83.73 | 83.48 |
+| Citations 6 | heavy | 11.15 | 333.92 | 329.38 | 72.92 | 62.85 | 59.48 | 59.29 |
+| Citations 6 | edge | 3.38 | 20.60 | 21.21 | 28.79 | 24.71 | 22.90 | 19.52 |
+| Citations 6 | below rank 1024 | 4.42 | 4.96 | 5.25 | 17.48 | 14.81 | 13.73 | 5.56 |
+| Citations 15 | heavy | 10.85 | 333.21 | 297.88 | 63.94 | 53.81 | 50.92 | 50.67 |
+| Ontology 2 | heavy | 2.92 | 62.98 | 52.54 | 36.62 | 28.38 | 26.21 | 27.96 |
+| Ontology 15 | heavy | 2.92 | 62.77 | 46.83 | 31.04 | 22.48 | 19.65 | 20.71 |
+| Ontology 15 | edge | 1.33 | 4.25 | 3.60 | 16.60 | 8.33 | 7.56 | 3.62 |
+
+The minimum-price citations image occupies 630,832 bytes. On heavy
+pairs nominal bytes inspected per call drop from 466,683 with Rank
+to 46,132 with Merge. Full and Merge respectively buffer 248,286
+and 141,630 logical positions per call on average. Total measured
+COUNT time over 12,800 calls drops from 2,445 ms to 473 ms with Plan.
+The same panel gives native 130 ms. The POS-only raw array takes
+3.12 µs on heavy pairs and the dense bitmap takes 0.21 µs, at
+3,378,824 and 73,263,912 allocated bytes respectively. The full
+depth representation wins against h=6 on heavy pairs while increasing
+space to 893,912 bytes. On ontology the price rule declines both
+tested cuts. At h=15 Plan increases heavy p95 from 29.35 µs with
+Merge to 57.52. Masks can cost more than short ordinal walks and
+the gate itself can cost extra rank probes before fallback.
+
+Each timed query checks its answer against independent ordered sets.
+The archive audit also compares answer totals with A43 and checks
+all rotation slots and counters. Tests cover every pair in irregular
+intervals across seven layouts, suffix cap rejection, unaligned word
+boundaries, exact no-allocation certificates and nine independent
+262-case configurations. Select `TL_SUCCINCT_ALIGN=fork-full|fork-local|fork-merge|fork-plan`.
+The rank control uses `direct`. Rebuild the two drivers from
+`fc1bc4a5` and run
+
+```sh
+python3 "$U/fork_join_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Omit all arguments to audit the archived receipts.
