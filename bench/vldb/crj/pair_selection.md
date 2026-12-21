@@ -118,3 +118,20 @@ the historical serialized reply and the original order. The fused
 prefix count must equal the first step of the earlier plan. Other
 cases must keep their earlier plan counters. Query budgets exclude
 the separate 1,024 MiB cache. Runs are instrumented and untimed.
+
+## A singleton regression
+
+A graph with only `a p b` and `b q c` isolates the cost of keeping
+one returned scan batch alive. Select the subject, join these two
+predicates and end with `?k <urn:missing>* <urn:c>`. The absent step
+makes the path test a simple equality check. No proof state is needed.
+
+Using the six-index fixture with release libraries from
+`53fe38ffc949f64822a998598e211419968b2357`, the original route
+returns `a` at a 72 B query budget and fails at 71 B. Fusion fails
+at 143 B and succeeds at 144 B. Its peak consists of one 24 B
+template, 96 B of returned vector capacities and 24 B for the
+accepted row. The earlier route peaks at 48 B of reservations and
+also has a direct size check during row conversion. This adverse native example is
+separate from WDBench. The `singleton_budget`
+test reproduces both boundaries in fresh processes.
