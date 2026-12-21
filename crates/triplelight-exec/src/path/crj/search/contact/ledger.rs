@@ -12,6 +12,17 @@ pub(super) struct Credit {
 }
 
 impl Credit {
+    /// On the short-key path there are at most 65535 target columns.
+    /// Until entry, the high half of the count is the head of a list of
+    /// due columns. Every future contribution comes from a different
+    /// column, so adding one cannot carry into the list head. Extract the
+    /// list before subtracting a debt or reading the count for this row.
+    pub(super) fn link_due(&mut self, head: u16) -> u16 {
+        let previous = (self.pairs >> 16) as u16;
+        self.pairs = (self.pairs & 0xffff) | (u32::from(head) << 16);
+        previous
+    }
+
     pub(super) fn mass(&self) -> u64 {
         self.mass
     }
