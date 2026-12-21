@@ -1,0 +1,33 @@
+regular 0 base 1828776
+regular 0 base proof 2.903
+regular 0 base timed 1.394
+regular 1 local 1557816
+regular 1 local proof 1.523
+regular 1 local timed 1.864
+regular 2 lanes 1478304
+regular 2 lanes proof 1.888
+regular 2 lanes timed 0.986
+regular 3 planes 1465760
+regular {'reason': 'accepted', 'saved': 12544, 'recovered': 400000, 'k': 256, 'g': 4, 'd': 100000, 'payload': 300096, 'directory': 25088, 'digest': '922ace101823e54b429bce1441fff600caccee9011e1eda225a0bf2a540ba7e7'}
+regular 3 planes proof 1.598
+regular 3 planes timed 1.106
+regular 4 planes 1465760
+regular 4 planes timed 0.962
+regular 5 lanes 1478304
+regular 5 lanes timed 0.997
+regular 6 local 1557816
+regular 6 local timed 0.893
+regular 7 base 1828776
+regular 7 base timed 1.075
+Traceback (most recent call last):
+  File "/private/tmp/tl-vldb12/l4-succinct/bench/vldb/unified/succinct/vertical_panel.py", line 176, in <module>
+    audit(graph, args.reference, args.output or OUT, None if args.output else args.data)
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/tl-vldb12/l4-succinct/bench/vldb/unified/succinct/vertical_panel.py", line 153, in audit
+    total = verify_scan(graph, json.loads(next(fp)), proof, i, label, mode, scans)
+  File "/private/tmp/tl-vldb12/l4-succinct/bench/vldb/unified/succinct/vertical_panel.py", line 110, in verify_scan
+    require(min(cost) > 0 and signatures.setdefault((label, j), cost) == cost, t)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/tl-vldb12/l4-succinct/bench/vldb/unified/succinct/evidence.py", line 93, in require
+    raise ValueError(reason)
+ValueError: {'buffered': '48495368', 'decoded': '1000000', 'fold': '13953692961585343451', 'ns': '594092291', 'order': '2', 'read_bytes': '80431088', 'rows': '1000000', 'sha256': '23765c55393d10f2c21ecad055f026ad86dea1d20d02750457e023f291e38201', 'slot': '2', 'sorted': '0'}

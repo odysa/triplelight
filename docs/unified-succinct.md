@@ -3237,3 +3237,55 @@ its label. Inversion writes each digit directly to the reserved gap for
 its row before the at-most-`g` local sort and residual merge. Neither
 direction needs another function-sized buffer. Ordinary rank and select
 remain the fallback for scalar callers.
+
+### Four layouts in one executable
+
+The [mirrored comparison](../bench/vldb/unified/succinct/results/vertical-a56/)
+uses `1b5dddc64` with the same data, executable and physical counters
+for every layout. The generator and comparison use A53's exact packet.
+A47, A52, A53 with A55's stream, and A56 each run once in that order
+and then once in reverse. Full-scan tests set both A54 flags. Each
+invocation rebuilds the image, checks all earlier hashes for the three
+controls, and issues one primer and three measured cycles of 1,280
+independently answered probes. All 40,960 results matched. A separate
+process verified the complete six-order SHA-256 sequence for each
+layout on its first appearance. The independent Python decoder inverted
+A53's stable levels, checked every one of the 400,000 A56 symbols and
+every page checkpoint, and verified the retained bytes.
+
+| Regular 1M | A47 | A52 | A53 + A55 | A56 |
+|---|---:|---:|---:|---:|
+| Core bytes excluding dictionary | 1,828,776 | 1,557,816 | 1,478,304 | 1,465,760 |
+| Build ms | 152.83 | 195.26 | 242.92 | 202.11 |
+| Write ms | 0.70 | 0.70 | 0.69 | 0.70 |
+| Open ms | 0.71 | 2.10 | 0.77 | 2.87 |
+| Builder max RSS, decimal MB | 73.52 | 83.19 | 83.17 | 83.62 |
+| Six order scans, total ms | 1,186 | 1,368 | 980 | 992 |
+| Active SP COUNT, µs | 4.270 | 34.542 | 2.084 | 0.458 |
+| Active SP intersection output, µs | 4.344 | 34.469 | 2.041 | 0.458 |
+| Active SP seek, µs | 3.323 | 8.406 | 4.584 | 2.688 |
+| Same-lane PO COUNT, µs | 498.313 | 40.646 | 1.021 | 0.458 |
+| Different-lane PO COUNT, µs | 501.510 | 40.500 | 297.833 | 16.479 |
+| Different-lane PO output, µs | 9,145.614 | 40.166 | 299.427 | 16.604 |
+| Frequent PO seek, µs | 13.854 | 0.708 | 1.229 | 0.708 |
+
+Cells are medians of two process observations. Probe cells summarize
+the two per-process medians after primers. The A52 six-scan observations
+differed by roughly a factor of two on this shared host. Treat timings
+as diagnostics. The A56 payload plus sample directory for the four
+functions was 300,096 + 25,088 bytes, saving 12,544 relative to A53.
+A56 repaired A55's cross-lane penalty while increasing open time, and
+its build still lost to A47 and A52. GO, citations and the equal-margin
+perturbation kept their previous images. There is no basis for enabling
+this automatically on arbitrary data.
+
+The [first verifier failure](../bench/vldb/unified/succinct/results/vertical-a56/first-validation.log)
+occurred after all eight processes had exited successfully. It required
+every physical work counter to be positive, even on the A47 PSO sweep
+whose physical PS row order needs no sort. The replay accepts a zero
+sort count specifically there and requires identical counter signatures
+across repeats. The original measurements are unchanged. Audit with
+`python3 -B vertical_panel.py --graph regular` and substitute the other
+graph names. A replay adds `--data <pilot-root> --builder <main>
+--driver <lane_probe> --sweep <transport_bench> --output <new-dir>`.
+The optional `--reference <a53-dir>` points to another A53 run.

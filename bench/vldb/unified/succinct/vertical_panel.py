@@ -107,7 +107,13 @@ def verify_scan(graph, row, proof, i, label, mode, signatures):
         require(int(t["fold"]) == expected["fold"] and int(t["ns"]) > 0, t)
         require(t["sha256"] == (expected["sha256"] if mode == "proof" else ""), t)
         cost = tuple(int(t[k]) for k in ("read_bytes", "sorted", "buffered"))
-        require(min(cost) > 0 and signatures.setdefault((label, j), cost) == cost, t)
+        # A47 is already in PS row order. Reconstructing it may
+        # consume the compressed image without submitting any sort.
+        reads, sorted_rows, buffered = cost
+        require(reads > 0 and sorted_rows >= 0 and buffered > 0, t)
+        if sorted_rows == 0:
+            require(label == "base" and t["order"] == "2", t)
+        require(signatures.setdefault((label, j), cost) == cost, t)
         total += int(t["ns"])
     return total
 
