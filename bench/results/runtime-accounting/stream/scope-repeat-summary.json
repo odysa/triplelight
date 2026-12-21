@@ -1,0 +1,1256 @@
+{
+  "attempts": 512,
+  "cases": {
+    "empty-first": {
+      "input_ratio": "3/2",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            131072,
+            131072
+          ],
+          "held_rows": 4096,
+          "input_capacity": [
+            196608,
+            196608
+          ],
+          "input_rows": 6144,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        }
+      }
+    },
+    "empty-last": {
+      "input_ratio": "3",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            0,
+            0
+          ],
+          "held_rows": 0,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            196608,
+            196608
+          ],
+          "held_rows": 6144,
+          "input_capacity": [
+            196608,
+            196608
+          ],
+          "input_rows": 6144,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        }
+      }
+    },
+    "equal16": {
+      "input_ratio": "8",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            983040,
+            983040
+          ],
+          "held_rows": 30720,
+          "input_capacity": [
+            1048576,
+            1048576
+          ],
+          "input_rows": 32768,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        }
+      }
+    },
+    "equal2": {
+      "input_ratio": "1",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            131072
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            131072
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            131072
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            131072
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            131072
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            131072
+          ]
+        }
+      }
+    },
+    "equal4": {
+      "input_ratio": "2",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            196608,
+            196608
+          ],
+          "held_rows": 6144,
+          "input_capacity": [
+            262144,
+            262144
+          ],
+          "input_rows": 8192,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        }
+      }
+    },
+    "equal8": {
+      "input_ratio": "4",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            458752,
+            458752
+          ],
+          "held_rows": 14336,
+          "input_capacity": [
+            524288,
+            524288
+          ],
+          "input_rows": 16384,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        }
+      }
+    },
+    "interior-miss": {
+      "input_ratio": "4",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            98296
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            163832
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            458752,
+            458752
+          ],
+          "held_rows": 14336,
+          "input_capacity": [
+            524288,
+            524288
+          ],
+          "input_rows": 16384,
+          "pair_capacity": [
+            131072,
+            163832
+          ]
+        }
+      }
+    },
+    "left-heavy": {
+      "input_ratio": "145/129",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            512,
+            752
+          ],
+          "held_rows": 16,
+          "input_capacity": [
+            66048,
+            66048
+          ],
+          "input_rows": 2064,
+          "pair_capacity": [
+            66048,
+            66048
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            66048,
+            66048
+          ],
+          "input_rows": 2064,
+          "pair_capacity": [
+            66048,
+            66048
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            73728,
+            73728
+          ],
+          "held_rows": 2304,
+          "input_capacity": [
+            74240,
+            74240
+          ],
+          "input_rows": 2320,
+          "pair_capacity": [
+            66048,
+            66048
+          ]
+        }
+      }
+    },
+    "overlap": {
+      "input_ratio": "4",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            60536,
+            93296
+          ],
+          "held_rows": 1536,
+          "input_capacity": [
+            109688,
+            142448
+          ],
+          "input_rows": 3072,
+          "pair_capacity": [
+            109688,
+            142448
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            60536,
+            93296
+          ],
+          "held_rows": 1536,
+          "input_capacity": [
+            109688,
+            142448
+          ],
+          "input_rows": 3072,
+          "pair_capacity": [
+            109688,
+            142448
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            344064,
+            344064
+          ],
+          "held_rows": 10752,
+          "input_capacity": [
+            393216,
+            393216
+          ],
+          "input_rows": 12288,
+          "pair_capacity": [
+            109688,
+            142448
+          ]
+        }
+      }
+    },
+    "pressure": {
+      "input_ratio": "4",
+      "modes": {
+        "count": {
+          "completed": 2,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            131072
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            131072
+          ]
+        },
+        "inner": {
+          "completed": 2,
+          "held_capacity": [
+            65536,
+            65536
+          ],
+          "held_rows": 2048,
+          "input_capacity": [
+            131072,
+            131072
+          ],
+          "input_rows": 4096,
+          "pair_capacity": [
+            131072,
+            131072
+          ]
+        },
+        "outer": {
+          "completed": 2,
+          "held_capacity": [
+            458752,
+            458752
+          ],
+          "held_rows": 14336,
+          "input_capacity": [
+            524288,
+            524288
+          ],
+          "input_rows": 16384,
+          "pair_capacity": [
+            131072,
+            131072
+          ]
+        }
+      }
+    },
+    "right-heavy": {
+      "input_ratio": "145/129",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            512,
+            752
+          ],
+          "held_rows": 16,
+          "input_capacity": [
+            66048,
+            66048
+          ],
+          "input_rows": 2064,
+          "pair_capacity": [
+            66048,
+            66048
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            512,
+            752
+          ],
+          "held_rows": 16,
+          "input_capacity": [
+            66048,
+            66048
+          ],
+          "input_rows": 2064,
+          "pair_capacity": [
+            66048,
+            66048
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            8704,
+            8704
+          ],
+          "held_rows": 272,
+          "input_capacity": [
+            74240,
+            74240
+          ],
+          "input_rows": 2320,
+          "pair_capacity": [
+            66048,
+            66048
+          ]
+        }
+      }
+    },
+    "skew": {
+      "input_ratio": "11/5",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            59392,
+            92152
+          ],
+          "held_rows": 1280,
+          "input_capacity": [
+            100352,
+            133112
+          ],
+          "input_rows": 2560,
+          "pair_capacity": [
+            100352,
+            133112
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            59392,
+            92152
+          ],
+          "held_rows": 1280,
+          "input_capacity": [
+            100352,
+            133112
+          ],
+          "input_rows": 2560,
+          "pair_capacity": [
+            100352,
+            133112
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            139264,
+            139264
+          ],
+          "held_rows": 4352,
+          "input_capacity": [
+            180224,
+            190456
+          ],
+          "input_rows": 5632,
+          "pair_capacity": [
+            100352,
+            133112
+          ]
+        }
+      }
+    },
+    "split16": {
+      "input_ratio": "15",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            950272,
+            950272
+          ],
+          "held_rows": 29696,
+          "input_capacity": [
+            983040,
+            983040
+          ],
+          "input_rows": 30720,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        }
+      }
+    },
+    "split2": {
+      "input_ratio": "1",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        }
+      }
+    },
+    "split4": {
+      "input_ratio": "3",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            163840,
+            163840
+          ],
+          "held_rows": 5120,
+          "input_capacity": [
+            196608,
+            196608
+          ],
+          "input_rows": 6144,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        }
+      }
+    },
+    "split8": {
+      "input_ratio": "7",
+      "modes": {
+        "count": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "inner": {
+          "completed": 8,
+          "held_capacity": [
+            32768,
+            32768
+          ],
+          "held_rows": 1024,
+          "input_capacity": [
+            65536,
+            65536
+          ],
+          "input_rows": 2048,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        },
+        "outer": {
+          "completed": 8,
+          "held_capacity": [
+            425984,
+            425984
+          ],
+          "held_rows": 13312,
+          "input_capacity": [
+            458752,
+            458752
+          ],
+          "input_rows": 14336,
+          "pair_capacity": [
+            65536,
+            65536
+          ]
+        }
+      }
+    }
+  },
+  "kernels": {
+    "auto": {
+      "attempts": 8,
+      "maxima": {
+        "held_bytes": 458752,
+        "held_rows": 14336,
+        "input_bytes": 524288,
+        "input_rows": 16384,
+        "pair_bytes": 131072,
+        "peak_disk": 65536,
+        "peak_reserved": 48474
+      },
+      "outcomes": {
+        "ok": 8
+      },
+      "successful_above_reserved": 6,
+      "successful_over_quota": 6,
+      "totals": {
+        "admitted": 879570,
+        "joins": 42,
+        "materialized": 245760,
+        "probes": 4,
+        "refusals": 0,
+        "refused": 0,
+        "rows": 0,
+        "unwound": 0,
+        "written": 524288
+      }
+    },
+    "broken": {
+      "attempts": 8,
+      "maxima": {
+        "held_bytes": 458752,
+        "held_rows": 14336,
+        "input_bytes": 524288,
+        "input_rows": 16384,
+        "pair_bytes": 131072,
+        "peak_disk": 0,
+        "peak_reserved": 131224
+      },
+      "outcomes": {
+        "storage_error": 8
+      },
+      "successful_above_reserved": 0,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 1049792,
+        "joins": 6,
+        "materialized": 147456,
+        "probes": 4,
+        "refusals": 0,
+        "refused": 0,
+        "rows": 0,
+        "unwound": 1049792,
+        "written": 0
+      }
+    },
+    "closed": {
+      "attempts": 8,
+      "maxima": {
+        "held_bytes": 458752,
+        "held_rows": 14336,
+        "input_bytes": 524288,
+        "input_rows": 16384,
+        "pair_bytes": 131072,
+        "peak_disk": 0,
+        "peak_reserved": 0
+      },
+      "outcomes": {
+        "memory_limit": 8
+      },
+      "successful_above_reserved": 0,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 0,
+        "joins": 6,
+        "materialized": 147456,
+        "probes": 4,
+        "refusals": 8,
+        "refused": 1048576,
+        "rows": 0,
+        "unwound": 0,
+        "written": 0
+      }
+    },
+    "legacy": {
+      "attempts": 120,
+      "maxima": {
+        "held_bytes": 983040,
+        "held_rows": 30720,
+        "input_bytes": 1048576,
+        "input_rows": 32768,
+        "pair_bytes": 163832,
+        "peak_disk": 65536,
+        "peak_reserved": 262144
+      },
+      "outcomes": {
+        "ok": 120
+      },
+      "successful_above_reserved": 18,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 218247872,
+        "joins": 492,
+        "materialized": 3768840,
+        "probes": 58,
+        "refusals": 0,
+        "refused": 0,
+        "rows": 75848,
+        "unwound": 0,
+        "written": 22089088
+      }
+    },
+    "memory": {
+      "attempts": 120,
+      "maxima": {
+        "held_bytes": 983040,
+        "held_rows": 30720,
+        "input_bytes": 1048576,
+        "input_rows": 32768,
+        "pair_bytes": 131072,
+        "peak_disk": 0,
+        "peak_reserved": 131072
+      },
+      "outcomes": {
+        "ok": 120
+      },
+      "successful_above_reserved": 40,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 44701184,
+        "joins": 492,
+        "materialized": 3768840,
+        "probes": 58,
+        "refusals": 0,
+        "refused": 0,
+        "rows": 75848,
+        "unwound": 0,
+        "written": 0
+      }
+    },
+    "packed": {
+      "attempts": 120,
+      "maxima": {
+        "held_bytes": 983040,
+        "held_rows": 30720,
+        "input_bytes": 1048576,
+        "input_rows": 32768,
+        "pair_bytes": 131072,
+        "peak_disk": 16366,
+        "peak_reserved": 234940
+      },
+      "outcomes": {
+        "ok": 120
+      },
+      "successful_above_reserved": 22,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 180225292,
+        "joins": 492,
+        "materialized": 3768840,
+        "probes": 58,
+        "refusals": 0,
+        "refused": 0,
+        "rows": 75848,
+        "unwound": 0,
+        "written": 5503408
+      }
+    },
+    "small": {
+      "attempts": 8,
+      "maxima": {
+        "held_bytes": 0,
+        "held_rows": 0,
+        "input_bytes": 0,
+        "input_rows": 0,
+        "pair_bytes": 0,
+        "peak_disk": 0,
+        "peak_reserved": 0
+      },
+      "outcomes": {
+        "memory_limit": 8
+      },
+      "successful_above_reserved": 0,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 0,
+        "joins": 0,
+        "materialized": 16384,
+        "probes": 4,
+        "refusals": 8,
+        "refused": 524288,
+        "rows": 0,
+        "unwound": 0,
+        "written": 0
+      }
+    },
+    "stream": {
+      "attempts": 120,
+      "maxima": {
+        "held_bytes": 983040,
+        "held_rows": 30720,
+        "input_bytes": 1048576,
+        "input_rows": 32768,
+        "pair_bytes": 131072,
+        "peak_disk": 65536,
+        "peak_reserved": 271992
+      },
+      "outcomes": {
+        "ok": 120
+      },
+      "successful_above_reserved": 20,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 203739680,
+        "joins": 492,
+        "materialized": 3768840,
+        "probes": 58,
+        "refusals": 0,
+        "refused": 0,
+        "rows": 75848,
+        "unwound": 0,
+        "written": 22089088
+      }
+    }
+  },
+  "orders": {
+    "count": {
+      "attempts": 128,
+      "maxima": {
+        "held_bytes": 98296,
+        "held_rows": 2048,
+        "input_bytes": 163832,
+        "input_rows": 4096,
+        "pair_bytes": 163832,
+        "peak_disk": 65536,
+        "peak_reserved": 271656
+      },
+      "outcomes": {
+        "memory_limit": 4,
+        "ok": 122,
+        "storage_error": 2
+      },
+      "successful_above_reserved": 16,
+      "successful_over_quota": 2,
+      "totals": {
+        "admitted": 162178873,
+        "joins": 674,
+        "materialized": 3858952,
+        "probes": 248,
+        "refusals": 4,
+        "refused": 393216,
+        "rows": 75848,
+        "unwound": 262448,
+        "written": 12551468
+      }
+    },
+    "inner": {
+      "attempts": 128,
+      "maxima": {
+        "held_bytes": 98296,
+        "held_rows": 2048,
+        "input_bytes": 163832,
+        "input_rows": 4096,
+        "pair_bytes": 163832,
+        "peak_disk": 65536,
+        "peak_reserved": 271896
+      },
+      "outcomes": {
+        "memory_limit": 4,
+        "ok": 122,
+        "storage_error": 2
+      },
+      "successful_above_reserved": 16,
+      "successful_over_quota": 2,
+      "totals": {
+        "admitted": 162226842,
+        "joins": 674,
+        "materialized": 3858952,
+        "probes": 0,
+        "refusals": 4,
+        "refused": 393216,
+        "rows": 75848,
+        "unwound": 262448,
+        "written": 12551468
+      }
+    },
+    "off": {
+      "attempts": 128,
+      "maxima": {
+        "held_bytes": 0,
+        "held_rows": 0,
+        "input_bytes": 0,
+        "input_rows": 0,
+        "pair_bytes": 0,
+        "peak_disk": 65536,
+        "peak_reserved": 271992
+      },
+      "outcomes": {
+        "memory_limit": 4,
+        "ok": 122,
+        "storage_error": 2
+      },
+      "successful_above_reserved": 0,
+      "successful_over_quota": 0,
+      "totals": {
+        "admitted": 162199944,
+        "joins": 0,
+        "materialized": 3957256,
+        "probes": 0,
+        "refusals": 4,
+        "refused": 393216,
+        "rows": 75848,
+        "unwound": 262448,
+        "written": 12551468
+      }
+    },
+    "outer": {
+      "attempts": 128,
+      "maxima": {
+        "held_bytes": 983040,
+        "held_rows": 30720,
+        "input_bytes": 1048576,
+        "input_rows": 32768,
+        "pair_bytes": 163832,
+        "peak_disk": 65536,
+        "peak_reserved": 271896
+      },
+      "outcomes": {
+        "memory_limit": 4,
+        "ok": 122,
+        "storage_error": 2
+      },
+      "successful_above_reserved": 74,
+      "successful_over_quota": 2,
+      "totals": {
+        "admitted": 162237731,
+        "joins": 674,
+        "materialized": 3957256,
+        "probes": 0,
+        "refusals": 4,
+        "refused": 393216,
+        "rows": 75848,
+        "unwound": 262448,
+        "written": 12551468
+      }
+    }
+  },
+  "outcomes": {
+    "memory_limit": 16,
+    "ok": 488,
+    "storage_error": 8
+  },
+  "plan_sha256": "54fa31f7c138d3e8c1e87dcee2b0ddec6c07169b3fc2028b0aef12f5103c0fa6",
+  "receipt_sha256": "c0afa3cb32332edafa388aea248ddf5b03fc9ae04444c99bb351927a680b09e1"
+}
