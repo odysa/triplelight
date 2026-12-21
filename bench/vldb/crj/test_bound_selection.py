@@ -15,6 +15,15 @@ class BoundSelection(unittest.TestCase):
             keys = PRIMARY + CONTROLS if (cap, scheduler) == (1024, "default") else PRIMARY
             self.assertEqual(forward, [(k, a) for k in keys for a in ("baseline", "unset", "bound")])
 
+    def test_conditional_memory_ladder(self):
+        runs = list(design(True))
+        self.assertEqual(len(runs), 168)
+        self.assertTrue(all(r["scheduler"] == "default" for r in runs))
+        for cap in (64, 32, 16, 8, 4, 2, 1):
+            panel = [(r["case"], r["arm"]) for r in runs if r["budget_mib"] == cap]
+            forward = [(k, arm) for k in PRIMARY for arm in ("baseline", "unset", "bound")]
+            self.assertEqual(panel, forward + list(reversed(forward)))
+
     def test_public_plan_excludes_text_and_elapsed_time(self):
         line = ("plan_trace strategy=greedy patterns=2 in=1 out=4 us=353 path_selection=bound "
                 "selection_in=12 selection_kept=2 selection_bytes=384 order=1,0 "
