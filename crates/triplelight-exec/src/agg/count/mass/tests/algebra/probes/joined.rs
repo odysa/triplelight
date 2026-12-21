@@ -214,6 +214,7 @@ fn tail_intersection_keeps_optional_work_through_max_and_refuses_width_nine() {
         for (scalar, packed) in [
             (Mode::Joined, Mode::JoinedPacked),
             (Mode::Follow, Mode::FollowPacked),
+            (Mode::Defer, Mode::DeferPacked),
         ] {
             let a = run(scalar);
             let b = run(packed);

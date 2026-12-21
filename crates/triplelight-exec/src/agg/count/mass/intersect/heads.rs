@@ -1,12 +1,13 @@
 //! The minimum of the current ordered posting heads is the next key
 //! that can supply an extra OPTIONAL copy. Use each aligned posting
 //! degree once, including when a predicate occurs several times.
-use super::{Lookahead, Mass, Star, TermId, Work};
+use super::{Lookahead, Mass, Read, Star, TermId, Work};
 use crate::storage::Snapshot;
 use crate::{UNBOUND, storage_failure};
 
 enum Head {
     Guard,
+    InitialRead,
     Alias(usize),
     Pending(TermId),
     Exhausted,
@@ -22,7 +23,12 @@ impl Heads {
         (width * size_of::<Head>()) as u64
     }
 
-    pub(super) fn new<S: Snapshot + ?Sized>(star: &Star<'_, S>, work: &mut Work) -> Self {
+    pub(super) fn new<S: Snapshot + ?Sized>(
+        star: &Star<'_, S>,
+        work: &mut Work,
+        defer: bool,
+    ) -> Self {
+        let mut start_with_read = false;
         let mut heads = Vec::with_capacity(star.optional.len());
         for (i, s) in star.optional.iter().enumerate() {
             let state = if !s.can_repeat() {
@@ -35,7 +41,15 @@ impl Heads {
                 Head::Alias(j)
             } else {
                 work.sources += 1;
-                Head::Pending(UNBOUND)
+                // Alternate only distinct, resolved physical postings.
+                // The first one starts with an ordered seek.
+                let point = start_with_read;
+                start_with_read = !start_with_read;
+                if defer && point {
+                    Head::InitialRead
+                } else {
+                    Head::Pending(UNBOUND)
+                }
             };
             heads.push(state);
         }
@@ -53,21 +67,34 @@ impl Heads {
         check: &dyn Fn(),
     ) -> Option<TermId> {
         let mut first = None;
+        let mut revisit = false;
         for (head, spoke) in self.0.iter_mut().zip(star.optional) {
             // A stored degree belongs to the previous consumed key.
-            let matched = matches!(head, Head::Degree(_));
+            let matched = matches!(head, Head::Degree(_) | Head::InitialRead);
             if matched || matches!(head, Head::Pending(k) if *k < target) {
                 if matches!(head, Head::Pending(k) if *k != UNBOUND) {
                     next.grant(1, work);
                 }
                 check();
-                if live
-                    && let Some(n) =
-                        next.point(matched, work, |work| spoke.degree(star.graph, target, work))
-                {
-                    *head = Head::Ready(n);
-                    first = Some(target);
-                    continue;
+                if live {
+                    if matches!(head, Head::InitialRead) {
+                        work.initial_reads += 1;
+                    }
+                    match next.point(matched, work, |work| spoke.degree(star.graph, target, work)) {
+                        Read::Degree(n) => {
+                            *head = Head::Ready(n);
+                            first = Some(target);
+                            continue;
+                        }
+                        Read::Absent => {
+                            // Zero is known at this key only. An unrelated
+                            // high head cannot certify any later gap.
+                            *head = Head::Pending(UNBOUND);
+                            revisit = true;
+                            continue;
+                        }
+                        Read::Seek => {}
+                    }
                 }
                 *head = spoke
                     .seek(star.graph, target, work)
@@ -77,7 +104,13 @@ impl Heads {
                 first = Some(first.map_or(k, |v: TermId| v.min(k)));
             }
         }
-        first
+        if revisit && first != Some(target) {
+            // Revisit at the next live key even when every other
+            // posting is exhausted or already positioned above it.
+            Some(UNBOUND)
+        } else {
+            first
+        }
     }
 
     pub(super) fn correction<S: Snapshot + ?Sized>(
@@ -127,7 +160,9 @@ impl Heads {
                 Head::Guard => spoke.degree(star.graph, key, work),
                 Head::Degree(n) => n,
                 Head::Pending(_) | Head::Exhausted => 0,
-                Head::Alias(_) | Head::Ready(_) => unreachable!("unresolved posting state"),
+                Head::Alias(_) | Head::Ready(_) | Head::InitialRead => {
+                    unreachable!("unresolved posting state")
+                }
             })
         });
         Star::<S>::excess(weight, multiplier, work)

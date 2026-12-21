@@ -1,4 +1,5 @@
 //! Validate the work bound against calls observed at the snapshot boundary.
+mod defer;
 mod follow;
 mod intersection;
 mod joined;

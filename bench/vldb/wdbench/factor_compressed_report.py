@@ -11,7 +11,7 @@ from statistics import median_low
 
 from audit_pack import sha, uint
 from factor_compressed import controls
-from factor_compressed_cases import ARMS, POLICIES, WITH_DIRECT, cases, graph, schedule
+from factor_compressed_cases import ARMS, POLICIES, WITH_DEFER, WITH_DIRECT, cases, graph, schedule
 from factor_compressed_check import compare, direct_width, reference, storage
 from factor_panel import LOADER, expected_document
 from factor_race import REQUESTS, SIZES
@@ -70,11 +70,11 @@ def summary(panel, phase, arms):
 
 def inspect_case(item, text, plans, samples, arms):
     roots = reference(item, text)
-    width = direct_width(item) if arms == WITH_DIRECT else None
+    width = direct_width(item) if arms != ARMS else None
     output = dict(reference=asdict(roots), eligible=roots.eligible())
     for phase in REQUESTS:
         traces = {arm: plans[item.name, phase, arm][0] for arm in arms}
-        work = compare(traces, roots, width)
+        work = compare(traces, roots, width, arms == WITH_DEFER)
         stage = dict(logical=work, plain={}, traced={})
         for arm in arms:
             _, policy = arm.split("/")
@@ -135,7 +135,7 @@ def check_panel(lines, size, arms):
     if failures or any(key != "ok" for key in outcomes):
         return dict(report, failures=failures, incomplete=True)
     require(len(pings) == processes)
-    results = {item.name: inspect_case(item, text, plans, samples, arms) for item in cases(size)}
+    results = {item.name: inspect_case(item, text, plans, samples, arms) for item in cases(size, arms)}
     decisions = {}
     for phase in REQUESTS:
         decisions[phase] = {policy: Counter(item[phase]["logical"]["status"][policy]
@@ -145,7 +145,7 @@ def check_panel(lines, size, arms):
 
 
 def reduce(path, arms=ARMS):
-    require(arms in (ARMS, WITH_DIRECT))
+    require(arms in (ARMS, WITH_DIRECT, WITH_DEFER))
     with gzip.open(path) as raw:
         lines = (json.loads(line, object_pairs_hook=unique_object) for line in raw)
         header = next(lines)
