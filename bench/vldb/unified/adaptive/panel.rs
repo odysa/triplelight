@@ -326,7 +326,13 @@ fn streamed_count<T: Index>(index: &T, s: u64, [p, q, r]: Triple, w: &mut Work) 
     n
 }
 
-fn reversed_count<T: Index>(index: &T, s: u64, [p, q, r]: Triple, w: &mut Work) -> u128 {
+fn reversed_count<T: Index>(
+    index: &T,
+    s: u64,
+    [p, q, r]: Triple,
+    w: &mut Work,
+    weight: impl Fn(u64, &mut Work) -> u64,
+) -> u128 {
     let mut roots = Vec::new();
     neighbors(index, forward(s, p), w, &mut |x| {
         roots.push(x);
@@ -344,17 +350,50 @@ fn reversed_count<T: Index>(index: &T, s: u64, [p, q, r]: Triple, w: &mut Work) 
     let ys = if p == r { &roots } else { &endpoints };
     let mut n = 0;
     for &y in ys {
+        let value = weight(y, w);
+        if value == 0 {
+            continue;
+        }
         let mut i = 0;
         neighbors(index, reverse(y, q), w, &mut |x| {
             i += roots[i..].partition_point(|&id| id < x);
             if roots.get(i) == Some(&x) {
-                n += 1;
+                n += u128::from(value);
                 i += 1;
             }
             i < roots.len()
         });
     }
     n
+}
+
+fn endpoint(index: &impl Index, y: u64, p: u64, degree: bool, w: &mut Work) -> u64 {
+    if degree {
+        index.count(ORDERS[0], &[y, p], w)
+    } else {
+        mix(y)
+    }
+}
+
+fn weighted<T: Index>(
+    index: T,
+    keys: &[Triple],
+    run: impl Fn(&T, u64, u64, bool, &mut Work) -> u128,
+) {
+    for (op, degree) in [("weight", false), ("degree", true)] {
+        batch(op, keys.len(), |i, w, h| {
+            let [s, p, _] = keys[i];
+            let n = run(&index, s, p, degree, w);
+            h.word((n >> 64) as u64);
+            h.id(n as u64);
+        });
+    }
+}
+
+fn weighted_reverse<T: Index>(index: &T, s: u64, p: u64, degree: bool, w: &mut Work) -> u128 {
+    reversed_count(index, s, [p, p, p], w, |y, w| {
+        endpoint(index, y, p, degree, w)
+    })
 }
 
 fn sums<T: Index>(index: T, keys: &[Triple], compute: impl Fn(&T, u64, Triple, &mut Work) -> u128) {
@@ -371,7 +410,10 @@ fn factors(rows: &[Triple], n: usize, arm: &str) {
     if arm == "sum_six" {
         return sums(prepare(rows, Copies::<6>::build), &keys, aggregate);
     }
-    let dual = arm == "sum_dual";
+    if arm == "weight_six" {
+        return weighted(prepare(rows, Copies::<6>::build), &keys, weighted_reverse);
+    }
+    let dual = arm.ends_with("_dual");
     let options = Policy {
         strategy: if dual {
             Strategy::Dual
@@ -385,10 +427,20 @@ fn factors(rows: &[Triple], n: usize, arm: &str) {
     let index = prepare(rows, |rows| {
         Relation::with_policy(rows, options, |_, _, _| 0)
     });
+    if arm.starts_with("weight_") {
+        if arm == "weight_cross" {
+            return weighted(index, &keys, |index, s, p, degree, w| {
+                index.weighted_aggregate(s, [p, p, p], w, |y, w| endpoint(index, y, p, degree, w))
+            });
+        }
+        return weighted(index, &keys, weighted_reverse);
+    }
     match arm.split('_').next_back().unwrap() {
         "fold" => sums(index, &keys, Relation::local_aggregate),
         "cross" => sums(index, &keys, Relation::aggregate),
-        "reverse" => sums(index, &keys, reversed_count),
+        "reverse" => sums(index, &keys, |index, s, p, w| {
+            reversed_count(index, s, p, w, |_, _| 1)
+        }),
         "stream" => sums(index, &keys, streamed_count),
         "dual" | "pair" => sums(index, &keys, aggregate),
         _ => panic!("unknown aggregate arm"),
@@ -410,7 +462,7 @@ fn main() {
     let q = args.next().unwrap().parse::<usize>().unwrap();
     assert!(args.next().is_none() && q > 0);
     let rows = source(&data);
-    if arm.starts_with("sum_") {
+    if arm.starts_with("sum_") || arm.starts_with("weight_") {
         return factors(&rows, q, &arm);
     }
     match arm.as_str() {

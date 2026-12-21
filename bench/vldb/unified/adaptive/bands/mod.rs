@@ -7,6 +7,7 @@ mod pruning;
 mod rectangle;
 mod selector;
 mod stream;
+mod weights;
 use super::{
     image::{guard, Field, Input, Sink},
     packed::{lower, Axis, Packed},
