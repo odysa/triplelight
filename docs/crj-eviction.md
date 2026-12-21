@@ -937,3 +937,50 @@ separate ablation. The WDBench intervals above used time layers.
 python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
 python3 -B -m bench.vldb.crj.eviction.envelope_checks | cmp - "$out/envelopes.json"
 ```
+
+## Which physical policies inherit a bad virtual example?
+
+The [fixed rotations](vldb/sweep.md) force an eager threshold sweep
+to spend a factor quadratic in inverse slack. A virtual lower bound
+alone does not show the same loss after delaying loads. The
+[cache replay](../bench/vldb/crj/eviction/sweep_cache.py) regenerates
+those rotations with a separate list construction, then computes
+the cost of each physical policy over both the core and the full
+sequence with its final matching.
+
+The [15 receipts](../bench/results/crj-eviction/sweep-cache.jsonl)
+include the original zero-scale examples and interleaved replicas.
+The table gives full-stream costs. Every demand used a separate
+live check even when the key had already occurred. Each row has an
+exact offline comparator by an explicit calendar and a matching of
+equal cost. The core on its own has only the calendar upper bound.
+
+| $n$ | Scale | $K$ | $h$ | Eager | Defer | Retain | Bypass | $D_h$ |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | 0 | 9 | 8 | 177 | 176 | 133 | 18 | 13 |
+| 16 | 0 | 33 | 32 | 8,773 | 8,768 | 8,017 | 66 | 49 |
+| 32 | 0 | 65 | 64 | 67,824 | 67,744 | 64,705 | 130 | 97 |
+| 8 | 1 | 359 | 322 | 45,954 | 25,099 | 586 | 501 | 500 |
+| 12 | 1 | 727 | 674 | 208,082 | 110,487 | 1,213 | 1,037 | 1,036 |
+| 8 | 2 | 701 | 628 | 90,718 | 48,982 | 1,137 | 976 | 975 |
+
+The particularly small bypass costs motivated the
+[FIFO construction](vldb/bypass.md), which explicitly controls
+physical residency using extra demands. On its largest measured
+instance bypass paid 3,858,617 events against exactly 29,184 offline.
+The upper and lower bounds have the same quadratic dependence on
+inverse slack for this specific physical policy and tie order.
+Both families use repeated demands for empty-list negatives.
+Deduplicating all keys or retaining answers after evicting proofs
+changes this model.
+
+```sh
+python3 -B -m bench.vldb.crj.eviction.sweep_cache | cmp - "$out/sweep-cache.jsonl"
+python3 -B -m bench.vldb.crj.eviction.bypass_checks | cmp - "$out/bypass.jsonl"
+```
+
+Both commands need the height controller used above. For the first
+ledger, the demand hash covers a compact JSON array of integer pairs.
+For the second, each phase hashes the concatenation of two unsigned
+64-bit little-endian words per pair, source then target. No private
+graph inputs are needed for these synthetic checks.
