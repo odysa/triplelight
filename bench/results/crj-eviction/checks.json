@@ -1,0 +1,254 @@
+{
+  "cases": {
+    "graph": 4096,
+    "grid": 1296
+  },
+  "columns": [
+    "family",
+    "number",
+    "static",
+    "opt1",
+    "opt2",
+    "opt4",
+    "flush2",
+    "cut2",
+    "hybrid2",
+    "alternate2",
+    "near2",
+    "flush4",
+    "cut4",
+    "hybrid4",
+    "alternate4",
+    "near4"
+  ],
+  "comparisons": {
+    "graph": {
+      "alternate2": {
+        "abandoned": 21112,
+        "compared": 2076,
+        "compared_cost": 35070,
+        "complete": 2076,
+        "optimum": 16698,
+        "paid": 56182,
+        "refused": 2020,
+        "resets": 9968,
+        "worst": "27/8"
+      },
+      "alternate4": {
+        "abandoned": 6126,
+        "compared": 3866,
+        "compared_cost": 92732,
+        "complete": 3866,
+        "optimum": 30978,
+        "paid": 98858,
+        "refused": 230,
+        "resets": 6192,
+        "worst": "58/11"
+      },
+      "cut2": {
+        "abandoned": 23156,
+        "compared": 2076,
+        "compared_cost": 37934,
+        "complete": 2076,
+        "optimum": 16698,
+        "paid": 61090,
+        "refused": 2020,
+        "resets": 10618,
+        "worst": "18/5"
+      },
+      "cut4": {
+        "abandoned": 8006,
+        "compared": 3866,
+        "compared_cost": 108288,
+        "complete": 3866,
+        "optimum": 30978,
+        "paid": 116294,
+        "refused": 230,
+        "resets": 7176,
+        "worst": "79/11"
+      },
+      "flush2": {
+        "abandoned": 18424,
+        "compared": 360,
+        "compared_cost": 4880,
+        "complete": 820,
+        "optimum": 2564,
+        "paid": 30144,
+        "refused": 3276,
+        "resets": 10976,
+        "worst": "2"
+      },
+      "flush4": {
+        "abandoned": 12776,
+        "compared": 2076,
+        "compared_cost": 34076,
+        "complete": 2632,
+        "optimum": 16698,
+        "paid": 57968,
+        "refused": 1464,
+        "resets": 10832,
+        "worst": "3"
+      },
+      "hybrid2": {
+        "abandoned": 21112,
+        "compared": 2076,
+        "compared_cost": 35070,
+        "complete": 2076,
+        "optimum": 16698,
+        "paid": 56182,
+        "refused": 2020,
+        "resets": 9968,
+        "worst": "27/8"
+      },
+      "hybrid4": {
+        "abandoned": 6846,
+        "compared": 3866,
+        "compared_cost": 89250,
+        "complete": 3866,
+        "optimum": 30978,
+        "paid": 96096,
+        "refused": 230,
+        "resets": 6454,
+        "worst": "23/4"
+      },
+      "near2": {
+        "abandoned": 21112,
+        "compared": 2076,
+        "compared_cost": 35070,
+        "complete": 2076,
+        "optimum": 16698,
+        "paid": 56182,
+        "refused": 2020,
+        "resets": 9968,
+        "worst": "27/8"
+      },
+      "near4": {
+        "abandoned": 5836,
+        "compared": 3866,
+        "compared_cost": 83006,
+        "complete": 3866,
+        "optimum": 30978,
+        "paid": 88842,
+        "refused": 230,
+        "resets": 6328,
+        "worst": "57/11"
+      }
+    },
+    "grid": {
+      "alternate2": {
+        "compared": 1296,
+        "compared_cost": 9818,
+        "complete": 1296,
+        "optimum": 4920,
+        "paid": 9818,
+        "refused": 0,
+        "resets": 1372,
+        "worst": "10/3"
+      },
+      "alternate4": {
+        "compared": 1296,
+        "compared_cost": 6727,
+        "complete": 1296,
+        "optimum": 3970,
+        "paid": 6727,
+        "refused": 0,
+        "resets": 0,
+        "worst": "8/3"
+      },
+      "cut2": {
+        "compared": 1296,
+        "compared_cost": 11649,
+        "complete": 1296,
+        "optimum": 4920,
+        "paid": 11649,
+        "refused": 0,
+        "resets": 1561,
+        "worst": "15/4"
+      },
+      "cut4": {
+        "compared": 1296,
+        "compared_cost": 8194,
+        "complete": 1296,
+        "optimum": 3970,
+        "paid": 8194,
+        "refused": 0,
+        "resets": 0,
+        "worst": "10/3"
+      },
+      "flush2": {
+        "abandoned": 2700,
+        "compared": 256,
+        "compared_cost": 1334,
+        "complete": 625,
+        "optimum": 785,
+        "paid": 6540,
+        "refused": 671,
+        "resets": 1975,
+        "worst": "2"
+      },
+      "flush4": {
+        "compared": 1296,
+        "compared_cost": 8528,
+        "complete": 1296,
+        "optimum": 4920,
+        "paid": 8528,
+        "refused": 0,
+        "resets": 985,
+        "worst": "3"
+      },
+      "hybrid2": {
+        "compared": 1296,
+        "compared_cost": 9818,
+        "complete": 1296,
+        "optimum": 4920,
+        "paid": 9818,
+        "refused": 0,
+        "resets": 1372,
+        "worst": "10/3"
+      },
+      "hybrid4": {
+        "compared": 1296,
+        "compared_cost": 6908,
+        "complete": 1296,
+        "optimum": 3970,
+        "paid": 6908,
+        "refused": 0,
+        "resets": 0,
+        "worst": "3"
+      },
+      "near2": {
+        "compared": 1296,
+        "compared_cost": 9818,
+        "complete": 1296,
+        "optimum": 4920,
+        "paid": 9818,
+        "refused": 0,
+        "resets": 1372,
+        "worst": "10/3"
+      },
+      "near4": {
+        "compared": 1296,
+        "compared_cost": 6635,
+        "complete": 1296,
+        "optimum": 3970,
+        "paid": 6635,
+        "refused": 0,
+        "resets": 0,
+        "worst": "8/3"
+      }
+    }
+  },
+  "fields": [
+    "served",
+    "refused",
+    "events",
+    "backtracks",
+    "paired",
+    "repairs",
+    "resets",
+    "peak",
+    "clauses"
+  ],
+  "ledger_sha256": "464026c7a206462e89e82c6062617316c3ad7124eab4307900acaa67046c509b",
+  "tight_streams": 348
+}
