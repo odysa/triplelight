@@ -4,6 +4,7 @@ use crate::contract::Size;
 use std::io::{self, Write};
 
 const MAGIC: &[u8] = b"TLTILE01";
+const FRAGMENTS: &[u8] = b"TLTILE02";
 const INITIAL: u64 = 0xcbf29ce484222325;
 
 fn hash(mut h: u64, bytes: &[u8]) -> u64 {
@@ -40,12 +41,16 @@ pub(super) struct Sink<'a> {
 
 impl<'a> Sink<'a> {
     pub(super) fn new(dest: Option<&'a mut dyn Write>) -> io::Result<Self> {
+        Self::start(dest, false)
+    }
+
+    pub(super) fn start(dest: Option<&'a mut dyn Write>, fragmented: bool) -> io::Result<Self> {
         let mut sink = Self {
             dest,
             sum: INITIAL,
             bytes: Size::default(),
         };
-        sink.put(MAGIC, Field::Frame)?;
+        sink.put(if fragmented { FRAGMENTS } else { MAGIC }, Field::Frame)?;
         Ok(sink)
     }
 
@@ -81,11 +86,12 @@ impl<'a> Sink<'a> {
 pub(super) struct Input<'a>(&'a [u8]);
 
 impl<'a> Input<'a> {
-    pub(super) fn new(bytes: &'a [u8]) -> io::Result<Self> {
-        guard(bytes.len() >= MAGIC.len() + 8 && bytes.starts_with(MAGIC))?;
+    pub(super) fn new(bytes: &'a [u8]) -> io::Result<(Self, bool)> {
+        let fragmented = bytes.starts_with(FRAGMENTS);
+        guard(bytes.len() >= MAGIC.len() + 8 && (fragmented || bytes.starts_with(MAGIC)))?;
         let (data, checksum) = bytes.split_at(bytes.len() - 8);
         guard(hash(INITIAL, data).to_le_bytes() == checksum)?;
-        Ok(Self(&data[MAGIC.len()..]))
+        Ok((Self(&data[MAGIC.len()..]), fragmented))
     }
 
     pub(super) fn take(&mut self, n: usize) -> io::Result<&'a [u8]> {

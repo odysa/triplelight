@@ -107,6 +107,10 @@ impl Axis {
         self.gaps.len
     }
 
+    pub(super) fn base(&self) -> u64 {
+        self.first
+    }
+
     pub(super) fn id(&self, rank: usize, work: &mut Work) -> u64 {
         work.read_bytes += 8;
         self.first + rank as u64 + self.gaps.get(rank, work)

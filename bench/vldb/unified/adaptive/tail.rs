@@ -8,6 +8,12 @@ type Prefix = (Order, [u64; 2]);
 
 enum Tail<'a> {
     Neighbors(&'a Axis, Stripe<'a>),
+    Chain {
+        remaining: std::slice::Iter<'a, Part>,
+        side: usize,
+        origin: u64,
+        current: Option<(&'a Axis, Stripe<'a>)>,
+    },
     Predicates(std::slice::Iter<'a, Part>, u64, u64),
     Empty,
 }
@@ -40,6 +46,22 @@ impl<'a> Tail<'a> {
         match self {
             Self::Empty => None,
             Self::Neighbors(axis, stripe) => Some(axis.id(stripe.next(work)?, work)),
+            Self::Chain {
+                remaining,
+                side,
+                origin,
+                current,
+            } => loop {
+                if let Some((axis, stripe)) = current {
+                    if let Some(rank) = stripe.next(work) {
+                        return Some(axis.id(rank, work));
+                    }
+                }
+                *current = match Self::adjacent(remaining.next()?, *side, *origin, work) {
+                    Self::Neighbors(axis, stripe) => Some((axis, stripe)),
+                    _ => None,
+                };
+            },
             Self::Predicates(parts, s, o) => {
                 for part in parts.by_ref() {
                     if part.contains(*s, *o, work) {
@@ -72,10 +94,18 @@ impl Relation {
             return Tail::Predicates(self.parts.iter(), values[s], values[1 - s]);
         }
         let p = usize::from(order[1] == 1);
-        let Some(part) = self.part(values[p], work) else {
-            return Tail::Empty;
-        };
-        Tail::adjacent(part, order[1 - p] / 2, values[1 - p], work)
+        let side = order[1 - p] / 2;
+        let origin = values[1 - p];
+        match self.matching(values[p], (side == 0).then_some(origin), work) {
+            [] => Tail::Empty,
+            [part] => Tail::adjacent(part, side, origin, work),
+            parts => Tail::Chain {
+                remaining: parts.iter(),
+                side,
+                origin,
+                current: None,
+            },
+        }
     }
 
     pub(super) fn cardinality(&self, order: Order, prefix: &[u64], work: &mut Work) -> u64 {
@@ -84,10 +114,14 @@ impl Relation {
                 work.read_bytes += 8;
                 self.count
             }
-            [p] if order[0] == 1 => self.part(*p, work).map_or(0, |part| {
-                work.read_bytes += 4;
-                part.count as u64
-            }),
+            [p] if order[0] == 1 => self
+                .matching(*p, None, work)
+                .iter()
+                .map(|part| {
+                    work.read_bytes += 4;
+                    part.count as u64
+                })
+                .sum(),
             [id] => self
                 .parts
                 .iter()
@@ -100,8 +134,9 @@ impl Relation {
                     row[k] = v;
                 }
                 u64::from(
-                    self.part(row[1], work)
-                        .is_some_and(|p| p.contains(row[0], row[2], work)),
+                    self.matching(row[1], Some(row[0]), work)
+                        .iter()
+                        .any(|p| p.contains(row[0], row[2], work)),
                 )
             }
             _ => 0,

@@ -6,6 +6,7 @@ mod image;
 mod matrix;
 mod packed;
 mod scan;
+mod streamed;
 mod tail;
 mod tiles;
 
@@ -13,7 +14,7 @@ use crate::contract::{Index, Order, Size, Triple, Work};
 use image::{guard, Field, Input, Sink};
 use matrix::Matrix;
 use packed::{lower, Axis};
-use std::{collections::BTreeMap, io, ops::Range};
+use std::{io, ops::Range};
 pub use tiles::Prices;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,6 +132,7 @@ impl Part {
 
 pub struct Relation {
     parts: Vec<Part>,
+    fragmented: bool,
     count: u64,
 }
 
@@ -142,26 +144,8 @@ impl Relation {
         policy: Policy,
         demand: impl Fn(u64, bool, u64) -> u16,
     ) -> Self {
-        let mut by_predicate = BTreeMap::<u64, Vec<[u64; 2]>>::new();
-        let mut previous = None;
-        let mut count = 0;
-        for &row in sorted {
-            if let Some(prior) = previous {
-                assert!(prior <= row, "expected ascending SPO");
-                if prior == row {
-                    continue;
-                }
-            }
-            let [s, p, o] = row;
-            by_predicate.entry(p).or_default().push([s, o]);
-            previous = Some(row);
-            count += 1;
-        }
-        let parts = by_predicate
-            .into_iter()
-            .map(|(p, e)| Part::build(p, e, policy, &demand))
-            .collect();
-        Self { parts, count }
+        let unique = sorted.chunk_by(|a, b| a == b).map(|rows| Ok(rows[0]));
+        Self::streamed(unique, None, usize::MAX, policy, demand).expect("expected ascending SPO")
     }
 
     fn predicate_range(&self, range: RangeIds, work: &mut Work) -> Range<usize> {
@@ -176,18 +160,48 @@ impl Relation {
         start..end.max(start)
     }
 
-    fn part(&self, p: u64, work: &mut Work) -> Option<&Part> {
-        let index = lower(0, self.parts.len(), |i| {
+    fn matching(&self, p: u64, source: Option<u64>, work: &mut Work) -> &[Part] {
+        let first = lower(0, self.parts.len(), |i| {
             work.read_bytes += 8;
             self.parts[i].predicate < p
         });
-        let part = self.parts.get(index)?;
+        let Some(part) = self.parts.get(first) else {
+            return &[];
+        };
         work.read_bytes += 8;
-        (part.predicate == p).then_some(part)
+        if part.predicate != p {
+            return &[];
+        }
+        if !self.fragmented {
+            return &self.parts[first..first + 1];
+        }
+        let stop = lower(first + 1, self.parts.len(), |i| {
+            work.read_bytes += 8;
+            self.parts[i].predicate == p
+        });
+        let parts = &self.parts[first..stop];
+        if let Some(s) = source {
+            Self::at_subject(parts, s, work)
+        } else {
+            parts
+        }
+    }
+
+    fn at_subject<'a>(parts: &'a [Part], s: u64, work: &mut Work) -> &'a [Part] {
+        if parts.len() < 2 {
+            return parts;
+        }
+        let lo = lower(0, parts.len(), |i| {
+            let axis = &parts[i].axes[0];
+            work.read_bytes += 4;
+            axis.id(axis.len() - 1, work) < s
+        });
+        let hi = lower(lo, parts.len(), |i| parts[i].axes[0].id(0, work) <= s);
+        &parts[lo..hi]
     }
 
     fn image(&self, dest: Option<&mut dyn io::Write>) -> io::Result<Size> {
-        let mut sink = Sink::new(dest)?;
+        let mut sink = Sink::start(dest, self.fragmented)?;
         sink.u32(self.parts.len())?;
         sink.put(&self.count.to_le_bytes(), Field::Frame)?;
         for part in &self.parts {
@@ -232,23 +246,33 @@ impl Index for Relation {
     }
 
     fn open(image: &[u8]) -> io::Result<Self> {
-        let mut src = Input::new(image)?;
+        let (mut src, fragmented) = Input::new(image)?;
         let n = src.u32()?;
         let count = src.u64()?;
         guard(n as u64 <= count && n <= image.len() / 12)?;
-        let mut parts = Vec::new();
-        let mut previous = None;
+        let mut parts = Vec::<Part>::new();
         let mut observed = 0;
+        let mut repeated = false;
         for _ in 0..n {
             let part = Part::open(&mut src)?;
-            guard(previous.is_none_or(|p| p < part.predicate))?;
-            previous = Some(part.predicate);
+            if let Some(prior) = parts.last() {
+                if prior.predicate == part.predicate {
+                    guard(fragmented && prior.strictly_precedes(&part))?;
+                    repeated = true;
+                } else {
+                    guard(prior.predicate < part.predicate)?;
+                }
+            }
             observed += part.count as u64;
             parts.push(part);
         }
-        guard(observed == count)?;
+        guard(observed == count && repeated == fragmented)?;
         src.finish()?;
-        Ok(Self { parts, count })
+        Ok(Self {
+            parts,
+            count,
+            fragmented,
+        })
     }
 
     fn visit(

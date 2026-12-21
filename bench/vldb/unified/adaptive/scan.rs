@@ -82,16 +82,75 @@ impl Relation {
         let p = order.iter().position(|&v| v == 1).unwrap();
         let side = order[usize::from(p == 0)] / 2;
         let parts = &self.parts[self.predicate_range(bounds[1], work)];
-        if p <= prefix.len() || parts.len() <= 1 {
+        if self.fragmented && !parts.is_empty() {
+            let one_predicate = p < prefix.len() || {
+                work.read_bytes += 16;
+                parts[0].predicate == parts[parts.len() - 1].predicate
+            };
+            if one_predicate {
+                let fixed = &order[..prefix.len()];
+                let part = if fixed.contains(&0) {
+                    Self::at_subject(parts, bounds[0].lo, work)
+                } else {
+                    parts
+                };
+                let merge = side == 1 && !fixed.contains(&2);
+                Self::visit_parts(order, side, bounds, part, merge, work, emit);
+                return;
+            }
+        }
+        if self.fragmented && p <= prefix.len() {
+            // With P fixed or next in the order, merge only the
+            // fragments of one predicate. A fixed O restores source
+            // order, so even a reverse tail can concatenate directly.
+            let fixed = &order[..prefix.len()];
+            let merge = side == 1 && !fixed.contains(&2);
+            let mut rest = parts;
+            while let Some(first) = rest.first() {
+                work.read_bytes += 8;
+                let mut end = 1;
+                while end < rest.len() {
+                    work.read_bytes += 8;
+                    if rest[end].predicate != first.predicate {
+                        break;
+                    }
+                    end += 1;
+                }
+                let (same, later) = rest.split_at(end);
+                rest = later;
+                let part = if fixed.contains(&0) {
+                    Self::at_subject(same, bounds[0].lo, work)
+                } else {
+                    same
+                };
+                if !Self::visit_parts(order, side, bounds, part, merge, work, emit) {
+                    break;
+                }
+            }
+        } else {
+            Self::visit_parts(order, side, bounds, parts, p > prefix.len(), work, emit);
+        }
+    }
+
+    fn visit_parts(
+        order: Order,
+        side: usize,
+        bounds: [RangeIds; 3],
+        parts: &[Part],
+        merge: bool,
+        work: &mut Work,
+        emit: &mut dyn FnMut(Triple) -> bool,
+    ) -> bool {
+        if !merge || parts.len() <= 1 {
             for part in parts {
                 let mut rows = Rows::new(part, side, &bounds, work);
                 while let Some(row) = rows.next(work) {
                     if !emit(row) {
-                        return;
+                        return false;
                     }
                 }
             }
-            return;
+            return true;
         }
         let mut active = Vec::new();
         let mut heap = BinaryHeap::new();
@@ -110,7 +169,7 @@ impl Relation {
                 row[c] = v;
             }
             if !emit(row) {
-                return;
+                return false;
             }
             if let Some(row) = active[i].next(work) {
                 heap.push(Reverse((order.map(|c| row[c]), i)));
@@ -118,5 +177,6 @@ impl Relation {
                 work.sorted += 1;
             }
         }
+        true
     }
 }
