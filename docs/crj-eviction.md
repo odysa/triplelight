@@ -420,3 +420,212 @@ across evictions. The literature search does not establish priority.
 The main remaining questions are how close any online policy can come to
 the dynamic optimum and whether the extra bookkeeping pays for itself
 on actual executor traces.
+
+## Bounding evictions with one temporal cut per price vector
+
+The exact solvers above enumerate either service states or witness
+calendars. A third solver computes **certified lower and upper bounds**
+without either enumeration. Equality gives an exact optimum. The
+method can also split a request's witness choices and repeat. Timing
+indices in this section are request positions, with each index denoting
+a completed service. There is no charge for residence between two
+requests without an intermediate service.
+
+```mermaid
+flowchart TB
+  subgraph Before
+    R[All feasible prefix states] --> D[Downward and upward DP]
+    W[All witness calendars] --> K[Keep soonest next use]
+  end
+  subgraph After
+    C[Clipped witnesses] --> M[Temporal minimum cut]
+    P[Storage prices] --> M
+    M --> L[Lower bound]
+    M --> A[One feasible calendar]
+    A --> H[Exact interval pricing]
+    H --> U[Upper bound]
+    H --> P
+    L --> G{Gap left}
+    U --> G
+    G -->|yes| B[Split an occurrence]
+    B --> C
+  end
+```
+
+### Fixed calendar dual
+
+Let $C_t$ be the mandatory token set of one minimal witness at request
+$t$. Discard a witness if $|C_t|>h$. An empty choice list proves
+infeasibility. For a fixed calendar $C$, write $G$ for all open gaps
+between consecutive uses of one token. Keeping the token throughout
+such a gap saves one load, occupying a slot at every intermediate
+service. Empty gaps cost no space. Thus maximum saved loads equal
+
+$$
+\max\sum_{g\in G}z_g,\qquad 0\le z_g\le1,\qquad
+\sum_{g\ni t} z_g\le h-|C_t| .
+$$
+
+An integral solution gives legal service sets in the relaxation ignoring
+prefix closure. At each service compress each role's set to a prefix of
+the same cardinality. It still contains its mandatory prefix. The new
+overlap between two consecutive sets of the same role is the minimum
+of their sizes, at least the old overlap. This restores prefix closure
+without increasing purchases.
+
+Each gap column has consecutive ones. The constraint matrix is totally
+unimodular, as seen by alternating signs on any chosen subset of time
+rows before adjoining identity rows. The primal and dual admit integral
+optima. See the [consecutive-ones argument](https://ethz.ch/content/dam/ethz/special-interest/math/operations-research/ifor-dam/documents/Solutions2.pdf)
+and [Crama et al., 1994](https://orbi.uliege.be/handle/2268/217334)
+for the connection to tool switching. In the dual, a price $\lambda_t$
+multiplies the residual slots and a nonnegative variable for each unit
+upper bound covers any deficit below one on that gap. No price need
+exceed one. Subtracting optimal savings from $\sum_t |C_t|$ gives the
+fixed calendar cost
+
+$$
+ A(C)=\max_{0\le\lambda\le1} Q(C,\lambda),\qquad
+ Q=\left|\bigcup_t C_t\right|
+   +\sum_{g\in G}\min\left(1,\sum_{t\in g}\lambda_t\right)
+   -\sum_t\lambda_t(h-|C_t|).
+$$
+
+Binary prices suffice for this maximum. Each marked internal position
+with price one ends one interval and starts the next. Count its service
+in **both** intervals. The formula becomes the sum of the token union
+sizes of these intervals minus $h$ per mark. A token adds one for its
+first use, one whenever mandatory at a mark and one for each gap hit
+by at least one mark. Endpoint prices can be zero. The one-request
+case simply costs that request's mandatory size.
+
+The [pricing DP](../bench/vldb/crj/eviction/intervals.py) maximizes this
+sum over all splits. For a final interval $[i,j]$ add its union size to
+the best price through $i$, subtracting $h$ if $i$ is an interior split.
+Use zero prior price for $i=1$. With $j$ increasing, each role's largest
+level in $[i,j]$ is a decreasing staircase as $i$ increases. Keep its
+breakpoints on a monotone stack. Each new level raises a suffix of the
+lower steps and removes their breakpoints. Apply the corresponding
+range additions to a tree holding the best score over all active
+starts. Each role occurrence contributes at most one push and one
+eventual pop. With two roles per request this costs $O(n\log(n+1))$
+time and $O(n)$ space, independent of numerical event lengths.
+
+### Hidden choices and the temporal network
+
+Since $D_h=\min_C A(C)$, for any price vector $\lambda$ we have
+
+$$
+  \min_C Q(C,\lambda)\le D_h\le A(C_\lambda),
+$$
+
+where $C_\lambda$ minimizes that priced objective. The left side
+includes a **common** witness choice at each shared boundary. Solving
+unrelated static cuts to the left and right can disagree on the
+boundary's mandatory tokens.
+
+A [single min-cut](../bench/vldb/crj/eviction/temporal.py) minimizes
+$Q$. Write $\lambda_t=p_t/d$ with integer prices and common denominator
+$d>0$. Temporarily drop the shared capacity constraint while retaining
+only feasible per-request choices. Price a load at $d$ and a live record
+at time $t$ at $p_t$. For a fixed calendar, a gap costs the smaller of
+reloading and paying the intermediate prices. This exactly gives
+$dQ+h\sum p_t$. The same prefix compression argument works on these
+priced solutions because compression preserves occupancy at each time.
+
+Make one copy of each role at each of its request positions. Use only
+positive levels appearing in some feasible witness for that role,
+ordered by depth. A gap between consecutive levels has width $w$.
+All its tokens have identical mandatory use patterns under every
+calendar. They can make the same retention decisions. Lower levels are
+needed at least as often as higher ones, so their gaps are contained
+in the higher levels' gaps whenever both are optional over the same
+position. Prefer retention on price ties. This gives an optimal priced
+plan that uses entire level ranges and keeps prefixes.
+
+Let $u<t$ be consecutive appearances of this role and let
+$z_u,z_t$ denote whether a level range is held there. With
+
+$$
+s=\max\left(0,d-\sum_{u<i<t}p_i\right)
+$$
+
+the least cost attributable to this transition and the current holding is
+
+$$
+ w\left[(d-s+p_t)z_t+s\max(0,z_t-z_u)\right].
+$$
+
+For the first occurrence use $s=0$. A previously held range can be
+kept for the intervening prices or reloaded. If absent now, drop it
+right after its previous use. The two terms are a unary charge and
+one directed arc. Keep the usual purchase convention with forward
+tokens on the sink side and reverse tokens on the source side. The arc
+goes from previous to current for forward, in reverse time for reverse.
+Add prefix implications and the usual adjacent staircase clauses within
+each service. A clipped staircase can require a strictly positive level
+on either axis, so also force these minimum levels. Independent feasible
+witnesses cost at most $h(nd+\sum p_t)$, giving a safe finite implication
+capacity one larger.
+
+Decode a feasible point below each cut allocation. Any cheaper priced
+realization of this calendar would induce a cheaper cut, and every cut
+already pays for its selected points. Hence the projected calendar attains
+the priced minimum exactly. The verifier recomputes its gap cost with
+separate stacks of prior token uses. For role $v$ with $n_v$ occurrences
+and $m_v$ distinct useful positive levels, the network has
+$O(n+\sum_v n_v m_v)$ vertices and arcs plus the staircase clauses.
+It can be quadratic in the number of occurrences.
+
+Start with zero prices, solve the temporal cut, and add the worst
+partition of the resulting calendar to the running average, initially
+one empty partition. Keep the highest rounded-up lower bound and the
+lowest feasible upper bound. This gives a valid interval at any stop.
+If needed, branch at a **single occurrence**, splitting its ordered
+list of choices into two disjoint parts. Take the smaller of the two
+lower bounds and the smaller upper bound, intersecting with the
+parent interval. A completely fixed calendar is exact via the pricing
+DP. The branch tree can be exponential. There is no claim of convergence
+to an exact answer from price updates alone.
+
+### A gap even for every mixture of partitions
+
+For $h=2$ take the ordered pairs
+$(0,0),(1,1),(0,1),(1,0),(0,0)$. Each pair with source 0 needs either
+axis at depth two. Each pair with source 1 needs either axis at depth
+one. Both exact solvers give six. Compare two calendars. A uses reverse
+tokens throughout. B takes the forward axis for source 0 and the
+reverse axis for source 1. Number the eight partitions by a bit mask
+marking positions 2, 3 and 4 in ascending order of bit significance.
+
+| Calendar | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 4 | 5 | 6 | 5 | 4 | 4 | 5 | 4 |
+| B | 4 | 5 | 4 | 5 | 5 | 6 | 5 | 6 |
+
+Every column average is at most five, so every distribution over
+partitions has a calendar of expected price at most five. This also
+bounds **every fractional price vector**. Add a uniform random offset
+in $[0,1)$ to the cumulative sums of its entries and mark positions
+where the integer part increases. Each position has its prescribed
+marginal. Every consecutive gap is hit with probability exactly its
+total price capped at one, simultaneously realizing the expression for
+$Q$ in expectation. Thus the temporal lower bound cannot certify six
+on this input without more information.
+
+### Independent verification
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/eviction -t .
+python3 -B -m bench.vldb.crj.eviction.price_checks | cmp - bench/results/crj-eviction/intervals.json
+```
+
+The [interval ledger](../bench/results/crj-eviction/intervals.json)
+retains every nonzero gap. It checks the same 16,176 capacity-instance
+pairs against the independent dynamic solvers above. All infeasible
+classifications agree. On the 9,150 feasible cases, eight price passes
+certify 8,957 exact values. Up to seven branch nodes per remaining case
+raise that to 9,103. The 47 surviving intervals all contain the exact
+answer. The example above is grid case 1,147. Tests also compare
+temporal cut values with explicit token charges, enumerate all splits
+on short calendars, and check large coordinates through one billion.
