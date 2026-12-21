@@ -3406,3 +3406,113 @@ real expenses even when it predicts its own objective exactly.
 python3 -B "$d/batch_panel.py" "$new_cut" --binary /tmp/tl-panel --input "$registered_dumps" --cut
 python3 -B "$d/batch_panel.py" --replay "$d/evidence/signatures-v21.jsonl"
 ```
+
+## Revision 22. Share a physical source word across requests
+
+The cut in revision 21 can pay to optimize a plan that performs
+no sharing. The next experiment instead registers a mask for each
+source and target label once per predicate. It evaluates all
+requests on a single forward pass through the selected strips.
+Relevant precedents include [vertical bit-parallel scans](https://quickstep.cs.wisc.edu/pubs/bitweaving-extended.pdf#page=13),
+[multi-terminal decision diagrams](https://ris.utwente.nl/ws/portalfiles/portal/268939356/Baier1999multi_terminal.pdf#page=1)
+and [matrix operations on compressed graphs](https://link.springer.com/article/10.1007/s42979-022-01084-2).
+Here the test concerns adapting the decision to the endpoint masks
+in one occurrence word while handling two independent boundaries.
+
+```text
+Before    each selected strip -> clip each request
+               -> build row classes, target classes and flow network
+               -> many projections -> endpoint counters
+
+After     predicate -> register residual source and endpoint masks once
+               -> translate onto local ranks for each strip
+             /    -> project classes on the inverse directory
+            /     -> split each occurrence word by active source masks
+                         -> endpoint segments -> request counters
+```
+
+### Representation and proof
+
+The [registry](../bench/vldb/unified/adaptive/query/aggregate/registered.rs)
+maps each residual source x to its request bitset M(x), and each
+target y to N(y). Positions remain unique even for identical
+requests. A part need not be projected if the union of its source
+masks and the union of its target masks are disjoint. The rank
+control groups sources by M(x) restricted to the local target
+union. It uses revision 14's compressed column counting per group.
+
+The [word traversal](../bench/vldb/unified/adaptive/bands/owners.rs)
+instead consumes occurrences in (source band, target, source)
+order. Each physical word holds 64 occurrence positions, one
+terminal marker per position and b source-coordinate planes.
+The final word may have unused positions. Fill a local table of
+target ranks in segment order. An incomplete segment carries
+one rank into the following word. Let A be the bitwise union of
+N(y) over this word's target ranks.
+
+Within each source band overlapping the word, split the occupied
+positions recursively on descending source bits. Stop whenever
+all local ranks in the dyadic interval have the same M(x) ∩ A.
+A missing high half in the final band requires no bit test. Each
+actual split reads a plane at most once per word, since the word
+owns the plane cache even across a band boundary. The source
+groups partition the occupied positions exactly. For each group's
+first remaining position, the number of preceding terminal bits
+selects its target rank, and the next terminal bounds the segment.
+A missing next terminal means the segment continues through the
+end of the word. The group's population within this segment is
+added to every counter in M(x) ∩ A ∩ N(y). Since N(y) ⊆ A the
+restricted mask is exact. Repeated pieces of one segment or one
+target in multiple bands simply add.
+
+With n edges the selected part loads exactly ⌈n/64⌉ terminal
+words and at most b⌈n/64⌉ source words regardless of request
+overlap. This bound excludes axis lookups, occurrence boundaries,
+packed target labels and scatter. A part with h source and t
+target labels takes O(h+t) extra local positions. Registering H
+residual labels takes O(H log(1+H)) time and O(H) space. For each
+word-band intersection the interval tests inspect at most the
+band height times b+1 entries. There are at most n nonempty
+position-segment contributions per part. A contribution writes
+to at most 64 counters with a binary search for the target in
+each request. This last term can dominate even when plane traffic
+is low. The existing rank operator covers non-band parts.
+
+### Results and limits
+
+The [independent oracle](../bench/vldb/unified/adaptive/planes_model.py)
+recomputes the serialized size for each band width from raw
+triples, sorts the occurrences and predicts which planes
+distinguish owners on occupied dyadic intervals. It also predicts
+the exact number of routed partial counter writes. All predictions,
+ordered answers and file reads matched the [ledger](../bench/vldb/unified/adaptive/evidence/planes-v22.jsonl)
+at `1ae36a9f6b3661c7a06c578f12480c7b8428a7c6`. The 126 requests
+ran twice per method. A separate Rust test exercised all eleven
+widths from 0 through 10, 64 lanes, the slot fallback and targets
+with 257 incoming edges spanning several words.
+
+| Input | Direct local bytes | Cut | Rank control | Word pass | Source words used / available | Routed writes, ranks / words |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 87,121 | 87,121 | 90,584 | 98,045 | 56 / 224 | 0 / 0 |
+| Citations | 3,767,191 | 3,767,191 | 4,813,199 | 5,555,219 | 19,345 / 33,468 | 1,939 / 3,420 |
+| Seeded 1M | 159,791 | 155,560 | 200,429 | 211,580 | 104 / 428 | 15 / 24 |
+| Complete | 669,152 | 200,480 | 113,888 | 78,944 | 512 / 2,048 | 8,192 / 14,336 |
+| Hub | 1,178,749 | 642,122 | 194,645 | 76,573 | 292 / 1,320 | 3,738 / 6,929 |
+| Overlapping roots | 6,539,770 | 2,092,524 | 1,555,568 | 552,515 | 297 / 745 | 20,412 / 52,484 |
+| Mixed groups | 121,142 | 48,064 | 38,520 | 24,005 | 16 / 26 | 112 / 149 |
+
+These are total nominal local index reads including anchor
+extraction. The disk byte sets remain identical. On citations
+the word pass buffered 561,718 positions against 20,614 direct.
+The sample means were 9.05 and 7.61 ms with peak RSS of 4,751,360
+and 4,603,904 bytes respectively. On overlapping roots the
+corresponding times were 1.26 and 4.03 ms and RSS 3,424,256
+and 2,899,968 bytes. This shared workstation diagnostic cannot
+establish throughput. All three sparse fixtures show a local
+byte regression. Reducing source plane accesses alone leaves
+the local axes and scatter as potentially expensive operations.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_words" --binary /tmp/tl-panel --input "$registered_dumps" --planes
+python3 -B "$d/batch_panel.py" --replay "$d/evidence/planes-v22.jsonl"
+```
