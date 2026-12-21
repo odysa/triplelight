@@ -11,6 +11,8 @@ mod functions;
 mod optimizer;
 mod optional;
 mod distinct;
+#[cfg(unix)]
+mod packed;
 mod paths;
 mod range_pushdown;
 #[cfg(feature = "rdfs")]

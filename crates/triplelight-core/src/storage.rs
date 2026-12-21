@@ -229,6 +229,15 @@ pub trait Snapshot: Dictionary + Send + Sync {
     /// default answers each by `count` / `seek`; a backend whose search can resume from the previous position should
     /// override it, and a wrapper that forwards `count` and `seek` unchanged to an inner view should forward this too.
     fn probe(&self, perm: Perm) -> Box<dyn Probe + '_> { Box::new(Stateless(self, perm)) }
+    /// Optional intersection of sorted two-key tails. Return their common
+    /// cardinality and, when requested, visit the common IDs in ascending
+    /// order. A backend declining returns `None` before emitting. The caller
+    /// discards partial output on error. Poll `check` during long scans.
+    fn intersect_tails(
+        &self, _lists: &[(Perm, [TermId; 2])], _check: &dyn Fn(),
+        _emit: Option<&mut dyn FnMut(TermId)>,
+    ) -> Result<Option<u64>, StorageError> { Ok(None) }
+
     /// A probe specialized for ascending adjacency visits. Ask the caller
     /// to reserve additional retained bytes before creating a larger cursor.
     /// A refusal leaves ordinary snapshot semantics available.
