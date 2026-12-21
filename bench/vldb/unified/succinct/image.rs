@@ -30,7 +30,20 @@ pub(super) struct Encoder<'a> {
     pub size: Size,
 }
 
-impl Encoder<'_> {
+impl<'a> Encoder<'a> {
+    pub fn begin(out: Option<&'a mut dyn Write>) -> Self {
+        Self {
+            out,
+            check: SEED,
+            size: Size::default(),
+        }
+    }
+
+    pub fn finish(mut self) -> io::Result<Size> {
+        self.header(&[self.check])?;
+        Ok(self.size)
+    }
+
     fn words(&mut self, words: &[u64]) -> io::Result<()> {
         if let Some(out) = &mut self.out {
             let mut bytes = [0; 4096];
@@ -63,7 +76,27 @@ impl Encoder<'_> {
 
 pub(super) struct Decoder<'a>(&'a [u8]);
 
-impl Decoder<'_> {
+impl<'a> Decoder<'a> {
+    pub fn checked(bytes: &'a [u8]) -> io::Result<Self> {
+        if bytes.len() < 32 || !bytes.len().is_multiple_of(8) {
+            return Err(malformed());
+        }
+        let (payload, tail) = bytes.split_at(bytes.len() - 8);
+        let check = payload
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .fold(SEED, |state, v| update(state, u64::from_le_bytes(*v)));
+        if tail != check.to_le_bytes() {
+            return Err(malformed());
+        }
+        Ok(Decoder(payload))
+    }
+
+    pub fn exhausted(&self) -> bool {
+        self.0.is_empty()
+    }
+
     fn take(&mut self, n: usize) -> io::Result<&[u8]> {
         let (bytes, tail) = self
             .0
@@ -94,11 +127,7 @@ impl Decoder<'_> {
 
 impl Relation {
     pub(super) fn encode(&self, out: Option<&mut dyn Write>) -> io::Result<Size> {
-        let mut writer = Encoder {
-            out,
-            check: SEED,
-            size: Size::default(),
-        };
+        let mut writer = Encoder::begin(out);
         writer.header(&[
             u64::from_le_bytes(match self.terminals.as_ref().map(Terminals::layout) {
                 Some(Layout::Pruned) => *PRUNED,
@@ -120,24 +149,11 @@ impl Relation {
         if let Some(leaf) = &self.terminals {
             leaf.encode(&mut writer)?;
         }
-        writer.header(&[writer.check])?;
-        Ok(writer.size)
+        writer.finish()
     }
 
     pub(super) fn decode(bytes: &[u8]) -> io::Result<Self> {
-        if bytes.len() < 32 || !bytes.len().is_multiple_of(8) {
-            return Err(malformed());
-        }
-        let (payload, tail) = bytes.split_at(bytes.len() - 8);
-        let check = payload
-            .as_chunks::<8>()
-            .0
-            .iter()
-            .fold(SEED, |state, v| update(state, u64::from_le_bytes(*v)));
-        if tail != check.to_le_bytes() {
-            return Err(malformed());
-        }
-        let mut reader = Decoder(payload);
+        let mut reader = Decoder::checked(bytes)?;
         let magic = reader.word()?.to_le_bytes();
         let layout = match &magic {
             MAGIC => None,
@@ -164,7 +180,7 @@ impl Relation {
         let terminals = layout
             .map(|layout| Terminals::decode(&mut reader, bytes.len().saturating_mul(8), layout))
             .transpose()?;
-        if !reader.0.is_empty() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
+        if !reader.exhausted() || !subjects.valid_starts(domain[0].len()) || !edges.valid_starts(m)
         {
             return Err(malformed());
         }

@@ -20,6 +20,8 @@ fn grammar(rows: &[Triple], shape: Shape, routing: Routing) -> radical::Relation
 
 pub(super) fn launch(name: &str, args: &[String]) -> io::Result<()> {
     use radical::Relation as Stars;
+    #[cfg(feature = "fiber")]
+    use succinct::hybrid::Fibers;
     use Routing::{Forward, Mirrored, Reverse};
     use Shape::{Flat, Runs};
     macro_rules! generic {
@@ -29,6 +31,26 @@ pub(super) fn launch(name: &str, args: &[String]) -> io::Result<()> {
     }
     match name {
         "D" => generic!(succinct::Relation::build),
+        #[cfg(feature = "fiber")]
+        "G-role" => generic!(Fibers::<false>::build),
+        #[cfg(feature = "fiber")]
+        "G-joint" => generic!(Fibers::<true>::build),
+        #[cfg(feature = "fiber")]
+        "G-role-fold" => run(
+            args,
+            None,
+            trace,
+            Fibers::<false>::build,
+            Fibers::<false>::aggregate,
+        ),
+        #[cfg(feature = "fiber")]
+        "G-joint-fold" => run(
+            args,
+            None,
+            trace,
+            Fibers::<true>::build,
+            Fibers::<true>::aggregate,
+        ),
         "E" => generic!(adaptive::Relation::build),
         "E-anchors" => generic!(|rows| tiles(rows, Strategy::Anchors)),
         "E-anchors-fold" => run(
