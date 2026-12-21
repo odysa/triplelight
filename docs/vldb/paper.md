@@ -1359,11 +1359,15 @@ uses compressed permutations and merge joins.
 [Hexastore](https://www.vldb.org/pvldb/vol1/1453965.pdf) already shares
 terminal lists. [HDT-FoQ](https://perso.liris.cnrs.fr/pchampin/enseignement/semweb/slides/_static/articles/martinez_2012.pdf)
 adds reverse access to a compact triple store. Most directly,
-[Perego, Pibiri and Venturini](https://arxiv.org/pdf/1904.07619#page=7)
-encode POS subjects by their ranks among an object's OSP children.
-Our reference consumes a checked interval of ordered rows and can
-replace a whole local payload. A head-to-head implementation of their
-rank translation is missing. One bidirectional
+[Perego, Pibiri and Venturini](https://pages.di.unipi.it/pibiri/papers/RDF20.pdf#page=7)
+§3.2 compress POS via OSP subtrees. Each subject becomes its rank
+among an object's children. Their lookup per match slowed `?PO`
+roughly threefold in their experiments. [WebGraph](https://vigna.di.unimi.it/ftp/papers/WebGraphI.pdf#page=3)
+copies blocks from earlier lists. [Pibiri](https://pages.di.unipi.it/pibiri/papers/Slicing.pdf#page=5)
+§3.1 represents full and empty chunks implicitly. Here a descriptor
+replaces a POS payload only for an exact ordered interval in one
+or two OSP frames. A direct comparison with per-subject ranks is
+missing. One bidirectional
 [Ring](https://doi.org/10.1145/3644824) supplies all six orders for
 Leapfrog Triejoin. The [RDFCSA](https://link.springer.com/article/10.1007/s11227-022-04890-w)
 [multijoin extension](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf)

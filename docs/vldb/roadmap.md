@@ -204,7 +204,12 @@ end-to-end result needs equivalent logical capabilities.
    kernel speedup on a candidate to the same speedup on B. A ratio
    below one means weaker relative benefit there. Apply the same
    paired comparison to factors and path execution. Show absolute
-   latencies and lost coverage beside these ratios.
+   latencies and lost coverage beside these ratios. The
+   [registered runner](https://github.com/odysa/triplelight/blob/8471646f502a2a25e7f1ed7c4736acff13c027a1/bench/vldb/system/experiment.md#registration)
+   includes nine SELECT shapes. On four count shapes it crosses
+   control and compact storage, cursor and packed intersection,
+   and weighted cells and product certificates. Registration gives
+   no measured effect.
 5. **System evaluation.** A mature reader needs the complete 2,658-ID
    WDBench sweep at the same resource limits and separate embedded
    Rust and HTTP timings. Apply the execution contract above. Check
