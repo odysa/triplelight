@@ -23,6 +23,7 @@ run the following with `PVLDB_TEMPLATE` pointing to that checkout.
 ```sh
 python3 -B -m docs.vldb.example.check
 python3 -B -m docs.vldb.chasing
+python3 -B -m docs.vldb.sweep
 python3 -B docs/vldb/tex/prepare.py "$PVLDB_TEMPLATE"
 (
   cd tmp/pdfs/triplelight-vldb
