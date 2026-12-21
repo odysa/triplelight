@@ -543,3 +543,92 @@ fn mixed_predicates_all_band_widths_and_fragmented_subjects() {
         }
     }
 }
+
+#[test]
+fn endpoint_weights_cover_mixed_axes_fragment_boundaries_and_u128_results() {
+    let mut rows = Vec::new();
+    for x in 0..145u64 {
+        if x % 3 != 0 {
+            rows.push([HI, 2, x]);
+        }
+        for y in 0..137u64 {
+            if (x * 127 + y * 19) % 17 < 5 || y < 3 {
+                rows.push([x, 1, y * 2]);
+            }
+        }
+    }
+    for y in 0..137u64 {
+        if y % 7 != 2 {
+            rows.push([HI, 3, y * 2]);
+        }
+        for z in 0..(y % 11) {
+            rows.push([y * 2, 4, z]);
+        }
+    }
+    rows.sort_unstable();
+    let formula = |y: u64| match y % 4 {
+        0 => HI,
+        1 => 0,
+        _ => (1 << 63) + y,
+    };
+    let mut weighted = 0;
+    let mut degree = 0;
+    let mut count = 0;
+    for &[x, p, y] in &rows {
+        if p == 1 && x % 3 != 0 && (y / 2) % 7 != 2 {
+            weighted += u128::from(formula(y));
+            degree += u128::from(y / 2 % 11);
+            count += 1;
+        }
+    }
+    assert!(weighted > u128::from(HI));
+    for strategy in [
+        Strategy::Sparse,
+        Strategy::Dual,
+        Strategy::Bands,
+        Strategy::Anchors,
+    ] {
+        for bits in [0, 2, 5, 8, 10] {
+            for cap in [61, usize::MAX] {
+                let policy = Policy {
+                    strategy,
+                    replicas: strategy == Strategy::Dual,
+                    band_bits: Some(bits),
+                    ..Policy::default()
+                };
+                let index = Relation::streamed(
+                    rows.iter().copied().map(Ok),
+                    None,
+                    cap,
+                    policy,
+                    |_, _, _| 0,
+                )
+                .unwrap();
+                let mut work = Work::default();
+                let mut visits = BTreeSet::new();
+                let n = index.weighted_aggregate(HI, [2, 1, 3], &mut work, |y, _| {
+                    assert!(visits.insert(y));
+                    formula(y)
+                });
+                assert_eq!(n, weighted);
+                assert_eq!(
+                    index.weighted_aggregate(HI, [2, 1, 3], &mut work, |y, w| index.count(
+                        ORDERS[0],
+                        &[y, 4],
+                        w
+                    )),
+                    degree
+                );
+                assert_eq!(
+                    index.weighted_aggregate(HI, [2, 1, 3], &mut work, |_, _| 1),
+                    count
+                );
+                assert_eq!(
+                    index.weighted_aggregate(HI, [2, 1, 3], &mut work, |_, _| 0),
+                    0
+                );
+                assert_eq!(work.decoded + work.sorted, 0);
+            }
+        }
+    }
+}
