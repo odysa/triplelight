@@ -358,3 +358,71 @@ fn weighted_boundaries_uneven_groups_and_reverse_joins() {
     );
     assert!(work.read_bytes < 16_384);
 }
+
+#[test]
+fn local_alphabet_ranks_cross_word_boundaries() {
+    let mut w = Work::default();
+    for bits in 0..=51 {
+        let mut ids: Vec<_> = (0..4096u64)
+            .map(|i| {
+                let spread = i * 2 + (i % 13 == 1) as u64;
+                spread << bits
+            })
+            .collect();
+        if bits == 51 {
+            ids.push(u64::MAX);
+        }
+        let map = super::alphabet::Alphabet::sorted(ids.clone()).compact();
+        for (i, &id) in ids.iter().enumerate() {
+            assert_eq!(map.get(i, &mut w), id);
+            for x in [0, id.saturating_sub(1), id, id.saturating_add(1), u64::MAX] {
+                assert_eq!(map.lower(x, &mut w), ids.partition_point(|&v| v < x));
+                assert_eq!(map.lookup(x, &mut w), ids.binary_search(&x).ok());
+            }
+        }
+    }
+}
+
+#[test]
+fn compact_opaque_id_maps_keep_order_and_invert() {
+    let rows: Vec<_> = (0..8192u64)
+        .map(|i| {
+            [
+                100 + i + if i >= 100 { 3 } else { 0 } + if i >= 200 { 1 } else { 0 },
+                u64::MAX - (i % 128) * 23,
+                (i << 50) + (i % 83),
+            ]
+        })
+        .collect();
+    let index = Relation::open(&image(&rows)).unwrap();
+    assert!(matches!(
+        index.domain[0],
+        super::alphabet::Alphabet::Holes { .. }
+    ));
+    assert!(matches!(
+        index.domain[1],
+        super::alphabet::Alphabet::Progression { .. }
+    ));
+    assert!(matches!(
+        index.domain[2],
+        super::alphabet::Alphabet::EliasFano { .. }
+    ));
+    for col in 0..3 {
+        let ids: BTreeSet<_> = rows.iter().map(|t| t[col]).collect();
+        for (i, id) in ids.iter().copied().enumerate() {
+            let mut w = Work::default();
+            assert_eq!(index.domain[col].get(i, &mut w), id);
+            assert_eq!(index.domain[col].lower(id, &mut w), i);
+        }
+    }
+    for order in ORDERS {
+        let mut n = 0;
+        let expected = sorted(&rows, order);
+        index.visit(order, &[], 0, None, &mut Work::default(), &mut |row| {
+            assert_eq!(row, expected[n]);
+            n += 1;
+            true
+        });
+        assert_eq!(n, rows.len());
+    }
+}

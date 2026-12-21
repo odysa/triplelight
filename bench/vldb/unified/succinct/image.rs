@@ -1,11 +1,12 @@
 //! The research image is little-endian. A final checksum detects accidental
 //! truncation/corruption. Images from untrusted sources are outside this API.
-use super::bits::{Alphabet, Bits, Matrix};
+use super::alphabet::Alphabet;
+use super::bits::{Bits, Matrix};
 use super::Relation;
 use crate::contract::Size;
 use std::io::{self, Write};
 
-const MAGIC: &[u8; 8] = b"TLSUCC01";
+const MAGIC: &[u8; 8] = b"TLSUCC02";
 const SEED: u64 = 0xfead_beef_2734_1001;
 
 pub(super) fn malformed() -> io::Error {
