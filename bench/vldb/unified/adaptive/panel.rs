@@ -520,6 +520,10 @@ fn main() {
             | "joint_label"
             | "joint_line"
             | "joint_exact"
+            | "route_local"
+            | "route_handles"
+            | "route_links"
+            | "route_packed"
     ) {
         let trace = args.next().unwrap();
         assert!(args.next().is_none());

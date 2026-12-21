@@ -1,9 +1,11 @@
 //! Expand a set of forward and reverse root masks on the same
 //! predicate. Directions have independent lane namespaces.
+mod registry;
 use crate::{
     adaptive::{Expansion, Flow, Matrix, Part, Relation},
     contract::Work,
 };
+pub(crate) use registry::{Access, Registry, Residency, Stored};
 use std::collections::{btree_map::Entry, BTreeMap};
 
 type Frontier = BTreeMap<u64, u64>;

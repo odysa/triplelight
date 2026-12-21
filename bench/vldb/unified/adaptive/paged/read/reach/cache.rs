@@ -4,7 +4,7 @@
 mod cover;
 use self::cover::{Credits, Offer};
 use super::{Archive, Demands, Entry, Round, Search, Span, Traffic};
-use crate::adaptive::{Flow, Relation};
+use crate::adaptive::{Flow, Registry, Residency, Stored};
 use std::{
     collections::BTreeMap,
     io::{self, Read, Seek},
@@ -72,11 +72,12 @@ pub(crate) struct Account {
     pub(crate) accepted: Vec<usize>,
     pub(crate) epochs: Vec<Epoch>,
     pub(crate) flow: Flow,
+    pub(crate) residency: Residency,
 }
 
 enum Node {
     Directory(Vec<(Entry, Span)>),
-    Image(Relation),
+    Image(Stored),
 }
 
 #[derive(Default)]
@@ -87,6 +88,7 @@ impl Cache {
         &mut self,
         source: &mut Archive<R>,
         spans: Vec<Span>,
+        registry: &mut Registry,
         t: &mut Traffic,
         epoch: &mut Epoch,
     ) -> io::Result<()> {
@@ -95,7 +97,7 @@ impl Cache {
         assert!(!spans.is_empty());
         for span in spans {
             let block = if span.height == 0 {
-                Node::Image(source.leaf(span, t)?)
+                Node::Image(registry.store(source.leaf(span, t)?, &mut t.local)?)
             } else {
                 Node::Directory(source.select(span, t, |e, s| Some((e, s)))?)
             };
@@ -110,7 +112,7 @@ impl Cache {
 #[derive(Default)]
 struct Survey<'a> {
     misses: Vec<Offer>,
-    hits: Vec<(&'a Relation, [u64; 2])>,
+    hits: Vec<(&'a Stored, [u64; 2])>,
     blocked: [u64; 2],
     visited: u64,
 }
@@ -222,24 +224,23 @@ impl Survey<'_> {
         search: Search,
         t: &mut Traffic,
         flow: &mut Flow,
+        registry: &mut Registry,
         epoch: &mut Epoch,
     ) {
         let mut round = Round::default();
         let mut layer = demands.take(search, epoch.advance, &mut round, &mut t.local);
         epoch.positions = round.positions.iter().sum();
-        for (leaf, users) in self.hits {
-            if users[0] & epoch.advance[0] != 0 || users[1] & epoch.advance[1] != 0 {
-                leaf.expand(
-                    search.predicate,
-                    &layer.frontier,
-                    search.expansion,
-                    &mut t.local,
-                    flow,
-                    &mut layer.output,
-                );
-                epoch.executed += 1;
-            }
-        }
+        let active = epoch.advance;
+        let selected = self.hits.into_iter().filter_map(|(leaf, users)| {
+            (users[0] & active[0] != 0 || users[1] & active[1] != 0).then_some(leaf)
+        });
+        epoch.executed = registry.expand(
+            selected,
+            &layer.frontier,
+            &mut t.local,
+            flow,
+            &mut layer.output,
+        );
         demands.commit(epoch.advance, layer.output, &mut round, &mut t.local);
     }
 }
@@ -258,6 +259,7 @@ pub(crate) fn retained<R: Read + Seek>(
     let mut result = Account::default();
     let mut cache = Cache::default();
     let mut credit = Credits::default();
+    let mut registry = Registry::new(search.predicate, search.expansion, search.access);
     let mut residual = 0;
     loop {
         let mut epoch = Epoch {
@@ -283,9 +285,16 @@ pub(crate) fn retained<R: Read + Seek>(
                 [0, 0],
                 std::array::from_fn(|i| survey.blocked[i] & epoch.advance[i])
             );
-            survey.execute(&mut demands, search, t, &mut result.flow, &mut epoch);
+            survey.execute(
+                &mut demands,
+                search,
+                t,
+                &mut result.flow,
+                &mut registry,
+                &mut epoch,
+            );
         } else {
-            cache.open(archive, spans, t, &mut epoch)?;
+            cache.open(archive, spans, &mut registry, t, &mut epoch)?;
         }
         if billing != Billing::Matched {
             assert_eq!(
@@ -297,6 +306,7 @@ pub(crate) fn retained<R: Read + Seek>(
         result.epochs.push(epoch);
         t.local.buffered += 1;
     }
+    result.residency = registry.receipt();
     result.accepted = demands.finish(&mut t.local);
     Ok(result)
 }

@@ -17,6 +17,7 @@ type Frontier = BTreeMap<u64, u64>;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Search {
+    pub(crate) access: crate::adaptive::Access,
     pub(crate) predicate: u64,
     pub(crate) star: bool,
     pub(crate) expansion: Expansion,

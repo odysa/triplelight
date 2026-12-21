@@ -180,7 +180,7 @@ def credit(archive,offered,paid,front,pairs,method,stage,physical=None):
     return chosen
 
 
-def schedule(archive,trial,required,physical,method,action=None,details=False):
+def schedule(archive,trial,required,physical,method,action=None,details=False,routes=None):
     _,_,pairs,distance,layers,graph = trial
     stops = [[len(s) for s in side] for side in layers]
     depth = [[0]*len(side) for side in layers]
@@ -229,6 +229,8 @@ def schedule(archive,trial,required,physical,method,action=None,details=False):
                     metrics.update(layers=1)
                 metrics.update(decoded=sum(len(graph[d].get(x,())) for x in frontier[d]))
             require(needed&~cache==0,"advancing without a block")
+            if routes is not None:
+                routes.execute(physical,needed&archive.leaves,graph,frontier)
             row["executed"]=(needed&archive.leaves).bit_count()
             for k in bits(needed&archive.leaves):
                 if physical[k]:
@@ -241,6 +243,8 @@ def schedule(archive,trial,required,physical,method,action=None,details=False):
                     archive,offered,credits,front,requests,method,row)
             require(selected>0 and selected&cache==0,"invalid opening")
             row.update(opened=selected.bit_count(),paid=archive.cost(selected),residual=sum(credits.values()))
+            if routes is not None:
+                routes.add(physical,selected&archive.leaves)
             visible |= union(archive.children[i] for i in bits(selected))
             cache |= selected
             metrics.update(bytes=row["paid"],seeks=row["opened"],
@@ -248,7 +252,10 @@ def schedule(archive,trial,required,physical,method,action=None,details=False):
                            leaves=(selected&archive.leaves).bit_count(),
                            directory=archive.cost(selected&~archive.leaves))
         records.append(row)
-    return dict(rounds=records,metrics=metrics)
+    result=dict(rounds=records,metrics=metrics)
+    if routes is not None:
+        result["routes"]=routes.result()
+    return result
 
 
 def forecast(source,leaves,cap,mode,trial,methods):

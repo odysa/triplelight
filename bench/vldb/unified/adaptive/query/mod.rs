@@ -3,6 +3,7 @@
 mod aggregate;
 mod reach;
 pub(crate) use aggregate::Owners;
+pub(crate) use reach::{Access, Registry, Residency, Stored};
 mod scan;
 mod tail;
 
