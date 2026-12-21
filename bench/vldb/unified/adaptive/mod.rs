@@ -7,7 +7,7 @@ mod image;
 mod matrix;
 mod packed;
 mod query;
-pub(crate) use query::Owners;
+pub(crate) use query::{Access, Owners, Registry, Residency, Stored};
 mod routing;
 mod streamed;
 mod tiles;

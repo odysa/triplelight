@@ -173,7 +173,7 @@ class Actions:
         return chosen&self.physical
 
 
-def forecast(source,leaves,cap,mode,trial):
+def forecast(source,leaves,cap,mode,trial,routes=None):
     from block_model import Archive,exact,schedule,strips
     packet,_,pairs,distance,layers,_=trial
     archive=Archive(leaves,packet["predicate"])
@@ -186,10 +186,12 @@ def forecast(source,leaves,cap,mode,trial):
     physical=dict(zip(bits(archive.leaves),views,strict=True))
     answer=[k for k,(i,j,_) in enumerate(pairs) if distance[i][j]]
     result=dict(oracle=oracle,pure=pure,accepted=answer,combined={})
-    for method in ("cache","choose"):
-        result[method]=schedule(archive,trial,required,physical,method,details=True)
+    if routes is None:
+        for method in ("cache","choose"):
+            result[method]=schedule(archive,trial,required,physical,method,details=True)
     for tag,(weight,by_size) in RATES.items():
         fees=prices(layers,weight,by_size)
         result["combined"][tag]=cut.optimum(fees)
-        result[tag]=schedule(archive,trial,required,physical,tag,Actions(archive,fees),True)
+        if routes is None or tag=="label":
+            result[tag]=schedule(archive,trial,required,physical,tag,Actions(archive,fees),True,routes)
     return result

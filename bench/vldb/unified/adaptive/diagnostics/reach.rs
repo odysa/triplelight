@@ -1,7 +1,7 @@
 //! One weighted batch with explicit duplicate replay and layer receipts.
 use super::{Archive, Meter, Traffic};
 use crate::{
-    adaptive::{Expansion, Flow},
+    adaptive::{Access, Expansion, Flow, Residency},
     paged::{reach, retained, Account, Billing, Epoch, Proofs, Round, Search, Tariff},
 };
 use std::{
@@ -29,13 +29,23 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
     let expansion = match method {
         "reach_neighbors" | "reach_cache" | "reach_pair" | "reach_shared" | "reach_prune"
         | "reach_choose" | "reach_forced" | "joint_cache" | "joint_delay" | "joint_layer"
-        | "joint_label" | "joint_line" => Expansion::Neighbors,
+        | "joint_label" | "joint_line" | "route_local" | "route_handles" | "route_links" => {
+            Expansion::Neighbors
+        }
         "reach_split" => Expansion::Split,
-        "reach_exact" | "reach_packed" | "reach_fold" | "joint_exact" => Expansion::Exact,
+        "reach_exact" | "reach_packed" | "reach_fold" | "joint_exact" | "route_packed" => {
+            Expansion::Exact
+        }
         "reach_density" | "reach_serial" => Expansion::Density,
         _ => unreachable!(),
     };
+    let access = match method {
+        "route_handles" | "route_packed" => Access::Handles,
+        "route_links" => Access::Links,
+        _ => Access::Local,
+    };
     let search = Search {
+        access,
         predicate,
         star,
         expansion,
@@ -58,24 +68,27 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         "reach_choose" | "reach_fold" | "joint_delay" => Some(Billing::Choose),
         "reach_forced" => Some(Billing::Forced),
         "joint_layer" => Some(Billing::Combined(Tariff::Layer(4096))),
-        "joint_label" => Some(Billing::Combined(Tariff::Position(8))),
+        "joint_label" | "route_local" | "route_handles" | "route_links" | "route_packed" => {
+            Some(Billing::Combined(Tariff::Position(8)))
+        }
         "joint_line" | "joint_exact" => Some(Billing::Combined(Tariff::Position(64))),
         _ => None,
     };
-    let (accepted, flow, rounds, epochs) = if let Some(plan) = billing {
+    let (accepted, flow, rounds, epochs, residency) = if let Some(plan) = billing {
         let Account {
             accepted,
             epochs,
+            residency,
             flow,
         } = retained(&mut archive, search, &pairs, plan, &mut t)?;
-        (accepted, flow, Vec::new(), epochs)
+        (accepted, flow, Vec::new(), epochs, residency)
     } else {
         let Proofs {
             accepted,
             rounds,
             flow,
         } = reach(&mut archive, search, &pairs, &mut t)?;
-        (accepted, flow, rounds, Vec::new())
+        (accepted, flow, rounds, Vec::new(), Residency::default())
     };
     let mass: u128 = accepted
         .iter()
@@ -116,8 +129,28 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
             .map(|v| v.count_ones() as usize)
             .sum::<usize>();
     let count = rounds.len() + epochs.len();
+    let route = method.starts_with("route_");
+    let extra = if route {
+        let Residency {
+            vertices,
+            slots,
+            links,
+            groups,
+            retained,
+            lookups,
+            probes,
+            hits,
+            ranks,
+            emitted,
+        } = residency;
+        format!(
+            r#","vertices":{vertices},"slots":{slots},"links":{links},"groups":{groups},"retained":{retained},"lookups":{lookups},"probes":{probes},"hits":{hits},"ranks":{ranks},"emitted":{emitted}"#
+        )
+    } else {
+        String::new()
+    };
     println!(
-        r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"layers":{layers},"rounds":{count},"mass":{mass},"accepted":{accepted:?},"words":{words},"budget":{budget},"terminals":{terminals},"tested":{tested},"direct":{direct},"complete":{complete},"pruned":{pruned},"thresholds":{thresholds},"entries":{entries},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}}}"#,
+        r#"{{"ns":{ns},"bytes":{bytes},"reads":{reads},"seeks":{seeks},"images":{images},"directory":{directory},"leaves":{leaves},"layers":{layers},"rounds":{count},"mass":{mass},"accepted":{accepted:?},"words":{words},"budget":{budget},"terminals":{terminals},"tested":{tested},"direct":{direct},"complete":{complete},"pruned":{pruned},"thresholds":{thresholds},"entries":{entries},"decoded":{},"sorted":{},"buffered":{},"local_read_bytes":{}{extra}}}"#,
         w.decoded, w.sorted, w.buffered, w.read_bytes
     );
     for Round {
@@ -152,7 +185,7 @@ pub(crate) fn probe(path: &str, method: &str, trace: &str) -> io::Result<()> {
         work,
     } in epochs
     {
-        let extra = if method.starts_with("joint_") {
+        let extra = if route || method.starts_with("joint_") {
             format!(r#","positions":{positions},"work":{work}"#)
         } else {
             String::new()

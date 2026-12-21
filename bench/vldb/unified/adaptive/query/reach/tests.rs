@@ -116,3 +116,76 @@ fn long_target_runs_straddle_words_and_share_band_edges() {
         }
     }
 }
+
+#[test]
+fn incremental_ownership_survives_growth_reordered_arrivals_and_reset() {
+    let labels: Vec<_> = (0..72u64).map(|v| 7 * v * v).chain([u64::MAX]).collect();
+    let mut rows = vec![];
+    for (i, &s) in labels.iter().enumerate() {
+        for p in 0..3 {
+            for (j, &o) in labels.iter().enumerate() {
+                if j % 19 == 0 || i == j || (j + 31 * i + p) % 37 == 0 {
+                    rows.push([s, p as u64, o]);
+                }
+            }
+        }
+    }
+    let groups: Vec<_> = rows.chunks(47).rev().collect();
+    for (access, mode) in [
+        (Access::Local, Expansion::Neighbors),
+        (Access::Handles, Expansion::Neighbors),
+        (Access::Links, Expansion::Neighbors),
+        (Access::Handles, Expansion::Exact),
+    ] {
+        let mut registry = Registry::new(1, mode, access);
+        let mut work = Work::default();
+        let mut storage = vec![];
+        for (i, block) in groups.iter().enumerate() {
+            storage.push(
+                registry
+                    .store(build(block, (i % 8) as u8), &mut work)
+                    .unwrap(),
+            );
+            for k in 0..3 {
+                let front: [Frontier; 2] = std::array::from_fn(|d| {
+                    labels
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(j, &id)| {
+                            (k != 2 && (i + d * 3 + j * 7) % 5 <= k)
+                                .then_some((id, 1u64 << ((i + j * 11) % 64)))
+                        })
+                        .collect()
+                });
+                let mut output: [Frontier; 2] = Default::default();
+                let mut expected: [Frontier; 2] = Default::default();
+                for block in &groups[..=i] {
+                    for &[s, p, o] in *block {
+                        if p == 1 {
+                            for (d, [x, y]) in [[s, o], [o, s]].into_iter().enumerate() {
+                                if let Some(mask) = front[d].get(&x) {
+                                    *expected[d].entry(y).or_default() |= mask;
+                                }
+                            }
+                        }
+                    }
+                }
+                let mut flow = Flow::default();
+                assert_eq!(
+                    registry.expand(storage.iter(), &front, &mut work, &mut flow, &mut output),
+                    storage.len() as u64
+                );
+                assert_eq!(output, expected);
+            }
+        }
+        let result = registry.receipt();
+        if access != Access::Local {
+            assert_eq!(result.vertices, labels.len() as u64);
+            assert_eq!(
+                result.retained,
+                rows.iter().filter(|r| r[1] == 1).count() as u64
+            );
+            assert_eq!(work.decoded, 0);
+        }
+    }
+}

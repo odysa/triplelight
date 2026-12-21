@@ -74,6 +74,35 @@ fn main() {
         loaded.expand(0, &frontier, mode, &mut work, &mut cost, &mut discovered);
         assert_eq!(discovered, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
     }
+    for access in [
+        adaptive::Access::Local,
+        adaptive::Access::Handles,
+        adaptive::Access::Links,
+    ] {
+        let mut registry = adaptive::Registry::new(0, adaptive::Expansion::Neighbors, access);
+        let leaf: adaptive::Stored = registry
+            .store(Relation::open(&bytes).unwrap(), &mut work)
+            .unwrap();
+        let mut out = Default::default();
+        let mut cost = adaptive::Flow::default();
+        registry.expand(
+            std::iter::once(&leaf),
+            &frontier,
+            &mut work,
+            &mut cost,
+            &mut out,
+        );
+        assert_eq!(out, [[(u64::MAX, 1)].into(), [(1, 2)].into()]);
+        let receipt: adaptive::Residency = registry.receipt();
+        assert_eq!(
+            receipt.retained,
+            if access == adaptive::Access::Local {
+                0
+            } else {
+                2
+            }
+        );
+    }
     loaded.endpoint_counts(1, [0, 0, 0], &mut work, |_, _, _| {
         panic!("expected no endpoint")
     });

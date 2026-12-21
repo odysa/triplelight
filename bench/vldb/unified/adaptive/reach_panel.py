@@ -17,6 +17,7 @@ import panel
 from panel import require
 import reach_model
 import reach_oracle
+import route_model
 
 HERE = Path(__file__).resolve().parent
 VERSION = "tl-adaptive-reach-1"
@@ -28,7 +29,9 @@ DELAYED = "tl-adaptive-reach-3"
 DELAYED_METHODS = ("reach_shared","reach_prune","reach_choose","reach_forced","reach_fold")
 JOINT = "tl-adaptive-reach-4"
 JOINT_METHODS = ("joint_cache","joint_delay","joint_layer","joint_label","joint_line","joint_exact")
-SCHEDULES={VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS,JOINT:JOINT_METHODS}
+ROUTE="tl-adaptive-reach-5"
+ROUTE_METHODS=("route_local","route_handles","route_links","route_packed")
+SCHEDULES={ROUTE:ROUTE_METHODS,VERSION:METHODS,BLOCKS:BLOCK_METHODS,DELAYED:DELAYED_METHODS,JOINT:JOINT_METHODS}
 PHYSICAL={BLOCKS:("cache","pair","shared"),DELAYED:("shared","prune","choose","forced")}
 BLOCK_CASES = (*CASES,"equal","unequal","varying")
 
@@ -63,6 +66,9 @@ def fixture(case,root,folder):
 def verify_blocks(plan,cost,rounds,forecast):
     arm = {"reach_packed":"shared","reach_fold":"choose","joint_delay":"choose",
            "joint_exact":"line"}.get(plan,plan.split("_",1)[1])
+    if plan in ROUTE_METHODS:
+        arm="label"
+        route_model.verify(plan,cost,forecast)
     ref = forecast[arm]
     require(len(rounds)==len(ref["rounds"]),"round count")
     for i,(actual,expected) in enumerate(zip(rounds,ref["rounds"],strict=True)):
@@ -75,7 +81,7 @@ def verify_blocks(plan,cost,rounds,forecast):
             sum(r["opened"] for r in rounds)+1==cost["seeks"],"unpaid file reads")
     require(cost["ns"]>0 and cost["reads"]>=cost["seeks"] and
             cost["bytes"]==cost["images"]+cost["directory"],"file accounting")
-    if plan in JOINT_METHODS:
+    if plan in JOINT_METHODS or plan in ROUTE_METHODS:
         require(forecast["pure"]["total"]==best,"archive optimum disagrees")
         positions=sum(r["positions"] for r in rounds)
         work=sum(r["work"] for r in rounds)
@@ -92,9 +98,10 @@ def verify_blocks(plan,cost,rounds,forecast):
                 measured<=2*dual<=2*best,"invalid block lower bound")
         require(forced<=oracle["forced"],"impossible forced purchases")
     metrics = ref["metrics"]
-    direct = plan not in ("reach_packed","reach_fold","joint_exact")
+    transfer = plan in ("reach_packed","reach_fold","joint_exact","route_packed")
+    handles = plan in ("route_handles","route_links")
     for k,value in metrics.items():
-        expected=0 if (k=="decoded" and not direct) or (k in ("entries","budget","terminals") and direct) else value
+        expected=0 if (k=="decoded" and (transfer or handles)) or (k in ("entries","budget","terminals") and not transfer) else value
         require(cost[k]==expected,f"{k} {cost[k]} versus {expected}")
     require(cost["entries"]==cost["direct"]+cost["complete"]+cost["pruned"] and
             cost["words"]<=cost["budget"]<=10*cost["terminals"],"coordinate charges")
@@ -171,8 +178,9 @@ def run(args):
                     trace.write_bytes(struct.pack("<QQ",trial[0]["predicate"],0)+
                                       b"".join(struct.pack("<3Q",*d) for d in trial[1]))
                     row["trace_sha256"] = disk.sha(trace)
-                    if args.version==JOINT:
-                        row["forecast"] = joint_model.forecast(source,leaves,args.cap,args.mode,trial)
+                    if args.version in (JOINT,ROUTE):
+                        routes=route_model.AxisRoutes() if args.version==ROUTE else None
+                        row["forecast"] = joint_model.forecast(source,leaves,args.cap,args.mode,trial,routes)
                     elif args.version in PHYSICAL:
                         row["forecast"] = block_model.forecast(source,leaves,args.cap,args.mode,trial,PHYSICAL[args.version])
                     else:
@@ -232,7 +240,7 @@ def replay(path):
                 fixed.update(dual=sum(e["dual"] for e in epochs),forced=sum(e["forced"] for e in epochs),
                              residual=epochs[-1]["residual"],minimum=build["forecast"]["oracle"]["forced"],
                              visited=sum(e["visited"] for e in epochs),executed=sum(e["executed"] for e in epochs))
-                if head["format"]==JOINT:
+                if head["format"] in (JOINT,ROUTE):
                     terms=sum(e["positions"] for e in epochs)
                     bills={k:fixed["bytes"]-28+w*(terms if by_size else fixed["layers"])
                            for k,(w,by_size) in joint_model.RATES.items()}
@@ -259,6 +267,7 @@ def main():
     p.add_argument("--deadline",type=float,default=180)
     p.add_argument("--replay",action="store_true")
     group.add_argument("--joint",dest="version",action="store_const",const=JOINT)
+    group.add_argument("--route",dest="version",action="store_const",const=ROUTE)
     args = p.parse_args()
     if not args.cases:
         args.cases = CASES if args.version==VERSION else BLOCK_CASES

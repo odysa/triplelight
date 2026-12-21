@@ -120,6 +120,7 @@ fn every_three_vertex_closure_matches_all_prefix_allocations() {
                 (false, Expansion::Density),
             ] {
                 let search = Search {
+                    access: crate::adaptive::Access::Local,
                     predicate: 7,
                     star,
                     serial,
@@ -146,6 +147,7 @@ fn unconditional_second_step_exhausts_one_common_empty_target() {
     let mut t = Traffic::default();
     let mut reader = Archive::open(Cursor::new(&image), &mut t).unwrap();
     let search = Search {
+        access: crate::adaptive::Access::Local,
         predicate: 2,
         star: false,
         serial: false,

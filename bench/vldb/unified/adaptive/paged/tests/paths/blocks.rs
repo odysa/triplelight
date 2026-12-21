@@ -119,6 +119,7 @@ fn all_three_node_graphs_and_every_physical_block_subset() {
                     let mut t = Traffic::default();
                     let mut reader = Archive::open(Cursor::new(&image), &mut t).unwrap();
                     let search = Search {
+                        access: crate::adaptive::Access::Local,
                         predicate: 7,
                         star,
                         serial: false,
@@ -212,49 +213,57 @@ fn combined_prefix_charges_bound_files_and_root_actions() {
                     .enumerate()
                     .filter_map(|(k, &[i, j])| (truth.distance[i][j] < ABSENT).then_some(k))
                     .collect();
-                for (tariff, opt) in [
-                    Tariff::Layer(4096),
-                    Tariff::Position(8),
-                    Tariff::Position(64),
-                ]
-                .into_iter()
-                .zip(opts)
-                {
-                    let mut t = Traffic::default();
-                    let mut reader = Archive::open(Cursor::new(&image), &mut t).unwrap();
-                    let search = Search {
-                        predicate: 7,
-                        star,
-                        serial: false,
-                        expansion: Expansion::Neighbors,
-                    };
-                    let account = retained(
-                        &mut reader,
-                        search,
-                        &pairs,
-                        Billing::Combined(tariff),
-                        &mut t,
-                    )
-                    .unwrap();
-                    assert_eq!(account.accepted, accepted);
-                    let mut cost = t.images + t.directory - 28;
-                    let mut dual = 0;
-                    for event in account.epochs {
-                        let actual = match tariff {
-                            Tariff::Layer(c) => {
-                                c * event
-                                    .advance
-                                    .into_iter()
-                                    .map(|m| u64::from(m.count_ones()))
-                                    .sum::<u64>()
-                            }
-                            Tariff::Position(c) => c * event.positions,
+                for (access, expansion) in [
+                    (crate::adaptive::Access::Local, Expansion::Neighbors),
+                    (crate::adaptive::Access::Handles, Expansion::Neighbors),
+                    (crate::adaptive::Access::Links, Expansion::Neighbors),
+                    (crate::adaptive::Access::Handles, Expansion::Exact),
+                ] {
+                    for (tariff, opt) in [
+                        Tariff::Layer(4096),
+                        Tariff::Position(8),
+                        Tariff::Position(64),
+                    ]
+                    .into_iter()
+                    .zip(opts)
+                    {
+                        let mut t = Traffic::default();
+                        let mut reader = Archive::open(Cursor::new(&image), &mut t).unwrap();
+                        let search = Search {
+                            access,
+                            predicate: 7,
+                            star,
+                            serial: false,
+                            expansion,
                         };
-                        assert_eq!(event.work, actual);
-                        cost += actual;
-                        dual += event.dual;
+                        let account = retained(
+                            &mut reader,
+                            search,
+                            &pairs,
+                            Billing::Combined(tariff),
+                            &mut t,
+                        )
+                        .unwrap();
+                        assert_eq!(account.accepted, accepted);
+                        let mut cost = t.images + t.directory - 28;
+                        let mut dual = 0;
+                        for event in account.epochs {
+                            let actual = match tariff {
+                                Tariff::Layer(c) => {
+                                    c * event
+                                        .advance
+                                        .into_iter()
+                                        .map(|m| u64::from(m.count_ones()))
+                                        .sum::<u64>()
+                                }
+                                Tariff::Position(c) => c * event.positions,
+                            };
+                            assert_eq!(event.work, actual);
+                            cost += actual;
+                            dual += event.dual;
+                        }
+                        assert!(opt <= cost && cost <= 2 * dual && dual <= opt);
                     }
-                    assert!(opt <= cost && cost <= 2 * dual && dual <= opt);
                 }
             }
         }
@@ -269,6 +278,7 @@ fn combined_rejects_zero_and_excessive_prices() {
         let mut t = Traffic::default();
         let mut reader = Archive::open(Cursor::new(&data), &mut t).unwrap();
         let search = Search {
+            access: crate::adaptive::Access::Local,
             predicate: 7,
             star: false,
             serial: false,
