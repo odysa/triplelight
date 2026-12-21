@@ -54,7 +54,13 @@ fn logged(rows: &[Triple], cap: usize, f: &mut File) -> Vec<u8> {
     assert_eq!(t.sorted_runs, 0);
     assert_eq!(t.spill_bytes, 4 * t.tokens as u64);
     assert_eq!(t.spill_bytes, f.metadata().unwrap().len());
-    write(&db)
+    f.set_len(0).unwrap();
+    let (pages, stats) = Relation::paged(rows.iter().copied().map(Ok), f, cap).unwrap();
+    assert_eq!(stats.counts.tokens, t.tokens);
+    assert_eq!(stats.counts.labels, t.labels);
+    let logged = write(&db);
+    assert_eq!(write(&pages), logged);
+    logged
 }
 
 fn dual(rows: &[Triple], cap: usize) -> (Relation, MigrationWork) {

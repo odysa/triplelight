@@ -201,7 +201,7 @@ fn main() -> io::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {
         return Err(io::Error::other(
-            "carry|grid|journal|cut|whole|pair|native|prepare|verify|verify-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
+            "carry|grid|journal|pages|cut|whole|pair|native|prepare|verify|verify-spo GRAPH|file N|SPO.bin BLOCK SPILL|POS.bin IMAGE [MAX_LABELS]",
         ));
     };
     let label_limit = match (mode.as_str(), options) {
@@ -244,13 +244,25 @@ fn main() -> io::Result<()> {
             let rows = rows.collect::<io::Result<Vec<_>>>()?;
             (Relation::routed(&rows, Shape::Runs, Routing::Reverse), None)
         }
-        "cut" | "carry" | "grid" | "journal" => {
+        "cut" | "carry" | "grid" | "journal" | "pages" => {
             let mut file = OpenOptions::new()
                 .create_new(true)
                 .read(true)
                 .write(true)
                 .open(scratch)?;
-            let (db, w) = if mode == "journal" {
+            let (db, w) = if mode == "pages" {
+                let (db, w) = Relation::paged(rows, &mut file, block)?;
+                println!("pages={} windows={} decoded={} refills={} sections={} mixed={} blocks={} indirect={} shifts={}", w.pages,w.windows,w.decoded,w.refills,w.sections,w.mixed,w.blocks,w.indirect,w.shifts);
+                println!("label_mask_bytes={}", w.label_mask_bytes);
+                #[cfg(feature = "footprint")]
+                for (name, data) in ["block", "shift"].into_iter().zip(w.lookups) {
+                    println!(
+                        "{name}_words={} {name}_lines={} {name}_32k={} {name}_2m={}",
+                        data.references, data.sequential_lines, data.misses_32k, data.misses_2m
+                    );
+                }
+                (db, w.counts)
+            } else if mode == "journal" {
                 Relation::journaled(rows, &mut file, block, label_limit)?
             } else if mode == "grid" {
                 Relation::streamed_grid(rows, &mut file, block, true)?

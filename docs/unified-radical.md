@@ -3236,3 +3236,174 @@ rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/i
 python3 -B study/fixtures/journal.py "$OUT/panel.jsonl" --exe "$OUT/log" --sources "$SOURCE"
 python3 -B study/fixtures/journal.py "$OUT/large.jsonl" --exe "$OUT/log" --large --rows "$SPO"
 ```
+
+## Sequential posting construction by expiration pages
+
+The previous journal removes the external comparison sort but pays for
+a complete ordered dictionary and scattered packed writes. The audited
+10M conversion moved the memory peak in the wrong direction. This
+variant keeps a single raw SPO source and spends extra scratch when
+needed to make the final posting stream sequential. The output format,
+ordinary-star limit and giant isolation are unchanged.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[SPO] --> B[Heads and global ticket dictionary]
+    B --> C[Four bytes per token]
+    C --> D[Random posting cursors and scatter]
+  end
+  subgraph After
+    S[SPO] --> E[Heads in expiration order]
+    E --> H[Head ranges in final order]
+    H --> T[Piecewise translation]
+    E --> P[Bounded sorted pages]
+    P --> M[Merge labels and expiration positions]
+    T --> M
+    M --> W[Append catalog and posting slots]
+  end
+```
+
+**Two coordinates.** Let e be a token's zero-based position among
+expiring heads, with each head's tokens in ascending label order.
+The journal proof above gives two separate ordering facts. First, all
+tokens of a head form a contiguous sequence in e and remain in the
+same order within the final grammar head. Second, for a fixed label,
+increasing e is increasing first owner rank. Neither fact requires that
+all heads expire in their final order.
+
+Suppose a head occupies [a,a+k) at expiration and [b,b+k) in owner
+order. Its local slot is i=e+(b−a). Sorting just (label,e) yields the
+posting order. Appending i produces the exact reverse map. There is
+no need to know b, or even how many heads will start at this rank,
+when writing the temporary record. A run may start midway through
+one head. It may end midway through a giant star. In either case
+e remains globally unique, so the same rule applies.
+
+The transformation is an interval permutation whose maximal pieces
+are obtained by coalescing neighboring heads with the same translation.
+With C tokens and L pieces there are at most H pieces and no more than
+C distinct positions. Arithmetic uses displacements modulo 2³². Since
+each source and target position is in [0,C) and C≤2³²−1, the unsigned
+sum recovers the unique target. The head ranges are a partition in
+both orders. Every posting is therefore written exactly once.
+
+**Lookup.** Identity requires no table. Otherwise each group of 32
+positions has one eight-byte word. A 32-bit mask marks changes strictly
+inside the group. A zero mask stores the displacement in the high half.
+With a nonzero mask, the high half indexes the group's first displacement
+in a separate u32 vector. Count mask bits through the queried position
+and add the count to the index. This selects the last change at or
+before the query. A change on a group boundary begins a new direct
+word. For m mixed groups and q interior changes the vector length is
+m+q ≤ min(C,2(L−1)). Storage by length is
+8⌈C/32⌉+4(m+q) bytes. If A positions fall in mixed groups, A≤min(C,32m),
+logical reads are 8C+4A bytes across the two arrays. The footprint
+build applies the previous independent cache models to these arrays.
+The output writer touches packed words in nondecreasing order. Under
+the same isolated assumptions its line count is ⌈C⌈log₂ C⌉/512⌉ for
+C>1 and zero otherwise. This statement concerns posting append only.
+The heap, sorted local buffers, page decoders, inverse-cycle walks and
+other index components have their own costs.
+
+**External order and scratch.** Partition expiration positions into
+consecutive runs of at most M=524,288 tokens, with only the last run
+possibly shorter. Sort each by (label,local position). A local position
+is the offset in its run before sorting. The count and file extent of
+each run stay in memory. Merge using (label,first e of run + local
+position). This restores precisely the order proved above.
+
+A run of n tokens uses k=⌈log₂ n⌉ ordinal bits. Each page of at most
+128 sorted tokens begins with a 16-byte little-endian literal key
+2⁶⁴p+o and one byte giving the bit width d of its largest internal
+adjacent gap. A zero gap uses no bits when all keys agree. Store the
+first local position, then each unsigned gap and local position, low
+bits first, with zero padding up to a whole final byte. A page of t
+tokens takes exactly 17+⌈(tk+(t−1)d)/8⌉ bytes. The largest such page
+has 2,353 bytes. This ordinary gap coding and external merging are
+established techniques. The relevant grammar property is that the
+same expiration position supplies both the tie order and an affine
+translation into the final head.
+
+A full run has p=4,096 pages. For each page of width d, its largest
+gap is at least g(d), where g(0)=0 and g(d)=2^(d−1) for d≥1.
+The sum of the page maxima cannot exceed 2¹²⁸−1 because each is a
+disjoint increment in the same sorted run. The discrete increments of
+g are nondecreasing. Thus a sum of widths at least 117p would cost at
+least p·g(117)=2¹²⁸ by balancing the widths, a contradiction. The
+sum of widths is at most 117p−1. Including at most seven padding bits
+per page gives at most
+
+    floor((p·(136 + 128·19 + 127·117 + 7) − 127)/8) = 8,926,192 bytes.
+
+For the final short run, use 16n+⌈n/128⌉+⌈nk/8⌉ bytes, from d≤128.
+Every full page contributes an integral number of ordinal bytes. Only
+the last page can add a rounding term. The uniform bound 20C also
+covers tiny inputs. With a large label jump on each page this approach
+can still be much larger than the four-byte journal.
+
+**Work and locality.** Use O(N) neighboring-row processing, O(C log M)
+local sorting, O(C log(R+1)) heap work for R=⌈C/M⌉ streams and constant
+time per translation. Final OP and inverse-cycle construction are
+unchanged. No global ordered map of raw labels is retained. The packed
+output, including D distinct label values, remains memory resident.
+Geometry uses the prior serial scan's subject and head records, O(b)
+active labels and chains for ordinary-star limit b, and 8H bytes of
+head extents. The run's input buffer grows to at most 24M bytes by
+length on the measured target. Translation construction can overlap
+the 8H extents. The merge releases those extents, retains translations,
+and uses an 8⌈C/64⌉-byte mask for final label boundaries. Capacities,
+reallocations, heap descriptors, packed output vectors and separate
+validation can raise RSS beyond these component sizes.
+
+Each nonempty stream gets a window w=min(65,536,⌊32 MiB/R⌋) capped
+at its file length plus at most one decoded 128-entry page of 3,072
+bytes. Each refill reads the next consecutive slice of its own extent
+after one explicit seek. With C≤2³²−1, w≥4,096 before the length cap.
+The page reads fit in the window. For run byte counts f_j, the number
+of logical refills is Σ⌈f_j/w⌉ ≤ R−1+⌈Σf_j/w⌉. The earlier merge
+uses a smaller 8 MiB aggregate window budget. Absolute seek changes
+compare the complete designs and cannot isolate the cause.
+
+| Token scenario | Runs | Window B before capping | Upper scratch B | Upper seeks |
+| --- | ---: | ---: | ---: | ---: |
+| 10M split-skew count | 16 | 65,536 | 138,099,956 | 2,123 |
+| 100M, C=N | 191 | 65,536 | 1,703,059,010 | 26,177 |
+| WD-size, C=N | 2,391 | 14,033 | 21,343,148,348 | 1,523,316 |
+
+These are planning bounds. For existing compressed scans, let Z be the
+physical bytes of the additional POS source beyond the SPO source.
+With equal output writes, raw scratch read and written once at size F
+costs 2F bytes. The page route reduces those bytes only when 2F<Z.
+The journal threshold is 8C<Z. With two existing raw dumps use Z=24N.
+For cache-resident scans or a shared donor index, device traffic can
+be entirely different. POS production, verification, decoding and
+total CPU remain separate. For native migration the two sources must
+still meet the snapshot contract above.
+
+**Validation and limits.** The original sorted-source and private
+scratch assumptions apply. A decreasing (label,e), out-of-range
+ordinal, key overflow, truncated page or inconsistent extent causes
+failure. A syntactically valid private-file rewrite could change
+labels. The end-to-end check compares against the original SPO.
+This is an opt-in construction experiment. It does not change the
+production reader or reduce the memory needed by every final image.
+
+Use the prior six synthetic million-row and two public training graphs,
+then the fixed 10M split-skew input. Compare all original image hashes
+and component counts, all six orders through 1M, then full SPO on 10M.
+The independent Python reader also reconstructs every temporary key
+and ordinal, checking run order, permutation coverage, minimal widths,
+padding, page and file lengths, refill counts and analytic bounds.
+Retain both scratch and image during that audit. Preserve separate
+build and final verifier peaks. Run on one shared-host worker without
+timing selection.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings --cfg 'feature="footprint"' study/ingest.rs -o "$OUT/pages"
+"$OUT/pages" pages file "$SPO" 65536 "$OUT/runs" "$OUT/image"
+"$OUT/pages" verify-spo file "$SPO" 65536 unused "$OUT/image"
+python3 -B study/fixtures/pages.py "$OUT/panel.jsonl" --exe "$OUT/pages" --sources "$SOURCE"
+python3 -B study/fixtures/pages.py "$OUT/large.jsonl" --exe "$OUT/pages" --large --rows "$SPO"
+```

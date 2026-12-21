@@ -2,7 +2,7 @@
 //! Only local slots, not triples, accompany labels through the global sort.
 mod boundary;
 mod migrate;
-pub use migrate::MigrationWork;
+pub use migrate::{MigrationWork, PageWork};
 mod spool;
 #[cfg(feature = "footprint")]
 pub mod traffic;

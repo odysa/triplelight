@@ -27,7 +27,7 @@ pub(super) struct Catalog {
 }
 
 impl Catalog {
-    fn new(bounds: Bounds, tokens: usize) -> Self {
+    pub(super) fn new(bounds: Bounds, tokens: usize) -> Self {
         let [p, o] = bounds.writers();
         Self {
             bounds,
@@ -42,7 +42,7 @@ impl Catalog {
             tokens,
         }
     }
-    fn emit(&mut self, key: Label, slot: usize) -> io::Result<()> {
+    pub(super) fn emit(&mut self, key: Label, slot: usize) -> io::Result<()> {
         if self.posted >= self.tokens {
             return Err(mismatch());
         }
@@ -61,12 +61,16 @@ impl Catalog {
         self.posted += 1;
         Ok(())
     }
-    pub fn finish(self, report: &mut MigrationWork) -> io::Result<Encoded> {
+    pub fn finish(
+        self,
+        counts: &mut super::BuildWork,
+        label_mask_bytes: &mut usize,
+    ) -> io::Result<Encoded> {
         if self.observed != self.bounds || self.tokens != self.posted {
             return Err(mismatch());
         }
-        report.label_mask_bytes = self.marks.len() * 8;
-        report.counts.labels = self.labels;
+        counts.labels = self.labels;
+        *label_mask_bytes = self.marks.len() * 8;
         let by_label = offsets(self.marks, self.tokens, self.labels);
         let mapping = self.slots.finish()?;
         let (p, o) = (self.p.finish(), self.o.finish());

@@ -4,6 +4,9 @@
 mod catalog;
 mod domain;
 mod journal;
+mod pages;
+pub use pages::PageWork;
+mod record;
 mod serial;
 
 use super::super::{
@@ -112,7 +115,11 @@ impl Relation {
         let (mut outline, bounds) = serial::outline(spo, cap, &mut report, &mut serial::Counts)?;
         let catalog = catalog::fill(pos, &mut outline, bounds, &mut report)?;
         let columns = outline.finish();
-        let db = Self::compose(columns, catalog.finish(&mut report)?, &mut report.counts);
+        let db = Self::compose(
+            columns,
+            catalog.finish(&mut report.counts, &mut report.label_mask_bytes)?,
+            &mut report.counts,
+        );
         Ok((db, report))
     }
 
@@ -125,11 +132,12 @@ impl Relation {
         cap: usize,
         max_labels: usize,
     ) -> io::Result<(Self, BuildWork)> {
-        let mut record = journal::Journal::new(scratch, max_labels)?;
+        let mut record = record::Delivery::new(journal::Journal::new(scratch, max_labels)?);
         let mut report = MigrationWork::default();
         let (outline, bounds) = serial::outline(spo, cap, &mut report, &mut record)?;
         let columns = outline.finish();
-        let catalog = record.finish(bounds, &mut report.counts)?;
+        let (journal, heads) = record.finish();
+        let catalog = journal.finish(heads, bounds, &mut report.counts)?;
         let db = Self::compose(columns, catalog, &mut report.counts);
         Ok((db, report.counts))
     }
