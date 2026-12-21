@@ -5558,3 +5558,220 @@ python3 -B "$d/scale_panel.py" "$new/scale-v32-10m.jsonl" --replay --reference "
 The input generator and permissions follow revision 17. The
 replay also verifies the reference record hash and requires
 the scan, charge and comparison fields to be present.
+
+## Revision 35. Charge a shared page to the first strip that needs it
+
+The previous admission rule minimizes total bytes. A narrow
+query may open one strip and read the coordinate arrays of 63
+neighbors. An early stop may also leave the entire group
+unused after its page has been read. The new admission rule
+bounds bytes and priced file calls for *each* ordered request.
+A separate scheduling change is necessary for that bound to
+survive early cancellation.
+
+```text
+Before    open parent → read every intersecting axis page
+                        → queue survivors → consume strip
+After     open parent → queue group at the earliest child position
+                        → at first demand read that axis page once
+                        → restore every candidate priority
+                             exact rejection → empty marker
+                             possible hit   → local ordinal cursor
+```
+
+### First-demand equivalence
+
+The physical page code is unchanged. Footer magic `TLAXIS02`
+requests the delayed traversal. The `late` control uses exactly
+the same placements as `pooled`. Their body hashes must match.
+Each heap head has priority (lower key, physical start). A
+strictly increasing renumbering of the starts preserves ties.
+Placing a page before its first owner's body is such a
+renumbering for all the original nodes of the tree. Within a
+subtree, the first child and its parent may begin at the same
+byte. They are never both in the frontier.
+
+For a group whose parent opens, run the ordinary strip corner
+test. Ignore a group with no candidates. Otherwise put *one*
+unread group into the heap at the exact minimum priority among
+the candidates. Keep the original corners, lengths and order.
+When it reaches the top, read and decode the page and restore
+every candidate at its original position. A candidate proved
+empty becomes a marker that expires at its ordinary heap turn.
+It has no matrix read. The fresh entries go back into the
+heap before any row is resumed.
+
+To prove equivalence with the local-label control, conceptually
+expand every unopened group into all its candidates. While
+such a group waits, it contributes exactly the least key that
+the expanded group would contribute to any competing cursor.
+When it wins, expansion is a step that leaves this conceptual
+heap unchanged. Absent-coordinate markers have the same heap
+effect as the control's empty scans. Nonempty local scans
+compare order-isomorphic keys and restore global pending rows.
+Induction couples every ordinary heap pop, its competing limit,
+the pending row count, all consumed answers and the cancellation
+point. This argument also covers ties, resumes at small batch
+limits, and range probes that can stop before the next ordinary
+group. Skipping future empty heads at expansion would lose
+this exact coupling.
+
+### A per-request bound
+
+Fix a nonnegative charge λ in byte equivalents per file seek.
+For each potential group with stored page length P and removable
+gap bytes Wᵢ of each member require
+
+```text
+P + λ ≤ minᵢ Wᵢ.
+```
+
+The builder maintains the minimum incrementally during the
+revision 34 recurrence. Thus time and space orders are
+unchanged. Mode `strict` uses λ = 0. Mode `priced` uses λ = 64
+as a sensitivity point. The latter is an explicit assumption,
+with no claim of a calibrated device price. Both remain free
+to select independent strips. Any profitable one-owner page
+is feasible in `strict`.
+
+Consider a successful request, even if the consumer cancels
+after an arbitrary answer. Every group read is coupled with
+the control's first matrix read in that group. This is the
+first owner's *access in query order*, which may belong to
+any physical member. If its body is needed, the original read
+of Lᵢ bytes and one call becomes a page and a body costing
+P + Lᵢ − Wᵢ bytes and two calls. Its new cost is at most
+Lᵢ + λ. If rejected, only P and one call remain. Every later
+member or reopening uses at most its old read bytes and calls.
+Directory visits are identical. Therefore total file bytes
+plus μ times seeks never exceed those of the matched control
+for any 0 ≤ μ ≤ λ. In particular file bytes alone cannot
+increase. The guarantee counts requested bytes and seeks.
+It does not bound storage-device reads, CPU work, peak queue
+bytes, or elapsed time. It assumes identical rank windows,
+batch limits, valid immutable images and the same stopping
+consumer. The fee is a placement parameter and is recorded
+in the campaign, outside the format.
+
+The memory charge for an unopened group includes the boxed
+candidate descriptors. After activation it covers the retained
+endpoint arrays and empty markers. This avoids populating
+arrays for every unopened group. It still permits many
+simultaneous partially consumed groups. When a group consists
+of one owner and batch ≥ K, its decoded labels need survive
+only through the initial matrix visit. No second copy of
+the encoded coordinate arrays is persisted.
+
+
+### Measurements
+
+The [ontology and citations ledger](../bench/vldb/unified/adaptive/evidence/axes-real-128-v35.jsonl)
+and companion records use
+`92321d302c4013ebd3e0ea24ff77a17dad772638`, including
+[the implementation](../bench/vldb/unified/adaptive/paged/build/group.rs)
+from `bab08e718ae807f1ffd259ec31c18ba6e285fc08`.
+The macOS executable SHA-256 was
+`f893f3d2943169423fc68edfd0112ab065f5d0247d5056c18d2738e070af71de`.
+The six policies use identical rank strips and registered IDs.
+Probe bytes include directories. Queue charges include heap
+reservations and projected labels. File sizes exclude term dictionaries.
+Pair columns as in revision 34 sum four probes of each kind.
+The peak is the largest queue across six complete scans.
+K = 128 in this table.
+
+| Input | Policy | File bytes | SP bytes | SP seeks | PO bytes | PO seeks | Peak queue bytes |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Ontology | auto | 397,608 | 104,424 | 153 | 182,484 | 112 | 365,568 |
+| Ontology | late | 351,853 | 38,444 | 30 | 301,692 | 143 | 611,808 |
+| Ontology | strict | 356,924 | 38,973 | 160 | 179,375 | 142 | 413,480 |
+| Ontology | priced | 358,565 | 42,061 | 160 | 179,375 | 142 | 410,976 |
+| Citations | auto | 1,604,860 | 159,000 | 268 | 628,864 | 313 | 728,064 |
+| Citations | late | 1,432,329 | 78,108 | 126 | 981,854 | 456 | 2,498,392 |
+| Citations | strict | 1,455,895 | 84,668 | 318 | 617,806 | 453 | 734,912 |
+| Citations | priced | 1,582,133 | 151,712 | 291 | 627,068 | 318 | 772,848 |
+| Skew | auto | 8,018,188 | 264,036 | 239 | 686,944 | 345 | 2,067,456 |
+| Skew | late | 7,562,454 | 192,563 | 77 | 956,713 | 426 | 3,878,464 |
+| Skew | strict | 7,622,354 | 194,541 | 250 | 681,099 | 433 | 2,479,728 |
+| Skew | priced | 7,624,586 | 194,835 | 250 | 681,622 | 415 | 2,479,728 |
+
+The safe rule almost collapsed to one-owner placement on
+ontology. Only one of 525 groups had two or more owners.
+On citations 562 of 2,195 groups were genuinely shared.
+Relative to independent one-owner pages this saved another
+6,628 file bytes and 68 SP seeks. Raising the fee to 64 lost
+most of the file gain on citations. Its 323 remaining groups
+all had one owner.
+
+Delay alone reduced the peak queue for the same pooled
+placements on wide IDs from 9,676,576 to 2,664,720 bytes.
+All 7,812 groups there have one owner. Independent local
+labels used 1,563,648 bytes of queue, and even the priced
+policy used 476 SP seeks versus 246 for local labels. The
+per-request bound buys no guarantee on either quantity.
+Cube, thin and braid admitted no groups at this width.
+
+Elapsed times are single-worker, shared-host diagnostics.
+On citations `strict` took 69.49 ms to build and 376.18 ms
+summed across six scans. Local labels used 56.26 and 344.44
+ms. Build-process peak RSS including verification was
+5,144,576 and 4,669,440 bytes respectively.
+
+Changing the strip width matters. At K = 256 on citations,
+625 of the 754 strict groups had multiple owners and the
+file went from 1,329,300 to 1,151,302 bytes. Even there,
+PO seeks grew from 190 to 284. Ontology SP seeks fell from
+110 to 103 at this width, in contrast with the smaller strips.
+
+Across the 11 dataset and width combinations, every one of
+the 66 builds passed an SPO comparison with the raw input.
+All 396 independent full scans and 7,920 probes matched their
+raw references. The same per-query inequalities also passed
+for each complete scan. The following totals weight every
+registered probe once. The 1,320 probes per arm include
+early stops and both widths.
+
+| Placement | Probe bytes | Seeks | More bytes than local | More seeks | More bytes + 64 × seeks |
+|---|---:|---:|---:|---:|---:|
+| auto | 27,973,416 | 16,658 | 0 | 0 | 0 |
+| solo | 31,268,551 | 28,970 | 99 | 682 | 196 |
+| pooled | 36,000,728 | 23,071 | 569 | 669 | 569 |
+| late | 31,146,880 | 17,412 | 544 | 663 | 544 |
+| strict | 26,278,480 | 19,124 | 0 | 648 | 221 |
+| priced | 26,426,434 | 18,990 | 0 | 569 | 0 |
+
+Delaying the same pooled pages avoided 5,659 page reads
+across 84 probes. It left 544 probes above the local byte
+cost. Even eagerly reading only one owner's page regressed
+on 99 probes. The strict rule improved bytes on 704 probes
+and tied on 616. The priced rule improved bytes on 624.
+Replacing the fee policy with a global comparison would
+have picked `strict` over `priced` at the stated fee on
+this packet, at the expense of 221 individual regressions.
+These are counts on a fixed trace. No workload prevalence
+or elapsed-time bound follows.
+
+All 58 Rust tests, Clippy, standalone and repository structure
+checks passed for the implementation. Four Python ownership
+tests include both physical campaigns and the counterexamples.
+
+Use a fresh output directory. `registered_dumps` has the
+same registered ontology and citations sources as revision
+34. The other inputs are regenerated deterministically.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel36"
+for k in 128 256
+do
+    cases=(real skew braid)
+    if [ "$k" = 128 ]; then cases=(real skew cube braid thin wide); fi
+    for tag in "${cases[@]}"
+    do
+        packet=("$tag")
+        if [ "$tag" = real ]; then packet=(ontology citations); fi
+        name="$new/axes-$tag-$k-v35.jsonl"
+        nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel36" --deferred --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+done
+```
