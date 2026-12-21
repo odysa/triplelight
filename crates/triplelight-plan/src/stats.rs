@@ -136,6 +136,9 @@ impl Frequencies {
             self.rounds += d;
         }
     }
+    fn exact_distinct(&self) -> Option<u64> {
+        (self.rounds == 0).then_some(self.counts.len() as u64)
+    }
     fn estimate(&self, id: TermId) -> f64 {
         self.counts.get(&id).copied().unwrap_or(0) as f64 + self.rounds as f64 / 2.0
     }
@@ -177,12 +180,48 @@ impl Property {
     fn frequencies_exact(&self) -> bool {
         self.frequencies.rounds == 0
     }
+    fn degree(&self, reverse: bool) -> Degree {
+        let exact = if reverse {
+            self.frequencies.exact_distinct()
+        } else {
+            Some(self.subject_count())
+        };
+        // A decrement round proves that more than HISTOGRAM_SIZE distinct
+        // objects occurred. A sketch estimate may fall below that floor.
+        let roots = exact.unwrap_or_else(|| {
+            (self.ndv_objects().round() as u64)
+                .max(HISTOGRAM_SIZE as u64 + 1)
+                .min(self.triples)
+        });
+        Degree { roots, rows: self.triples, exact: exact.is_some() }
+    }
     fn ndv_objects(&self) -> f64 {
         self.objects
             .count()
             .max(1.0)
             .min(self.triples.max(1) as f64)
     }
+}
+
+/// Directional degree statistics for one predicate in the statistics snapshot.
+/// This counts participating roots only. It cannot estimate their overlap
+/// with a separate endpoint filter or replace a storage membership check.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub struct Degree {
+    roots: u64,
+    rows: u64,
+    exact: bool,
+}
+
+impl Degree {
+    /// Number of distinct participating subjects or objects.
+    pub fn roots(self) -> u64 { self.roots }
+    /// Number of distinct triples, exact in either direction.
+    pub fn rows(self) -> u64 { self.rows }
+    /// Whether the number of roots is exact in this synopsis.
+    pub fn exact(self) -> bool { self.exact }
+    /// Mean number of neighbors per participating root, rounded up.
+    pub fn fanout(self) -> u64 { self.rows.div_ceil(self.roots.max(1)) }
 }
 
 /// Subjects with exactly this set of outgoing predicates; no subject-ID table is retained.
@@ -407,6 +446,13 @@ impl Stats {
             .unwrap_or_default();
         stats.char_pairs = Arc::new(merged_pairs.finish());
         Ok(stats)
+    }
+    /// A single lookup in existing predicate statistics, without a data
+    /// probe. Forward counts subjects exactly. Reverse counts objects
+    /// exactly with a complete histogram, otherwise using the NDV sketch.
+    /// An absent predicate returns None. Callers must match the active graph.
+    pub fn predicate_degree(&self, predicate: TermId, reverse: bool) -> Option<Degree> {
+        self.predicates.get(&predicate).map(|prop| prop.degree(reverse))
     }
     /// Number of characteristic sets (distinct predicate sets of the subjects) in the synopsis.
     pub fn characteristic_set_count(&self) -> usize {

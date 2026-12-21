@@ -284,3 +284,39 @@ fn from_shard_scans_rejects_unsorted_or_overlapping_shards() {
         Err(StatsError::UnsortedSpo)
     ));
 }
+
+#[test]
+fn predicate_degrees_survive_sharding_and_the_existing_wire() {
+    let mut shards = vec![Vec::new(), Vec::new()];
+    for s in 1..=7 {
+        let rows = &mut shards[usize::from(s > 3)];
+        for (p, count) in [(20, 3), (21, 64), (22, 65), (23, 777)] {
+            for o in 1..=count {
+                if (s, p, o) != (1, 20, 3) {
+                    rows.push([s, p, 1000 + o].map(TermId));
+                }
+            }
+        }
+    }
+    let serial = Stats::from_spo(shards.iter().flatten().copied()).unwrap();
+    let merged = Stats::from_shard_scans(shard_openers(&shards)).unwrap();
+    let loaded = Stats::decode(&merged.encode(), merged.triple_count).unwrap();
+    for stats in [&serial, &merged, &loaded] {
+        assert!(stats.predicate_degree(TermId(100), false).is_none());
+        let outward = stats.predicate_degree(TermId(20), false).unwrap();
+        let inward = stats.predicate_degree(TermId(20), true).unwrap();
+        assert_eq!((outward.roots(), outward.rows(), outward.fanout()), (7, 20, 3));
+        assert_eq!((inward.roots(), inward.rows(), inward.fanout()), (3, 20, 7));
+        assert!(inward.exact() && outward.exact());
+        let boundary = stats.predicate_degree(TermId(21), true).unwrap();
+        assert!(boundary.exact());
+        assert_eq!(boundary.roots(), 64);
+        for p in [TermId(22), TermId(23)] {
+            let sketch = stats.predicate_degree(p, true).unwrap();
+            assert!(!sketch.exact());
+            assert!((65..=sketch.rows()).contains(&sketch.roots()));
+            assert_eq!(Some(sketch), serial.predicate_degree(p, true));
+            assert!(stats.predicate_degree(p, false).unwrap().exact());
+        }
+    }
+}
