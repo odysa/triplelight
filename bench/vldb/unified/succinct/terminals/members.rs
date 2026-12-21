@@ -6,6 +6,24 @@ use std::io;
 
 const NEGATIVE: u64 = 1 << 63;
 
+fn word_intersection() -> bool {
+    static WORD: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WORD.get_or_init(|| std::env::var("TL_SUCCINCT_INTERSECT").as_deref() == Ok("word"))
+}
+
+/// The addition cannot carry across lanes. After masking off each high
+/// bit it reaches that bit iff the lane has a nonzero low part. OR with
+/// the original lane also rejects a high bit set in isolation.
+fn equal_lanes<const B: usize>(x: u64, y: u64) -> usize {
+    let low = u64::MAX / (u64::MAX >> (64 - B)) * ((1 << (B - 1)) - 1);
+    let mut mask = 0;
+    for k in 0..64 / B {
+        let diff = x ^ y.rotate_left((k * B) as u32);
+        mask |= !(((diff & low) + low) | diff);
+    }
+    (mask & !low).count_ones() as usize
+}
+
 #[derive(Clone, Copy)]
 pub(super) enum Form {
     Dense,
@@ -183,10 +201,7 @@ impl Ranks {
         Ok(row)
     }
 
-    /// Count common stored exceptions or positives with no unpacked array.
-    fn common(&self, other: &Self, w: &mut Work) -> u64 {
-        let mut i = 0;
-        let mut j = 0;
+    fn merge_tail(&self, other: &Self, mut i: usize, mut j: usize, w: &mut Work) -> usize {
         let mut common = 0;
         while i < self.count && j < other.count {
             let x = self.get(i, w);
@@ -195,6 +210,39 @@ impl Ranks {
             j += (y <= x) as usize;
             common += (x == y) as usize;
         }
+        common
+    }
+
+    /// One-block merge over aligned rank lanes. Retire the block with
+    /// the lesser maximum, or both on equality. A final short block is
+    /// always processed by scalar rank to exclude padding zeros.
+    fn blocks<const B: usize>(&self, other: &Self, w: &mut Work) -> usize {
+        let lanes = 64 / B;
+        let (mut i, mut j, mut common) = (0, 0, 0);
+        let (nx, ny) = (self.count / lanes, other.count / lanes);
+        while i < nx && j < ny {
+            let (x, y) = (self.words[i], other.words[j]);
+            w.read_bytes += 16;
+            common += equal_lanes::<B>(x, y);
+            let (a, b) = (x >> (64 - B), y >> (64 - B));
+            i += (a <= b) as usize;
+            j += (b <= a) as usize;
+        }
+        common + self.merge_tail(other, i * lanes, j * lanes, w)
+    }
+
+    /// Count common stored exceptions or positives with no unpacked array.
+    fn common(&self, other: &Self, w: &mut Work) -> u64 {
+        let common = if word_intersection() {
+            match width(self.n) {
+                8 => self.blocks::<8>(other, w),
+                16 => self.blocks::<16>(other, w),
+                32 => self.blocks::<32>(other, w),
+                _ => self.merge_tail(other, 0, 0, w),
+            }
+        } else {
+            self.merge_tail(other, 0, 0, w)
+        };
         (match (self.negative, other.negative) {
             (false, false) => common,
             (false, true) => self.count - common,
@@ -291,6 +339,55 @@ impl Members {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn packed_rank_merge_covers_lane_signs_and_short_tails() {
+        fn exercise<const B: usize>(n: usize) {
+            let mut seed = 33_889_225u64;
+            let mut make = |len| {
+                let mut ids = std::collections::BTreeSet::new();
+                if len > 0 {
+                    ids.insert(0);
+                }
+                if len > 1 {
+                    ids.insert(n - 1);
+                }
+                if len > 2 {
+                    ids.insert(n / 2);
+                }
+                while ids.len() < len {
+                    seed ^= seed << 13;
+                    seed ^= seed >> 7;
+                    seed ^= seed << 17;
+                    ids.insert(seed as usize % n);
+                }
+                let mut words = vec![0; len.div_ceil(64 / B)];
+                for (i, &v) in ids.iter().enumerate() {
+                    words[i / (64 / B)] |= (v as u64) << (B * (i % (64 / B)));
+                }
+                (
+                    Ranks {
+                        n,
+                        count: len,
+                        words,
+                        negative: false,
+                    },
+                    ids,
+                )
+            };
+            for a in 0..35 {
+                let (left, x) = make(a);
+                for b in 0..35 {
+                    let (right, y) = make(b);
+                    let n = left.blocks::<B>(&right, &mut Work::default());
+                    assert_eq!(n, x.intersection(&y).count());
+                }
+            }
+        }
+        exercise::<8>(256);
+        exercise::<16>(65536);
+        exercise::<32>(1usize << 32);
+    }
 
     #[test]
     fn signed_supports_agree_with_explicit_sets_across_lane_widths() {
