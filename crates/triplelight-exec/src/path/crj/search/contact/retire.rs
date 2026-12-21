@@ -2,8 +2,9 @@
 //! arrival can credit an unopened future *position* only when its row
 //! cursor exists. The prelude already settled all unstarted cursors.
 use super::{
-    Meter, Product, Searches, Space,
+    Meter, Plan, Product, Searches, Space,
     exceptions::{Active, Value},
+    parking::Coverage,
 };
 use std::fmt::Write;
 
@@ -143,6 +144,35 @@ impl Product<'_> {
         })
     }
 
+    /// If a suspended key never needs a visit because its row has
+    /// exhausted, the exact answer still replaces every earlier credit.
+    /// Release the remaining due tapes without advancing any cursor.
+    fn replace_row(
+        &mut self,
+        walks: &mut Searches<'_>,
+        i: usize,
+        prior: &Credit,
+        space: &Space<'_>,
+    ) -> Option<u64> {
+        if self.plan == Plan::Park {
+            let mut skipped = 0usize;
+            while let Some(j) = self.trial.parking.superseded() {
+                skipped += 1;
+                if skipped.is_multiple_of(4096) {
+                    space.check();
+                }
+                walks.release_column(
+                    !self.reverse,
+                    self.columns.key(j),
+                    true,
+                    &mut self.trial.reclamation,
+                    space,
+                )?;
+            }
+        }
+        self.close_row(walks, i, prior, space)
+    }
+
     /// The linked worker owns no knowledge of another representation.
     /// It may yield at most once, just after a fully settled row.
     pub(super) fn linked(
@@ -165,6 +195,9 @@ impl Product<'_> {
                 &self.trial.window,
                 space,
             );
+            if self.plan == Plan::Park && self.trial.suffix.available() {
+                self.trial.parking.prepare(columns.len(), space);
+            }
         }
         for (i, s) in rows.entries().skip(next) {
             if i.is_multiple_of(4096) {
@@ -176,9 +209,44 @@ impl Product<'_> {
             if self.plan.grouped_suffix() {
                 self.trial.suffix.enter(&mut ledger[i])?;
             }
-            let mass = active.row(s, first, columns, ledger[i].mass(), |j| {
+            if self.plan == Plan::Park {
+                self.trial
+                    .parking
+                    .enter(i, &mut ledger[i], columns, space)?;
+            }
+            let mass = active.row(s, first, columns, ledger[i].mass(), |at| {
+                // Merge due exceptions into the surviving ordered stream.
+                // None is the boundary after the last active position.
+                let mut extra = 0u64;
+                if self.plan == Plan::Park {
+                    while let Some(j) = self.trial.parking.before(at) {
+                        let answer = self.visit(walks, i, j, calls, meter, space)?;
+                        let (a, b) = self.pair(i, j);
+                        let (f, r) = walks.exhausted(a, b);
+                        let row = if self.reverse { r } else { f };
+                        self.trial.parking.settled(answer != 0);
+                        if answer == 0 {
+                            self.trial.retired.negative();
+                        }
+                        walks.release_column(
+                            !self.reverse,
+                            columns.key(j),
+                            true,
+                            &mut self.trial.reclamation,
+                            space,
+                        )?;
+                        if row {
+                            let exact = self.replace_row(walks, i, &ledger[i], space)?;
+                            return Some((Value::Row(exact), false));
+                        }
+                        extra = extra.checked_add(answer)?;
+                    }
+                }
+                let Some((group, j)) = at else {
+                    return Some((Value::Cell(extra), false));
+                };
                 if columns.key(j) == first {
-                    return Some((Value::Cell(columns.weight(j)), false));
+                    return Some((Value::Cell(extra.checked_add(columns.weight(j))?), false));
                 }
                 let before = meter.contact_work()[0];
                 let answer = self.visit(walks, i, j, calls, meter, space)?;
@@ -198,18 +266,22 @@ impl Product<'_> {
                     debug_assert!(row || column);
                     self.trial.retired.negative();
                 }
-                let saturated = !column
-                    && self.plan.suffix()
-                    && self.saturated(walks, i + 1, j, &ledger, space)?;
-                let closed = column || saturated;
+                let coverage = if !column && self.plan.suffix() {
+                    self.saturated(walks, i + 1, (group, j), &ledger, space)?
+                } else {
+                    Coverage::Open
+                };
+                let parked = coverage == Coverage::Parked;
+                let saturated = coverage == Coverage::Complete;
+                let closed = column || parked || saturated;
                 if closed {
-                    if saturated && self.plan.grouped_suffix() {
-                        let due = self.trial.suffix.prepay(columns.weight(j))?;
+                    if !column && self.plan.grouped_suffix() {
+                        let due = self.trial.suffix.prepay(columns.weight(j), parked)?;
                         self.trial.retired.column(due);
                     } else {
                         self.close_column(walks, i + 1, j, &mut ledger, space)?;
                     }
-                    if self.plan.collects() {
+                    if self.plan.collects() && !parked {
                         walks.release_column(
                             !self.reverse,
                             columns.key(j),
@@ -220,9 +292,9 @@ impl Product<'_> {
                     }
                 }
                 let value = if row {
-                    Value::Row(self.close_row(walks, i, &ledger[i], space)?)
+                    Value::Row(self.replace_row(walks, i, &ledger[i], space)?)
                 } else {
-                    Value::Cell(answer)
+                    Value::Cell(extra.checked_add(answer)?)
                 };
                 Some((value, closed))
             })?;
@@ -248,6 +320,9 @@ impl Product<'_> {
             if !self.trial.guard.watching() {
                 self.trial.history.release(space)
             }
+        }
+        if self.plan == Plan::Park {
+            self.trial.parking.finish()?;
         }
         Some(Linked::Complete(sum))
     }

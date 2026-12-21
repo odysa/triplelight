@@ -26,6 +26,12 @@ impl Credit {
         Some(())
     }
 
+    pub(super) fn withdraw(&mut self, weight: u64) -> Option<()> {
+        self.mass = self.mass.checked_sub(weight)?;
+        self.pairs = self.pairs.checked_sub(1)?;
+        Some(())
+    }
+
     pub(super) fn merge(&mut self, prior: &Self) -> Option<()> {
         self.mass = self.mass.checked_add(prior.mass)?;
         self.pairs += prior.pairs;
