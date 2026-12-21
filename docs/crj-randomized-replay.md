@@ -453,6 +453,9 @@ bound cannot simply be reused. The [small decision-tree
 test](../bench/vldb/crj/postings/test_group_split.py) branches
 on the actual amount learned. The weaker response against a
 known prior does not solve the unrestricted minimax problem.
+A [subsequent construction](crj-adaptive-replay.md) proves a
+strict improvement for the original family and certifies the
+full adaptive optimum on this 128-label input.
 
 ### A backward recurrence and its dual
 
