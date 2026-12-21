@@ -8,7 +8,10 @@ use super::Count;
 use crate::{
     Ctx, MemoryBudget, Reservation, Row,
     model::TermId,
-    opt::representation::{Decision, Operator, Outcome, Policy, Star},
+    opt::{
+        Stats,
+        representation::{Decision, Operator, Outcome, Policy, Star},
+    },
     plan_trace,
     sparql::{AggregateExpression, GraphPattern, TriplePattern},
     storage::Snapshot,
@@ -206,15 +209,17 @@ impl Plan {
         })
     }
 
-    /// A directory-only heuristic for independent stars. Estimate the
-    /// common domain by the smallest mandatory prefix, then spread each
-    /// private witness over this domain. Neither independence nor uniformity
-    /// is guaranteed. No estimate is used to compute an answer.
+    /// Estimate the common domain by the smallest mandatory prefix,
+    /// optionally refined by directional root counts. Spread each private
+    /// witness over this domain. Neither independence nor uniformity is
+    /// guaranteed. No estimate is used to compute an answer.
     fn estimate(
         &self,
         graph: &(impl Snapshot + ?Sized),
         grouped: bool,
         row_bytes: u64,
+        stats: Option<&Stats>,
+        trace: Option<&mut plan_trace::Trace>,
     ) -> Option<Star> {
         let mut arms = Vec::new();
         let mut roots = u64::MAX;
@@ -232,6 +237,47 @@ impl Plan {
                 }
                 arms.push((binary, rows, profile));
             })?;
+        }
+        // Keep the same directory midpoint numerators and admission
+        // checks for both policies. Only the predicted domain changes.
+        // A marginal may be exact but its overlap with another is unknown.
+        let degrees = stats
+            .and_then(|s| self.mandatory.root_degrees(self.root, s))
+            .filter(|degrees| {
+                degrees.iter().zip(&arms).all(|(d, (_, _, profile))| {
+                    profile.is_some_and(|p| {
+                        let (lo, hi) = p.row_bounds();
+                        (lo..=hi).contains(&d.rows())
+                    })
+                })
+            });
+        if let Some(minimum) = degrees
+            .as_ref()
+            .and_then(|ds| ds.iter().map(|d| d.roots()).min())
+        {
+            roots = roots.min(minimum);
+        }
+        if let Some(tr) = trace {
+            if let Some(ds) = &degrees {
+                tr.note("root_estimator", "stats");
+                tr.note(
+                    "root_domains",
+                    ds.iter()
+                        .map(|d| d.roots().to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                );
+                tr.note(
+                    "root_exact",
+                    ds.iter()
+                        .map(|d| u8::from(d.exact()).to_string())
+                        .collect::<Vec<_>>()
+                        .join(","),
+                );
+            } else {
+                tr.note("root_estimator", "directory");
+            }
+            tr.note("estimated_roots", roots);
         }
         let mut unfolded = roots;
         for &(binary, rows, _) in &arms {
@@ -478,6 +524,7 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
             body,
             key,
             requests,
+            stats,
         } = query;
         let (base, patterns) = required(body)?;
         let mut trace = plan_trace::enabled().then(|| plan_trace::Trace::new(base, 1));
@@ -488,7 +535,13 @@ impl<'a, S: Snapshot + ?Sized> Execution<'a, S> {
             let held = self.reserve_plan(patterns)?;
             let plan = Plan::compile(body, base, key, requests, relation)?;
             if mode == Policy::Auto {
-                let star = plan.estimate(self.graph, key.is_some(), self.row_bytes)?;
+                let star = plan.estimate(
+                    self.graph,
+                    key.is_some(),
+                    self.row_bytes,
+                    stats,
+                    trace.as_mut(),
+                )?;
                 if selection
                     .insert(Selection::new(star, self.budget))
                     .current()
@@ -558,9 +611,25 @@ struct Aggregate<'a> {
     body: &'a GraphPattern,
     key: Option<usize>,
     requests: &'a [(usize, Count)],
+    stats: Option<&'a Stats>,
 }
 
 impl<S: Snapshot + ?Sized> Ctx<'_, S> {
+    /// As with the ordinary BGP planner, Options::stats describes the
+    /// original snapshot only. Never reuse it in FROM, GRAPH or entailed
+    /// views. Read the opt-in once per process and never gather statistics
+    /// during a query.
+    fn factor_stats(&self, policy: Policy) -> Option<&Stats> {
+        static ENABLED: OnceLock<bool> = OnceLock::new();
+        if policy != Policy::Auto
+            || self.data.get().is_some()
+            || !*ENABLED.get_or_init(|| std::env::var("TL_FACTOR_ROOTS").as_deref() == Ok("stats"))
+        {
+            return None;
+        }
+        self.stats.map(|(stats, _)| stats)
+    }
+
     fn factor_relation(&self, patterns: &[TriplePattern]) -> Option<Relation> {
         if !triple_term_free(patterns) {
             return None;
@@ -637,7 +706,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
             Aggregate {
                 body: inner,
                 key,
-                requests
+                requests,
+                stats: self.factor_stats(mode),
             },
             |p| self.factor_relation(p),
             |roots| self.try_endpoint_factors(base, roots),

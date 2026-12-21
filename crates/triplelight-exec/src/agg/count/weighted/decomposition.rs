@@ -5,6 +5,7 @@
 use crate::{
     Interrupt, MemoryBudget, Reservation, UNBOUND,
     model::{Perm, TermId},
+    opt::stats::{Degree, Stats},
     pattern::Slot,
     plan_trace::Trace,
     storage::{PrefixProfile, Probe, Snapshot},
@@ -108,6 +109,19 @@ impl Relation {
             visit(witness != 0, profile);
         }
         Some(())
+    }
+
+    /// Once star eligibility is known, a directional count of distinct
+    /// subjects or objects can refine a predicate-only root estimate.
+    /// Do not mix that population with a fixed neighbor's restricted roots.
+    pub(super) fn root_degrees(&self, root: usize, stats: &Stats) -> Option<Vec<Degree>> {
+        if self.atoms.iter().any(|a| a.vars.count_ones() != 2) {
+            return None;
+        }
+        self.atoms
+            .iter()
+            .map(|a| stats.predicate_degree(a.predicate?, a.object == Slot::Var(root)))
+            .collect()
     }
 
     /// Pick a cut vertex with many incident constraints. Always prefer

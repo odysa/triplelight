@@ -152,6 +152,89 @@ The planner sees available bytes after the query plan reservation.
 Reservations at execution still apply independently. Directory estimates
 never establish cardinality, membership or an exact answer.
 
+## Independent root estimate
+
+With `TL_FACTOR_COUNT=auto`, absent, unknown and `directory` values of
+`TL_FACTOR_ROOTS` keep the original model. `TL_FACTOR_ROOTS=stats` may
+refine its denominator when every mandatory pattern has a private
+witness. This requires the existing predicate synopsis in `Options::stats`
+for the original snapshot. The executor never builds statistics in a query.
+It skips the synopsis for a fixed mandatory neighbor, a FROM override, an
+active named graph, an entailed view, missing predicate statistics or a
+predicate total outside its directory bounds. The last check catches
+some stale statistics. The caller still has to supply matching statistics.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Mandatory prefix midpoints] --> B[Minimum rows]
+    B --> C[Estimate witness degrees]
+  end
+  subgraph After
+    D[Minimum mandatory midpoint] --> G{Eligible and consistent}
+    F[Opt-in directional root counts] --> G
+    G -->|Yes| H[Minimum of rows and root counts]
+    G -->|No| I[Same degree formula and selection rule]
+    H --> I
+  end
+```
+
+Forward arms count distinct subjects and reverse arms count distinct
+objects. Subject counts and complete object histograms are exact. For
+larger object domains the planner uses the existing cardinality sketch.
+Take the minimum of those domain sizes and the prior directory estimate
+of `r`. Keep directory midpoint numerators, physical cost weights and
+resource checks unchanged. The trace reports `root_estimator`,
+`estimated_roots`, and, when the synopsis is used, the individual
+`root_domains` and `root_exact` flags in mandatory pattern order.
+Exact marginal counts cannot establish joint root overlap.
+
+### A limit of per-predicate estimates
+
+Let two predicates have the same set of $m$ participating roots with
+$m \ge 2$. Give each predicate one root of degree $d \ge 1$ and every
+other root degree one. Join at the root and give each arm a private
+witness. The leaves can come from disjoint fixed pools, with a different
+leaf per edge. Putting both high degrees on the same root gives
+$A = d^2 + m - 1$ solutions. Moving the second high degree to a different
+root gives $B = 2d + m - 2$. The two arms have identical marginal degree
+multisets and the same domains across these instances. Every root has a
+match, so making the second arm OPTIONAL leaves both counts unchanged.
+
+Suppose an estimator sees those domains and multisets but no association
+between a root ID and its degree, and its other inputs are identical.
+It gives the same point estimate $e$ to both instances. For positive $e$,
+define q-error by $q(t,e) = \max(t/e,e/t)$. Then
+$q(A,e) q(B,e) \ge (A/e)(e/B) = A/B$. Its worst q-error is at least
+$\sqrt{A/B}$, attained by $e = \sqrt{AB}$. This bound grows without
+limit as $d$ grows at fixed $m$. A zero estimate has infinite q-error on
+both. The argument only concerns this information set. Joint statistics,
+root-specific degrees, or physical profiles whose encoded sizes differ
+can distinguish the inputs.
+
+The deterministic `weighted_contract/skew.rs` test supplies equal directory
+profiles for the eight-root pair, with $d=128$. The bound there is 7.91
+after rounding. The test checks a grouped join and a scalar OPTIONAL in
+both directions. Each count below is the total number of group members.
+For the 96-root control one root in every eight has degree 64 in both
+arms, with the heavy roots aligned.
+
+| Case | Actual | Directory estimate | Stats estimate | Directory q-error | Stats q-error |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Eight roots, all degrees one | 8 | 8 | 8 | 1.00 | 1.00 |
+| Eight roots, heavy degrees aligned | 16,391 | 135 | 2,048 | 121.41 | 8.00 |
+| Eight roots, heavy degrees separated | 262 | 135 | 2,048 | 1.94 | 7.82 |
+| 96 subject roots, aligned | 49,236 | 852 | 6,144 | 57.79 | 8.01 |
+| 96 object roots, aligned | 49,236 | 852 | 6,208 | 57.79 | 7.93 |
+
+The first three rows hold in either direction. The last two use 96
+distinct subjects and an object sketch estimate of 97, respectively.
+The directory rule retained the current operator on all five cases. The
+stats rule retained it at degree one and selected weighted COUNT on the
+remaining cases. The separated case has worse q-error with statistics.
+Both operators returned the generating bags. These synthetic choices say
+nothing about latency or aggregate accuracy on an RDF workload.
+
 ## Reproduction
 
 Run each policy in a new process. The process reads `TL_FACTOR_COUNT` once.
@@ -190,6 +273,24 @@ describe work on the new route and do not measure storage decode costs.
 cargo +1.100.0 test --locked -p triplelight-exec --lib weighted_contract
 cargo +1.100.0 test --locked -p triplelight-exec --lib --features rdf-12 weighted_contract
 ci/deslop.sh
+```
+
+To collect the skew decisions directly, run the test child in a fresh
+process for each policy. The generated files include the extra checks
+for stale statistics and missing profiles. Use the records with
+`shape=star` when comparing the two root estimates.
+
+```sh
+logs=$(mktemp -d)
+for roots in directory stats
+do
+  child=auto
+  if [ "$roots" = stats ]; then child=stats; fi
+  TL_TEST_FACTOR_CHILD="$child" TL_FACTOR_COUNT=auto TL_FACTOR_ROOTS="$roots" \
+    TL_REPR_INTERSECT=packed TL_REPR_LOG="$logs/$roots.jsonl" \
+    cargo +1.100.0 test --locked -p triplelight-exec --lib \
+    agg::tests::weighted_contract::count_arms -- --exact
+done
 ```
 
 The local gate compares decoded and ID-mode answers with explicit grouping,

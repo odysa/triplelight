@@ -1,5 +1,7 @@
 //! Compare typed result bags with enumeration. Launch a fresh test process
 //! for each immutable environment policy so tests never race on configuration.
+mod skew;
+
 use super::*;
 use crate::{
     MemoryBudget, Views, plan_trace,
@@ -106,13 +108,23 @@ fn number(n: u64) -> Option<Term> {
 fn count_arms() {
     let Ok(arm) = std::env::var("TL_TEST_FACTOR_CHILD") else {
         let test = std::thread::current().name().unwrap().to_owned();
-        for arm in ["off", "invalid", "rows", "factor", "cursor", "auto"] {
+        for arm in [
+            "off", "invalid", "rows", "factor", "cursor", "auto", "stats",
+        ] {
             let output = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", &test, "--nocapture"])
                 .env("TL_TEST_FACTOR_CHILD", arm)
                 .env(
                     "TL_FACTOR_COUNT",
-                    if arm == "cursor" { "factor" } else { arm },
+                    match arm {
+                        "cursor" => "factor",
+                        "stats" => "auto",
+                        _ => arm,
+                    },
+                )
+                .env(
+                    "TL_FACTOR_ROOTS",
+                    if arm == "stats" { "stats" } else { "directory" },
                 )
                 .env(
                     "TL_REPR_INTERSECT",
@@ -134,6 +146,12 @@ fn count_arms() {
     if arm == "cursor" {
         ordered_kernel(&fixture(), false);
         return;
+    }
+    if matches!(arm.as_str(), "stats" | "auto") {
+        skew::verify(arm == "stats");
+        if arm == "stats" {
+            return;
+        }
     }
     let expected = match arm.as_str() {
         "factor" => Some("weighted-count"),
