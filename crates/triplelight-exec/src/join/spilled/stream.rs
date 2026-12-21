@@ -135,8 +135,12 @@ impl<'a> Index<'a> {
 
 // Both representations keep the same conservative reader charge.
 // This isolates the payload choice from changes to admission policy.
+fn reader_window(free: u64) -> u64 {
+    (free / 8).clamp(4096, 65536)
+}
+
 fn reader(budget: &MemoryBudget, width: usize) -> (usize, Reservation<'_>) {
-    let read = (budget.available() / 8).clamp(4096, 65536) as usize;
+    let read = reader_window(budget.available()) as usize;
     let row = 24 + width as u128 * size_of::<TermId>() as u128;
     let held = charge(budget, read as u128 + 8 * (width as u128 + 1) + 2 * row);
     (read, held)
@@ -228,7 +232,7 @@ pub(super) fn join(
         };
         (write(left), write(right))
     };
-    probe_pairs(budget, width, key, &l, &r, check)
+    probe_pairs(budget, width, key, &l, &r, true, check)
 }
 
 fn probe_pairs(
@@ -237,14 +241,19 @@ fn probe_pairs(
     key: &[usize],
     l: &Spill,
     r: &Spill,
+    protect_prefix: bool,
     check: impl Fn(),
 ) -> Vec<Row> {
     let parts = l.files();
     // If just one pair can contribute and the left side is probed,
     // the ring order already yields lexicographic sequence pairs.
     let mut common = (0..parts).filter(|&p| l.rows(p) != 0 && r.rows(p) != 0);
-    let direct = match (common.next(), common.next()) {
-        (Some(p), None) if l.rows(p) >= r.rows(p) => Some(l.rows(p) as u128 * r.rows(p) as u128),
+    let first = common.next();
+    let last = common.next_back().or(first);
+    let direct = match first {
+        Some(p) if Some(p) == last && l.rows(p) >= r.rows(p) => {
+            Some(l.rows(p) as u128 * r.rows(p) as u128)
+        }
         _ => None,
     };
     let (reuse_reader, reuse_merge) = budget.join_scratch();
@@ -268,6 +277,7 @@ fn probe_pairs(
                     build.rows(p),
                     plan,
                     flipped,
+                    protect_prefix && Some(p) != last,
                     &mut output,
                     &check,
                 );

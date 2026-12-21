@@ -4,6 +4,19 @@ use super::{Ordered, Ring, reader};
 use crate::limits::spill::packed::Plan;
 use crate::{MemoryBudget, storage_failure};
 
+/// Free bytes gained relative to a decoded table, net of any extra
+/// reader bytes. If the decoded table cannot even be opened, there is
+/// no feasible flat continuation to protect.
+fn credit(free: u64, payload_saved: u128) -> u64 {
+    let Ok(saved) = u64::try_from(payload_saved) else {
+        return 0;
+    };
+    let Some(decoded_free) = free.checked_sub(saved) else {
+        return 0;
+    };
+    saved - (super::reader_window(free) - super::reader_window(decoded_free))
+}
+
 pub(super) fn join(
     budget: &MemoryBudget,
     key: &[usize],
@@ -11,12 +24,21 @@ pub(super) fn join(
     count: u64,
     plan: Plan<'_>,
     flipped: bool,
+    protect_prefix: bool,
     output: &mut Ordered<'_>,
     check: &impl Fn(),
 ) {
     let count = usize::try_from(count).unwrap_or_else(|_| budget.oversized_workspace());
     let bytes = plan.bytes();
     let mut ring = Ring::new(budget, key, count, bytes as u128);
+    let margin = if protect_prefix {
+        credit(
+            budget.available(),
+            count as u128 * width as u128 * 8 - bytes as u128,
+        )
+    } else {
+        0
+    };
     let (read, _reader) = reader(budget, width);
     let index = plan
         .load(read, check, |offset, row| {
@@ -43,7 +65,7 @@ pub(super) fn join(
                 } else {
                     (a.seq(), b.seq())
                 };
-                output.push(left, right, row);
+                output.push_preserving(left, right, row, margin);
             }
         }
     })
