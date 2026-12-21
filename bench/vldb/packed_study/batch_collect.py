@@ -20,9 +20,14 @@ FIXED = "c48631c306fec0bea5100716d3c4611c66a551e631d57661e8d319a6801da103"
 
 def attempt(binary, graph, assignment, folder):
     cache, n, shape, policy = assignment
+    return diagnostic([binary, graph, str(cache), str(n), shape],
+                      dict(FLAGS, TL_PACKED_SCRATCH=policy), folder)
+
+
+def diagnostic(command, flags, folder):
+    """One fresh diagnostic process with only the registered engine switches."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("TL_", "TRIPLELIGHT_"))}
-    env.update(FLAGS, TL_PACKED_SCRATCH=policy)
-    command = [binary, graph, str(cache), str(n), shape]
+    env.update(flags)
     folder.mkdir(mode=0o700)
     if shutil.disk_usage(folder).free < FREE:
         return dict(status="space_guard")
