@@ -6,6 +6,8 @@ mod tail;
 mod shared;
 mod transpose;
 pub(crate) use transpose::transpose_pos;
+mod packed;
+pub(crate) use packed::intersect_tails;
 
 use crate::block_codec::{Format, Packing, Policy};
 use crate::model::TermId;
@@ -643,9 +645,22 @@ pub struct DiskIndex<const N: usize = 3> {
     codec: Option<Format>,
     cache: Vec<RwLock<CacheShard<N>>>,
     shard_capacity: usize,
+    packed: Option<Box<packed::Pool>>,
     verification: Mutex<()>,
     trace_slot: Option<usize>,
 }
+
+impl DiskIndex<3> {
+    /// Only retained V5 triples have this packed header and CRC-32C
+    /// layout. V4 also rotates tags. V6 also uses CRC-32C, but reserves
+    /// width codes for adaptive encodings. Both use their own readers.
+    fn supports_lanes(&self) -> bool {
+        matches!(self.codec, Some(Format::Rotated(_)))
+            && self.legacy_sha256.is_none()
+            && self.osp.is_none()
+    }
+}
+
 impl<const N: usize> DiskIndex<N>
 where
     Width<N>: SupportedWidth<N>,
@@ -801,6 +816,9 @@ where
             return Err(invalid("index data length mismatch"));
         }
         let share_bytes = cache_budget_mb().saturating_mul(1024 * 1024) / shares.max(1);
+        let group = 16 * BLOCK_ROWS as usize * row_bytes(N) as usize;
+        let mut shard_capacity = (share_bytes / group).max(1);
+        let packed = (N == 3).then(|| packed::Pool::open(&mut shard_capacity, group)).flatten();
         Ok(Self {
             instance: NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed),
             epoch: AtomicU64::new(0),
@@ -823,7 +841,8 @@ where
                     })
                 })
                 .collect(),
-            shard_capacity: (share_bytes / (16 * BLOCK_ROWS as usize * row_bytes(N) as usize)).max(1),
+            shard_capacity,
+            packed,
         })
     }
     pub fn identity(&self) -> [u8; 32] {
@@ -845,6 +864,7 @@ where
         // can only memoize under the old epoch (invalid after this bump), whatever it fetched. A reader that sees
         // the new epoch started after every shard was emptied, so its block comes from disk (checksummed): shards
         // are only ever filled from disk reads, never from memo entries.
+        if let Some(pool) = &self.packed { pool.clear()? }
         self.epoch.fetch_add(1, Ordering::AcqRel);
         Ok(())
     }
