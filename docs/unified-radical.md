@@ -3937,3 +3937,18 @@ The new modes use declared input bounds and charge vector growth,
 overlapping relocation and run-boundary reloads. They need no exact
 label count. The [counted variant](../bench/vldb/unified/radical/study/fixtures/census.md)
 remains useful for a machine that can retain all three columns.
+
+## Shortest positive paths from two retained cursors
+
+[The weighted paired operator](../bench/vldb/unified/radical/study/fixtures/paired.md)
+runs over grammar heads in either direction. It keeps the stored
+index unchanged and uses the terminal-to-owner order to enumerate
+predecessors directly. Earlier one-way routes stay independently
+available. Scalar and ordered-witness calls use the same admission
+accounting and return errors on overflow.
+
+```text
+Before   signature → forward head traversal → selected target hits
+After    two signatures → reusable forward and reverse head queues
+                        → distance certificate → weighted rectangles
+```
