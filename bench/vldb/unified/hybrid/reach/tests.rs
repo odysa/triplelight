@@ -83,6 +83,40 @@ fn check<const JOINT: bool>(input: &[Triple], expected: [u128; 2]) {
                     (stats.events, stats.reused, stats.meetings, stats.starts)
                 );
                 assert!(paid.peak_records <= stats.peak_records);
+                for reuse in [
+                    Reuse::Leader,
+                    Reuse::Minimum,
+                    Reuse::Raw,
+                    Reuse::Joint,
+                    Reuse::Epoch,
+                ] {
+                    let plan = Navigator::prepare(
+                        &db,
+                        mode,
+                        usize::MAX,
+                        usize::MAX,
+                        &mut Preparation::default(),
+                    )
+                    .unwrap()
+                    .support(Support::Either)
+                    .reuse(reuse);
+                    let plan = if positions { plan.positions() } else { plan };
+                    let mut smaller = Stats::default();
+                    assert_eq!(
+                        plan.count([&a, &b], 7, star, policy, paid.peak_records, &mut smaller),
+                        result,
+                        "{input:?} {mode:?} {policy:?} reuse {reuse:?} {star}"
+                    );
+                    assert_eq!(smaller.events, paid.events);
+                    assert_eq!(smaller.starts, paid.starts);
+                    assert_eq!(smaller.meetings, paid.meetings);
+                    assert_eq!(smaller.reused, paid.reused);
+                    assert_eq!(smaller.releases, paid.releases);
+                    assert_eq!(smaller.prepaid_pairs, paid.prepaid_pairs);
+                    assert_eq!(smaller.work.read_bytes, paid.work.read_bytes);
+                    assert!(smaller.peak_records <= paid.peak_records);
+                    assert!(smaller.tables.peak[0] <= smaller.tables.peak[1]);
+                }
                 let mut compact_stats = Stats::default();
                 assert_eq!(
                     compact.count(
