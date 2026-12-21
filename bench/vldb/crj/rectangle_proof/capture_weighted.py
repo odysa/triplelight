@@ -83,7 +83,8 @@ if __name__ == "__main__":
     parser.add_argument("--library", type=Path, required=True)
     choices = ("cells", "contact", "contact-live", "contact-groups", "contact-retire",
                "contact-frontier", "contact-pivot", "contact-double", "contact-prefix",
-               "contact-universal", "contact-dense", "contact-runs", "contact-bits")
+               "contact-universal", "contact-dense", "contact-runs", "contact-bits",
+               "contact-cache", "contact-branch", "contact-fold", "contact-switch")
     parser.add_argument("--factor", choices=choices, default="cells")
     args = parser.parse_args()
     capture(args.root.resolve(), args.output.resolve(), args.worker.resolve(),

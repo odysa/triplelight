@@ -39,6 +39,7 @@ class Masks:
         self._work = Counter(queries=0, nodes=0, probes=0, local=0, reuses=0, fills=0, bits=0,
                              cleared=0, live=0, high=0, compactions=0)
         self._limited = False
+        self.stopped_at = None
 
     def change(self, j, rank):
         if not 0 <= j < self.n or self._owners[j] is None:
@@ -66,6 +67,7 @@ class Masks:
         work = self._work
         if work["fills"] == self._limit:
             self._limited = True
+            self.stopped_at = work["queries"]
             return
         if len(self._rules) >= 16 and len(self._rules) >= 2 * work["live"]:
             self._rules = {key: bits for key, bits in self._rules.items() if bits}

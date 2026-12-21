@@ -31,7 +31,7 @@ def _index(m, n, groups, policy):
 class _Roster:
     """Fully expanded membership sets. Scan contiguous jumps instead of querying trees."""
 
-    def __init__(self, policy, columns, arrivals, m):
+    def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None):
         self.policy = policy
         self._columns = columns
         self._n = len(columns)
@@ -44,8 +44,12 @@ class _Roster:
         self._postings = 0
         self._pointers = defaultdict(_Pointers)
         self._mask = None
+        self._released = self._limited = False
+        self._rank_stop = rank_stop
+        self._exposures = 0
         if policy in MASKED:
-            self._mask = Masks(self._n, "fold" if policy == "switch" else policy)
+            plan = "fold" if policy == "switch" else policy
+            self._mask = Masks(self._n, plan, stop_after=memo_stop)
             self._pos = {t: j for j, t in enumerate(columns)}
             self._reverse = arrivals.right
         self.fields = Counter(contact_group_skips=0, contact_direct_skips=0, contact_paid=0,
@@ -73,6 +77,13 @@ class _Roster:
     def _hit(self, t, v):
         if self._mask:
             self._mask.mark(self._pos[t], v)
+        if self._limited:
+            return
+        self._exposures += 1
+        if self._exposures == self._rank_stop:
+            self.fields["rank_limited_at"] = self._exposures
+            self._limited = True
+            return
         if t not in self._owners:
             if v in self._promoted:
                 self._assign(t, v)
@@ -84,7 +95,7 @@ class _Roster:
             self._dense.add(v)
 
     def _cover(self, v):
-        if self.policy in ("prefix", "double") or self._full:
+        if self.policy in ("prefix", "double") or self._full or self._released:
             return
         if len(self._support.get(v, ())) == self._n:
             self.fields["rank_full"] += 1
@@ -109,7 +120,7 @@ class _Roster:
         return tuple(v for v in self._promoted if v in self._row)
 
     def _jump(self, j, t):
-        if self.policy == "double":
+        if self.policy == "double" or self._released:
             return False
         if self._after_rank is not None and j != self._after_rank:
             self.fields["rank_alternations"] += 1
@@ -152,7 +163,7 @@ class _Roster:
         if self._full or j < self._until:
             return False
         memo = self._mask and (self.policy != "switch" or self.fields["rank_alternations"] > 0)
-        if memo:
+        if memo and not self._released:
             if self._pending is None:
                 ranks = {r for v, r in self._promoted.items() if v in self._row and r <= 31}
                 self._pending = self._mask.successor(j, f, ranks)
@@ -195,17 +206,25 @@ class _Roster:
             return True
         return False
 
+    def release(self, calls, events):
+        self._released = True
+        self.fields.update(rank_released_calls=calls, rank_released_after=events)
+
     def observe(self, s, t, values, forward, reverse, paid, answer):
         row = self._row
         if paid:
             self.fields["contact_paid"] += 1
+        if self._released:
+            return
         if self.policy != "double":
             for v in reverse:
                 self._hit(t, v)
-                if v in row:
+                if v in row and not self._limited:
                     self._cover(v)
             for v in forward:
                 self._cover(v)
+        if self._limited:
+            return
         if not answer or s in values or t in row or next(iter(values)) in row or next(iter(row)) in values:
             return
         common = row.keys() & values.keys()
@@ -236,7 +255,10 @@ class _Roster:
             self._mask.validate()
             counters = self._mask.counters()
             if counters["queries"]:
-                self.fields.update({"mask_" + k: v for k, v in counters.items()})
+                for name, value in counters.items():
+                    self.fields["mask_" + name] = value
+            if self._mask.stopped_at is not None:
+                self.fields["mask_limited_at"] = self._mask.stopped_at
         self.fields["contact_jump_bytes"] = sum(p.charge() for p in self._pointers.values())
         self.fields["contact_promotions"] = len(self._promoted)
         if self.policy != "double":
@@ -244,19 +266,19 @@ class _Roster:
             charged = directory_bytes(self._n, labels, self._postings, layers)
             self.fields.update(rank_labels=labels, rank_postings=self._postings, rank_layers=layers,
                                rank_bytes=charged)
-            self.fields["rank_limited"] = False
-            self.fields["rank_released"] = False
+            self.fields["rank_limited"] = self._limited or self._released
+            self.fields["rank_released"] = self._released
         return self.fields
 
 
-def replay(job, rows, columns, closure, policy):
+def replay(job, rows, columns, closure, policy, *, release=None, **limits):
     seen = _Observed(job)
     buckets = {}
     for t in columns:
         if seen.right[t]:
             buckets.setdefault(next(iter(seen.right[t])), []).append(t)
     ordered = [t for bucket in buckets.values() for t in bucket]
-    roster = _Roster(policy, ordered, seen, len(rows))
+    roster = _Roster(policy, ordered, seen, len(rows), **limits)
     opened = [s for s in rows if seen.left.get(s)]
     prepaid = Counter()
     fields = Counter(preclosed=0, closed_rows=0, closed_columns=0, forward_pairs=0,
@@ -298,6 +320,8 @@ def replay(job, rows, columns, closure, policy):
                 continue
             a, b = len(row), len(values)
             start = len(job.events)
+            if len(visits) == release:
+                roster.release(len(visits), start)
             decision = job.resolve(key)
             if decision[-1] != expected:
                 raise ArithmeticError("explicit decision disagrees with closure")
@@ -322,14 +346,14 @@ def replay(job, rows, columns, closure, policy):
     return visits, decisions, charges
 
 
-def scan(graph, rows, columns, inverse, policy):
+def scan(graph, rows, columns, inverse, policy, **limits):
     job = _Replay(graph, inverse, False)
     for s, t in zip(rows, columns, strict=True):
         job.match((s, t))
     closure = graph.closure(rows, True, inverse)
     if any(not set(columns) <= closure[s] for s in rows):
         raise ValueError("expected a full positive grid")
-    _, decisions, fields = replay(job, rows, columns, closure, policy)
+    _, decisions, fields = replay(job, rows, columns, closure, policy, **limits)
     visits = [(s, t, value) for _, s, t, _, value in decisions]
     trace = [("fr".index(role), root, v, end) for _, _, _, role, root, _, v, end in job.events]
     return visits, trace, job.rounds, fields
