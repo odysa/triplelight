@@ -48,9 +48,12 @@ class Registry:
         self.stored[value] = f, r
         return True
 
+    def _value(self, vertex):
+        return area(*(len(g.get(vertex, ())) for g in self.groups))
+
     def _score(self, slot):
         self.stats["price_reads"] += 1
-        return area(*(len(g[self.labels[slot]]) for g in self.groups))
+        return self._value(self.labels[slot])
 
     def add(self, side, index, value):
         if self.overflow:
@@ -61,7 +64,8 @@ class Registry:
         other = self.groups[1-side].get(value)
         if not other or value in self.labels:
             return
-        if min(len(own), len(other)) < 2:
+        score = self._value(value)
+        if not score:
             self._store(value)
             return
         slot, previous = len(self.labels), None
@@ -70,7 +74,7 @@ class Registry:
         elif self.width:
             slot = min(range(self.width), key=self._score)
             margin = len(own)+len(other) if self.margin else 0
-            if area(len(own), len(other)) <= self._score(slot) + margin:
+            if score <= self._score(slot) + margin:
                 self._store(value)
                 return
             previous = self.labels[slot]
@@ -92,9 +96,8 @@ class Registry:
         if self.overflow:
             return
         largest, total = [], 0
-        left, right = self.groups
-        for value, group in left.items():
-            score = area(len(group), len(right.get(value, ())))
+        for value in self.groups[0]:
+            score = self._value(value)
             total += score
             if len(largest) < self.width:
                 heappush(largest, score)
