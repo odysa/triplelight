@@ -7,11 +7,29 @@ from pathlib import Path
 import panel
 import band_census
 import stream_panel
+import disk_panel
 
 ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_all_disk_scans_match_raw_sort_and_overlap_forecasts(self):
+        runs = list(disk_panel.replay(ROOT / "disk-v15.jsonl"))
+        self.assertEqual(sum(r["n"] for r in runs), 108)
+        for row in runs:
+            self.assertTrue(row["oracle"])
+            if row["permutation"] in ("pos", "osp", "ops"):
+                self.assertEqual(row["file_read_bytes"], row["maximum"])
+            if row["permutation"] == "spo" or row["batch"] == 4096:
+                self.assertEqual(row["file_bytes"], row["file_read_bytes"])
+            if row["permutation"] == "sop" and row["case"] == "wide":
+                self.assertEqual(row["overlapping"], 0)
+                self.assertEqual(row["interval_upper"], row["file_bytes"])
+        large = disk_panel.dimensions(100_000_000,65536,4096)
+        self.assertEqual(large["windows"], 1526)
+        self.assertEqual(large["directory_bytes"], 87028)
+        self.assertEqual(large["pending_bytes"], 150011904)
+
     def test_endpoint_projection_delays_each_live_endpoint_exactly_once(self):
         reports = panel.replay(ROOT / "endpoint-v14.jsonl")
         self.assertEqual(sum(r["n"] for r in reports), 72)
