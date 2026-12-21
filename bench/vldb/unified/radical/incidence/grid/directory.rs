@@ -1,6 +1,6 @@
 //! One separator follows each cell's tokens. Row and column directories
 //! encode the same cell populations in opposite traversal orders.
-use super::super::super::packed::{invalid, Body, Column, Writer};
+use super::super::super::packed::{invalid, Body, Column, Image, Writer};
 use crate::contract::Work;
 use std::io;
 
@@ -160,7 +160,7 @@ impl Directory {
         other.base(c, b, w) + inner
     }
 
-    pub fn read(input: &mut &[u8], shape: Shape) -> io::Result<Self> {
+    pub fn read(input: &mut Image<'_>, shape: Shape) -> io::Result<Self> {
         let words = Column::read(input)?;
         let prefix = Column::read(input)?;
         if words.len() != shape.bits().div_ceil(64) || prefix.len() != words.len().div_ceil(SAMPLE)

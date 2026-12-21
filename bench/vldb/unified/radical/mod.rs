@@ -20,7 +20,7 @@ pub mod stream;
 
 use crate::contract::{Index, Order, Size, Triple, Work};
 use grammar::stride::{Order as SubjectOrder, Series};
-use packed::{invalid, Column};
+use packed::{invalid, Column, Image};
 use spans::Spans;
 use std::io;
 use std::ops::Range;
@@ -280,8 +280,9 @@ impl Relation {
 
     /// Same checks as Index::open. Report the transition from reading
     /// columns and checking permutation shortcuts to verifying the relation.
-    pub fn open_observed(image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
-        let relation = Self::decode_image(image)?;
+    pub fn open_observed(mut image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
+        let len = image.len() as u64;
+        let relation = Self::decode_image(Image::new(&mut image, len))?;
         before_validate();
         relation.validate()?;
         Ok(relation)
@@ -290,7 +291,20 @@ impl Relation {
     /// Check the same wire invariants using an alternative certificate
     /// on ordinary reverse images. Unsupported layouts retain the original
     /// validator. The returned method records the actual choice.
-    pub fn open_checked(image: &[u8], method: Validation) -> io::Result<(Self, Certificate)> {
+    pub fn open_checked(mut image: &[u8], method: Validation) -> io::Result<(Self, Certificate)> {
+        let len = image.len() as u64;
+        Self::open_reader(&mut image, len, method)
+    }
+
+    /// Consume one complete image without allocating a second image-sized
+    /// buffer. The byte length should come from the backing file. Requires
+    /// EOF after the image, checks all columns and retains them in memory.
+    pub fn open_reader(
+        source: &mut dyn io::Read,
+        len: u64,
+        method: Validation,
+    ) -> io::Result<(Self, Certificate)> {
+        let image = Image::new(source, len);
         #[cfg(feature = "footprint")]
         {
             let (decoded, parse) = diagnostics::count(|| Self::decode_image(image));
@@ -309,27 +323,22 @@ impl Relation {
         }
     }
 
-    fn decode_image(mut image: &[u8]) -> io::Result<Self> {
-        let (kind, image_tail) = image
-            .strip_prefix(b"TLRA")
-            .and_then(|x| x.split_first())
-            .ok_or_else(invalid)?;
-        let [left, right, version, rest @ ..] = image_tail else {
+    fn decode_image(mut image: Image<'_>) -> io::Result<Self> {
+        let [b'T', b'L', b'R', b'A', kind, left, right, version] = image.fixed::<8>()? else {
             return Err(invalid());
         };
-        if !(b'1'..=b'8').contains(version) {
+        if !(b'1'..=b'8').contains(&version) {
             return Err(invalid());
         }
-        let code = *version - b'1';
+        let code = version - b'1';
         let mode = if code >= 6 {
             Routing::Grid
         } else {
             [Routing::Mirrored, Routing::Forward, Routing::Reverse][(code % 3) as usize]
         };
-        image = rest;
-        let total = packed::integer(&mut image)?;
-        let stride = if matches!(*kind, b'P' | b'Q') {
-            Some(usize::try_from(packed::integer(&mut image)?).map_err(|_| invalid())?)
+        let total = image.integer()?;
+        let stride = if matches!(kind, b'P' | b'Q') {
+            Some(usize::try_from(image.integer()?).map_err(|_| invalid())?)
         } else {
             None
         };
@@ -343,7 +352,7 @@ impl Relation {
         let direct = read()?;
         let mut relation = Self {
             layout: match stride {
-                Some(d) => SubjectOrder::from_stride(subjects.len(), d, *kind == b'Q')
+                Some(d) => SubjectOrder::from_stride(subjects.len(), d, kind == b'Q')
                     .ok_or_else(invalid)?,
                 None => SubjectOrder::default(),
             },
@@ -360,7 +369,7 @@ impl Relation {
                 b'D' | b'P' | b'Q' => Spans::build(&[], &[]),
                 b'X' | b'Y' => {
                     let mut next = || Column::read(&mut image);
-                    let groups = Spans::open(next()?, next()?, next()?, *kind == b'Y');
+                    let groups = Spans::open(next()?, next()?, next()?, kind == b'Y');
                     if groups.implicit() {
                         return Err(invalid());
                     }
@@ -369,11 +378,9 @@ impl Relation {
                 _ => return Err(invalid()),
             },
         };
-        relation.ranges.read_directory(*left, &mut image)?;
-        relation.receivers.read_directory(*right, &mut image)?;
-        if !image.is_empty() {
-            return Err(invalid());
-        }
+        relation.ranges.read_directory(left, &mut image)?;
+        relation.receivers.read_directory(right, &mut image)?;
+        image.finish()?;
         Ok(relation)
     }
 

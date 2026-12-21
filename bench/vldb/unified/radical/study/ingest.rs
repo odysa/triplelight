@@ -247,17 +247,45 @@ fn verify_spo(db: Relation, kind: &str, source: &str, mode: &str, budget: usize)
 }
 
 fn checked(mode: &str, path: &str) -> io::Result<Relation> {
-    let method = match mode {
-        "open-original" => Validation::Original,
-        "open-heads" => Validation::Heads,
-        "open-ready" => Validation::Ready,
-        "open-smaller" => Validation::Smaller,
+    let (source, policy) = mode
+        .split_once('-')
+        .ok_or_else(|| io::Error::other("unknown validation mode"))?;
+    let method = match policy {
+        "original" => Validation::Original,
+        "heads" => Validation::Heads,
+        "ready" => Validation::Ready,
+        "smaller" => Validation::Smaller,
         _ => return Err(io::Error::other("unknown validation mode")),
     };
-    let image = std::fs::read(path)?;
-    let start = Instant::now();
-    let (db, receipt) = Relation::open_checked(&image, method)?;
-    let open_ns = start.elapsed().as_nanos();
+    let wall = Instant::now();
+    let ((db, receipt), input_bytes, window, open_ns) = match source {
+        "open" => {
+            let image = std::fs::read(path)?;
+            let len = image.len() as u64;
+            let start = Instant::now();
+            (
+                Relation::open_checked(&image, method)?,
+                len,
+                len,
+                start.elapsed().as_nanos(),
+            )
+        }
+        "stream" => {
+            let file = File::open(path)?;
+            let len = file.metadata()?.len();
+            let window = 64 << 10;
+            let mut input = BufReader::with_capacity(window, file);
+            (
+                Relation::open_reader(&mut input, len, method)?,
+                len,
+                window as u64,
+                wall.elapsed().as_nanos(),
+            )
+        }
+        _ => return Err(io::Error::other("unknown validation source")),
+    };
+    let file_ns = wall.elapsed().as_nanos();
+    println!("input_bytes={input_bytes} window={window} file_ns={file_ns}");
     let [heads, labels, tokens] = db.incidence_dimensions();
     let n = db.count(ORDERS[0], &[], &mut Work::default());
     let choice = match receipt.method {
@@ -281,14 +309,22 @@ fn main() -> io::Result<()> {
         return checked(mode, path).map(drop);
     }
     if let [mode, source, image, rest @ ..] = args.as_slice() {
-        if let Some(route) = mode.strip_prefix("ready-") {
+        if let Some((phase, route)) = mode
+            .split_once('-')
+            .filter(|(phase, _)| matches!(*phase, "ready" | "stream"))
+        {
+            let open = if phase == "ready" {
+                "open-ready"
+            } else {
+                "stream-ready"
+            };
             let budget = match (route,rest) {
                 ("verify-spo",[])=>0,
                 ("blocks-spo"|"scatter-spo"|"smaller-spo",[])=>256<<20,
                 ("blocks-spo"|"scatter-spo"|"smaller-spo",[bytes])=>bytes.parse().map_err(io::Error::other)?,
-                _=>return Err(io::Error::other("ready-verify-spo SPO IMAGE or ready-{blocks,scatter,smaller}-spo SPO IMAGE [SCAN_BYTES]")),
+                _=>return Err(io::Error::other("{ready,stream}-verify-spo SPO IMAGE or {ready,stream}-{blocks,scatter,smaller}-spo SPO IMAGE [SCAN_BYTES]")),
             };
-            return verify_spo(checked("open-ready", image)?, "file", source, route, budget);
+            return verify_spo(checked(open, image)?, "file", source, route, budget);
         }
     }
     let [mode, kind, source, block, scratch, output, options @ ..] = args.as_slice() else {

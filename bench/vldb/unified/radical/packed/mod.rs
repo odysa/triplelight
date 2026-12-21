@@ -3,18 +3,14 @@
 #[cfg(feature = "footprint")]
 use super::diagnostics as footprint;
 use crate::contract::{Size, Work};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
+mod reader;
+pub(super) use reader::Image;
 
 pub(super) const HEADER: u64 = 17;
 
 pub(super) fn invalid() -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, "invalid subject grammar")
-}
-
-pub(super) fn integer(input: &mut &[u8]) -> io::Result<u64> {
-    let mut bytes = [0; 8];
-    input.read_exact(&mut bytes)?;
-    Ok(u64::from_le_bytes(bytes))
 }
 
 #[derive(PartialEq)]
@@ -173,22 +169,15 @@ impl Column {
         }
         Ok(())
     }
-    pub fn read(input: &mut &[u8]) -> io::Result<Self> {
-        let len = usize::try_from(integer(input)?).map_err(|_| invalid())?;
-        let base = integer(input)?;
-        let mut width = [0];
-        input.read_exact(&mut width)?;
-        let width = width[0] as usize;
+    pub fn read(input: &mut Image<'_>) -> io::Result<Self> {
+        let len = usize::try_from(input.integer()?).map_err(|_| invalid())?;
+        let base = input.integer()?;
+        let width = input.fixed::<1>()?[0] as usize;
         if width > 64 {
             return Err(invalid());
         }
         let count = len.checked_mul(width).ok_or_else(invalid)?.div_ceil(64);
-        if count > input.len() / 8 {
-            return Err(invalid());
-        }
-        let words = (0..count)
-            .map(|_| integer(input))
-            .collect::<io::Result<_>>()?;
+        let words = input.words(count)?;
         Ok(Self {
             len,
             base,

@@ -1,5 +1,6 @@
 //! A physical directory record can represent several logical heads.
 //! Consecutive equal-length pieces are recovered arithmetically.
+use super::super::packed::Image;
 use super::{directory::Directory, SpanIndex, Spans};
 use crate::contract::Work;
 use std::{io, ops::Range};
@@ -82,7 +83,7 @@ impl Spans {
         }
     }
 
-    pub fn read_directory(&mut self, code: u8, input: &mut &[u8]) -> io::Result<()> {
+    pub fn read_directory(&mut self, code: u8, input: &mut Image<'_>) -> io::Result<()> {
         self.directory = Directory::read(code, input)?;
         Ok(())
     }

@@ -15,7 +15,7 @@ pub enum Validation {
     Smaller,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, PartialEq, Eq)]
 pub struct Certificate {
     pub method: Validation,
     pub workspace: usize,
