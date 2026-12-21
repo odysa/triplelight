@@ -48,12 +48,12 @@ const OFFSETS: [[u8; 8]; 256] = {
 };
 
 impl Bits {
-    pub(super) fn byte_scatter(
+    pub(super) fn byte_scatter<T: Copy>(
         &self,
         r: Span,
         zeros: usize,
-        tags: &[u32],
-        tmp: &mut [u32],
+        tags: &[T],
+        tmp: &mut [T],
         w: &mut Work,
     ) {
         let mut at = [0, zeros];
@@ -85,12 +85,12 @@ impl Bits {
         }
     }
 
-    pub(super) fn direct_scatter(
+    pub(super) fn direct_scatter<T: Copy>(
         &self,
         r: Span,
         zeros: usize,
-        tags: &[u32],
-        tmp: &mut [u32],
+        tags: &[T],
+        tmp: &mut [T],
         w: &mut Work,
     ) {
         let mut ones = 0;

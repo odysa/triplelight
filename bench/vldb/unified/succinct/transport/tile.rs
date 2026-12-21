@@ -13,20 +13,36 @@ enum Layout {
     Object { osp: bool, shift: usize },
 }
 
+trait Tag: Copy + Ord + Default + Into<u64> {
+    fn key(value: u64) -> Self;
+}
+
+impl Tag for u32 {
+    fn key(value: u64) -> Self {
+        u32::try_from(value).expect("tile width checked before traversal")
+    }
+}
+
+impl Tag for u64 {
+    fn key(value: u64) -> Self {
+        value
+    }
+}
+
 impl Layout {
-    fn pack(self, s: usize, p: usize) -> u32 {
+    fn pack(self, s: usize, p: usize) -> u64 {
         match self {
-            Self::Fixed(_) => s as u32,
+            Self::Fixed(_) => s as u64,
             Self::Object { osp, shift } => {
                 let (a, b) = if osp { (s, p) } else { (p, s) };
-                (((a as u64) << shift) | b as u64) as u32
+                ((a as u64) << shift) | b as u64
             }
         }
     }
 
-    fn flush(self, o: u32, run: &mut [u32], w: &mut Work, emit: &mut Sink) -> bool {
+    fn flush<T: Tag>(self, o: u32, run: &mut [T], w: &mut Work, emit: &mut Sink) -> bool {
         match self {
-            Self::Fixed(p) => run.iter().all(|&s| emit([s, p as u32, o], w)),
+            Self::Fixed(p) => run.iter().all(|&s| emit([s.into() as u32, p as u32, o], w)),
             Self::Object { osp, shift } => {
                 if osp && !run.is_sorted() {
                     w.sorted += run.len() as u64;
@@ -34,8 +50,9 @@ impl Layout {
                 }
                 let mask = ((1u64 << shift) - 1) as u32;
                 run.iter().all(|&key| {
-                    let a = ((key as u64) >> shift) as u32;
-                    let b = key & mask;
+                    let key = key.into();
+                    let a = (key >> shift) as u32;
+                    let b = key as u32 & mask;
                     let (s, p) = if osp { (a, b) } else { (b, a) };
                     emit([s, p, o], w)
                 })
@@ -44,25 +61,25 @@ impl Layout {
     }
 }
 
-struct Tile {
-    tags: Vec<u32>,
-    tmp: Vec<u32>,
+struct Tile<T> {
+    tags: Vec<T>,
+    tmp: Vec<T>,
     reuse: bool,
     owners: Option<Owners>,
 }
 
-impl Tile {
+impl<T: Tag> Tile<T> {
     fn new(capacity: usize, reuse: bool) -> Self {
         Self {
-            tags: vec![0; capacity],
-            tmp: vec![0; capacity],
+            tags: vec![T::default(); capacity],
+            tmp: vec![T::default(); capacity],
             reuse,
             owners: None,
         }
     }
 
     fn planned(index: &Sweep<'_>, capacity: usize, reuse: bool, w: &mut Work) -> Self {
-        let owners = Owners::configured(index, capacity, w);
+        let owners = Owners::configured(index, capacity * std::mem::size_of::<T>() / 4, w);
         Self {
             owners,
             ..Self::new(capacity, reuse)
@@ -103,7 +120,7 @@ impl Tile {
             let mut previous = usize::MAX;
             let mut p = first;
             let mut groups = rows.clone();
-            let mut tag = 0;
+            let mut tag = T::default();
             let mut resolve = |edge: usize, w: &mut Work| {
                 let g = group_at(edge, w);
                 if g != previous {
@@ -117,13 +134,17 @@ impl Tile {
                         let (label, sp) = sp_at.as_mut().unwrap()(g, w);
                         if !groups.contains(&g) {
                             p = label;
-                            groups = index.index.p_rows(p, w);
+                            groups = if index.index.domain[1].len() <= 256 {
+                                index.index.p_rows(p, w)
+                            } else {
+                                g..g + 1
+                            };
                         }
                         debug_assert_eq!(p, label);
                         subject_at(sp, w)
                     };
                     previous = g;
-                    tag = layout.pack(s, p);
+                    tag = T::key(layout.pack(s, p));
                 }
                 tag
             };
@@ -197,7 +218,9 @@ impl Sweep<'_> {
             return false;
         }
         let capacity = if slots == usize::MAX {
-            if footprint(self.cuts.len()) <= self.budget {
+            let packed = order[0] != 2
+                || width(self.index.domain[0].len()) + width(self.index.domain[1].len()) <= 32;
+            if packed && footprint(self.cuts.len()) <= self.budget {
                 return false;
             }
             1 << 20
@@ -230,11 +253,17 @@ impl Sweep<'_> {
             if count < threshold {
                 return false;
             }
-            Tile::new(capacity.min(count), reuse).region(self, Layout::Fixed(p), groups, w, emit);
+            Tile::<u32>::new(capacity.min(count), reuse).region(
+                self,
+                Layout::Fixed(p),
+                groups,
+                w,
+                emit,
+            );
             return true;
         }
         if order[0] == 1 {
-            let mut tile = Tile::planned(self, capacity, reuse, w);
+            let mut tile = Tile::<u32>::planned(self, capacity, reuse, w);
             for p in 0..self.index.domain[1].len() {
                 let groups = self.index.p_rows(p, w);
                 if !tile.region(self, Layout::Fixed(p), groups, w, emit) {
@@ -244,7 +273,13 @@ impl Sweep<'_> {
             return true;
         }
         let osp = order[1] == 0;
-        if width(self.index.domain[0].len()) + width(self.index.domain[1].len()) > 32 {
+        let wide = width(self.index.domain[0].len()) + width(self.index.domain[1].len()) > 32;
+        let capacity = if wide {
+            capacity.min(self.budget / 4)
+        } else {
+            capacity
+        };
+        if capacity == 0 {
             return false;
         }
         // OSP needs every tie in the same temporary array. OPS and POS
@@ -257,13 +292,12 @@ impl Sweep<'_> {
             return false;
         }
         let shift = width(self.index.domain[if osp { 1 } else { 0 }].len());
-        Tile::planned(self, capacity, reuse, w).region(
-            self,
-            Layout::Object { osp, shift },
-            0..0,
-            w,
-            emit,
-        );
+        let layout = Layout::Object { osp, shift };
+        if wide {
+            Tile::<u64>::planned(self, capacity, reuse, w).region(self, layout, 0..0, w, emit);
+        } else {
+            Tile::<u32>::planned(self, capacity, reuse, w).region(self, layout, 0..0, w, emit);
+        }
         true
     }
 }
