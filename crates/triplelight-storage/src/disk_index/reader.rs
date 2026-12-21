@@ -486,11 +486,29 @@ impl DiskIndex<3> {
         (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 }
     }
 
+    /// Both admission and filtered reads use this cap. The ordinary
+    /// directory establishes contiguous offsets during open. A subwindow
+    /// can never exceed the full prefix's enclosing frame span. Keep the
+    /// old cap on permuted POS and whenever the V5 fetch planner can run.
+    fn target_cap(&self, span: Range<usize>) -> usize {
+        static CLIP: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        if !*CLIP.get_or_init(|| std::env::var("TL_PACKED_TARGET_LIMIT").as_deref() == Ok("span"))
+            || self.projected || (self.supports_lanes() && fetch::configured().is_some())
+        {
+            return READ_BYTES;
+        }
+        let Some(blocks) = self.blocks.get(span) else { return READ_BYTES };
+        let (Some(first), Some(last)) = (blocks.first(), blocks.last()) else { return READ_BYTES };
+        let length = last.offset + u64::from(last.length) - first.offset;
+        length.min(READ_BYTES as u64) as usize
+    }
+
     /// A target can stage a read plan only for an unshared V5 index.
     /// In the other layouts the donor run shares the primary capacity.
-    pub(super) fn filtered_workspace(&self, prefix_blocks: usize) -> usize {
-        let staged = if self.supports_lanes() { fetch::staged_bytes(prefix_blocks) } else { 0 };
-        READ_BYTES + self.frame_workspace() + staged
+    pub(super) fn filtered_workspace(&self, rows: &Range<u64>) -> usize {
+        let span = (rows.start / BLOCK_ROWS) as usize..rows.end.div_ceil(BLOCK_ROWS) as usize;
+        let staged = if self.supports_lanes() { fetch::staged_bytes(span.len()) } else { 0 };
+        self.target_cap(span) + self.frame_workspace() + staged
     }
 
     /// Project a two-column prefix one checked frame at a time.
@@ -503,7 +521,10 @@ impl DiskIndex<3> {
     ) -> io::Result<usize> {
         let (range, windows, read_limit) = match span.into() {
             TailRange::All(rows, cap) => (rows, None, cap),
-            TailRange::Filtered(rows, windows) => (rows, Some(windows), READ_BYTES),
+            TailRange::Filtered(rows, windows) => {
+                let span = (rows.start / BLOCK_ROWS) as usize..rows.end.div_ceil(BLOCK_ROWS) as usize;
+                (rows, Some(windows), self.target_cap(span))
+            }
         };
         let mut decoded = Vec::new();
         let mut direct_frames = 0;

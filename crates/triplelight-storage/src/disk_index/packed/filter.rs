@@ -602,7 +602,7 @@ pub(super) fn many(
         source.prefix.rows.clone(),
         source.prefix.pool,
         lenders,
-        rest.iter().map(|s| (s.index, s.prefix.fences.len())),
+        rest.iter().map(|s| (s.index, &s.prefix.rows)),
     )?
     else {
         return Ok(None);
@@ -804,7 +804,7 @@ pub(super) fn pair(
         scan.prefix.rows.clone(),
         pt,
         lenders,
-        std::iter::once((target, blocks)),
+        std::iter::once((target, &probe.prefix.rows)),
     )?
     else {
         return Ok(None);
