@@ -1991,3 +1991,101 @@ python3 "$U/fork_join_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data 
 ```
 
 Omit all arguments to audit the archived receipts.
+
+## A45. Bulk reconstruction with one pending owner per row
+
+A43 spent 546 ms reconstructing the citations OPS stream. A45 moves
+a single owner tag per active row through the two overlapping
+projections. The layout, disk bytes and rank path remain unchanged.
+
+```text
+Before   one terminal → packet select → inverse projections → PS label
+
+After    PS owners at head of arena
+          ├─ left owners at head    [free space]    pending right at end
+          │   └─ recursively emit left in the available region
+          └─ move right to head and reuse the entire arena
+                         ↓
+                expand suffix packets once and emit ordered runs
+```
+
+The useful invariant is a capacity bound requiring no stored or
+precomputed subtree edge counts. Suppose the current span represents
+e edges in a region of capacity at least e. Let the child projections
+have l and r live rows and represent L and R edges. Then
+`l + r ≤ L + R = e`. Buffer the smaller child in at most `floor(e/2)`
+slots. Compact the left child forwards or the right child backwards.
+Each input contributes at most one item per child, so these writes
+cannot overtake unread input. Place pending right owners at the end.
+The left recursion sees capacity at least `e − r ≥ L`. After it
+returns the whole region can hold the right child. This induction
+also works when all rows fork, with no depth factor in scratch.
+The same argument reserves one owner per pending PS row when walking
+the predicates for a full POS scan.
+
+At the cut, each owner is expanded to its packet length and passed
+to the existing low-digit traversal. Stable partitioning preserves
+subject order within equal-object runs of one predicate. For OPS the
+root tags already encode predicate and subject in PS order. OSP
+sorts each affected terminal run by subject and predicate, with its
+full work charged. Emission stops immediately on a rejecting sink.
+The radix-sort counter charges one initial position per PS row, one
+additional position per actual fork and the remaining packet extras.
+This telescopes to n on a complete scan, plus the separately charged
+SP-to-PS assignment and OSP tie sorts. Every transient movement,
+including spill and sibling relocation, is charged to `buffered`.
+For a full scan the extra traversal work is
+`O(sum_{i≤h} a_i + n(D−h))` plus rank and cut lookups at visited
+nodes and terminal tie sorting. The arena and smaller-side scratch
+use at most `n + floor(n/2)` required u32 slots. Extra slack up to
+the existing 64 MiB cap can be used for two-sided passes. A large
+predicate prefix separately measures its exact mass before admission.
+Wider packed tags and unsupported capacities retain the scalar path.
+
+[The panel](../bench/vldb/unified/succinct/results/fork-scan-a45/)
+archives a SHA-256 proof and timed ordered folds for every arm. The
+pilot oracle uses an independent Python sort in each order. The split
+oracle comes from the frozen common query packet. There are five
+rotations per pilot and three for split. These are local, warm or
+uncontrolled runs sharing the host, without cold-cache or HTTP claims.
+Times are median milliseconds per complete scan. The pilot rank and
+carry columns use identical images at h=2 for ontology and h=6 for
+citations. Implicit uses full depth h=15. Combined uses both byte
+rules and therefore declines the prefix on ontology. Matrix uses A1
+with the A31 route and compact POS settings.
+
+| Case | Matrix | Rank | Carry | Implicit | Combined |
+|---|---:|---:|---:|---:|---:|
+| Ontology POS | 2.72 | 83.11 | 5.01 | 6.88 | 2.57 |
+| Ontology OPS | 3.78 | 88.51 | 3.93 | 6.00 | 3.69 |
+| Citations POS | 35.04 | 477.19 | 39.00 | 49.39 | 37.43 |
+| Citations OSP | 39.01 | 479.53 | 37.94 | 45.77 | 37.77 |
+| Citations OPS | 36.46 | 475.70 | 37.63 | 45.51 | 35.55 |
+| Split 4M fixed P | 105.92 | — | 109.11 | — | 101.77 |
+| Split 10M POS | 386.63 | — | 742.02 | — | 800.31 |
+| Split 10M OPS | 315.25 | — | 370.82 | — | 330.50 |
+
+Citations OPS nominal reads fall from 432.7 MB to 16.8 MB, with
+4.90 million buffered positions. The split panel deliberately limits
+the 10M experiment to the A1 matrix and two h=2 arms. It exposes a
+major full-POS loss, with 337.9 MB of reads for Carry versus 29.2 MB
+for Matrix. Carry currently lacks A31's compact PS scatter and A27's
+object ID map. The split processes peaked at 174.5 MB, 148.6 MB and
+126.2 MB respectively for Matrix, Carry and Combined. The latter two
+use 32,390,944 and 27,969,968 serialized bytes. A45 does not accelerate
+the three source-oriented scans.
+
+The 107 Rust tests cover exact admission limits, both transfer
+directions, complete and one-child levels, all prefix shapes,
+arbitrary u64 domains and early rejection. Five independent 262-case
+configurations passed. Set `TL_SUCCINCT_SWEEP=all` and
+`TL_SUCCINCT_FORK_SCAN=carry`. Use the `fe88bd5c` builder and the
+standalone ordered hash driver, with a writable image cache.
+
+```sh
+nice -n 16 python3 "$U/fork_scan_panel.py" --data "$D" --builder "$BUILDER" \
+  --driver "$TRANSPORT" --cache CACHE --output NEW_ROTATIONS
+```
+
+Without arguments the script audits the receipts. With `--data`
+alone it also reconstructs every pilot oracle from the input tapes.
