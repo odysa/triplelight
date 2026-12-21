@@ -27,6 +27,9 @@ from worker import session
 # palindrome gives each arm the same average position within a block.
 FILES = ("MANIFEST", "dictionary.unified", "spo", "pso", "osp", "pos")
 EXECUTABLES = ("triplelight", "wdbench-ids")
+CAP_LIMITS = {"cap500": 500, "cap1000": 1000}
+PROFILES = {f"profile{limit}": name for name, limit in CAP_LIMITS.items()}
+CAPS = {**CAP_LIMITS, **{name: CAP_LIMITS[control] for name, control in PROFILES.items()}}
 NAMES = {
     "main": ("main", "off", "off"),
     "control": ("share", "off", "off"),
@@ -50,6 +53,8 @@ NAMES = {
     "coalesced": ("slice", "slice", "all"),
     "direct": ("direct", "slice", "all"),
     "direct_coalesced": ("direct", "slice", "all"),
+    **{name: ("cap", "cap", "all") for name in CAP_LIMITS},
+    **{name: ("profile", "cap", "all") for name in PROFILES},
 }
 
 
@@ -57,8 +62,12 @@ def settings(arm):
     """Pin packer and reader switches separately on physically identical stores."""
     value = "1" if arm == "packing" else "0"
     switches = {"TL_FAST_V5": value}
-    if NAMES[arm][1] in {"budget", "balance", "slice"}:
+    if NAMES[arm][1] in {"budget", "balance", "slice", "cap"}:
         switches["TL_POS_READS_PER_K"] = "1000"
+    if arm in CAPS:
+        switches["TL_POS_CALLS_PER_K"] = str(CAPS[arm])
+    if arm in PROFILES:
+        switches["TL_POS_PROFILE"] = "measure"
     if arm in {"unbuffered", "buffered"}:
         switches["TL_POS_GROUP_KIB"] = "64" if arm == "buffered" else "0"
     read = {"TL_FAST_V5": value}
@@ -72,7 +81,7 @@ def formats(arm):
     magic = "RDFIDX05" if adaptive == "off" else "RDFIDX06"
     versions = dict.fromkeys(FILES[2:], magic)
     if share != "off":
-        first = {"share": 1, "transpose": 1, "filter": 3, "budget": 3, "balance": 5, "slice": 7}[share]
+        first = {"share": 1, "transpose": 1, "filter": 3, "budget": 3, "balance": 5, "slice": 7, "cap": 9}[share]
         versions["pos"] = f"RDFPOS{first + int(adaptive != 'off'):02}"
     return versions
 
@@ -88,13 +97,31 @@ def check_pair(releases):
         for arm, hashes in releases.items():
             if NAMES[arm][0] in ("fast", "adaptive"):
                 require(hashes == pair, "packing and adaptive workers must use identical executables")
+    for measured, control in PROFILES.items():
+        if measured in releases:
+            require(releases.get(control) == releases[measured],
+                    f"{measured} and {control} require identical executables")
+
+
+def measure_pos_requests(name, arms):
+    return name in CAPS or (name in ("direct", "direct_coalesced") and not CAPS.keys().isdisjoint(arms))
 
 
 def verify_samples(snapshots, windows):
-    from verify_frames import compare
+    from verify_frames import compare, pos_requests
     selection = dict(prefix=None, samples=windows, width=2, seed=44)
-    return {name: [compare(snapshots["main"], db, perm, selection) for perm in FILES[2:]]
-            for name, db in snapshots.items() if name != "main"}
+    checks = {}
+    for name, db in snapshots.items():
+        if name == "main":
+            continue
+        checks[name] = [compare(snapshots["main"], db, perm, selection) for perm in FILES[2:]]
+        if measure_pos_requests(name, snapshots):
+            gap = int(settings(name)["query"].get("TL_POS_COALESCE_BYTES", 0))
+            stats = pos_requests(db / "pos", gap)
+            if name in CAPS:
+                require(stats["osp_calls"] <= stats["frames"] * CAPS[name] // 1000, "POS cap exceeded")
+            checks[name][-1]["full_scan"] = stats
+    return checks
 
 
 def require(predicate, reason):
@@ -235,6 +262,9 @@ def parity(ledger, name, files):
     ]:
         if name in family and reference in ledger:
             require(files == ledger[reference], f"{name} altered a byte-equivalent store")
+    for measured, control in PROFILES.items():
+        if measured in ledger and control in ledger:
+            require(ledger[measured] == ledger[control], f"{measured} changed {control} output")
     if name == "buffered":
         require("unbuffered" in ledger, "missing immediate-flush control")
         ref = ledger["unbuffered"]

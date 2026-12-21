@@ -87,6 +87,33 @@ class FrameReaderTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "selection"):
                         index.splice(payload[:-1] + bytes([bad]), 2, (1, 2, 3))
 
+    def test_sliced_merge_charges_the_gap_once(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            projected = root / "shared"
+            projected.mkdir()
+            # 256 selections from the first donor's tail and one row in the
+            # second. The two other subjects have predicate 2.
+            first = struct.pack("<QQQBBB", 1, 2, 2, 0, 0, 8) + bytes(range(256))
+            tail = struct.pack("<QQQBBB", 2, 2, 1, 0, 0, 9) + struct.pack("<I", 257 << 9)[:3]
+            write_index(root / "pos", b"RDFIDX05", 258,
+                        [(0, (1, 2, 257), first), (1, (2, 2, 258), tail)])
+            head = struct.pack("<QQQBBB", 2, 1, 1, 0, 8, 1) + bytes(range(256)) + b"\1" + bytes(31)
+            end = struct.pack("<QQQBBB", 2, 257, 1, 0, 1, 1) + b"\2\2"
+            write_index(projected / "osp", b"RDFIDX05", 258,
+                        [(0, (2, 256, 1), head), (1, (2, 258, 2), end)])
+            source = struct.pack("<QQIBBBB", 52, 1, frames.crc32c(head[28:283]), 254, 8, 1, 0)
+            second = struct.pack("<QQIBBBB", 24 + len(head) + 27, 257, frames.crc32c(b"\2"), 0, 1, 0, 0)
+            for marker, gap, merged in [(253, 0, 0), (253, 58, 0), (253, 59, 1), (252, 0, 1)]:
+                wire = b"RDFPOS09" if marker == 252 else b"RDFPOS07"
+                data = source + bytes([marker, 0, 2]) + second
+                write_index(projected / "pos", wire, 258, [(0, (1, 2, 257), data), (1, (2, 2, 258), tail)])
+                result = frames.compare(root, projected, "pos", dict(prefix=None, samples=None, width=1, seed=44))
+                self.assertEqual(result["checked_rows"], 258)
+                self.assertEqual(frames.pos_requests(projected / "pos", gap), dict(
+                    frames=2, pos_bytes=len(data) + len(tail), osp_calls=2 - merged, gap=gap,
+                    osp_bytes=256 + 59 * merged, merged=merged))
+
     def test_two_part_projection_in_reverse_physical_order(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -130,6 +157,14 @@ class FrameReaderTests(unittest.TestCase):
                         damaged[at] ^= 1
                         with self.assertRaises(ValueError):
                             index.splice(bytes(damaged), 256, (1, 2, 257))
+                merged = piece + bytes([252, 0, 2]) + second
+                for magic, error in [(b"RDFPOS08" if adaptive else b"RDFPOS07", "invalid merged slice"),
+                                     (b"RDFPOS10" if adaptive else b"RDFPOS09", "invalid merged interval")]:
+                    # The trailing zero-width subject lane performs no second read.
+                    write_index(projected / "pos", magic, 257,
+                                [(0, (1, 2, 257), merged), (1, (2, 2, 1), tail)])
+                    with self.assertRaisesRegex(ValueError, error):
+                        frames.compare(baseline, projected, "pos", selection)
                 # The same logical frame can keep the final subject inline
                 # or borrow only that subject from the short final donor.
                 prefix = struct.pack("<QQQBBB", 1, 2, 257, 254, 0, 0)
