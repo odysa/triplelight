@@ -62,6 +62,8 @@ class Admissions(unittest.TestCase):
         model.flush(2)
         result = model.slots()
         self.assertEqual([result["slot_" + k] for k in ("passive", "retired", "size")], [1, 1, 5])
+        self.assertTrue(model.passive(2))
+        self.assertFalse(model.passive(1))
         self.assertEqual(model.successor(0, 18, set()), 1)
         model.validate()
 
@@ -77,6 +79,12 @@ class Admissions(unittest.TestCase):
         self.assertEqual(ordinary["slot_passive"], 0)
         self.assertEqual(multi["slot_passive"], 6)
         self.assertEqual(ordinary["events"], multi["events"])
+
+    def test_rank_jump_crosses_passive_suffix_in_one_lookup(self):
+        result = Grid(surplus(16, 4, 4)).measure("discount", width=3)
+        self.assertEqual(result["slot_passive"], 4)
+        self.assertEqual(result["rank_jumps"], 30)
+        self.assertEqual(result["mask_queries"], 106)
 
 
 if __name__ == "__main__":
