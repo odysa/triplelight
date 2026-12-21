@@ -3,6 +3,8 @@
 mod bridge;
 mod closed;
 mod closed_count;
+#[cfg(unix)]
+mod degrees;
 mod open;
 mod reachability;
 mod weighted;

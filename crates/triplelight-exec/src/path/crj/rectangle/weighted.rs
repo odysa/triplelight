@@ -4,6 +4,7 @@
 use super::{Axis, Crj, Order, Product, Strategy, count_axes, reservation};
 use crate::{
     opt::representation::{Direction, Outcome, Rectangle, Sweep},
+    opt::stats::Stats,
     path::EndpointFactor,
     storage::Snapshot,
 };
@@ -39,19 +40,30 @@ impl<E: EndpointFactor> Weighted<E> {
         snapshot: &(impl Snapshot + ?Sized),
         mut batch: Crj<'_>,
         sweep: Sweep,
-        strategy: Strategy,
-        slots: Option<usize>,
+        plan: (Strategy, Option<usize>),
+        stats: Option<&Stats>,
         budget: Option<u64>,
     ) -> Option<u64> {
+        let (strategy, slots) = plan;
         let (predicate, orders) = batch.product_orders()?;
         let [n, m] = self.lengths();
         let [f, r] = orders.map(|order| snapshot.prefix_profile(order, &[predicate]));
         // Estimate the cheaper admissible shape. The exact oriented
         // reservation is enforced before allocating the first index.
         let bytes = reservation([n, m], strategy, slots, Order::Narrow)?;
-        let decision = Rectangle::new(n, m, bytes)
-            .directions(f, r)
-            .choose(sweep, budget);
+        let mut demand = Rectangle::new(n, m, bytes).directions(f, r);
+        // Profiles and degrees describe the same *oriented* predicate.
+        // An alternate graph must never borrow the default graph's hints.
+        static SYNOPSIS: OnceLock<bool> = OnceLock::new();
+        if sweep == Sweep::Auto
+            && let Some(stats) = stats
+            && *SYNOPSIS.get_or_init(|| std::env::var("TL_CRJ_DEGREE").as_deref() == Ok("stats"))
+        {
+            let [left, right] = orders
+                .map(|order| stats.predicate_degree(predicate, order == crate::model::Perm::Pos));
+            demand = demand.degrees(left, right);
+        }
+        let decision = demand.choose(sweep, budget);
         match decision.operator() {
             Direction::Fallback => {
                 decision.record_outcome(Outcome::Declined);

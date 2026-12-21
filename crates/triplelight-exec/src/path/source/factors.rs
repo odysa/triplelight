@@ -361,9 +361,10 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
         if let Some(sweep) = rectangle::sweep() {
             let batch = self.crj_pairs(path)?;
             let input = rectangle::Weighted::new(produce(patterns, [s, t])?)?;
-            let (strategy, slots) = plan(input.lengths())?;
+            let choice = plan(input.lengths())?;
+            let stats = self.stats.filter(|_| self.data.get().is_none()).map(|(s, _)| s);
             let available = self.budget.map(|b| b.available());
-            return on_data!(self, |g| input.count(g, batch, sweep, strategy, slots, available));
+            return on_data!(self, |g| input.count(g, batch, sweep, choice, stats, available));
         }
         let [a, b] = patterns.as_slice() else { return None; };
         let x = axis(&self.slots(a))?;

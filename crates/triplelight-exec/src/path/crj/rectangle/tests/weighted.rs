@@ -59,7 +59,7 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                     let batch = Crj::new(&graph, positive(inverse), &cfg, None, 0, None).unwrap();
                     let w = Weighted::new([&x[..], &y[..]]).unwrap();
                     assert_eq!(
-                        w.count(&graph, batch, sweep, plan, cap, None),
+                        w.count(&graph, batch, sweep, (plan, cap), None, None),
                         Some(expected),
                         "bits={bits} inverse={inverse} {sweep:?} {plan:?} {cap:?}"
                     );
@@ -80,7 +80,7 @@ fn unrepresentable_or_noncanonical_weights_are_never_truncated() {
             &graph,
             batch,
             Sweep::Column,
-            Strategy::TwoMatched,
+            (Strategy::TwoMatched, None),
             None,
             None,
         )
@@ -118,7 +118,7 @@ fn refusal_releases_every_reservation_and_no_partial_sum_escapes() {
                 &graph,
                 batch,
                 Sweep::Auto,
-                plan,
+                (plan, None),
                 None,
                 Some(budget.available()),
             );
