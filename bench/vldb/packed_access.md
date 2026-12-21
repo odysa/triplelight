@@ -97,3 +97,82 @@ TL_PACKED_SOURCE=all TL_PACKED_TRACE=1 \
   cargo test --locked -p triplelight-storage --lib disk_index:: -- --nocapture
 python3 -B -m unittest discover -s bench/vldb/wdbench -p 'test_packed*.py'
 ```
+
+## Workspace for a complete posting
+
+This accounting change follows the original layout and gap trials.
+Earlier full-posting builds charged the retained posting. Their coalesced
+read buffer, projected lane and donor scratch were additional transient
+work. The new reader reserves the transient part and the posting together
+from the same index pool. The ordinary query path remains the default.
+This change applies only when a packed posting is requested.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Plan full posting] --> B[Charge retained payload]
+    B --> C[Build with additional scratch]
+    C --> D[Publish checked posting]
+  end
+  subgraph Accounted
+    E[Plan full posting] --> F[Bound coalesced reads and frame scratch]
+    F --> G{Retained and transient bytes fit together}
+    G -->|No| H[Decline before output]
+    G -->|Yes| I[Build under one charge]
+    I -->|Success| J[Release transient bytes and publish]
+    I -->|Error or cancellation| K[Drop entire charge]
+  end
+```
+
+Let L be the allocation limit of the index pool after its directory
+charge. Let B be the retained posting size, including its header.
+Retain the rule B ≤ L/2. Use a read cap C equal to L/8 rounded down
+and clamped to the interval [6,171, 262,144]. For at most 64 blocks
+also cap C by the sum of their on-disk lengths. A shared POS directory
+can permute physical frame locations. The sum is safe even then.
+The read loop checks each constituent length and starts a new read
+at any discontinuity or whenever the next block would exceed C.
+
+| Requested buffer payload | Upper bound |
+| --- | ---: |
+| Coalesced local read | C |
+| One frame of decoded triples | 6 KiB |
+| Ordered lane | 2 KiB |
+| One sparse repack frame | 2 KiB |
+| Codec tables for a single frame | 2 KiB |
+| OSP only, two raw donors, one decoded donor and one subject lane | 22 KiB |
+
+The OSP allowance rounds up 2 × 6,171 + 6,144 + 2,048 bytes.
+The extra charge therefore fits in 290 KiB. The bound covers the
+requested payload of these buffers. Stack frames, allocator metadata,
+ordinary cache misses during prefix discovery, shared static lookup
+tables, result storage and caller state remain separate. A pool limit
+alone cannot bound process RSS.
+
+All admissions subtract from the pool under one mutex. A full build
+reserves B plus its buffer charge in one operation. It cannot evict a
+peer for a request that exceeds the entire pool. A completed build
+returns the buffer part immediately after the reader exits. Subsequent
+publication, cache clear or racing reuse releases B only with the last
+reference. Earlier exits drop the whole reservation. Thus the sum of
+live charges stays within L even across cancellation. Joins pin earlier
+inputs as they build later ones. A subsequent refusal returns no output.
+Pinned or already published complete postings remain valid.
+
+The narrow read cap can increase the number of positional reads on
+small pools, and charging scratch can increase fallback. The diagnostic
+line `packed_workspace` records admitted and declined requests with
+retained and scratch bytes. Sums count requested work over time.
+They cannot reconstruct concurrent usage. On a tiny two-input pool
+the boundary test makes the first build fit exactly, observes a
+second-input refusal with zero emissions, then admits both after adding
+one posting's retained bytes. It also exercises one byte below first
+admission, unwinding, pinned clear, and sparse and dense sinks. A
+second test forces read caps of 6,171, 32,768 and 262,144 bytes for
+the same 67-frame prefix in uncompressed, V5 and V6 storage.
+
+```sh
+cargo test --locked -p triplelight-storage --lib posting_
+TL_PACKED_SOURCE=all TL_PACKED_GAPS=words TL_PACKED_TRACE=1 \
+  cargo test --locked -p triplelight-storage --lib packed -- --nocapture
+```

@@ -38,6 +38,18 @@ class Dispatch(unittest.TestCase):
             with self.assertRaises(ValueError):
                 events(bad)
 
+    def test_workspace_requests_keep_admissions_separate_from_declines(self):
+        good = b"packed_workspace state=admitted retained=714 scratch=14834"
+        lost = b"packed_workspace state=declined retained=2048 scratch=296960"
+        counts = events(b"\n".join([good, good, lost, good + b" extra"]))
+        self.assertEqual(counts, {"workspace.admitted": 2, "workspace.admitted.retained": 1428,
+                                  "workspace.admitted.scratch": 29668, "workspace.declined": 1,
+                                  "workspace.declined.retained": 2048, "workspace.declined.scratch": 296960})
+        for bad in (good.replace(b"714", b"0"), good.replace(b"14834", b"12288"),
+                    lost.replace(b"296960", b"296961")):
+            with self.assertRaises(ValueError):
+                events(bad)
+
     def test_gap_mask_anchors_and_widths(self):
         row = b"packed_gap_mask rows=765 anchors=8 width1=1 width2=0 width3=2 width4=0"
         self.assertEqual(events(row), {"gap_mask.rows": 765, "gap_mask.anchors": 8,

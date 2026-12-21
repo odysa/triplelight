@@ -94,6 +94,17 @@ def events(raw):
     # can still fall back. Only a completed seed is a fused join.
     counts = Counter()
     for line in raw.splitlines():
+        workspace = re.fullmatch(
+            rb"packed_workspace state=(admitted|declined) retained=(\d+) scratch=(\d+)", line)
+        if workspace:
+            state = "workspace." + workspace[1].decode()
+            retained, scratch = map(int, workspace.groups()[1:])
+            if not 0 < retained <= (16 << 20) or not (12 << 10) < scratch <= (290 << 10):
+                raise ValueError("invalid posting workspace")
+            counts[state] += 1
+            counts[state + ".retained"] += retained
+            counts[state + ".scratch"] += scratch
+            continue
         access = ACCESS_LINE.fullmatch(line)
         if access:
             add_access(counts, access)

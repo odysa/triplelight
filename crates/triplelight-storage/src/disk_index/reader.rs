@@ -120,7 +120,7 @@ where
         mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
     ) -> io::Result<()> {
         let mut rows = Vec::new();
-        self.visit_frames(blocks, |i, n, bytes| {
+        self.visit_frames(blocks, READ_BYTES, |i, n, bytes| {
             timed_read(READ_INDEX, || self.decode_checked(i, n, bytes, &mut rows))?;
             visit(&rows)
         })
@@ -129,6 +129,7 @@ where
     fn visit_frames(
         &self,
         blocks: std::ops::Range<usize>,
+        read_limit: usize,
         mut visit: impl FnMut(usize, usize, &[u8]) -> io::Result<()>,
     ) -> io::Result<()> {
         if blocks.start > blocks.end || blocks.end > self.block_count() {
@@ -137,15 +138,18 @@ where
         // Projected blocks need not be adjacent in logical order. Group
         // adjacent blocks in one bounded positional read without changing
         // checksum, row-count, ordering or callback boundaries.
-        let mut buf = Vec::with_capacity(READ_BYTES);
+        let mut buf = Vec::with_capacity(read_limit);
         let mut start = blocks.start;
         while start < blocks.end {
             let first = self.blocks[start];
             let mut size = first.length as usize;
+            if size > read_limit {
+                return Err(invalid("block larger than reserved read buffer"));
+            }
             let mut end = start + 1;
             while end < blocks.end {
                 let next = size + self.blocks[end].length as usize;
-                if next > READ_BYTES || self.blocks[end].offset != first.offset + size as u64 {
+                if next > read_limit || self.blocks[end].offset != first.offset + size as u64 {
                     break;
                 }
                 size = next;
@@ -330,26 +334,55 @@ impl TailFrame<'_> {
 /// A projected prefix always has exact row bounds. A filter can also
 /// provide the ordered subset of logical frames that could contain hits.
 pub(super) enum TailRange<'a> {
-    All(Range<u64>),
+    All(Range<u64>, usize),
     Filtered(Range<u64>, &'a [Range<usize>]),
 }
 
 impl From<Range<u64>> for TailRange<'_> {
     fn from(range: Range<u64>) -> Self {
-        Self::All(range)
+        Self::All(range, READ_BYTES)
     }
 }
 
 impl DiskIndex<3> {
+    /// Charge a posting build for the actual read cap plus its transient
+    /// frame buffers. Return the cap with the row range so the reader and
+    /// admission cannot choose different coalescing limits.
+    pub(super) fn posting_span(
+        &self,
+        rows: Range<u64>,
+        limit: usize,
+    ) -> io::Result<(TailRange<'static>, usize)> {
+        let span = (rows.start / BLOCK_ROWS) as usize..rows.end.div_ceil(BLOCK_ROWS) as usize;
+        let blocks = self
+            .blocks
+            .get(span)
+            .ok_or_else(|| invalid("bad posting range"))?;
+        // Keep the normal cap on large pools. On a small pool, coalesce up
+        // to an eighth of it, always allowing one legal triple frame.
+        const MAX_FRAME: usize = 27 + 24 * BLOCK_ROWS as usize;
+        let mut cap = (limit / 8).clamp(MAX_FRAME, READ_BYTES);
+        // Inspect at most 64 descriptors before admission. POS offsets are
+        // not necessarily monotone, so an endpoint difference would be unsafe.
+        if blocks.len() <= 64 {
+            cap = cap.min(blocks.iter().map(|b| b.length as usize).sum());
+        }
+        // 6 KiB logical triples, 2 KiB projected lane, 2 KiB sparse repack,
+        // 2 KiB codec scratch. A shared index can additionally read two raw
+        // donors and hold decoded triples and an ordered donor lane.
+        let scratch = cap + (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 };
+        Ok((TailRange::All(rows, cap), scratch))
+    }
+
     /// Project a two-column prefix one checked frame at a time.
     /// Boundary and nonstandard frames still use the ordinary validator.
     pub(super) fn fold_tail<'a>(
         &self, prefix: [TermId; 2], span: impl Into<TailRange<'a>>, direct: bool,
         check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
     ) -> io::Result<usize> {
-        let (range, windows) = match span.into() {
-            TailRange::All(rows) => (rows, None),
-            TailRange::Filtered(rows, windows) => (rows, Some(windows)),
+        let (range, windows, read_limit) = match span.into() {
+            TailRange::All(rows, cap) => (rows, None, cap),
+            TailRange::Filtered(rows, windows) => (rows, Some(windows), READ_BYTES),
         };
         let mut decoded = Vec::new();
         let mut direct_frames = 0;
@@ -433,11 +466,11 @@ impl DiskIndex<3> {
                 )?;
             if !grouped {
                 for window in selected.iter().filter(|r| !r.is_empty()) {
-                    self.visit_frames(window.clone(), &mut visit)?;
+                    self.visit_frames(window.clone(), read_limit, &mut visit)?;
                 }
             }
         } else {
-            self.visit_frames(blocks, visit)?;
+            self.visit_frames(blocks, read_limit, visit)?;
         }
         if let Some(work) = work { work.report() }
         Ok(direct_frames)

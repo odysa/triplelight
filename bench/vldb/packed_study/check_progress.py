@@ -75,7 +75,7 @@ def check_measurements(rows, expected, evict):
 def logical(trace):
     # Full target postings can already be present. Compare the realized
     # shrinking schedule only when the same filtering operations dispatched.
-    omitted = ("access.", "gap_mask.", "coverage.", "directory.", "frames.direct", "frames.replays", "frames.visits")
+    omitted = ("workspace.", "access.", "gap_mask.", "coverage.", "directory.", "frames.direct", "frames.replays", "frames.visits")
     aliases = {"filter.progressive": "filter.fence", "multi.progressive": "multi.feedback",
                "multi.adaptive": "multi.feedback"}
     return {aliases.get(k, k): value for k, value in trace.items()
