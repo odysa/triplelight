@@ -7,6 +7,11 @@ mod operations;
 #[path = "../permutations.rs"]
 mod permutations;
 mod query;
+mod sparql;
+
+#[cfg(target_os = "linux")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 #[path = "../radical/mod.rs"]
 pub mod radical;
 #[path = "../succinct/mod.rs"]
@@ -92,7 +97,7 @@ macro_rules! native_diagnostics {
     };
 }
 
-fn run<T: Index>(
+fn run<T: Index + Send + Sync + 'static>(
     args: &[String],
     native: Option<fn(&Path) -> io::Result<T>>,
     diagnostics: fn(&T) -> Value,
@@ -103,9 +108,10 @@ fn run<T: Index>(
         return build::<T>(input, output);
     }
     let proof = match args[1].as_str() {
+        "sparql" => return sparql::start::<T>(input, output),
         "proof" => true,
         "time" => false,
-        _ => return Err(invalid("action must be build, proof or time")),
+        _ => return Err(invalid("action must be build, sparql, proof or time")),
     };
     let queries = query::load(&fs::read(output)?)?;
     let start = Instant::now();
@@ -145,7 +151,7 @@ fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.len() != 4 {
         return Err(invalid(
-            "relation-trial ARM build SPO IMAGE | ARM (proof|time) IMAGE-OR-STORE REQUESTS",
+            "relation-trial ARM build SPO IMAGE | ARM (proof|time) IMAGE-OR-STORE REQUESTS | ARM sparql IMAGE CONFIG",
         ));
     }
     production::set_cache_budget_mb(128)?;
