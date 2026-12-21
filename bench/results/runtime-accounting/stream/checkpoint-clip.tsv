@@ -1,0 +1,4 @@
+mode	status	rows	peak	spill	aborted	refusals	refused	unwound	selected	fallback	retained	requested	committed	denied	failed	admitted	first_request	trials	rewinds	discarded	trial_records	trial_consumed	trial_fetched	replay_records	replay_consumed	replay_fetched	kept	skipped_records	skipped_bytes	within_probe	valid
+restart	ok	65	30611	9032	0	0	0	0	1	2	3976	3360	3360	0	0	66945	3360	1	1	24	54	1080	1080	54	1080	1080	0	0	0	0	1
+seek	ok	65	30611	9032	0	0	0	0	1	2	3976	3360	3360	0	0	66945	3360	1	1	24	54	1080	1080	52	1064	1064	0	2	16	0	1
+hold	ok	65	30611	9032	0	0	0	0	1	2	3976	3360	3360	0	0	67521	3360	1	1	0	54	1080	1080	28	872	872	24	26	208	0	1
