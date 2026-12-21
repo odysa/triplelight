@@ -19,13 +19,15 @@ def load(root, source, binary, methods, orders, labels, manifest=None):
     return root
 
 
-def options(description):
+def options(description, extend=None):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("results", type=Path)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("--manifest", help="SHA-256 of the archived campaign's index.json")
     parser.add_argument("--partial", action="store_true", help="inspect an unfinished live run")
     parser.add_argument("--stress", type=Path, nargs=2, metavar=("RESULTS", "INPUTS"))
+    if extend:
+        extend(parser)
     args = parser.parse_args()
     require(not (args.manifest and args.partial), "an archive must be complete")
     return args

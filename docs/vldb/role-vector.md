@@ -123,3 +123,63 @@ G12 Late in steady state. The predictions agree across the two
 choices of direct table on these summaries. This does not imply
 that the choices have equal absolute prices. Keep all caps,
 incomplete calls and exceptional outcomes when testing them.
+
+## Physical checks
+
+The [independent reader](role_vector_native.py) uses the forecast
+at `c40815b7`, before the worker at `0873e34e`, and the same
+[common controls](role-worker.md) as G12. Use `G10` for the
+verified support archive. Point `G12` and `G13` at live campaign
+directories or add `--late-manifest SHA256` and `--manifest SHA256`
+for their respective compressed index files. The `--late` and
+`--stress` arguments are optional. A complete paired comparison
+checks both release workers against G10 before comparing each
+vector with Late. Compare the transient price with the **steady**
+capacity of Late. Neither figure estimates total process memory.
+
+```sh
+python3 -B -m docs.vldb.role_vector_native "$G13" "$G10" --late "$G12" \
+    --stress "$VECTOR_THRESHOLDS" "$VECTOR_INPUTS"
+python3 -B -m docs.vldb.role_vector_alias
+python3 -B -m unittest docs.vldb.test_role_vector_native
+python3 -B -m docs.vldb.role_vector_alias --collect "$G13/launch" /tmp/new-vector.json.gz
+```
+
+```mermaid
+flowchart LR
+  subgraph before["G12"]
+    A[Late admission] --> D[Record peaks]
+    B[Two earlier profilers] --> E[Traversal and support]
+  end
+  subgraph after["G13"]
+    D --> F[Compare capped requests]
+    E --> F
+    C[Sealed movement and capacity forecasts] --> F
+    G[Physical releases] --> F
+  end
+```
+
+The four width-128 pressure panels contain 288 successes at the
+predicted record cap and 288 refusals one record below. All
+successful movement and capacity forecasts matched. At a refusal
+the reader checks the cap, directional work bounds, error and
+absence of an answer. Full-run charges are inapplicable there.
+
+The [small trials](../../bench/results/role-prefix-panels/vector-alias-results.json.gz)
+preserve eight builds and all 576 attempts using the four original
+[alias fixtures](role-seed-alias.md). The [checker](role_vector_alias.py)
+compares against each corresponding Late attempt. All 288 successes
+and 288 refusals match its search counts, including the 72 dead
+starts refused before opening the reverse cursor. There were 60
+predicted positive returns through a distinct term in the same
+role among the successes. These repeated controls should not be
+interpreted as independent samples of such returns.
+
+Each cursor on the small graphs acquires at most one positive key.
+Consequently every initialized Late hash table has three usable
+slots. Subtract 24 occupied and 72 capacity bytes per discovered
+key to recover the direct maps. Add eight bytes for each canonical
+key or 24 occupied and 32 allocated for each exception. Each new
+key makes one allocation and moves no old words. This additional
+check holds even for the partial states at refusal. Aggregate
+event counts by direction do not identify the ordered events.
