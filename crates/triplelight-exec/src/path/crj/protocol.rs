@@ -315,9 +315,15 @@ pub(super) enum Layout { Plain, Suffix, Slot(SlotMode) }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SlotMode {
-    Direct, Bits, Linked, Minority, Prefix(SignRule),
+    Direct, Bits, Linked, Negative, Minority, Prefix(SignRule),
     List { early: bool }, Bitmap { early: bool },
+    Chunks { rule: WeightRule, retain: bool },
 }
+
+/// Stride changes placement alone. The remaining rules use weights
+/// observed when saving each completed chunk's signs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum WeightRule { Stride, Anchored, Priced, Certified }
 
 /// Which side of the occurrence chains to mark. These rules never change
 /// which pairs must be proved or which answer rows are accepted.
@@ -326,10 +332,16 @@ pub(super) enum SignRule { Exact, Twice, Guard }
 
 impl Layout {
     // The longer forms precede their prefixes.
-    const CONTROLS: [(&'static str, Self); 13] = [
+    const CONTROLS: [(&'static str, Self); 19] = [
         ("plain", Self::Plain), ("suffix", Self::Suffix),
         ("slotbits", Self::Slot(SlotMode::Bits)), ("slot", Self::Slot(SlotMode::Direct)),
+        ("linked-negative", Self::Slot(SlotMode::Negative)),
         ("linked", Self::Slot(SlotMode::Linked)),
+        ("minority-stride", Self::Slot(SlotMode::Chunks { rule: WeightRule::Stride, retain: false })),
+        ("minority-anchored", Self::Slot(SlotMode::Chunks { rule: WeightRule::Anchored, retain: false })),
+        ("minority-priced", Self::Slot(SlotMode::Chunks { rule: WeightRule::Priced, retain: false })),
+        ("minority-certified-retain", Self::Slot(SlotMode::Chunks { rule: WeightRule::Certified, retain: true })),
+        ("minority-certified", Self::Slot(SlotMode::Chunks { rule: WeightRule::Certified, retain: false })),
         ("minority-exact", Self::Slot(SlotMode::Prefix(SignRule::Exact))),
         ("minority-twice", Self::Slot(SlotMode::Prefix(SignRule::Twice))),
         ("minority-guard", Self::Slot(SlotMode::Prefix(SignRule::Guard))),
@@ -406,7 +418,8 @@ fn replay_controls_round_trip_only_staged_schedules() {
     }
     for invalid in ["plain", "plain2", "plain-auto", "suffix-plain1", "suffix-meeting", "plain-solo4", "minority-guard",
         "minority-exact-solo4", "minority-twice-meeting", "minority-guard-minority4",
-        "minority-list", "minority-bitmap-exact", "minority-list-guard1", "minority-bitmap-exact-solo1"] {
+        "minority-list", "minority-bitmap-exact", "minority-list-guard1", "minority-bitmap-exact-solo1",
+        "minority-certified-retain", "linked-negative0", "minority-anchored-solo4", "minority-priced-meeting"] {
         assert!(Config::parse(invalid).is_none());
     }
 }

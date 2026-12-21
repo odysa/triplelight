@@ -162,6 +162,7 @@ pub(super) struct Meter {
     sign_index: Option<[usize; 3]>,
     retention_ns: Option<u128>,
     sign_prefix: Option<(usize, [usize; 2], u128)>,
+    weight_probe: Option<[usize; 2]>,
     ordinal_order: Option<([u32; 3], [u32; 3])>,
     total_ns: u128,
     probe_ns: u128,
@@ -248,8 +249,13 @@ impl Meter {
         self.replay_bytes = Some(bytes);
     }
 
-    pub(super) fn sign_prefix(&mut self, started: Option<Instant>, labels: usize, mass: [usize; 2]) {
-        if let Some(t) = started { self.sign_prefix = Some((labels, mass, t.elapsed().as_nanos())) }
+    pub(super) fn sign_prefix(
+        &mut self, started: Option<Instant>, labels: usize, mass: [usize; 2], weighed: Option<[usize; 2]>,
+    ) {
+        if let Some(t) = started {
+            self.sign_prefix = Some((labels, mass, t.elapsed().as_nanos()));
+            self.weight_probe = weighed;
+        }
     }
 
     pub(super) fn marked(&mut self, started: Option<Instant>, rows: usize, labels: usize, complement: bool) {
@@ -579,8 +585,14 @@ impl Meter {
             }
             if let Some((k, [no, yes], ns)) = self.sign_prefix {
                 use std::fmt::Write;
-                write!(&mut product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
-                    \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
+                if let Some([reads, chunks]) = self.weight_probe {
+                    write!(&mut product, ",\"weight_labels\":{k},\"weight_lower_no\":{no},\
+                        \"weight_lower_yes\":{yes},\"weight_ns\":{ns},\"weight_reads\":{reads},\
+                        \"weight_chunks\":{chunks}").unwrap();
+                } else {
+                    write!(&mut product, ",\"sign_prefix_labels\":{k},\"sign_prefix_no\":{no},\
+                        \"sign_prefix_yes\":{yes},\"sign_prefix_ns\":{ns}").unwrap();
+                }
             }
             if let Some((n, labels, complement, ns)) = self.marked {
                 use std::fmt::Write;

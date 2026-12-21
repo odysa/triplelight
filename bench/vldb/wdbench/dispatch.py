@@ -31,7 +31,9 @@ STAGED = tuple(s for s in STRATEGIES if s.startswith(("sink", "bid", "cycle-"))
                or s in ("cover", "cover-reverse", "matched"))
 REPLAY = ("plain", "suffix", "slot", "slotbits", "linked", "minority",
           "minority-exact", "minority-twice", "minority-guard",
-          "minority-list", "minority-list-exact", "minority-bitmap", "minority-bitmap-exact")
+          "minority-list", "minority-list-exact", "minority-bitmap", "minority-bitmap-exact",
+          "linked-negative", "minority-stride", "minority-anchored", "minority-priced",
+          "minority-certified", "minority-certified-retain")
 STRATEGIES = (*STRATEGIES[:-1], "observe-order",
               *(f"{layout}{width}" for layout in REPLAY for width in (1, 4)),
               *(f"{layout}-{s}" for layout in REPLAY for s in STAGED), "auto")
