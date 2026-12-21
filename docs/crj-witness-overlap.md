@@ -1402,3 +1402,20 @@ do
 done
 python3 -B -m unittest "$proof.test_slots"
 ```
+
+### Accounting correction for a passive suffix
+
+The [initial grid](../bench/results/crj-rectangle-proof/slot-grid-before-passive-suffix.json)
+from `89a9622c` is preserved. A comparison with the native unit
+diagnostics exposed a redundant lookup in the Python reference.
+After a fallback jump it stopped at a suffix containing only
+permanently proven local columns. These leaves have already been
+removed from the packed rank tree. The same jump should pass them
+without another mask lookup.
+
+For `surplus` at 128 in row order this changes 4,699 mask lookups
+to 4,573 and 38,349 node visits to 37,971 for both local discounts.
+The corrected grid also reports zero passive positions explicitly
+for the other restart policies. All answers, graph events, explicit
+visits and ordinal checks stay the same. The unit regression uses
+a 16-column instance with four passive positions.

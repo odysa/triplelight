@@ -96,6 +96,10 @@ class Remap:
             return rank if rank <= self._width else None
         return self._slots.bits.get(rank)
 
+    def passive(self, j):
+        """A permanently proven position has no rank in the rebuilt tree."""
+        return j in self._passive
+
     def mark(self, j, label):
         self._facts[label].add(j)
         self._memo.mark(j, label)
@@ -123,8 +127,9 @@ class Remap:
             return
         self._prior = self._memo.counters()
         self._memo.validate()
+        self._observed_retired = self._leaves.count(None)
         if self._policy in ("labels", "discount"):
-            self._retired = self._leaves.count(None)
+            self._retired = self._observed_retired
         if self._labels and (self._policy == "labels" or self._policy == "discount"
                              and len(self._labels) == 1):
             # These leaves cannot survive the first-label test even on a
@@ -183,12 +188,13 @@ class Remap:
     def slots(self):
         if not self._started:
             return {}
-        stats = dict(denied=self._deny, bytes=0, used=0, slack=0, builds=0, discarded=0)
+        stats = dict(denied=self._deny, bytes=0, used=0, slack=0, builds=0, discarded=0,
+                     retired=0, passive=0, size=0)
         if self._slots:
-            stats.update(bytes=8 * self._n, used=len(self._slots.bits), slack=self._slots.spare,
+            shortlist = 128 if self._policy in ("deficit", "discount", "labels") else 0
+            stats.update(bytes=8 * self._n + shortlist, used=len(self._slots.bits), slack=self._slots.spare,
                          builds=self._slots.builds, discarded=self._prior["bits"] - self._prior["cleared"])
-        if self._policy in ("discount", "labels"):
+            stats["retired"] = self._observed_retired
             stats["passive"] = len(self._passive)
-            stats["retired"] = self._retired
             stats["size"] = self._n - self._retired - len(self._passive)
         return {"slot_" + k: v for k, v in stats.items()}

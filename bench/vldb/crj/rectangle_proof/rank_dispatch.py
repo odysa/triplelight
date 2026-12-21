@@ -160,7 +160,8 @@ class _Roster:
             self._until = j + 1
             while self._until < self._n:
                 candidate = self._columns[self._until]
-                if candidate not in self.gone and self._owners.get(candidate) not in present:
+                passive = self.policy in POLICIES and self._mask.passive(self._until)
+                if not passive and candidate not in self.gone and self._owners.get(candidate) not in present:
                     break
                 self._until += 1
             self._after_rank = self._until
