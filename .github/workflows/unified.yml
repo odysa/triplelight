@@ -58,6 +58,7 @@ jobs:
           python3 -B -m unittest discover -s trial -p 'test_matrix.py'
           python3 -B -m unittest discover -s trial -p 'test_scale*.py'
           python3 -B -m unittest discover -s trial -p 'test_field.py'
+          python3 -W error -B -m unittest discover -s trial -p 'test_*flow*.py'
           bash -n ../../results/unified-scale-01/wd2-field-vm
           bash -n trial/scale_linux.sh
       - name: Replay grouping builds and matched dictionary transitions
