@@ -51,7 +51,7 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                     let batch = Crj::new(&graph, positive(inverse), &cfg, None, 0, None).unwrap();
                     let w = Weighted::new([&x[..], &y[..]]).unwrap();
                     assert_eq!(
-                        w.count(&graph, batch, sweep, Strategy::Cells, None, None),
+                        w.count(&graph, batch, sweep, (Strategy::Cells, None), None, None),
                         Some(expected)
                     );
                 }
@@ -159,7 +159,7 @@ fn weighted_cover_never_keeps_a_cartesian_verdict_table() {
                     Crj::new(&graph, positive(false), &cfg, Some(&budget), 0, None).unwrap();
                 let w = Weighted::new([&a[..], &b[..]]).unwrap();
                 assert_eq!(
-                    w.count(&graph, batch, sweep, Strategy::Cells, None, None),
+                    w.count(&graph, batch, sweep, (Strategy::Cells, None), None, None),
                     answer
                 );
                 assert_eq!(budget.available(), limit);
