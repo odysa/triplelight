@@ -106,7 +106,8 @@ def forecast(exe, rows, data, option="--writers"):
     size = 0
     machine = host()
     start = time.monotonic_ns()
-    with subprocess.Popen([exe, str(rows), option], stdin=subprocess.PIPE,
+    flags = option if isinstance(option, tuple) else (option,)
+    with subprocess.Popen([exe, str(rows), *flags], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as job:
         for part in data:
             source.update(part)
