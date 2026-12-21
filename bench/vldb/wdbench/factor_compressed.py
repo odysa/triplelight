@@ -24,10 +24,15 @@ def inspect(raw, mode, planned, decisions):
     require(len(extended) == int(planned))
     if planned:
         logical.update(zip(ROOT_FIELDS, map(int, extended[0]), strict=True))
+    events, choices = telemetry(raw, decisions)
+    return dict(logical=logical, storage=events, choices=choices)
+
+
+def telemetry(raw, decisions):
+    """Projection work can outlive an interrupted OPTIONAL plan."""
     events = [line.decode("ascii") for line in raw.splitlines() if line.startswith(b"packed_")]
     require(all(STORAGE.fullmatch(line) for line in events))
-    return dict(logical=logical, storage=events,
-                choices=[json.loads(line, object_pairs_hook=unique_object) for line in decisions.splitlines()])
+    return events, [json.loads(line, object_pairs_hook=unique_object) for line in decisions.splitlines()]
 
 
 def configure(identity, folder):

@@ -63,39 +63,49 @@ def reference(item, text):
                  sum(shared) + guarded, sum(shared), lower, upper)
 
 
-def choice(log, record, policy, expected):
-    requested = policy != "scalar" and expected.eligible()
+def selection(log, record, policy, width, live):
+    """A positive width denotes an eligible component with resolved prefixes."""
+    requested = policy != "scalar" and width > 0
     if policy != "scalar":
         require(log["root_requests"] == int(requested))
-        require(log["root_lists"] == (len(expected.sizes) if requested else 0))
+        require(log["root_lists"] == (width if requested else 0))
         require(log["root_declines"] <= int(requested))
     require(len(record) == int(requested))
     if not requested:
         require(not log.get("root_keys"))
-        return "scalar" if expected.eligible() else "ineligible"
+        return "scalar" if width else "ineligible"
     decision, = record
     require(decision["schema"] == "repr-1" and decision["shape"] == "intersection")
-    require(decision["inputs"] == [min(expected.sizes), max(expected.sizes)])
-    require(decision["rows"] == min(expected.sizes) and decision["exact_inputs"] is True)
-    require(decision["arms"] == len(expected.sizes))
+    lo, hi = decision["inputs"]
+    require(uint(lo, 1) and uint(hi, lo) and live <= lo)
+    require(decision["rows"] == lo and decision["exact_inputs"] is True)
+    require(decision["arms"] == width and uint(decision["known"]) and decision["known"] <= width)
     cursor, packed = decision["scores"]
     require(uint(cursor) and uint(packed))
     if policy != "auto":
         pick, reason = policy.capitalize(), "Forced"
-    elif decision["known"] < decision["arms"]:
+    elif decision["known"] < width:
         pick, reason = "Cursor", "MissingProfile"
-    elif min(expected.sizes) < 32 or max(expected.sizes) < 512:
+    elif lo < 32 or hi < 512:
         pick, reason = "Cursor", "Cardinality"
     else:
         pick, reason = ("Packed" if packed < cursor else "Cursor"), "Cost"
     require((decision["operator"], decision["reason"]) == (pick, reason))
     accepted = not log["root_declines"]
-    require(log["root_keys"] == (expected.live if accepted else 0))
+    require(log["root_keys"] == (live if accepted else 0))
     if pick == "Cursor":
         require(not accepted and decision["outcome"] == "Planned")
         return "cursor"
     require(decision["outcome"] == ("Accepted" if accepted else "Declined"))
     return "accepted" if accepted else "declined"
+
+
+def choice(log, record, policy, expected):
+    width = len(expected.sizes) if expected.eligible() else 0
+    status = selection(log, record, policy, width, expected.live)
+    if record:
+        require(record[0]["inputs"] == [min(expected.sizes), max(expected.sizes)])
+    return status
 
 
 # These names match the emitted V5 reader counters. Full posting mode
@@ -110,7 +120,8 @@ FIELDS = {
 }
 
 
-def storage(events, status, expected):
+def projection(events, status=None, width=None, live=None, bounds=None):
+    """Replay all paid work, including aborted attempts without a final decision."""
     stats = Counter()
     for event in events:
         require(STORAGE.fullmatch(event))
@@ -140,18 +151,26 @@ def storage(events, status, expected):
             else:
                 require(row["direct_frames"] == 0)
         else:
-            require(row["inputs"] == len(expected.sizes) and row["rows"] == expected.live)
+            if status is not None:
+                require(row["inputs"] == width and row["rows"] == live)
             stats["intersections"] += 1
+    if status is None:
+        return stats
     require(stats["intersections"] == int(status == "accepted"))
     if status == "accepted":
-        require(stats["build"] + stats["hit"] == len(expected.sizes))
-        require(stats["posting_rows"] == sum(expected.sizes))
+        require(stats["build"] + stats["hit"] == width)
+        require(bounds[0] <= stats["posting_rows"] <= bounds[1])
         require(stats["admitted"] == stats["build"] and not stats["declined"])
         require(stats["matched_rows"] == stats["built_rows"])
         require(stats["mask_rows"] == 256 * stats["direct_frames"])
     elif status != "declined":
         require(not any(value for key, value in stats.items() if key != "pool_bytes"))
     return stats
+
+
+def storage(events, status, expected):
+    count = sum(expected.sizes)
+    return projection(events, status, len(expected.sizes), expected.live, (count, count))
 
 
 def logical(mode, policy, record, expected):
