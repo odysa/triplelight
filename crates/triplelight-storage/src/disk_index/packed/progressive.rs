@@ -141,6 +141,29 @@ fn zeros(words: usize) -> Option<Vec<AtomicU64>> {
 }
 
 impl Coverage {
+    /// A clipped read may start or end in the middle of a frame only
+    /// at the original prefix boundary. Every read rank then contributes
+    /// all of its prefix rows, including bits outside the current request.
+    fn validate(&self, rows: &Range<u64>, windows: &[Range<usize>]) -> io::Result<()> {
+        if rows.is_empty()
+            || rows.start < self.rows.start
+            || rows.end > self.rows.end
+            || (rows.start != self.rows.start && !rows.start.is_multiple_of(BLOCK_ROWS))
+            || (rows.end != self.rows.end && !rows.end.is_multiple_of(BLOCK_ROWS))
+        {
+            return Err(invalid("incomplete prefix owner"));
+        }
+        let mut next = (rows.start / BLOCK_ROWS) as usize;
+        let end = rows.end.div_ceil(BLOCK_ROWS) as usize;
+        for interval in windows {
+            if interval.start < next || interval.is_empty() || interval.end > end {
+                return Err(invalid("invalid coverage owner range"));
+            }
+            next = interval.end;
+        }
+        Ok(())
+    }
+
     fn flag(&self, rank: usize) -> (&AtomicU64, u64) {
         let id = rank - self.first;
         (&self.covered[id / 64], 1 << (id % 64))
@@ -211,6 +234,9 @@ impl DiskIndex<3> {
         let space = pool.resident()?.request(key, rows.end, mode, windows);
         match space {
             Space::Cached(coverage) => {
+                if coverage.rows != *rows {
+                    return Err(invalid("changed coverage identity"));
+                }
                 mode.trace("hit", 0);
                 return Ok(Some(coverage));
             }
@@ -290,10 +316,12 @@ impl<'a> Target<'a> {
     pub(super) fn restrict(
         &self,
         candidates: &mut Vec<(u64, u64)>,
+        rows: &Range<u64>,
         windows: &[Range<usize>],
         check: &dyn Fn(),
     ) -> io::Result<(usize, usize)> {
         let data = &self.coverage;
+        data.validate(rows, windows)?;
         let mut missing: Vec<Range<usize>> = Vec::new();
         let mut reads = 0;
         for interval in windows {
@@ -327,7 +355,7 @@ impl<'a> Target<'a> {
             let mut ranks = missing.iter().cloned().flatten();
             direct = self.index.fold_tail(
                 data.key,
-                TailRange::Filtered(data.rows.clone(), &missing),
+                TailRange::Filtered(rows.clone(), &missing),
                 true,
                 check,
                 |frame| {
