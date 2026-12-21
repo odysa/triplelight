@@ -2195,3 +2195,8 @@ do
         --policy "$policy" | cmp - "$out/contact-$policy.json"
 done
 ```
+
+[Speculative paired scheduling](crj-paired-guard.md) gives a tight
+event window for advancing later demands and then resuming the
+same order. Its lower-end construction uses the depth-one case of
+the private chains above.
