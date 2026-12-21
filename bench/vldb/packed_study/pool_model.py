@@ -128,10 +128,10 @@ class Run:
         store.release(self.entries)
 
 
-def pooled(trace, n=PAGES, limit=SLOTS):
+def pooled(trace, n=PAGES, limit=SLOTS, *, store=None):
     """The pending map is keyed by the rank that could extend a waiting prefix."""
     pending = {}
-    store = Store(n)
+    store = Store(n) if store is None else store
     arrivals = trace.arrival
     released = oversized = pressure = direct = peak = active = 0
     for i in trace.order():

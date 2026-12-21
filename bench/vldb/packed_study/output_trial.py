@@ -20,6 +20,7 @@ ENTRY = "disk_index::transpose::stream::schedule::tests::physical_control"
 SETTINGS = {"local-ordered": ("transpose", None), "ordered": ("share", None),
             "light-ordered": ("share", (100, 256)), "heavy-ordered": ("share", (1000, 64))}
 MODES = ("off", *map(str, SLOTS), "auto")
+VECTORS = ("pages", "adjacent", "preserve")
 
 
 def cases(modes=MODES):
@@ -39,6 +40,8 @@ def run(binary, source, scratch, system, graph, case, mode, copies=False):
     share, price = SETTINGS[case]
     env = dict(PATH=os.defpath, LC_ALL="C", RUST_TEST_THREADS="1", TL_SHARED_POS=share,
                TL_POS_BUFFERS=mode, TL_POS_TEST_SOURCE=str(source), TL_POS_TEST_OUTPUT=str(target))
+    if mode in VECTORS:
+        env.update(TL_POS_BUFFERS="pool", TL_POS_VECTOR=mode)
     if price:
         env.update(TL_POS_WEIGHT=str(price[0]), TL_POS_CALL_BYTES=str(price[1]))
     if graph.endswith("-v6"):
@@ -55,7 +58,7 @@ def run(binary, source, scratch, system, graph, case, mode, copies=False):
     elapsed = time.monotonic_ns() - start
     scale = 1024 if system == "Linux" else 1
     lines = re.findall(r"\bpos_(?:stream|cost|placement|price|buffers|choice|writes"
-                       r"|pool|baseline|copies|emitted) .+", raw)
+                       r"|pool|baseline|copies|emitted|vector) .+", raw)
     files = {}
     for path in sorted(target.iterdir()) if target.exists() else []:
         files[path.name] = dict(bytes=path.stat().st_size, sha256=sha256(path.read_bytes()).hexdigest())
