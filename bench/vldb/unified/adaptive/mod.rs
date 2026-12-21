@@ -4,6 +4,7 @@ mod cut;
 mod image;
 mod matrix;
 mod packed;
+mod pairing;
 mod plan;
 mod scan;
 mod tail;
@@ -22,6 +23,8 @@ pub enum Strategy {
     Sparse,
     Tiled,
     Masked,
+    Adjacent,
+    Matched,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -13,6 +13,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 ARMS = ["one", "cyclic", "six", "sparse", "auto", "tiled", "trained", "copy"]
+PAIRS = ["adjacent", "matched", "trained_pairs", "complete"]
 OPS = ["spo", "sop", "pso", "pos", "osp", "ops", "contains", "seek", "fwd", "rev",
        "predicates", "pattern", "count", "intersect", "intersect_count", "join", "aggregate"]
 GENERATED = ["dense", "hubs", "random", "repeated"]
@@ -59,7 +60,7 @@ def check(config, row, references):
     require(head["bytes"] == sum(head[k] for k in ("payload", "navigation", "replicas", "framing")),
             "byte accounting")
     require(bool(head["metered"]) and head["rows"] == config["data"][data]["rows"], "rows")
-    if arm not in ("cyclic", "six", "copy"):
+    if arm not in ("cyclic", "six", "copy", "complete"):
         require(head["replicas"] == 0, "unexpected copied masks")
     require([op["op"] for op in ops] == OPS, "incomplete operations")
     for op in ops:
@@ -195,7 +196,7 @@ def main():
     p.add_argument("--pairs", type=int, default=1)
     p.add_argument("--queries", type=int, default=96)
     p.add_argument("--deadline", type=float, default=180)
-    p.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
+    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS, default=ARMS)
     p.add_argument("--cases", nargs="+", choices=[*GENERATED, "ontology", "citations"],
                    default=["ontology", "citations"])
     args = p.parse_args()

@@ -3,6 +3,7 @@
 use super::{
     image::{guard, Field, Input, Sink},
     packed::{lower, Packed},
+    pairing::{Completion, Pairing},
     tiles, Policy, Strategy,
 };
 use crate::contract::Work;
@@ -12,10 +13,16 @@ struct Directory {
     excess: [Packed; 2],
     by_column: Packed,
     targets: Packed,
+    pairing: Option<Pairing>,
 }
 
 impl Directory {
-    fn build(dims: [usize; 2], pairs: &[[u32; 2]]) -> Self {
+    fn build(
+        dims: [usize; 2],
+        pairs: &[[u32; 2]],
+        policy: Policy,
+        demand: impl Fn(usize) -> u16,
+    ) -> Self {
         let mut degree: [Vec<usize>; 2] = dims.map(|n| vec![0; n]);
         for &[i, j] in pairs {
             degree[0][i as usize] += 1;
@@ -35,15 +42,29 @@ impl Directory {
                 .collect();
             Packed::new(&values)
         });
-        let mut order = vec![0u64; pairs.len()];
-        for (slot, &[_, j]) in pairs.iter().enumerate() {
-            let pos = &mut degree[1][j as usize];
-            order[*pos] = slot as u64;
-            *pos += 1;
-        }
+        let (by_column, pairing) = if policy.strategy.paired() {
+            let visits: Vec<_> = (0..dims[1]).map(demand).collect();
+            let (order, map) = Pairing::build(
+                pairs,
+                degree,
+                &visits,
+                policy.strategy == Strategy::Matched,
+                policy.replicas.then_some(policy.prices),
+            );
+            (order, Some(map))
+        } else {
+            let mut order = vec![0u64; pairs.len()];
+            for (slot, &[_, j]) in pairs.iter().enumerate() {
+                let pos = &mut degree[1][j as usize];
+                order[*pos] = slot as u64;
+                *pos += 1;
+            }
+            (Packed::new(&order), None)
+        };
         Self {
             excess,
-            by_column: Packed::new(&order),
+            by_column,
+            pairing,
             targets: Packed::new(&pairs.iter().map(|p| u64::from(p[1])).collect::<Vec<_>>()),
         }
     }
@@ -53,8 +74,73 @@ impl Directory {
             (i, self.targets.get(i, work) as usize)
         } else {
             let slot = self.by_column.get(i, work) as usize;
-            (slot, self.row(slot, work))
+            if self.pairing.is_some() {
+                (slot, slot >> 5)
+            } else {
+                (slot, self.row(slot, work))
+            }
         }
+    }
+
+    fn probe(&self, row: usize, col: usize, work: &mut Work) -> bool {
+        if row >= self.excess[0].len() {
+            return false;
+        }
+        let Range { mut start, mut end } = self.range(0, row, work);
+        while start < end {
+            let mid = start + (end - start) / 2;
+            let target = self.targets.get(mid, work) as usize;
+            if target == col {
+                return true;
+            }
+            if target < col {
+                start = mid + 1;
+            } else {
+                end = mid;
+            }
+        }
+        false
+    }
+
+    fn paired_word(
+        &self,
+        mut tag: usize,
+        slots: &mut Range<usize>,
+        col: usize,
+        copy: Option<Completion>,
+        work: &mut Work,
+    ) -> u64 {
+        let pairs = self.pairing.as_ref().unwrap();
+        let base = (tag >> 5) * 64;
+        let mut bits = 0;
+        loop {
+            let row = pairs.lanes(tag, work);
+            let mut next =
+                (slots.start < slots.end).then(|| self.by_column.get(slots.start, work) as usize);
+            if next == Some(tag) {
+                bits |= 1u64 << (row[0] - base);
+                bits |= 1u64 << (row[1] - base);
+                slots.start += 1;
+                next = (slots.start < slots.end)
+                    .then(|| self.by_column.get(slots.start, work) as usize);
+            } else {
+                let side = if let Some(c) = copy {
+                    pairs.low(c, slots.start - 1, work)
+                } else {
+                    usize::from(!self.probe(row[0], col, work))
+                };
+                bits |= 1u64 << (row[side] - base);
+            }
+            let Some(following) = next else {
+                break;
+            };
+            if following >> 5 != tag >> 5 {
+                break;
+            }
+            tag = following;
+            slots.start += 1;
+        }
+        bits
     }
 
     fn range(&self, side: usize, i: usize, work: &mut Work) -> Range<usize> {
@@ -81,14 +167,54 @@ impl Directory {
         lower(0, rows.len(), |i| rows.get(i, work) as usize + i < slot)
     }
 
-    fn save(&self, sink: &mut Sink) -> io::Result<()> {
+    fn window(
+        &self,
+        tiled: bool,
+        side: usize,
+        origin: usize,
+        limits: &Range<usize>,
+        work: &mut Work,
+    ) -> (Range<usize>, bool, Option<Completion>) {
+        let blocks = side == 1 && self.pairing.is_some();
+        let step = if tiled || blocks { 64 } else { 1 };
+        work.read_bytes += 1;
+        let mut slots = self.range(side, if tiled { origin / 64 } else { origin }, work);
+        let copy = if blocks {
+            self.pairing
+                .as_ref()
+                .unwrap()
+                .copy(origin, slots.start, work)
+        } else {
+            None
+        };
+        if limits.start >= limits.end {
+            slots.end = slots.start;
+        } else if limits.start >= step {
+            slots.start = lower(slots.start, slots.end, |i| {
+                self.target(side, i, work).1 < limits.start / step
+            });
+        }
+        (slots, blocks, copy)
+    }
+
+    fn save(&self, sink: &mut Sink, tiled: bool) -> io::Result<()> {
+        let kind = if self.pairing.is_some() {
+            2
+        } else {
+            u8::from(tiled)
+        };
+        sink.put(&[kind], Field::Frame)?;
         self.excess[0].save(sink, Field::Data)?;
         self.excess[1].save(sink, Field::Index)?;
         self.by_column.save(sink, Field::Index)?;
-        self.targets.save(sink, Field::Data)
+        self.targets.save(sink, Field::Data)?;
+        if let Some(pairs) = &self.pairing {
+            pairs.save(sink)?;
+        }
+        Ok(())
     }
 
-    fn open(src: &mut Input, dims: [usize; 2]) -> io::Result<Self> {
+    fn open(src: &mut Input, dims: [usize; 2], paired: bool) -> io::Result<Self> {
         let excess = [Packed::open(src)?, Packed::open(src)?];
         let by_column = Packed::open(src)?;
         let count = by_column.len();
@@ -105,7 +231,12 @@ impl Directory {
             guard(previous == (count - lane.len()) as u64)?;
         }
         for i in 0..count {
-            guard(by_column.get(i, &mut work) < count as u64)?;
+            let limit = if paired {
+                dims[0].div_ceil(8) * 4
+            } else {
+                count
+            };
+            guard(by_column.get(i, &mut work) < limit as u64)?;
         }
         let targets = Packed::open(src)?;
         let len = targets.len();
@@ -117,6 +248,7 @@ impl Directory {
             excess,
             by_column,
             targets,
+            pairing: paired.then(|| Pairing::open(src, dims)).transpose()?,
         })
     }
 }
@@ -124,6 +256,12 @@ impl Directory {
 pub(super) struct Matrix {
     directory: Directory,
     tiles: Option<tiles::Tiles>,
+}
+
+impl Strategy {
+    fn paired(self) -> bool {
+        [Self::Adjacent, Self::Matched].contains(&self)
+    }
 }
 
 fn block_counts(dims: [usize; 2]) -> [usize; 2] {
@@ -159,7 +297,7 @@ impl Matrix {
             mode => mode,
         };
         let mut dims = dims;
-        let tiles = if layout != Strategy::Sparse {
+        let tiles = if matches!(layout, Strategy::Tiled | Strategy::Masked) {
             let mut builder = tiles::Builder::default();
             let mut cells = Vec::new();
             for band in pairs.chunk_by_mut(|a, b| a[0] >> 6 == b[0] >> 6) {
@@ -182,7 +320,7 @@ impl Matrix {
         } else {
             None
         };
-        let directory = Directory::build(dims, &pairs);
+        let directory = Directory::build(dims, &pairs, policy, |j| demand(1, j));
         Self { directory, tiles }
     }
 
@@ -193,20 +331,15 @@ impl Matrix {
         limits: Range<usize>,
         work: &mut Work,
     ) -> Stripe<'_> {
-        let step = if self.tiles.is_some() { 64 } else { 1 };
-        work.read_bytes += 1;
-        let mut slots = self.directory.range(side, origin / step, work);
-        if limits.start >= limits.end {
-            slots.end = slots.start;
-        } else if limits.start >= step {
-            slots.start = lower(slots.start, slots.end, |i| {
-                self.directory.target(side, i, work).1 < limits.start / step
-            });
-        }
+        let (slots, blocks, copy) =
+            self.directory
+                .window(self.tiles.is_some(), side, origin, &limits, work);
         Stripe {
             matrix: self,
             side,
-            lane: origin % 64,
+            lane: if blocks { origin } else { origin % 64 },
+            blocks,
+            copy,
             limits,
             slots,
             base: 0,
@@ -215,8 +348,7 @@ impl Matrix {
     }
 
     pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
-        sink.put(&[u8::from(self.tiles.is_some())], Field::Frame)?;
-        self.directory.save(sink)?;
+        self.directory.save(sink, self.tiles.is_some())?;
         if let Some(tiles) = &self.tiles {
             tiles.save(sink)?;
         }
@@ -225,9 +357,9 @@ impl Matrix {
 
     pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
         let tiled = src.u8()?;
-        guard(tiled <= 1)?;
+        guard(tiled <= 2)?;
         let dims = if tiled == 1 { block_counts(dims) } else { dims };
-        let directory = Directory::open(src, dims)?;
+        let directory = Directory::open(src, dims, tiled == 2)?;
         let len = directory.len();
         guard(len <= count)?;
         let tiles = if tiled == 1 {
@@ -244,6 +376,8 @@ pub(super) struct Stripe<'a> {
     matrix: &'a Matrix,
     side: usize,
     lane: usize,
+    blocks: bool,
+    copy: Option<Completion>,
     limits: Range<usize>,
     slots: Range<usize>,
     base: usize,
@@ -258,7 +392,22 @@ impl Stripe<'_> {
                 .directory
                 .target(self.side, self.slots.start, work);
             self.slots.start += 1;
-            let (base, mut bits) = if let Some(tile) = &self.matrix.tiles {
+            let (base, mut bits) = if self.blocks {
+                let base = target * 64;
+                if base >= self.limits.end {
+                    return None;
+                }
+                (
+                    base,
+                    self.matrix.directory.paired_word(
+                        slot,
+                        &mut self.slots,
+                        self.lane,
+                        self.copy,
+                        work,
+                    ),
+                )
+            } else if let Some(tile) = &self.matrix.tiles {
                 let base = target * 64;
                 if base >= self.limits.end {
                     return None;
@@ -298,7 +447,7 @@ impl Stripe<'_> {
     }
 
     pub(super) fn next(&mut self, work: &mut Work) -> Option<usize> {
-        if self.matrix.tiles.is_none() {
+        if self.matrix.tiles.is_none() && !self.blocks {
             let i = self.slots.next()?;
             let rank = self.matrix.directory.target(self.side, i, work).1;
             return (rank < self.limits.end).then_some(rank);
