@@ -1,0 +1,193 @@
+"""Exercise role-trial validation without any measured worker or graph."""
+
+from contextlib import redirect_stdout
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+if __package__:
+    from . import roles
+else:
+    import roles
+
+
+def weighted():
+    # ID 2 returns on a positive cycle. ID 1 has no positive return.
+    return dict(
+        schema="ordered-positive-product-v1",
+        outer="left",
+        predicate=0,
+        left=[[3, 0], [2, 2], [1, 3], [2, 5]],
+        right=[[2, 7], [1, 11], [2, 13], [8, 17]],
+        distance=[[0, 0, 0, 0], [1, 0, 1, 1], [2, 0, 2, 0], [1, 0, 1, 1]],
+        positive=319,
+        pairs=8,
+    )
+
+
+def sample():
+    return dict(
+        schema="ordered-positive-17-v1",
+        outer="left",
+        predicate=0,
+        left=[[1, 1]] * 17,
+        right=[[2, 1]] * 17,
+        distance=[[1] * 17 for _ in range(17)],
+        positive=289,
+        pairs=289,
+    )
+
+
+def selection(fallback):
+    return dict(
+        cells=2,
+        collisions=1,
+        left=2,
+        right=2,
+        fallback=fallback,
+        occupied=32,
+        capacity=64,
+        cursor_extra=8,
+        extra_peak=96,
+        comparisons=4,
+    )
+
+
+class GuardTrials(unittest.TestCase):
+    def test_legacy(self):
+        packet = sample()
+        self.assertEqual(roles.validate(packet)["left"], packet["left"])
+        with self.assertRaises(ValueError):
+            roles.validate(weighted())
+        packet["left"][0] = [9, 1]
+        for guard in (None, "selected", "fallback"):
+            with self.assertRaises(ValueError):
+                roles.validate(packet, guard=guard)
+
+    def test_occurrences(self):
+        q = weighted()
+        bags = roles.validate(q, guard="selected")
+        self.assertEqual(bags["left"], [[3, 0], [2, 2], [1, 3], [2, 5]])
+        self.assertEqual(
+            roles.expected_mass(q, star=False, active_identities=False), (319, 0)
+        )
+        self.assertEqual(
+            roles.expected_mass(q, star=True, active_identities=True), (352, 173)
+        )
+        for star in (True, False):
+            with self.assertRaises(ValueError):
+                roles.expected_mass(q, star=star, active_identities=not star)
+        for invalid in (-1, True, 2**64):
+            q["left"][0][1] = invalid
+            with self.subTest(weight=invalid), self.assertRaises(ValueError):
+                roles.validate(q, guard="fallback")
+
+    def test_selection(self):
+        request = dict(star=True, guard="fallback")
+        roles.check_selection(selection(True), request, 2)
+        roles.check_selection(selection(False), dict(request, guard="selected"), 3)
+        for changes in (
+            dict(cells=0),
+            dict(cells=3),
+            dict(fallback=False),
+            dict(fallback=1),
+            dict(left=0),
+            dict(occupied=-1),
+            dict(collisions=0),
+        ):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                roles.check_selection(dict(selection(True), **changes), request, 2)
+
+    def test_success_and_refusal(self):
+        request = dict(
+            guard="selected",
+            policy="Meeting",
+            projection="Cells",
+            positions=True,
+            retire=True,
+            star=True,
+            records=17,
+        )
+        row = dict(
+            schema="fiber-reach-v2",
+            arm="role-fibers",
+            **{
+                k: request[k]
+                for k in ("guard", "positions", "retire", "policy", "projection")
+            },
+        )
+        failure = dict(row, failure="query-Budget")
+        self.assertEqual(roles.check(failure, request, 352, False), "query-Budget")
+        with self.assertRaises(ValueError):
+            roles.check(dict(failure, mass="352"), request, 352, False)
+        counters = dict(
+            diagonal="173",
+            events=[2, 2],
+            rounds=2,
+            pairs=3,
+            ends=1,
+            reuse=1,
+            peak_records=17,
+        )
+        complete = dict(row, mass="352", search=counters, selection=selection(False))
+        self.assertEqual(roles.check(complete, request, 352, False, diagonal=173), "ok")
+        with self.assertRaises(ValueError):
+            roles.check(complete, request, 352, False, diagonal=140)
+        with self.assertRaises(ValueError):
+            roles.check(dict(complete, guard="fallback"), request, 352, False)
+
+    def test_campaign_contract(self):
+        def run(folder, command, settings, timeout):
+            request = json.loads(command[-1].read_bytes())
+            if request.get("guard"):
+                self.assertTrue(request["star"])
+                self.assertNotIn("active_identities", request)
+                self.assertEqual(request["left"], weighted()["left"])
+            status = dict(
+                schema="fiber-reach-v2",
+                arm="role-fibers",
+                failure="query-Budget",
+                **{
+                    k: request[k]
+                    for k in ("guard", "positions", "retire", "policy", "projection")
+                    if k in request
+                },
+            )
+            (folder / "stdout").write_text(json.dumps(status))
+            return dict(status="ok")
+
+        with TemporaryDirectory() as work, patch.object(roles, "run", run):
+            root = Path(work)
+            for flags, packet in (
+                ([], sample()),
+                (["--guard", "selected", "--star", "--active-identities"], weighted()),
+            ):
+                folder = root / ("guarded" if flags else "plain")
+                path = root / "input"
+                path.write_text(json.dumps(packet))
+                argv = [str(path)] * 3 + [
+                    str(folder),
+                    "--policies",
+                    "Meeting",
+                    "--modes",
+                    "Marks",
+                    "--positions",
+                    "--retire",
+                    *flags,
+                ]
+                with redirect_stdout(StringIO()):
+                    self.assertEqual(roles.launch(roles.parse_args(argv)), 1)
+                plan = json.loads((folder / "plan.json").read_bytes())
+                self.assertEqual(plan.get("active_identities"), True if flags else None)
+                self.assertEqual(plan["flags"]["star"], bool(flags))
+                self.assertEqual("guard" in plan["flags"], bool(flags))
+                self.assertEqual(
+                    json.loads((folder / "0/verdict.json").read_bytes()), "query-Budget"
+                )
+
+
+if __name__ == "__main__":
+    unittest.main()
