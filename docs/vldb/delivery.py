@@ -75,7 +75,7 @@ def products():
 
 def rows():
     products()
-    return coverage(load("wd-output-limits/union.json"))
+    return coverage(load("wd-output-limits/injection.json"))
 
 
 def description():

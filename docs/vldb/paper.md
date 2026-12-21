@@ -1122,12 +1122,12 @@ normalizes one blank node. Each job rejected 44 other answers for
 unsupported blanks.
 
 What would more working memory buy? An [answer-size
-audit](output_limits/archived.md) places 836 results above the
+audit](output_limits/injection.md) places 954 results above the
 100,000-row cap independently of these workers. Another 29
 under-limit answers contain blank nodes the frozen scorer rejects.
 Even with infinite execution resources, this limits the score to
-1,793 of 2,658. Accepting size evidence from the store snapshot
-lowers that ceiling to 1,631. In each meeting run, 508 of 752
+1,675 of 2,658. Accepting size evidence from the store snapshot
+lowers that ceiling to 1,565. In each meeting run, 527 of 752
 memory refusals already exceed the row cap under that assumption.
 
 **Figure 5. Delivery limits on WDBench.** Bars show shares of all
@@ -1139,8 +1139,8 @@ without a conclusive classification.
 
 | Cases | Typed | Over | Extra | Blank | Other |
 |---|---:|---:|---:|---:|---:|
-| Assigned | 1,211 | 836 | 162 | 29 | 420 |
-| Memory | 0 | 348 | 160 | 1 | 243 |
+| Assigned | 1,211 | 954 | 110 | 29 | 354 |
+| Memory | 0 | 419 | 108 | 1 | 224 |
 
 Aggregation changes this constraint. On seven disconnected
 OPTIONAL queries that exceeded memory, HDT enumerated 82,508,043

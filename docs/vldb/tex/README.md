@@ -7,7 +7,7 @@ paragraphs, formulas, examples and quantitative tables together.
 substitutes vector drawings for the two Mermaid figures, the
 [measured Pareto frontiers](../attribution.md), the
 [two-pass query comparison](../example/README.md) and the
-[delivery limits](../output_limits/archived.md). Edit captions
+[delivery limits](../output_limits/injection.md). Edit captions
 in the manuscript. If a diagram changes, revise its TikZ rendering as
 well. The bibliography uses the source URL in the comment immediately
 before each entry as its key.

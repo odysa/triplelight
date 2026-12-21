@@ -7,7 +7,7 @@ from . import delivery
 
 class Delivery(unittest.TestCase):
     def setUp(self):
-        self.data = delivery.load("wd-output-limits/union.json")
+        self.data = delivery.load("wd-output-limits/injection.json")
 
     def test_disjoint(self):
         rows = delivery.coverage(self.data)
