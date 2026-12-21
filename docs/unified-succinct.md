@@ -5301,3 +5301,73 @@ rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
 python3 -B inventory_check.py --data "$DATA" --reference "$OUT/stream-a72" \
   --builder "$OUT/stream-a73" --output "$OUT/a73"
 ```
+
+## Preregistered A69 follow-up on the 10M synthetic split graph
+
+This panel tests whether the A65–69 signed interruption controls
+repair the A51 first-page regression without surrendering complete
+scan efficiency. The immutable builder and query source pin is
+`62423a863ad77ea7a67fdc8d74451e5c9bb33fa6`. A72 and A73 are
+absent from this experiment. The generated SPO stream is the A28
+10M fixture. The Python [oracle](../bench/vldb/unified/succinct/signed_packet.py)
+validates strict canonical order, groups the full tape by predicate
+and concatenates the stable buckets in key order. This recovers PSO
+because within each fixed predicate the original triples are already
+in (S,O) order. Independent folds, ordered SHA-256, distinct groups,
+touched predicates and predicates with two or more reached groups
+are recorded. Full SPO and PSO must also reproduce the archived A28
+digests. The first 16,384 SPO rows must reproduce the A51 digest.
+
+```text
+Raw SPO -> strict Python order checks -> full SPO and strict pages
+        -> stable buckets by predicate -> PSO and fixed-PSO pages
+        -> pinned A47 builder -> hierarchy image -> scalar, bulk, window
+        -> pinned A49 builder -> detached image -> scalar, bulk
+                                                 -> ordinary, eager, frontier
+                                                 -> streamed, staged
+                                                 -> cached, prepaid, refund
+```
+
+The [schedule](../bench/vldb/unified/succinct/signed_scan.py)
+freezes 13 arms on two byte-identified images, using the historical
+64 MiB grant and counting process peak RSS separately. Cases include
+strict limits of 1, 31, 1,024 and 16,384 below the scope cardinality,
+complete unbound SPO and PSO, predicates 500001, 500008 and 500099
+with 4M, 260k and 10k hits, and a miss. Fixed PSO uses the hierarchy
+window when testing bulk dispatch. The original detached bulk path
+cannot handle this order with P fixed. Legacy scalar and scalar-source
+continuations stop at 16,384 rows or earlier. No full scalar sweep is
+scheduled. The unchanged bulk arms cover unbound orders. Streamed
+and staged source continuation add the complete and fixed scopes.
+
+Each arm gets a proof process. Eligible arms with a valid ordered
+proof then run two matched fold-only processes in complementary arm
+and argument order. This gives 260 ordered proofs and at most 520
+timed observations. Logical counters must equal the proof counters.
+The signed heap meters sorted heads and replacements. A preliminary
+checker incorrectly expected zero sorted positions and was corrected
+against old A69 receipts before running this experiment. Refund
+and prepaid must satisfy A69's read bound against staged/off for
+every scope. All failures and skipped cells remain in the output.
+A failed arm has no paired latency result. The CPU and RSS readings
+cover entire query processes. Individual times cover only visits
+with an already opened image. Local cache state and co-tenancy are
+uncontrolled. Two passes are diagnostics, unsuitable for tail-latency
+or causal performance claims.
+
+Compile from the frozen revision with the SHA-256 dependency used
+by A28 and `feature="frontier_trace"`. Run the launcher and audit
+from the revision containing this protocol.
+
+```sh
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  "$A69/main.rs" -o "$OUT/main-a69"
+rustc +1.100.0 --edition=2021 -Dwarnings -O -Ccodegen-units=1 \
+  --cfg 'feature="frontier_trace"' -L dependency="$DEPS" --extern sha2="$SHA2" \
+  "$A69/transport_bench.rs" -o "$OUT/transport-a69"
+cd bench/vldb/unified/succinct
+python3 -B -m unittest test_signed_scan.py
+python3 -B signed_run.py --data "$DATA" --out "$OUT/signed-a69.jsonl" \
+  --builder "$OUT/main-a69" --driver "$OUT/transport-a69"
+python3 -B signed_scan.py --result "$OUT/signed-a69.jsonl" --data "$DATA"
+```
