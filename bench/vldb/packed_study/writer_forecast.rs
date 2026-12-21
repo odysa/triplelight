@@ -197,13 +197,23 @@ impl Schedule {
     }
 }
 
-pub(super) fn report(journal: &Journal) {
-    let base = journal.price(0, false);
+fn arms() -> impl Iterator<Item = (&'static str, u8, u64, u64)> {
     let arms = SCENARIOS
         .into_iter()
         .enumerate()
         .map(|(i, (name, q, c))| (name, 1 << i, q, c));
-    for (name, mask, q, c) in std::iter::once(("inline", 0, 0, 0)).chain(arms) {
+    std::iter::once(("inline", 0, 0, 0)).chain(arms)
+}
+
+pub(super) fn departures(journal: &Journal) {
+    for (name, mask, _, _) in arms() {
+        price::departure::report(journal, &journal.widths(mask), name);
+    }
+}
+
+pub(super) fn report(journal: &Journal) {
+    let base = journal.price(0, false);
+    for (name, mask, q, c) in arms() {
         let lengths = journal.widths(mask);
         let admitted = q == 0 || journal.price(mask, false).score(q, c) < base.score(q, c);
         scalar(journal, &lengths, name, admitted);

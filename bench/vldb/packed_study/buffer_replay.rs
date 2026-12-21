@@ -231,9 +231,12 @@ fn main() -> io::Result<()> {
         .expect("integer count");
     let journal = Journal::read(io::stdin().lock(), rows)?;
     if let Some(option) = std::env::args().nth(2) {
-        assert_eq!(option, "--writers", "unknown replay option");
         assert_eq!(std::env::args().count(), 3, "unexpected replay arguments");
-        writer_forecast::report(&journal);
+        match option.as_str() {
+            "--writers" => writer_forecast::report(&journal),
+            "--departure" => writer_forecast::departures(&journal),
+            _ => panic!("unknown replay option"),
+        }
         return Ok(());
     }
     let baseline = journal.price(0, false);
