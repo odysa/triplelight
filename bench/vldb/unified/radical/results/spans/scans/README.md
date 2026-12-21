@@ -76,3 +76,51 @@ Verify from the radical directory with
 python3 -B study/fixtures/scans/spo.py results/spans/scans/panel.jsonl
 python3 -B study/fixtures/scans/spo.py results/spans/scans/large.jsonl --large
 ```
+
+## Startup certificates
+
+[Comparison protocol](../../../../../../../docs/unified-radical.md#certifying-reverse-incidence-without-inverse-queries)
+used `defbcccfcc36611abdce1eb537750bad13ad243d`. All twelve
+independent opens succeeded and all image hashes were unchanged. The
+[three small controls](open-panel.jsonl) also passed complete streaming
+SPO equality. The [10M case](open-large.jsonl) uses the pinned SHA-256
+above. Each method ran once in a fresh, instrumented process on a
+shared host. The opening clock starts after the file is in memory.
+
+| 10M measure | Original | Heads | Ready |
+| --- | ---: | ---: | ---: |
+| Packed reads during decoding B | 303,552,648 | 303,552,648 | 303,552,648 |
+| Packed reads during structural checks B | 10,556,265,016 | 3,595,713,296 | 744,732,000 |
+| Of those, incidence phase B | 10,267,619,128 | 3,307,067,408 | 456,086,112 |
+| Incidence workspace B | 8,483,504 | 2,120,876 | 2,529,620 |
+| Token-level owner span checks | 8,094,746 | 7,190,243 | 7,190,243 |
+| Peak process RSS B | 110,837,760 | 102,367,232 | 103,858,176 |
+| Diagnostic elapsed s | 24.614 | 5.888 | 2.185 |
+
+The common checks inspected 288,645,888 nominal packed bytes. The
+direct methods separately visit each of 530,219 heads to accumulate
+area. Both avoid per-post owner checks for the 904,503 singleton
+labels. Ready omits the per-token predecessor search, reducing
+incidence reads by a factor of 22.51 against the original. The memory
+selector would choose Heads on this graph and retain the extra
+predecessor work. Timings include the packed-load observer. The
+differences in this counter's overhead, fixed method order, lack of
+repetitions and shared machine prevent a timing claim.
+
+| Control | H | C | Original B | Heads B | Ready B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| One star | 1 | 8,192 | 16 | 4 | 1,024 |
+| Repeated star separated by one other row | 3 | 16,385 | 48 | 12 | 5,140 |
+| Singleton heads | 8,192 | 8,192 | 131,072 | 0 | 0 |
+
+These last columns count only requested incidence workspace. On the
+one-star case both new methods read 208,912 packed bytes during the
+incidence phase. There is no predecessor search to avoid at H=1.
+With two separated stars Ready instead reads 434,256 B versus 827,504 B
+for Heads, at much greater workspace cost. These fixtures show why an
+all-input memory improvement cannot be inferred.
+
+```sh
+python3 -B study/fixtures/scans/opening.py results/spans/scans/open-panel.jsonl
+python3 -B study/fixtures/scans/opening.py results/spans/scans/open-large.jsonl --large
+```
