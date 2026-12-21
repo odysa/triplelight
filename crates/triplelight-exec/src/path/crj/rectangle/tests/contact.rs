@@ -3,7 +3,7 @@ use crate::opt::representation::Sweep;
 
 fn run(
     plan: Strategy,
-    graph: &Triples,
+    graph: &impl crate::storage::Snapshot,
     axes: [&[(TermId, u64)]; 2],
     sweep: Sweep,
     limit: u64,
@@ -274,7 +274,7 @@ fn one_unresolved_cycle_among_a_billion_contacts() {
         .map(|i| [i, 8, 1])
         .chain((n + 1..2 * n).map(|j| [1, 8, j]))
         .collect();
-    let graph = Triples::new(&edges);
+    let graph = crate::bgp::sorted_probe_tests::indexed(&edges);
     let line = run(
         Strategy::ContactGroups,
         &graph,
