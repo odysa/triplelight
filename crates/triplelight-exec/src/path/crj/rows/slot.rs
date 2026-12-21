@@ -1,14 +1,54 @@
 //! Reversible ordinal replay. A demand directory already stores the
 //! original pair for each ordinal. Borrow one or both bound endpoints
 //! until the batch commits or has to restore the input.
-use super::protocol::SlotMode;
+use super::protocol::{SignRule, SlotMode};
 use super::{Meter, Mode, Row, Searches, Space, Table, TermId, Verdict};
 use std::ops::Range;
 
 impl SlotMode {
     fn linked(self) -> bool {
-        matches!(self, Self::Linked | Self::Minority)
+        matches!(self, Self::Linked) || self.weighted()
     }
+
+    fn weighted(self) -> bool {
+        matches!(self, Self::Minority | Self::Prefix(_))
+    }
+}
+
+impl SignRule {
+    /// At least h known occurrences on one side leave at most n-h on the
+    /// other. Mark the opposite side only when this proves the requested
+    /// bound for *every* assignment of the remaining verdicts.
+    fn decide(self, n: usize, unread: usize, [no, yes]: [usize; 2]) -> Option<bool> {
+        if self == Self::Exact {
+            // Full minority replay breaks ties by marking positives.
+            return if yes > n / 2 {
+                Some(true)
+            } else if no >= n.div_ceil(2) {
+                Some(false)
+            } else {
+                None
+            };
+        }
+        let heavy = no.max(yes);
+        if heavy < n.div_ceil(3) {
+            return None;
+        }
+        // At worst all unseen labels oppose the known heavier side.
+        // Excess marks are then max(0, n - 2h). The guarded rule allows
+        // one extra mark per saved read. Each unread label has mass >= 1.
+        if self == Self::Guard && heavy < (n - unread).div_ceil(2) {
+            return None;
+        }
+        Some(yes > no)
+    }
+}
+
+#[derive(Default)]
+struct Choice {
+    complement: bool,
+    labels: usize,
+    mass: [usize; 2],
 }
 
 /// The mapped range is always contiguous, even during stable compaction.
@@ -78,7 +118,7 @@ impl<'a> Loan<'a> {
             self.rows[i][self.source] = TermId((previous << 32) | id as u64);
             // Until marking starts, the head has room for the exact count.
             // Both the one-based head and count are bounded by N <= u32::MAX.
-            let weight = if self.mode == SlotMode::Minority {
+            let weight = if self.mode.weighted() {
                 ((previous >> 32) + 1) << 32
             } else {
                 0
@@ -89,20 +129,47 @@ impl<'a> Loan<'a> {
         Some(())
     }
 
-    fn complement(&self, space: &Space<'_>) -> Option<bool> {
-        if self.mode != SlotMode::Minority {
-            return Some(false);
+    fn choose(&self, space: &Space<'_>) -> Option<Choice> {
+        let n = self.rows.len();
+        let labels = self.table.len();
+        if let SlotMode::Prefix(rule) = self.mode {
+            let mut mass = [0; 2];
+            for id in 0..labels {
+                if id.is_multiple_of(4096) {
+                    space.check()
+                }
+                let yes = self.table.answer(id as u32)?;
+                mass[usize::from(yes)] += (self.rows[id][self.target].0 >> 32) as usize;
+                let k = id + 1;
+                if let Some(complement) = rule.decide(n, labels - k, mass) {
+                    return Some(Choice {
+                        complement,
+                        labels: k,
+                        mass,
+                    });
+                }
+            }
+            return (n == 0).then(Choice::default);
         }
-        let mut count = 0usize;
-        for id in 0..self.table.len() {
+        if self.mode != SlotMode::Minority {
+            return Some(Choice::default());
+        }
+        // Preserve the full control's single accumulator and skip reading
+        // multiplicities for negative verdicts.
+        let mut yes = 0usize;
+        for id in 0..labels {
             if id.is_multiple_of(4096) {
                 space.check()
             }
             if self.table.answer(id as u32)? {
-                count += (self.rows[id][self.target].0 >> 32) as usize;
+                yes += (self.rows[id][self.target].0 >> 32) as usize;
             }
         }
-        Some(count > self.rows.len() / 2)
+        Some(Choice {
+            complement: yes > n / 2,
+            labels,
+            mass: [n - yes, yes],
+        })
     }
 
     /// Store 32 acceptance bits per target high word in a dense tail.
@@ -184,7 +251,16 @@ impl<'a> Loan<'a> {
         result?;
         let started = meter.begin();
         if self.mode.linked() {
-            let complement = self.complement(space)?;
+            let Choice {
+                complement,
+                labels,
+                mass,
+            } = self.choose(space)?;
+            if self.mode.weighted() {
+                meter.sign_prefix(started, labels, mass);
+            }
+            // The certificate decides only cost. Marking still validates
+            // every verdict, even past the prefix, before compaction.
             let marked = self.mark(complement, space)?;
             meter.marked(marked, complement);
             meter.replayed(started);
@@ -440,7 +516,7 @@ mod tests {
                         for id in 0..loan.table.len() as u32 {
                             loan.table.commit(id, u64::from(id) % 3 < residue);
                         }
-                        let complement = loan.complement(&space).unwrap();
+                        let complement = loan.choose(&space).unwrap().complement;
                         let marked = loan.mark(complement, &space).unwrap();
                         assert_eq!(
                             complement,
@@ -486,3 +562,6 @@ mod tests {
         assert_eq!(rows, input);
     }
 }
+
+#[cfg(test)]
+mod sign_tests;

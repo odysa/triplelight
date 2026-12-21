@@ -1,0 +1,701 @@
+{
+  "attempts": 495,
+  "audit_attempts": 45,
+  "diagnostic_medians": {
+    "all": {
+      "exact": {
+        "filter_ns": 1535458.0,
+        "group_ns": 126354.0,
+        "ids_ns": 8847687.5,
+        "replay_ns": 8104.0,
+        "sign_prefix_ns": 4396.0
+      },
+      "guard": {
+        "filter_ns": 1553062.5,
+        "group_ns": 128750.0,
+        "ids_ns": 7955646.0,
+        "replay_ns": 7166.5,
+        "sign_prefix_ns": 3250.0
+      },
+      "linked": {
+        "filter_ns": 1585895.5,
+        "group_ns": 130188.0,
+        "ids_ns": 7936458.5,
+        "replay_ns": 13083.5
+      },
+      "minority": {
+        "filter_ns": 1527854.5,
+        "group_ns": 131917.0,
+        "ids_ns": 8885958.0,
+        "replay_ns": 9458.0,
+        "sign_prefix_ns": 5645.5
+      },
+      "twice": {
+        "filter_ns": 1536312.5,
+        "group_ns": 125083.5,
+        "ids_ns": 7867542.0,
+        "replay_ns": 6646.0,
+        "sign_prefix_ns": 2916.5
+      }
+    },
+    "alternating": {
+      "exact": {
+        "filter_ns": 3058375.0,
+        "group_ns": 131520.5,
+        "ids_ns": 9462333.5,
+        "replay_ns": 16187.5,
+        "sign_prefix_ns": 8417.0
+      },
+      "guard": {
+        "filter_ns": 3035667.0,
+        "group_ns": 127604.0,
+        "ids_ns": 9930729.5,
+        "replay_ns": 14083.5,
+        "sign_prefix_ns": 6146.0
+      },
+      "linked": {
+        "filter_ns": 3083375.0,
+        "group_ns": 130937.5,
+        "ids_ns": 9843104.5,
+        "replay_ns": 8687.0
+      },
+      "minority": {
+        "filter_ns": 3036771.0,
+        "group_ns": 131604.5,
+        "ids_ns": 9520875.5,
+        "replay_ns": 13104.0,
+        "sign_prefix_ns": 5375.0
+      },
+      "twice": {
+        "filter_ns": 2989750.0,
+        "group_ns": 127917.0,
+        "ids_ns": 9279500.0,
+        "replay_ns": 13438.0,
+        "sign_prefix_ns": 5479.0
+      }
+    },
+    "clustered": {
+      "exact": {
+        "filter_ns": 2585854.0,
+        "group_ns": 132479.0,
+        "ids_ns": 10390167.0,
+        "replay_ns": 16646.0,
+        "sign_prefix_ns": 8479.0
+      },
+      "guard": {
+        "filter_ns": 2613228.5,
+        "group_ns": 125312.5,
+        "ids_ns": 9782729.5,
+        "replay_ns": 11667.0,
+        "sign_prefix_ns": 3250.5
+      },
+      "linked": {
+        "filter_ns": 2640104.0,
+        "group_ns": 129437.0,
+        "ids_ns": 9679979.5,
+        "replay_ns": 8708.5
+      },
+      "minority": {
+        "filter_ns": 2581125.0,
+        "group_ns": 125521.0,
+        "ids_ns": 10380958.0,
+        "replay_ns": 12896.0,
+        "sign_prefix_ns": 4479.0
+      },
+      "twice": {
+        "filter_ns": 2608083.0,
+        "group_ns": 126229.5,
+        "ids_ns": 9389562.5,
+        "replay_ns": 11312.5,
+        "sign_prefix_ns": 2896.0
+      }
+    },
+    "late": {
+      "exact": {
+        "filter_ns": 979437.5,
+        "group_ns": 59937.5,
+        "ids_ns": 5229395.5,
+        "replay_ns": 5646.0,
+        "sign_prefix_ns": 2396.0
+      },
+      "guard": {
+        "filter_ns": 966145.5,
+        "group_ns": 58458.5,
+        "ids_ns": 5001813.0,
+        "replay_ns": 5666.5,
+        "sign_prefix_ns": 2396.0
+      },
+      "linked": {
+        "filter_ns": 1029041.5,
+        "group_ns": 75500.0,
+        "ids_ns": 7608604.0,
+        "replay_ns": 16395.5
+      },
+      "minority": {
+        "filter_ns": 986208.5,
+        "group_ns": 59249.5,
+        "ids_ns": 5554625.0,
+        "replay_ns": 4520.5,
+        "sign_prefix_ns": 1020.5
+      },
+      "twice": {
+        "filter_ns": 968208.5,
+        "group_ns": 58729.0,
+        "ids_ns": 5380020.5,
+        "replay_ns": 5375.0,
+        "sign_prefix_ns": 2145.5
+      }
+    },
+    "no-first": {
+      "exact": {
+        "filter_ns": 492229.5,
+        "group_ns": 59666.5,
+        "ids_ns": 4967833.0,
+        "replay_ns": 3979.0,
+        "sign_prefix_ns": 270.5
+      },
+      "guard": {
+        "filter_ns": 471520.5,
+        "group_ns": 59187.5,
+        "ids_ns": 4332521.0,
+        "replay_ns": 3833.5,
+        "sign_prefix_ns": 291.5
+      },
+      "linked": {
+        "filter_ns": 494687.0,
+        "group_ns": 59333.5,
+        "ids_ns": 4445187.0,
+        "replay_ns": 3958.0
+      },
+      "minority": {
+        "filter_ns": 483937.5,
+        "group_ns": 59666.5,
+        "ids_ns": 4642000.0,
+        "replay_ns": 5083.0,
+        "sign_prefix_ns": 1646.0
+      },
+      "twice": {
+        "filter_ns": 484167.0,
+        "group_ns": 57458.5,
+        "ids_ns": 4755271.0,
+        "replay_ns": 3854.5,
+        "sign_prefix_ns": 209.0
+      }
+    },
+    "none": {
+      "exact": {
+        "filter_ns": 3580458.0,
+        "group_ns": 123479.0,
+        "ids_ns": 10796812.5,
+        "replay_ns": 8312.0,
+        "sign_prefix_ns": 4458.0
+      },
+      "guard": {
+        "filter_ns": 3677437.5,
+        "group_ns": 126854.5,
+        "ids_ns": 10980771.0,
+        "replay_ns": 7063.0,
+        "sign_prefix_ns": 3250.0
+      },
+      "linked": {
+        "filter_ns": 3674625.0,
+        "group_ns": 129458.5,
+        "ids_ns": 10563520.5,
+        "replay_ns": 4187.0
+      },
+      "minority": {
+        "filter_ns": 3661749.5,
+        "group_ns": 129312.5,
+        "ids_ns": 10643896.0,
+        "replay_ns": 6979.0,
+        "sign_prefix_ns": 3104.0
+      },
+      "twice": {
+        "filter_ns": 3620479.5,
+        "group_ns": 127896.0,
+        "ids_ns": 10523708.5,
+        "replay_ns": 6979.0,
+        "sign_prefix_ns": 3020.5
+      }
+    },
+    "tie": {
+      "exact": {
+        "filter_ns": 82541.5,
+        "group_ns": 29166.5,
+        "ids_ns": 2860500.0,
+        "replay_ns": 10625.0,
+        "sign_prefix_ns": 292.0
+      },
+      "guard": {
+        "filter_ns": 81791.5,
+        "group_ns": 29417.0,
+        "ids_ns": 3405208.5,
+        "replay_ns": 10708.0,
+        "sign_prefix_ns": 250.0
+      },
+      "linked": {
+        "filter_ns": 81770.5,
+        "group_ns": 29021.0,
+        "ids_ns": 3052583.0,
+        "replay_ns": 10562.5
+      },
+      "minority": {
+        "filter_ns": 82521.5,
+        "group_ns": 29166.5,
+        "ids_ns": 3790354.0,
+        "replay_ns": 10604.5,
+        "sign_prefix_ns": 292.0
+      },
+      "twice": {
+        "filter_ns": 80875.0,
+        "group_ns": 28854.0,
+        "ids_ns": 2866833.0,
+        "replay_ns": 10416.5,
+        "sign_prefix_ns": 208.0
+      }
+    },
+    "tight": {
+      "exact": {
+        "filter_ns": 88062.5,
+        "group_ns": 30646.5,
+        "ids_ns": 4083958.5,
+        "replay_ns": 7333.0,
+        "sign_prefix_ns": 312.5
+      },
+      "guard": {
+        "filter_ns": 78104.5,
+        "group_ns": 28938.0,
+        "ids_ns": 2811708.0,
+        "replay_ns": 7125.0,
+        "sign_prefix_ns": 208.5
+      },
+      "linked": {
+        "filter_ns": 78646.0,
+        "group_ns": 29437.5,
+        "ids_ns": 3127354.5,
+        "replay_ns": 7083.0
+      },
+      "minority": {
+        "filter_ns": 81958.5,
+        "group_ns": 29291.5,
+        "ids_ns": 3464687.5,
+        "replay_ns": 7291.5,
+        "sign_prefix_ns": 271.0
+      },
+      "twice": {
+        "filter_ns": 85624.5,
+        "group_ns": 29687.0,
+        "ids_ns": 2924812.5,
+        "replay_ns": 13875.0,
+        "sign_prefix_ns": 208.0
+      }
+    },
+    "yes-first": {
+      "exact": {
+        "filter_ns": 974083.5,
+        "group_ns": 59917.0,
+        "ids_ns": 6620812.5,
+        "replay_ns": 4042.0,
+        "sign_prefix_ns": 313.0
+      },
+      "guard": {
+        "filter_ns": 971021.0,
+        "group_ns": 59291.5,
+        "ids_ns": 4802979.5,
+        "replay_ns": 3896.0,
+        "sign_prefix_ns": 249.5
+      },
+      "linked": {
+        "filter_ns": 1004187.5,
+        "group_ns": 58458.0,
+        "ids_ns": 5985208.5,
+        "replay_ns": 16083.0
+      },
+      "minority": {
+        "filter_ns": 969063.0,
+        "group_ns": 57583.0,
+        "ids_ns": 4611729.0,
+        "replay_ns": 4625.0,
+        "sign_prefix_ns": 958.0
+      },
+      "twice": {
+        "filter_ns": 976375.0,
+        "group_ns": 59875.0,
+        "ids_ns": 6377000.0,
+        "replay_ns": 4000.0,
+        "sign_prefix_ns": 250.0
+      }
+    }
+  },
+  "diagnostics_per_cell": 10,
+  "failures": [],
+  "host": "shared-host",
+  "once_per_shape": {
+    "exact": {
+      "delta": -6143,
+      "inspected": 13322,
+      "marked": 10581,
+      "units": 23903
+    },
+    "guard": {
+      "delta": -11605,
+      "inspected": 7860,
+      "marked": 10581,
+      "units": 18441
+    },
+    "linked": {
+      "delta": -11273,
+      "inspected": 0,
+      "marked": 18773,
+      "units": 18773
+    },
+    "minority": {
+      "delta": 0,
+      "inspected": 19465,
+      "marked": 10581,
+      "units": 30046
+    },
+    "twice": {
+      "delta": -10242,
+      "inspected": 7858,
+      "marked": 11946,
+      "units": 19804
+    }
+  },
+  "structure": {
+    "all": {
+      "exact": {
+        "complement": true,
+        "delta": -2047,
+        "inspected": 2049,
+        "marked": 0,
+        "units": 2049
+      },
+      "guard": {
+        "complement": true,
+        "delta": -2730,
+        "inspected": 1366,
+        "marked": 0,
+        "units": 1366
+      },
+      "linked": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 0,
+        "marked": 4096,
+        "units": 4096
+      },
+      "minority": {
+        "complement": true,
+        "delta": 0,
+        "inspected": 4096,
+        "marked": 0,
+        "units": 4096
+      },
+      "twice": {
+        "complement": true,
+        "delta": -2730,
+        "inspected": 1366,
+        "marked": 0,
+        "units": 1366
+      }
+    },
+    "alternating": {
+      "exact": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 4096,
+        "marked": 2048,
+        "units": 6144
+      },
+      "guard": {
+        "complement": true,
+        "delta": -1365,
+        "inspected": 2731,
+        "marked": 2048,
+        "units": 4779
+      },
+      "linked": {
+        "complement": false,
+        "delta": -4096,
+        "inspected": 0,
+        "marked": 2048,
+        "units": 2048
+      },
+      "minority": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 4096,
+        "marked": 2048,
+        "units": 6144
+      },
+      "twice": {
+        "complement": true,
+        "delta": -1365,
+        "inspected": 2731,
+        "marked": 2048,
+        "units": 4779
+      }
+    },
+    "clustered": {
+      "exact": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 4096,
+        "marked": 2048,
+        "units": 6144
+      },
+      "guard": {
+        "complement": true,
+        "delta": -2730,
+        "inspected": 1366,
+        "marked": 2048,
+        "units": 3414
+      },
+      "linked": {
+        "complement": false,
+        "delta": -4096,
+        "inspected": 0,
+        "marked": 2048,
+        "units": 2048
+      },
+      "minority": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 4096,
+        "marked": 2048,
+        "units": 6144
+      },
+      "twice": {
+        "complement": true,
+        "delta": -2730,
+        "inspected": 1366,
+        "marked": 2048,
+        "units": 3414
+      }
+    },
+    "late": {
+      "exact": {
+        "complement": true,
+        "delta": 0,
+        "inspected": 1025,
+        "marked": 1024,
+        "units": 2049
+      },
+      "guard": {
+        "complement": true,
+        "delta": 0,
+        "inspected": 1025,
+        "marked": 1024,
+        "units": 2049
+      },
+      "linked": {
+        "complement": false,
+        "delta": 1023,
+        "inspected": 0,
+        "marked": 3072,
+        "units": 3072
+      },
+      "minority": {
+        "complement": true,
+        "delta": 0,
+        "inspected": 1025,
+        "marked": 1024,
+        "units": 2049
+      },
+      "twice": {
+        "complement": true,
+        "delta": 0,
+        "inspected": 1025,
+        "marked": 1024,
+        "units": 2049
+      }
+    },
+    "no-first": {
+      "exact": {
+        "complement": false,
+        "delta": -1024,
+        "inspected": 1,
+        "marked": 1024,
+        "units": 1025
+      },
+      "guard": {
+        "complement": false,
+        "delta": -1024,
+        "inspected": 1,
+        "marked": 1024,
+        "units": 1025
+      },
+      "linked": {
+        "complement": false,
+        "delta": -1025,
+        "inspected": 0,
+        "marked": 1024,
+        "units": 1024
+      },
+      "minority": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 1025,
+        "marked": 1024,
+        "units": 2049
+      },
+      "twice": {
+        "complement": false,
+        "delta": -1024,
+        "inspected": 1,
+        "marked": 1024,
+        "units": 1025
+      }
+    },
+    "none": {
+      "exact": {
+        "complement": false,
+        "delta": -2048,
+        "inspected": 2048,
+        "marked": 0,
+        "units": 2048
+      },
+      "guard": {
+        "complement": false,
+        "delta": -2730,
+        "inspected": 1366,
+        "marked": 0,
+        "units": 1366
+      },
+      "linked": {
+        "complement": false,
+        "delta": -4096,
+        "inspected": 0,
+        "marked": 0,
+        "units": 0
+      },
+      "minority": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 4096,
+        "marked": 0,
+        "units": 4096
+      },
+      "twice": {
+        "complement": false,
+        "delta": -2730,
+        "inspected": 1366,
+        "marked": 0,
+        "units": 1366
+      }
+    },
+    "tie": {
+      "exact": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 3,
+        "marked": 2048,
+        "units": 2051
+      },
+      "guard": {
+        "complement": true,
+        "delta": -2,
+        "inspected": 1,
+        "marked": 2048,
+        "units": 2049
+      },
+      "linked": {
+        "complement": false,
+        "delta": -3,
+        "inspected": 0,
+        "marked": 2048,
+        "units": 2048
+      },
+      "minority": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 3,
+        "marked": 2048,
+        "units": 2051
+      },
+      "twice": {
+        "complement": true,
+        "delta": -2,
+        "inspected": 1,
+        "marked": 2048,
+        "units": 2049
+      }
+    },
+    "tight": {
+      "exact": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 3,
+        "marked": 1365,
+        "units": 1368
+      },
+      "guard": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 3,
+        "marked": 1365,
+        "units": 1368
+      },
+      "linked": {
+        "complement": false,
+        "delta": -3,
+        "inspected": 0,
+        "marked": 1365,
+        "units": 1365
+      },
+      "minority": {
+        "complement": false,
+        "delta": 0,
+        "inspected": 3,
+        "marked": 1365,
+        "units": 1368
+      },
+      "twice": {
+        "complement": true,
+        "delta": 1363,
+        "inspected": 1,
+        "marked": 2730,
+        "units": 2731
+      }
+    },
+    "yes-first": {
+      "exact": {
+        "complement": true,
+        "delta": -1024,
+        "inspected": 1,
+        "marked": 1024,
+        "units": 1025
+      },
+      "guard": {
+        "complement": true,
+        "delta": -1024,
+        "inspected": 1,
+        "marked": 1024,
+        "units": 1025
+      },
+      "linked": {
+        "complement": false,
+        "delta": 1023,
+        "inspected": 0,
+        "marked": 3072,
+        "units": 3072
+      },
+      "minority": {
+        "complement": true,
+        "delta": 0,
+        "inspected": 1025,
+        "marked": 1024,
+        "units": 2049
+      },
+      "twice": {
+        "complement": true,
+        "delta": -1024,
+        "inspected": 1,
+        "marked": 1024,
+        "units": 1025
+      }
+    }
+  },
+  "verified": 495
+}
