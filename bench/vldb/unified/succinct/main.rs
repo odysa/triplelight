@@ -190,17 +190,33 @@ fn main() {
     let args: Vec<_> = env::args().collect();
     assert!(
         args.len() == 4 || args.len() == 5,
-        "usage: succinct <uniform|repeated|skew|sparse|tagged> <triples> <probes> [build]"
+        "usage: succinct <uniform|repeated|skew|sparse|tagged|@rows.bin> <triples> <probes> [build]"
     );
     let n: u64 = args[2].parse().unwrap();
     let q: usize = args[3].parse().unwrap();
     assert!(n > 0 && q > 0);
-    let rows = graph(&args[1], n);
+    let (name, rows) = if let Some(filename) = args[1].strip_prefix('@') {
+        let bytes = std::fs::read(filename).unwrap();
+        assert_eq!(bytes.len() as u64, n * 24);
+        let rows: Vec<Triple> = bytes
+            .chunks_exact(24)
+            .map(|r| {
+                std::array::from_fn(|i| u64::from_le_bytes(r[i * 8..i * 8 + 8].try_into().unwrap()))
+            })
+            .collect();
+        assert!(
+            rows.windows(2).all(|r| r[0] < r[1]),
+            "expected distinct ascending SPO"
+        );
+        ("dump", rows)
+    } else {
+        (args[1].as_str(), graph(&args[1], n))
+    };
     println!(
         "# index={} metered={} fixture={} n={n} probes={q}",
         Relation::NAME,
         Relation::METERED,
-        args[1]
+        name
     );
     let start = Instant::now();
     let index = Relation::build(black_box(&rows));
@@ -232,6 +248,18 @@ fn main() {
     {
         let mut reference = rows.clone();
         reference.sort_unstable_by_key(|&t| key(order, t));
+        let mut largest = 0;
+        let mut pairs = 0;
+        for group in
+            reference.chunk_by(|l, r| l[order[0]] == r[order[0]] && l[order[1]] == r[order[1]])
+        {
+            pairs += 1;
+            largest = largest.max(group.len());
+        }
+        let distinct = reference
+            .chunk_by(|l, r| l[order[0]] == r[order[0]])
+            .count();
+        println!("# order={name} leading={distinct} pairs={pairs} max_degree={largest}");
         let mut scan = Metric::default();
         let mut i = 0;
         scan.query(|w| {
