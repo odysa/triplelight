@@ -1,0 +1,1691 @@
+{
+  "agreement": {
+    "cases": 2658,
+    "conflicts": {},
+    "evidence": "d27f3256c4ef97d711a2f841402c5cfda73c04f3fa2dd41a78b8bb8f1806f998",
+    "exact_inputs": {
+      "blank_526": 1,
+      "jena_blank": 28,
+      "optional": 47,
+      "typed": 1219
+    },
+    "overlap": {
+      "also_above_threshold": 4,
+      "optional": 29
+    },
+    "retained": {
+      "blank_526": 1,
+      "jena_blank": 28,
+      "jena_threshold": 812,
+      "optional": 18,
+      "typed": 1219,
+      "unknown": 580
+    },
+    "thresholds": 816
+  },
+  "caps": [
+    {
+      "both": 832,
+      "bytes_only": 149,
+      "max_bytes": 1048576,
+      "max_rows": 100000,
+      "rows_only": 0,
+      "upper_bound": 1677
+    },
+    {
+      "both": 12,
+      "bytes_only": 0,
+      "max_bytes": 33554432,
+      "max_rows": 100000,
+      "rows_only": 820,
+      "upper_bound": 1826
+    },
+    {
+      "both": 7,
+      "bytes_only": 0,
+      "max_bytes": 268435456,
+      "max_rows": 100000,
+      "rows_only": 825,
+      "upper_bound": 1826
+    },
+    {
+      "both": 0,
+      "bytes_only": 0,
+      "max_bytes": null,
+      "max_rows": 100000,
+      "rows_only": 832,
+      "upper_bound": 1826
+    },
+    {
+      "both": 11,
+      "bytes_only": 970,
+      "max_bytes": 1048576,
+      "max_rows": 1000000,
+      "rows_only": 0,
+      "upper_bound": 1677
+    },
+    {
+      "both": 11,
+      "bytes_only": 1,
+      "max_bytes": 33554432,
+      "max_rows": 1000000,
+      "rows_only": 0,
+      "upper_bound": 2646
+    },
+    {
+      "both": 7,
+      "bytes_only": 0,
+      "max_bytes": 268435456,
+      "max_rows": 1000000,
+      "rows_only": 4,
+      "upper_bound": 2647
+    },
+    {
+      "both": 0,
+      "bytes_only": 0,
+      "max_bytes": null,
+      "max_rows": 1000000,
+      "rows_only": 11,
+      "upper_bound": 2647
+    },
+    {
+      "both": 0,
+      "bytes_only": 981,
+      "max_bytes": 1048576,
+      "max_rows": null,
+      "rows_only": 0,
+      "upper_bound": 1677
+    },
+    {
+      "both": 0,
+      "bytes_only": 12,
+      "max_bytes": 33554432,
+      "max_rows": null,
+      "rows_only": 0,
+      "upper_bound": 2646
+    },
+    {
+      "both": 0,
+      "bytes_only": 7,
+      "max_bytes": 268435456,
+      "max_rows": null,
+      "rows_only": 0,
+      "upper_bound": 2651
+    },
+    {
+      "both": 0,
+      "bytes_only": 0,
+      "max_bytes": null,
+      "max_rows": null,
+      "rows_only": 0,
+      "upper_bound": 2658
+    }
+  ],
+  "comparison": {
+    "additional": 28,
+    "blank_inputs": 29,
+    "checked": 29,
+    "overlap_delivery": 1,
+    "upper_bound": 1798
+  },
+  "controls": {
+    "contrasts": {
+      "c2rpqs/464/standard/both": {
+        "peak_reserved_bytes": [
+          1158992,
+          1158992
+        ],
+        "status": {
+          "ok": 2
+        }
+      },
+      "c2rpqs/464/standard/point": {
+        "peak_reserved_bytes": [
+          2750800,
+          458776
+        ],
+        "status": {
+          "ok": 1,
+          "timeout": 1
+        }
+      },
+      "c2rpqs/464/standard/unset": {
+        "peak_reserved_bytes": [
+          0,
+          0
+        ],
+        "status": {
+          "memory_limit": 2
+        }
+      },
+      "c2rpqs/526/standard/both": {
+        "peak_reserved_bytes": [
+          176159704,
+          176159704
+        ],
+        "status": {
+          "oversized_rows": 2
+        }
+      },
+      "c2rpqs/526/standard/unset": {
+        "peak_reserved_bytes": [
+          156119600,
+          156119600
+        ],
+        "status": {
+          "oversized_rows": 2
+        }
+      },
+      "c2rpqs/526/wide/both": {
+        "peak_reserved_bytes": [
+          176159704,
+          176159704
+        ],
+        "status": {
+          "ok": 2
+        }
+      },
+      "c2rpqs/526/wide/unset": {
+        "peak_reserved_bytes": [
+          156119600,
+          156119600
+        ],
+        "status": {
+          "ok": 2
+        }
+      }
+    },
+    "panel": 38,
+    "revision": "407d531f657b768fb696d8e4075e2d76d00027ec",
+    "sha256": "61c5267b07b09cc1e50efbd19a08ad528229933e0e84f5996b8acb5b58625b9d"
+  },
+  "corpus": {
+    "assigned": 2658,
+    "delivery_excluded": 832,
+    "exact": {
+      "buffer_bytes": 41804711437688,
+      "buffer_cap": 7,
+      "buffer_only": 0,
+      "checked": 1266,
+      "delivery": 20,
+      "json_bytes": 71050323508419,
+      "json_cap": 12,
+      "json_only": 0,
+      "row_cap": 20,
+      "rows": 744952090530
+    },
+    "sources": {
+      "exact": 1266,
+      "threshold": 812,
+      "unknown": 580
+    },
+    "threshold": {
+      "buffer_bytes": 3403234032,
+      "buffer_cap": 0,
+      "buffer_only": 0,
+      "checked": 812,
+      "delivery": 812,
+      "json_bytes": 4899293818,
+      "json_cap": 0,
+      "json_only": 0,
+      "row_cap": 812,
+      "rows": 81200812
+    },
+    "upper_bound": 1826
+  },
+  "families": {
+    "c2rpqs": {
+      "assigned": 539,
+      "delivery_excluded": 78,
+      "exact": {
+        "buffer_bytes": 171684040,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 341,
+        "delivery": 2,
+        "json_bytes": 290760159,
+        "json_cap": 2,
+        "json_only": 0,
+        "row_cap": 2,
+        "rows": 4115761
+      },
+      "sources": {
+        "exact": 341,
+        "threshold": 76,
+        "unknown": 122
+      },
+      "threshold": {
+        "buffer_bytes": 325603256,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 76,
+        "delivery": 76,
+        "json_bytes": 570109940,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 76,
+        "rows": 7600076
+      },
+      "upper_bound": 461
+    },
+    "multiple_bgps": {
+      "assigned": 681,
+      "delivery_excluded": 300,
+      "exact": {
+        "buffer_bytes": 52771760,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 178,
+        "delivery": 0,
+        "json_bytes": 99132884,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 0,
+        "rows": 1157885
+      },
+      "sources": {
+        "exact": 178,
+        "threshold": 300,
+        "unknown": 203
+      },
+      "threshold": {
+        "buffer_bytes": 1336813368,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 300,
+        "delivery": 300,
+        "json_bytes": 2450141556,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 300,
+        "rows": 30000300
+      },
+      "upper_bound": 381
+    },
+    "opts": {
+      "assigned": 498,
+      "delivery_excluded": 191,
+      "exact": {
+        "buffer_bytes": 41804307109904,
+        "buffer_cap": 7,
+        "buffer_only": 0,
+        "checked": 130,
+        "delivery": 18,
+        "json_bytes": 71049742125070,
+        "json_cap": 10,
+        "json_only": 0,
+        "row_cap": 18,
+        "rows": 744941261455
+      },
+      "sources": {
+        "exact": 130,
+        "threshold": 173,
+        "unknown": 195
+      },
+      "threshold": {
+        "buffer_bytes": 844808448,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 173,
+        "delivery": 173,
+        "json_bytes": 800318308,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 173,
+        "rows": 17300173
+      },
+      "upper_bound": 307
+    },
+    "paths": {
+      "assigned": 660,
+      "delivery_excluded": 187,
+      "exact": {
+        "buffer_bytes": 139930832,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 413,
+        "delivery": 0,
+        "json_bytes": 144659922,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 0,
+        "rows": 4369146
+      },
+      "sources": {
+        "exact": 413,
+        "threshold": 187,
+        "unknown": 60
+      },
+      "threshold": {
+        "buffer_bytes": 612006120,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 187,
+        "delivery": 187,
+        "json_bytes": 669815946,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 187,
+        "rows": 18700187
+      },
+      "upper_bound": 473
+    },
+    "single_bgps": {
+      "assigned": 280,
+      "delivery_excluded": 76,
+      "exact": {
+        "buffer_bytes": 39941152,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 204,
+        "delivery": 0,
+        "json_bytes": 46830384,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 0,
+        "rows": 1186283
+      },
+      "sources": {
+        "exact": 204,
+        "threshold": 76
+      },
+      "threshold": {
+        "buffer_bytes": 284002840,
+        "buffer_cap": 0,
+        "buffer_only": 0,
+        "checked": 76,
+        "delivery": 76,
+        "json_bytes": 408908068,
+        "json_cap": 0,
+        "json_only": 0,
+        "row_cap": 76,
+        "rows": 7600076
+      },
+      "upper_bound": 204
+    }
+  },
+  "format": "wd-output-limits-v1",
+  "limits": {
+    "buffer": 1073741824,
+    "bytes": 33554432,
+    "rows": 100000
+  },
+  "logs": {
+    "full-crj1-http-meeting": {
+      "all": {
+        "assigned": 2658,
+        "attempt_wall_ns": {
+          "delivery_excluded": 1115509378812,
+          "no_exclusion": 318328566974,
+          "unresolved": 1170803796872
+        },
+        "contradictions": {},
+        "extra_native_exclusions": 0,
+        "independent_floors": {
+          "buffer_bytes": 41808114671720,
+          "buffer_cap": 7,
+          "buffer_only": 0,
+          "checked": 2078,
+          "delivery": 832,
+          "json_bytes": 71055222802237,
+          "json_cap": 12,
+          "json_only": 0,
+          "row_cap": 832,
+          "rows": 745033291342
+        },
+        "references": {
+          "exact": 1266,
+          "threshold": 812,
+          "unknown": 580
+        },
+        "statuses": {
+          "memory_limit": 752,
+          "ok": 1211,
+          "oversized_bytes": 532,
+          "oversized_rows": 116,
+          "timeout": 3,
+          "unsupported_bnode": 44
+        },
+        "typed": {
+          "match": 1211
+        },
+        "unverified_exact": {},
+        "worker_sizes": {
+          "agree": 1211,
+          "no_size": 1447
+        }
+      },
+      "by_stage": {
+        "delivery_limit": {
+          "assigned": 648,
+          "attempt_wall_ns": {
+            "delivery_excluded": 919238259187,
+            "unresolved": 390203049207
+          },
+          "delivery_excluded": 488
+        },
+        "execution_limit": {
+          "assigned": 755,
+          "attempt_wall_ns": {
+            "delivery_excluded": 196271119625,
+            "no_exclusion": 2745613852,
+            "unresolved": 748896034958
+          },
+          "delivery_excluded": 344
+        },
+        "typed": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 307522843690
+          },
+          "delivery_excluded": 0
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 8060109432,
+            "unresolved": 31704712707
+          },
+          "delivery_excluded": 0
+        }
+      },
+      "by_status": {
+        "memory_limit": {
+          "assigned": 752,
+          "attempt_wall_ns": {
+            "delivery_excluded": 196271119625,
+            "no_exclusion": 2745613852,
+            "unresolved": 568889716551
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 41805151646456,
+            "buffer_cap": 7,
+            "buffer_only": 0,
+            "checked": 351,
+            "delivery": 344,
+            "json_bytes": 71051899455421,
+            "json_cap": 7,
+            "json_only": 0,
+            "row_cap": 344,
+            "rows": 744961660097
+          },
+          "references": {
+            "exact": 14,
+            "threshold": 337,
+            "unknown": 401
+          },
+          "statuses": {
+            "memory_limit": 752
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 752
+          }
+        },
+        "ok": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 307522843690
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 324251584,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1211,
+            "delivery": 0,
+            "json_bytes": 431817113,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 8880047
+          },
+          "references": {
+            "exact": 1211
+          },
+          "statuses": {
+            "ok": 1211
+          },
+          "typed": {
+            "match": 1211
+          },
+          "unverified_exact": {},
+          "worker_sizes": {
+            "agree": 1211
+          }
+        },
+        "oversized_bytes": {
+          "assigned": 532,
+          "attempt_wall_ns": {
+            "delivery_excluded": 789025092620,
+            "unresolved": 361954757914
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 2263141704,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 387,
+            "delivery": 387,
+            "json_bytes": 2461313130,
+            "json_cap": 5,
+            "json_only": 0,
+            "row_cap": 387,
+            "rows": 52026273
+          },
+          "references": {
+            "exact": 12,
+            "threshold": 375,
+            "unknown": 145
+          },
+          "statuses": {
+            "oversized_bytes": 532
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 532
+          }
+        },
+        "oversized_rows": {
+          "assigned": 116,
+          "attempt_wall_ns": {
+            "delivery_excluded": 130213166567,
+            "unresolved": 28248291293
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 350102224,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 101,
+            "delivery": 101,
+            "json_bytes": 404560586,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 101,
+            "rows": 10192570
+          },
+          "references": {
+            "exact": 1,
+            "threshold": 100,
+            "unknown": 15
+          },
+          "statuses": {
+            "oversized_rows": 116
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 116
+          }
+        },
+        "timeout": {
+          "assigned": 3,
+          "attempt_wall_ns": {
+            "unresolved": 180006318407
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {},
+          "references": {
+            "unknown": 3
+          },
+          "statuses": {
+            "timeout": 3
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 3
+          }
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 8060109432,
+            "unresolved": 31704712707
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 25529752,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 28,
+            "delivery": 0,
+            "json_bytes": 25655987,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 532355
+          },
+          "references": {
+            "exact": 28,
+            "unknown": 16
+          },
+          "statuses": {
+            "unsupported_bnode": 44
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 44
+          }
+        }
+      },
+      "controls": {
+        "c2rpqs/464": "memory_limit",
+        "c2rpqs/526": "oversized_bytes"
+      },
+      "run": {
+        "archive_sha256": "1065596cb7d2f21d9c04057df87aa2dd6aef8a2e4a63403345c1ac77c334520e",
+        "binary_sha256": "406ba7a2fea7152b7bb56ff5922d15aa0cee0b40223e3ee9e5508ef73559f577",
+        "boot_sha256": "8d225b02b129ec86300da75f3c97e9c1056c40585243aacede72aa78ca65034d",
+        "diagnostic": false,
+        "mode": "http",
+        "policy": "meeting",
+        "protocol": "crj-corpus-v1",
+        "revision": "83c9f768a2339058bbb1a0d44c41803fffdf7194",
+        "settings": {
+          "crj": "meeting",
+          "dispatch_log": false
+        }
+      }
+    },
+    "full-crj1-ids-meeting": {
+      "all": {
+        "assigned": 2658,
+        "attempt_wall_ns": {
+          "delivery_excluded": 841682306166,
+          "no_exclusion": 326110344154,
+          "unresolved": 1182766709255
+        },
+        "contradictions": {},
+        "extra_native_exclusions": 159,
+        "independent_floors": {
+          "buffer_bytes": 41808114671720,
+          "buffer_cap": 7,
+          "buffer_only": 0,
+          "checked": 2078,
+          "delivery": 832,
+          "json_bytes": 71055222802237,
+          "json_cap": 12,
+          "json_only": 0,
+          "row_cap": 832,
+          "rows": 745033291342
+        },
+        "references": {
+          "exact": 1266,
+          "threshold": 812,
+          "unknown": 580
+        },
+        "statuses": {
+          "memory_limit": 752,
+          "ok": 1211,
+          "oversized_bytes": 1,
+          "oversized_rows": 646,
+          "timeout": 4,
+          "unsupported_bnode": 44
+        },
+        "typed": {
+          "match": 1211
+        },
+        "unverified_exact": {
+          "buffer_bytes": 143149801920,
+          "buffer_cap": 30,
+          "buffer_only": 0,
+          "checked": 650,
+          "delivery": 633,
+          "json_bytes": 194499818994,
+          "json_cap": 408,
+          "json_only": 0,
+          "row_cap": 633,
+          "rows": 3340229005
+        },
+        "worker_sizes": {
+          "above_threshold": 474,
+          "agree": 1252,
+          "no_size": 756,
+          "unverified": 176
+        }
+      },
+      "by_stage": {
+        "delivery_limit": {
+          "assigned": 647,
+          "attempt_wall_ns": {
+            "delivery_excluded": 572174808681,
+            "unresolved": 344085926344
+          },
+          "delivery_excluded": 487
+        },
+        "execution_limit": {
+          "assigned": 756,
+          "attempt_wall_ns": {
+            "delivery_excluded": 269507497485,
+            "no_exclusion": 2771242034,
+            "unresolved": 801475273972
+          },
+          "delivery_excluded": 345
+        },
+        "typed": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 316416064253
+          },
+          "delivery_excluded": 0
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 6923037867,
+            "unresolved": 37205508939
+          },
+          "delivery_excluded": 0
+        }
+      },
+      "by_status": {
+        "memory_limit": {
+          "assigned": 752,
+          "attempt_wall_ns": {
+            "delivery_excluded": 209439061889,
+            "no_exclusion": 2771242034,
+            "unresolved": 621465453574
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 41805151646456,
+            "buffer_cap": 7,
+            "buffer_only": 0,
+            "checked": 351,
+            "delivery": 344,
+            "json_bytes": 71051899455421,
+            "json_cap": 7,
+            "json_only": 0,
+            "row_cap": 344,
+            "rows": 744961660097
+          },
+          "references": {
+            "exact": 14,
+            "threshold": 337,
+            "unknown": 401
+          },
+          "statuses": {
+            "memory_limit": 752
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 752
+          }
+        },
+        "ok": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 316416064253
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 324251584,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1211,
+            "delivery": 0,
+            "json_bytes": 431817113,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 8880047
+          },
+          "references": {
+            "exact": 1211
+          },
+          "statuses": {
+            "ok": 1211
+          },
+          "typed": {
+            "match": 1211
+          },
+          "unverified_exact": {},
+          "worker_sizes": {
+            "agree": 1211
+          }
+        },
+        "oversized_bytes": {
+          "assigned": 1,
+          "attempt_wall_ns": {
+            "unresolved": 7819327572
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {},
+          "references": {
+            "unknown": 1
+          },
+          "statuses": {
+            "oversized_bytes": 1
+          },
+          "typed": {},
+          "unverified_exact": {
+            "buffer_bytes": 6267888,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1,
+            "delivery": 0,
+            "json_bytes": 16366226,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 87054
+          },
+          "worker_sizes": {
+            "unverified": 1
+          }
+        },
+        "oversized_rows": {
+          "assigned": 646,
+          "attempt_wall_ns": {
+            "delivery_excluded": 572174808681,
+            "unresolved": 336266598772
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 159,
+          "independent_floors": {
+            "buffer_bytes": 2607643872,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 487,
+            "delivery": 487,
+            "json_bytes": 2862573619,
+            "json_cap": 5,
+            "json_only": 0,
+            "row_cap": 487,
+            "rows": 62118842
+          },
+          "references": {
+            "exact": 13,
+            "threshold": 474,
+            "unknown": 159
+          },
+          "statuses": {
+            "oversized_rows": 646
+          },
+          "typed": {},
+          "unverified_exact": {
+            "buffer_bytes": 143128583336,
+            "buffer_cap": 30,
+            "buffer_only": 0,
+            "checked": 633,
+            "delivery": 633,
+            "json_bytes": 194456166909,
+            "json_cap": 408,
+            "json_only": 0,
+            "row_cap": 633,
+            "rows": 3339805149
+          },
+          "worker_sizes": {
+            "above_threshold": 474,
+            "agree": 13,
+            "unverified": 159
+          }
+        },
+        "timeout": {
+          "assigned": 4,
+          "attempt_wall_ns": {
+            "delivery_excluded": 60068435596,
+            "unresolved": 180009820398
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 5600056,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1,
+            "delivery": 1,
+            "json_bytes": 3300097,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 1,
+            "rows": 100001
+          },
+          "references": {
+            "threshold": 1,
+            "unknown": 3
+          },
+          "statuses": {
+            "timeout": 4
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 4
+          }
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 6923037867,
+            "unresolved": 37205508939
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 25529752,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 28,
+            "delivery": 0,
+            "json_bytes": 25655987,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 532355
+          },
+          "references": {
+            "exact": 28,
+            "unknown": 16
+          },
+          "statuses": {
+            "unsupported_bnode": 44
+          },
+          "typed": {},
+          "unverified_exact": {
+            "buffer_bytes": 14950696,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 16,
+            "delivery": 0,
+            "json_bytes": 27285859,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 336802
+          },
+          "worker_sizes": {
+            "agree": 28,
+            "unverified": 16
+          }
+        }
+      },
+      "controls": {
+        "c2rpqs/464": "memory_limit",
+        "c2rpqs/526": "oversized_rows"
+      },
+      "run": {
+        "archive_sha256": "c060d7cdbe6bd98bc4a860bee7546a63b76d1ee9121dcb1ebd2006839526113a",
+        "binary_sha256": "42d3eaacccef091b2caa83b7103df4caf90347cbe2d40e6e74adef1c8481fadc",
+        "boot_sha256": "8d225b02b129ec86300da75f3c97e9c1056c40585243aacede72aa78ca65034d",
+        "diagnostic": false,
+        "mode": "ids",
+        "policy": "meeting",
+        "protocol": "crj-corpus-v1",
+        "revision": "83c9f768a2339058bbb1a0d44c41803fffdf7194",
+        "settings": {
+          "crj": "meeting",
+          "dispatch_log": false
+        }
+      }
+    },
+    "full-crjmain-http-base": {
+      "all": {
+        "assigned": 2658,
+        "attempt_wall_ns": {
+          "delivery_excluded": 1166246297388,
+          "no_exclusion": 363847044664,
+          "unresolved": 1180689251581
+        },
+        "contradictions": {},
+        "extra_native_exclusions": 0,
+        "independent_floors": {
+          "buffer_bytes": 41808114671720,
+          "buffer_cap": 7,
+          "buffer_only": 0,
+          "checked": 2078,
+          "delivery": 832,
+          "json_bytes": 71055222802237,
+          "json_cap": 12,
+          "json_only": 0,
+          "row_cap": 832,
+          "rows": 745033291342
+        },
+        "references": {
+          "exact": 1266,
+          "threshold": 812,
+          "unknown": 580
+        },
+        "statuses": {
+          "memory_limit": 752,
+          "ok": 1211,
+          "oversized_bytes": 531,
+          "oversized_rows": 116,
+          "timeout": 4,
+          "unsupported_bnode": 44
+        },
+        "typed": {
+          "match": 1211
+        },
+        "unverified_exact": {},
+        "worker_sizes": {
+          "agree": 1211,
+          "no_size": 1447
+        }
+      },
+      "by_stage": {
+        "delivery_limit": {
+          "assigned": 647,
+          "attempt_wall_ns": {
+            "delivery_excluded": 907132661292,
+            "unresolved": 393047356860
+          },
+          "delivery_excluded": 487
+        },
+        "execution_limit": {
+          "assigned": 756,
+          "attempt_wall_ns": {
+            "delivery_excluded": 259113636096,
+            "no_exclusion": 2724888867,
+            "unresolved": 754720731612
+          },
+          "delivery_excluded": 345
+        },
+        "typed": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 353251908772
+          },
+          "delivery_excluded": 0
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 7870247025,
+            "unresolved": 32921163109
+          },
+          "delivery_excluded": 0
+        }
+      },
+      "by_status": {
+        "memory_limit": {
+          "assigned": 752,
+          "attempt_wall_ns": {
+            "delivery_excluded": 199046178292,
+            "no_exclusion": 2724888867,
+            "unresolved": 574700301982
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 41805151646456,
+            "buffer_cap": 7,
+            "buffer_only": 0,
+            "checked": 351,
+            "delivery": 344,
+            "json_bytes": 71051899455421,
+            "json_cap": 7,
+            "json_only": 0,
+            "row_cap": 344,
+            "rows": 744961660097
+          },
+          "references": {
+            "exact": 14,
+            "threshold": 337,
+            "unknown": 401
+          },
+          "statuses": {
+            "memory_limit": 752
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 752
+          }
+        },
+        "ok": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 353251908772
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 324251584,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1211,
+            "delivery": 0,
+            "json_bytes": 431817113,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 8880047
+          },
+          "references": {
+            "exact": 1211
+          },
+          "statuses": {
+            "ok": 1211
+          },
+          "typed": {
+            "match": 1211
+          },
+          "unverified_exact": {},
+          "worker_sizes": {
+            "agree": 1211
+          }
+        },
+        "oversized_bytes": {
+          "assigned": 531,
+          "attempt_wall_ns": {
+            "delivery_excluded": 784747479924,
+            "unresolved": 365331419387
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 2229062040,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 386,
+            "delivery": 386,
+            "json_bytes": 2393863736,
+            "json_cap": 4,
+            "json_only": 0,
+            "row_cap": 386,
+            "rows": 51316280
+          },
+          "references": {
+            "exact": 11,
+            "threshold": 375,
+            "unknown": 145
+          },
+          "statuses": {
+            "oversized_bytes": 531
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 531
+          }
+        },
+        "oversized_rows": {
+          "assigned": 116,
+          "attempt_wall_ns": {
+            "delivery_excluded": 122385181368,
+            "unresolved": 27715937473
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 350102224,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 101,
+            "delivery": 101,
+            "json_bytes": 404560586,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 101,
+            "rows": 10192570
+          },
+          "references": {
+            "exact": 1,
+            "threshold": 100,
+            "unknown": 15
+          },
+          "statuses": {
+            "oversized_rows": 116
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 116
+          }
+        },
+        "timeout": {
+          "assigned": 4,
+          "attempt_wall_ns": {
+            "delivery_excluded": 60067457804,
+            "unresolved": 180020429630
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 34079664,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1,
+            "delivery": 1,
+            "json_bytes": 67449394,
+            "json_cap": 1,
+            "json_only": 0,
+            "row_cap": 1,
+            "rows": 709993
+          },
+          "references": {
+            "exact": 1,
+            "unknown": 3
+          },
+          "statuses": {
+            "timeout": 4
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 4
+          }
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 7870247025,
+            "unresolved": 32921163109
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 25529752,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 28,
+            "delivery": 0,
+            "json_bytes": 25655987,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 532355
+          },
+          "references": {
+            "exact": 28,
+            "unknown": 16
+          },
+          "statuses": {
+            "unsupported_bnode": 44
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 44
+          }
+        }
+      },
+      "controls": {
+        "c2rpqs/464": "memory_limit",
+        "c2rpqs/526": "oversized_bytes"
+      },
+      "run": {
+        "archive_sha256": "93f4ab854949bda227d941a871f1850fe150c45180324e2d771d2ee87948b599",
+        "binary_sha256": "79163271da6a76e7c165f2669adf04b81588389c9dc330c50e9db0f791a10359",
+        "boot_sha256": "8d225b02b129ec86300da75f3c97e9c1056c40585243aacede72aa78ca65034d",
+        "diagnostic": false,
+        "mode": "http",
+        "policy": "base",
+        "protocol": "crj-corpus-v1",
+        "revision": "8627e703a1f897a7360f9139994cb28000a8c15a",
+        "settings": {}
+      }
+    },
+    "full-crjmain-ids-base": {
+      "all": {
+        "assigned": 2658,
+        "attempt_wall_ns": {
+          "delivery_excluded": 942264312632,
+          "no_exclusion": 434839114155,
+          "unresolved": 1322980744655
+        },
+        "contradictions": {},
+        "extra_native_exclusions": 159,
+        "independent_floors": {
+          "buffer_bytes": 41808114671720,
+          "buffer_cap": 7,
+          "buffer_only": 0,
+          "checked": 2078,
+          "delivery": 832,
+          "json_bytes": 71055222802237,
+          "json_cap": 12,
+          "json_only": 0,
+          "row_cap": 832,
+          "rows": 745033291342
+        },
+        "references": {
+          "exact": 1266,
+          "threshold": 812,
+          "unknown": 580
+        },
+        "statuses": {
+          "memory_limit": 751,
+          "ok": 1211,
+          "oversized_bytes": 1,
+          "oversized_rows": 645,
+          "timeout": 6,
+          "unsupported_bnode": 44
+        },
+        "typed": {
+          "match": 1211
+        },
+        "unverified_exact": {
+          "buffer_bytes": 143149801920,
+          "buffer_cap": 30,
+          "buffer_only": 0,
+          "checked": 650,
+          "delivery": 633,
+          "json_bytes": 194499818994,
+          "json_cap": 408,
+          "json_only": 0,
+          "row_cap": 633,
+          "rows": 3340229005
+        },
+        "worker_sizes": {
+          "above_threshold": 474,
+          "agree": 1251,
+          "no_size": 757,
+          "unverified": 176
+        }
+      },
+      "by_stage": {
+        "delivery_limit": {
+          "assigned": 646,
+          "attempt_wall_ns": {
+            "delivery_excluded": 597911264306,
+            "unresolved": 401148512351
+          },
+          "delivery_excluded": 486
+        },
+        "execution_limit": {
+          "assigned": 757,
+          "attempt_wall_ns": {
+            "delivery_excluded": 344353048326,
+            "no_exclusion": 2662399543,
+            "unresolved": 875938715267
+          },
+          "delivery_excluded": 346
+        },
+        "typed": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 420495733726
+          },
+          "delivery_excluded": 0
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 11680980886,
+            "unresolved": 45893517037
+          },
+          "delivery_excluded": 0
+        }
+      },
+      "by_status": {
+        "memory_limit": {
+          "assigned": 751,
+          "attempt_wall_ns": {
+            "delivery_excluded": 224221508448,
+            "no_exclusion": 2662399543,
+            "unresolved": 635930673669
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 41805151646456,
+            "buffer_cap": 7,
+            "buffer_only": 0,
+            "checked": 351,
+            "delivery": 344,
+            "json_bytes": 71051899455421,
+            "json_cap": 7,
+            "json_only": 0,
+            "row_cap": 344,
+            "rows": 744961660097
+          },
+          "references": {
+            "exact": 14,
+            "threshold": 337,
+            "unknown": 400
+          },
+          "statuses": {
+            "memory_limit": 751
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 751
+          }
+        },
+        "ok": {
+          "assigned": 1211,
+          "attempt_wall_ns": {
+            "no_exclusion": 420495733726
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 324251584,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1211,
+            "delivery": 0,
+            "json_bytes": 431817113,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 8880047
+          },
+          "references": {
+            "exact": 1211
+          },
+          "statuses": {
+            "ok": 1211
+          },
+          "typed": {
+            "match": 1211
+          },
+          "unverified_exact": {},
+          "worker_sizes": {
+            "agree": 1211
+          }
+        },
+        "oversized_bytes": {
+          "assigned": 1,
+          "attempt_wall_ns": {
+            "unresolved": 7074013519
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {},
+          "references": {
+            "unknown": 1
+          },
+          "statuses": {
+            "oversized_bytes": 1
+          },
+          "typed": {},
+          "unverified_exact": {
+            "buffer_bytes": 6267888,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 1,
+            "delivery": 0,
+            "json_bytes": 16366226,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 87054
+          },
+          "worker_sizes": {
+            "unverified": 1
+          }
+        },
+        "oversized_rows": {
+          "assigned": 645,
+          "attempt_wall_ns": {
+            "delivery_excluded": 597911264306,
+            "unresolved": 394074498832
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 159,
+          "independent_floors": {
+            "buffer_bytes": 2573564208,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 486,
+            "delivery": 486,
+            "json_bytes": 2795124225,
+            "json_cap": 4,
+            "json_only": 0,
+            "row_cap": 486,
+            "rows": 61408849
+          },
+          "references": {
+            "exact": 12,
+            "threshold": 474,
+            "unknown": 159
+          },
+          "statuses": {
+            "oversized_rows": 645
+          },
+          "typed": {},
+          "unverified_exact": {
+            "buffer_bytes": 143128583336,
+            "buffer_cap": 30,
+            "buffer_only": 0,
+            "checked": 633,
+            "delivery": 633,
+            "json_bytes": 194456166909,
+            "json_cap": 408,
+            "json_only": 0,
+            "row_cap": 633,
+            "rows": 3339805149
+          },
+          "worker_sizes": {
+            "above_threshold": 474,
+            "agree": 12,
+            "unverified": 159
+          }
+        },
+        "timeout": {
+          "assigned": 6,
+          "attempt_wall_ns": {
+            "delivery_excluded": 120131539878,
+            "unresolved": 240008041598
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 39679720,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 2,
+            "delivery": 2,
+            "json_bytes": 70749491,
+            "json_cap": 1,
+            "json_only": 0,
+            "row_cap": 2,
+            "rows": 809994
+          },
+          "references": {
+            "exact": 1,
+            "threshold": 1,
+            "unknown": 4
+          },
+          "statuses": {
+            "timeout": 6
+          },
+          "typed": {},
+          "unverified_exact": {},
+          "worker_sizes": {
+            "no_size": 6
+          }
+        },
+        "unsupported_bnode": {
+          "assigned": 44,
+          "attempt_wall_ns": {
+            "no_exclusion": 11680980886,
+            "unresolved": 45893517037
+          },
+          "contradictions": {},
+          "extra_native_exclusions": 0,
+          "independent_floors": {
+            "buffer_bytes": 25529752,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 28,
+            "delivery": 0,
+            "json_bytes": 25655987,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 532355
+          },
+          "references": {
+            "exact": 28,
+            "unknown": 16
+          },
+          "statuses": {
+            "unsupported_bnode": 44
+          },
+          "typed": {},
+          "unverified_exact": {
+            "buffer_bytes": 14950696,
+            "buffer_cap": 0,
+            "buffer_only": 0,
+            "checked": 16,
+            "delivery": 0,
+            "json_bytes": 27285859,
+            "json_cap": 0,
+            "json_only": 0,
+            "row_cap": 0,
+            "rows": 336802
+          },
+          "worker_sizes": {
+            "agree": 28,
+            "unverified": 16
+          }
+        }
+      },
+      "controls": {
+        "c2rpqs/464": "memory_limit",
+        "c2rpqs/526": "oversized_rows"
+      },
+      "run": {
+        "archive_sha256": "7c744e60efb661604ba7ce6fca897e63419004a38e1c1a08e5014c90dd544e9e",
+        "binary_sha256": "b1f0314ca2d0238927dd14faba3809c129e12903a2fb79d1e79c42408e5b07dd",
+        "boot_sha256": "8d225b02b129ec86300da75f3c97e9c1056c40585243aacede72aa78ca65034d",
+        "diagnostic": false,
+        "mode": "ids",
+        "policy": "base",
+        "protocol": "crj-corpus-v1",
+        "revision": "8627e703a1f897a7360f9139994cb28000a8c15a",
+        "settings": {}
+      }
+    }
+  },
+  "sources": {
+    "blank_526": {
+      "blank_cells": 1,
+      "blank_nodes": 1,
+      "normalized_bag_sha256": "4f6ddaada159b5771cd863a228430a31e74db870ae91978a55e2b9a3459ac12c",
+      "rows": 1193507
+    },
+    "earlier_hdt_sha256": "b8ed9f5dc288638e25713609962b21265cc6b31f0b50ce505b90e9ca4c2fd94c",
+    "jena_counts_sha256": "fbb698a6b6eaa30792e25b517d708a6743b99af1b128a0693acad65a9fe047e9",
+    "jena_sha256": "e98c84dc0dfa205dad4458d822d9e193e789a92fe3aace4593fce7dd00420aee",
+    "optional_sha256": "262ce8e4bfcf99f31d282c1156261458bfa7fae7d62ea46f050e9aa16d6347af",
+    "ordinary": {
+      "challenge_464": 1,
+      "earlier_hdt_only": 15,
+      "jena": 1065,
+      "supplement": 138
+    },
+    "supplement_sha256": "7a6215509cbb3887de9265daed57f51f6e8404694b7792f1efa1f03ee6a5099d"
+  },
+  "syntax": "d157ce6aa77b1cdb0ce5ecaa696efeff1ca1aeb9742fb50267127db0f857db11"
+}
