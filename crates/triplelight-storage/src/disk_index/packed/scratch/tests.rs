@@ -21,6 +21,25 @@ fn hold(pool: &Pool, bytes: usize, purpose: Reservation) -> Charge {
 }
 
 #[test]
+fn sequential_reader_allowance_covers_either_dominant_stage() {
+    // Two range arrays, candidates, survivors and one frame of masks.
+    let fixed = 32 * (4 * size_of::<usize>() + 24) + (4 << 10);
+    let single = Batching::Single(32);
+    assert_eq!(
+        filter_bytes(single, 70_000, [21_000, 9_000].into_iter()),
+        70_000 + fixed
+    );
+    assert_eq!(
+        filter_bytes(single, 21_000, [9_000, 70_000].into_iter()),
+        70_000 + fixed
+    );
+    assert_eq!(
+        filter_bytes(Batching::Rolling, 18_000, [].into_iter()),
+        18_000
+    );
+}
+
+#[test]
 fn whole_charges_win_and_short_peers_can_decline() {
     let (a, b, c) = (pool(BYTES), pool(LARGE), pool(SMALL));
     for (owner, peers) in [(&a, [&b, &c, &a]), (&b, [&b, &c, &a])] {
