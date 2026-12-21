@@ -6,6 +6,8 @@ with a small source mask. The experimental `TL_PACKED_RETAIN_SOURCE=spare`
 arm implements a narrow version of that policy. **It is disabled by
 default.** A deterministic native test below exposes a competing
 request that loses its grant while the source is pinned.
+The [deferred publication control](packed-source-commit.md) uses the
+same schedule to test a shorter pin lifetime.
 
 ```mermaid
 flowchart LR
@@ -32,12 +34,12 @@ Set the following options on a fresh process to enable the same
 physical configuration as the model.
 
 ```sh
-export TL_PACKED_TAIL=full TL_PACKED_LAYOUT=adaptive TL_PACKED_SCRATCH=single
+export TL_PACKED_TAIL=reuse TL_PACKED_LAYOUT=adaptive TL_PACKED_SCRATCH=single
 export TL_PACKED_REUSE=immediate TL_PACKED_RETAIN_SOURCE=spare
 export TL_PACKED_FILTER=progressive TL_PACKED_MULTI=progressive
 export TL_PACKED_OVERLAP=coverage TL_PACKED_SOURCE=all
 export TL_PACKED_BOUNDARY=edges TL_PACKED_TARGET_LIMIT=span
-export TL_PACKED_FETCH=off TL_PACKED_BORROW=0
+export TL_PACKED_FETCH=off TL_PACKED_BORROW=0 TL_PACKED_GUARD=owners RAYON_NUM_THREADS=1
 ```
 
 `TL_PACKED_SOURCE` selects physical projection readers. The separate

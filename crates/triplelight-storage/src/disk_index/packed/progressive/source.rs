@@ -1,5 +1,6 @@
 //! Opportunistic source projections have lower priority than workspace
 //! and ordinary target coverage. They share the same complete-owner proof.
+mod commit;
 use super::{
     BATCH_WORDS, BLOCK_ROWS, Coverage, Demand, DiskIndex, Key, MIN_ROWS, Policy, Reservation,
     Residents, TailRange, TermId, invalid, tracing,
@@ -10,12 +11,33 @@ use std::{
     sync::{Arc, OnceLock, atomic::Ordering},
 };
 
+#[derive(Clone, Copy, PartialEq)]
+enum Capture {
+    Off,
+    Spare,
+    Commit,
+}
+
+fn capture() -> Capture {
+    static MODE: OnceLock<Capture> = OnceLock::new();
+    *MODE.get_or_init(
+        || match std::env::var("TL_PACKED_RETAIN_SOURCE").as_deref() {
+            Ok("spare") if Policy::configured() == Policy::Immediate => Capture::Spare,
+            Ok("commit") if Policy::configured() == Policy::Immediate => Capture::Commit,
+            _ => Capture::Off,
+        },
+    )
+}
+
 pub(in crate::disk_index::packed) fn spare_enabled() -> bool {
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var("TL_PACKED_RETAIN_SOURCE").as_deref() == Ok("spare")
-            && Policy::configured() == Policy::Immediate
-    })
+    capture() != Capture::Off
+}
+
+/// The single batch merges adjacent fragments. Include returns the
+/// selected subset so a deferred capture can keep its exact complement.
+pub(in crate::disk_index::packed) trait SourceWords {
+    fn include(&mut self, word: u64, bits: u64) -> io::Result<u64>;
+    fn selected(&self) -> &[(u64, u64)];
 }
 
 pub(super) fn trace(state: &str, bytes: usize) {
@@ -79,6 +101,17 @@ pub(in crate::disk_index::packed) struct Source {
     ends: [TermId; 2],
 }
 
+/// A single validated, prepaid physical read or its exact replacement.
+struct Scan<'a> {
+    index: &'a DiskIndex<3>,
+    key: Key,
+    rows: &'a Range<u64>,
+    cap: usize,
+    ranks: Range<usize>,
+    first: u64,
+    last: u64,
+}
+
 impl DiskIndex<3> {
     /// Confirm that the omitted ranks on each side cannot own a single
     /// bit inside the closed clipping interval. A word may straddle a seam.
@@ -123,7 +156,7 @@ impl Source {
         span: &TailRange<'_>,
         bounds: [TermId; 2],
         check: &dyn Fn(),
-        mut add: impl FnMut(u64, u64) -> io::Result<()>,
+        batch: &mut impl SourceWords,
     ) -> io::Result<Option<usize>> {
         let TailRange::All(rows, cap) = span else {
             return Err(invalid("filtered source span"));
@@ -135,60 +168,102 @@ impl Source {
         if last.saturating_sub(first) >= BATCH_WORDS as u64 {
             return Ok(None);
         }
-        let Some(data) = index.admit_coverage(key, &self.full, Demand::Capture(self.ends))? else {
+        Coverage::validate(&self.full, rows, &[])?;
+        let ranks = index.source_owners(key, &self.full, rows, bounds)?;
+        let scan = Scan {
+            index,
+            key,
+            rows,
+            cap: *cap,
+            ranks,
+            first,
+            last,
+        };
+        if capture() == Capture::Commit {
+            return scan.deferred(&self.full, self.ends, bounds != self.ends, check, batch);
+        }
+        let Some(data) = index.admit_coverage(key, &self.full, Demand::Capture(self.ends, None))?
+        else {
             trace("refused", 0);
             return Ok(None);
         };
-        data.validate(rows, &[])?;
-        let mut ranks = index.source_owners(key, &self.full, rows, bounds)?;
-        let frames = ranks.len();
-        let complete = ranks.clone().all(|rank| {
+        scan.immediate(data, check, batch).map(Some)
+    }
+}
+
+impl Scan<'_> {
+    fn complete(&self, data: &Coverage) -> bool {
+        self.ranks.clone().all(|rank| {
             let (flags, bit) = data.flag(rank);
             flags.load(Ordering::Acquire) & bit != 0
-        });
+        })
+    }
+
+    fn report(&self, complete: bool) {
         if tracing() {
+            let frames = self.ranks.len();
             let state = if complete { "replay" } else { "capture" };
             eprintln!("packed_source_owners state={state} frames={frames}");
         }
-        if complete {
-            for word in first..=last {
-                if (word - first).is_multiple_of(64) {
-                    check();
-                }
-                let at = data
-                    .offset(word)
-                    .ok_or_else(|| invalid("source word outside mask"))?;
-                let bits = data.masks[at].load(Ordering::Relaxed);
-                if bits != 0 {
-                    // Adjacent owners may also have contributed to this
-                    // word. The caller clips to the proved bit interval.
-                    add(word, bits)?;
-                }
+    }
+
+    fn replay(
+        &self,
+        data: &Coverage,
+        check: &dyn Fn(),
+        batch: &mut impl SourceWords,
+    ) -> io::Result<usize> {
+        self.report(true);
+        for word in self.first..=self.last {
+            if (word - self.first).is_multiple_of(64) {
+                check();
             }
-            return Ok(Some(0));
+            let at = data
+                .offset(word)
+                .ok_or_else(|| invalid("source word outside mask"))?;
+            let bits = data.masks[at].load(Ordering::Relaxed);
+            if bits != 0 {
+                // Adjacent owners may also have contributed to this
+                // word. The caller clips to the proved bit interval.
+                batch.include(word, bits)?;
+            }
         }
+        Ok(0)
+    }
+
+    fn immediate(
+        mut self,
+        data: Arc<Coverage>,
+        check: &dyn Fn(),
+        batch: &mut impl SourceWords,
+    ) -> io::Result<usize> {
+        if self.complete(&data) {
+            return self.replay(&data, check, batch);
+        }
+        self.report(false);
         // The one-batch workspace already includes this staging frame.
         // It and the pin are gone before any target or output callback.
         let mut staging = Vec::with_capacity(BLOCK_ROWS as usize);
-        let direct = index.fold_tail(
-            key,
-            TailRange::All(rows.clone(), *cap),
+        let direct = self.index.fold_tail(
+            self.key,
+            TailRange::All(self.rows.clone(), self.cap),
             true,
             check,
             |frame| {
-                let rank = ranks
+                let rank = self
+                    .ranks
                     .next()
                     .ok_or_else(|| invalid("extra source fragment"))?;
                 data.publish(rank, frame, &mut staging)?;
                 for &(offset, bits) in &staging {
-                    add(data.base + offset as u64, bits)?;
+                    batch.include(data.base + offset as u64, bits)?;
                 }
                 Ok(())
             },
         )?;
-        if ranks.next().is_some() {
+        if self.ranks.next().is_some() {
             return Err(invalid("missing source fragment"));
         }
-        Ok(Some(direct))
+        Ok(direct)
     }
 }
