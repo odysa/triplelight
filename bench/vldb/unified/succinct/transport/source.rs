@@ -2,6 +2,11 @@
 //! makes the contiguous PS rows available to both PSO and SP scans.
 use super::{footprint, scale, width, Sink, Source};
 use crate::contract::Work;
+mod bounded;
+
+pub(super) fn limited() -> bool {
+    std::env::var("TL_SUCCINCT_SOURCE").as_deref() == Ok("bounded")
+}
 
 /// Local to one subject. Distinct (O,P) pairs fit in one or
 /// two u32 slots, including non-power-of-two domain sizes.

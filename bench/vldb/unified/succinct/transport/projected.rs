@@ -40,6 +40,7 @@ impl Relation {
         }
         let mut send = self.translator(bitmap, out);
         if merge
+            && (order != [1, 2, 0] || !super::source::limited())
             && prefix.is_empty()
             && order[0] != 2
             && self.read_forks(order, budget, w, &mut send)

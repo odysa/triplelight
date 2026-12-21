@@ -3801,3 +3801,76 @@ shortfall, all 63 changes in a page, a transition across a 16-bit
 subject boundary, real 33-bit joint domain widths, detached controls,
 prefix stops and unbounded output. These are capacity and correctness
 results. The extra lookup and tighter routing plane may add latency.
+
+## A63 · Bounded source scans and six-order envelope
+
+Under `TL_SUCCINCT_SOURCE=bounded`, the unsigned source scan inverts
+the predicate matrix directly into u16 labels. The [new
+traversal](../bench/vldb/unified/succinct/transport/source/bounded.rs)
+supports SPO, SOP and PSO. Pair it with A62 for the wide object orders.
+POS uses the direct carry and skips a speculative restoration of PSO.
+
+```text
+Before   restore objects + SP u32 labels -> gather an entire S star -> sort
+A63      restore objects + SP u16 labels -> advance one list per P -> merge
+                                         -> scatter S low halves + counts -> PSO
+```
+
+**Invariants.** Let `r` index the next ordered PSO run for each predicate.
+In SPO order, advancing `r[p]` once per SP row consumes each run once.
+SOP has the same row traversal. At a subject with multiple predicates
+it merges the sorted runs with a heap holding at most one candidate per
+predicate. The tuple `(object, predicate, end)` orders candidates by the
+two remaining keys. Each pop advances only the winning predicate. A
+large degree does not imply large scratch memory. The heap can add CPU
+cost on short runs and uses `O(log P)` work per emitted value.
+
+For PSO, scatter just the low u16 of the subject into the PS ordinal and
+increment a counter for `(predicate, high subject half)`. Within each
+predicate, strictly increasing subject ordinals visit each high half in
+one contiguous run, allowing reconstruction from counts alone. Missing
+high halves have zero counts. Ties on one PS row retain the existing
+sorted object stream.
+
+**Capacity.** In units of u32 slots let `D = V(n)/4`, `H = ⌈m/2⌉` and
+`K = ⌈S/65536⌉`. The projected restore uses at most
+`n + ⌈n/2⌉ + 2D` including both live delimiter arrays. The following
+source phase has `n+D` slots for objects and one delimiter. Add `2H`
+for the two short label planes, then drop the auxiliary plane. The final
+phase adds `H+P` for SPO, `H+4P` for SOP or `2H+P(K+1)` for PSO to the
+same `n+D`. The maximum of these phases is sufficient. A single predicate
+needs no heap. POS uses at most `2n` slots, as do narrow object orders.
+Use A62's bound for wider pairs. The bound grows monotonically in `m`.
+The [calculator](../bench/vldb/unified/succinct/stream_budget.py) uses
+`m=n` when no SP census is available and includes a 64 KiB allowance.
+
+Run the exact controls and install the runtime profile in a shell with
+no other `TL_SUCCINCT_*` settings. `carry` enables bulk scans above the
+existing 32,768-row threshold. `merge` enables projected source recovery
+without the optional object map. No fast-path guarantee is made for a
+bound prefix, an interrupted scan, or a graph outside these conditions.
+
+```sh
+python3 -B -m unittest test_scale_budget test_stream_budget
+python3 -B stream_budget.py --rows 100000000 --sweep-mib 1792
+python3 -B stream_budget.py --rows 1253567798
+python3 -B stream_budget.py --rows 1253567798 --sweep-mib 1792  # refusal
+export TL_SUCCINCT_SWEEP=carry TL_SUCCINCT_SWEEP_MIB=9984
+export TL_SUCCINCT_WIDE=pages TL_SUCCINCT_SOURCE=bounded
+export TL_SUCCINCT_FORK_SCAN=merge TL_SUCCINCT_ROUTE=fan
+export TL_SUCCINCT_SPILL=pair TL_SUCCINCT_SELECT=table
+export TL_SUCCINCT_SEEK=pair TL_SUCCINCT_ALIGN=fork-merge
+```
+
+[100M](../bench/vldb/unified/succinct/results/stream-a63/sample.json)
+admits the 1,792 MiB sweep grant. The [full
+graph](../bench/vldb/unified/succinct/results/stream-a63/full.json)
+requires at most 9,825 MiB of sweep arrays rounded up. A 9,984 MiB grant
+and the 14,430,974,168-byte image ceiling leave 869,846,824 bytes in
+the 24 GiB address space. The smaller [1,792 MiB
+grant](../bench/vldb/unified/succinct/results/stream-a63/reject.json)
+is insufficient for complete coverage. This is a planning exercise.
+It assumes no other concurrent query in the process. Allocator slack,
+runtime reservation, producer and dictionary memory, output materialization
+and throughput need measurement. Build via A60 and reopen via A61 to
+avoid the two larger raw copies in the resident control.

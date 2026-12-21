@@ -114,6 +114,26 @@ impl Bits {
 }
 
 impl Matrix {
+    fn short_digits(&self, n: usize, low: usize, w: &mut Work) -> Vec<u16> {
+        let mut suffix = vec![0u16; n];
+        let mut next = vec![0u16; n];
+        for d in (low..self.layers.len()).rev() {
+            self.layers[d].suffixes(self.shift(d), &suffix, &mut next, w);
+            std::mem::swap(&mut suffix, &mut next);
+        }
+        suffix
+    }
+
+    /// The complete LSD predicate support fits one half-word per row.
+    pub(in super::super::super) fn short_labels(&self, n: usize, w: &mut Work) -> Vec<u16> {
+        debug_assert!(self.lsd && self.layers.len() <= 16);
+        if self.layers.is_empty() {
+            w.buffered += n as u64;
+            return vec![0; n];
+        }
+        self.short_digits(n, 0, w)
+    }
+
     /// While only 16 bits have been encountered, the two scratch planes
     /// together cost one u32 slot per edge. Widen once and reuse the
     /// freed half-plane for any remaining high digits.
@@ -126,13 +146,7 @@ impl Matrix {
         } else {
             self.layers.len().saturating_sub(16)
         };
-        let mut suffix = vec![0u16; n];
-        let mut next = vec![0u16; n];
-        for d in (low..self.layers.len()).rev() {
-            self.layers[d].suffixes(self.shift(d), &suffix, &mut next, w);
-            std::mem::swap(&mut suffix, &mut next);
-        }
-        drop(next);
+        let suffix = self.short_digits(n, low, w);
         if (1..=8).contains(&low) && Route::configured() == Route::Fan {
             return super::fan::gather(&self.layers[..low], &suffix, w);
         }

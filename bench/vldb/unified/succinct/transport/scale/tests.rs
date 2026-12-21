@@ -250,3 +250,119 @@ fn page_bounds_charge_uniform_mixed_and_declined_cases() {
     assert!(pages::Plan::price(0, 0, 0).is_none());
     assert_eq!(pages::Plan::price(513, 513, 1).unwrap().words(513), 257 + 9);
 }
+
+fn bounded_fixture(rows: &[Triple], axis: Orientation) {
+    let index = build(rows, axis, None);
+    let mut reference = rows.to_vec();
+    reference.dedup();
+    let n = reference.len();
+    let m = index.bands.axis().ones();
+    let p = index.domain[1].len();
+    let bins = index.domain[0].len().div_ceil(1 << 16);
+    let marks = (Bits::stream_bytes(n) / 4) as usize;
+    let half = m.div_ceil(2);
+    for (i, &order) in ORDERS[..3].iter().enumerate() {
+        let extra = [p, 4 * p, half + p * (bins + 1)][i];
+        let needs = n + half + half.max(extra);
+        let projected = index.bands.is_forked();
+        let exact = if projected {
+            (needs + marks).max(footprint(n) + 2 * marks)
+        } else {
+            needs.max(footprint(n))
+        };
+        reference.sort_unstable_by_key(|row| order.map(|j| row[j]));
+        for (budget, stop) in [(exact - 1, 0), (exact, 1), (exact, 17), (exact, usize::MAX)] {
+            let mut w = Work::default();
+            let mut seen = 0;
+            let mut sink = |codes: [u32; 3], w: &mut Work| {
+                assert!(stop > 0, "rejected plan emitted a row");
+                assert_eq!(
+                    reference[seen],
+                    std::array::from_fn(|j| index.domain[j].get(codes[j] as usize, w))
+                );
+                seen += 1;
+                seen < stop
+            };
+            let admitted = if projected {
+                if let Some((items, cuts, budget)) = index.bands.restore_forks(budget, &mut w) {
+                    let mut source = super::super::Source {
+                        index: &index,
+                        cuts: &cuts,
+                        budget,
+                        values: super::super::Values::Expanded(items),
+                    };
+                    source.bounded(order, &mut w, &mut sink)
+                } else {
+                    false
+                }
+            } else {
+                index
+                    .sweep(budget)
+                    .unwrap()
+                    .source()
+                    .bounded(order, &mut w, &mut sink)
+            };
+            assert_eq!(admitted, stop != 0);
+            assert_eq!(seen, stop.min(n));
+        }
+    }
+}
+
+#[test]
+fn bounded_source_restores_sparse_high_halves_and_merges_tied_lists() {
+    let mut rows: Vec<_> = (0..=131072).map(|s| [s, 1, s % 7]).collect();
+    rows.extend([
+        [0, 0, 11],
+        [0, 0, 15],
+        [0, 0, 15],
+        [0, 1, 11],
+        [131072, 0, 9],
+        [131072, u64::MAX, 9],
+    ]);
+    rows.sort_unstable();
+    for axis in [Orientation::Rows, Orientation::Ternary(Some(3))] {
+        bounded_fixture(&rows, axis);
+    }
+}
+
+#[test]
+fn bounded_source_charges_the_active_front_even_for_a_giant_star() {
+    let mut rows: Vec<_> = (0..=131072).map(|o| [u64::MAX, o % 3, o]).collect();
+    rows.extend([[0, 0, 0], [u64::MAX, 1, 0], [u64::MAX, 2, 0]]);
+    rows.sort_unstable();
+    bounded_fixture(&rows, Orientation::Rows);
+    bounded_fixture(&rows, Orientation::Ternary(None));
+    bounded_fixture(&wide_fixture(), Orientation::Rows);
+    bounded_fixture(&[[0, 0, 0]], Orientation::Rows);
+}
+
+#[test]
+fn six_orders_with_stream_configuration_do_not_need_a_scalar_fallback() {
+    if !super::super::source::limited()
+        || policy() != Some(true)
+        || std::env::var("TL_SUCCINCT_SWEEP").as_deref() != Ok("carry")
+        || std::env::var("TL_SUCCINCT_FORK_SCAN").as_deref() != Ok("merge")
+        || grant() < 400_000
+    {
+        return;
+    }
+    let mut rows: Vec<_> = (0..=131072).map(|s| [s, 1, s % 7]).collect();
+    rows.extend((0..=16384).map(|p| [91, p + 2, 3]));
+    rows.sort_unstable();
+    for axis in [Orientation::Rows, Orientation::Ternary(Some(2))] {
+        let index = build(&rows, axis, None);
+        let mut expected = rows.clone();
+        for order in ORDERS {
+            expected.sort_unstable_by_key(|row| order.map(|j| row[j]));
+            let mut seen = 0;
+            let mut w = Work::default();
+            assert!(index.try_transport(order, &[], &mut w, &mut |row| {
+                assert_eq!(row, expected[seen]);
+                seen += 1;
+                true
+            }));
+            assert_eq!(seen, rows.len());
+            assert_eq!(w.decoded, seen as u64);
+        }
+    }
+}

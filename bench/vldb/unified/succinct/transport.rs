@@ -53,6 +53,12 @@ impl Source<'_> {
     }
 
     fn read(&mut self, order: Order, w: &mut Work, emit: &mut Sink) -> bool {
+        if (order[0] == 0 || order == [1, 0, 2])
+            && source::limited()
+            && self.bounded(order, w, emit)
+        {
+            return true;
+        }
         if order[0] == 0 {
             return self.subjects_first(order[1] == 2, w, emit);
         }
