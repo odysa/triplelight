@@ -1153,6 +1153,7 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 #[cfg(test)]
 mod tests {
     mod ordered_optional;
+    mod product_count;
     mod reader;
     mod weighted_contract;
     use super::*;
