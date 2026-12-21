@@ -63,9 +63,11 @@ def input_file(graph, data, folder):
     return Path(name[1:]), n
 
 
-def probes(driver, image, packet, output):
+def probes(driver, image, packet, output, *, meet=None):
     command = ["/usr/bin/time", *timing(), "/usr/bin/nice", "-n", "16", driver, image, packet]
     env = dict(LC_ALL="C", TL_SUCCINCT_SEEK="pair")
+    if meet is not None:
+        env["TL_SUCCINCT_LANE_MEET"] = meet
     with output.open("xb") as fp:
         run = subprocess.run(command, env=env, stdout=fp, stderr=subprocess.PIPE, text=True)
     if run.returncode:
@@ -114,7 +116,7 @@ def record(graph, data, builder, driver, sweep, output):
                 image.unlink()
 
 
-def check_probes(path, packet, meta):
+def check_probes(path, packet, meta, *, signatures=None):
     require(digest(path) == meta["sha256"] and int(meta["rss"]) > 0, meta)
     times = {}
     work = {}
@@ -133,6 +135,8 @@ def check_probes(path, packet, meta):
                     key = row["family"] + "-" + row["op"]
                     times.setdefault(key, []).append(int(row["ns"]))
         require(next(reader, None) is None, "excess probe")
+    if signatures is not None:
+        signatures.update(work)
     return {key: (round(median(t)), sorted(t)[(95*len(t)-1)//100], sorted(t)[(99*len(t)-1)//100])
             for key, t in times.items()}
 

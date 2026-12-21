@@ -3100,3 +3100,48 @@ is needed to claim a lead over that layout. Run `python3 -B lane_sweep.py
 --graph regular` to audit. Rebuild with `--data <pilot-root> --builder
 <main> --sweep <transport_bench> --output <new-dir>`. The supplied A53
 reference set can be replaced explicitly with `--reference <folder>`.
+
+## A55. Synchronize two pullbacks before materializing either posting
+
+A53 can reject two different columns in one lane using the certificate
+alone. For different lanes its fallback inverts terminal occurrences
+separately. Both functions actually have the same active row domain.
+Set `TL_SUCCINCT_LANE_MEET=stream` for the A55 experiment, `bytes`
+for a byte-table control. The switch is relevant under direct reverse
+alignment, including `fork-merge`, on functional images.
+
+```text
+A53    left terminal   → inverse selects → merge ← inverse selects ← right terminal
+A55    left digit planes → pull 64 owner flags ─┐
+                                                ∧ → popcount or ascending IDs
+       right digit planes → pull 64 owner flags ┘
+```
+
+Within each function's symbol interval the terminal occurrences
+correspond to strictly increasing active rows. For each requested
+terminal subinterval, including a partial predicate slice, invert only
+its first and last position. Intersect the two resulting closed row
+ranges. No candidate can occur outside that intersection and every
+matching digit inside is still in the requested subinterval.
+
+For a range of at most one word, a digit plane yields an eligibility
+word `B`. Its selected child gets exactly `popcount(B)` consecutive
+positions, in the same order by stable partitioning. Inductively the
+child returns the matches of all remaining digits on that subsequence.
+Deposit those bits into the corresponding ones of `B`. The result
+identifies exactly the original positions carrying the requested
+symbol. The base case with no planes is all ones. The two traversals
+consume the same root word unconditionally, including when one side
+returns zero. Their output AND now operates in a common coordinate
+system. COUNT sums populations. Ordered enumeration repeatedly emits
+the least set bit, applies the monotone PS owner map and stops as soon
+as requested. There are no query-time lists or decoded triples.
+
+For alphabet widths `a,b≤32` and clipped length `z` the extra storage
+is one bounded gate state per level and recursion depth at most the
+larger width. Work after the four endpoint inversions is
+`O((a+b+1)(1+⌈z/64⌉))` fixed-word operations with a bounded deposit
+primitive, plus output. The `stream` implementation iterates selected
+bits in the deposit and `bytes` uses A36's byte table. The word-size
+constant matters. Sparse postings with a wide joint envelope can still
+be cheaper to meet by selecting only their hits.

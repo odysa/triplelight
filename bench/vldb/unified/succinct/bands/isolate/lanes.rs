@@ -6,9 +6,18 @@ use super::{
     Work,
 };
 use std::io;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 const LIMIT: usize = 32;
+
+fn pullback() -> Option<bool> {
+    static MODE: OnceLock<Option<bool>> = OnceLock::new();
+    *MODE.get_or_init(|| match std::env::var("TL_SUCCINCT_LANE_MEET").as_deref() {
+        Ok("stream") => Some(false),
+        Ok("bytes") => Some(true),
+        _ => None,
+    })
+}
 
 pub(super) enum Hits {
     Mask(Mask),
@@ -71,7 +80,7 @@ impl Hits {
     }
 
     /// Different labels in one lane cannot share an owner. Distinct
-    /// lanes still use the index's ordinary reverse meeting algorithm.
+    /// lanes share a coordinate space, even on partial terminal runs.
     pub(super) fn intersect(
         &self,
         x: Span,
@@ -106,6 +115,28 @@ impl Hits {
                 } else {
                     Some(common.len() as u64)
                 }
+            }
+            (
+                Self::Lane {
+                    index: a, digit: i, ..
+                },
+                Self::Lane {
+                    index: b, digit: j, ..
+                },
+            ) => {
+                let bytes = pullback()?;
+                if x.is_empty() || y.is_empty() {
+                    return Some(0);
+                }
+                // Coordinate monotonicity makes the outer owners exact
+                // bounds for every occurrence between the two cuts.
+                let lo = self.owner(x.start, w).max(other.owner(y.start, w));
+                let hi = self.owner(x.end - 1, w).min(other.owner(y.end - 1, w)) + 1;
+                Some(if bytes {
+                    Matrix::synchronized::<true>((a, *i), (b, *j), lo..hi, w, emit)
+                } else {
+                    Matrix::synchronized::<false>((a, *i), (b, *j), lo..hi, w, emit)
+                })
             }
             _ => None,
         }
