@@ -7,7 +7,7 @@ use std::hash::{BuildHasher, Hash};
 pub(super) const END: u32 = u32::MAX;
 
 pub(super) struct Space<'a> {
-    held: Option<Reservation<'a>>,
+    held: Option<(&'a MemoryBudget, Reservation<'a>)>,
     bytes: u64,
     high: u64,
     interrupt: Option<&'a Interrupt>,
@@ -15,7 +15,7 @@ pub(super) struct Space<'a> {
 
 impl<'a> Space<'a> {
     pub(super) fn new(budget: Option<&'a MemoryBudget>, bytes: u64, interrupt: Option<&'a Interrupt>) -> Option<Self> {
-        let held = match budget { Some(b) => Some(b.try_charge(bytes).ok()?), None => None };
+        let held = match budget { Some(b) => Some((b, b.try_charge(bytes).ok()?)), None => None };
         Some(Self { held, bytes, high: bytes, interrupt })
     }
 
@@ -32,10 +32,25 @@ impl<'a> Space<'a> {
     }
 
     fn resize(&mut self, bytes: u64) -> Option<()> {
-        if let Some(r) = &mut self.held { r.try_resize(bytes).ok()? }
+        if let Some((_, r)) = &mut self.held { r.try_resize(bytes).ok()? }
         self.bytes = bytes;
         self.high = self.high.max(bytes);
         Some(())
+    }
+
+    /// Yield a dispensable index before a retained search may grow.
+    /// The next charge still checks the actual shared query budget.
+    pub(super) fn yield_index<T>(
+        &mut self, needed: u64, index: &mut Option<T>, refund: impl FnOnce(&T) -> u64,
+    ) -> bool {
+        if needed == 0 || self.held.as_ref().is_none_or(|(b, _)| b.available() >= needed) {
+            return false
+        }
+        let Some(data) = index.take() else { return false };
+        let released = refund(&data);
+        drop(data);
+        self.keep(self.bytes - released);
+        true
     }
 
     /// Buffers charged inside this scope must die before it returns.
@@ -125,6 +140,15 @@ impl<T: Record> Table<T> {
             self.slots[slot] = i as u32;
         }
         Some(())
+    }
+
+    /// Additional room sufficient for the next distinct record,
+    /// including any overlap with the existing buffers.
+    pub(super) fn next_growth(&self) -> u64 {
+        let slots = self.slots.len();
+        let keys = if self.len() >= slots / 4 * 3 { (2 * slots).max(8) * size_of::<u32>() } else { 0 };
+        let data = if self.len() == self.records.capacity() { (2 * self.len()).max(4) * size_of::<T>() } else { 0 };
+        (keys + data) as u64
     }
 
     pub(super) fn intern(&mut self, value: T, space: &mut Space<'_>) -> Option<(u32, bool)> {
