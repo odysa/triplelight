@@ -176,3 +176,96 @@ fn bounded_probe_exhaustion_and_unsupported_patterns_never_reorder() {
         assert_eq!(budget.used(), 0);
     }
 }
+
+#[test]
+fn a_midplan_producer_keeps_hidden_witnesses_and_charges_both_buffers() {
+    // Root 10 fixes the choice of p12 (degree zero), then dies. Starting
+    // with surviving root 11 instead would put p14 ahead of p12 on a tie.
+    let snap = Triples::new(&[
+        [1, 10, 10],
+        [1, 10, 11],
+        [2, 10, 20],
+        [10, 11, 100],
+        [11, 11, 110],
+        [20, 11, 200],
+        [110, 12, 31],
+        [200, 12, 32],
+        [100, 13, 40],
+        [110, 13, 41],
+        [110, 13, 42],
+        [200, 13, 43],
+        [10, 14, 9],
+        [11, 14, 9],
+        [20, 14, 9],
+    ]);
+    let pats = [
+        [Var(0), p(10), Var(1)],
+        [Var(1), p(11), Var(2)],
+        [Var(2), p(12), Var(3)],
+        [Var(2), p(13), Var(4)],
+        [Var(1), p(14), p(9)],
+    ];
+    let budget = MemoryBudget::new(65_536);
+    let plan = Bgp {
+        w: 6,
+        ..planner(&snap, &budget)
+    };
+    let mut input = Vec::with_capacity(80);
+    for (root, witness) in [(1, 51), (1, 52), (2, 53)] {
+        input.extend([
+            TermId(root),
+            UNBOUND,
+            UNBOUND,
+            UNBOUND,
+            UNBOUND,
+            TermId(witness),
+        ]);
+    }
+    let capacity = input.capacity() as u64 * 8;
+    let bound = HashSet::from([0, 5]);
+    let mut tail = [1, 3, 4, 2];
+    let slack = plan
+        .pin_selection(&pats, 0, &mut tail, &input, &bound, 1, None)
+        .unwrap();
+    assert_eq!(tail, [1, 2, 4, 3]);
+    assert_eq!(budget.used(), capacity - 18 * 8);
+    let mut seen = Vec::new();
+    let mut selection: Option<crate::bgp::Selection<'_>> = Some((
+        1,
+        Box::new(|x| {
+            // The membership test runs before inserting the current survivor.
+            let output_slots = [0, 0, 6, 6, 12][seen.len()];
+            assert_eq!(budget.used(), capacity + 8 * output_slots);
+            seen.push(x.0);
+            x != TermId(10)
+        }),
+    ));
+    let mut out = plan
+        .extend_selected(&pats[0], &input, &bound, &mut selection)
+        .unwrap();
+    assert!(selection.is_none());
+    drop(selection);
+    drop(input);
+    drop(slack);
+    assert_eq!(seen, [10, 11, 10, 11, 20]);
+    assert_eq!(budget.used(), 0);
+    for pi in tail {
+        out = plan.extend(&pats[pi], &out);
+    }
+    let expected = [
+        [1, 11, 110, 31, 41, 51],
+        [1, 11, 110, 31, 42, 51],
+        [1, 11, 110, 31, 41, 52],
+        [1, 11, 110, 31, 42, 52],
+        [2, 20, 200, 32, 43, 53],
+    ];
+    assert_eq!(
+        out,
+        expected
+            .into_iter()
+            .flatten()
+            .map(TermId)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(budget.used(), 0);
+}

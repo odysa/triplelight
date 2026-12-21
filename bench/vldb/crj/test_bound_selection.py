@@ -1,6 +1,9 @@
+from pathlib import Path
 import unittest
 
-from .bound_selection import PRIMARY, CONTROLS, design, plan_check, plan_summary
+from .bound_selection import (
+    CONTROLS, PRIMARY, compare, design, logical_tests, plan_check, plan_summary,
+)
 
 
 class BoundSelection(unittest.TestCase):
@@ -65,3 +68,35 @@ class BoundSelection(unittest.TestCase):
         for change in (dict(selection_probes=257), dict(selection_choices=0), dict(selection_choices=5)):
             with self.assertRaises(ValueError):
                 plan_check(plan | change, True)
+
+    def test_inference_uses_unfiltered_producer_and_checks_every_prior_step(self):
+        order = [2, 3, 0, 1]
+        stock = dict(position="late", order=order, steps=[[1, 3], [3, 56], [56, 20], [20, 8]])
+        candidate = dict(position="lookahead", order=order, steps=[[1, 3], [3, 5], [5, 3], [3, 2]],
+                         selection_choices=1)
+        self.assertEqual(logical_tests(stock, stock), 8)
+        self.assertEqual(logical_tests(stock, candidate), 56)
+        for wrong in (dict(selection_choices=3), dict(order=order[::-1]),
+                      dict(steps=[[1, 5], [5, 5], [5, 3], [3, 2]]),
+                      dict(steps=[[1, 3], [3, 57], [57, 3], [3, 2]])):
+            with self.assertRaises(ValueError):
+                logical_tests(stock, candidate | wrong)
+
+    def test_published_panels_keep_orders_answers_and_controls(self):
+        folder = Path(__file__).resolve().parents[2] / "results" / "vldb-bound-selection"
+        compaction, preview, ladder = [folder / (name + ".jsonl")
+                                       for name in ("compaction", "preview", "ladder")]
+        effects, complete = compare(compaction, preview, ladder)
+        for key in CONTROLS:
+            self.assertEqual(effects[key, "control", "default"][0], "stream")
+        for key in PRIMARY:
+            for arm, route in (("control", "late"), ("compaction", "bound"),
+                               ("preview", "lookahead")):
+                work = effects[key, arm, "default"]
+                self.assertEqual(work[0], route)
+                self.assertEqual(work, effects[key, arm, "meeting"])
+            self.assertEqual(complete[key, 96, "bound"], 2)
+        with self.assertRaises(ValueError):
+            compare(compaction, compaction, ladder)
+        with self.assertRaises(ValueError):
+            compare(compaction, ladder, preview)

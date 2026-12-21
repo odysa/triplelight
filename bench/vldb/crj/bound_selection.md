@@ -183,3 +183,182 @@ of step output counts with each primary removed in turn to expose
 dependence on one case. Report the largest reservation and its fraction
 of the four separate peaks. A sum of per-query peaks does not measure
 concurrent or process memory.
+
+## Training evidence
+
+The two diagnostic panels use the same baseline worker at
+`599025cb7bf2f44daa7a565228f719d166716606`. The
+[compaction ledger](../../results/vldb-bound-selection/compaction.jsonl)
+uses `6e6465260efedd37a2885f2a1f2a1d8843ec243c`. The
+[preview ledger](../../results/vldb-bound-selection/preview.jsonl)
+uses `e9b40e014037f33e36c71f8eff04278861b25b82`. The conditional
+[memory ladder](../../results/vldb-bound-selection/ladder.jsonl)
+uses the same preview binary. The threshold schedule was committed at
+`7584e667fc4477bec7b04341d29c09819d27aa3f` before launching that binary.
+
+### Join work and reservations
+
+Each entry below is one execution with a 1,024 MiB query budget.
+Both mirrored passes and both scheduler configurations agree on the
+primary counts. The baseline and both revisions
+with the setting absent give the same counts. Join rows are the sum of
+the BGP step outputs. These counts include survivors emitted from an
+in-place filter, so they are neither unique rows nor bytes allocated.
+
+| Case | Baseline rows | Compact rows | Preview rows | Baseline peak B | Compact peak B | Preview peak B |
+|---|---:|---:|---:|---:|---:|---:|
+| 123 | 8,896,948 | 3,010,285 | 65,463 | 128,803,032 | 177,822,016 | 11,360,616 |
+| 124 | 8,896,948 | 2,971,868 | 8,005 | 119,966,808 | 168,974,464 | 1,366,184 |
+| 126 | 15,137,031 | 9,307,597 | 122,899 | 102,924,000 | 108,884,544 | 11,042,112 |
+| 127 | 18,040,701 | 12,275,654 | 144,051 | 102,923,648 | 105,006,592 | 11,043,008 |
+
+Compaction reduced step output from 50,971,628 to 27,565,404 rows,
+but increased peak reserved bytes on every primary. Streaming reduced
+the output to 340,418 rows. Case 127 contributes 35.39% of baseline
+rows and 42.32% of preview rows. Leaving out any one case gives a
+99.21% through 99.40% reduction in the three remaining cases. Case
+123 has the largest reservation in each arm. It contributes 28.33%
+of the four baseline peaks and 32.63% of the preview peaks.
+Excluding each case in turn, the sum of the three remaining peaks
+falls by 90.01% through 93.24%.
+
+### Extra predicate work
+
+The matched plans permit a separate inference. Late filtering invokes
+the path test on every final unfiltered row. Compaction tests each row
+of the traced prefix. Streaming invokes the test for every candidate
+at the key producer. There is one such producer, followed by the
+traced number of choices and a final forced step. Its prefix agrees
+with the baseline through the producer input, so use that baseline
+step's output count for the number of candidate keys. These counts
+include repeats. They do not measure visits to graph edges or misses
+in the membership cache.
+
+| Case | Late tests | Compact tests | Preview tests | Witness probes | Choices fixed |
+|---|---:|---:|---:|---:|---:|
+| 123 | 2,969,127 | 2,966,527 | 2,966,527 | 1 | 1 |
+| 124 | 2,969,127 | 2,966,527 | 2,966,527 | 1 | 1 |
+| 126 | 2,903,781 | 3,090,456 | 3,082,480 | 3 | 3 |
+| 127 | 2,903,770 | 2,969,006 | 3,082,480 | 4 | 4 |
+
+The inferred total rises from 11,745,805 tests to 11,992,516 with
+compaction and 12,098,014 with preview, a 3.00% increase for preview.
+A later join would have removed some of these keys. The measured reduction concerns
+intermediate results only. This experiment provides no latency,
+process memory or corpus-wide estimate.
+
+### Unchanged controls
+
+The three pre-existing streaming selections keep their step counts and
+reservations on every completion.
+
+| Case | Join rows | Peak reserved B |
+|---|---:|---:|
+| paths/213 | 21,102,267 | 507,985,944 |
+| paths/510 | 7,431 | 56,320,464 |
+| c2rpqs/272 | 254,654 | 57,901,136 |
+
+In the complete seven-case default panel at 1,024 MiB, step output
+falls from 72,335,980 to 21,704,770 rows. The largest case,
+`paths/213`, contributes 29.17% of baseline rows and 97.22% of preview
+rows. Its share of the seven separate reservation peaks rises from
+47.17% to 77.32%. The largest reservation across all seven cases is
+unchanged. Excluding this one case leaves 51,233,713 baseline and
+602,503 preview step rows.
+
+### Outcomes under constrained memory
+
+Both 114-worker panels contain 66 attempts at 1,024 MiB and 24
+attempts at each of 128 and 96 MiB. Compaction produced 64 correct
+replies, 48 memory limits and two timeouts. The timeouts occurred
+on the first baseline and unset attempts at `paths/213`. The
+preview panel produced 82 correct replies and 32 memory limits.
+It had no timeouts. At each reduced budget the baseline, unset
+and compaction arms hit the memory limit on every primary.
+The enabled preview answered all eight attempts at each budget,
+meeting the criterion for the additional sweep.
+
+The ledger distinguishes an attempted reservation from a direct
+size guard. The first two compaction cases had a 167,772,160 B
+reservation refused on both passes at 128 MiB. The operator fell
+back and the queries hit the memory limit. The disabled-arm primary
+failures at 128 and 96 MiB have zero reservation refusals and a
+zero reservation peak. Existing join size guards can compare live
+input and proposed output bytes to the budget without making a
+reservation. Consequently a reservation peak alone cannot predict
+the minimum successful query budget.
+
+The 168-worker sweep produced 30 correct replies and 138 memory
+limits. Every baseline and unset attempt hit the memory limit.
+Enabled completions are shown below out of two attempts in each
+cell. Each of the 26 enabled failures reports one refusal of an
+additional 192 bytes and unwound bytes equal to its reservation
+peak. That increment agrees with the membership state charge.
+
+| Case | 64 MiB | 32 MiB | 16 MiB | 8 MiB | 4 MiB | 2 MiB | 1 MiB | Lowest tested success |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 123 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 16 MiB |
+| 124 | 2 | 2 | 2 | 2 | 2 | 2 | 0 | 2 MiB |
+| 126 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 16 MiB |
+| 127 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 16 MiB |
+
+Across 396 attempts there are 176 correct replies, 218 memory
+limits and two timeouts. Every completed reply matches its
+independent typed bag, the serialized digest and the observed
+pattern order for its case. No spill bytes, cleanup failures,
+live reservations or scratch leftovers were reported. The limits
+apply to the query budget only. The 1,024 MiB index cache remained
+separate in every run.
+
+### Reproduction
+
+Use separate checkouts of the baseline, compaction and preview
+revisions. Build the embedded worker once in each checkout with
+the locked benchmark manifest. The ledgers include SHA-256 hashes
+for the workers, query texts, reference answers and disk manifest.
+
+```sh
+CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 cargo +1.100.0 build --release --locked \
+  --manifest-path bench/vldb/wdbench/Cargo.toml --features runtime-probe \
+  --bin wdbench-ids --target-dir "$PWD/target"
+```
+
+Set `BASE`, `COMPACT` and `PREVIEW` to the corresponding absolute
+`target/release/wdbench-ids` paths. Use the upstream WDBench checkout
+as `SOURCE` and the matching derived graph store as `STORE`.
+Use three distinct, fresh private directories at `A`, `B` and `C`.
+Clear inherited `TL_*` and `TRIPLELIGHT_*` settings. Run from the
+checkout containing this document. Keep raw plans and budget logs
+private.
+
+```sh
+tool=bench.vldb.crj.bound_selection
+compact=6e6465260efedd37a2885f2a1f2a1d8843ec243c
+preview=e9b40e014037f33e36c71f8eff04278861b25b82
+python3 -B -m "$tool" capture "$SOURCE" "$STORE" "$BASE" "$COMPACT" "$A" --revision "$compact"
+python3 -B -m "$tool" capture "$SOURCE" "$STORE" "$BASE" "$PREVIEW" "$B" --revision "$preview"
+python3 -B -m "$tool" verify "$A/runs.jsonl"
+python3 -B -m "$tool" verify "$B/runs.jsonl"
+```
+
+If the eight enabled 96 MiB primary attempts gave eight correct
+replies, continue with the conditional follow-up.
+
+```sh
+python3 -B -m "$tool" capture "$SOURCE" "$STORE" "$BASE" "$PREVIEW" "$C" --revision "$preview" --ladder
+python3 -B -m "$tool" compare "$A/runs.jsonl" "$B/runs.jsonl" "$C/runs.jsonl"
+```
+
+To check the published records without the store, run the following
+from the repository root. Verification checks the reference graph
+and answers, schedule, worker consistency, plan order, serialized
+reply digests, budget equations and cleanup. The comparison also
+checks the common unfiltered producer prefixes used in the call
+inference. The initial protocol imposes no control over OS caches
+or competing workloads.
+
+```sh
+D=bench/results/vldb-bound-selection
+python3 -B -m bench.vldb.crj.bound_selection compare \
+  "$D/compaction.jsonl" "$D/preview.jsonl" "$D/ladder.jsonl"
+```
