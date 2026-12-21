@@ -1,0 +1,224 @@
+{
+  "cases": [
+    {
+      "first_rows": [
+        263,
+        1230,
+        1230
+      ],
+      "id": "c2rpqs/234",
+      "latest_rows": [
+        310,
+        1230,
+        1230
+      ],
+      "pairs": 1176,
+      "rows": 1230,
+      "sources": 1,
+      "status": "ok",
+      "targets": 1176,
+      "typed": [
+        9,
+        "2aeab7aa43cd0ae001b7f61488f6e23d7bf8034bc2fd233e0e26eb56786e06ae"
+      ]
+    },
+    {
+      "first_rows": [
+        1443002,
+        2903812,
+        2903812
+      ],
+      "id": "c2rpqs/129",
+      "latest_rows": [
+        2903487,
+        2903812,
+        2903812
+      ],
+      "pairs": 483,
+      "rows": 2903812,
+      "sources": 63,
+      "status": "ok",
+      "targets": 98,
+      "typed": [
+        189,
+        "7a43279d4aea94c8f7f9b4b8d69893622e83722df9e6ecc5ac4504f6d155fffd"
+      ]
+    },
+    {
+      "first_rows": [
+        1368297,
+        3090498,
+        3090498
+      ],
+      "id": "c2rpqs/133",
+      "latest_rows": [
+        3090059,
+        3090498,
+        3090498
+      ],
+      "pairs": 532,
+      "rows": 3090498,
+      "sources": 69,
+      "status": "ok",
+      "targets": 107,
+      "typed": [
+        234,
+        "9d8aaf0357a9fbb2592b39b2288dde2b29c103a1db28c5b30eb84567a3529388"
+      ]
+    },
+    {
+      "first_rows": [
+        1417723,
+        2986562,
+        2986562
+      ],
+      "id": "c2rpqs/125",
+      "latest_rows": [
+        2986152,
+        2986562,
+        2986562
+      ],
+      "pairs": 494,
+      "rows": 2986562,
+      "sources": 65,
+      "status": "ok",
+      "targets": 99,
+      "typed": [
+        209,
+        "b135d117a7bba791b77d1a8692b44f09957829f1777faa205bf125e6360e2e02"
+      ]
+    },
+    {
+      "first_rows": [
+        21252,
+        21252,
+        21252
+      ],
+      "id": "c2rpqs/126",
+      "latest_rows": [
+        21252,
+        21252,
+        21252
+      ],
+      "pairs": 72,
+      "rows": 21252,
+      "sources": 20,
+      "status": "ok",
+      "targets": 21,
+      "typed": [
+        21220,
+        "2ad354e8d81ee11b9ff3ab22bac6c6fa00e92d7569bbbd27bdaf404b8e5523b0"
+      ]
+    },
+    {
+      "first_rows": [
+        324,
+        653259,
+        15207731
+      ],
+      "id": "c2rpqs/143",
+      "latest_rows": [
+        8565283,
+        14641189,
+        15207731
+      ],
+      "pairs": 413014,
+      "rows": 15207731,
+      "sources": 16096,
+      "status": "timeout",
+      "targets": 16096,
+      "typed": null
+    },
+    {
+      "first_rows": [
+        2717,
+        2717,
+        2717
+      ],
+      "id": "c2rpqs/124",
+      "latest_rows": [
+        2717,
+        2717,
+        2717
+      ],
+      "pairs": 28,
+      "rows": 2717,
+      "sources": 11,
+      "status": "ok",
+      "targets": 12,
+      "typed": [
+        0,
+        "8154c1a715c41c7f741efa224f44cebdf9ba8128a5dfd87bc81880eb4ffe1329"
+      ]
+    },
+    {
+      "first_rows": [
+        1413089,
+        2969038,
+        2969038
+      ],
+      "id": "c2rpqs/132",
+      "latest_rows": [
+        2968694,
+        2969038,
+        2969038
+      ],
+      "pairs": 494,
+      "rows": 2969038,
+      "sources": 65,
+      "status": "ok",
+      "targets": 99,
+      "typed": [
+        198,
+        "28621f3317079bb7819d4170e1fc4a89cc48e4322eb8b806704b0f058823269c"
+      ]
+    },
+    {
+      "first_rows": [
+        21252,
+        21252,
+        21252
+      ],
+      "id": "c2rpqs/127",
+      "latest_rows": [
+        21252,
+        21252,
+        21252
+      ],
+      "pairs": 72,
+      "rows": 21252,
+      "sources": 21,
+      "status": "ok",
+      "targets": 20,
+      "typed": [
+        10,
+        "d391a0f9c1fd4fef30eb373dc193726de221ecfd96bf5292bb117ad6775a3639"
+      ]
+    },
+    {
+      "first_rows": [
+        22966,
+        22966,
+        22966
+      ],
+      "id": "c2rpqs/123",
+      "latest_rows": [
+        22966,
+        22966,
+        22966
+      ],
+      "pairs": 78,
+      "rows": 22966,
+      "sources": 21,
+      "status": "ok",
+      "targets": 23,
+      "typed": [
+        13,
+        "4025577c586f284f161a321a3667507221188a5c96534f18be01c5a733072583"
+      ]
+    }
+  ],
+  "input_sha256": "1411b7911ba4fe5ce5d872c9af77930e369caefe92e5d1128cadb8f5343701ce",
+  "revision": "a717702cf6939c4981499698a1f40297b2b86e82",
+  "worker_sha256": "a7940712a03f029bd245603c821c04f1e391cbdf4c4beac4d27bcda79cd01358"
+}
