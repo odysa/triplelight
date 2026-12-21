@@ -64,6 +64,7 @@ pub struct MemoryBudget {
     used: std::sync::atomic::AtomicU64,
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
+    stream_join_spill: bool,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -73,7 +74,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: false, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -90,6 +91,18 @@ impl MemoryBudget {
     /// the in-memory one on the same data.
     #[doc(hidden)]
     pub fn with_spill_rows(mut self, rows: usize) -> Self { self.spill_rows = Some(rows); self }
+    /// Experimental: in a spilled compatible-mapping join, index the smaller
+    /// partition and stream the other input. Does not force or enable spilling.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_streaming_join_spill(mut self) -> Self { self.stream_join_spill = true; self }
+    pub(crate) fn streams_join_spill(&self) -> bool { self.stream_join_spill }
+    /// A workspace could not be represented by the allocator or byte ledger.
+    /// Record one sentinel refusal even if the nominal budget is u64::MAX.
+    pub(crate) fn oversized_workspace(&self) -> ! {
+        if let Some(log) = &self.ledger { log.refuse(u64::MAX) }
+        over_budget(OverBudget { requested: u64::MAX, available: self.available() })
+    }
     /// Whether a blocking input of `rows` rows must spill whatever it needs (`with_spill_rows`, with a scratch directory).
     pub(crate) fn forces_spill(&self, rows: usize) -> bool { self.scratch_dir.is_some() && self.spill_rows.is_some_and(|n| rows > n) }
     /// Where a blocking input of `rows` rows whose working set needs `bytes` should spill, if it should: when the budget
