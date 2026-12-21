@@ -12,6 +12,22 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_shared_counts_require_local_witnesses(self):
+        reports = panel.replay(ROOT / "factors-v11.jsonl")
+        self.assertEqual(sum(r["n"] for r in reports), 96)
+        cases = {(r["data"], r["arm"]): r for r in reports}
+        for name in ("ontology", "citations", *panel.GENERATED):
+            for prefix in ("sum_", "sum_10_"):
+                base, stream, fold = [cases[name, prefix + arm] for arm in ("pair", "stream", "fold")]
+                self.assertEqual(base["bytes"], stream["bytes"])
+                self.assertEqual(base["bytes"], fold["bytes"])
+                self.assertEqual(base["operations"]["sum"]["bytes"], stream["operations"]["sum"]["bytes"])
+                self.assertLessEqual(fold["operations"]["sum"]["buffered"], base["operations"]["sum"]["buffered"])
+        self.assertEqual(cases["hubs", "sum_fold"]["operations"]["sum"]["buffered"], 1088)
+        self.assertEqual(cases["random", "sum_fold"]["operations"]["sum"]["multi_buffered"], 0)
+        self.assertEqual(cases["dense", "sum_fold"]["operations"]["sum"]["buffered"], 512)
+        self.assertEqual(cases["dense", "sum_10_fold"]["operations"]["sum"]["buffered"], 32000)
+
     def test_page_tree_matches_each_resident_fragment_and_descriptor_budget(self):
         builds = list(stream_panel.replay(ROOT / "pages-v10.jsonl"))
         self.assertEqual(sum(r["n"] for r in builds), 56)

@@ -1751,3 +1751,166 @@ nice -n 15 python3 -B "$d/stream_panel.py" "$new_pages" --paged \
   --binary /tmp/tl-panel --input "$registered_dumps"
 python3 -B "$d/stream_panel.py" "$d/evidence/pages-v10.jsonl" --replay
 ```
+
+## Revision 11. One compressed pass for a group of witnesses
+
+The [aggregate operator](../bench/vldb/unified/adaptive/query/aggregate.rs)
+uses the exact shared triangle query for subject s and predicates p,
+q and r. Write Nₚ(s) for the set of outgoing p targets. The answer is
+
+```text
+sum over x in Nₚ(s) of |N_q(x) ∩ Nᵣ(s)|.
+```
+
+The graph is a set. Multiple intermediate values x reaching the same
+endpoint y contribute separately to COUNT(*). There is no DISTINCT
+on y. The largest possible count fits in u128 because two lists have
+at most the relation's u64 edge count each.
+
+[FAQ and InsideOut](https://arxiv.org/pdf/1504.04044) give the general
+aggregate-query setting. [BitMat](https://www.cse.iitk.ac.in/users/atrem/papers/atre-ssws2009.pdf#page=6)
+uses bitmap projection and pruning. [BitWeaving/V](https://quickstep.cs.wisc.edu/pubs/bitweaving-extended.pdf)
+works on vertical bit planes. [Bryant](https://people.eecs.berkeley.edu/~russell/classes/cs289/f04/readings/Bryant%3A1986.pdf)
+reduces Boolean function graphs by eliminating identical subgraphs
+and redundant tests. The arithmetic propagation precedent is discussed
+in revision 5. The candidate contribution here is a multiplicity rule
+on ordered occurrences. A backward test within the current word
+can settle all pending witnesses of an open segment, without knowing
+their individual positions or the target ID.
+
+```mermaid
+flowchart LR
+  A[Before, materialize roots x] --> B[One pair intersection per x]
+  B --> C[Sum answers]
+  D[After, stream roots x] --> E{In same segment stream as s}
+  E -->|No| B
+  E -->|Yes| F[Build Boolean selector of active local rows]
+  F --> G[Read each compressed occurrence word once]
+  G --> H[Forward suffix and backward prefix masks]
+  H --> I[Count selected occurrences and settle deferred population]
+  I --> C
+```
+
+The [first specialization](../bench/vldb/unified/adaptive/bands/stream.rs)
+requires q = r and exactly one predicate fragment for q using bands.
+Take the source band containing s. Its sorted global source bounds
+classify each streamed x. A gap in the local axis denotes an absent
+subject. A present local subject sets one bit of the selected set X.
+Each other x takes the ordinary exact pairwise intersection. If the
+specialization is unavailable, every x takes this path. If the anchor
+s is absent under q = r, the answer is zero.
+
+A single local witness can use the pairwise operator of revision 5.
+For more than one, compile the
+[selected row set](../bench/vldb/unified/adaptive/bands/selector.rs) as a
+Boolean function of the b low row bits. Start with its truth table,
+pair consecutive entries and replace each unequal pair by a node for
+the current bit. Equal pairs collapse. Intern each ordered pair per
+level. By induction each resulting node computes the restriction
+represented by its corresponding subtable. The word computation
+`a XOR ((a XOR b) AND plane)` selects between the two branches for
+every occurrence independently. The resulting mask X gives all
+selected witness occurrences in one 64-position chunk.
+
+### Count proof
+
+Within one target segment there is at most one occurrence of the
+anchor s. Let A mark its occurrence wherever present and T mark final
+occurrences of target segments. A subtraction propagates A through
+the end of its own segment as proved earlier. With the borrow from
+the preceding chunk this gives the suffix mask U. A segment start
+mask F is T shifted left one position with the initial live position
+set exactly when it begins a segment. Reversing the bit order and
+propagating A through reversed F with a fresh zero borrow marks the
+prefix from the segment start through the anchor, clipped to this
+chunk. Reverse it back to obtain V.
+
+Count `popcount(X AND (U OR V))`. The union counts an anchor that is
+itself a witness exactly once. A forward borrow handles the suffix
+of any previously seen anchor. A backward borrow arises precisely
+when an anchor in the first open segment needs the preceding chunk's
+prefix. In that case add the pending population of that segment.
+After processing the chunk, retain only the selected population
+after its last terminator or accumulate it if there is no terminator.
+Any retained prefix whose anchor was already counted can never be
+consumed again because an anchor occurs at most once per segment.
+A segment with no anchor expires without contributing.
+
+Inductively, each witness with an earlier anchor contributes through
+U. Each witness with a later anchor in the same chunk contributes
+through V. Each witness with a later anchor in a subsequent chunk
+contributes once through the backward borrow there. Those cases and
+the anchor itself exhaust the local result. No target label, reverse
+navigation address or query-time sorted list is needed for the
+shared part of the count.
+
+Let K = 2ᵇ ≤ 1,024, M be the number of occurrence chunks touched by
+the anchor's band and G ≤ K−1 be the number of decision nodes. The
+ordered-map compiler takes O(K log K) time and O(K) temporary space.
+Once local subjects are selected, the fold costs O(M (b + G + 1))
+operations and exactly 8 M (b + 1) logical stream bytes. It caches
+the b planes before evaluating both anchor and selector. The carry
+state has a suffix borrow, a flag for whether the word starts a new
+segment and a pending count. These bounds exclude locating x,
+loading the root stream and pairwise work outside the band, all of
+which are included in the timings and access counters. Each retained
+witness position charges one buffered position. Gate instructions
+and word registers are query computation, separate from buffered
+positions. The storage format and index bytes do not change.
+
+### Verification and observations
+
+The [aggregate ledger](../bench/vldb/unified/adaptive/evidence/factors-v11.jsonl)
+was generated at `16b5b7e382c6bc5d3ca7f6add484c94629b0a2ba`.
+All 96 starts completed with equivalent answers. Rust tests compare
+all 256 graphs over two IDs and every choice of s, p, q and r against
+direct enumeration and the common operator. Other tests cover all
+band widths, fragmented subjects, mixed predicates, 4,096 longer
+word-boundary cases and all valid combinations of end bits, anchor
+bits and witness subsets on eight positions. The selector checks all
+256 Boolean functions of three bits.
+
+Each process uses the same 32 deterministic requests with p = q = r
+from actual graph edges. Timings are pooled medians in microseconds
+over two mirrored starts. The pair control collects x IDs as in the
+common contract. The stream control feeds each x directly from a
+triple visitor to the same intersection. The fold uses the direct
+tail cursor and selective joint counting. Both controls read exactly
+the same logical index bytes. For the fold, local positions count all
+retained x, including singletons. Shared calls count only requests
+with at least two local witnesses. Each count column is per start.
+
+| Input | Local positions / roots | Shared calls | Pair µs | Stream µs | Fold µs | Dual µs |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 18 / 58 | 4 | 4.10 | 3.27 | 4.08 | 1.38 |
+| Citations | 106 / 900 | 15 | 257.06 | 215.42 | 195.96 | 36.81 |
+| Random | 1 / 128 | 0 | 14.88 | 15.06 | 14.81 | 1.58 |
+| Repeated | 32 / 1,024 | 1 | 32.38 | 32.50 | 33.46 | 14.69 |
+| Hubs | 1,088 / 1,088 | 32 | 7.79 | 6.88 | 1.92 | 15.48 |
+| Dense | 512 / 32,000 | 32 | 30,692 | 27,174 | 24,134 | 12,443 |
+| Dense, b = 10 | 32,000 / 32,000 | 32 | 458,830 | 368,359 | 622 | 12,443 |
+
+The first six rows use the storage-selected anchored band width.
+The dual control physically retains two directional labels. The last
+row forces b = 10 on the band layout only, expanding its dense image
+from 849,544 to 1,397,704 bytes. Dense logical aggregate reads then
+fell from 36,674,374,841 bytes for pairwise intersections to
+77,318,934 for the fold. With the storage-selected width the dense
+reduction was below one percent. On hubs the fold read 80,981 bytes
+compared with 694,573 for either control on the same 1,486,776-byte
+layout. The shared host makes timings diagnostic. In particular, the
+two identically priced citation band settings had different measured
+medians despite identical image sizes and logical traffic.
+
+This evidence separates neighborhood repetition from subject locality.
+The repeated-neighborhood fixture seldom put an intermediate ID
+in the same source band as s. A shared count alone did little there.
+The largest gains arose when the physical organization and the
+query's witness distribution agreed.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_factors" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --queries 32 \
+  --cases ontology citations random repeated hubs dense \
+  --arms sum_six sum_dual sum_pair sum_stream sum_fold sum_10_pair sum_10_stream sum_10_fold
+```
