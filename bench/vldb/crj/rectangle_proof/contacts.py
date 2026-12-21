@@ -36,12 +36,14 @@ def credit(total, weight, mass):
     return total + weight * mass
 
 
-def scalar(graph, sources, targets, left, right, plus):
-    """All live/live non-free pairs true, plus any free identities."""
+def scalar(graph, sources, targets, left, right, plus, excluded=None):
+    """Aggregate live/live positives, correcting negative exceptions and identities."""
     total = 0
     live_mass = sum(targets[t] for t in right)
     for s, weight in sources.items():
         contribution = live_mass if s in left else 0
+        if excluded is not None:
+            contribution -= excluded.get(s, 0)
         if not plus and s in targets:
             if s in left and s in right:
                 contribution -= targets[s]
@@ -49,3 +51,24 @@ def scalar(graph, sources, targets, left, right, plus):
                 contribution += targets[s]
         total = credit(total, weight, contribution)
     return total
+
+
+class Buckets:
+    """Iterate only unresolved cells after excluding known classes and singleton hits."""
+
+    def __init__(self, right, domain, plus, model):
+        self._classes = {}
+        for t, reached in right.items():
+            self._classes.setdefault(reached, []).append(t)
+        self._domain = domain
+        self._plus = plus
+        self._model = model
+
+    def exceptions(self, s, first):
+        meeting = self._model == "meeting" or self._model == "first" and first not in self._domain
+        for reached, members in self._classes.items():
+            if reached == s or meeting and reached == first:
+                continue
+            for t in members:
+                if t != first and (self._plus or s != t):
+                    yield t
