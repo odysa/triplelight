@@ -1,0 +1,92 @@
+{
+  "format": "crj-recovered-prefix",
+  "job": "timing-crj6-crj9-http",
+  "previous_sha256": "337175f2d695c2a3966978058647bbcdbef85f44aa85f6aab9f1e0ca750bab83",
+  "recovery_sha256": "cf9b5b66ea4960aa428e7ea73849e2db3626cb51cd6e8e86d75ae7bde0ac46ee",
+  "rerun_sha256": "67cc1da8f25717fe1554ac616b868c8a1aa27460b24e8402d724eefbacce36f0",
+  "observed_to_rerun": {
+    "main": {
+      "ok->ok": 36,
+      "timeout->timeout": 4,
+      "memory_limit->memory_limit": 20
+    },
+    "disabled": {
+      "ok->ok": 27,
+      "timeout->timeout": 3,
+      "memory_limit->memory_limit": 15
+    },
+    "auto": {
+      "ok->ok": 27,
+      "oversized_bytes->oversized_bytes": 3,
+      "memory_limit->memory_limit": 15
+    },
+    "integrated": {
+      "ok->ok": 39,
+      "oversized_bytes->oversized_bytes": 3,
+      "memory_limit->memory_limit": 3
+    }
+  },
+  "observed": 195,
+  "arms": {
+    "main": {
+      "statuses": {
+        "ok": 36,
+        "timeout": 4,
+        "memory_limit": 20
+      },
+      "hdt_matches": 36,
+      "starts": 4,
+      "peak_bytes": 4500295680,
+      "oom_kills": 0
+    },
+    "disabled": {
+      "statuses": {
+        "ok": 27,
+        "timeout": 3,
+        "memory_limit": 15
+      },
+      "hdt_matches": 27,
+      "starts": 3,
+      "peak_bytes": 4523909120,
+      "oom_kills": 0
+    },
+    "auto": {
+      "statuses": {
+        "ok": 27,
+        "oversized_bytes": 3,
+        "memory_limit": 15
+      },
+      "hdt_matches": 27,
+      "starts": 6,
+      "peak_bytes": 4107051008,
+      "oom_kills": 0
+    },
+    "integrated": {
+      "statuses": {
+        "ok": 39,
+        "oversized_bytes": 3,
+        "memory_limit": 3
+      },
+      "hdt_matches": 39,
+      "starts": 6,
+      "peak_bytes": 4096626688,
+      "oom_kills": 0
+    }
+  },
+  "missing_sessions": [
+    [
+      1,
+      "integrated"
+    ],
+    [
+      1,
+      "auto"
+    ],
+    [
+      1,
+      "disabled"
+    ]
+  ],
+  "unknown_slots": 45,
+  "receipt": 1797800001
+}

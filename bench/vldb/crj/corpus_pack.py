@@ -77,6 +77,12 @@ def transfer(root, tag, files):
     raw = (root / f"{tag}.tar.gz").read_bytes()
     signature = digest(raw)
     require((root / f"{tag}.verified").read_bytes() == (signature + "\n").encode(), "transfer digest")
+    check_members(raw, tag, files)
+    return signature
+
+
+def check_members(raw, tag, files):
+    """Match data and digests, including in a separately attested interruption archive."""
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:gz") as t:
         seen = set()
         for entry in t:
@@ -88,7 +94,6 @@ def transfer(root, tag, files):
                     "transferred member")
             seen.add(name)
     require(seen == files.keys(), "incomplete archive")
-    return signature
 
 
 def one(text, pattern):
