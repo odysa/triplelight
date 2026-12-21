@@ -14,9 +14,13 @@ fn main() {
     let local = proposal.finish(Some(1));
     assert_eq!(local.count(ORDERS[0], &[1, 0, 2], &mut Work::default()), 1);
     // A pattern without a profitable repair must keep its exact image.
-    let [plain, priced] = [
+    let [plain, priced, weighted] = [
         adaptive::Strategy::Occurrences,
         adaptive::Strategy::Turned(256),
+        adaptive::Strategy::Prefixes {
+            prices: [1; 4],
+            cyclic_only: false,
+        },
     ]
     .map(|strategy| {
         let policy = adaptive::Policy {
@@ -30,6 +34,7 @@ fn main() {
         image
     });
     assert_eq!(plain, priced);
+    assert_eq!(plain, weighted);
     let relation = Relation::build(&rows);
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();

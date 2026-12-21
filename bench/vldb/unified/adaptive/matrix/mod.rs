@@ -11,7 +11,7 @@ use super::{
     bands::{BandStripe, Bands, LocalSink},
     image::{guard, Input, Sink},
     packed::{Endpoints, SlotRanks, Synthesis},
-    Policy, Strategy,
+    OccurrenceOrder, Policy, Strategy,
 };
 use crate::contract::Work;
 use directory::Directory;
@@ -244,13 +244,13 @@ impl Matrix {
     pub(super) fn owned(
         labels: &[Vec<u64>; 2],
         pairs: &[[u32; 2]],
-        price: u16,
+        order: OccurrenceOrder,
     ) -> Option<(Endpoints, Self)> {
         if pairs.len() > position::LIMIT {
             return None;
         }
         let (axes, grid) =
-            Assignment::fit(labels.each_ref().map(Vec::len), pairs).encode(labels, pairs, price);
+            Assignment::fit(labels.each_ref().map(Vec::len), pairs).encode(labels, pairs, order);
         Some((axes, Self::Positions(grid)))
     }
 
@@ -260,7 +260,7 @@ impl Matrix {
         policy: Policy,
         demand: impl Fn(usize, usize) -> u16,
     ) -> Self {
-        if policy.strategy.turn_price().is_some()
+        if policy.strategy.occurrence_order().is_some()
             || [
                 Strategy::Positions,
                 Strategy::Products,

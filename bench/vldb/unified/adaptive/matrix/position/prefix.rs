@@ -1,0 +1,404 @@
+//! Place a physical occurrence of each edge once, minimizing the number
+//! of contiguous input ranges for whole scans and exact endpoint lookups.
+//! Carrier ranks are strictly increasing inside each original peer.
+use super::LIMIT;
+use crate::adaptive::packed::Layout;
+
+const SCALE: i64 = 257;
+type Choice = (i64, usize);
+
+#[derive(Clone, Copy, PartialEq)]
+enum Pieces {
+    Two,
+    Three,
+    Four,
+}
+
+struct Prices {
+    native: i64,
+    reverse: i64,
+    carrier: i64,
+    peer: i64,
+}
+
+impl Prices {
+    fn new(major: usize, prices: [u16; 4]) -> Self {
+        let [a, b, c, d] =
+            [major, 1 - major, major + 2, 3 - major].map(|i| i64::from(prices[i]) * SCALE);
+        Self {
+            native: a + 1,
+            reverse: b,
+            carrier: d,
+            peer: c,
+        }
+    }
+
+    /// A chain using an interior four-piece split pays for two
+    /// extra native breaks. At most floor((n-2)/2) boundaries can
+    /// fund them. Ties retain the smaller native range count.
+    fn allowed(&self, n: usize, cycles_only: bool) -> Pieces {
+        let h = self.native + self.peer;
+        if cycles_only || self.carrier <= self.native + h {
+            return Pieces::Two;
+        }
+        let gain = self.carrier - self.native - h;
+        let boundaries = (n.saturating_sub(2) / 2) as i64;
+        if n < 6 || self.carrier <= 2 * h || self.reverse + boundaries * gain <= h {
+            Pieces::Three
+        } else {
+            Pieces::Four
+        }
+    }
+
+    /// Include a native continuity reward only if both selected
+    /// endpoint positions are the original boundary positions.
+    fn boundary(&self, x: u8, y: u8) -> i64 {
+        self.native + self.reverse * i64::from(x <= y) + self.carrier * i64::from(x == y)
+    }
+}
+
+struct Layer {
+    cost: Vec<i64>,
+    input: Vec<i64>,
+    previous: Vec<u8>,
+}
+
+impl Layer {
+    fn new(width: usize) -> Self {
+        Self {
+            cost: vec![0; width],
+            input: vec![0; width],
+            previous: vec![0; width],
+        }
+    }
+
+    fn winner(&self, n: usize) -> Choice {
+        self.cost[..n]
+            .iter()
+            .enumerate()
+            .map(|(i, &x)| (x, i))
+            .min()
+            .unwrap()
+    }
+
+    /// Rewards for an ascending boundary and a repeated carrier
+    /// require only a sorted prefix minimum and one equality test.
+    fn connect(&mut self, old: &[u8], new: &[u8], rates: &Prices) {
+        let fallback = self.winner(old.len());
+        let mut prefix = fallback;
+        let mut k = 0;
+        let last = old.len() - 1;
+        for (u, &x) in new.iter().enumerate() {
+            while k < old.len() && old[k] <= x {
+                prefix = prefix.min((self.cost[k] - rates.reverse, k));
+                k += 1;
+            }
+            let mut best = prefix;
+            if k > 0 && old[k - 1] == x {
+                best = best.min((self.cost[k - 1] - rates.reverse - rates.carrier, k - 1));
+            }
+            if u == 0 {
+                best = best.min((self.cost[last] - rates.boundary(old[last], x), last));
+            }
+            self.input[u] = best.0;
+            self.previous[u] = best.1 as u8;
+        }
+    }
+
+    /// Hold the best path for every possible last position v.
+    /// Tie-breaking by first position is stable and reproducible.
+    fn solve(&mut self, plan: &mut [[u8; 2]], rates: &Prices, pieces: Pieces) {
+        let d = plan.len();
+        let h = rates.native + rates.peer;
+        let r = rates.reverse;
+        let mut suffix: Option<Choice> = None;
+        for v in (0..d).rev() {
+            let mut best = if v + 1 == d {
+                (self.input[0], 0)
+            } else {
+                (self.input[v + 1] + h + r, v + 1)
+            };
+            if pieces != Pieces::Two {
+                if let Some((x, u)) = suffix {
+                    best = best.min((x + 2 * (h + r), u));
+                }
+                if v + 1 < d {
+                    let old = (self.input[v + 1], v + 1);
+                    suffix = Some(suffix.map_or(old, |s| s.min(old)));
+                }
+            }
+            self.cost[v] = best.0;
+            plan[v] = [best.1 as u8, self.previous[best.1]];
+        }
+        if pieces == Pieces::Two {
+            return;
+        }
+        let mut prefix: Option<Choice> = None;
+        for (v, record) in plan.iter_mut().enumerate().skip(1) {
+            let mut best = (self.cost[v], usize::from(record[0]));
+            if v + 1 < d {
+                best = best.min((self.input[0] + 2 * h + r, 0));
+            }
+            if let Some((x, u)) = prefix.filter(|_| v + 1 == d || pieces == Pieces::Four) {
+                best = best.min((x + (2 + i64::from(v + 1 < d)) * h + r, u));
+            }
+            self.cost[v] = best.0;
+            *record = [best.1 as u8, self.previous[best.1]];
+            let old = (self.input[v], v);
+            prefix = Some(prefix.map_or(old, |s| s.min(old)));
+        }
+    }
+}
+
+/// Canonical order for the selected first and last ranks. A sorted
+/// peer and a nontrivial rotation retain their existing encodings.
+fn arrange(xs: &mut [u8], u: usize, v: usize) -> Layout {
+    let n = xs.len();
+    if u == 0 && v + 1 == n {
+        return Layout::Ascending;
+    }
+    if u > v {
+        xs.rotate_left(u);
+        if u == v + 1 {
+            return Layout::Cyclic;
+        }
+        xs[n - u..].rotate_left(v + 1);
+    } else {
+        debug_assert!(u < v);
+        if v + 1 < n {
+            xs[u + 1..].rotate_right(n - v - 1);
+        }
+        if u > 0 {
+            xs[..n - v + u].rotate_left(u);
+        }
+    }
+    Layout::Expanded
+}
+
+/// Three rolling arrays of maximum degree and exactly two witness
+/// bytes per slot. Scores carry one tie-break digit for full native
+/// cost. The complete digit is at most 256 and prices fit in u16.
+pub(super) fn optimize(
+    xs: &mut [u8],
+    ends: &[usize],
+    major: usize,
+    prices: [u16; 4],
+    cyclic_only: bool,
+) -> Layout {
+    let rates = Prices::new(major, prices);
+    if ends.len() < 3 || rates.reverse + 2 * rates.carrier <= 3 * rates.native + rates.peer {
+        return Layout::Ascending;
+    }
+    debug_assert!(xs.len() <= LIMIT);
+    let pieces = rates.allowed(xs.len(), cyclic_only);
+    let mut plan = vec![[0u8; 2]; xs.len()];
+    let width = ends.windows(2).map(|w| w[1] - w[0]).max().unwrap();
+    let mut dp = Layer::new(width);
+    let mut start = 0;
+    for w in ends.windows(2) {
+        if w[0] > 0 {
+            dp.connect(&xs[start..w[0]], &xs[w[0]..w[1]], &rates);
+        }
+        dp.solve(&mut plan[w[0]..w[1]], &rates, pieces);
+        start = w[0];
+    }
+    let mut result = Layout::Ascending;
+    let mut last = dp.winner(xs.len() - start).1;
+    for w in ends.windows(2).rev() {
+        let [u, previous] = plan[w[0] + last].map(usize::from);
+        result = result.max(arrange(&mut xs[w[0]..w[1]], u, last));
+        last = previous;
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn transpose_points(prices: [u16; 4]) -> [u16; 4] {
+        [prices[1], prices[0], prices[3], prices[2]]
+    }
+
+    fn assemble(groups: &[&[u8]]) -> (Vec<u8>, Vec<usize>) {
+        let mut xs = Vec::new();
+        let mut ends = vec![0];
+        for group in groups {
+            xs.extend_from_slice(group);
+            ends.push(xs.len());
+        }
+        (xs, ends)
+    }
+
+    fn score(xs: &[u8], ends: &[usize]) -> [usize; 4] {
+        let mut e = 0;
+        let mut complete = Vec::new();
+        for w in ends.windows(2) {
+            let slice = &xs[w[0]..w[1]];
+            let mut seq: Vec<_> = (0..slice.len()).collect();
+            seq.sort_unstable_by_key(|&i| slice[i]);
+            e += 1 + seq.windows(2).filter(|v| v[0] + 1 != v[1]).count();
+            complete.extend(seq.into_iter().map(|i| i + w[0]));
+        }
+        let h = 1 + complete.windows(2).filter(|v| v[0] + 1 != v[1]).count();
+        let reverse = 1 + xs.windows(2).filter(|w| w[0] > w[1]).count();
+        let equal = 1 + xs.windows(2).filter(|w| w[0] != w[1]).count();
+        [h, reverse, e, equal]
+    }
+
+    fn cost(counts: [usize; 4], prices: [u16; 4]) -> (usize, usize) {
+        let mut total = 0;
+        for j in 0..4 {
+            total += counts[j] * usize::from(prices[j]);
+        }
+        (total, counts[0])
+    }
+
+    fn options(xs: &mut [u8], ends: &[usize], index: usize, out: &mut Vec<[usize; 4]>) {
+        if index == xs.len() {
+            out.push(score(xs, ends));
+            return;
+        }
+        let through = ends.iter().copied().find(|&x| x > index).unwrap();
+        for j in index..through {
+            xs.swap(index, j);
+            options(xs, ends, index + 1, out);
+            xs.swap(index, j);
+        }
+    }
+
+    #[test]
+    fn all_physical_orders_and_weighted_exact_prefixes() {
+        let mut n = 0;
+        for m in 1..=4 {
+            for mut key in 0..7usize.pow(m) {
+                let mut xs = vec![];
+                let mut ends = vec![0];
+                for _ in 0..m {
+                    let mask = key % 7 + 1;
+                    key /= 7;
+                    xs.extend((0..3).filter(|x| mask & (1 << x) != 0));
+                    ends.push(xs.len());
+                }
+                let mut all = Vec::new();
+                options(&mut xs, &ends, 0, &mut all);
+                for prices in [
+                    [0, 0, 0, 0],
+                    [0, 0, 0, 1],
+                    [0, 0, 1, 0],
+                    [0, 1, 0, 0],
+                    [1, 1, 1, 1],
+                    [1, 1, 4, 4],
+                    [1, 3, 2, 2],
+                    [1, 2, 1, 3],
+                    [1, 0, 0, 3],
+                    [4, 3, 7, 11],
+                    [1, 2, 0, 65535],
+                    [65535, 65535, 65535, 65535],
+                ] {
+                    let best = all.iter().map(|&c| cost(c, prices)).min().unwrap();
+                    let mut physical = xs.clone();
+                    let layout = optimize(&mut physical, &ends, 0, prices, false);
+                    assert_eq!(cost(score(&physical, &ends), prices), best);
+                    assert_eq!(layout == Layout::Ascending, physical == xs);
+                    let mut flipped = xs.clone();
+                    assert_eq!(
+                        layout,
+                        optimize(&mut flipped, &ends, 1, transpose_points(prices), false)
+                    );
+                    assert_eq!(physical, flipped);
+                }
+                n += 1;
+            }
+        }
+        assert_eq!(n, 2800);
+    }
+
+    #[test]
+    fn sharp_boundary_prices_and_four_pieces() {
+        let (two, two_ends) = assemble(&[&[1], &[0, 1], &[0]]);
+        let (three, three_ends) = assemble(&[&[2], &[0, 1, 2], &[0]]);
+        let (four, four_ends) = assemble(&[&[1], &[0, 1, 2, 3], &[2]]);
+        for a in 0..=3 {
+            for b in 0..=3 {
+                for d in 0..=3 {
+                    for c in 0..=12 {
+                        let price = [a, b, d, c];
+                        let mut data = two.clone();
+                        assert_eq!(
+                            optimize(&mut data, &two_ends, 0, price, false) == Layout::Cyclic,
+                            b + 2 * c > 3 * a + d
+                        );
+                        let mut data = three.clone();
+                        assert_eq!(
+                            optimize(&mut data, &three_ends, 0, price, false) == Layout::Expanded,
+                            c > 2 * a + d
+                        );
+                        if b >= a && c > 2 * (a + d) {
+                            let mut restricted = four.clone();
+                            assert_ne!(
+                                optimize(&mut restricted, &four_ends, 0, price, true),
+                                Layout::Expanded
+                            );
+                            let mut data = four.clone();
+                            assert_eq!(
+                                optimize(&mut data, &four_ends, 0, price, false),
+                                Layout::Expanded
+                            );
+                            assert_eq!(data, [1, 1, 3, 0, 2, 2]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cap_can_decide_the_last_required_piece() {
+        let price = [126, 0, 0, 253];
+        let rates = Prices::new(0, price);
+        for n in 6..256 {
+            assert!(rates.allowed(n, false) == Pieces::Three);
+        }
+        assert!(rates.allowed(256, false) == Pieces::Four);
+        for t in [124u8, 125] {
+            let mut groups = vec![vec![t + 1]];
+            groups.extend((1..=t).rev().map(|i| vec![i, i + 1]));
+            groups.push(vec![0, 1, t + 2, t + 3]);
+            groups.push(vec![t + 2]);
+            let borrowed: Vec<_> = groups.iter().map(Vec::as_slice).collect();
+            let (mut xs, ends) = assemble(&borrowed);
+            let before = cost(score(&xs, &ends), price);
+            let layout = optimize(&mut xs, &ends, 0, price, false);
+            let after = cost(score(&xs, &ends), price);
+            if t == 124 {
+                assert_eq!(before, after);
+                assert_eq!(layout, Layout::Ascending);
+            } else {
+                assert_eq!(before, (64894, 1));
+                assert_eq!(after, (64893, 256));
+                assert_eq!(layout, Layout::Expanded);
+                assert_eq!(xs[251..255], [1, 128, 0, 127]);
+            }
+        }
+    }
+
+    #[test]
+    fn every_slot_can_name_the_last_rank() {
+        let mut xs: Vec<_> = (0..=255).collect();
+        for (u, v) in [
+            (255, 0),
+            (254, 1),
+            (1, 254),
+            (0, 252),
+            (73, 255),
+            (128, 127),
+        ] {
+            xs.sort_unstable();
+            arrange(&mut xs, u, v);
+            assert_eq!([xs[0], xs[255]], [u as u8, v as u8]);
+            xs.sort_unstable();
+            assert!(xs.iter().copied().eq(0..=255));
+        }
+    }
+}

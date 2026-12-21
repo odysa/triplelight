@@ -3,7 +3,8 @@
 use super::{ends, mark, write_ends, Positions, Shape, Strategy, LIMIT};
 use crate::adaptive::{
     image::{guard, Input},
-    packed::{Endpoints, SlotRanks, Synthesis},
+    packed::{Endpoints, Layout, SlotRanks, Synthesis},
+    OccurrenceOrder,
 };
 use std::io;
 
@@ -66,7 +67,7 @@ impl Assignment {
         self,
         labels: &[Vec<u64>; 2],
         pairs: &[[u32; 2]],
-        price: u16,
+        order: OccurrenceOrder,
     ) -> (Endpoints, Positions) {
         let n = pairs.len();
         let dims = labels.each_ref().map(Vec::len);
@@ -98,8 +99,20 @@ impl Assignment {
         // The transient inverse uses logical order. After its last use
         // the rank vector can be permuted in place for physical emission.
         let grid = Positions::generated(dims, major, &marks, &ranks);
-        let cyclic = super::turn::orient(&mut ranks, &ends[major], price);
-        let axes = Endpoints::new(labels, Some((minor, &ranks, cyclic)));
+        let layout = match order {
+            OccurrenceOrder::Price(price) => {
+                if super::turn::orient(&mut ranks, &ends[major], price) {
+                    Layout::Cyclic
+                } else {
+                    Layout::Ascending
+                }
+            }
+            OccurrenceOrder::Prefixes {
+                prices,
+                cyclic_only,
+            } => super::prefix::optimize(&mut ranks, &ends[major], major, prices, cyclic_only),
+        };
+        let axes = Endpoints::new(labels, Some((minor, &ranks, layout)));
         (axes, grid)
     }
 }

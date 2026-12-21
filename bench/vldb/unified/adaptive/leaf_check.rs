@@ -146,13 +146,64 @@ mod tests {
                 let mut image = vec![];
                 Projection::prepare(&rows)
                     .unwrap()
-                    .priced(None, price)
+                    .arranged(None, crate::adaptive::OccurrenceOrder::Price(price))
                     .write(&mut image)
                     .unwrap();
                 assert_eq!(image.len(), reference.len());
                 assert_eq!(image == reference, price <= 3);
                 check(&image, &mut rows.clone(), &mut Work::default()).unwrap();
             }
+        }
+    }
+
+    #[test]
+    fn weighted_prefixes_change_only_the_selected_orientation() {
+        use crate::adaptive::OccurrenceOrder;
+        for flipped in [false, true] {
+            let mut rows = vec![];
+            for i in 0..8 {
+                for (r, c) in [(0, 1), (1, 0), (1, 1), (1, 2), (1, 3), (2, 2)] {
+                    rows.push([(3 * i + r) * 65537, 13, (4 * i + c) * 257]);
+                }
+            }
+            for i in 0..80 {
+                rows.push([(24 + i) * 65537, 13, (32 + 67 * i % 80) * 257]);
+            }
+            if flipped {
+                for row in &mut rows {
+                    row.swap(0, 2);
+                }
+                rows.sort_unstable();
+            }
+            let encode = |prices, cyclic_only| {
+                let mut image = vec![];
+                Projection::prepare(&rows)
+                    .unwrap()
+                    .arranged(
+                        None,
+                        OccurrenceOrder::Prefixes {
+                            prices,
+                            cyclic_only,
+                        },
+                    )
+                    .write(&mut image)
+                    .unwrap();
+                check(&image, &mut rows.clone(), &mut Work::default()).unwrap();
+                image
+            };
+            let mut prices = [1, 1, 1, 5];
+            if flipped {
+                prices.swap(2, 3);
+            }
+            let baseline = encode([0; 4], false);
+            let cyclic = encode(prices, true);
+            let candidate = encode(prices, false);
+            assert_eq!(baseline.len(), candidate.len());
+            assert_eq!(cyclic.len(), candidate.len());
+            assert_ne!(cyclic, candidate);
+            assert_ne!(baseline, candidate);
+            prices.swap(2, 3);
+            assert_eq!(baseline, encode(prices, false));
         }
     }
 

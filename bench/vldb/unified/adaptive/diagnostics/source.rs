@@ -42,14 +42,64 @@ fn rows(mut file: impl BufRead) -> impl Iterator<Item = io::Result<Triple>> {
     })
 }
 
+/// Optional one-price or four-price prefix on the occurrence layouts.
+/// A leading c restricts the weighted optimizer to cyclic placements.
+fn physical(cap: &str) -> io::Result<(&str, Strategy)> {
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected an occurrence layout and one or four unsigned prices",
+        )
+    };
+    let Some((raw, arm)) = cap.split_once('@') else {
+        return Ok((cap, Strategy::Occurrences));
+    };
+    if !arm.starts_with("occur") {
+        return Err(invalid());
+    }
+    if !raw.contains('+') {
+        let price = raw.parse::<u16>().map_err(|_| invalid())?;
+        return Ok((
+            arm,
+            if price == 0 {
+                Strategy::Occurrences
+            } else {
+                Strategy::Turned(price)
+            },
+        ));
+    }
+    let cyclic_only = raw.starts_with('c');
+    let mut tokens = raw.strip_prefix('c').unwrap_or(raw).split('+');
+    let mut prices = [0; 4];
+    for price in &mut prices {
+        *price = tokens
+            .next()
+            .ok_or_else(invalid)?
+            .parse()
+            .map_err(|_| invalid())?;
+    }
+    if tokens.next().is_some() {
+        return Err(invalid());
+    }
+    Ok((
+        arm,
+        Strategy::Prefixes {
+            prices,
+            cyclic_only,
+        },
+    ))
+}
+
 pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::Result<()> {
+    let (cap, placement) = physical(cap)?;
     let mut scratch = File::create_new(scratch)?;
-    // Optional physical turn price before an ordinary occurrence arm.
-    let (turn_price, cap) = match cap.split_once('@') {
-        Some((price, arm)) if arm.starts_with("occur") => {
-            (price.parse::<u16>().expect("turn price"), arm)
-        }
-        _ => (0, cap),
+    let (turn_price, prefix_prices, cyclic_only) = match placement {
+        Strategy::Turned(price) => (price, "null".to_string(), false),
+        Strategy::Prefixes {
+            prices,
+            cyclic_only,
+        } => (0, format!("{prices:?}"), cyclic_only),
+        _ => (0, "null".to_string(), false),
     };
     let full = cap == "loaded";
     let schedule = [
@@ -110,10 +160,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
             "products" => Strategy::Products,
             "aligned" | "maplate" | "mapstrict" => Strategy::Aligned,
             "repaired" | "fixlate" | "fixstrict" => Strategy::Repaired,
-            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" if turn_price > 0 => {
-                Strategy::Turned(turn_price)
-            }
-            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => Strategy::Occurrences,
+            "occurrences" | "occurlate" | "occurstrict" | "occurpriced" => placement,
             _ => Strategy::Anchors,
         },
         ..Policy::default()
@@ -245,7 +292,7 @@ pub(super) fn probe(data: &str, cap: &str, scratch: &str, output: &str) -> io::R
     } = size;
     let factor = factor.unwrap_or(0);
     println!(
-        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
+        r#"{{"rows":{count},"checked":{checked},"input_bytes":{bytes},"buffer":{BUFFER},"limit":{limit},"factor":{factor},"mode":"{mode}","turn_price":{turn_price},"prefix_prices":{prefix_prices},"cyclic_only":{cyclic_only},"scratch_bytes":{disk},"image_bytes":{length},"magic":"{magic}","parts":{parts},"build_ns":{build},"write_ns":{write},"build_write_ns":{combined},"verify_ns":{verify},"directory_bytes":{directory},"window_bytes":{images},"windows":{leaves},"framing":{framing},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"read_bytes":{read_bytes},"decoded":{decoded},"buffered":{buffered},"sorted":{sorted}{extra}}}"#
     );
     Ok(())
 }
@@ -261,5 +308,37 @@ fn source_reader_reports_all_partial_rows() {
             io::ErrorKind::UnexpectedEof
         );
         assert!(input.next().is_none());
+    }
+}
+
+#[cfg(test)]
+mod price_tests {
+    use super::*;
+    #[test]
+    fn parse_only_complete_physical_prices() {
+        for s in [
+            "@occurrences128",
+            "1+2@occurrences128",
+            "c1@occurlate128",
+            "1+2+3+65536@occurstrict128",
+            "4@late128",
+            "1+2+3+4+5@occurrences128",
+        ] {
+            assert!(physical(s).is_err());
+        }
+        assert_eq!(
+            physical("c0+1+2+65535@occurstrict256").unwrap(),
+            (
+                "occurstrict256",
+                Strategy::Prefixes {
+                    prices: [0, 1, 2, 65535],
+                    cyclic_only: true
+                }
+            )
+        );
+        assert_eq!(
+            physical("256@occurrences128").unwrap(),
+            ("occurrences128", Strategy::Turned(256))
+        );
     }
 }

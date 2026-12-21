@@ -179,6 +179,10 @@ def check(actual,reference,plan,full,routed=False,physical=False):
             t["intervals"]<=(t["chosen"] if physical else t["runs"]) and
             t["runs"]<=t["slots"] and t["comparisons"]<=t["updates"],"iteration bounds")
     if physical:
+        if "walk_prefix_intervals" in actual:
+            points=plan.get("prefix_intervals",0)
+            seen=actual["walk_prefix_intervals"]
+            require(seen<=points if early else seen==points,"prefix ranges")
         total=plan.get("turn_native",0)+plan.get("turn_reverse",0)
         require(t["intervals"]<=total if early else t["intervals"]==total,"physical heads")
     controls=t["refills"]
@@ -233,5 +237,7 @@ def reduce(pairs,routed=False):
     for key in (*metrics,*PEAKS):
         collect=max if key.startswith("peak_") else sum
         result[key]=collect(a["walk_"+key] for a,_ in pairs)
+    if "walk_prefix_intervals" in pairs[0][0]:
+        result["prefix_intervals"]=sum(a["walk_prefix_intervals"] for a,_ in pairs)
     result["peak_rank_bytes"]=max(b["peak_rank_bytes"] for _,b in pairs)
     return result

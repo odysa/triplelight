@@ -10,7 +10,7 @@ mod tests;
 use super::image::{guard, Field, Input, Sink};
 use crate::contract::Work;
 pub(crate) use axis::Synthesis;
-pub(super) use axis::{Axis, Endpoints, SlotRanks};
+pub(super) use axis::{Axis, Endpoints, Layout, SlotRanks};
 use std::io;
 
 #[derive(PartialEq, Eq)]
@@ -90,11 +90,16 @@ impl Packed {
     }
 
     pub(super) fn save(&self, sink: &mut Sink, role: Field) -> io::Result<()> {
-        self.save_tagged(sink, role, self.width as u8)
+        self.save_tagged(sink, role, (self.len, self.width as u8))
     }
 
-    fn save_tagged(&self, sink: &mut Sink, role: Field, tag: u8) -> io::Result<()> {
-        sink.u32(self.len)?;
+    fn save_tagged(
+        &self,
+        sink: &mut Sink,
+        role: Field,
+        (count, tag): (usize, u8),
+    ) -> io::Result<()> {
+        sink.u32(count)?;
         sink.put(&[tag], Field::Frame)?;
         for w in &self.words {
             sink.put(&w.to_le_bytes(), role)?;

@@ -26,13 +26,15 @@ def choice(edges,ordinary):
     return best,columns,labels
 
 
-def column(ids,cyclic=False):
+def column(ids,cyclic=False,expanded=False):
     """The high header bit switches from sorted labels to all occurrences."""
     base=min(ids)
     width=(max(ids)-base).bit_length()
     packed=sum((x-base)<<(width*i) for i,x in enumerate(ids))
     tag=128+width if not cyclic else (128 if width==64 else 192+width)
-    return struct.pack("<QIB",base,len(ids),tag)+packed.to_bytes(8*((width*len(ids)+63)//64),"little")
+    require(not (cyclic and expanded),"two occurrence markers")
+    size=len(ids)|(int(expanded)<<31)
+    return struct.pack("<QIB",base,size,tag)+packed.to_bytes(8*((width*len(ids)+63)//64),"little")
 
 
 def matrix(edges,labels,target):
@@ -61,7 +63,7 @@ def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None,arrange
     n=len(edges)
     if arrange:
         part=arrange(predicate,edges,target,counts)
-        columns[target]=column(part.events,part.cyclic)
+        columns[target]=column(part.events,part.cyclic,part.expanded)
         profiles.append(part)
     else:
         event=[pair[target] for pair in sorted(edges,key=lambda pair:(pair[1-target],pair[target]))]
@@ -103,7 +105,7 @@ def verify(event,actual=None):
     d=event["representatives"]
     moved=event.get("reorder_slots",0)
     reads=event.get("reorder_reads",0)
-    require(0<=moved<=n and moved<=reads<=2*n+moved and bool(reads)==bool(moved),"rank restoration")
+    require(0<=moved<=2*n and moved<=reads<=2*n+moved and bool(reads)==bool(moved),"rank restoration")
     require(n>=d>=event["generated_parts"] and event["rank_reads"]>=9*n+reads,"sorted ID positions")
     require(event["sorted"]>=n and event["buffered"]>=3*n+d+moved,"transient rank work")
     if not n:

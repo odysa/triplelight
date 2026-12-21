@@ -33,6 +33,8 @@ pub(crate) struct Traversal {
     pub(crate) runs: u64,
     pub(crate) chosen: u64,
     pub(crate) intervals: u64,
+    /// Physical interval census after additionally fixing the leading ID.
+    pub(crate) prefix_intervals: u64,
     pub(crate) trees: u64,
     pub(crate) native: u64,
     pub(crate) reverse: u64,
@@ -215,13 +217,13 @@ impl Cursor {
         t: &mut Traversal,
     ) -> io::Result<Option<Cursor>> {
         let n = ends.len();
-        let (minimum, cyclic) = source.values.scan_header();
+        let (minimum, rearranged) = source.values.scan_header();
         let filter = request.map(|q| Clipped::new(q, &source, minimum, w));
         let reverse = filter.as_ref().is_some_and(|f| f.leading != source.major);
         let mut merge = Merge::default();
-        // An intentionally rotated list is already in its physical
+        // A rearranged list is already in its physical
         // reverse-merge order. Only sorted lists support virtual cuts.
-        let list_order = cyclic || t.order == RunOrder::Physical;
+        let list_order = rearranged || t.order == RunOrder::Physical;
         let mut native = (!reverse && list_order).then(Native::default);
         let mut planner = Planner::new(
             if reverse && !list_order {
@@ -235,6 +237,7 @@ impl Cursor {
         let mut mask = Vec::new();
         let mut packed = Work::default();
         let mut active = false;
+        let mut previous = None;
         let (base, owners) = source.values.validated(ends, &mut packed, |slot| {
             if slot.fresh {
                 t.runs += 1;
@@ -244,6 +247,10 @@ impl Cursor {
             pair[source.major] = slot.owner as u64;
             let keep = filter.as_ref().is_some_and(|f| f.keep(pair));
             t.chosen += u64::from(keep);
+            if reverse && list_order {
+                t.prefix_intervals += u64::from(keep && previous != Some(slot.value));
+                previous = keep.then_some(slot.value);
+            }
             if let Some(plan) = planner.as_mut() {
                 plan.accept(&slot, keep, &mut merge)?;
                 if keep && mask.is_empty() {
@@ -260,7 +267,7 @@ impl Cursor {
                 }
             } else {
                 if let Some(native) = native.as_mut() {
-                    native.accept(&slot, keep, &mut merge)?;
+                    t.prefix_intervals += native.accept(&slot, keep, &mut merge)?;
                 } else if keep {
                     merge.accept(slot.index, slot.owner, slot.value, active)?;
                     active = true;

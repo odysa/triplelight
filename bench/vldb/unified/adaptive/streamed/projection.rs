@@ -3,7 +3,7 @@
 //! the parent decides which endpoint, if any, owns a label page.
 use crate::adaptive::{
     matrix::{Assignment, LIMIT},
-    Matrix, Part, Relation,
+    Matrix, OccurrenceOrder, Part, Relation,
 };
 use crate::contract::Triple;
 
@@ -59,16 +59,16 @@ impl Projection {
     }
 
     pub(crate) fn finish(self, side: Option<usize>) -> Relation {
-        self.priced(side, 0)
+        self.arranged(side, OccurrenceOrder::Price(0))
     }
 
-    pub(crate) fn priced(mut self, side: Option<usize>, price: u16) -> Relation {
+    pub(crate) fn arranged(mut self, side: Option<usize>, order: OccurrenceOrder) -> Relation {
         if let Some(side) = side {
             for (i, id) in self.labels[side].iter_mut().enumerate() {
                 *id = i as u64;
             }
         }
-        let (axes, grid) = self.assignment.encode(&self.labels, &self.pairs, price);
+        let (axes, grid) = self.assignment.encode(&self.labels, &self.pairs, order);
         let count = self.pairs.len();
         Relation {
             parts: vec![Part {

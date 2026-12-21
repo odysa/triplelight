@@ -6,6 +6,7 @@ pub(in crate::adaptive) use authority::Assignment;
 mod cycles;
 mod fit;
 mod mask;
+mod prefix;
 mod repair;
 mod shape;
 #[cfg(test)]

@@ -73,27 +73,26 @@ def allocate(curves,budget):
         budget-=v
     return repair,budget
 
-# This observer uses independent cardinality curves. The producer uses
-# one scalar price and does not construct a curve or inverse permutation.
-class Physical:
-    def __init__(self,predicate,edges,target,price,counts):
+def partition(edges,target):
+    ordinal=[]
+    original=sorted(edges,key=lambda e:(e[1-target],e[target]))
+    for i,e in enumerate(original):
+        if not i or e[1-target]!=original[i-1][1-target]:
+            ordinal.append([])
+        ordinal[-1].append((i,i,e[target]))
+    labels=[[v for _,_,v in group] for group in ordinal]
+    return original,ordinal,labels
+
+
+class Arrangement:
+    """Describe a complete physical permutation without reading rank planes."""
+    def __init__(self,predicate,target,original,arranged,moved,expanded):
         self.p=predicate
         self.carrier=2*target
-        self.n=n=len(edges)
-        ordinal=[]
-        original=sorted(edges,key=lambda e:(e[1-target],e[target]))
-        for i,e in enumerate(original):
-            if not i or e[1-target]!=original[i-1][1-target]:
-                ordinal.append([])
-            ordinal[-1].append((i,i,e[target]))
-        labels=[[v for _,_,v in group] for group in ordinal]
-        curve=Curve(labels)
-        saved=curve.select(price)
-        cuts=curve.cuts(saved)
-        arranged=rotate(ordinal,cuts)
+        self.n=n=len(original)
         self.runs,self.native=cost(arranged)
-        require((self.runs,self.native)==curve.scores()[saved],"unachievable point")
-        self.cyclic=saved>0
+        self.expanded=expanded
+        self.cyclic=bool(moved and not expanded)
         self.rows=[original[i] for g in arranged for i,_,_ in g]
         self.inverse=[0]*n
         for pos,item in enumerate(item for group in arranged for item in group):
@@ -101,11 +100,47 @@ class Physical:
         self.events=[e[target] for e in self.rows]
         self.width=(max(self.events)-min(self.events)).bit_length()
         self.words=8*((self.width*n+63)//64)
+        marked=len({len(row) for row in arranged})>1
+        self.moved=moved
+        self.restore=n*(1+int(marked))+moved if moved else 0
 
-        # Only the reconstructed inverse normalizes physical ranks.
-        marked=len({len(row) for row in labels})>1
-        self.moved=sum(len(labels[i]) for i,pivot in enumerate(cuts) if pivot)
-        self.restore=n*(1+int(marked))+self.moved if self.cyclic else 0
+    def project(self,total,first,labels=None,axis=None,fixed=(),lower=None):
+        reverse=first==self.carrier
+        chains=[]
+        for position in (range(self.n) if reverse else self.inverse):
+            if fixed or lower:
+                s,o=self.rows[position]
+                row=(labels[s] if axis==0 else s,self.p,labels[o] if axis==2 else o)
+                if any(row[i]!=v for i,v in fixed) or (lower and row[lower[0]]<lower[1]):
+                    continue
+            value=self.events[position]
+            if (not chains or chains[-1][-1][1]+1!=position or
+                    (reverse and value<chains[-1][-1][0])):
+                chains.append([])
+            chains[-1].append((value,position))
+        require(len(chains)<=(self.runs if reverse else self.native),"additional interval")
+        total["turn_reverse" if reverse else "turn_native"]+=len(chains)
+        field=first//2
+        total["prefix_intervals"]+=len(chains)+sum(
+            self.rows[a][field]!=self.rows[b][field]
+            for group in chains for (_,a),(_,b) in pairwise(group))
+        total["reorder_slots"]+=self.moved
+        total["reorder_reads"]+=self.restore
+        ordered_check.account(total,self,first,(chains,self.width))
+
+
+# This observer uses independent cardinality curves. The producer uses
+# one scalar price and does not construct a curve or inverse permutation.
+class Physical(Arrangement):
+    def __init__(self,predicate,edges,target,price,counts):
+        original,ordinal,labels=partition(edges,target)
+        n=len(original)
+        curve=Curve(labels)
+        saved=curve.select(price)
+        cuts=curve.cuts(saved)
+        moved=sum(len(row) for row,pivot in zip(labels,cuts,strict=True) if pivot)
+        super().__init__(predicate,target,original,rotate(ordinal,cuts),moved,False)
+        require((self.runs,self.native)==curve.scores()[saved],"unachievable point")
         counts["turn_parts"]+=int(self.cyclic)
         counts["turn_breaks"]+=sum(bool(x) for x in cuts)
         counts["turn_original"]+=curve.runs
@@ -126,26 +161,6 @@ class Physical:
             counts["turn_peak"]=max(counts["turn_peak"],n+3*len(labels))
         for amount in curve.marginal:
             counts["delta_"+str(amount)]+=1
-
-    def project(self,total,first,labels=None,axis=None,fixed=(),lower=None):
-        reverse=first==self.carrier
-        chains=[]
-        for position in (range(self.n) if reverse else self.inverse):
-            if fixed or lower:
-                s,o=self.rows[position]
-                row=(labels[s] if axis==0 else s,self.p,labels[o] if axis==2 else o)
-                if any(row[i]!=v for i,v in fixed) or (lower and row[lower[0]]<lower[1]):
-                    continue
-            value=self.events[position]
-            if (not chains or chains[-1][-1][1]+1!=position or
-                    (reverse and value<chains[-1][-1][0])):
-                chains.append([])
-            chains[-1].append((value,position))
-        require(len(chains)<=(self.runs if reverse else self.native),"additional interval")
-        total["turn_reverse" if reverse else "turn_native"]+=len(chains)
-        total["reorder_slots"]+=self.moved
-        total["reorder_reads"]+=self.restore
-        ordered_check.account(total,self,first,(chains,self.width))
 
 
 class Forecast(ordered_check.Forecast):
@@ -208,7 +223,13 @@ def compare(old,new):
     baseline=iter(old)
     candidate=iter(new)
     left,right=next(baseline),next(candidate)
-    require(left["turn_price"]==0 and right["turn_price"]>0,"price controls")
+    restricted=False
+    if "prefix_prices" in right:
+        restricted=left["cyclic_only"] and not right["cyclic_only"]
+        require((restricted and left["prefix_prices"]==right["prefix_prices"]) or
+                (left["prefix_prices"]==[0]*4 and not left["cyclic_only"]),"prefix controls")
+    else:
+        require(left["turn_price"]==0 and right["turn_price"]>0,"price controls")
     require(all(left[k]==right[k] for k in ("format","arms","caps","revision","binary","code","compiler",
                                                 "machine","os","kernel","data","deadline","reserve_gib")),
             "incompatible measurements")
@@ -235,7 +256,7 @@ def compare(old,new):
             left,=before["events"]
             right,=after["events"]
             require(before["length"]==after["length"],"changed archive size")
-            changed=new.get("turn_parts",0)>0
+            changed=new.get("expanded_parts" if restricted else "turn_parts",0)>0
             require(changed==(before["image_sha256"]!=after["image_sha256"]),"unexplained file change")
             require(all(left[k]==right[k] for k in ("image_bytes","navigation","payload","framing",
                 "replicas","axis_bytes","directory_bytes","window_bytes","generated_parts",
@@ -278,7 +299,7 @@ def compare(old,new):
                     out[f"more_head_{price}"]+=int(delta>0)
             out["requests"]+=1
             for key in ("local_read_bytes","walk_intervals","walk_comparisons",
-                        "walk_peak_cursor_bytes","walk_packed_reads","walk_cache_reads",
+                        "walk_peak_cursor_bytes","walk_packed_reads","walk_cache_reads","walk_prefix_intervals",
                         "walk_peak_control_bytes","reorder_slots","reorder_reads"):
                 a,b=x.get(key,0),y.get(key,0)
                 out["before_"+key]+=a

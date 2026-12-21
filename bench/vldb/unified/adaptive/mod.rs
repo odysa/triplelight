@@ -41,13 +41,32 @@ pub enum Strategy {
     Occurrences,
     /// Price of one reverse run in native-interval units.
     Turned(u16),
+    /// Subject and object full scans, then exact subject and object
+    /// prefixes. The optional restriction forces cyclic choices only.
+    Prefixes {
+        prices: [u16; 4],
+        cyclic_only: bool,
+    },
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum OccurrenceOrder {
+    Price(u16),
+    Prefixes { prices: [u16; 4], cyclic_only: bool },
 }
 
 impl Strategy {
-    pub(crate) fn turn_price(self) -> Option<u16> {
+    pub(crate) fn occurrence_order(self) -> Option<OccurrenceOrder> {
         match self {
-            Self::Occurrences => Some(0),
-            Self::Turned(price) => Some(price),
+            Self::Occurrences => Some(OccurrenceOrder::Price(0)),
+            Self::Turned(price) => Some(OccurrenceOrder::Price(price)),
+            Self::Prefixes {
+                prices,
+                cyclic_only,
+            } => Some(OccurrenceOrder::Prefixes {
+                prices,
+                cyclic_only,
+            }),
             _ => None,
         }
     }
@@ -123,8 +142,8 @@ impl Part {
         );
         let (labels, pairs) = streamed::coordinates(edges.iter().copied());
         drop(edges);
-        if let Some(price) = policy.strategy.turn_price() {
-            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs, price) {
+        if let Some(order) = policy.strategy.occurrence_order() {
+            if let Some((axes, grid)) = Matrix::owned(&labels, &pairs, order) {
                 return Self {
                     predicate,
                     count,

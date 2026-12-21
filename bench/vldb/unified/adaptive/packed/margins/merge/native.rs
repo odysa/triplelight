@@ -1,13 +1,12 @@
-//! Restore native lexicographic order from at most two increasing
-//! pieces per list. Only the current owner may hold a pending suffix.
+//! Hold at most one selected interval per provisional piece. The
+//! physical parser resolves delivery order when the owner ends.
 use super::{guard, Head, Merge};
 use crate::adaptive::packed::axis::Slot;
 use std::io;
 
 #[derive(Default)]
 pub(in super::super) struct Native {
-    high: Option<Head>,
-    pending: Option<Head>,
+    pending: [Option<Head>; 4],
 }
 
 impl Native {
@@ -16,29 +15,27 @@ impl Native {
         slot: &Slot,
         keep: bool,
         merge: &mut Merge,
-    ) -> io::Result<()> {
-        if slot.fresh {
-            guard(self.high.is_none())?;
-            self.high = self.pending.take();
-        }
+    ) -> io::Result<u64> {
         if keep {
-            if let Some(part) = self.pending.as_mut() {
+            let head = &mut self.pending[slot.piece];
+            if let Some(part) = head {
                 guard(usize::from(part.last) + 1 == slot.index)?;
                 part.last = slot.index as u8;
             } else {
-                self.pending = Some(Head::new(slot.index, slot.owner, slot.value));
+                *head = Some(Head::new(slot.index, slot.owner, slot.value));
             }
         }
+        let mut count = 0;
         if slot.end {
-            // A high suffix preceded the low prefix only when a
-            // fully validated descent was within this same owner.
-            for part in [self.pending.take(), self.high.take()]
-                .into_iter()
-                .flatten()
-            {
-                merge.native(part);
+            let mut next = None;
+            for i in slot.delivery {
+                if let Some(part) = self.pending[usize::from(i)].take() {
+                    count += u64::from(next != Some(usize::from(part.slot)));
+                    next = Some(usize::from(part.last) + 1);
+                    merge.native(part);
+                }
             }
         }
-        Ok(())
+        Ok(count)
     }
 }
