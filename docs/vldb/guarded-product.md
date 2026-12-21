@@ -133,3 +133,92 @@ and overlapping named inputs.
 cargo test --locked -p triplelight-exec --lib guarded_products
 cargo test --locked -p triplelight-exec --lib --features rdf-12 guarded_products
 ```
+
+## Assignment scope
+
+The [syntax census](../../bench/results/wd-guarded-products/scope.json)
+applies the stated shape to all 681 WDBench `multiple_bgps`
+queries. Use incidence connectivity across variable positions.
+Require constants at predicates, a common variable per component
+and at most one two-variable edge per component. Reject any
+shape with a diagonal, no required component, one connected
+component or only singleton components. Check disjointness
+against the earlier 227 [single-pattern products](terminal-product.md).
+This leaves 106 additional bodies. The component counts are
+two for 94, three for ten and four for two.
+
+The [previous prefix arithmetic](../../bench/results/crj-corpus/memory/summary.json)
+has 86 joint memory refusals and 20 controls in this cohort.
+Only one has an exact archived probe product. Thirty-eight
+products have a certified lower bound above 100,000 and one
+needs at least 82 bits. A matching or larger answer only
+establishes consistency with a lower bound. An independent
+exact reference is required for independent agreement. Keep
+unavailable references and all failures in the report. A
+COUNT mirror never certifies delivery of the original SELECT.
+
+## Assignment order and comparison
+
+Freeze the [schedule](../../bench/results/wd-guarded-products/schedule.json)
+before graph access. Use the pinned worker
+`48d472fb6bd6cac313d6be5dbe66e419b9dc0dbe` for both arms.
+Clear inherited experimental settings. Set
+`TL_OPTIONAL_MASS=direct` on both to make the existing
+component cursor available. Only the second arm enables
+`TL_FACTOR_PRODUCT=guarded`. Keep all 106 assignments in
+the original order, split into even and odd ranks from zero.
+Run the direct block then the guarded block on even ranks
+and reverse the order on odd ranks. Each process receives
+one query, no reference answer and no graph statistic.
+
+Run after the earlier 454 [product trials](terminal-product.md),
+three [SELECTs and 48 follow-ups](../../bench/vldb/wdbench/factor_rematch.md).
+Validate the three predecessor schedules and close receipts.
+An unstarted predecessor blocks the new cohort. Retain all
+212 assignments and record the reason. Apply the same guards
+of 15 GiB free plus 64 MiB scratch and 90 seconds to the
+cutoff as in the terminal trial. Use the same store, timeout,
+worker isolation, plan trace, memory accounting and sampling.
+A fresh process shares the operating-system file cache.
+No elapsed-time claim is planned.
+
+For each completed pair check the exact integer result, both
+strategy traces, the descriptor charge, visited component
+count and all prefix counts and seeks. The same traversal
+is expected in both arms. Check the probe upper bound
+even on unmatched plans where counters were captured. Report
+process memory separately from query ledger peaks. Differences
+in uncharged allocation, result handoff and supervision can
+remain. A storage error proves no cause by itself. A completed
+overflow trace identifies the upper bound of the new operator.
+
+The [generated panel](guarded_fixture.py) contains 1,031
+triples. It tests 15 shapes in each arm, including a negative
+control with two independent leaves on one root. It checks
+zero both before and after an oversized positive prefix,
+duplicate unary guards, literal roots and private leaves,
+lexically distinct numerals and a blank data node.
+
+## Replay of component counts
+
+Follow the worker build recipe in the terminal trial with
+the revision pinned above. Use new private directories. The
+two earlier private archives are `PRIMARY` and `REMATCH`.
+Before live access verify the generated graph. Keep input
+queries and all per-assignment responses private.
+
+```sh
+P=bench/results/wd-guarded-products
+python3 -B -m unittest docs.vldb.test_guarded_products
+python3 -B -m docs.vldb.guarded_scope "$CHECKOUT" "$OUT/scope.json"
+cmp "$P/scope.json" "$OUT/scope.json"
+python3 -B -m docs.vldb.guarded_capture register "$CHECKOUT" "$OUT/schedule.json"
+cmp "$P/schedule.json" "$OUT/schedule.json"
+nice -n 10 python3 -B -m docs.vldb.guarded_fixture \
+    "$LOADER" "$WORKER" "$OUT/fixture" "$OUT/fixture.json"
+nice -n 10 python3 -B -m docs.vldb.guarded_capture capture \
+    "$CHECKOUT" "$OUT/schedule.json" --primary "$PRIMARY" --rematch "$REMATCH" \
+    --worker "$WORKER" --store "$STORE" --private "$OUT/private" --stop "$STOP"
+python3 -B -m docs.vldb.guarded_score \
+    "$CHECKOUT" "$OUT/private" "$PRIMARY" "$REMATCH" "$OUT/report.json"
+```
