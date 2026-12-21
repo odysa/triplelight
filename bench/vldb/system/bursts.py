@@ -72,4 +72,3 @@ def http(worker, query):
 
 def run(worker, query):
     return (http if worker.mode == "http" else native)(worker, query)
-

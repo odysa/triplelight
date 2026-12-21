@@ -102,4 +102,3 @@ class Answers:
               or any(receipt.get(key, typed[0]) != typed[0] for key in ("id_rows", "owned_rows"))):
             receipt["status"] = "mismatch"
         return receipt
-

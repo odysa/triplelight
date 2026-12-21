@@ -129,6 +129,7 @@ def generate(args):
     for q, text in queries.items():
         require(b"\n" not in text and digest(text).hexdigest() == cases[q]["query_sha256"], "query changed")
     args.expected_triples = manifest["triples"]
+    args.graph_sha256 = manifest["graph_sha256"]
     args.source = graph / "graph.nt"
     args.output = output
     (output / "answers").mkdir()
@@ -141,7 +142,7 @@ def generate(args):
                 runner.run(index, launch)
     require(boot_id() == schedule["boot"], "boot changed")
     save(output / "complete.json", dict(boot=boot_id(), launches=len(launches), files={
-        name: sha256(output / name) for name in ("schedule.json", "records.jsonl", "contract.json")}))
+        str(path.relative_to(output)): sha256(path) for path in output.rglob("*") if path.is_file()}))
 
 
 def worker_env(threads, policy, directory, probe):
@@ -159,6 +160,22 @@ def worker_env(threads, policy, directory, probe):
 
 def offsets(directory):
     return {name: (directory / name).stat().st_size for name in (*LOGS, "stderr")}
+
+
+def completed_probe(directory, start, request, grace):
+    """A large stdout frame can be readable before record() runs in Rust."""
+    end = time.monotonic() + grace
+    with (directory / "memory").open("rb") as stream:
+        stream.seek(start)
+        data = bytearray()
+        while True:
+            data.extend(stream.read())
+            if data.endswith(b"\n"):
+                require(json.loads(data)["request"] == request, "diagnostic sequence")
+                return
+            if time.monotonic() >= end:
+                raise ValueError("incomplete diagnostic")
+            time.sleep(0.001)
 
 
 def binaries(args, launch):
@@ -204,7 +221,7 @@ class Experiment:
         env = BUILD[name]
         share, adaptive = env.get("TL_SHARED_POS", "off"), env.get("TL_ADAPTIVE", "off")
         release = self.args.main if name == "main" else self.args.candidate
-        sha256(self.args.source)  # read every input byte outside the build clock
+        require(sha256(self.args.source) == self.args.graph_sha256, "graph changed")
         with layout.controls(share, adaptive, directory, env | dict(RAYON_NUM_THREADS=str(self.args.builders))):
             return layout.build(self.args, directory, release, name, io_blocks=True)
 
@@ -234,15 +251,22 @@ class Experiment:
     def serial(self, index, launch, worker, store, directory, result):
         probe = launch["kind"] == "probe"
         for slot, request in enumerate(requests(launch)):
-            if request["cache"] == "warm" and "warm" not in result:
-                result["warm"] = condition(store, False, self.args.smoke)
+            if request["cache"] == "warm" and not self.args.smoke:
+                if "warm" not in result:
+                    result["warm"] = condition(store, False, False)
+                current = residency(store)
+                require(current["resident"] == current["pages"], "warm pages lost")
             key = request["query"]
             start = offsets(directory) if probe else None
             response = worker.ask(self.queries[key])
             work = process(worker, self.args.smoke)
             sample = self.answers.check(key, response)
             if probe:
+                if worker.proc is not None:
+                    completed_probe(directory, start["memory"], slot + 1, LIMITS["grace"])
                 sample.update(start_bytes=start, end_bytes=offsets(directory))
+            elif not self.args.smoke and request["cache"] == "warm":
+                sample.update(residency=current)
             emit(self.stream, dict(index=index, event="request", slot=slot, work=work, **request, **sample))
             if worker.proc is None or worker.proc.poll() is not None:
                 result.update(status="worker_lost")
@@ -264,4 +288,3 @@ class Experiment:
 
 if __name__ == "__main__":
     generate(options())
-

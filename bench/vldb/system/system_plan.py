@@ -15,6 +15,8 @@ COMPACT = SHARE | ADAPTIVE | dict(TL_TERM_PACK="iri", TL_BUILD_RUNS="packed")
 BUILD = {
     "main": {}, "control": {}, "shared": SHARE, "adaptive": ADAPTIVE,
     "both": SHARE | ADAPTIVE, "dict": SHARE | ADAPTIVE | dict(TL_TERM_PACK="iri"),
+    "directory": SHARE | ADAPTIVE | dict(TL_PACK_FENCES="1"),
+    "fences": COMPACT | dict(TL_PACK_FENCES="1"),
     "runs": dict(TL_BUILD_RUNS="packed"), "compact": COMPACT,
 }
 
@@ -35,6 +37,7 @@ def policies():
         yield strategy, INTEGRATED | dict(TL_CRJ_FACTOR=strategy, TL_CRJ_SWEEP="row")
     yield "column", INTEGRATED | dict(TL_CRJ_SWEEP="column")
     yield "strips", INTEGRATED | dict(TL_CRJ_FACTOR="two", TL_CRJ_STRIP="32", TL_CRJ_STRIP_RETIRE="1")
+    yield "small", INTEGRATED | dict(TL_PACKED_MIN_ROWS="32")
     yield "no-frame", {k: v for k, v in INTEGRATED.items() if k != "TL_CRJ_FRAME"}
     yield "no-gaps", {k: v for k, v in INTEGRATED.items() if k != "TL_PACKED_GAPS"}
     for rule in ("auto", "calibrated", "adaptive", "cardinality"):
@@ -59,7 +62,7 @@ PANEL = {
         "column", "strips", "no-frame", "packed-product")],
     "pricing": [("compact", policy, CROSS) for policy in (
         "cursor-product", "packed-product", "no-gaps", "price-auto", "price-calibrated",
-        "price-adaptive", "price-cardinality", "auto")],
+        "price-adaptive", "price-cardinality", "small", "auto")],
     "storage": [(k, "default" if k == "main" else "packed-product", CROSS) for k in BUILD],
     "throughput": [("main", "default", (PRIMARY,)), ("control", "default", (PRIMARY,)),
                    ("compact", "packed-product", (PRIMARY,)), ("compact", "auto", (PRIMARY,))],
@@ -114,4 +117,3 @@ def requests(launch):
         for iteration in range(launch["repeats"]):
             for q in queries:
                 yield dict(query=q, cache="warm" if kind == "latency" else "probe", repeat=iteration)
-
