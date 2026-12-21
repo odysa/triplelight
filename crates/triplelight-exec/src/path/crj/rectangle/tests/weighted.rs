@@ -45,6 +45,15 @@ fn every_directed_three_node_graph_matches_the_bag_join_in_both_orders() {
                 }
             }
             for sweep in [Sweep::Row, Sweep::Column] {
+                let mut contact = paired();
+                contact.mode = Mode::Meeting;
+                let batch = Crj::new(&graph, positive(inverse), &contact, None, 0, None).unwrap();
+                let w = Weighted::new([&x[..], &y[..]]).unwrap();
+                assert_eq!(
+                    w.count(&graph, batch, sweep, Strategy::Contact, None, None),
+                    Some(expected),
+                    "contact bits={bits} inverse={inverse} {sweep:?}"
+                );
                 for reverse in [false, true] {
                     let mut cfg = paired();
                     cfg.mode = Mode::Cover { reverse };
