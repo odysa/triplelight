@@ -4,6 +4,7 @@ use super::image::{malformed, Decoder, Encoder};
 mod build;
 pub(super) use build::Code;
 mod lift;
+mod transport;
 mod windows;
 use crate::contract::Work;
 use std::{io, ops::Range};
