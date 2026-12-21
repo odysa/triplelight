@@ -1,0 +1,218 @@
+//! Bridge bounded output tiles with two monotone inverse walks. A
+//! fixed high-O prefix preserves its input order. Within a predicate,
+//! the induced PS ordinals also increase, then map to rising SP ranks.
+use super::{footprint, width, Sink, Span, Sweep, Work};
+use crate::contract::Order;
+use std::sync::OnceLock;
+
+#[derive(Clone, Copy)]
+enum Layout {
+    Fixed(usize),
+    Object { osp: bool, shift: usize },
+}
+
+impl Layout {
+    fn pack(self, s: usize, p: usize) -> u32 {
+        match self {
+            Self::Fixed(_) => s as u32,
+            Self::Object { osp, shift } => {
+                let (a, b) = if osp { (s, p) } else { (p, s) };
+                (((a as u64) << shift) | b as u64) as u32
+            }
+        }
+    }
+
+    fn flush(self, o: u32, run: &mut [u32], w: &mut Work, emit: &mut Sink) -> bool {
+        match self {
+            Self::Fixed(p) => run.iter().all(|&s| emit([s, p as u32, o], w)),
+            Self::Object { osp, shift } => {
+                if osp && !run.is_sorted() {
+                    w.sorted += run.len() as u64;
+                    run.sort_unstable();
+                }
+                let mask = ((1u64 << shift) - 1) as u32;
+                run.iter().all(|&key| {
+                    let a = ((key as u64) >> shift) as u32;
+                    let b = key & mask;
+                    let (s, p) = if osp { (a, b) } else { (b, a) };
+                    emit([s, p, o], w)
+                })
+            }
+        }
+    }
+}
+
+struct Tile {
+    tags: Vec<u32>,
+    tmp: Vec<u32>,
+    reuse: bool,
+}
+
+impl Tile {
+    fn new(capacity: usize, reuse: bool) -> Self {
+        Self {
+            tags: vec![0; capacity],
+            tmp: vec![0; capacity],
+            reuse,
+        }
+    }
+
+    fn region(
+        &mut self,
+        index: &Sweep<'_>,
+        layout: Layout,
+        rows: Span,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        let (first, edges) = match layout {
+            Layout::Fixed(p) => (p, index.cuts.expand(rows.clone(), w)),
+            Layout::Object { .. } => (0, 0..index.cuts.len()),
+        };
+        let matrix = index.objects;
+        let cap = self.tags.len();
+        matrix.partitions(edges, cap, w, &mut |r, remaining, base, w| {
+            let mut edge_at = matrix.back_cursor(remaining, self.reuse, w);
+            let mut sp_at = index.index.predicates.back_cursor(0, self.reuse, w);
+            let mut group_at = index.cuts.owner_cursor(w);
+            let mut subject_at = index.index.subjects.owner_cursor(w);
+            let mut previous = usize::MAX;
+            let mut p = first;
+            let mut groups = rows.clone();
+            let mut tag = 0;
+            let mut start = r.start;
+            while start < r.end {
+                let end = (start + cap).min(r.end);
+                let labels = &mut self.tags[..end - start];
+                for (value, position) in labels.iter_mut().zip(start..end) {
+                    let (_, edge) = edge_at(position, w);
+                    let g = group_at(edge, w);
+                    if g != previous {
+                        let s =
+                            if groups.contains(&g) && groups.len() == index.index.domain[0].len() {
+                                g - groups.start
+                            } else {
+                                let (label, sp) = sp_at(g, w);
+                                if !groups.contains(&g) {
+                                    p = label;
+                                    groups = index.index.p_rows(p, w);
+                                }
+                                debug_assert_eq!(p, label);
+                                subject_at(sp, w)
+                            };
+                        previous = g;
+                        tag = layout.pack(s, p);
+                    }
+                    *value = tag;
+                }
+                w.buffered += labels.len() as u64;
+                if !matrix.carry_suffix(
+                    (remaining, base),
+                    start..end,
+                    labels,
+                    &mut self.tmp,
+                    w,
+                    &mut |o, run, w| layout.flush(o, run, w, emit),
+                ) {
+                    return false;
+                }
+                start = end;
+            }
+            true
+        })
+    }
+}
+
+impl Sweep<'_> {
+    pub(super) fn try_tile(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        threshold: usize,
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        if self.cuts.len() < threshold
+            || self.cuts.len() > u32::MAX as usize
+            || order[0] != 2 && order != [1, 2, 0]
+        {
+            return false;
+        }
+        static WINDOW: OnceLock<(usize, bool)> = OnceLock::new();
+        let (slots, reuse) = *WINDOW.get_or_init(|| {
+            let cap = match std::env::var("TL_SUCCINCT_TILE").as_deref() {
+                Ok("auto") => usize::MAX,
+                Ok(text) => text.parse().unwrap_or(0),
+                _ => 0,
+            };
+            let reuse = std::env::var("TL_SUCCINCT_STEP").as_deref() != Ok("seek");
+            (cap, reuse)
+        });
+        if slots == 0 {
+            return false;
+        }
+        let capacity = if slots == usize::MAX {
+            if footprint(self.cuts.len()) <= self.budget {
+                return false;
+            }
+            1 << 20
+        } else {
+            slots
+        };
+        self.tiled(order, prefix, (capacity, threshold, reuse), w, emit)
+    }
+
+    pub(super) fn tiled(
+        &self,
+        order: Order,
+        prefix: &[u64],
+        options: (usize, usize, bool),
+        w: &mut Work,
+        emit: &mut Sink,
+    ) -> bool {
+        let (cap, threshold, reuse) = options;
+        let n = self.cuts.len();
+        let capacity = cap.min(n).min(self.budget / 2);
+        if capacity == 0 {
+            return false;
+        }
+        if let [value] = prefix {
+            let Some(p) = self.index.domain[1].lookup(*value, w) else {
+                return true;
+            };
+            let groups = self.index.p_rows(p, w);
+            let count = self.cuts.expand(groups.clone(), w).len();
+            if count < threshold {
+                return false;
+            }
+            Tile::new(capacity.min(count), reuse).region(self, Layout::Fixed(p), groups, w, emit);
+            return true;
+        }
+        if order[0] == 1 {
+            let mut tile = Tile::new(capacity, reuse);
+            for p in 0..self.index.domain[1].len() {
+                let groups = self.index.p_rows(p, w);
+                if !tile.region(self, Layout::Fixed(p), groups, w, emit) {
+                    break;
+                }
+            }
+            return true;
+        }
+        let osp = order[1] == 0;
+        if width(self.index.domain[0].len()) + width(self.index.domain[1].len()) > 32 {
+            return false;
+        }
+        // OSP needs every tie in the same temporary array. OPS and POS
+        // can emit an arbitrarily large tie in stable source chunks.
+        if osp
+            && !self
+                .objects
+                .partitions(0..n, capacity, w, &mut |r, _, _, _| r.len() <= capacity)
+        {
+            return false;
+        }
+        let shift = width(self.index.domain[if osp { 1 } else { 0 }].len());
+        Tile::new(capacity, reuse).region(self, Layout::Object { osp, shift }, 0..0, w, emit);
+        true
+    }
+}
