@@ -5,6 +5,7 @@ from copy import deepcopy
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -226,6 +227,24 @@ class Layout(unittest.TestCase):
         success = iter([8, 0])
         self.assertEqual(h.cool(lambda: next(mixed)), [17, 12, 11])
         self.assertEqual(h.cool(lambda: next(success)), [8, 0])
+
+    def test_descriptor_denial_requires_confirmed_exit_and_fresh_final_sample(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            finished = threading.Event()
+            with patch.object(Path, "iterdir", side_effect=PermissionError("fd denied")):
+                with self.assertRaises(h.DescriptorAccessError):
+                    h.sample_disk(root, root / "store", 123, finished)
+                finished.set()
+                self.assertIsNone(h.sample_disk(root, root / "store", 123, finished))
+                f = root / "scratch"
+                f.write_bytes(b"x" * 8192)
+                self.assertEqual(h.sample_disk(root, root / "store", None, finished),
+                                 [0, f.stat().st_blocks * 512, 0])
+            with patch.object(os, "scandir", side_effect=PermissionError("tree denied")):
+                for pid in (123, None):
+                    with self.assertRaisesRegex(PermissionError, "tree denied"):
+                        h.sample_disk(root, root / "store", pid, finished)
 
     def test_absent_io_is_neither_zero_nor_a_successful_build(self):
         with patch.object(Path, "read_text", side_effect=PermissionError):
