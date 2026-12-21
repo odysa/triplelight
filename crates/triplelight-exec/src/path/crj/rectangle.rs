@@ -698,11 +698,7 @@ mod tests {
     };
 
     fn paired() -> Config {
-        Config {
-            mode: Mode::Paired,
-            log: None,
-            trace: None,
-        }
+        Config::new(Mode::Paired)
     }
     fn positive(reverse: bool) -> Walk {
         Walk {
