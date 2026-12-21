@@ -44,6 +44,7 @@ def check(size=7, block=2, width=2):
     checked = 0
     both_tight = 0
     max_overlap = 0
+    replay_total = 0
     for mask in range(1, 1 << size):
         data = [x for x in range(1, size + 1) if mask & (1 << (x - 1))]
         for left in range(block):
@@ -58,22 +59,33 @@ def check(size=7, block=2, width=2):
                     actual = {(left + i) // block for i, x in enumerate(data) if x in batch}
                     if actual - found:
                         raise AssertionError((data, left, trailing, batch, actual, found))
-                    stats[batch] = len(found), words, span
+                    stats[batch] = found, words, span
                 for groups in partitions:
                     visits = words = sweep = 0
+                    last = None
+                    seen = set()
                     for batch in groups:
-                        count, live, span = stats[batch]
-                        visits += count
+                        found, live, span = stats[batch]
+                        visits += len(found)
+                        if found:
+                            replay = {last} if last == min(found) else set()
+                            if (seen & found) != replay:
+                                raise AssertionError((groups, seen, found))
+                            seen.update(found)
+                            replay_total += len(replay)
+                            last = max(found)
                         words += live
                         sweep += span
                     limit = len(fences) + max(0, len(groups) - 1)
+                    if len(seen) > min(len(fences), 2 * words):
+                        raise AssertionError((groups, seen, words))
                     if sweep > limit or visits > min(limit, 2 * words):
                         raise AssertionError((data, left, trailing, groups, visits, words, sweep))
                     checked += 1
                     max_overlap = max(max_overlap, visits - len(fences))
                     both_tight += int(visits == limit == 2 * words and len(groups) > 1)
     return dict(domain=size, word=width, block=block, partitions=len(partitions),
-                cases=checked, both_bounds_tight=both_tight, max_repeat_visits=max_overlap)
+                cases=checked, saved_by_carry=replay_total, both_bounds_tight=both_tight, max_repeat_visits=max_overlap)
 
 
 if __name__ == "__main__":

@@ -12,7 +12,9 @@ from packed_dispatch import ARMS, shape
 from prepare import cases, digest, manifest
 from run import ISOLATED_BNODES, TRIPLES, graph
 
-EVENTS = {"scratch.local", "scratch.borrowed", "scratch.declined",
+EVENTS = {"fetch.exact", "fetch.twice", "fetch.quad", "fetch.requested", "fetch.payload", "fetch.contiguous",
+          "fetch.calls", "fetch.fetched", "fetch.allowance", "directory.restart", "directory.resume", "directory.gallop", "directory.words", "directory.comparisons",
+          "frames.replays", "filter.carry", "multi.carry", "scratch.local", "scratch.borrowed", "scratch.declined",
           "multi.window", "multi.feedback", "multi.adaptive", "multi.rounds", "multi.changes", "multi.resident",
           "seed.diagonal-empty", "seed.pair", "seed.chain", "seed.attempt", "seed.packed-seed", "seed.plain-seed", "seed.declined",
           "tail.build", "tail.hit", "tail.dense", "tail.sparse", "frames.direct", "frames.osp",
@@ -80,7 +82,7 @@ def export(args):
     public = dict(**PROTOCOL, samples_sha256=digest(ledger), receipt_sha256=digest(meta),
                   binaries=receipt["binaries"], arms=list(receipt["flags"]), cohort=receipt["cohort"],
                   filter_mode=receipt.get("filter_mode", "off"), shapes=shapes, attempts={})
-    for flag in ("order", "multi", "borrow"):
+    for flag in ("order", "multi", "borrow", "search", "fetch"):
         if flag in receipt:
             public[flag] = receipt[flag]
     for i, (mode, arm) in enumerate(arms):
@@ -92,12 +94,14 @@ def export(args):
 
 
 def validate(public):
-    require(public.keys() - {"order", "multi", "borrow"} == {*PROTOCOL, "samples_sha256", "receipt_sha256", "binaries", "arms",
+    require(public.keys() - {"order", "multi", "borrow", "search", "fetch"} == {*PROTOCOL, "samples_sha256", "receipt_sha256", "binaries", "arms",
                               "cohort", "filter_mode", "shapes", "attempts"}
             and all(evidence.same(public[k], v) for k, v in PROTOCOL.items()), "unexpected protocol")
-    require(public["filter_mode"] in ("off", "fence", "sweep", "target", "adaptive", "hybrid"), "filter choice")
+    require(public["filter_mode"] in ("off", "fence", "sweep", "carry", "target", "adaptive", "hybrid"), "filter choice")
     require(public.get("order", "off") in ("off", "guarded", "pair"), "order choice")
-    require(public.get("multi", "off") in ("off", "window", "feedback", "adaptive"), "multi choice")
+    require(public.get("multi", "off") in ("off", "window", "feedback", "carry", "adaptive"), "multi choice")
+    require(public.get("search", "restart") in ("restart", "resume", "gallop"), "directory search")
+    require(public.get("fetch", "off") in ("off", "exact", "twice", "quad"), "read grouping")
     require(type(public.get("borrow", False)) is bool, "invalid loan control")
     binaries, arms = public["binaries"], public["arms"]
     require(list(binaries) in (["http"], ["ids"], ["http", "ids"])

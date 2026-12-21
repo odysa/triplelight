@@ -1,13 +1,17 @@
 //! Raw block reads below the index cache and cursors. Individual misses and
 //! uncached verification runs share all decoding and integrity checks.
 
+mod fetch;
+
 use super::{
     BLOCK_ROWS, DiskIndex, READ_INDEX, SupportedWidth, Width, decode_row, invalid,
     read_exact_at_traced, row_bytes, timed_read,
 };
 use crate::{block_codec, model::TermId};
 use sha2::{Digest, Sha256};
-use std::io;
+use std::{io, ops::Range};
+
+const READ_BYTES: usize = 256 << 10;
 
 thread_local! {
     /// Per-thread scratch buffer for raw on-disk block bytes, avoiding a heap allocation on every cache miss.
@@ -132,7 +136,6 @@ where
         // Projected blocks need not be adjacent in logical order. Group
         // adjacent blocks in one bounded positional read without changing
         // checksum, row-count, ordering or callback boundaries.
-        const READ_BYTES: usize = 256 << 10;
         let mut buf = Vec::with_capacity(READ_BYTES);
         let mut start = blocks.start;
         while start < blocks.end {
@@ -190,19 +193,37 @@ impl TailFrame<'_> {
     }
 }
 
+/// A projected prefix always has exact row bounds. A filter can also
+/// provide the ordered subset of logical frames that could contain hits.
+pub(super) enum TailRange<'a> {
+    All(Range<u64>),
+    Filtered(Range<u64>, &'a [Range<usize>]),
+}
+
+impl From<Range<u64>> for TailRange<'_> {
+    fn from(range: Range<u64>) -> Self {
+        Self::All(range)
+    }
+}
+
 impl DiskIndex<3> {
     /// Project a two-column prefix one checked frame at a time.
     /// Boundary and nonstandard frames still use the ordinary validator.
-    pub(super) fn fold_tail(
-        &self, prefix: [TermId; 2], range: std::ops::Range<u64>, direct: bool,
+    pub(super) fn fold_tail<'a>(
+        &self, prefix: [TermId; 2], span: impl Into<TailRange<'a>>, direct: bool,
         check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
     ) -> io::Result<usize> {
+        let (range, windows) = match span.into() {
+            TailRange::All(rows) => (rows, None),
+            TailRange::Filtered(rows, windows) => (rows, Some(windows)),
+        };
         let mut decoded = Vec::new();
         let mut direct_frames = 0;
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
-        let first = blocks.start;
-        self.visit_frames(blocks, |i, n, bytes| {
-            if i == first || i.is_multiple_of(16) { check() }
+        let mut expected = None;
+        let mut visit = |i: usize, n: usize, bytes: &[u8]| {
+            if expected != Some(i) || i.is_multiple_of(16) { check() }
+            expected = Some(i + 1);
             let base = i as u64 * BLOCK_ROWS;
             let lo = range.start.saturating_sub(base) as usize;
             let hi = (range.end - base).min(n as u64) as usize;
@@ -225,7 +246,36 @@ impl DiskIndex<3> {
                 }
                 Ok(())
             })
-        })?;
+        };
+        if let Some(selected) = windows {
+            let mut next = blocks.start;
+            for window in selected {
+                if window.start < next || window.start > window.end || window.end > blocks.end {
+                    return Err(invalid("invalid projected frame selection"));
+                }
+                next = window.end;
+            }
+            let grouped = self.supports_lanes()
+                && fetch::read(
+                    &self.blocks,
+                    selected,
+                    fetch::configured(),
+                    |offset, bytes| timed_read(READ_INDEX, || {
+                        read_exact_at_traced(&self.file, bytes, offset, self.trace_slot)
+                    }),
+                    |rank, bytes| {
+                        let n = (self.rows - rank as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
+                        visit(rank, n, bytes)
+                    },
+                )?;
+            if !grouped {
+                for window in selected.iter().filter(|r| !r.is_empty()) {
+                    self.visit_frames(window.clone(), &mut visit)?;
+                }
+            }
+        } else {
+            self.visit_frames(blocks, visit)?;
+        }
         Ok(direct_frames)
     }
 }
