@@ -1,15 +1,17 @@
 """Check the frozen selection, typed comparisons and censored results."""
 
+from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from factor_panel import MEMORY, WORK, expected_document
 from factor_scope import digest
 from factor_verified import (EXTRA_FIELDS, GROUPS, MODES, Job, check, cohort, pressure,
-                             registration, schedule, summarize, work_bound)
+                             registration, replay, schedule, summarize, work_bound)
 
 
 def jobs():
@@ -83,3 +85,51 @@ class Verified(unittest.TestCase):
         with patch("factor_verified.shutil.disk_usage") as usage:
             usage.return_value.free = 1 << 30
             self.assertEqual(pressure(Path("."), float("inf")), "space")
+
+    def test_private_replay_rejects_changed_answer(self):
+        job = next(jobs())
+        body = json.dumps(expected_document(job.count), sort_keys=True).encode()
+        row = solution(job.query, job.count, "joined")
+        row.pop("memory")
+        row["plan"] = None
+        raw = dict(reply=dict(status="ok", id_rows=1), body=body.hex(), trace="")
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "0.json"
+            path.write_text(json.dumps(raw))
+            replay(path.parent, "joined", [job], [row])
+            path.write_text(json.dumps(dict(raw, body=b"{}".hex())))
+            with self.assertRaises(ValueError):
+                replay(path.parent, "joined", [job], [row])
+
+    def test_registration_and_published_partitions(self):
+        path = Path(__file__).resolve().parents[2] / "results/optional-verified"
+        schedule_record = (path / "schedule.json").read_bytes()
+        public = (path / "report.json").read_bytes()
+        self.assertEqual(digest(schedule_record), "c15dcbe4a2a469f9206e0a1a778cdeada41c3532bdde695721574c16ed31326a")
+        self.assertEqual(digest(public), "da01c822c9859453762211b413086f098c298673ac21f6cce64c1f7f5d39d335")
+        record = json.loads(public)
+        self.assertEqual(record["frozen"], json.loads(schedule_record))
+        outcomes = Counter()
+        for group, report in record["groups"].items():
+            all_rows = report["all"]
+            assigned = all_rows["assigned"]
+            self.assertEqual(assigned, record["frozen"]["cohorts"][group]["assigned"])
+            parts = [report[s] for s in ("single", "multiple", "joined")]
+            for name in ("assigned", "rows"):
+                self.assertEqual(sum(r[name] for r in parts), all_rows[name])
+            for mode in MODES:
+                arm = all_rows["modes"][mode]
+                outcomes.update(arm["outcomes"])
+                self.assertEqual(sum(arm["outcomes"].values()), assigned)
+                self.assertEqual(sum(arm["transitions_to_joined"].values()), assigned)
+                for name in ("outcomes", "work", "memory", "transitions_to_joined"):
+                    expected = Counter()
+                    for part in parts:
+                        expected.update(part["modes"][mode][name])
+                    self.assertEqual(Counter(arm[name]), expected)
+                for name in ("traced", "recorded", "invalid_trace"):
+                    self.assertEqual(arm[name], sum(r["modes"][mode][name] for r in parts))
+            for pair in all_rows["pairwise"].values():
+                self.assertEqual(sum(pair.get(k, 0) for k in ("fewer", "equal", "more", "incomplete")), assigned)
+            self.assertEqual(sum(all_rows["checked"].values()), assigned)
+        self.assertEqual(outcomes, dict(ok=348, timeout=4))
