@@ -7,6 +7,10 @@ use std::ops::Range;
 #[derive(Default, Clone, Copy)]
 pub(crate) struct Mask([u64; LIMIT / 64]);
 
+pub(super) fn width(labels: usize) -> usize {
+    (usize::BITS - (labels - 1).leading_zeros()) as usize
+}
+
 fn block(bytes: &[u8], i: usize, w: &mut Work) -> u64 {
     let mut buf = [0; 8];
     let raw = &bytes[i * 8..((i + 1) * 8).min(bytes.len())];
@@ -32,6 +36,30 @@ pub(super) fn canonical(lane: &[u8], bits: usize) -> bool {
 impl Mask {
     pub(super) fn insert(&mut self, i: usize) {
         self.0[i / 64] |= 1u64 << (i % 64);
+    }
+
+    pub(super) fn contains(self, i: usize) -> bool {
+        self.0[i / 64] & (1u64 << (i % 64)) != 0
+    }
+
+    pub(super) fn remove(&mut self, i: usize) {
+        self.0[i / 64] &= !(1u64 << (i % 64));
+    }
+
+    /// Remove the first maximal run of set positions.
+    pub(super) fn span(&mut self) -> Option<Range<usize>> {
+        let start = self.next()?;
+        let mut end = start + 1;
+        while end < LIMIT {
+            let word = &mut self.0[end / 64];
+            let count = (*word >> (end % 64)).trailing_ones() as usize;
+            if count == 0 {
+                break;
+            }
+            *word &= !((u64::MAX >> (64 - count)) << (end % 64));
+            end += count;
+        }
+        Some(start..end)
     }
 
     pub(super) fn interval(&mut self, r: Range<usize>) {

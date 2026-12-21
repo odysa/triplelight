@@ -1,6 +1,6 @@
 //! Choose the shortest direct, transposed, dense or margin-only
 //! representation from the ranked edge set. All sizes exclude one tag.
-use super::{fit::Offset, Strategy};
+use super::{fit::Offset, mask::width, repair, Strategy};
 use crate::adaptive::image::guard;
 use std::io;
 
@@ -17,11 +17,8 @@ pub(super) enum Shape {
         reversed: bool,
         shifted: bool,
         marks: usize,
+        moved: usize,
     },
-}
-
-pub(super) fn width(labels: usize) -> usize {
-    (usize::BITS - (labels - 1).leading_zeros()) as usize
 }
 
 impl Shape {
@@ -35,12 +32,29 @@ impl Shape {
                 reversed,
                 shifted,
                 marks,
-            } => 16 + marks as u8 + 4 * u8::from(reversed) + 8 * u8::from(shifted),
+                moved,
+            } => {
+                16 * moved.clamp(1, repair::EXTENDED) as u8
+                    + marks as u8
+                    + 4 * u8::from(reversed)
+                    + 8 * u8::from(shifted)
+            }
         }
     }
 
-    pub(super) fn parse(tag: u8) -> io::Result<Self> {
-        guard((8..32).contains(&tag))?;
+    pub(super) fn parse(tag: u8, extended: Option<u8>) -> io::Result<Self> {
+        guard(tag >= 8)?;
+        let moved = match (usize::from(tag >> 4), extended) {
+            (repair::EXTENDED, Some(count)) => usize::from(count) + repair::EXTENDED,
+            (2..=14, None) => usize::from(tag >> 4),
+            (0 | 1, None) => 0,
+            _ => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "invalid support size",
+                ))
+            }
+        };
         Ok(match tag {
             8 => Self::Product,
             9..=10 => Self::Interval(usize::from(tag - 9)),
@@ -53,6 +67,7 @@ impl Shape {
                 reversed: tag & 4 != 0,
                 shifted: tag & 8 != 0,
                 marks: usize::from(tag & 3),
+                moved,
             },
         })
     }
@@ -64,8 +79,13 @@ impl Shape {
             Self::Interval(_) => 1,
             Self::Dense => (dims[0] * dims[1]).div_ceil(8),
             Self::Planes { major, marked } => step * (width(dims[1 - major]) + usize::from(marked)),
-            Self::Aligned { shifted, marks, .. } => {
-                step * marks.count_ones() as usize + usize::from(shifted)
+            Self::Aligned {
+                shifted,
+                marks,
+                moved,
+                ..
+            } => {
+                step * marks.count_ones() as usize + usize::from(shifted) + repair::bytes(n, moved)
             }
         }
     }
@@ -115,16 +135,26 @@ impl Shape {
                 break;
             }
         }
-        if strategy == Strategy::Aligned {
+        if matches!(strategy, Strategy::Aligned | Strategy::Repaired) {
+            let mask = usize::from(marks[0]) + 2 * usize::from(marks[1]);
+            let choice = |f: Offset, moved: usize| Self::Aligned {
+                reversed: f.reversed,
+                shifted: f.turn != 0,
+                marks: mask,
+                moved,
+            };
             if let Some(offset) = Offset::find(pairs, ends) {
-                admit(
-                    Self::Aligned {
-                        reversed: offset.reversed,
-                        shifted: offset.turn != 0,
-                        marks: usize::from(marks[0]) + 2 * usize::from(marks[1]),
-                    },
-                    offset.turn,
-                );
+                admit(choice(offset, 0), offset.turn);
+            } else if strategy == Strategy::Repaired {
+                let lower = mask.count_ones() as usize * n.div_ceil(8) + repair::bytes(n, 2);
+                if lower < best.0.bytes(dims, n) {
+                    let (offset, moved) = repair::best(pairs, ends);
+                    debug_assert!((2..=n).contains(&moved));
+                    let shape = choice(offset, moved);
+                    if shape.bytes(dims, n) < best.0.bytes(dims, n) {
+                        best = (shape, offset.turn);
+                    }
+                }
             }
         }
         best

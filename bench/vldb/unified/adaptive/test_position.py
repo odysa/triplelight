@@ -56,7 +56,7 @@ class Positions(unittest.TestCase):
     def test_equal_margins_are_insufficient(self):
         with tempfile.TemporaryDirectory() as tmp:
             expected=None
-            for case in positions.SHAPED:
+            for case in ("cycle","switch","shuffle"):
                 path=Path(tmp)/case
                 positions.fixture(path,case)
                 rows=list(TRIPLE.iter_unpack(path.read_bytes()))

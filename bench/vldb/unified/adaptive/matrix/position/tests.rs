@@ -27,7 +27,6 @@ fn brute(pairs: &[[u32; 2]]) -> Option<Offset> {
 }
 
 fn test_shape(pairs: &[[u32; 2]], dims: [usize; 2], align: bool) -> Shape {
-    let n = pairs.len();
     let grid = Positions::build(
         pairs,
         dims,
@@ -37,6 +36,12 @@ fn test_shape(pairs: &[[u32; 2]], dims: [usize; 2], align: bool) -> Shape {
             Strategy::Positions
         },
     );
+    roundtrip(pairs, &grid)
+}
+
+fn roundtrip(pairs: &[[u32; 2]], grid: &Positions) -> Shape {
+    let dims = grid.dims;
+    let n = pairs.len();
     let mut bytes = Vec::new();
     let mut out = Sink::new(Some(&mut bytes)).unwrap();
     grid.save(&mut out).unwrap();
@@ -174,6 +179,12 @@ fn reject_rechecksummed_invalid_fragments() {
         ([2, 2], 3, 14, vec![0, 0]),
         ([2, 2], 4, 16, vec![]),
         ([2, 2], 2, 24, vec![2]),
+        ([2, 2], 2, 32, vec![0]),
+        ([2, 2], 2, 32, vec![2]),
+        ([2, 2], 2, 32, vec![0b101]),
+        ([2, 2], 2, 240, vec![241]),
+        ([3, 3], 3, 32, vec![3]),
+        ([3, 2], 6, 32, vec![1]),
     ] {
         let mut buf = Vec::new();
         let mut sink = Sink::new(Some(&mut buf)).unwrap();
@@ -183,3 +194,5 @@ fn reject_rechecksummed_invalid_fragments() {
         assert!(Positions::open(&mut input, dims, n, tag).is_err());
     }
 }
+
+mod recovery;
