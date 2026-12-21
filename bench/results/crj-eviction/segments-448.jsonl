@@ -1,0 +1,140 @@
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 108425, "size": 8192, "start": 0, "upper": 114597}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 126199, "size": 8192, "start": 8192, "upper": 131653}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 121888, "size": 8192, "start": 16384, "upper": 127054}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 124883, "size": 8192, "start": 24576, "upper": 128811}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106132, "size": 8192, "start": 32768, "upper": 110017}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 123264, "size": 8192, "start": 40960, "upper": 126635}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 124192, "size": 8192, "start": 49152, "upper": 127635}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 121447, "size": 8192, "start": 57344, "upper": 125363}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 104159, "size": 8192, "start": 65536, "upper": 107615}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 113133, "size": 8192, "start": 73728, "upper": 117255}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106410, "size": 8192, "start": 81920, "upper": 109656}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 115988, "size": 8192, "start": 90112, "upper": 118787}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 112844, "size": 8192, "start": 98304, "upper": 116695}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 118545, "size": 8192, "start": 106496, "upper": 122443}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 110648, "size": 8192, "start": 114688, "upper": 113390}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105777, "size": 8192, "start": 122880, "upper": 108747}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 108656, "size": 8192, "start": 131072, "upper": 111753}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 109530, "size": 8192, "start": 139264, "upper": 112028}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 107970, "size": 8192, "start": 147456, "upper": 110848}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106237, "size": 8192, "start": 155648, "upper": 108791}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105187, "size": 8192, "start": 163840, "upper": 107829}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 114507, "size": 8192, "start": 172032, "upper": 117328}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 104604, "size": 8192, "start": 180224, "upper": 107353}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 102709, "size": 8192, "start": 188416, "upper": 105353}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 101770, "size": 8192, "start": 196608, "upper": 104713}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 96914, "size": 8192, "start": 204800, "upper": 99258}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105309, "size": 8192, "start": 212992, "upper": 107816}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 102902, "size": 8192, "start": 221184, "upper": 105120}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106504, "size": 8192, "start": 229376, "upper": 109807}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 103381, "size": 8192, "start": 237568, "upper": 106748}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 100804, "size": 8192, "start": 245760, "upper": 103454}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 97989, "size": 8192, "start": 253952, "upper": 100345}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105365, "size": 8192, "start": 262144, "upper": 107638}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 99428, "size": 8192, "start": 270336, "upper": 102216}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 101814, "size": 8192, "start": 278528, "upper": 104375}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 98781, "size": 8192, "start": 286720, "upper": 101204}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 99344, "size": 8192, "start": 294912, "upper": 102050}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105946, "size": 8192, "start": 303104, "upper": 108511}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 107126, "size": 8192, "start": 311296, "upper": 110089}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 104622, "size": 8192, "start": 319488, "upper": 107122}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 111981, "size": 8192, "start": 327680, "upper": 114664}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 101514, "size": 8192, "start": 335872, "upper": 103782}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 87833, "size": 8192, "start": 344064, "upper": 89660}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 102478, "size": 8192, "start": 352256, "upper": 104599}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 98658, "size": 8192, "start": 360448, "upper": 100495}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 103989, "size": 8192, "start": 368640, "upper": 106694}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 100723, "size": 8192, "start": 376832, "upper": 102836}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 122049, "size": 8192, "start": 385024, "upper": 125403}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106992, "size": 8192, "start": 393216, "upper": 109886}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 103459, "size": 8192, "start": 401408, "upper": 105834}, "strategy": "paired"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 39164, "size": 3414, "start": 409600, "upper": 39837}, "strategy": "paired"}
+{"aggregate": {"cuts": 408, "lower": 5397773, "pairs": 413014, "upper": 5571792}, "capture": {"build": "expanded", "capacity": 512, "demand_sha256": "91f3ec91e424dbd20fe9f60dfe1cbe485d132122873b8decd4a1baf07b8e63e7", "events_inspected": 985557, "events_replayed": 488736, "id": "c2rpqs/143", "pages": 97528, "pairs": 413014, "profile_sha256": "d795e239a81d46be354025d2510e6941008ab63ba7cd9ad88e35df1fea059db4", "strategy": "paired", "trace_sha256": "f9e3a354a0a6ad7dc3bea06da6a41efcdfb80983ebe682319b5a304c9cd873db"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 108374, "size": 8192, "start": 0, "upper": 114519}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 126054, "size": 8192, "start": 8192, "upper": 131514}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 121831, "size": 8192, "start": 16384, "upper": 126996}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 124800, "size": 8192, "start": 24576, "upper": 128719}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105901, "size": 8192, "start": 32768, "upper": 109895}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 123196, "size": 8192, "start": 40960, "upper": 126570}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 124005, "size": 8192, "start": 49152, "upper": 127493}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 121331, "size": 8192, "start": 57344, "upper": 125173}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 104117, "size": 8192, "start": 65536, "upper": 107573}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 113052, "size": 8192, "start": 73728, "upper": 117186}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106370, "size": 8192, "start": 81920, "upper": 109624}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 115882, "size": 8192, "start": 90112, "upper": 118693}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 112790, "size": 8192, "start": 98304, "upper": 116639}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 118460, "size": 8192, "start": 106496, "upper": 122359}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 110625, "size": 8192, "start": 114688, "upper": 113369}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105627, "size": 8192, "start": 122880, "upper": 108649}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 108578, "size": 8192, "start": 131072, "upper": 111676}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 109420, "size": 8192, "start": 139264, "upper": 112040}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 107864, "size": 8192, "start": 147456, "upper": 110786}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106253, "size": 8192, "start": 155648, "upper": 108785}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105129, "size": 8192, "start": 163840, "upper": 107769}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 114418, "size": 8192, "start": 172032, "upper": 117314}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 104532, "size": 8192, "start": 180224, "upper": 107369}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 102699, "size": 8192, "start": 188416, "upper": 105343}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 101691, "size": 8192, "start": 196608, "upper": 104619}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 96819, "size": 8192, "start": 204800, "upper": 99100}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105234, "size": 8192, "start": 212992, "upper": 107746}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 102867, "size": 8192, "start": 221184, "upper": 105089}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106364, "size": 8192, "start": 229376, "upper": 109664}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 103318, "size": 8192, "start": 237568, "upper": 106685}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 100779, "size": 8192, "start": 245760, "upper": 103429}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 97946, "size": 8192, "start": 253952, "upper": 100308}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105335, "size": 8192, "start": 262144, "upper": 107608}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 99358, "size": 8192, "start": 270336, "upper": 102123}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 101807, "size": 8192, "start": 278528, "upper": 104292}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 98723, "size": 8192, "start": 286720, "upper": 101145}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 99304, "size": 8192, "start": 294912, "upper": 102010}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 105896, "size": 8192, "start": 303104, "upper": 108462}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 107023, "size": 8192, "start": 311296, "upper": 109988}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 104606, "size": 8192, "start": 319488, "upper": 107106}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 111968, "size": 8192, "start": 327680, "upper": 114653}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 101413, "size": 8192, "start": 335872, "upper": 103674}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 87748, "size": 8192, "start": 344064, "upper": 89571}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 102408, "size": 8192, "start": 352256, "upper": 104530}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 98635, "size": 8192, "start": 360448, "upper": 100472}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 103904, "size": 8192, "start": 368640, "upper": 106609}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 100651, "size": 8192, "start": 376832, "upper": 102767}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 122012, "size": 8192, "start": 385024, "upper": 125370}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 106949, "size": 8192, "start": 393216, "upper": 109834}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 103412, "size": 8192, "start": 401408, "upper": 105802}, "strategy": "meeting"}
+{"chunk": {"branches": 0, "credit": 448, "cuts": 8, "lower": 39162, "size": 3414, "start": 409600, "upper": 39835}, "strategy": "meeting"}
+{"aggregate": {"cuts": 408, "lower": 5394240, "pairs": 413014, "upper": 5568544}, "capture": {"build": "expanded", "capacity": 512, "demand_sha256": "91f3ec91e424dbd20fe9f60dfe1cbe485d132122873b8decd4a1baf07b8e63e7", "events_inspected": 985557, "events_replayed": 488736, "id": "c2rpqs/143", "pages": 97528, "pairs": 413014, "profile_sha256": "8ead853f1892316bc3ede3a4d027b49ea98e74e7e970330421541c4406c35231", "strategy": "meeting", "trace_sha256": "035692d71942d0878bbdb8ab6b522566f05451e712207e64a168d0b984105685"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 1106, "size": 78, "start": 0, "upper": 1131}, "strategy": "meeting"}
+{"aggregate": {"cuts": 8, "lower": 1106, "pairs": 78, "upper": 1131}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "e5990ef6c2b6f313c4a70f8d1c69e1b514235d008c5f8559f8293b8c4bf44363", "events_inspected": 2979, "events_replayed": 1692, "id": "c2rpqs/123", "pages": 122, "pairs": 78, "profile_sha256": "81a751fa4d55a63a7cb878ff97372e4fd31a3bd9fad55bce860e7189dc50cd76", "strategy": "meeting", "trace_sha256": "9b94459f989636836d9ed50e3f93eca59aef1f1633a01d6fd0c9c6c2163e98cf"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 1, "lower": 602, "size": 28, "start": 0, "upper": 602}, "strategy": "meeting"}
+{"aggregate": {"cuts": 1, "lower": 602, "pairs": 28, "upper": 602}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "d01d4ba4d04b860772ba9e254ab0b434a3260e6db68b3f81b208dad33bd9c186", "events_inspected": 1621, "events_replayed": 1092, "id": "c2rpqs/124", "pages": 92, "pairs": 28, "profile_sha256": "16cd71b4da9c1567c1965888c84e9c81a71a7f13dc8212a08eeed4dd678fc76b", "strategy": "meeting", "trace_sha256": "3816a22730919eff62ec0958228c381f3fe77215dd663204a58aa2bb982f0b55"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4623, "size": 494, "start": 0, "upper": 4834}, "strategy": "meeting"}
+{"aggregate": {"cuts": 8, "lower": 4623, "pairs": 494, "upper": 4834}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032", "events_inspected": 8302, "events_replayed": 3468, "id": "c2rpqs/125", "pages": 197, "pairs": 494, "profile_sha256": "b472e62505407aba735170774b2046d82452de6838e086bd913318b904d17335", "strategy": "meeting", "trace_sha256": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 1, "lower": 488, "size": 72, "start": 0, "upper": 488}, "strategy": "meeting"}
+{"aggregate": {"cuts": 1, "lower": 488, "pairs": 72, "upper": 488}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "2017266e638ccc566e192c409e612b35d747ff6a4c68bdcf8f141af7d3d839c2", "events_inspected": 3182, "events_replayed": 978, "id": "c2rpqs/126", "pages": 116, "pairs": 72, "profile_sha256": "4015ec24215344f81e1d9808125e0eef07a10aca22a75649edae305d4fe889ba", "strategy": "meeting", "trace_sha256": "4e18af6cc02de8a4a33c6db6f589985ec6e3776fa915eea955630dbedc4ba224"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 1007, "size": 72, "start": 0, "upper": 1010}, "strategy": "meeting"}
+{"aggregate": {"cuts": 8, "lower": 1007, "pairs": 72, "upper": 1010}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "c1a9c7bda3dd43b1299ce700e7654e89198a103f9dda86497c0abd0730ead962", "events_inspected": 2976, "events_replayed": 1756, "id": "c2rpqs/127", "pages": 120, "pairs": 72, "profile_sha256": "d65db338b71d3ec71beb6bdedbe806cd4050f9745595e0a396d76b4f56d6a1d5", "strategy": "meeting", "trace_sha256": "2f3b5373fbbfe56fa4ad22076d458a73690121ed97c4962f6bd4e4d690e27944"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4480, "size": 483, "start": 0, "upper": 4699}, "strategy": "meeting"}
+{"aggregate": {"cuts": 8, "lower": 4480, "pairs": 483, "upper": 4699}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "58e2fe82b77bc8d73a09a46b46b276930f8d9d1086eb52fb162c6777fef307ae", "events_inspected": 8197, "events_replayed": 3460, "id": "c2rpqs/129", "pages": 196, "pairs": 483, "profile_sha256": "9dbf96a7ea2e4e4fb187fe4553904d3d2d6916555eb7f4ca16f707a51af7a13a", "strategy": "meeting", "trace_sha256": "fd81eae466fce5ffcdc922b9b95226bc5af8fb5d99f57713d00341038299e3b7"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4623, "size": 494, "start": 0, "upper": 4834}, "strategy": "meeting"}
+{"aggregate": {"cuts": 8, "lower": 4623, "pairs": 494, "upper": 4834}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032", "events_inspected": 8302, "events_replayed": 3468, "id": "c2rpqs/132", "pages": 197, "pairs": 494, "profile_sha256": "b472e62505407aba735170774b2046d82452de6838e086bd913318b904d17335", "strategy": "meeting", "trace_sha256": "2384377ba3f0b37300a54590315b76a14b1183f8dc6bf9afdd1bfff4a5766661"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4735, "size": 532, "start": 0, "upper": 4938}, "strategy": "meeting"}
+{"aggregate": {"cuts": 8, "lower": 4735, "pairs": 532, "upper": 4938}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "71a4d3745de77731945e5f1cf489eecd95e22d168a601a65a89fdb6ab314342b", "events_inspected": 8404, "events_replayed": 3508, "id": "c2rpqs/133", "pages": 206, "pairs": 532, "profile_sha256": "e22bef764ee1c9755b02ced38113cd0c7aba1754cdfb01f7020faae78c43b438", "strategy": "meeting", "trace_sha256": "0383148766101f2303d336ba87e8b4225702bb8928419f121508d43927a98d15"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 1, "lower": 179, "size": 1176, "start": 0, "upper": 179}, "strategy": "meeting"}
+{"aggregate": {"cuts": 1, "lower": 179, "pairs": 1176, "upper": 179}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "7325e42cb5b8901d742c329947667564c449f7e6341741515064e3556c6fc50c", "events_inspected": 179839, "events_replayed": 358, "id": "c2rpqs/234", "pages": 48925, "pairs": 1176, "profile_sha256": "6db15a782fedf8db58f6a70a6678e9327b6a1229585e1d2c39d872376d58c3e2", "strategy": "meeting", "trace_sha256": "5d97cabf8d4608e086f8a2cc22784ba7343aaf6606c759a2eb3b21e0537043c3"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 1106, "size": 78, "start": 0, "upper": 1131}, "strategy": "paired"}
+{"aggregate": {"cuts": 8, "lower": 1106, "pairs": 78, "upper": 1131}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "e5990ef6c2b6f313c4a70f8d1c69e1b514235d008c5f8559f8293b8c4bf44363", "events_inspected": 2979, "events_replayed": 1692, "id": "c2rpqs/123", "pages": 122, "pairs": 78, "profile_sha256": "fb6624879ce3f3db2faaaa3faa694dc7611f121161aa48594be0875404605e03", "strategy": "paired", "trace_sha256": "98813f8d4945caaad9ebe2eab35d6cde2cd63c29a9c41f6eaa2d1b336a940614"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 1, "lower": 602, "size": 28, "start": 0, "upper": 602}, "strategy": "paired"}
+{"aggregate": {"cuts": 1, "lower": 602, "pairs": 28, "upper": 602}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "d01d4ba4d04b860772ba9e254ab0b434a3260e6db68b3f81b208dad33bd9c186", "events_inspected": 1621, "events_replayed": 1092, "id": "c2rpqs/124", "pages": 92, "pairs": 28, "profile_sha256": "16cd71b4da9c1567c1965888c84e9c81a71a7f13dc8212a08eeed4dd678fc76b", "strategy": "paired", "trace_sha256": "a99a783508f8716bbae54dbfedcf207a497c51b530b55f54a9f8d08537c0c2e2"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4764, "size": 494, "start": 0, "upper": 5023}, "strategy": "paired"}
+{"aggregate": {"cuts": 8, "lower": 4764, "pairs": 494, "upper": 5023}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032", "events_inspected": 8302, "events_replayed": 3468, "id": "c2rpqs/125", "pages": 197, "pairs": 494, "profile_sha256": "1de0fe08243dea737733a7e8a2a38d382590cb83ee8452927cac3d1e4bb764b3", "strategy": "paired", "trace_sha256": "338b2ce8c5041d2c3aa44b8118a6aead3d74a39e459b38862dd6f54cd57e2e37"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 1, "lower": 522, "size": 72, "start": 0, "upper": 522}, "strategy": "paired"}
+{"aggregate": {"cuts": 1, "lower": 522, "pairs": 72, "upper": 522}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "2017266e638ccc566e192c409e612b35d747ff6a4c68bdcf8f141af7d3d839c2", "events_inspected": 3182, "events_replayed": 978, "id": "c2rpqs/126", "pages": 116, "pairs": 72, "profile_sha256": "16dc028151a932c497406b89628005d3b13514e9cf927d00814d9ed756b5d5b9", "strategy": "paired", "trace_sha256": "ade90402993aef2a5a3c8f364abbf7f565d47b037a9cb2d47a7d646a0b175bf2"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 1007, "size": 72, "start": 0, "upper": 1010}, "strategy": "paired"}
+{"aggregate": {"cuts": 8, "lower": 1007, "pairs": 72, "upper": 1010}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "c1a9c7bda3dd43b1299ce700e7654e89198a103f9dda86497c0abd0730ead962", "events_inspected": 2976, "events_replayed": 1756, "id": "c2rpqs/127", "pages": 120, "pairs": 72, "profile_sha256": "5ca16859751b4b92516b63fefc74612a6f520048d0af8ad22d3af8cab4eb555b", "strategy": "paired", "trace_sha256": "9842d47777d0ba38040a966ade2f2133e27feb4a5ad6e0632bfbde31ad0065ad"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4604, "size": 483, "start": 0, "upper": 4822}, "strategy": "paired"}
+{"aggregate": {"cuts": 8, "lower": 4604, "pairs": 483, "upper": 4822}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "58e2fe82b77bc8d73a09a46b46b276930f8d9d1086eb52fb162c6777fef307ae", "events_inspected": 8197, "events_replayed": 3460, "id": "c2rpqs/129", "pages": 196, "pairs": 483, "profile_sha256": "779749288964cf5d04ed7826afa8cca18800d86d1d5a41fd7f15bd252a542479", "strategy": "paired", "trace_sha256": "82c1b96493f9b417a88235fdceb3a942802573a85f26f42237b65b1c187f0e02"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4764, "size": 494, "start": 0, "upper": 5023}, "strategy": "paired"}
+{"aggregate": {"cuts": 8, "lower": 4764, "pairs": 494, "upper": 5023}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "03651bd17aeef4f3dfc3dd6115d2d6b877e206b8dc6cd65d2fa03d974dfb0032", "events_inspected": 8302, "events_replayed": 3468, "id": "c2rpqs/132", "pages": 197, "pairs": 494, "profile_sha256": "1de0fe08243dea737733a7e8a2a38d382590cb83ee8452927cac3d1e4bb764b3", "strategy": "paired", "trace_sha256": "338b2ce8c5041d2c3aa44b8118a6aead3d74a39e459b38862dd6f54cd57e2e37"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 8, "lower": 4861, "size": 532, "start": 0, "upper": 5089}, "strategy": "paired"}
+{"aggregate": {"cuts": 8, "lower": 4861, "pairs": 532, "upper": 5089}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "71a4d3745de77731945e5f1cf489eecd95e22d168a601a65a89fdb6ab314342b", "events_inspected": 8404, "events_replayed": 3508, "id": "c2rpqs/133", "pages": 206, "pairs": 532, "profile_sha256": "ed09a504406c50ea0e4ffa370e5f5034d6c7e1ef4682b72f660a138c43d1a5f5", "strategy": "paired", "trace_sha256": "b516485839344bacfc9e5a0d735424c02261ec5272d5a1cd7cb4a33f7008317b"}, "slots": 448}
+{"chunk": {"branches": 0, "credit": 0, "cuts": 1, "lower": 179, "size": 1176, "start": 0, "upper": 179}, "strategy": "paired"}
+{"aggregate": {"cuts": 1, "lower": 179, "pairs": 1176, "upper": 179}, "capture": {"build": "original", "capacity": 512, "demand_sha256": "7325e42cb5b8901d742c329947667564c449f7e6341741515064e3556c6fc50c", "events_inspected": 179839, "events_replayed": 358, "id": "c2rpqs/234", "pages": 48925, "pairs": 1176, "profile_sha256": "f992322c9f4810a9dbae13da7ee5858544fa4412188e7e208d6209a2d67d4d9f", "strategy": "paired", "trace_sha256": "7fda6e1f03b1a478b575be13999ee30abfd2361e05f6b0a1485dc3a785e9f970"}, "slots": 448}
