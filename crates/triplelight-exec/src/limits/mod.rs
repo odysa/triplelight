@@ -3,6 +3,7 @@
 use crate::QueryErrorKind;
 
 mod accounting;
+mod record;
 pub use accounting::MemoryReport;
 pub(crate) mod spill;
 #[cfg(test)]
@@ -65,6 +66,7 @@ pub struct MemoryBudget {
     scratch_dir: Option<std::path::PathBuf>,
     spill_rows: Option<usize>,
     stream_join_spill: bool,
+    spill_encoding: record::Encoding,
     ledger: Option<std::sync::Arc<accounting::Ledger>>,
 }
 
@@ -74,7 +76,7 @@ pub struct OverBudget { pub requested: u64, pub available: u64 }
 
 impl MemoryBudget {
     pub fn new(limit_bytes: u64) -> Self {
-        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: false, ledger: None }
+        MemoryBudget { limit: limit_bytes, used: Default::default(), scratch_dir: None, spill_rows: None, stream_join_spill: false, spill_encoding: record::Encoding::Raw, ledger: None }
     }
     /// A budget whose blocking operators spill to `TRIPLELIGHT_SCRATCH_DIR`, else the system temporary directory, instead
     /// of failing when their input does not fit (#111). The servers use this one; embedded callers opt in with
@@ -97,6 +99,15 @@ impl MemoryBudget {
     #[must_use]
     pub fn with_streaming_join_spill(mut self) -> Self { self.stream_join_spill = true; self }
     pub(crate) fn streams_join_spill(&self) -> bool { self.stream_join_spill }
+    /// Experimental: store temporary run records in the shortest common
+    /// whole-byte width after rotating each term's tag to the low bits.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_packed_spills(mut self) -> Self { self.spill_encoding = record::Encoding::Tagged; self }
+    /// As above, rotating the inline string length together with the tag.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_inline_packed_spills(mut self) -> Self { self.spill_encoding = record::Encoding::Inline; self }
     /// A workspace could not be represented by the allocator or byte ledger.
     /// Record one sentinel refusal even if the nominal budget is u64::MAX.
     pub(crate) fn oversized_workspace(&self) -> ! {

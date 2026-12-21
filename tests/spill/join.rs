@@ -5,14 +5,14 @@ use std::fs;
 use triplelight::exec::{MemoryBudget, Options, QueryErrorKind, QueryResult, query_with};
 use triplelight::storage::MemorySnapshot;
 
-fn query(left: &str, right: &str) -> String {
+pub(super) fn query(left: &str, right: &str) -> String {
     format!(
         "SELECT ?k ?v WHERE {{ VALUES (?k ?v) {{ {left} }} \
              {{ SELECT ?k ?v WHERE {{ VALUES (?k ?v) {{ {right} }} }} }} }}"
     )
 }
 
-fn answers(
+pub(super) fn answers(
     snapshot: &MemorySnapshot,
     query: &str,
     budget: &MemoryBudget,
