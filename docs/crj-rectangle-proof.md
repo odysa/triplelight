@@ -322,8 +322,8 @@ mass is positive. Inputs and label runs occupy linear space in the
 number of roots in addition to retained traversals and reservations.
 There is no materialized pair table in the scheduler. In the worst
 case it can inspect every pair. This simple verifier makes no subquadratic
-scheduler-time claim. Its complete offline tape provider and independent
-oracle use more space than the schedule.
+scheduler-time claim for general products. The schedule advances
+lazy BFS streams. Separate offline checks materialize complete tapes.
 
 The [rectangle ledger](../bench/results/crj-rectangle-proof/rectangles.json)
 covers 512 three-vertex digraphs, two asymmetric input arrangements, both
@@ -441,3 +441,366 @@ consistent relabeling can still change sorted traversal order.
   forced by a positive reachability proof. We claim the guarantees above
   for this rule and information model, without claiming that matching,
   delayed charging or competitive covering originated here.
+
+## An exact oracle from first contacts
+
+The [first-contact checker](../bench/vldb/crj/rectangle_proof/first_cut.py)
+asks when the exact **unrestricted retained** optimum of a weighted
+rectangle can be computed without enumerating the rectangle or exploring
+the whole graph. It handles all three positive certificate families above,
+including mixed positive and negative demands. The proof uses one
+neighbor per event, one end marker per list, and BFS exhaustion.
+It requires unweighted logical event costs. Swapping in blocks containing
+many neighbors invalidates the charging argument.
+
+**Theorem.** Let $N$ count root-roles incident to a non-free key in
+an independent product $S\times T$. Suppose every non-free key is decided
+with at most one event at each endpoint. Then the unrestricted optimum
+and the multiplicity-weighted scalar are computable in expected
+$O(|S|+|T|)$ operations with at most $3N$ distinct private tape positions
+inspected. Eligibility itself needs at most $N$ such positions. A
+failure of this test gives no infeasibility result. Count arithmetic is
+checked. The work of constructing this oracle is separate from its answer
+and can greatly exceed the optimum.
+
+### Recognizing the domain
+
+Omit all pre-resolved cells, including star diagonals. Drop roles with
+no remaining incidence. With unknown predicate all cells are free.
+An empty-role first event is a list end and proves a negative for every
+active incident cell. Call other roles live. Every live/live non-free
+cell must therefore be positive under the hypothesis. Write $f_s,r_t$
+for first neighbors. The complete list of possible first contacts is
+
+$$
+ f_s=t,\qquad r_t=s,\qquad f_s=r_t.
+$$
+
+Allow the third alternative only for a meeting model, restricting it to
+exterior vertices for the first-label model. Tabulate column frequencies
+by $r_t$. For each live row look up the frequencies at $s$ and at the
+allowed meeting label $f_s$, combining equal labels once. Add the direct
+forward target and any free diagonal if live and outside these groups.
+The count must equal the number of live columns. This certifies coverage
+without allocating even a Boolean per pair.
+
+On success use the product of live endpoint masses with a per-row
+correction for free star identities. In particular, off-graph self
+identities do not become true. Reduce only proven Boolean matches.
+
+### A first-event lower bound and the all-positive formula
+
+In **any** demand graph, mark a role $u$ if some positive incident request
+cannot be proved from its opposite role's first event alone. Let $U$ be
+these roles. Every feasible solution must pay at least one distinct
+token per mark. Charge the first token of a present marked role. For an
+omitted mark choose a witnessing incident edge. Its opposite traversal
+must discover the omitted ID directly, strictly after its first event.
+The latter arrivals are distinct for distinct omitted roles. They cannot
+be charged as first tokens elsewhere. A matching of the remaining induced
+non-free graph still requires one additional first token per edge. Thus
+
+$$
+       \mathrm{OPT}\ \ge\ |U|+\nu(G[V\setminus U]).
+$$
+
+The lower bound also applies to mixed signs. If every non-free request is
+positive and first-contact eligible, equality holds. Take the first token
+of every marked role. Every edge to an unmarked role then has a direct
+proof on its marked endpoint. The edges between two unmarked roles have
+mutual direct first contacts. They are disjoint, since one first event
+can name only one endpoint. Select either end of each such edge. Marked
+pairs succeed by first-contact eligibility. In a product, frequency
+counts determine the marks and the implicit matching procedure computes
+the residual bound in linear time.
+
+### Only three useful prefix levels
+
+There exists an optimum in which each role holds zero events, its first
+event, or its full exhaustion prefix. To see this, consider a nonempty
+role held strictly between the latter two levels. Truncate it to one.
+Every incident request with both endpoints present is still proved.
+Any request to an omitted counterpart must have been positive, since
+the truncated role did not exhaust. If the first event alone does not
+prove it, the old prefix must have contained a later direct arrival
+of that omitted ID. Restore the other endpoint's first event instead.
+There is one distinct released token per restoration. All active proofs
+remain valid. Repeat for every intermediate prefix.
+
+### Linear-time formula with empty roles
+
+Start with one event per role. A role holding zero events is **omitted**.
+Non-free keys cannot have both ends omitted. Consequently all omissions
+are on one shore, except for a possible single equal-ID pair on opposite
+shores under star. Consider omitting a set $J$ of columns while keeping
+all rows. For a nonempty row define
+
+$$
+ H_s=(\{f_s\}\cup\{s\text{ if star}\})\cap T,
+ \qquad w_s=L_s-1 ,
+$$
+
+where $L_s$ is the row's complete exhaustion length and $T$ here contains
+only incident columns. Empty rows are complete at their first event.
+The three-level property makes the maximum savings for exactly this
+omitted set
+
+$$
+              |J|-\sum_{s:\,J\not\subseteq H_s} w_s .
+$$
+
+Indeed a column in $H_s$ is free or already discovered. Any omitted
+column outside it forces the row to its full level. Exhaustion also
+suffices, by direct discovery or a negative answer. Use the symmetric
+formula for omitted rows.
+
+* For one or two omitted columns, cap each $w_s$ at two. If any capped
+  term is paid, there is no positive saving to miss. A nonempty tape has
+  $w_s=1$ precisely for one self-loop followed by its end marker. This
+  takes at most one additional inspection per such candidate. Sum all
+  capped charges and aggregate the discounts for singleton IDs and for
+  equal two-ID holes. One scan finds both maxima.
+* Under star, omitting the same ID on both sides gives the sum of the
+  two singleton savings. The omitted roots exempt their own identity,
+  so neither pays for a full extension. Keep the clipped singleton
+  values even when negative, since their sum must be compared with zero.
+* With at least three omissions on a shore every opposite role must
+  exhaust. The best such choice omits that **entire** shore. Evaluate
+  extra exhaustion work cumulatively until it reaches the omitted shore's
+  size. At that point it cannot improve on the initial solution.
+  These two symmetric scans inspect at most $N$ extra positions in total.
+
+Subtract the best nonnegative saving from $N$. All work uses linear
+dictionaries, including the possible hole pairs. Reading the first
+events, optional self-loop checks and cumulative scans accounts for at
+most $3N$ distinct positions. The Python verifier may revisit the beginning
+of a tape while obtaining its capped length. A resumable implementation
+can retain the first two events and avoid this repeated work.
+
+### Independent linear-size cut
+
+A second construction checks the formula. It has a linear-size network,
+with separate costs for finding full lengths and solving the flow.
+Denote the first and full purchases by $P_v,F_v$, with $F_v$ implying
+$P_v$. Give the first unit cost and the full upgrade cost $L_v-1$.
+For an empty role identify the two variables. Omitting a full-level
+option is safe if there are no negative incident cells, by the same
+direct-arrival exchange. It is also safe when the upgrade costs at
+least the role's active degree. Instead buy the first event of each
+missing neighbor. A number of positive incident targets also lower-bounds
+the number of distinct discovery events and corresponding list ends.
+
+For a non-free cell $(s,t)$ enforce $F_s\lor P_t$ unless $f_s=t$, and
+$P_s\lor F_t$ unless $r_t=s$. When both exceptions occur, add
+$P_s\lor P_t$. Here a missing first neighbor is never equal to an ID.
+These constraints forbid omitting both ends and force the full upgrade
+whenever the present role's first event cannot settle a missing partner.
+The assignment of all first events is feasible, so $N+1$ suffices for
+each implication capacity.
+
+To avoid one arc per key, a row has at most **two holes** among the
+columns for its first family of clauses. Two distinct holes have the
+form $\{s,f_s\}$. Connect each such pair in an auxiliary graph on column
+IDs. Orient the edge from $s$ to $f_s$. Each vertex has at most one
+outgoing edge. Every induced subgraph therefore has a vertex of degree
+at most two. Peel these vertices and color in reverse order with three
+colors. In each color a row now has at most one hole. A prefix and a
+suffix chain represent all other columns with at most two links per
+color. Apply this construction transposed for the second clause family.
+Mutual direct hits take at most one explicit clause per row. Together
+the network uses at most $4N+2$ vertices and $14N$ arcs. Its auxiliary
+chains enforce exactly the required implications since each reaches
+only the indicated interval and no other terminal.
+
+### Online recognition with a constant number of candidate anchors
+
+An offline first-contact test can spend arbitrarily more than OPT.
+For one empty column and many incident rows, OPT can buy just that
+column's end. Reading all the rows would lose the competitive guarantee.
+The [online variant](../bench/vldb/crj/rectangle_proof/reserve.py)
+uses the existing reservation schedule with a different anchor rule.
+Call the larger side the rows.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    M[Implicit matching] --> P[Probe using first eligible matched anchor]
+    P --> R[Run or cell sweep]
+  end
+  subgraph After
+    A[Implicit matching] --> G[Group first reverse hits]
+    G --> H[Choose extra probe anchors]
+    H --> C{First contacts cover product}
+    C -->|yes| S[Sum live weights and identities]
+    C -->|no| B[Resume run or cell sweep]
+  end
+```
+
+Under this orientation the matching opens every incident column. Among
+nonempty columns, group by first neighbor $r_t$. Keep up to two
+representatives per group for at most three different groups. For
+each untouched row $s$, seek a represented non-free $t$ with $r_t\ne s$.
+This is a complete existence test. Only one group is disqualified by
+its neighbor. In all other groups together the diagonal can remove
+at most one column. Consequently no sample candidate implies every
+live column gives a direct first reverse hit or a free identity.
+
+For an available unresolved candidate use the usual one-sided probe,
+reservation and redemption rule. If that candidate became decided
+by a previous probe's later reverse progress, leave the row untouched
+and decline the shortcut. Otherwise check the opened rows by first-hit
+frequencies and treat untouched rows with no candidate as proved for all
+live columns. Empty columns are negative apart from free identities.
+On success compute the weighted scalar. On any miss resume ordinary
+ordered service with **all** earlier work retained. The previous
+disjoint-charge theorem applies to either outcome. In particular the
+choice of anchor does not spend a role's first token twice.
+
+If every non-free cell is **positive** and eligible by first contact,
+no failed extra probe can advance an anchor. Each chosen candidate
+succeeds with its single new event, every remaining row passes the
+frequency test, and the shortcut returns the exact answer with at most
+$N$ purchases and linear expected work. This claim relies on the
+larger-as-rows orientation. The general two-competitive guarantee still
+holds in the opposite orientation. Mixed signs can miss this shortcut.
+
+[Finite and scaling checks](../bench/results/crj-rectangle-proof/contact.json)
+cover all directed graphs on three vertices, five endpoint layouts,
+both closures and all three proof models. Of 15,360 instances,
+7,166 were eligible and the remaining 8,194 declined the offline
+test. Every eligible optimum agreed across the formula, compressed
+cut, ordinary explicit cut, and direct prefix-vector enumeration.
+Both online orientations gave 30,720 checked runs. Of these, 13,464
+finished by the shortcut. All agreed with independent relational
+closure and stayed between OPT and twice OPT even outside the shortcut
+domain. Explicitly visited cells fell from 121,920 to 84,032 in this
+grid, with unchanged event counts. There is no such equality guarantee.
+In the [four-vertex regression](../bench/vldb/crj/rectangle_proof/test_first_cut.py),
+changing the anchor increases 16 events to 18 under star with direct
+proofs. Both executions return seven.
+
+On the synthetic common exterior with 32,768 sources and 32,768 targets,
+the online verifier paid 65,536 events and no explicit cells, also the
+exact optimum. Weighted COUNT was 6,442,156,035 on 1,073,741,824 implicit
+keys. A 32,768 by four instance paid 32,772, again optimal. The large
+key count is a product of endpoint cardinalities. Its graph contains
+only 65,536 edges in the balanced case. These are Python event checks.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+python3 -B -m "$proof.contact_checks" | cmp - "$out/contact.json"
+```
+
+## Independent native evidence
+
+### Explicit one-round probes and reservations
+
+The [probe checker](../bench/vldb/crj/rectangle_proof/probe_traces.py)
+replays the prelude, each extra probe, every redemption, then the
+residual pairs in original order. The maximum matching check enumerates
+subsets of the smaller non-free shore. In addition to checking closure,
+events, decisions and counters, the verifier reconstructs the promised
+future arrivals from the offline tapes. Each charged token belongs to
+one disjoint pair. The cell immediately before **both** of each pair's
+tokens must still be unresolved. The number of charged pairs lower
+bounds the explicit meeting optimum. The difference between twice
+this lower bound and actual purchases is exactly the number of
+outstanding reservations.
+
+The [tiny](../bench/results/crj-rectangle-proof/probes-tiny.json) and
+[adversarial](../bench/results/crj-rectangle-proof/probes-adversarial.json)
+ledgers together validate 568 traces at native source
+`a59e652618d5c136cba9a240fd67489b4be81f95`. Both embedded and HTTP
+yield the same receipts, including trace hashes. Counts below are
+per surface and summed over batches with independent empty starts.
+
+| Suite | Batches | OPT | Probe | Probe reverse | Reserve | Reserve reverse |
+|---|---:|---:|---:|---:|---:|---:|
+| Tiny | 15 | 138 | 204 | 204 | 210 | 209 |
+| First hits | 56 | 2,600 | 5,040 | 5,040 | 4,464 | 4,464 |
+
+The reservation policy regressed in aggregate on tiny. On the
+first-hit suite each orientation made 876 reservations, redeemed
+300 and saved 576 events relative to its probe control. This equality
+of aggregate savings and outstanding reservations depends on the
+observed charge counts. Other choices of probes can change those
+counts.
+
+With `$suite` set to the generated `tiny` or `first-hits` workload and
+`$name` set to `tiny` or `adversarial` respectively, use a separate
+fresh directory per capture.
+
+```sh
+for surface in ids http
+do
+  dir="$private/$name-$surface"
+  python3 -B bench/vldb/crj/cover_traces.py "$dir" --reservations \
+    --release "$release" --suite "$suite" --store "$store" --mode "$surface"
+  python3 -B -m "$proof.probe_traces" "$dir" | cmp - "$out/probes-$name.json"
+done
+```
+
+### Factor producer
+
+The [producer checker](../bench/vldb/crj/rectangle_proof/producer.py)
+takes a test export from source `7cf243358e809e16532a2c502545973e8c91fa2a`.
+It validates term IDs, rejects disconnected or correlated patterns,
+expands every solution of each arm by joining the triples explicitly,
+then compares native entries and masses. It also forms the explicit
+multiset product for the scalar reference. The [receipt](../bench/results/crj-rectangle-proof/producer.json)
+covers 31 triples and 28 terms. Both factors have two distinct keys
+of total weight three. Forward plus and star give seven and nine.
+Inverse plus and star give zero and two. These are separate controls
+on overlapping endpoint IDs.
+
+```sh
+cargo +1.100.0 test --locked -p triplelight-exec --lib \
+  weighted_contract::endpoint_weights_reservations_and_refusal -- --nocapture \
+  | sed -n 's/^weighted_fixture //p' > "$fixture"
+python3 -B -m "$proof.producer" "$fixture" | cmp - "$out/producer.json"
+```
+
+### Weighted native covers
+
+An independent [capture](../bench/vldb/crj/rectangle_proof/capture_weighted.py)
+and [replay](../bench/vldb/crj/rectangle_proof/weighted_traces.py)
+check the weighted memory-snapshot tests at
+`3b9d00750b34c5c4973b46b4695c9644b590187f`. The capture emits all
+triples using the native snapshot dictionary, then runs four fresh
+test processes. The replay expands the fixed-predicate graph patterns,
+orders the native IDs, checks every weight and the full bag, then
+reconstructs the source-major product **after** any axis swap. It
+verifies the forced cover, traversal orientation, all events, verdicts,
+and weighted count against the explicit multiset and graph closure.
+
+The [48 records](../bench/results/crj-rectangle-proof/weighted.json)
+cross two sweep orders, two cover tie choices, decoded and raw IDs, and
+six inputs. The six answers per configuration were 11, 11, 14, 11,
+7 and 0. Across both ID modes a row sweep spent 132 events with
+forward tie preference and 138 with reverse. The column sweep swapped
+these totals. The direct minimum summed to 120 in each case. These
+controls include positive closure only. Weighted star is tested for
+correct fallback by the native test and separately by the producer
+oracle. The active-control traces alone provide no evidence of an
+optimized star execution.
+
+Build the query test and its library in one clean target. Use the
+reported `query` test executable for `$worker`, its matching
+`libtriplelight-*.rlib` for `$library` and the enclosing `debug` profile
+directory for `$profile`. The capture builds the tiny standalone ID
+exporter with the same Rust toolchain. When replaying historical
+sources, run this verifier from the analysis checkout and pass the
+corresponding native source tree via `--root`.
+
+```sh
+cargo +1.100.0 test --locked --features server,async --test query --no-run
+python3 -B -m "$proof.capture_weighted" "$private/weighted" \
+  --root "$native" --worker "$worker" --library "$library" --profile "$profile"
+python3 -B -m "$proof.weighted_traces" "$private/weighted" | cmp - "$out/weighted.json"
+```
+
+The private output path must be new. Digests include native IDs, so
+changing graph order or ID assignment can change the receipts even
+when the answers are correct. An independently captured second set of
+raw files reproduced the same public ledger.

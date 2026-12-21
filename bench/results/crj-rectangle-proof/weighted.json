@@ -1,0 +1,1270 @@
+{
+  "results": [
+    {
+      "graph": "example",
+      "ordinal": 0,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 1,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 2,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 3,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 4,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 5,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 6,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 7,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 8,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 9,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 10,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 4,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 4,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 11,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 4,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 4,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 0,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 1,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 2,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 3,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 4,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 5,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 6,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 7,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 8,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 7,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 7,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 9,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 7,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 7,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 10,
+      "raw_ids": false,
+      "sweep": "row",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 11,
+      "raw_ids": true,
+      "sweep": "row",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 0,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 1,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 2,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 3,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 4,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 5,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 6,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 7,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 8,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 7,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 7,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 9,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 7,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 7,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 10,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 11,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 0,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 1,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 2,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "example",
+      "ordinal": 3,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 12,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 12,
+        "pairs": 4,
+        "rounds": 12,
+        "rows": 12,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 4,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "three-two",
+      "ordinal": 5,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 14,
+        "dimensions": [
+          2,
+          3
+        ],
+        "events": 12,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 4,
+        "opened_forward": 2,
+        "opened_reverse": 0,
+        "optimum": 12,
+        "pairs": 6,
+        "rounds": 12,
+        "rows": 16,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 6,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "two-three",
+      "ordinal": 7,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 11,
+        "dimensions": [
+          3,
+          2
+        ],
+        "events": 15,
+        "input_rows": 6,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 13,
+        "pairs": 6,
+        "rounds": 15,
+        "rows": 15,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 8,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 9,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 7,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 11,
+        "input_rows": 4,
+        "inverse": true,
+        "matched_pairs": 2,
+        "matches": 3,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 7,
+        "pairs": 4,
+        "rounds": 11,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 10,
+      "raw_ids": false,
+      "sweep": "column",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 4,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 4,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    },
+    {
+      "graph": "overlap",
+      "ordinal": 11,
+      "raw_ids": true,
+      "sweep": "column",
+      "test": {
+        "count": 0,
+        "dimensions": [
+          2,
+          2
+        ],
+        "events": 4,
+        "input_rows": 4,
+        "inverse": false,
+        "matched_pairs": 2,
+        "matches": 0,
+        "opened_forward": 0,
+        "opened_reverse": 2,
+        "optimum": 4,
+        "pairs": 4,
+        "rounds": 4,
+        "rows": 9,
+        "strategy": "cover-reverse",
+        "zero": 0
+      }
+    }
+  ],
+  "sha256": {
+    "cover-column.factors": "42433c6b64b745de6ea05d53caf621b45460f63b0b40f3ee87fdd79765e1b4ac",
+    "cover-column.stats": "91e3f1e7759e53df94fb0dac74b9231946ba08364a8895eed5efa5c80a13f689",
+    "cover-column.trace": "c1c9ae093e689c680c4f6b1af7c76dbdc00dc379ffe5a3ce6643d2de40fa1e1f",
+    "cover-reverse-column.factors": "42433c6b64b745de6ea05d53caf621b45460f63b0b40f3ee87fdd79765e1b4ac",
+    "cover-reverse-column.stats": "91e3f1e7759e53df94fb0dac74b9231946ba08364a8895eed5efa5c80a13f689",
+    "cover-reverse-column.trace": "e60cee776fa0d358e5a216cb80854228fe2fb52ed31d6136b7fc530a946e3df7",
+    "cover-reverse-row.factors": "4dd5b73d4218438dacf387b17627ff62729396a8665486b58e787ba35e1e215c",
+    "cover-reverse-row.stats": "d016ffbb42bf82a560ddb5fc327842f80f7a9157ae877343aae9b4489df3b7df",
+    "cover-reverse-row.trace": "37f84a3e02ec307b3505be7aca92031885167022712e5426c67a1176c3c055d1",
+    "cover-row.factors": "4dd5b73d4218438dacf387b17627ff62729396a8665486b58e787ba35e1e215c",
+    "cover-row.stats": "d016ffbb42bf82a560ddb5fc327842f80f7a9157ae877343aae9b4489df3b7df",
+    "cover-row.trace": "c345d6733c388540aaf27c74ef4ffe9ebedb02b4a979592c4de934da27468a5c",
+    "example.all.json": "52b2f62f3607c80e4fe691f576e97bdde7eadb87b53fe2b414426c8df3f8dcfe",
+    "overlap.all.json": "ae8ced86992b4ae634feba43611ff9ebe43b4067eb3dd02fa53e9cfc2ca4af10",
+    "three-two.all.json": "0119fe3516d0af363eef379932fffe1592d852e56223d82fb1e76ba1d11801f5",
+    "two-three.all.json": "5f39e014f72d831db347a0a4ad9b9f92a90e03423f96cad2ad409d05d96c7ab1"
+  }
+}

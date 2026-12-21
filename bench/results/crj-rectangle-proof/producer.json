@@ -1,0 +1,199 @@
+{
+  "factors": [
+    2,
+    2
+  ],
+  "mass": [
+    3,
+    3
+  ],
+  "sha256": "dba8e8df29bb15e1d82f1b71765a61ab033a0ed23242298e65e7fd38be944d4e",
+  "terms": 28,
+  "tests": [
+    {
+      "count": 7,
+      "inverse": false,
+      "models": {
+        "direct": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 14,
+            "columns_plain": 14,
+            "columns_reserve": 14,
+            "rows_matched": 14,
+            "rows_plain": 14,
+            "rows_reserve": 14
+          },
+          "first_contact": false,
+          "optimum": 7
+        },
+        "first": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 12,
+            "columns_plain": 12,
+            "columns_reserve": 12,
+            "rows_matched": 12,
+            "rows_plain": 12,
+            "rows_reserve": 12
+          },
+          "first_contact": false,
+          "optimum": 7
+        },
+        "meeting": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 5
+        }
+      },
+      "plus": true
+    },
+    {
+      "count": 9,
+      "inverse": false,
+      "models": {
+        "direct": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 10,
+            "columns_plain": 10,
+            "columns_reserve": 10,
+            "rows_matched": 10,
+            "rows_plain": 10,
+            "rows_reserve": 10
+          },
+          "first_contact": false,
+          "optimum": 5
+        },
+        "first": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 5
+        },
+        "meeting": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 4,
+            "columns_plain": 4,
+            "columns_reserve": 4,
+            "rows_matched": 4,
+            "rows_plain": 4,
+            "rows_reserve": 4
+          },
+          "first_contact": true,
+          "optimum": 2
+        }
+      },
+      "plus": false
+    },
+    {
+      "count": 0,
+      "inverse": true,
+      "models": {
+        "direct": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 4
+        },
+        "first": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 4
+        },
+        "meeting": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 4
+        }
+      },
+      "plus": true
+    },
+    {
+      "count": 2,
+      "inverse": true,
+      "models": {
+        "direct": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 4
+        },
+        "first": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 4
+        },
+        "meeting": {
+          "enumerated": true,
+          "events": {
+            "columns_matched": 8,
+            "columns_plain": 8,
+            "columns_reserve": 8,
+            "rows_matched": 8,
+            "rows_plain": 8,
+            "rows_reserve": 8
+          },
+          "first_contact": false,
+          "optimum": 4
+        }
+      },
+      "plus": false
+    }
+  ],
+  "triples": 31
+}
