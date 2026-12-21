@@ -7,7 +7,7 @@ import unittest
 from factor_fixtures import fixtures, graph
 from factor_intersection import check_meetings, components, exhaustive, forced, leap
 from factor_race import INTERSECTION, SIZES, schedule, trace
-from factor_race_report import cost_check, paired
+from factor_race_report import compact, cost_check, paired, reduce
 
 FOLDER = Path(__file__).resolve().parents[2] / "results/optional-intersection"
 
@@ -70,6 +70,18 @@ class Intersection(unittest.TestCase):
         joined = next(f for f in fixtures() if f.name == "joined_base")
         with self.assertRaises(ValueError):
             cost_check(joined, plans, INTERSECTION)
+
+    def test_archive_includes_both_scales_and_fallbacks(self):
+        report = compact(reduce(FOLDER / "trials.jsonl.gz", INTERSECTION), INTERSECTION)
+        self.assertEqual(json.dumps(report, sort_keys=True, indent=2) + "\n", (FOLDER / "report.json").read_text())
+        self.assertEqual(report["source"], "a51de083b0aa489f103c7ceb7d260d0412d75e79b127934430a0e1315d3da57e")
+        self.assertEqual(report["host"]["worker"]["revision"], "f4dea12c170522b0ab0c9870a6a99dbe8f9ffd79")
+        for panel in report["panels"].values():
+            self.assertEqual(panel["outcomes"], {"ok": 768})
+            self.assertEqual(len(panel["cases"]), 12)
+            self.assertEqual(panel["intersections"]["cases"], 7)
+            self.assertEqual(panel["intersections"]["versus_race"]["probes"]["fewer"], 7)
+            self.assertEqual(panel["cases"]["outside"]["probes"]["intersect"], 4)
 
     def test_extended_trace_and_ties(self):
         row = (b"plan_trace strategy=optional-mass patterns=0 in=1 out=1 us=15 descriptor_bytes=64 "
