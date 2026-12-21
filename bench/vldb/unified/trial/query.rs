@@ -6,6 +6,8 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{io, time::Instant};
 
+pub type Fold<T> = fn(&T, u64, Triple, &mut Work) -> u128;
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Query {
@@ -50,6 +52,7 @@ impl Query {
         index: &T,
         w: &mut Work,
         out: &mut Answer<PROOF>,
+        fold: Fold<T>,
     ) {
         match self {
             Self::Contains(row) => out.scalar(u128::from(op::contains(index, *row, w))),
@@ -79,7 +82,7 @@ impl Query {
                 out.scalar(index.intersect_count(a.posting(), b.posting(), w).into())
             }
             Self::Join(s, pqr) => op::triangles(index, *s, *pqr, w, &mut |x, y| out.row(&[x, y])),
-            Self::Aggregate(s, pqr) => out.scalar(op::aggregate(index, *s, *pqr, w)),
+            Self::Aggregate(s, pqr) => out.scalar(fold(index, *s, *pqr, w)),
         }
     }
 }
@@ -127,11 +130,11 @@ impl<const PROOF: bool> Answer<PROOF> {
     }
 }
 
-pub fn measure<T: Index, const PROOF: bool>(index: &T, query: &Query) -> Value {
+pub fn measure<T: Index, const PROOF: bool>(index: &T, query: &Query, fold: Fold<T>) -> Value {
     let mut work = Work::default();
     let mut answer = Answer::<PROOF>::new();
     let start = Instant::now();
-    query.execute(index, &mut work, &mut answer);
+    query.execute(index, &mut work, &mut answer, fold);
     std::hint::black_box(&answer);
     let ns = start.elapsed().as_nanos();
     let digest = PROOF.then(|| {

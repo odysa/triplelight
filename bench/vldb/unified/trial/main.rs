@@ -7,6 +7,7 @@ mod operations;
 #[path = "../permutations.rs"]
 mod permutations;
 mod query;
+mod recipes;
 mod sparql;
 
 #[cfg(target_os = "linux")]
@@ -59,13 +60,13 @@ fn stats<T: Index>(index: &T) -> Value {
            "framing":size.framing,"total":size.payload+size.navigation+size.replicas+size.framing})
 }
 
-fn build<T: Index>(input: &Path, image: &Path) -> io::Result<()> {
+fn build<T: Index>(input: &Path, image: &Path, construct: fn(&[Triple]) -> T) -> io::Result<()> {
     let start = Instant::now();
     let rows = read_sorted(input)?;
     let count = rows.len();
     let input_ns = start.elapsed().as_nanos();
     let started = Instant::now();
-    let index = T::build(&rows);
+    let index = construct(&rows);
     let elapsed = started.elapsed().as_nanos();
     drop(rows);
     let packed = Instant::now();
@@ -101,11 +102,13 @@ fn run<T: Index + Send + Sync + 'static>(
     args: &[String],
     native: Option<fn(&Path) -> io::Result<T>>,
     diagnostics: fn(&T) -> Value,
+    construct: fn(&[Triple]) -> T,
+    fold: query::Fold<T>,
 ) -> io::Result<()> {
     let input = Path::new(&args[2]);
     let output = Path::new(&args[3]);
     if args[1] == "build" {
-        return build::<T>(input, output);
+        return build::<T>(input, output, construct);
     }
     let proof = match args[1].as_str() {
         "sparql" => return sparql::start::<T>(input, output),
@@ -133,9 +136,9 @@ fn run<T: Index + Send + Sync + 'static>(
     stream.flush()?;
     for (slot, q) in queries.iter().enumerate() {
         let mut result = if proof {
-            query::measure::<T, true>(&index, q)
+            query::measure::<T, true>(&index, q, fold)
         } else {
-            query::measure::<T, false>(&index, q)
+            query::measure::<T, false>(&index, q, fold)
         };
         result["slot"] = json!(slot);
         if proof {
@@ -155,22 +158,21 @@ fn main() -> io::Result<()> {
         ));
     }
     production::set_cache_budget_mb(128)?;
+    macro_rules! native {
+        ($ty:ty) => {
+            run::<$ty>(
+                &args,
+                Some(|p| <$ty>::attach(p)),
+                |i| native_diagnostics!(i),
+                <$ty>::build,
+                operations::aggregate,
+            )
+        };
+    }
     match args[0].as_str() {
-        "A" => run::<Production>(&args, Some(|p| Production::attach(p)), |i| {
-            native_diagnostics!(i)
-        }),
-        "B" => run::<Independent>(&args, Some(|p| Independent::attach(p)), |i| {
-            native_diagnostics!(i)
-        }),
-        "C" => run::<Shared>(&args, Some(|p| Shared::attach(p)), |i| {
-            native_diagnostics!(i)
-        }),
-        "D" => run::<succinct::Relation>(&args, None, trace),
-        "E" => run::<adaptive::Relation>(&args, None, trace),
-        "F" => run::<radical::Relation>(&args, None, trace),
-        "one" => run::<permutations::Copies<1>>(&args, None, trace),
-        "cyclic" => run::<permutations::Copies<3>>(&args, None, trace),
-        "six" => run::<permutations::Copies<6>>(&args, None, trace),
-        _ => Err(invalid("unknown relation arm")),
+        "A" => native!(Production),
+        "B" => native!(Independent),
+        "C" => native!(Shared),
+        name => recipes::launch(name, &args),
     }
 }
