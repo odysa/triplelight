@@ -6,6 +6,7 @@ mod certificates;
 mod filter;
 mod progressive;
 mod runs;
+mod scratch;
 mod words;
 
 use super::DiskIndex;
@@ -116,6 +117,7 @@ enum Reservation {
     Posting(usize),
     Coverage,
     Scratch,
+    PartialScratch,
 }
 
 struct Charge {
@@ -329,7 +331,9 @@ impl Pool {
     /// Only a complete posting may displace an unpinned allocation.
     /// Retained data must leave room for at least one peer request.
     fn reserve(&self, bytes: usize, purpose: Reservation) -> io::Result<Option<(Charge, u64)>> {
-        if purpose != Reservation::Scratch && bytes > self.limit / 2 {
+        if matches!(purpose, Reservation::Posting(_) | Reservation::Coverage)
+            && bytes > self.limit / 2
+        {
             return Ok(None);
         }
         let bytes = if let Reservation::Posting(scratch) = purpose {
@@ -343,6 +347,17 @@ impl Pool {
             bytes
         };
         let mut entries = self.resident()?;
+        // All admissions take this lock. Concurrent charge drops can only
+        // increase the balance between this snapshot and our debit.
+        let bytes = if purpose == Reservation::PartialScratch {
+            let part = bytes.min(self.available.load(Ordering::Relaxed));
+            if part == 0 {
+                return Ok(None);
+            }
+            part
+        } else {
+            bytes
+        };
         while self.available.load(Ordering::Relaxed) < bytes {
             if !matches!(purpose, Reservation::Posting(_)) || !entries.evict() {
                 return Ok(None);
@@ -546,13 +561,7 @@ pub(crate) fn intersect_tails<'a>(
     check: &dyn Fn(),
     mut emit: Option<&mut dyn FnMut(TermId)>,
 ) -> io::Result<Option<u64>> {
-    static BORROW: OnceLock<bool> = OnceLock::new();
-    let lenders = if *BORROW.get_or_init(|| std::env::var("TL_PACKED_BORROW").as_deref() == Ok("1"))
-    {
-        indexes
-    } else {
-        &[]
-    };
+    let lenders = scratch::lenders(indexes);
     if lists.len() == 1 {
         let (index, key) = lists.next().unwrap();
         return filter::one(lenders, index, key, check, emit);

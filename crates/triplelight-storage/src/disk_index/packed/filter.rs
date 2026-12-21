@@ -6,8 +6,8 @@
 mod directory;
 
 use super::{
-    Charge, DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting,
-    Reservation, Tail, TermId, progressive::Target, tracing,
+    DiskIndex, Key, LISTS, Layout, MIN_ROWS, Mode as Retention, Plan, Pool, Posting, Tail, TermId,
+    progressive::Target, tracing,
 };
 use crate::disk_index::{
     BLOCK_ROWS, invalid,
@@ -21,14 +21,6 @@ use std::{
 
 const WORDS: usize = 1024;
 const MAX_FRAME: usize = BLOCK_ROWS as usize;
-// Includes two nested 256 KiB coalescing buffers, both optional source
-// windows, candidate and survivor masks, target ranges and frame scratch.
-// Seven optional final frames add at most 7 × 256 × 16 payload bytes.
-// Progressive restrict instead stages one frame and at most WORDS runs
-// of uncovered ranks. Each candidate word touches at most two neighbors.
-// The optional read planner uses at most 2,048 states, each at most
-// 72 bytes, with the frontier dropped before the target read buffer.
-const SCRATCH: usize = 1 << 20;
 
 #[derive(Clone, Copy)]
 pub(super) enum Mode {
@@ -53,38 +45,6 @@ pub(super) fn configured() -> Option<Mode> {
         Ok("hybrid") => Some(Mode::Hybrid),
         _ => None,
     })
-}
-
-impl Pool {
-    // A speculative filter should never evict useful postings. Reservations
-    // share the same lock as posting admission and release on unwind.
-    fn scratch(&self) -> io::Result<Option<Charge>> {
-        Ok(self
-            .reserve(SCRATCH, Reservation::Scratch)?
-            .map(|(charge, _)| charge))
-    }
-}
-
-/// Only transient workspace is fungible. Never borrow a posting or
-/// evict a different index's entries. Each attempt releases the pool
-/// lock before trying the next index. The charge follows its origin.
-fn scratch(owner: &Pool, lenders: &[Option<DiskIndex<3>>]) -> io::Result<Option<Charge>> {
-    let mut held = owner.scratch()?;
-    let mut source = "local";
-    if held.is_none() {
-        source = "declined";
-        for index in lenders.iter().flatten() {
-            if let Some(charge) = index.lend_scratch(owner)? {
-                source = "borrowed";
-                held = Some(charge);
-                break;
-            }
-        }
-    }
-    if tracing() {
-        eprintln!("packed_scratch source={source} requested={SCRATCH}");
-    }
-    Ok(held)
 }
 
 // The selection algorithm only needs sorted candidate masks and the
@@ -192,7 +152,7 @@ pub(super) fn one(
     }
     // Use the same charge as a filtering scan. A single frame
     // reader needs strictly less scratch than a source/target pair.
-    let Some(_guard) = scratch(pool, lenders)? else {
+    let Some(_guard) = DiskIndex::filter_workspace(pool, lenders)? else {
         return Ok(None);
     };
     let mut seen = 0u64;
@@ -324,13 +284,6 @@ struct Prefix<'a> {
 }
 
 impl DiskIndex<3> {
-    fn lend_scratch(&self, owner: &Pool) -> io::Result<Option<Charge>> {
-        match self.packed.as_deref() {
-            Some(pool) if !std::ptr::eq(pool, owner) => pool.scratch(),
-            _ => Ok(None),
-        }
-    }
-
     fn prefix_window(&self, key: Key) -> io::Result<Option<Prefix<'_>>> {
         let Some(pool) = &self.packed else {
             return Ok(None);
@@ -652,7 +605,7 @@ pub(super) fn many(
     if n < 32 || m < MIN_ROWS || (n >= MIN_ROWS && m <= n.saturating_mul(16)) {
         return Ok(None);
     }
-    let Some(_guard) = scratch(source.prefix.pool, lenders)? else {
+    let Some(_guard) = DiskIndex::filter_workspace(source.prefix.pool, lenders)? else {
         return Ok(None);
     };
     for side in &mut *rest {
@@ -847,7 +800,7 @@ pub(super) fn pair(
     } else {
         route
     };
-    let Some(_scratch) = scratch(pt, lenders)? else {
+    let Some(_scratch) = DiskIndex::filter_workspace(pt, lenders)? else {
         return Ok(None);
     };
     if matches!(route, Mode::Carry) {
