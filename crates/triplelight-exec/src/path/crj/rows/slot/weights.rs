@@ -12,6 +12,7 @@ impl WeightRule {
                 | Self::MaskPrefix
                 | Self::MaskBudget
                 | Self::MaskInterleave
+                | Self::MaskGroups
                 | Self::MaskEager
         )
     }
@@ -38,6 +39,7 @@ impl WeightRule {
                 | Self::MaskPrefix
                 | Self::MaskBudget
                 | Self::MaskInterleave
+                | Self::MaskGroups
                 | Self::MaskEager
         )
     }
@@ -53,19 +55,29 @@ struct Pass {
 }
 
 impl Pass {
-    fn block(&mut self, signs: u32, hidden: u32) -> [(usize, u32); 2] {
+    fn block(&mut self, signs: u32, hidden: u32, whole_groups: bool) -> [(usize, u32); 2] {
         let wanted = if self.positive { signs } else { !signs };
         let selected = hidden & wanted;
         let mut extra = 0;
         if self.protect != 0 {
             let available = hidden & !wanted;
-            let take = self.protect.min(available.count_ones() as usize);
-            self.protect -= take;
-            let mut rest = available;
-            for _ in 0..take {
-                rest &= rest - 1;
+            let count = available.count_ones() as usize;
+            if count <= self.protect {
+                self.protect -= count;
+                extra = available;
+            } else {
+                // The earliest unprotected label is already in this
+                // word. Probing only part of it cannot move the worst
+                // regret witness to a later word.
+                if !whole_groups {
+                    let mut rest = available;
+                    for _ in 0..self.protect {
+                        rest &= rest - 1;
+                    }
+                    extra = available ^ rest;
+                }
+                self.protect = 0;
             }
-            extra = available ^ rest;
         }
         [
             (usize::from(!self.positive), extra),
@@ -124,7 +136,10 @@ impl Weights {
             remaining: u64::MAX,
             protect: 0,
         };
-        if matches!(rule, WeightRule::MaskBudget | WeightRule::MaskInterleave) {
+        if matches!(
+            rule,
+            WeightRule::MaskBudget | WeightRule::MaskInterleave | WeightRule::MaskGroups
+        ) {
             let old = self.pending[1] + self.masks[1] <= self.pending[0] + self.masks[0];
             if old != smaller {
                 let d = (self.labels[0] + self.labels[1]) as u64;
@@ -139,7 +154,7 @@ impl Weights {
                     last.positive = old;
                 } else {
                     let room = available - self.pending[usize::from(smaller)] as u64;
-                    if rule == WeightRule::MaskInterleave {
+                    if matches!(rule, WeightRule::MaskInterleave | WeightRule::MaskGroups) {
                         last.protect = room as usize;
                     } else if room != 0 {
                         first = Some(Pass {
@@ -206,7 +221,11 @@ impl Weights {
                 // Mask and sign-word positions hold no weight after
                 // their writes. Skip positives observed speculatively.
                 let hidden = (u32::MAX >> (32 - count.min(31))) & !u32::from(rule.uses_masks());
-                for (side, mut todo) in pass.block(signs, hidden & (u32::MAX << skip)) {
+                for (side, mut todo) in pass.block(
+                    signs,
+                    hidden & (u32::MAX << skip),
+                    rule == WeightRule::MaskGroups,
+                ) {
                     while todo != 0 {
                         if pass.remaining == 0 {
                             continue 'pass;

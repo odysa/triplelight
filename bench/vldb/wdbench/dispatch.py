@@ -35,7 +35,8 @@ REPLAY = ("plain", "suffix", "slot", "slotbits", "linked", "minority",
           "linked-negative", "minority-stride", "minority-anchored", "minority-priced",
           "minority-certified", "minority-certified-retain",
           "minority-mask-price", "minority-mask-certified",
-          "minority-mask-prefix", "minority-mask-budget", "minority-mask-interleave", "minority-mask-eager")
+          "minority-mask-prefix", "minority-mask-budget", "minority-mask-interleave",
+          "minority-mask-groups", "minority-mask-eager")
 STRATEGIES = (*STRATEGIES[:-1], "observe-order",
               *(f"{layout}{width}" for layout in REPLAY for width in (1, 4)),
               *(f"{layout}-{s}" for layout in REPLAY for s in STAGED), "auto")

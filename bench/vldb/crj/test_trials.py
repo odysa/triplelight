@@ -54,7 +54,8 @@ class CheckTrials(unittest.TestCase):
                        "linked-negative", "minority-stride", "minority-anchored", "minority-priced",
                        "minority-certified", "minority-certified-retain",
                        "minority-mask-price", "minority-mask-certified",
-                       "minority-mask-prefix", "minority-mask-budget", "minority-mask-interleave", "minority-mask-eager"):
+                       "minority-mask-prefix", "minority-mask-budget", "minority-mask-interleave",
+                       "minority-mask-groups", "minority-mask-eager"):
             for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4",
                          "-cover", "-cover-reverse", "-matched"):
                 arm = layout+name

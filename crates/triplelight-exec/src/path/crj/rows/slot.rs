@@ -256,6 +256,7 @@ impl<'a> Loan<'a> {
             WeightRule::MaskPrefix
                 | WeightRule::MaskBudget
                 | WeightRule::MaskInterleave
+                | WeightRule::MaskGroups
                 | WeightRule::MaskEager
         );
         let eager = rule.eager(n, labels);
