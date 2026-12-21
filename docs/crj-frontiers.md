@@ -110,7 +110,8 @@ tracked query allocations, including both buffers during growth and
 incremental packed probe bytes. It excludes process RSS, fixed stack
 metadata and OS caches.
 
-Two cyclic sink tests exposed a false assumption about rollback. They
+The two older sink tests and a later conditional-cut regression test
+exposed the same false assumption about rollback. They
 required refusal at one byte below the unconstrained peak. With adaptive
 growth both queries finished there. The boundary test now retries at one
 byte below each lower successful peak until the next attempt declines.
@@ -118,7 +119,10 @@ It checks the full result, retained input on refusal, and zero outstanding
 charges after every attempt. Each step reduces the integer budget, so
 the test terminates without assuming completion is monotone in the cap.
 It repeats the final adjacent budgets through the replay path and
-still requires immediate refusal under fixed growth.
+still requires immediate refusal under fixed growth. The first composed
+run under packed carry and adaptive growth failed the conditional-cut
+assertion in one of 66 CRJ tests. The corrected check runs all six rules
+in both directions, both posting widths and both truth cases.
 
 No policy changes the number or order of logical search events on a
 completed traversal. This preserves the underlying event-count comparison
