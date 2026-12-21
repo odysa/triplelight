@@ -3783,3 +3783,129 @@ and `ready-`, and before opening the file in `stream-`. Only
 the original file bytes. Use `input_bytes` for that separate charge.
 EOF and alignment effects can change physical system calls and disk
 transfers.
+
+### Verifying sampled inverses in the stored relation
+
+Opening a globally sampled forward or reverse permutation originally
+rebuilt a complete set of shortcuts and compared it to the decoded
+columns. `CycleCheck::Walk` instead verifies the supplied marks and
+their links during a single permutation walk. The default remains
+`CycleCheck::Rebuild`. This is an alternative check on the same
+cycle-sampling representation. Grid uses distinct blockwise checks
+and mirrored layouts have no global table.
+
+```text
+before    direct → mark each cycle → walk marked gaps → pack duplicate
+          stored marks, ranks, links ───────────────────→ equality
+
+after     stored marks, ranks → check directory → expected mark count
+          direct → walk each cycle → check links → same mark count
+```
+
+**Proof.** Write W=⌈C/64⌉ and M for the number of marked positions.
+Scan the W mark words and their W rank samples. Require every rank to
+equal the total population of preceding words, every mark below C
+and exactly M link cells. A set bit now has a unique, in-bounds rank.
+Visit slots from zero upward. From each unseen slot, follow the direct
+mapping until returning to that slot. Reject an out-of-domain image
+or arrival at any previously seen slot except this return. On completion
+each component is a cycle, entered at its least slot. This independently
+proves bijectivity.
+
+In a cycle of length L the builder marks offsets 0,16,32,… strictly
+below L only when L>16. On reaching a positive multiple of 16, its
+cycle must be long. Check the bit there and require its link to equal
+the last expected mark, initially the origin. On closing a long cycle
+check the origin's link to the last such mark. All expected marks are
+distinct by the traversal. If their count equals M, no additional
+marks or links can remain, including inside short cycles. This also
+rules out a rotation of the marks that would answer inverse queries
+correctly while differing from the canonical builder.
+
+The original equality check compares packed columns, so checking only
+decoded values would weaken it. The directory scan observes the
+extrema of the mark words and ranks. The links permute the marked
+positions, since each cycle links every mark to its predecessor. Their
+extrema must therefore be the least and greatest marked positions.
+Require each column's base to equal its minimum and its width to be
+the bit length of maximum minus minimum. Empty columns have zero
+base and width. Require zero unused high bits in the last word. A
+decoded value that wrapped on addition would be below the base, which
+these checked minima exclude. These conditions force the same lengths,
+metadata and bits as repacking all three arrays.
+
+**Costs.** Let K count slots in cycles of length greater than 16 and
+P be packed data bytes in the three sample columns, excluding headers.
+The builder reads C+K direct entries, first for marking and then once
+per long-cycle arc to create each link. It drops the visited vector
+after marking. The raw mark words, prefixes and predecessors then
+coexist with the three packed outputs and require 16W+8M+P temporary
+vector bytes. The walk uses 8W visited bytes and constant additional
+state. It reads C direct entries and 2W+3M packed sample entries. A
+short-cycle permutation with M=K=0 therefore incurs 2W additional
+packed accesses. For sparse samples the read direction depends on
+cycle lengths and column widths. The packed counters omit raw vector
+traffic, whole-vector equality and the constant header and final-word
+padding checks. They do not predict elapsed time by themselves.
+
+These workspace costs apply to the sample proof alone. It finishes
+before the incidence proof, so their requested vector lengths should
+be combined by maximum when assessing phase overlap. Other metadata
+checks, the resident relation, allocation slack, the input window
+and caller state remain additional charges. `Certificate::samples`
+reports the selected check, M, P and requested workspace for these
+global tables. `None` means a different decoder was used.
+
+**Tests.** Enumerate all maps through five slots with an additional
+out-of-domain destination. Compare the new and rebuilt tables on
+interleaved cycles of lengths 1 through 130, including both sides
+of the threshold. Flip every bit individually in four serialized
+sample tables, including headers and padding. Also reject a valid
+decoded mask in a wider encoding and a superfluous short-cycle mark.
+Compare exact packed accesses to an independent enumeration of the
+C+2W+3M expected entries. Round-trip all routings and both proof modes
+with interrupted, short reads.
+
+```sh
+"$OUT/open" stream-ready "$IMAGE"
+"$OUT/open" walk-ready "$IMAGE"
+"$OUT/open" walk-smaller-spo "$SPO" "$IMAGE" 268435456
+```
+
+The `walk-` commands use the same buffered reader as `stream-`.
+The suffix selects the incidence check or the combined SPO route.
+
+A standalone structure check initially found a shallow packed module
+after introducing the canonical-encoding predicate. The reader now
+owns the entire column framing and allocation operation. A caller no
+longer reads column headers through the packed value type.
+
+```text
+before    layout → Column::read → image header primitives and word arrays
+after     layout → Image::column → checked header, size, input and allocation
+                   Column       → value access and canonical range check
+```
+
+**Independent panel.** Reuse the exact three opening-control images
+and one pinned scale image. Keep the incidence method fixed. Compare
+preloaded rebuilding, buffered rebuilding, buffered walking and
+buffered walking followed by exact blocked SPO replay. The last arm
+also checks the prior scale replay counters. The Python verifier reads
+column descriptors and the mark bitmap independently. Given n values
+of width b>0, the number of crossings is the count of strict interior
+64-bit boundaries minus the boundaries aligned to a value. Thus, for
+n>0, one complete pass charges
+
+    8 [ 2n + floor((nb−1)/64) − floor((n−1)/(64/gcd(b,64))) ].
+
+A zero-width column costs 8n. Add the exact mark and rank reads at
+each word index i weighted by its bit population. This predicts the
+walk's packed read bytes without using the direct permutation values,
+sampled predecessor values or Rust's traversal order. Cross-check the
+boundary arithmetic for widths 0 through 64 by enumerating individual
+reads at seven lengths.
+
+```sh
+python3 -B study/fixtures/scans/walk.py "$OUT/walk-panel.jsonl" --exe "$OUT/open"
+python3 -B study/fixtures/scans/walk.py "$OUT/walk-large.jsonl" --exe "$OUT/open" --large --image "$IMAGE" --rows "$SPO"
+```

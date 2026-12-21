@@ -6,7 +6,7 @@ pub mod contract;
 pub mod radical;
 
 use contract::{Index, Triple, Work, ORDERS};
-use radical::{Relation, Routing, ScanMethod, Shape, Validation};
+use radical::{CycleCheck, Relation, Routing, ScanMethod, Shape, Validation};
 use std::fs::{File, OpenOptions};
 use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::time::Instant;
@@ -270,13 +270,18 @@ fn checked(mode: &str, path: &str) -> io::Result<Relation> {
                 start.elapsed().as_nanos(),
             )
         }
-        "stream" => {
+        "stream" | "walk" => {
+            let check = if source == "walk" {
+                CycleCheck::Walk
+            } else {
+                CycleCheck::Rebuild
+            };
             let file = File::open(path)?;
             let len = file.metadata()?.len();
             let window = 64 << 10;
             let mut input = BufReader::with_capacity(window, file);
             (
-                Relation::open_reader(&mut input, len, method)?,
+                Relation::open_reader_with(&mut input, len, method, check)?,
                 len,
                 window as u64,
                 wall.elapsed().as_nanos(),
@@ -286,6 +291,15 @@ fn checked(mode: &str, path: &str) -> io::Result<Relation> {
     };
     let file_ns = wall.elapsed().as_nanos();
     println!("input_bytes={input_bytes} window={window} file_ns={file_ns}");
+    if let Some(audit) = receipt.samples {
+        println!(
+            "walk={} samples={} sample_bytes={} cycle_workspace={}",
+            usize::from(audit.method == CycleCheck::Walk),
+            audit.count,
+            audit.packed_bytes,
+            audit.workspace
+        );
+    }
     let [heads, labels, tokens] = db.incidence_dimensions();
     let n = db.count(ORDERS[0], &[], &mut Work::default());
     let choice = match receipt.method {
@@ -311,18 +325,24 @@ fn main() -> io::Result<()> {
     if let [mode, source, image, rest @ ..] = args.as_slice() {
         if let Some((phase, route)) = mode
             .split_once('-')
-            .filter(|(phase, _)| matches!(*phase, "ready" | "stream"))
+            .filter(|(phase, _)| matches!(*phase, "ready" | "stream" | "walk"))
         {
-            let open = if phase == "ready" {
-                "open-ready"
-            } else {
-                "stream-ready"
+            let open = match phase {
+                "walk" => "walk-ready",
+                "stream" => "stream-ready",
+                _ => "open-ready",
             };
-            let budget = match (route,rest) {
-                ("verify-spo",[])=>0,
-                ("blocks-spo"|"scatter-spo"|"smaller-spo",[])=>256<<20,
-                ("blocks-spo"|"scatter-spo"|"smaller-spo",[bytes])=>bytes.parse().map_err(io::Error::other)?,
-                _=>return Err(io::Error::other("{ready,stream}-verify-spo SPO IMAGE or {ready,stream}-{blocks,scatter,smaller}-spo SPO IMAGE [SCAN_BYTES]")),
+            let budget = match (route, rest) {
+                ("verify-spo", []) => 0,
+                ("blocks-spo" | "scatter-spo" | "smaller-spo", []) => 256 << 20,
+                ("blocks-spo" | "scatter-spo" | "smaller-spo", [bytes]) => {
+                    bytes.parse().map_err(io::Error::other)?
+                }
+                _ => {
+                    return Err(io::Error::other(
+                        "open and verify SPO IMAGE with optional SCAN_BYTES only for sweeps",
+                    ))
+                }
             };
             return verify_spo(checked(open, image)?, "file", source, route, budget);
         }

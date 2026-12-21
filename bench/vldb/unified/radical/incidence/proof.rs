@@ -17,6 +17,7 @@ pub enum Validation {
 
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Certificate {
+    pub samples: Option<super::SampleAudit>,
     pub method: Validation,
     pub workspace: usize,
     pub owner_checks: usize,

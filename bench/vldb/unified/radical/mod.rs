@@ -7,7 +7,9 @@ mod diagnostics;
 mod grammar;
 mod incidence;
 pub use grammar::Shape;
-pub use incidence::{Certificate, Routing, ScanMethod, ScanWork, Validation};
+pub use incidence::{
+    Certificate, CycleCheck, Routing, SampleAudit, ScanMethod, ScanWork, Validation,
+};
 mod packed;
 #[cfg(feature = "footprint")]
 pub use diagnostics::Lines;
@@ -282,7 +284,7 @@ impl Relation {
     /// columns and checking permutation shortcuts to verifying the relation.
     pub fn open_observed(mut image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
         let len = image.len() as u64;
-        let relation = Self::decode_image(Image::new(&mut image, len))?;
+        let relation = Self::decode_image(Image::new(&mut image, len), CycleCheck::Rebuild)?;
         before_validate();
         relation.validate()?;
         Ok(relation)
@@ -304,26 +306,39 @@ impl Relation {
         len: u64,
         method: Validation,
     ) -> io::Result<(Self, Certificate)> {
+        Self::open_reader_with(source, len, method, CycleCheck::Rebuild)
+    }
+
+    /// Select a separate proof for globally sampled permutations.
+    /// Grid and mirrored incidence retain their own decoding checks.
+    pub fn open_reader_with(
+        source: &mut dyn io::Read,
+        len: u64,
+        method: Validation,
+        check: CycleCheck,
+    ) -> io::Result<(Self, Certificate)> {
         let image = Image::new(source, len);
         #[cfg(feature = "footprint")]
-        {
-            let (decoded, parse) = diagnostics::count(|| Self::decode_image(image));
+        let (relation, mut receipt) = {
+            let (decoded, parse) = diagnostics::count(|| Self::decode_image(image, check));
             let relation = decoded?;
             let (result, check) = diagnostics::count(|| relation.validate_using(method));
             let mut receipt = result?;
             receipt.decode_bytes = parse;
             receipt.check_bytes = check;
-            Ok((relation, receipt))
-        }
+            (relation, receipt)
+        };
         #[cfg(not(feature = "footprint"))]
-        {
-            let relation = Self::decode_image(image)?;
+        let (relation, mut receipt) = {
+            let relation = Self::decode_image(image, check)?;
             let receipt = relation.validate_using(method)?;
-            Ok((relation, receipt))
-        }
+            (relation, receipt)
+        };
+        receipt.samples = relation.mapping.samples(check);
+        Ok((relation, receipt))
     }
 
-    fn decode_image(mut image: Image<'_>) -> io::Result<Self> {
+    fn decode_image(mut image: Image<'_>, check: CycleCheck) -> io::Result<Self> {
         let [b'T', b'L', b'R', b'A', kind, left, right, version] = image.fixed::<8>()? else {
             return Err(invalid());
         };
@@ -342,7 +357,7 @@ impl Relation {
         } else {
             None
         };
-        let mut read = || Column::read(&mut image);
+        let mut read = || image.column();
         let subjects = read()?;
         let starts = read()?;
         let lengths = read()?;
@@ -364,11 +379,11 @@ impl Relation {
             ranges: Spans::open(starts, lengths, read()?, matches!(code, 3..=5 | 7)),
             reversed: read()?,
             by_subject: read()?,
-            mapping: incidence::Map::read(mode, direct, &mut image)?,
+            mapping: incidence::Map::read(mode, direct, &mut image, check)?,
             receivers: match kind {
                 b'D' | b'P' | b'Q' => Spans::build(&[], &[]),
                 b'X' | b'Y' => {
-                    let mut next = || Column::read(&mut image);
+                    let mut next = || image.column();
                     let groups = Spans::open(next()?, next()?, next()?, kind == b'Y');
                     if groups.implicit() {
                         return Err(invalid());

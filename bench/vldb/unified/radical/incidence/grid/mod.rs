@@ -163,7 +163,7 @@ impl Grid {
         self.columns.register(body, true);
     }
     pub fn read(input: &mut Image<'_>, direct: &Column) -> io::Result<Self> {
-        let other = Column::read(input)?;
+        let other = input.column()?;
         if other.len() != direct.len() {
             return Err(invalid());
         }

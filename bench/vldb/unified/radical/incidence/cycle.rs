@@ -1,7 +1,9 @@
 //! Cycle shortcuts for inverse permutation queries, following Munro et al.
 //! A shortcut goes back to the previous marked position on the same cycle.
+mod audit;
 use super::super::packed::{invalid, Column, Image, Writer};
 use crate::contract::Work;
+pub use audit::{CycleCheck, SampleAudit};
 use std::io;
 
 const STRIDE: usize = 16;
@@ -204,15 +206,20 @@ impl Shortcuts {
 
     fn decode(input: &mut Image<'_>) -> io::Result<Self> {
         Ok(Self {
-            marked: Column::read(input)?,
-            prefix: Column::read(input)?,
-            previous: Column::read(input)?,
+            marked: input.column()?,
+            prefix: input.column()?,
+            previous: input.column()?,
         })
     }
-    pub fn read(input: &mut Image<'_>, perm: &Column) -> io::Result<Self> {
+    pub fn read(input: &mut Image<'_>, perm: &Column, check: CycleCheck) -> io::Result<Self> {
         let result = Self::decode(input)?;
-        if result != Self::build(perm)? {
-            return Err(invalid());
+        match check {
+            CycleCheck::Rebuild => {
+                if result != Self::build(perm)? {
+                    return Err(invalid());
+                }
+            }
+            CycleCheck::Walk => result.verify(perm)?,
         }
         Ok(result)
     }
@@ -275,13 +282,15 @@ mod tests {
         }
         assert!(Shortcuts::read(
             &mut Image::new(&mut image.as_slice(), image.len() as u64),
-            &perm
+            &perm,
+            CycleCheck::Rebuild
         )
         .is_ok());
         image[8] ^= 1;
         assert!(Shortcuts::read(
             &mut Image::new(&mut image.as_slice(), image.len() as u64),
-            &perm
+            &perm,
+            CycleCheck::Rebuild
         )
         .is_err());
     }

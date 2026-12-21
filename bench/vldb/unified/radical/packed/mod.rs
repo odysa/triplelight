@@ -133,6 +133,23 @@ impl Column {
     pub fn bytes(&self) -> u64 {
         8 * self.words.len() as u64
     }
+    /// Given independently checked extrema, accept exactly the width,
+    /// base and zero padding produced by Column::new. Empty columns
+    /// always use base zero and width zero.
+    pub fn canonical(&self, minimum: u64, maximum: u64) -> bool {
+        if self.len == 0 {
+            return self.base == 0 && self.width == 0;
+        }
+        let Some(range) = maximum.checked_sub(minimum) else {
+            return false;
+        };
+        let width = (64 - range.leading_zeros()) as usize;
+        let end = (self.len % 64) * self.width % 64;
+        self.base == minimum
+            && self.width == width
+            && (end == 0 || self.words.last().is_some_and(|word| word >> end == 0))
+    }
+
     pub fn get(&self, i: usize, work: &mut Work) -> u64 {
         assert!(i < self.len);
         // Meter every inspected base and every packed word, counting rereads.
@@ -168,22 +185,6 @@ impl Column {
             out.write_all(&word.to_le_bytes())?;
         }
         Ok(())
-    }
-    pub fn read(input: &mut Image<'_>) -> io::Result<Self> {
-        let len = usize::try_from(input.integer()?).map_err(|_| invalid())?;
-        let base = input.integer()?;
-        let width = input.fixed::<1>()?[0] as usize;
-        if width > 64 {
-            return Err(invalid());
-        }
-        let count = len.checked_mul(width).ok_or_else(invalid)?.div_ceil(64);
-        let words = input.words(count)?;
-        Ok(Self {
-            len,
-            base,
-            width,
-            words,
-        })
     }
 }
 
