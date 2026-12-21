@@ -1,5 +1,7 @@
 //! A bounded FIFO and visited set. A full tier retains its queue and hash. We
 //! never rehash a live tier or retain an uncharged replacement array.
+mod linear;
+
 use crate::limits::component::{Attempt, Step};
 use crate::{ComponentOutcome as Stop, MemoryBudget, Reservation, TermId, UNBOUND};
 
@@ -108,22 +110,16 @@ impl<'a> Tier<'a> {
     }
 }
 
-pub(super) struct Queue<'a> {
-    budget: &'a MemoryBudget,
-    check: &'a dyn Fn(),
-    anchor: TermId,
+struct Tiered<'a> {
     tiers: [Option<Tier<'a>>; TIERS],
     count: usize,
     capacity: usize,
     read_tier: usize,
 }
 
-impl<'a> Queue<'a> {
-    pub(super) fn new(budget: &'a MemoryBudget, check: &'a dyn Fn(), anchor: TermId) -> Self {
+impl<'a> Tiered<'a> {
+    fn new() -> Self {
         Self {
-            budget,
-            check,
-            anchor,
             tiers: [const { None }; TIERS],
             count: 0,
             capacity: 0,
@@ -131,13 +127,15 @@ impl<'a> Queue<'a> {
         }
     }
 
-    pub(super) fn discover(&mut self, id: TermId, meter: &mut Attempt<'_>) -> Result<(), Stop> {
-        // The active anchor lives in a register, including self-loops.
-        if id == self.anchor {
-            return Ok(());
-        }
+    fn discover(
+        &mut self,
+        id: TermId,
+        meter: &mut Attempt<'_>,
+        budget: &'a MemoryBudget,
+        check: &dyn Fn(),
+    ) -> Result<(), Stop> {
         for tier in self.tiers[..self.count].iter_mut().flatten() {
-            if tier.accept(id, meter, self.check)? {
+            if tier.accept(id, meter, check)? {
                 return Ok(());
             }
         }
@@ -156,14 +154,14 @@ impl<'a> Queue<'a> {
             self.capacity
         })
         .min(left);
-        let (tier, growth) = Tier::start(id, self.budget, wanted, meter, self.check)?;
+        let (tier, growth) = Tier::start(id, budget, wanted, meter, check)?;
         self.capacity += growth;
         self.tiers[self.count] = Some(tier);
         self.count += 1;
         Ok(())
     }
 
-    pub(super) fn pop(&mut self) -> Option<TermId> {
+    fn pop(&mut self) -> Option<TermId> {
         while self.read_tier < self.count {
             let t = self.tiers[self.read_tier].as_mut().expect("installed tier");
             if let Some(id) = t.pop() {
@@ -178,5 +176,65 @@ impl<'a> Queue<'a> {
             self.read_tier += 1;
         }
         None
+    }
+}
+
+enum Index<'a> {
+    Tiers(Tiered<'a>),
+    Linear(linear::Table<'a>),
+    Failed(Stop),
+}
+
+pub(super) struct Queue<'a> {
+    budget: &'a MemoryBudget,
+    check: &'a dyn Fn(),
+    anchor: TermId,
+    index: Index<'a>,
+}
+
+impl<'a> Queue<'a> {
+    pub(super) fn new(budget: &'a MemoryBudget, check: &'a dyn Fn(), anchor: TermId) -> Self {
+        let index = if budget.linear_frontier() {
+            Index::Linear(linear::Table::new())
+        } else {
+            Index::Tiers(Tiered::new())
+        };
+        Self {
+            budget,
+            check,
+            anchor,
+            index,
+        }
+    }
+
+    pub(super) fn discover(&mut self, id: TermId, meter: &mut Attempt<'_>) -> Result<(), Stop> {
+        if let Index::Failed(stop) = &self.index {
+            return Err(*stop);
+        }
+        // The active anchor lives in a register, including self-loops.
+        if id == self.anchor {
+            return Ok(());
+        }
+        match &mut self.index {
+            Index::Tiers(t) => t.discover(id, meter, self.budget, self.check),
+            Index::Linear(t) => {
+                let result = t.discover(id, meter, self.budget, self.check);
+                if let Err(stop) = result {
+                    // A work limit can interrupt a destructive split.
+                    // Drop the entire private index before returning.
+                    self.index = Index::Failed(stop);
+                }
+                result
+            }
+            Index::Failed(stop) => Err(*stop),
+        }
+    }
+
+    pub(super) fn pop(&mut self) -> Option<TermId> {
+        match &mut self.index {
+            Index::Tiers(t) => t.pop(),
+            Index::Linear(t) => t.pop(),
+            Index::Failed(_) => None,
+        }
     }
 }
