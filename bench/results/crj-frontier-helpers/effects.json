@@ -1,0 +1,4392 @@
+{
+  "counts": {
+    "diagnostic": 3630,
+    "warmup": 8184,
+    "measured": 24552
+  },
+  "panels": {
+    "tiny": {
+      "work": {
+        "meeting": {
+          "eligible": 16,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2312,
+          "same": 1,
+          "fixed": 1
+        },
+        "relay-meeting": {
+          "eligible": 16,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2312,
+          "same": 1,
+          "fixed": 1
+        },
+        "frontier4": {
+          "eligible": 16,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2312,
+          "same": 1,
+          "fixed": 1
+        },
+        "frontier16": {
+          "eligible": 16,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2312,
+          "same": 1,
+          "fixed": 1
+        },
+        "assist-meeting": {
+          "eligible": 16,
+          "events": 257,
+          "edges": 123,
+          "rounds": 94,
+          "exposures": 69,
+          "assisted": 69,
+          "sealed": 0,
+          "relayed": 1,
+          "auxiliary_roles": 26,
+          "max_peak_bytes": 2696,
+          "same": 1,
+          "fixed": 1
+        },
+        "assist-quarter": {
+          "eligible": 16,
+          "events": 213,
+          "edges": 112,
+          "rounds": 99,
+          "exposures": 107,
+          "assisted": 15,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 26,
+          "max_peak_bytes": 2704,
+          "same": 1,
+          "fixed": 1
+        },
+        "guarded": {
+          "eligible": 16,
+          "events": 239,
+          "edges": 124,
+          "rounds": 86,
+          "exposures": 67,
+          "assisted": 67,
+          "sealed": 9,
+          "relayed": 1,
+          "auxiliary_roles": 24,
+          "max_peak_bytes": 2312,
+          "same": 1,
+          "fixed": 1
+        },
+        "guarded4": {
+          "eligible": 16,
+          "events": 213,
+          "edges": 112,
+          "rounds": 99,
+          "exposures": 107,
+          "assisted": 15,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 26,
+          "max_peak_bytes": 2704,
+          "same": 1,
+          "fixed": 1
+        },
+        "guarded16": {
+          "eligible": 16,
+          "events": 202,
+          "edges": 108,
+          "rounds": 101,
+          "exposures": 123,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 26,
+          "max_peak_bytes": 2704,
+          "same": 1,
+          "fixed": 1
+        }
+      },
+      "event_deltas": {
+        "relay-meeting": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 18,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier4": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 18,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier16": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 18,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "assist-meeting": {
+          "meeting": {
+            "delta": 55,
+            "less": 0,
+            "equal": 10,
+            "more": 8,
+            "nonzero": {
+              "mixed-4": 2,
+              "mixed-late-center-4": 16,
+              "disjoint-4": 8,
+              "duplicates-4": 4,
+              "sorted-4": 4,
+              "geometric-4": 16,
+              "long-inverse-4": 4,
+              "hub-4": 1
+            }
+          }
+        },
+        "assist-quarter": {
+          "meeting": {
+            "delta": 11,
+            "less": 0,
+            "equal": 15,
+            "more": 3,
+            "nonzero": {
+              "mixed-4": 2,
+              "mixed-late-center-4": 6,
+              "geometric-4": 3
+            }
+          }
+        },
+        "guarded": {
+          "meeting": {
+            "delta": 37,
+            "less": 2,
+            "equal": 11,
+            "more": 5,
+            "nonzero": {
+              "mixed-4": 2,
+              "mixed-late-center-4": 16,
+              "duplicates-4": -1,
+              "sorted-4": -1,
+              "geometric-4": 16,
+              "long-inverse-4": 4,
+              "hub-4": 1
+            }
+          },
+          "best_single": {
+            "delta": 37,
+            "less": 2,
+            "equal": 11,
+            "more": 5,
+            "nonzero": {
+              "mixed-4": 2,
+              "mixed-late-center-4": 16,
+              "duplicates-4": -1,
+              "sorted-4": -1,
+              "geometric-4": 16,
+              "long-inverse-4": 4,
+              "hub-4": 1
+            }
+          }
+        },
+        "guarded4": {
+          "meeting": {
+            "delta": 11,
+            "less": 0,
+            "equal": 15,
+            "more": 3,
+            "nonzero": {
+              "mixed-4": 2,
+              "mixed-late-center-4": 6,
+              "geometric-4": 3
+            }
+          },
+          "best_single": {
+            "delta": 11,
+            "less": 0,
+            "equal": 15,
+            "more": 3,
+            "nonzero": {
+              "mixed-4": 2,
+              "mixed-late-center-4": 6,
+              "geometric-4": 3
+            }
+          }
+        },
+        "guarded16": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 18,
+            "more": 0,
+            "nonzero": {}
+          }
+        }
+      }
+    },
+    "train": {
+      "work": {
+        "meeting": {
+          "eligible": 48,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 811024,
+          "same": 3,
+          "fixed": 3
+        },
+        "relay-meeting": {
+          "eligible": 48,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 811024,
+          "same": 3,
+          "fixed": 3
+        },
+        "frontier4": {
+          "eligible": 48,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 811024,
+          "same": 3,
+          "fixed": 3
+        },
+        "frontier16": {
+          "eligible": 48,
+          "events": 39978,
+          "edges": 20406,
+          "rounds": 19989,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 811024,
+          "same": 3,
+          "fixed": 3
+        },
+        "assist-meeting": {
+          "eligible": 48,
+          "events": 42162,
+          "edges": 21225,
+          "rounds": 11334,
+          "exposures": 19494,
+          "assisted": 19494,
+          "sealed": 0,
+          "relayed": 3,
+          "auxiliary_roles": 402,
+          "max_peak_bytes": 811024,
+          "same": 3,
+          "fixed": 3
+        },
+        "assist-quarter": {
+          "eligible": 48,
+          "events": 40401,
+          "edges": 20616,
+          "rounds": 16548,
+          "exposures": 30477,
+          "assisted": 7305,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 402,
+          "max_peak_bytes": 811280,
+          "same": 3,
+          "fixed": 3
+        },
+        "guarded": {
+          "eligible": 48,
+          "events": 41796,
+          "edges": 21228,
+          "rounds": 11154,
+          "exposures": 19488,
+          "assisted": 19488,
+          "sealed": 183,
+          "relayed": 3,
+          "auxiliary_roles": 396,
+          "max_peak_bytes": 811024,
+          "same": 3,
+          "fixed": 3
+        },
+        "guarded4": {
+          "eligible": 48,
+          "events": 40401,
+          "edges": 20616,
+          "rounds": 16548,
+          "exposures": 30477,
+          "assisted": 7305,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 402,
+          "max_peak_bytes": 811280,
+          "same": 3,
+          "fixed": 3
+        },
+        "guarded16": {
+          "eligible": 48,
+          "events": 40088,
+          "edges": 20459,
+          "rounds": 19039,
+          "exposures": 35592,
+          "assisted": 2010,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 402,
+          "max_peak_bytes": 811280,
+          "same": 3,
+          "fixed": 3
+        }
+      },
+      "event_deltas": {
+        "relay-meeting": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 54,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier4": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 54,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier16": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 54,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "assist-meeting": {
+          "meeting": {
+            "delta": 2184,
+            "less": 0,
+            "equal": 30,
+            "more": 24,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 32,
+              "disjoint-8": 16,
+              "duplicates-8": 4,
+              "sorted-8": 4,
+              "geometric-8": 39,
+              "long-inverse-8": 8,
+              "hub-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 128,
+              "disjoint-32": 64,
+              "duplicates-32": 4,
+              "sorted-32": 4,
+              "geometric-32": 181,
+              "long-inverse-32": 32,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 512,
+              "disjoint-128": 256,
+              "duplicates-128": 4,
+              "sorted-128": 4,
+              "geometric-128": 755,
+              "long-inverse-128": 128,
+              "hub-128": 1
+            }
+          }
+        },
+        "assist-quarter": {
+          "meeting": {
+            "delta": 423,
+            "less": 0,
+            "equal": 42,
+            "more": 12,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 10,
+              "geometric-8": 9,
+              "hub-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 34,
+              "geometric-32": 44,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 130,
+              "geometric-128": 187,
+              "hub-128": 1
+            }
+          }
+        },
+        "guarded": {
+          "meeting": {
+            "delta": 1818,
+            "less": 6,
+            "equal": 33,
+            "more": 15,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 32,
+              "duplicates-8": -1,
+              "sorted-8": -1,
+              "geometric-8": 39,
+              "long-inverse-8": 8,
+              "hub-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 128,
+              "duplicates-32": -1,
+              "sorted-32": -1,
+              "geometric-32": 181,
+              "long-inverse-32": 32,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 512,
+              "duplicates-128": -1,
+              "sorted-128": -1,
+              "geometric-128": 755,
+              "long-inverse-128": 128,
+              "hub-128": 1
+            }
+          },
+          "best_single": {
+            "delta": 1818,
+            "less": 6,
+            "equal": 33,
+            "more": 15,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 32,
+              "duplicates-8": -1,
+              "sorted-8": -1,
+              "geometric-8": 39,
+              "long-inverse-8": 8,
+              "hub-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 128,
+              "duplicates-32": -1,
+              "sorted-32": -1,
+              "geometric-32": 181,
+              "long-inverse-32": 32,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 512,
+              "duplicates-128": -1,
+              "sorted-128": -1,
+              "geometric-128": 755,
+              "long-inverse-128": 128,
+              "hub-128": 1
+            }
+          }
+        },
+        "guarded4": {
+          "meeting": {
+            "delta": 423,
+            "less": 0,
+            "equal": 42,
+            "more": 12,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 10,
+              "geometric-8": 9,
+              "hub-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 34,
+              "geometric-32": 44,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 130,
+              "geometric-128": 187,
+              "hub-128": 1
+            }
+          },
+          "best_single": {
+            "delta": 423,
+            "less": 0,
+            "equal": 42,
+            "more": 12,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 10,
+              "geometric-8": 9,
+              "hub-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 34,
+              "geometric-32": 44,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 130,
+              "geometric-128": 187,
+              "hub-128": 1
+            }
+          }
+        },
+        "guarded16": {
+          "meeting": {
+            "delta": 110,
+            "less": 0,
+            "equal": 43,
+            "more": 11,
+            "nonzero": {
+              "mixed-8": 2,
+              "mixed-late-center-8": 4,
+              "geometric-8": 1,
+              "mixed-32": 2,
+              "mixed-late-center-32": 10,
+              "geometric-32": 9,
+              "hub-32": 1,
+              "mixed-128": 2,
+              "mixed-late-center-128": 34,
+              "geometric-128": 44,
+              "hub-128": 1
+            }
+          }
+        }
+      }
+    },
+    "held": {
+      "work": {
+        "meeting": {
+          "eligible": 48,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 3194912,
+          "same": 3,
+          "fixed": 3
+        },
+        "relay-meeting": {
+          "eligible": 48,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 3194912,
+          "same": 3,
+          "fixed": 3
+        },
+        "frontier4": {
+          "eligible": 48,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 3194912,
+          "same": 3,
+          "fixed": 3
+        },
+        "frontier16": {
+          "eligible": 48,
+          "events": 149682,
+          "edges": 75678,
+          "rounds": 74841,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 3194912,
+          "same": 3,
+          "fixed": 3
+        },
+        "assist-meeting": {
+          "eligible": 48,
+          "events": 154047,
+          "edges": 77337,
+          "rounds": 40062,
+          "exposures": 73923,
+          "assisted": 73923,
+          "sealed": 0,
+          "relayed": 3,
+          "auxiliary_roles": 741,
+          "max_peak_bytes": 3194912,
+          "same": 3,
+          "fixed": 3
+        },
+        "assist-quarter": {
+          "eligible": 48,
+          "events": 150522,
+          "edges": 76095,
+          "rounds": 60971,
+          "exposures": 116800,
+          "assisted": 28580,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 741,
+          "max_peak_bytes": 3195424,
+          "same": 3,
+          "fixed": 3
+        },
+        "guarded": {
+          "eligible": 48,
+          "events": 153345,
+          "edges": 77340,
+          "rounds": 39714,
+          "exposures": 73917,
+          "assisted": 73917,
+          "sealed": 351,
+          "relayed": 3,
+          "auxiliary_roles": 735,
+          "max_peak_bytes": 3194912,
+          "same": 3,
+          "fixed": 3
+        },
+        "guarded4": {
+          "eligible": 48,
+          "events": 150522,
+          "edges": 76095,
+          "rounds": 60971,
+          "exposures": 116800,
+          "assisted": 28580,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 741,
+          "max_peak_bytes": 3195424,
+          "same": 3,
+          "fixed": 3
+        },
+        "guarded16": {
+          "eligible": 48,
+          "events": 149894,
+          "edges": 75780,
+          "rounds": 70885,
+          "exposures": 136765,
+          "assisted": 8124,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 741,
+          "max_peak_bytes": 3195424,
+          "same": 3,
+          "fixed": 3
+        }
+      },
+      "event_deltas": {
+        "relay-meeting": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 54,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier4": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 54,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier16": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 54,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "assist-meeting": {
+          "meeting": {
+            "delta": 4365,
+            "less": 0,
+            "equal": 30,
+            "more": 24,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 64,
+              "disjoint-16": 32,
+              "duplicates-16": 4,
+              "sorted-16": 4,
+              "geometric-16": 86,
+              "long-inverse-16": 16,
+              "hub-16": 1,
+              "mixed-64": 2,
+              "mixed-late-center-64": 256,
+              "disjoint-64": 128,
+              "duplicates-64": 4,
+              "sorted-64": 4,
+              "geometric-64": 372,
+              "long-inverse-64": 64,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 1024,
+              "disjoint-256": 512,
+              "duplicates-256": 4,
+              "sorted-256": 4,
+              "geometric-256": 1522,
+              "long-inverse-256": 256,
+              "hub-256": 1
+            }
+          }
+        },
+        "assist-quarter": {
+          "meeting": {
+            "delta": 840,
+            "less": 0,
+            "equal": 42,
+            "more": 12,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 18,
+              "geometric-16": 20,
+              "hub-16": 1,
+              "mixed-64": 2,
+              "mixed-late-center-64": 66,
+              "geometric-64": 91,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 258,
+              "geometric-256": 378,
+              "hub-256": 1
+            }
+          }
+        },
+        "guarded": {
+          "meeting": {
+            "delta": 3663,
+            "less": 6,
+            "equal": 33,
+            "more": 15,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 64,
+              "duplicates-16": -1,
+              "sorted-16": -1,
+              "geometric-16": 86,
+              "long-inverse-16": 16,
+              "hub-16": 1,
+              "mixed-64": 2,
+              "mixed-late-center-64": 256,
+              "duplicates-64": -1,
+              "sorted-64": -1,
+              "geometric-64": 372,
+              "long-inverse-64": 64,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 1024,
+              "duplicates-256": -1,
+              "sorted-256": -1,
+              "geometric-256": 1522,
+              "long-inverse-256": 256,
+              "hub-256": 1
+            }
+          },
+          "best_single": {
+            "delta": 3663,
+            "less": 6,
+            "equal": 33,
+            "more": 15,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 64,
+              "duplicates-16": -1,
+              "sorted-16": -1,
+              "geometric-16": 86,
+              "long-inverse-16": 16,
+              "hub-16": 1,
+              "mixed-64": 2,
+              "mixed-late-center-64": 256,
+              "duplicates-64": -1,
+              "sorted-64": -1,
+              "geometric-64": 372,
+              "long-inverse-64": 64,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 1024,
+              "duplicates-256": -1,
+              "sorted-256": -1,
+              "geometric-256": 1522,
+              "long-inverse-256": 256,
+              "hub-256": 1
+            }
+          }
+        },
+        "guarded4": {
+          "meeting": {
+            "delta": 840,
+            "less": 0,
+            "equal": 42,
+            "more": 12,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 18,
+              "geometric-16": 20,
+              "hub-16": 1,
+              "mixed-64": 2,
+              "mixed-late-center-64": 66,
+              "geometric-64": 91,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 258,
+              "geometric-256": 378,
+              "hub-256": 1
+            }
+          },
+          "best_single": {
+            "delta": 840,
+            "less": 0,
+            "equal": 42,
+            "more": 12,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 18,
+              "geometric-16": 20,
+              "hub-16": 1,
+              "mixed-64": 2,
+              "mixed-late-center-64": 66,
+              "geometric-64": 91,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 258,
+              "geometric-256": 378,
+              "hub-256": 1
+            }
+          }
+        },
+        "guarded16": {
+          "meeting": {
+            "delta": 212,
+            "less": 0,
+            "equal": 43,
+            "more": 11,
+            "nonzero": {
+              "mixed-16": 2,
+              "mixed-late-center-16": 6,
+              "geometric-16": 3,
+              "mixed-64": 2,
+              "mixed-late-center-64": 18,
+              "geometric-64": 20,
+              "hub-64": 1,
+              "mixed-256": 2,
+              "mixed-late-center-256": 66,
+              "geometric-256": 91,
+              "hub-256": 1
+            }
+          }
+        }
+      },
+      "ids": {
+        "main/disabled": {
+          "speedup": 0.983072,
+          "blocks": [
+            0.985393,
+            0.980333
+          ],
+          "wins": 26,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.96721548,
+            "empty-row-16": 0.9765939,
+            "one-slot-16": 0.95744307,
+            "direct-16": 0.998668,
+            "duplicates-16": 0.99884894,
+            "sorted-16": 0.97885077,
+            "geometric-16": 0.92971579,
+            "anchor-16": 0.94670559,
+            "nonempty-return-16": 0.89649354,
+            "identity-16": 0.99285895,
+            "absent-link-16": 0.90504431,
+            "dense-64": 0.92195989,
+            "one-slot-64": 0.92475756,
+            "disjoint-64": 0.99945041,
+            "direct-64": 0.96631561,
+            "geometric-64": 0.96235226,
+            "nonempty-return-64": 0.92904844,
+            "identity-64": 0.96839276,
+            "absent-link-64": 0.95591075,
+            "empty-row-256": 0.99623621,
+            "dense-256": 0.8961338,
+            "one-slot-256": 0.89727628,
+            "disjoint-256": 0.98525737,
+            "direct-256": 0.98385158,
+            "anchor-256": 0.97059015,
+            "nonempty-return-256": 0.84830747,
+            "identity-256": 0.87059362,
+            "absent-link-256": 0.90169184
+          }
+        },
+        "main/guarded": {
+          "speedup": 2.04808,
+          "blocks": [
+            2.045954,
+            2.04865
+          ],
+          "wins": 45,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.98306576,
+            "empty-row-16": 0.92089047,
+            "one-slot-16": 0.99684669,
+            "disjoint-16": 0.87696803,
+            "anchor-16": 0.9950719,
+            "one-slot-64": 0.92546603,
+            "disjoint-64": 0.89246327,
+            "one-slot-256": 0.88631602,
+            "disjoint-256": 0.83287475
+          }
+        },
+        "disabled/meeting": {
+          "speedup": 2.073372,
+          "blocks": [
+            2.13521,
+            2.019269
+          ],
+          "wins": 38,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.95658803,
+            "empty-row-16": 0.95740043,
+            "cross-16": 0.91049839,
+            "one-slot-16": 0.95512601,
+            "disjoint-16": 0.87234097,
+            "direct-16": 0.93134001,
+            "anchor-16": 0.93772643,
+            "absent-link-16": 0.89351756,
+            "empty-row-64": 0.9857567,
+            "one-slot-64": 0.98973423,
+            "disjoint-64": 0.95261951,
+            "anchor-64": 0.96166241,
+            "absent-link-64": 0.86049387,
+            "one-slot-256": 0.98645108,
+            "disjoint-256": 0.95779309,
+            "absent-link-256": 0.93023058
+          }
+        },
+        "meeting/relay-meeting": {
+          "speedup": 1.030493,
+          "blocks": [
+            1.006723,
+            1.051795
+          ],
+          "wins": 29,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.90168021,
+            "mixed-16": 0.9854619,
+            "mixed-late-center-16": 0.90512653,
+            "mixed-64": 0.94384588,
+            "dense-64": 0.99113131,
+            "one-slot-64": 0.99130128,
+            "disjoint-64": 0.91422237,
+            "duplicates-64": 0.9595703,
+            "sorted-64": 0.97303585,
+            "geometric-64": 0.99847187,
+            "long-inverse-64": 0.89963361,
+            "hub-64": 0.96664374,
+            "cross-256": 0.98183359,
+            "mixed-256": 0.99788484,
+            "mixed-late-center-256": 0.97818629,
+            "dense-256": 0.97245763,
+            "disjoint-256": 0.97944717,
+            "direct-256": 0.97057077,
+            "duplicates-256": 0.9834075,
+            "geometric-256": 0.93032668,
+            "long-inverse-256": 0.87752827,
+            "hub-256": 0.97525442,
+            "anchor-256": 0.99907469,
+            "nonempty-return-256": 0.96323519,
+            "absent-link-256": 0.98778515
+          }
+        },
+        "meeting/frontier4": {
+          "speedup": 1.034532,
+          "blocks": [
+            1.039317,
+            1.028517
+          ],
+          "wins": 38,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.95864618,
+            "mixed-late-center-16": 0.83983596,
+            "mixed-64": 0.94501017,
+            "mixed-late-center-64": 0.96588176,
+            "disjoint-64": 0.96794631,
+            "duplicates-64": 0.99625964,
+            "sorted-64": 0.98700138,
+            "geometric-64": 0.9981503,
+            "long-inverse-64": 0.89860687,
+            "mixed-late-center-256": 0.94032853,
+            "dense-256": 0.98235777,
+            "disjoint-256": 0.99011958,
+            "direct-256": 0.98910281,
+            "geometric-256": 0.84290039,
+            "long-inverse-256": 0.88467221,
+            "hub-256": 0.99284557
+          }
+        },
+        "meeting/frontier16": {
+          "speedup": 1.040211,
+          "blocks": [
+            1.030083,
+            1.047738
+          ],
+          "wins": 34,
+          "ties": 0,
+          "slower": {
+            "mixed-16": 0.93424295,
+            "disjoint-16": 0.9867832,
+            "geometric-16": 0.96848021,
+            "mixed-64": 0.92847072,
+            "mixed-late-center-64": 0.95241177,
+            "disjoint-64": 0.9347926,
+            "duplicates-64": 0.99231035,
+            "sorted-64": 0.97425518,
+            "long-inverse-64": 0.92749758,
+            "hub-64": 0.97490399,
+            "mixed-256": 0.9808165,
+            "mixed-late-center-256": 0.91644565,
+            "dense-256": 0.98079944,
+            "disjoint-256": 0.98500909,
+            "direct-256": 0.9924514,
+            "duplicates-256": 0.98890795,
+            "geometric-256": 0.90605525,
+            "long-inverse-256": 0.88705311,
+            "hub-256": 0.97864896,
+            "nonempty-return-256": 0.93344124
+          }
+        },
+        "meeting/assist-meeting": {
+          "speedup": 0.998268,
+          "blocks": [
+            0.985922,
+            1.007757
+          ],
+          "wins": 27,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.96357755,
+            "empty-row-16": 0.8989437,
+            "mixed-late-center-16": 0.91368014,
+            "disjoint-16": 0.92451306,
+            "geometric-16": 0.96423292,
+            "mixed-64": 0.94211078,
+            "mixed-late-center-64": 0.93606426,
+            "one-slot-64": 0.98920988,
+            "disjoint-64": 0.85188599,
+            "duplicates-64": 0.97831467,
+            "sorted-64": 0.99293173,
+            "geometric-64": 0.81925202,
+            "long-inverse-64": 0.87415855,
+            "hub-64": 0.97405525,
+            "nonempty-return-64": 0.95845047,
+            "mixed-256": 0.99825684,
+            "mixed-late-center-256": 0.88772718,
+            "dense-256": 0.99497194,
+            "one-slot-256": 0.97479445,
+            "disjoint-256": 0.78742736,
+            "direct-256": 0.99652096,
+            "duplicates-256": 0.99840517,
+            "geometric-256": 0.58257316,
+            "long-inverse-256": 0.81944726,
+            "hub-256": 0.98799925,
+            "nonempty-return-256": 0.93796267,
+            "absent-link-256": 0.96089466
+          }
+        },
+        "meeting/assist-quarter": {
+          "speedup": 1.010256,
+          "blocks": [
+            0.982568,
+            1.036488
+          ],
+          "wins": 30,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.96197379,
+            "mixed-late-center-16": 0.88284111,
+            "geometric-16": 0.97051208,
+            "long-inverse-16": 0.97493865,
+            "mixed-64": 0.94359459,
+            "mixed-late-center-64": 0.96005179,
+            "disjoint-64": 0.86806626,
+            "direct-64": 0.92124524,
+            "duplicates-64": 0.98323964,
+            "sorted-64": 0.9967741,
+            "geometric-64": 0.88385169,
+            "long-inverse-64": 0.75570506,
+            "hub-64": 0.88534788,
+            "anchor-64": 0.96372089,
+            "nonempty-return-64": 0.93287657,
+            "mixed-256": 0.9850865,
+            "mixed-late-center-256": 0.9102209,
+            "dense-256": 0.9773331,
+            "one-slot-256": 0.99593038,
+            "disjoint-256": 0.94565211,
+            "direct-256": 0.94162752,
+            "geometric-256": 0.66743337,
+            "long-inverse-256": 0.69236242,
+            "nonempty-return-256": 0.97146554
+          }
+        },
+        "meeting/guarded": {
+          "speedup": 1.00481,
+          "blocks": [
+            0.972402,
+            1.034904
+          ],
+          "wins": 30,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.98491863,
+            "mixed-late-center-16": 0.839326,
+            "disjoint-16": 0.99196191,
+            "geometric-16": 0.88876979,
+            "long-inverse-16": 0.98153129,
+            "mixed-64": 0.91220602,
+            "mixed-late-center-64": 0.87326879,
+            "dense-64": 0.99643354,
+            "disjoint-64": 0.93736693,
+            "duplicates-64": 0.97701351,
+            "sorted-64": 0.98745996,
+            "geometric-64": 0.76306622,
+            "long-inverse-64": 0.84538566,
+            "hub-64": 0.93231137,
+            "cross-256": 0.98322488,
+            "mixed-256": 0.97029856,
+            "mixed-late-center-256": 0.85808962,
+            "dense-256": 0.96336337,
+            "disjoint-256": 0.88258857,
+            "duplicates-256": 0.99467758,
+            "geometric-256": 0.56935447,
+            "long-inverse-256": 0.81134929,
+            "hub-256": 0.98386215,
+            "nonempty-return-256": 0.99001142
+          }
+        },
+        "meeting/guarded4": {
+          "speedup": 1.005897,
+          "blocks": [
+            0.989667,
+            1.019681
+          ],
+          "wins": 34,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.92714944,
+            "mixed-late-center-16": 0.89103065,
+            "geometric-16": 0.96996317,
+            "long-inverse-16": 0.88399391,
+            "mixed-64": 0.92480943,
+            "mixed-late-center-64": 0.92031377,
+            "disjoint-64": 0.84895611,
+            "sorted-64": 0.98138797,
+            "geometric-64": 0.80400894,
+            "long-inverse-64": 0.70777102,
+            "hub-64": 0.95499959,
+            "mixed-256": 0.98193754,
+            "mixed-late-center-256": 0.87082185,
+            "dense-256": 0.96890499,
+            "disjoint-256": 0.90128521,
+            "direct-256": 0.97827361,
+            "duplicates-256": 0.99541925,
+            "geometric-256": 0.65094644,
+            "long-inverse-256": 0.64235639,
+            "hub-256": 0.99698757
+          }
+        },
+        "meeting/guarded16": {
+          "speedup": 0.98265,
+          "blocks": [
+            1.004929,
+            0.962905
+          ],
+          "wins": 28,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.95083989,
+            "cross-16": 0.98425024,
+            "mixed-late-center-16": 0.88928406,
+            "dense-16": 0.87073719,
+            "disjoint-16": 0.89201457,
+            "duplicates-16": 0.99242875,
+            "sorted-16": 0.95617158,
+            "geometric-16": 0.9673317,
+            "long-inverse-16": 0.81616597,
+            "mixed-64": 0.9237498,
+            "mixed-late-center-64": 0.95323838,
+            "disjoint-64": 0.87968114,
+            "duplicates-64": 0.99346422,
+            "sorted-64": 0.98869127,
+            "geometric-64": 0.87288673,
+            "long-inverse-64": 0.72274528,
+            "hub-64": 0.99710366,
+            "mixed-256": 0.98969485,
+            "mixed-late-center-256": 0.90196637,
+            "dense-256": 0.9908881,
+            "disjoint-256": 0.90125,
+            "duplicates-256": 0.99854873,
+            "geometric-256": 0.72482196,
+            "long-inverse-256": 0.670671,
+            "nonempty-return-256": 0.92432686,
+            "identity-256": 0.9714739
+          }
+        },
+        "relay-meeting/frontier4": {
+          "speedup": 1.003919,
+          "blocks": [
+            1.032376,
+            0.977868
+          ],
+          "wins": 38,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.92507149,
+            "mixed-late-center-16": 0.9278658,
+            "direct-16": 0.98507268,
+            "duplicates-16": 0.98446944,
+            "geometric-16": 0.9548992,
+            "anchor-16": 0.85170262,
+            "nonempty-return-16": 0.87524619,
+            "absent-link-16": 0.76413338,
+            "cross-64": 0.99441941,
+            "mixed-late-center-64": 0.94217229,
+            "geometric-64": 0.99967794,
+            "long-inverse-64": 0.99885871,
+            "mixed-late-center-256": 0.961298,
+            "one-slot-256": 0.99781204,
+            "geometric-256": 0.90602625,
+            "identity-256": 0.9611635
+          }
+        },
+        "frontier4/frontier16": {
+          "speedup": 1.00549,
+          "blocks": [
+            0.991115,
+            1.018688
+          ],
+          "wins": 25,
+          "ties": 0,
+          "slower": {
+            "cross-16": 0.9117596,
+            "mixed-16": 0.91683092,
+            "dense-16": 0.98958659,
+            "disjoint-16": 0.94132728,
+            "direct-16": 0.93090688,
+            "duplicates-16": 0.99519008,
+            "sorted-16": 0.9739916,
+            "geometric-16": 0.9489959,
+            "long-inverse-16": 0.9700544,
+            "hub-16": 0.91340857,
+            "nonempty-return-16": 0.96693861,
+            "mixed-64": 0.98249812,
+            "mixed-late-center-64": 0.9860542,
+            "one-slot-64": 0.99820104,
+            "disjoint-64": 0.9657484,
+            "direct-64": 0.96438124,
+            "duplicates-64": 0.99603588,
+            "sorted-64": 0.98708594,
+            "hub-64": 0.96168945,
+            "empty-row-256": 0.93537591,
+            "mixed-256": 0.95943923,
+            "mixed-late-center-256": 0.97460155,
+            "dense-256": 0.99841368,
+            "one-slot-256": 0.99846177,
+            "disjoint-256": 0.99483851,
+            "duplicates-256": 0.97690478,
+            "hub-256": 0.98570109,
+            "nonempty-return-256": 0.89835197,
+            "identity-256": 0.96599001
+          }
+        },
+        "frontier4/guarded": {
+          "speedup": 0.971271,
+          "blocks": [
+            0.935616,
+            1.006209
+          ],
+          "wins": 18,
+          "ties": 0,
+          "slower": {
+            "cross-16": 0.93937752,
+            "mixed-late-center-16": 0.9993928,
+            "dense-16": 0.97089369,
+            "one-slot-16": 0.99784774,
+            "disjoint-16": 0.94626743,
+            "direct-16": 0.98705786,
+            "geometric-16": 0.87088913,
+            "long-inverse-16": 0.91089453,
+            "hub-16": 0.91082256,
+            "nonempty-return-16": 0.91057824,
+            "empty-column-64": 0.99954608,
+            "mixed-64": 0.96528699,
+            "mixed-late-center-64": 0.90411563,
+            "dense-64": 0.96546329,
+            "disjoint-64": 0.96840798,
+            "direct-64": 0.96802934,
+            "duplicates-64": 0.98068161,
+            "geometric-64": 0.76448027,
+            "long-inverse-64": 0.94077364,
+            "hub-64": 0.91967416,
+            "nonempty-return-64": 0.99318042,
+            "absent-link-64": 0.9895441,
+            "empty-column-256": 0.95472018,
+            "empty-row-256": 0.93325126,
+            "cross-256": 0.97861736,
+            "mixed-256": 0.94915053,
+            "mixed-late-center-256": 0.91254236,
+            "dense-256": 0.98066448,
+            "one-slot-256": 0.99176432,
+            "disjoint-256": 0.89139594,
+            "duplicates-256": 0.98260438,
+            "geometric-256": 0.67547064,
+            "long-inverse-256": 0.91711854,
+            "hub-256": 0.99095184,
+            "nonempty-return-256": 0.9527956,
+            "identity-256": 0.9898798
+          }
+        },
+        "assist-meeting/guarded": {
+          "speedup": 1.006554,
+          "blocks": [
+            0.986286,
+            1.026937
+          ],
+          "wins": 21,
+          "ties": 0,
+          "slower": {
+            "cross-16": 0.99440801,
+            "mixed-late-center-16": 0.91862127,
+            "dense-16": 0.96693552,
+            "one-slot-16": 0.9617256,
+            "direct-16": 0.92632642,
+            "geometric-16": 0.92173766,
+            "long-inverse-16": 0.95915086,
+            "hub-16": 0.95288069,
+            "anchor-16": 0.99554229,
+            "nonempty-return-16": 0.94748719,
+            "identity-16": 0.91473069,
+            "mixed-64": 0.9682577,
+            "mixed-late-center-64": 0.93291542,
+            "dense-64": 0.96695021,
+            "direct-64": 0.9914113,
+            "duplicates-64": 0.99867,
+            "sorted-64": 0.99448928,
+            "geometric-64": 0.93141817,
+            "long-inverse-64": 0.96708505,
+            "hub-64": 0.95714423,
+            "anchor-64": 0.9990677,
+            "empty-column-256": 0.97678473,
+            "empty-row-256": 0.95471462,
+            "cross-256": 0.96090926,
+            "mixed-256": 0.9719929,
+            "mixed-late-center-256": 0.96661412,
+            "dense-256": 0.9682317,
+            "duplicates-256": 0.99626645,
+            "sorted-256": 0.98466185,
+            "geometric-256": 0.97730982,
+            "long-inverse-256": 0.99011776,
+            "hub-256": 0.99581264,
+            "anchor-256": 0.97650929
+          }
+        },
+        "assist-quarter/guarded4": {
+          "speedup": 0.995685,
+          "blocks": [
+            1.007225,
+            0.983784
+          ],
+          "wins": 21,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.97241099,
+            "empty-row-16": 0.96379907,
+            "mixed-16": 0.97516507,
+            "dense-16": 0.9756962,
+            "one-slot-16": 0.93637952,
+            "sorted-16": 0.99428205,
+            "geometric-16": 0.99943441,
+            "long-inverse-16": 0.90671748,
+            "hub-16": 0.94842737,
+            "anchor-16": 0.9370603,
+            "nonempty-return-16": 0.94038371,
+            "identity-16": 0.92290043,
+            "absent-link-16": 0.79445225,
+            "empty-column-64": 0.89407529,
+            "empty-row-64": 0.99470886,
+            "mixed-64": 0.98009191,
+            "mixed-late-center-64": 0.95860847,
+            "disjoint-64": 0.97798538,
+            "sorted-64": 0.98456408,
+            "geometric-64": 0.90966499,
+            "long-inverse-64": 0.93657044,
+            "absent-link-64": 0.89087343,
+            "empty-row-256": 0.99546153,
+            "cross-256": 0.99625458,
+            "mixed-256": 0.99680337,
+            "mixed-late-center-256": 0.95671485,
+            "dense-256": 0.99137642,
+            "disjoint-256": 0.95308327,
+            "duplicates-256": 0.99327639,
+            "geometric-256": 0.97529802,
+            "long-inverse-256": 0.92777477,
+            "hub-256": 0.97738521,
+            "anchor-256": 0.99254524
+          }
+        },
+        "guarded/guarded4": {
+          "speedup": 1.001081,
+          "blocks": [
+            1.017755,
+            0.985291
+          ],
+          "wins": 30,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.94134624,
+            "mixed-16": 0.9512406,
+            "one-slot-16": 0.9704606,
+            "direct-16": 0.98474385,
+            "duplicates-16": 0.95295058,
+            "sorted-16": 0.98135428,
+            "long-inverse-16": 0.90062733,
+            "hub-16": 0.99567045,
+            "identity-16": 0.96396096,
+            "absent-link-16": 0.82825884,
+            "empty-column-64": 0.99866354,
+            "empty-row-64": 0.96354166,
+            "one-slot-64": 0.99939618,
+            "disjoint-64": 0.90568173,
+            "direct-64": 0.98406084,
+            "sorted-64": 0.9938509,
+            "long-inverse-64": 0.83721673,
+            "anchor-64": 0.95406816,
+            "absent-link-64": 0.92455754,
+            "empty-row-256": 0.99511389,
+            "direct-256": 0.92711911,
+            "sorted-256": 0.99517182,
+            "long-inverse-256": 0.79171376,
+            "absent-link-256": 0.99350737
+          }
+        },
+        "guarded4/guarded16": {
+          "speedup": 0.97689,
+          "blocks": [
+            1.015421,
+            0.94432
+          ],
+          "wins": 25,
+          "ties": 0,
+          "slower": {
+            "cross-16": 0.86616846,
+            "mixed-late-center-16": 0.9980398,
+            "dense-16": 0.84367085,
+            "disjoint-16": 0.87546173,
+            "direct-16": 0.90739762,
+            "duplicates-16": 0.92686679,
+            "sorted-16": 0.91230787,
+            "geometric-16": 0.99728704,
+            "long-inverse-16": 0.92327103,
+            "hub-16": 0.9777553,
+            "anchor-16": 0.93921265,
+            "nonempty-return-16": 0.94961414,
+            "identity-16": 0.92809111,
+            "absent-link-16": 0.94262866,
+            "empty-column-64": 0.96522574,
+            "empty-row-64": 0.96507153,
+            "mixed-64": 0.99885422,
+            "dense-64": 0.97148048,
+            "one-slot-64": 0.99532084,
+            "duplicates-64": 0.97020647,
+            "nonempty-return-64": 0.95783944,
+            "identity-64": 0.90843237,
+            "cross-256": 0.99352883,
+            "one-slot-256": 0.99321805,
+            "disjoint-256": 0.99996093,
+            "sorted-256": 0.99563725,
+            "nonempty-return-256": 0.71394952,
+            "identity-256": 0.73669036,
+            "absent-link-256": 0.8348577
+          }
+        }
+      },
+      "http": {
+        "main/disabled": {
+          "speedup": 1.014121,
+          "blocks": [
+            1.014872,
+            1.01346
+          ],
+          "wins": 39,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.96309453,
+            "cross-16": 0.96306492,
+            "direct-16": 0.93322143,
+            "sorted-16": 0.95939643,
+            "identity-16": 0.98125451,
+            "absent-link-16": 0.95615586,
+            "dense-64": 0.97613319,
+            "one-slot-64": 0.97866621,
+            "identity-64": 0.9192302,
+            "absent-link-64": 0.99775642,
+            "cross-256": 0.96759845,
+            "dense-256": 0.95188106,
+            "one-slot-256": 0.9385778,
+            "sorted-256": 0.98324405,
+            "identity-256": 0.99988191
+          }
+        },
+        "main/guarded": {
+          "speedup": 1.631922,
+          "blocks": [
+            1.631236,
+            1.63226
+          ],
+          "wins": 45,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.94953172,
+            "duplicates-16": 0.77218937,
+            "absent-link-16": 0.95500411,
+            "cross-64": 0.98396138,
+            "one-slot-64": 0.994525,
+            "disjoint-64": 0.96115055,
+            "one-slot-256": 0.94408148,
+            "disjoint-256": 0.95798489,
+            "anchor-256": 0.99318686
+          }
+        },
+        "disabled/meeting": {
+          "speedup": 1.650645,
+          "blocks": [
+            1.671353,
+            1.630482
+          ],
+          "wins": 44,
+          "ties": 0,
+          "slower": {
+            "empty-row-16": 0.99027027,
+            "one-slot-16": 0.97898241,
+            "duplicates-16": 0.780279,
+            "anchor-16": 0.95072765,
+            "empty-column-64": 0.91473019,
+            "empty-row-64": 0.91433699,
+            "cross-64": 0.97862608,
+            "one-slot-64": 0.99814483,
+            "disjoint-64": 0.98877206,
+            "disjoint-256": 0.93705436
+          }
+        },
+        "meeting/relay-meeting": {
+          "speedup": 0.988394,
+          "blocks": [
+            0.982324,
+            0.994466
+          ],
+          "wins": 25,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.95019706,
+            "mixed-16": 0.93588081,
+            "mixed-late-center-16": 0.99230635,
+            "dense-16": 0.95723964,
+            "disjoint-16": 0.92411437,
+            "direct-16": 0.92689606,
+            "duplicates-16": 0.97476093,
+            "sorted-16": 0.99200758,
+            "geometric-16": 0.94452703,
+            "anchor-16": 0.96994422,
+            "nonempty-return-16": 0.99508436,
+            "absent-link-16": 0.94915268,
+            "mixed-64": 0.94059492,
+            "duplicates-64": 0.99478627,
+            "geometric-64": 0.92120758,
+            "long-inverse-64": 0.95538207,
+            "anchor-64": 0.9608118,
+            "empty-row-256": 0.98890572,
+            "dense-256": 0.99437377,
+            "disjoint-256": 0.99425158,
+            "direct-256": 0.90536166,
+            "duplicates-256": 0.97674533,
+            "geometric-256": 0.95440516,
+            "long-inverse-256": 0.88801392,
+            "hub-256": 0.967961,
+            "anchor-256": 0.96301519,
+            "nonempty-return-256": 0.98708596,
+            "identity-256": 0.98283645,
+            "absent-link-256": 0.93105118
+          }
+        },
+        "meeting/frontier4": {
+          "speedup": 0.956975,
+          "blocks": [
+            0.920853,
+            0.994973
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.87369238,
+            "empty-row-16": 0.96256636,
+            "cross-16": 0.95646112,
+            "mixed-16": 0.89987702,
+            "mixed-late-center-16": 0.99925509,
+            "dense-16": 0.8953875,
+            "one-slot-16": 0.99895236,
+            "disjoint-16": 0.95751435,
+            "direct-16": 0.94404451,
+            "duplicates-16": 0.95042022,
+            "sorted-16": 0.95031412,
+            "geometric-16": 0.90894642,
+            "long-inverse-16": 0.95708812,
+            "hub-16": 0.96978175,
+            "anchor-16": 0.9840633,
+            "nonempty-return-16": 0.94015066,
+            "identity-16": 0.99012284,
+            "absent-link-16": 0.86604971,
+            "cross-64": 0.98808906,
+            "mixed-64": 0.92041249,
+            "mixed-late-center-64": 0.97311958,
+            "dense-64": 0.91980257,
+            "disjoint-64": 0.95494938,
+            "direct-64": 0.93385853,
+            "duplicates-64": 0.9633647,
+            "sorted-64": 0.92386863,
+            "geometric-64": 0.83654998,
+            "long-inverse-64": 0.91719756,
+            "hub-64": 0.97043717,
+            "anchor-64": 0.98017568,
+            "identity-64": 0.95906626,
+            "absent-link-64": 0.90950504,
+            "empty-column-256": 0.96735354,
+            "empty-row-256": 0.99914356,
+            "cross-256": 0.97832097,
+            "mixed-256": 0.98651953,
+            "mixed-late-center-256": 0.95447801,
+            "disjoint-256": 0.9441246,
+            "direct-256": 0.99334968,
+            "sorted-256": 0.99370799,
+            "geometric-256": 0.99091906,
+            "long-inverse-256": 0.88532661,
+            "anchor-256": 0.97737624,
+            "nonempty-return-256": 0.88614689,
+            "identity-256": 0.97233494,
+            "absent-link-256": 0.86845732
+          }
+        },
+        "meeting/frontier16": {
+          "speedup": 0.983763,
+          "blocks": [
+            0.989516,
+            0.978682
+          ],
+          "wins": 19,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.93097079,
+            "mixed-16": 0.95886348,
+            "dense-16": 0.97772499,
+            "direct-16": 0.9529966,
+            "duplicates-16": 0.98006771,
+            "sorted-16": 0.96632059,
+            "geometric-16": 0.94145994,
+            "long-inverse-16": 0.9667498,
+            "nonempty-return-16": 0.97437652,
+            "absent-link-16": 0.97269965,
+            "mixed-64": 0.9586991,
+            "direct-64": 0.97094883,
+            "duplicates-64": 0.98309797,
+            "geometric-64": 0.90111885,
+            "long-inverse-64": 0.94845184,
+            "anchor-64": 0.96974254,
+            "identity-64": 0.99828579,
+            "absent-link-64": 0.9719493,
+            "empty-column-256": 0.98961534,
+            "empty-row-256": 0.97839688,
+            "cross-256": 0.98882926,
+            "mixed-256": 0.98594947,
+            "mixed-late-center-256": 0.91093685,
+            "dense-256": 0.98698383,
+            "disjoint-256": 0.96933916,
+            "direct-256": 0.97125208,
+            "duplicates-256": 0.94859301,
+            "sorted-256": 0.99614244,
+            "geometric-256": 0.97195355,
+            "long-inverse-256": 0.88800381,
+            "hub-256": 0.97152856,
+            "anchor-256": 0.93205076,
+            "nonempty-return-256": 0.88864547,
+            "identity-256": 0.91301236,
+            "absent-link-256": 0.90748119
+          }
+        },
+        "meeting/assist-meeting": {
+          "speedup": 0.979319,
+          "blocks": [
+            0.962058,
+            0.996932
+          ],
+          "wins": 18,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.86338116,
+            "empty-row-16": 0.95977362,
+            "mixed-16": 0.95777765,
+            "dense-16": 0.95706234,
+            "disjoint-16": 0.92012965,
+            "direct-16": 0.98429561,
+            "duplicates-16": 0.97491032,
+            "sorted-16": 0.93964086,
+            "geometric-16": 0.8712386,
+            "long-inverse-16": 0.97063867,
+            "hub-16": 0.99606277,
+            "anchor-16": 0.98697733,
+            "nonempty-return-16": 0.95923091,
+            "mixed-64": 0.93387129,
+            "dense-64": 0.96695581,
+            "disjoint-64": 0.97165023,
+            "direct-64": 0.99229873,
+            "duplicates-64": 0.96773233,
+            "sorted-64": 0.97908809,
+            "geometric-64": 0.83190402,
+            "long-inverse-64": 0.91082149,
+            "hub-64": 0.96276038,
+            "anchor-64": 0.99676019,
+            "nonempty-return-64": 0.96893684,
+            "absent-link-64": 0.94923242,
+            "empty-column-256": 0.99431598,
+            "mixed-late-center-256": 0.92126398,
+            "dense-256": 0.97814531,
+            "disjoint-256": 0.91736689,
+            "duplicates-256": 0.94898137,
+            "sorted-256": 0.9766667,
+            "geometric-256": 0.83662285,
+            "long-inverse-256": 0.88593219,
+            "anchor-256": 0.97846142,
+            "identity-256": 0.98908092,
+            "absent-link-256": 0.95930614
+          }
+        },
+        "meeting/assist-quarter": {
+          "speedup": 0.989898,
+          "blocks": [
+            0.974943,
+            1.004996
+          ],
+          "wins": 25,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.96768489,
+            "mixed-16": 0.95841883,
+            "disjoint-16": 0.97637702,
+            "nonempty-return-16": 0.97409999,
+            "absent-link-16": 0.96199698,
+            "mixed-64": 0.94262151,
+            "dense-64": 0.98995415,
+            "disjoint-64": 0.98709142,
+            "direct-64": 0.99943467,
+            "duplicates-64": 0.98778367,
+            "geometric-64": 0.93351006,
+            "long-inverse-64": 0.84210347,
+            "hub-64": 0.94972716,
+            "anchor-64": 0.99506555,
+            "identity-64": 0.96922978,
+            "absent-link-64": 0.99003487,
+            "empty-column-256": 0.98709835,
+            "mixed-256": 0.99718685,
+            "mixed-late-center-256": 0.93299488,
+            "dense-256": 0.9982734,
+            "disjoint-256": 0.91615256,
+            "duplicates-256": 0.9331043,
+            "geometric-256": 0.87490772,
+            "long-inverse-256": 0.70106958,
+            "hub-256": 0.98949862,
+            "anchor-256": 0.96570162,
+            "nonempty-return-256": 0.9199258,
+            "identity-256": 0.96508412,
+            "absent-link-256": 0.97542424
+          }
+        },
+        "meeting/guarded": {
+          "speedup": 0.974891,
+          "blocks": [
+            0.961695,
+            0.987794
+          ],
+          "wins": 19,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.92850616,
+            "mixed-16": 0.97995385,
+            "dense-16": 0.97871492,
+            "duplicates-16": 0.97545722,
+            "sorted-16": 0.97799049,
+            "geometric-16": 0.95018876,
+            "long-inverse-16": 0.96673856,
+            "hub-16": 0.93134447,
+            "absent-link-16": 0.98250696,
+            "cross-64": 0.9622797,
+            "mixed-64": 0.94520497,
+            "mixed-late-center-64": 0.96950749,
+            "dense-64": 0.9612298,
+            "disjoint-64": 0.96183958,
+            "direct-64": 0.97219956,
+            "duplicates-64": 0.97611863,
+            "sorted-64": 0.96718192,
+            "geometric-64": 0.85083621,
+            "long-inverse-64": 0.88259807,
+            "hub-64": 0.9535982,
+            "nonempty-return-64": 0.98122479,
+            "identity-64": 0.9546782,
+            "absent-link-64": 0.98630653,
+            "empty-column-256": 0.99625023,
+            "mixed-256": 0.97888877,
+            "mixed-late-center-256": 0.86449576,
+            "dense-256": 0.99885579,
+            "direct-256": 0.99648947,
+            "duplicates-256": 0.93474498,
+            "sorted-256": 0.97489571,
+            "geometric-256": 0.82485757,
+            "long-inverse-256": 0.81945661,
+            "hub-256": 0.98544088,
+            "anchor-256": 0.94950397,
+            "absent-link-256": 0.89165821
+          }
+        },
+        "meeting/guarded4": {
+          "speedup": 0.973665,
+          "blocks": [
+            0.949797,
+            0.998061
+          ],
+          "wins": 16,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.94941934,
+            "cross-16": 0.94611961,
+            "mixed-16": 0.96004812,
+            "mixed-late-center-16": 0.98729097,
+            "dense-16": 0.95658508,
+            "disjoint-16": 0.92658987,
+            "direct-16": 0.94405756,
+            "duplicates-16": 0.96363566,
+            "geometric-16": 0.99912594,
+            "long-inverse-16": 0.99245171,
+            "hub-16": 0.96819121,
+            "absent-link-16": 0.99143903,
+            "cross-64": 0.96210938,
+            "mixed-64": 0.98750764,
+            "mixed-late-center-64": 0.97616609,
+            "dense-64": 0.95628777,
+            "disjoint-64": 0.95014891,
+            "direct-64": 0.99103813,
+            "duplicates-64": 0.99935402,
+            "geometric-64": 0.91551905,
+            "long-inverse-64": 0.80434148,
+            "hub-64": 0.99497222,
+            "anchor-64": 0.98335564,
+            "nonempty-return-64": 0.95988434,
+            "identity-64": 0.98472103,
+            "absent-link-64": 0.96948764,
+            "empty-column-256": 0.98064868,
+            "mixed-256": 0.96716409,
+            "mixed-late-center-256": 0.90489401,
+            "one-slot-256": 0.9972428,
+            "disjoint-256": 0.90756096,
+            "duplicates-256": 0.9544437,
+            "geometric-256": 0.89943058,
+            "long-inverse-256": 0.65928293,
+            "hub-256": 0.99644464,
+            "nonempty-return-256": 0.99440775,
+            "identity-256": 0.96186417,
+            "absent-link-256": 0.97323039
+          }
+        },
+        "meeting/guarded16": {
+          "speedup": 0.961959,
+          "blocks": [
+            0.95287,
+            0.971007
+          ],
+          "wins": 17,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.90698345,
+            "mixed-16": 0.95858123,
+            "dense-16": 0.98702077,
+            "disjoint-16": 0.9020305,
+            "direct-16": 0.95943585,
+            "duplicates-16": 0.98020046,
+            "geometric-16": 0.97269588,
+            "long-inverse-16": 0.93741857,
+            "nonempty-return-16": 0.90715431,
+            "absent-link-16": 0.94002151,
+            "mixed-64": 0.92692012,
+            "dense-64": 0.98542886,
+            "disjoint-64": 0.97796639,
+            "direct-64": 0.96255021,
+            "duplicates-64": 0.98820337,
+            "geometric-64": 0.88778292,
+            "long-inverse-64": 0.80365929,
+            "hub-64": 0.99370708,
+            "anchor-64": 0.96535237,
+            "nonempty-return-64": 0.9295032,
+            "identity-64": 0.96615354,
+            "absent-link-64": 0.92699659,
+            "empty-column-256": 0.97229116,
+            "cross-256": 0.97827188,
+            "mixed-256": 0.98446776,
+            "mixed-late-center-256": 0.90822522,
+            "dense-256": 0.95140072,
+            "one-slot-256": 0.97047945,
+            "disjoint-256": 0.89299626,
+            "duplicates-256": 0.9192247,
+            "geometric-256": 0.86818184,
+            "long-inverse-256": 0.64998219,
+            "hub-256": 0.97450294,
+            "anchor-256": 0.93010348,
+            "nonempty-return-256": 0.95142853,
+            "identity-256": 0.97176663,
+            "absent-link-256": 0.9198739
+          }
+        },
+        "relay-meeting/frontier4": {
+          "speedup": 0.968213,
+          "blocks": [
+            0.937423,
+            1.00051
+          ],
+          "wins": 12,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.91948545,
+            "empty-row-16": 0.95511078,
+            "cross-16": 0.90976097,
+            "mixed-16": 0.96152951,
+            "dense-16": 0.9353849,
+            "one-slot-16": 0.96300645,
+            "duplicates-16": 0.97502905,
+            "sorted-16": 0.95797062,
+            "geometric-16": 0.96232971,
+            "long-inverse-16": 0.94187756,
+            "hub-16": 0.94868385,
+            "nonempty-return-16": 0.94479493,
+            "identity-16": 0.97399886,
+            "absent-link-16": 0.9124451,
+            "empty-column-64": 0.9779949,
+            "empty-row-64": 0.97062204,
+            "cross-64": 0.97058345,
+            "mixed-64": 0.97854291,
+            "mixed-late-center-64": 0.94630079,
+            "dense-64": 0.8938586,
+            "one-slot-64": 0.98302809,
+            "disjoint-64": 0.94718088,
+            "direct-64": 0.92647596,
+            "duplicates-64": 0.96841375,
+            "sorted-64": 0.92321368,
+            "geometric-64": 0.90810149,
+            "long-inverse-64": 0.96003221,
+            "hub-64": 0.94825122,
+            "nonempty-return-64": 0.99589375,
+            "identity-64": 0.90604663,
+            "absent-link-64": 0.88830372,
+            "empty-column-256": 0.95500332,
+            "cross-256": 0.97767318,
+            "mixed-256": 0.98614304,
+            "mixed-late-center-256": 0.95332728,
+            "one-slot-256": 0.99937195,
+            "disjoint-256": 0.9495832,
+            "sorted-256": 0.97761366,
+            "long-inverse-256": 0.9969738,
+            "nonempty-return-256": 0.89774034,
+            "identity-256": 0.9893151,
+            "absent-link-256": 0.93277076
+          }
+        },
+        "frontier4/frontier16": {
+          "speedup": 1.027992,
+          "blocks": [
+            1.074564,
+            0.983627
+          ],
+          "wins": 43,
+          "ties": 0,
+          "slower": {
+            "anchor-64": 0.98935586,
+            "empty-row-256": 0.97923554,
+            "mixed-256": 0.99942215,
+            "mixed-late-center-256": 0.95438223,
+            "dense-256": 0.9726585,
+            "direct-256": 0.97775446,
+            "duplicates-256": 0.94623108,
+            "geometric-256": 0.98086068,
+            "hub-256": 0.94548398,
+            "anchor-256": 0.95362535,
+            "identity-256": 0.93898956
+          }
+        },
+        "frontier4/guarded": {
+          "speedup": 1.018721,
+          "blocks": [
+            1.044352,
+            0.992785
+          ],
+          "wins": 37,
+          "ties": 0,
+          "slower": {
+            "hub-16": 0.96036502,
+            "empty-column-64": 0.99719752,
+            "cross-64": 0.97387952,
+            "mixed-late-center-64": 0.99628813,
+            "long-inverse-64": 0.96227695,
+            "hub-64": 0.98264806,
+            "nonempty-return-64": 0.9790026,
+            "identity-64": 0.99542465,
+            "mixed-256": 0.99226497,
+            "mixed-late-center-256": 0.90572622,
+            "dense-256": 0.98435815,
+            "duplicates-256": 0.93241754,
+            "sorted-256": 0.98106861,
+            "geometric-256": 0.83241669,
+            "long-inverse-256": 0.92559808,
+            "hub-256": 0.95902335,
+            "anchor-256": 0.97148256
+          }
+        },
+        "assist-meeting/guarded": {
+          "speedup": 0.995478,
+          "blocks": [
+            0.999623,
+            0.990834
+          ],
+          "wins": 25,
+          "ties": 0,
+          "slower": {
+            "one-slot-16": 0.96164788,
+            "long-inverse-16": 0.99598191,
+            "hub-16": 0.93502588,
+            "identity-16": 0.93130093,
+            "absent-link-16": 0.91348237,
+            "empty-column-64": 0.93895475,
+            "empty-row-64": 0.96205562,
+            "cross-64": 0.91941502,
+            "mixed-late-center-64": 0.94410827,
+            "dense-64": 0.99407831,
+            "disjoint-64": 0.98990311,
+            "direct-64": 0.97974484,
+            "sorted-64": 0.98783952,
+            "long-inverse-64": 0.96901322,
+            "hub-64": 0.99048343,
+            "identity-64": 0.94858493,
+            "cross-256": 0.96857616,
+            "mixed-256": 0.96959019,
+            "mixed-late-center-256": 0.93838007,
+            "one-slot-256": 0.99772199,
+            "direct-256": 0.96189835,
+            "duplicates-256": 0.98499825,
+            "sorted-256": 0.9981867,
+            "geometric-256": 0.98593717,
+            "long-inverse-256": 0.92496539,
+            "hub-256": 0.95560593,
+            "anchor-256": 0.97040512,
+            "nonempty-return-256": 0.9728383,
+            "absent-link-256": 0.92948244
+          }
+        },
+        "assist-quarter/guarded4": {
+          "speedup": 0.983601,
+          "blocks": [
+            0.974207,
+            0.993099
+          ],
+          "wins": 17,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.98112448,
+            "empty-row-16": 0.92703724,
+            "cross-16": 0.86302881,
+            "mixed-late-center-16": 0.91173007,
+            "dense-16": 0.94208951,
+            "one-slot-16": 0.97442451,
+            "disjoint-16": 0.94900827,
+            "direct-16": 0.92259739,
+            "duplicates-16": 0.95841292,
+            "geometric-16": 0.92810811,
+            "long-inverse-16": 0.9847982,
+            "hub-16": 0.94111193,
+            "anchor-16": 0.99140547,
+            "identity-16": 0.98006439,
+            "empty-column-64": 0.94141871,
+            "cross-64": 0.92139566,
+            "mixed-late-center-64": 0.96992979,
+            "dense-64": 0.96599198,
+            "one-slot-64": 0.99951348,
+            "disjoint-64": 0.96257439,
+            "direct-64": 0.99159871,
+            "geometric-64": 0.98072756,
+            "long-inverse-64": 0.95515755,
+            "anchor-64": 0.98823202,
+            "nonempty-return-64": 0.95829743,
+            "absent-link-64": 0.97924595,
+            "empty-column-256": 0.99346603,
+            "cross-256": 0.98788567,
+            "mixed-256": 0.96989254,
+            "mixed-late-center-256": 0.96988101,
+            "one-slot-256": 0.98947047,
+            "disjoint-256": 0.99062208,
+            "direct-256": 0.98925457,
+            "sorted-256": 0.99565595,
+            "long-inverse-256": 0.94039585,
+            "identity-256": 0.99666355,
+            "absent-link-256": 0.99775088
+          }
+        },
+        "guarded/guarded4": {
+          "speedup": 0.998742,
+          "blocks": [
+            0.987628,
+            1.010394
+          ],
+          "wins": 28,
+          "ties": 0,
+          "slower": {
+            "cross-16": 0.90103477,
+            "mixed-16": 0.97968707,
+            "mixed-late-center-16": 0.97676947,
+            "dense-16": 0.97738888,
+            "one-slot-16": 0.99373268,
+            "disjoint-16": 0.91022257,
+            "direct-16": 0.91498919,
+            "duplicates-16": 0.987881,
+            "anchor-16": 0.981924,
+            "nonempty-return-16": 0.9655588,
+            "empty-column-64": 0.99111724,
+            "cross-64": 0.999823,
+            "dense-64": 0.99485864,
+            "disjoint-64": 0.98784551,
+            "long-inverse-64": 0.91133384,
+            "anchor-64": 0.97617933,
+            "nonempty-return-64": 0.97825121,
+            "absent-link-64": 0.9829476,
+            "empty-column-256": 0.98433972,
+            "cross-256": 0.99592703,
+            "mixed-256": 0.98802245,
+            "one-slot-256": 0.99305119,
+            "disjoint-256": 0.90698467,
+            "long-inverse-256": 0.80453671,
+            "nonempty-return-256": 0.96358898,
+            "identity-256": 0.95795344
+          }
+        },
+        "guarded4/guarded16": {
+          "speedup": 0.987977,
+          "blocks": [
+            1.003235,
+            0.972893
+          ],
+          "wins": 18,
+          "ties": 0,
+          "slower": {
+            "empty-column-16": 0.95530332,
+            "empty-row-16": 0.98490573,
+            "mixed-16": 0.99847207,
+            "disjoint-16": 0.97349489,
+            "sorted-16": 0.99847597,
+            "geometric-16": 0.97354682,
+            "long-inverse-16": 0.94454829,
+            "nonempty-return-16": 0.90063677,
+            "identity-16": 0.9565751,
+            "absent-link-16": 0.94813849,
+            "empty-row-64": 0.95870159,
+            "mixed-64": 0.93864602,
+            "direct-64": 0.97125447,
+            "duplicates-64": 0.98884213,
+            "sorted-64": 0.99525578,
+            "geometric-64": 0.96970448,
+            "long-inverse-64": 0.99915186,
+            "hub-64": 0.99872847,
+            "anchor-64": 0.981692,
+            "nonempty-return-64": 0.96834917,
+            "identity-64": 0.98114441,
+            "absent-link-64": 0.95617165,
+            "empty-column-256": 0.99147757,
+            "empty-row-256": 0.9667383,
+            "cross-256": 0.97711944,
+            "dense-256": 0.94773036,
+            "one-slot-256": 0.97316266,
+            "disjoint-256": 0.98395182,
+            "duplicates-256": 0.96309996,
+            "sorted-256": 0.96950147,
+            "geometric-256": 0.9652572,
+            "long-inverse-256": 0.98589265,
+            "hub-256": 0.97798001,
+            "anchor-256": 0.92316936,
+            "nonempty-return-256": 0.95677908,
+            "absent-link-256": 0.94517589
+          }
+        }
+      }
+    },
+    "residuals": {
+      "work": {
+        "meeting": {
+          "eligible": 12,
+          "events": 355506,
+          "edges": 266877,
+          "rounds": 177753,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 5038160
+        },
+        "relay-meeting": {
+          "eligible": 12,
+          "events": 76458,
+          "edges": 57465,
+          "rounds": 38229,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 84,
+          "relayed": 504,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2514960
+        },
+        "frontier4": {
+          "eligible": 12,
+          "events": 76290,
+          "edges": 57381,
+          "rounds": 38145,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 84,
+          "relayed": 504,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2514960
+        },
+        "frontier16": {
+          "eligible": 12,
+          "events": 76290,
+          "edges": 57381,
+          "rounds": 38145,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 84,
+          "relayed": 504,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 2514960
+        },
+        "assist-meeting": {
+          "eligible": 12,
+          "events": 79827,
+          "edges": 59397,
+          "rounds": 38316,
+          "exposures": 3195,
+          "assisted": 3195,
+          "sealed": 0,
+          "relayed": 666,
+          "auxiliary_roles": 27,
+          "max_peak_bytes": 2536528
+        },
+        "assist-quarter": {
+          "eligible": 12,
+          "events": 81348,
+          "edges": 60999,
+          "rounds": 39828,
+          "exposures": 6768,
+          "assisted": 1692,
+          "sealed": 0,
+          "relayed": 656,
+          "auxiliary_roles": 27,
+          "max_peak_bytes": 2536536
+        },
+        "guarded": {
+          "eligible": 12,
+          "events": 9672,
+          "edges": 6888,
+          "rounds": 3279,
+          "exposures": 3114,
+          "assisted": 3114,
+          "sealed": 93,
+          "relayed": 750,
+          "auxiliary_roles": 27,
+          "max_peak_bytes": 127056
+        },
+        "guarded4": {
+          "eligible": 12,
+          "events": 11325,
+          "edges": 8619,
+          "rounds": 4881,
+          "exposures": 6252,
+          "assisted": 1563,
+          "sealed": 84,
+          "relayed": 659,
+          "auxiliary_roles": 27,
+          "max_peak_bytes": 133144
+        },
+        "guarded16": {
+          "eligible": 12,
+          "events": 22467,
+          "edges": 17062,
+          "rounds": 10673,
+          "exposures": 17944,
+          "assisted": 1121,
+          "sealed": 84,
+          "relayed": 626,
+          "auxiliary_roles": 27,
+          "max_peak_bytes": 352280
+        }
+      },
+      "event_deltas": {
+        "relay-meeting": {
+          "meeting": {
+            "delta": -279048,
+            "less": 9,
+            "equal": 3,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -240,
+              "primed-reverse-8": -240,
+              "pending-branch-8": -520,
+              "primed-forward-32": -4032,
+              "primed-reverse-32": -4032,
+              "pending-branch-32": -8224,
+              "primed-forward-128": -65280,
+              "primed-reverse-128": -65280,
+              "pending-branch-128": -131200
+            }
+          }
+        },
+        "frontier4": {
+          "meeting": {
+            "delta": -279216,
+            "less": 9,
+            "equal": 3,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -240,
+              "primed-reverse-8": -240,
+              "pending-branch-8": -528,
+              "primed-forward-32": -4032,
+              "primed-reverse-32": -4032,
+              "pending-branch-32": -8256,
+              "primed-forward-128": -65280,
+              "primed-reverse-128": -65280,
+              "pending-branch-128": -131328
+            }
+          }
+        },
+        "frontier16": {
+          "meeting": {
+            "delta": -279216,
+            "less": 9,
+            "equal": 3,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -240,
+              "primed-reverse-8": -240,
+              "pending-branch-8": -528,
+              "primed-forward-32": -4032,
+              "primed-reverse-32": -4032,
+              "pending-branch-32": -8256,
+              "primed-forward-128": -65280,
+              "primed-reverse-128": -65280,
+              "pending-branch-128": -131328
+            }
+          }
+        },
+        "assist-meeting": {
+          "meeting": {
+            "delta": -275679,
+            "less": 12,
+            "equal": 0,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -224,
+              "primed-reverse-8": -224,
+              "unprimed-8": -160,
+              "pending-branch-8": -229,
+              "primed-forward-32": -3968,
+              "primed-reverse-32": -3968,
+              "unprimed-32": -3712,
+              "pending-branch-32": -3997,
+              "primed-forward-128": -65024,
+              "primed-reverse-128": -65024,
+              "unprimed-128": -64000,
+              "pending-branch-128": -65149
+            }
+          }
+        },
+        "assist-quarter": {
+          "meeting": {
+            "delta": -274158,
+            "less": 12,
+            "equal": 0,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -247,
+              "primed-reverse-8": -247,
+              "unprimed-8": -16,
+              "pending-branch-8": -252,
+              "primed-forward-32": -4063,
+              "primed-reverse-32": -4063,
+              "unprimed-32": -3136,
+              "pending-branch-32": -4092,
+              "primed-forward-128": -65407,
+              "primed-reverse-128": -65407,
+              "unprimed-128": -61696,
+              "pending-branch-128": -65532
+            }
+          }
+        },
+        "guarded": {
+          "meeting": {
+            "delta": -345834,
+            "less": 12,
+            "equal": 0,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -226,
+              "primed-reverse-8": -226,
+              "unprimed-8": -160,
+              "pending-branch-8": -498,
+              "primed-forward-32": -3970,
+              "primed-reverse-32": -3970,
+              "unprimed-32": -3712,
+              "pending-branch-32": -8142,
+              "primed-forward-128": -65026,
+              "primed-reverse-128": -65026,
+              "unprimed-128": -64000,
+              "pending-branch-128": -130878
+            }
+          },
+          "best_single": {
+            "delta": 1254,
+            "less": 0,
+            "equal": 3,
+            "more": 9,
+            "nonzero": {
+              "primed-forward-8": 14,
+              "primed-reverse-8": 14,
+              "pending-branch-8": 30,
+              "primed-forward-32": 62,
+              "primed-reverse-32": 62,
+              "pending-branch-32": 114,
+              "primed-forward-128": 254,
+              "primed-reverse-128": 254,
+              "pending-branch-128": 450
+            }
+          }
+        },
+        "guarded4": {
+          "meeting": {
+            "delta": -344181,
+            "less": 12,
+            "equal": 0,
+            "more": 0,
+            "nonzero": {
+              "primed-forward-8": -247,
+              "primed-reverse-8": -247,
+              "unprimed-8": -16,
+              "pending-branch-8": -517,
+              "primed-forward-32": -4063,
+              "primed-reverse-32": -4063,
+              "unprimed-32": -3136,
+              "pending-branch-32": -8215,
+              "primed-forward-128": -65407,
+              "primed-reverse-128": -65407,
+              "unprimed-128": -61696,
+              "pending-branch-128": -131167
+            }
+          },
+          "best_single": {
+            "delta": 213,
+            "less": 0,
+            "equal": 9,
+            "more": 3,
+            "nonzero": {
+              "pending-branch-8": 11,
+              "pending-branch-32": 41,
+              "pending-branch-128": 161
+            }
+          }
+        },
+        "guarded16": {
+          "meeting": {
+            "delta": -333039,
+            "less": 11,
+            "equal": 0,
+            "more": 1,
+            "nonzero": {
+              "primed-forward-8": -253,
+              "primed-reverse-8": -253,
+              "unprimed-8": 16,
+              "pending-branch-8": -525,
+              "primed-forward-32": -4087,
+              "primed-reverse-32": -4087,
+              "unprimed-32": -832,
+              "pending-branch-32": -8245,
+              "primed-forward-128": -65503,
+              "primed-reverse-128": -65503,
+              "unprimed-128": -52480,
+              "pending-branch-128": -131287
+            }
+          }
+        }
+      },
+      "ids": {
+        "main/disabled": {
+          "speedup": 1.010447,
+          "blocks": [
+            1.008634,
+            1.012257
+          ],
+          "wins": 10,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.96981595,
+            "primed-reverse-32": 0.99730461
+          }
+        },
+        "main/guarded": {
+          "speedup": 4.952755,
+          "blocks": [
+            4.957145,
+            4.948606
+          ],
+          "wins": 12,
+          "ties": 0,
+          "slower": {}
+        },
+        "disabled/meeting": {
+          "speedup": 1.494459,
+          "blocks": [
+            1.484855,
+            1.504112
+          ],
+          "wins": 12,
+          "ties": 0,
+          "slower": {}
+        },
+        "meeting/relay-meeting": {
+          "speedup": 2.572074,
+          "blocks": [
+            2.640322,
+            2.506623
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.90781628,
+            "unprimed-32": 0.91639549,
+            "unprimed-128": 0.92751875
+          }
+        },
+        "meeting/frontier4": {
+          "speedup": 2.522223,
+          "blocks": [
+            2.538341,
+            2.506552
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.82847823,
+            "unprimed-32": 0.94026736,
+            "unprimed-128": 0.89836134
+          }
+        },
+        "meeting/frontier16": {
+          "speedup": 2.475432,
+          "blocks": [
+            2.449055,
+            2.503561
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.83161683,
+            "unprimed-32": 0.90405134,
+            "unprimed-128": 0.92658201
+          }
+        },
+        "meeting/assist-meeting": {
+          "speedup": 2.612074,
+          "blocks": [
+            2.711466,
+            2.518524
+          ],
+          "wins": 11,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.9994096
+          }
+        },
+        "meeting/assist-quarter": {
+          "speedup": 2.364363,
+          "blocks": [
+            2.403662,
+            2.326339
+          ],
+          "wins": 10,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.67637712,
+            "pending-branch-8": 0.9843021
+          }
+        },
+        "meeting/guarded": {
+          "speedup": 3.279816,
+          "blocks": [
+            3.309892,
+            3.250212
+          ],
+          "wins": 12,
+          "ties": 0,
+          "slower": {}
+        },
+        "meeting/guarded4": {
+          "speedup": 3.0702,
+          "blocks": [
+            3.169146,
+            2.978301
+          ],
+          "wins": 11,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.8342788
+          }
+        },
+        "meeting/guarded16": {
+          "speedup": 2.737266,
+          "blocks": [
+            2.794015,
+            2.682796
+          ],
+          "wins": 10,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.75606595,
+            "unprimed-32": 0.82028962
+          }
+        },
+        "relay-meeting/frontier4": {
+          "speedup": 0.980618,
+          "blocks": [
+            0.961375,
+            0.999972
+          ],
+          "wins": 3,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.94902906,
+            "unprimed-8": 0.91260561,
+            "primed-forward-32": 0.9959555,
+            "primed-reverse-32": 0.98489524,
+            "pending-branch-32": 0.94396233,
+            "primed-forward-128": 0.96975621,
+            "primed-reverse-128": 0.95005935,
+            "unprimed-128": 0.96856408,
+            "pending-branch-128": 0.99434319
+          }
+        },
+        "frontier4/frontier16": {
+          "speedup": 0.981449,
+          "blocks": [
+            0.964825,
+            0.998807
+          ],
+          "wins": 4,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.97055593,
+            "primed-reverse-8": 0.88208605,
+            "pending-branch-8": 0.94144959,
+            "primed-forward-32": 0.988554,
+            "primed-reverse-32": 0.9903727,
+            "unprimed-32": 0.96148328,
+            "primed-forward-128": 0.9985021,
+            "pending-branch-128": 0.99867748
+          }
+        },
+        "frontier4/guarded": {
+          "speedup": 1.300367,
+          "blocks": [
+            1.303959,
+            1.296687
+          ],
+          "wins": 4,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.97657554,
+            "pending-branch-8": 0.89485517,
+            "primed-forward-32": 0.93908461,
+            "primed-reverse-32": 0.95945155,
+            "pending-branch-32": 0.99712953,
+            "primed-forward-128": 0.95931572,
+            "primed-reverse-128": 0.94793874,
+            "pending-branch-128": 0.95718792
+          }
+        },
+        "assist-meeting/guarded": {
+          "speedup": 1.255637,
+          "blocks": [
+            1.220702,
+            1.290523
+          ],
+          "wins": 6,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.90577146,
+            "primed-forward-32": 0.957639,
+            "primed-reverse-32": 0.97712303,
+            "unprimed-32": 0.96229146,
+            "primed-forward-128": 0.96786611,
+            "unprimed-128": 0.99018854
+          }
+        },
+        "assist-quarter/guarded4": {
+          "speedup": 1.298531,
+          "blocks": [
+            1.318466,
+            1.280252
+          ],
+          "wins": 6,
+          "ties": 0,
+          "slower": {
+            "primed-forward-32": 0.96404646,
+            "primed-reverse-32": 0.93023784,
+            "unprimed-32": 0.9121293,
+            "primed-forward-128": 0.97324812,
+            "primed-reverse-128": 0.90395447,
+            "unprimed-128": 0.91572377
+          }
+        },
+        "guarded/guarded4": {
+          "speedup": 0.936089,
+          "blocks": [
+            0.957477,
+            0.91634
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.82858057,
+            "unprimed-32": 0.68442126,
+            "pending-branch-32": 0.96438882,
+            "primed-reverse-128": 0.99548493,
+            "unprimed-128": 0.65231219
+          }
+        },
+        "guarded4/guarded16": {
+          "speedup": 0.89156,
+          "blocks": [
+            0.88163,
+            0.900781
+          ],
+          "wins": 5,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.94965891,
+            "primed-reverse-8": 0.98197022,
+            "unprimed-8": 0.90625094,
+            "primed-reverse-32": 0.99704664,
+            "unprimed-32": 0.48859817,
+            "primed-forward-128": 0.99533003,
+            "unprimed-128": 0.49030332
+          }
+        }
+      },
+      "http": {
+        "main/disabled": {
+          "speedup": 1.012345,
+          "blocks": [
+            1.009335,
+            1.015741
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.98440745,
+            "unprimed-32": 0.99291928,
+            "primed-reverse-128": 0.98514217,
+            "unprimed-128": 0.9929028,
+            "pending-branch-128": 0.97029916
+          }
+        },
+        "main/guarded": {
+          "speedup": 2.825839,
+          "blocks": [
+            2.826086,
+            2.827075
+          ],
+          "wins": 11,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.99373828
+          }
+        },
+        "disabled/meeting": {
+          "speedup": 1.251143,
+          "blocks": [
+            1.282674,
+            1.221079
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.98975662,
+            "primed-forward-32": 0.9618734,
+            "primed-forward-128": 0.90545621,
+            "unprimed-128": 0.9869335
+          }
+        },
+        "meeting/relay-meeting": {
+          "speedup": 1.910111,
+          "blocks": [
+            1.915088,
+            1.905431
+          ],
+          "wins": 10,
+          "ties": 0,
+          "slower": {
+            "unprimed-32": 0.92225715,
+            "unprimed-128": 0.89251344
+          }
+        },
+        "meeting/frontier4": {
+          "speedup": 1.881857,
+          "blocks": [
+            1.877358,
+            1.887539
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.98835301,
+            "unprimed-8": 0.90127054,
+            "unprimed-32": 0.94222414,
+            "unprimed-128": 0.89143912
+          }
+        },
+        "meeting/frontier16": {
+          "speedup": 1.912832,
+          "blocks": [
+            1.882892,
+            1.942455
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.98546835,
+            "unprimed-8": 0.93946733,
+            "unprimed-32": 0.95388198,
+            "unprimed-128": 0.87902902
+          }
+        },
+        "meeting/assist-meeting": {
+          "speedup": 1.964972,
+          "blocks": [
+            1.906723,
+            2.025285
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.98935102,
+            "primed-reverse-8": 0.94659194,
+            "unprimed-8": 0.9961786,
+            "pending-branch-8": 0.97841126
+          }
+        },
+        "meeting/assist-quarter": {
+          "speedup": 1.867927,
+          "blocks": [
+            1.82165,
+            1.91424
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.93238469,
+            "unprimed-8": 0.88257358,
+            "pending-branch-8": 0.95862084
+          }
+        },
+        "meeting/guarded": {
+          "speedup": 2.231063,
+          "blocks": [
+            2.182899,
+            2.279349
+          ],
+          "wins": 11,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.94889698
+          }
+        },
+        "meeting/guarded4": {
+          "speedup": 2.192179,
+          "blocks": [
+            2.151894,
+            2.232218
+          ],
+          "wins": 11,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.93016314
+          }
+        },
+        "meeting/guarded16": {
+          "speedup": 2.092929,
+          "blocks": [
+            2.092479,
+            2.092645
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.9828692,
+            "unprimed-8": 0.93925462,
+            "unprimed-32": 0.85097978
+          }
+        },
+        "relay-meeting/frontier4": {
+          "speedup": 0.985208,
+          "blocks": [
+            0.980298,
+            0.99061
+          ],
+          "wins": 4,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.96500972,
+            "primed-reverse-8": 0.98133776,
+            "unprimed-8": 0.89064885,
+            "pending-branch-8": 0.96451942,
+            "primed-forward-32": 0.99673766,
+            "pending-branch-32": 0.95835474,
+            "primed-reverse-128": 0.98060828,
+            "unprimed-128": 0.9987963
+          }
+        },
+        "frontier4/frontier16": {
+          "speedup": 1.01646,
+          "blocks": [
+            1.002948,
+            1.029093
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.99708134,
+            "pending-branch-8": 0.98920107,
+            "primed-forward-128": 0.97934163,
+            "primed-reverse-128": 0.97687651,
+            "unprimed-128": 0.98607857
+          }
+        },
+        "frontier4/guarded": {
+          "speedup": 1.185565,
+          "blocks": [
+            1.16275,
+            1.207577
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "primed-reverse-8": 0.96007901,
+            "primed-forward-32": 0.99564164,
+            "pending-branch-32": 0.74978665,
+            "primed-forward-128": 0.95197126,
+            "pending-branch-128": 0.79887021
+          }
+        },
+        "assist-meeting/guarded": {
+          "speedup": 1.135418,
+          "blocks": [
+            1.144843,
+            1.125446
+          ],
+          "wins": 6,
+          "ties": 0,
+          "slower": {
+            "primed-forward-32": 0.95361922,
+            "primed-reverse-32": 0.98921095,
+            "unprimed-32": 0.95495749,
+            "primed-forward-128": 0.77059759,
+            "primed-reverse-128": 0.99214929,
+            "unprimed-128": 0.99691425
+          }
+        },
+        "assist-quarter/guarded4": {
+          "speedup": 1.173589,
+          "blocks": [
+            1.181288,
+            1.166112
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "primed-forward-32": 0.97032992,
+            "primed-forward-128": 0.78793835,
+            "primed-reverse-128": 0.99880803,
+            "unprimed-128": 0.94492592
+          }
+        },
+        "guarded/guarded4": {
+          "speedup": 0.982571,
+          "blocks": [
+            0.985796,
+            0.979322
+          ],
+          "wins": 5,
+          "ties": 0,
+          "slower": {
+            "unprimed-8": 0.92335151,
+            "pending-branch-8": 0.97465057,
+            "primed-forward-32": 0.97918103,
+            "unprimed-32": 0.87731826,
+            "pending-branch-32": 0.98626054,
+            "primed-forward-128": 0.97968494,
+            "unprimed-128": 0.79370865
+          }
+        },
+        "guarded4/guarded16": {
+          "speedup": 0.954725,
+          "blocks": [
+            0.97239,
+            0.937474
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "primed-forward-8": 0.9911304,
+            "primed-reverse-8": 0.92542979,
+            "unprimed-32": 0.64903304,
+            "unprimed-128": 0.4780234
+          }
+        }
+      }
+    },
+    "assistance": {
+      "work": {
+        "meeting": {
+          "eligible": 27,
+          "events": 15238,
+          "edges": 14040,
+          "rounds": 7619,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 197312
+        },
+        "relay-meeting": {
+          "eligible": 27,
+          "events": 15238,
+          "edges": 14040,
+          "rounds": 7619,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 197312
+        },
+        "frontier4": {
+          "eligible": 27,
+          "events": 15238,
+          "edges": 14040,
+          "rounds": 7619,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 197312
+        },
+        "frontier16": {
+          "eligible": 27,
+          "events": 15238,
+          "edges": 14040,
+          "rounds": 7619,
+          "exposures": 0,
+          "assisted": 0,
+          "sealed": 0,
+          "relayed": 0,
+          "auxiliary_roles": 0,
+          "max_peak_bytes": 197312
+        },
+        "assist-meeting": {
+          "eligible": 27,
+          "events": 13537,
+          "edges": 11167,
+          "rounds": 3552,
+          "exposures": 6433,
+          "assisted": 6433,
+          "sealed": 0,
+          "relayed": 15,
+          "auxiliary_roles": 48,
+          "max_peak_bytes": 209184
+        },
+        "assist-quarter": {
+          "eligible": 27,
+          "events": 14690,
+          "edges": 13114,
+          "rounds": 5947,
+          "exposures": 11200,
+          "assisted": 2796,
+          "sealed": 0,
+          "relayed": 6,
+          "auxiliary_roles": 48,
+          "max_peak_bytes": 201000
+        },
+        "guarded": {
+          "eligible": 27,
+          "events": 13537,
+          "edges": 11167,
+          "rounds": 3552,
+          "exposures": 6433,
+          "assisted": 6433,
+          "sealed": 0,
+          "relayed": 15,
+          "auxiliary_roles": 48,
+          "max_peak_bytes": 209184
+        },
+        "guarded4": {
+          "eligible": 27,
+          "events": 14690,
+          "edges": 13114,
+          "rounds": 5947,
+          "exposures": 11200,
+          "assisted": 2796,
+          "sealed": 0,
+          "relayed": 6,
+          "auxiliary_roles": 48,
+          "max_peak_bytes": 201000
+        },
+        "guarded16": {
+          "eligible": 27,
+          "events": 12937,
+          "edges": 11641,
+          "rounds": 6115,
+          "exposures": 11451,
+          "assisted": 707,
+          "sealed": 0,
+          "relayed": 6,
+          "auxiliary_roles": 47,
+          "max_peak_bytes": 201000
+        }
+      },
+      "event_deltas": {
+        "relay-meeting": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 27,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier4": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 27,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "frontier16": {
+          "meeting": {
+            "delta": 0,
+            "less": 0,
+            "equal": 27,
+            "more": 0,
+            "nonzero": {}
+          }
+        },
+        "assist-meeting": {
+          "meeting": {
+            "delta": -1701,
+            "less": 12,
+            "equal": 3,
+            "more": 12,
+            "nonzero": {
+              "helper-late-8": -5,
+              "helper-early-8": -9,
+              "helper-transpose-8": -9,
+              "helper-misled-8": 2,
+              "helper-pace-8": 5,
+              "helper-amortized-8": 31,
+              "helper-width-1-8": 16,
+              "helper-width-4-8": -32,
+              "helper-late-64": -117,
+              "helper-early-64": -121,
+              "helper-transpose-64": -121,
+              "helper-misled-64": 2,
+              "helper-pace-64": 5,
+              "helper-amortized-64": 305,
+              "helper-width-1-64": 128,
+              "helper-width-4-64": -256,
+              "helper-late-512": -1013,
+              "helper-early-512": -1017,
+              "helper-transpose-512": -1017,
+              "helper-misled-512": 2,
+              "helper-pace-512": 5,
+              "helper-amortized-512": 2539,
+              "helper-width-1-512": 1024,
+              "helper-width-4-512": -2048
+            }
+          }
+        },
+        "assist-quarter": {
+          "meeting": {
+            "delta": -548,
+            "less": 6,
+            "equal": 3,
+            "more": 18,
+            "nonzero": {
+              "helper-late-8": 3,
+              "helper-early-8": 3,
+              "helper-transpose-8": 3,
+              "helper-pace-8": 2,
+              "helper-amortized-8": 7,
+              "helper-width-1-8": 4,
+              "helper-width-2-8": 8,
+              "helper-width-4-8": 16,
+              "helper-late-64": -100,
+              "helper-early-64": -109,
+              "helper-transpose-64": -109,
+              "helper-pace-64": 2,
+              "helper-amortized-64": 76,
+              "helper-width-1-64": 32,
+              "helper-width-2-64": 64,
+              "helper-width-4-64": 128,
+              "helper-late-512": -996,
+              "helper-early-512": -1005,
+              "helper-transpose-512": -1005,
+              "helper-pace-512": 2,
+              "helper-amortized-512": 634,
+              "helper-width-1-512": 256,
+              "helper-width-2-512": 512,
+              "helper-width-4-512": 1024
+            }
+          }
+        },
+        "guarded": {
+          "meeting": {
+            "delta": -1701,
+            "less": 12,
+            "equal": 3,
+            "more": 12,
+            "nonzero": {
+              "helper-late-8": -5,
+              "helper-early-8": -9,
+              "helper-transpose-8": -9,
+              "helper-misled-8": 2,
+              "helper-pace-8": 5,
+              "helper-amortized-8": 31,
+              "helper-width-1-8": 16,
+              "helper-width-4-8": -32,
+              "helper-late-64": -117,
+              "helper-early-64": -121,
+              "helper-transpose-64": -121,
+              "helper-misled-64": 2,
+              "helper-pace-64": 5,
+              "helper-amortized-64": 305,
+              "helper-width-1-64": 128,
+              "helper-width-4-64": -256,
+              "helper-late-512": -1013,
+              "helper-early-512": -1017,
+              "helper-transpose-512": -1017,
+              "helper-misled-512": 2,
+              "helper-pace-512": 5,
+              "helper-amortized-512": 2539,
+              "helper-width-1-512": 1024,
+              "helper-width-4-512": -2048
+            }
+          },
+          "best_single": {
+            "delta": 4064,
+            "less": 0,
+            "equal": 15,
+            "more": 12,
+            "nonzero": {
+              "helper-misled-8": 2,
+              "helper-pace-8": 5,
+              "helper-amortized-8": 31,
+              "helper-width-1-8": 16,
+              "helper-misled-64": 2,
+              "helper-pace-64": 5,
+              "helper-amortized-64": 305,
+              "helper-width-1-64": 128,
+              "helper-misled-512": 2,
+              "helper-pace-512": 5,
+              "helper-amortized-512": 2539,
+              "helper-width-1-512": 1024
+            }
+          }
+        },
+        "guarded4": {
+          "meeting": {
+            "delta": -548,
+            "less": 6,
+            "equal": 3,
+            "more": 18,
+            "nonzero": {
+              "helper-late-8": 3,
+              "helper-early-8": 3,
+              "helper-transpose-8": 3,
+              "helper-pace-8": 2,
+              "helper-amortized-8": 7,
+              "helper-width-1-8": 4,
+              "helper-width-2-8": 8,
+              "helper-width-4-8": 16,
+              "helper-late-64": -100,
+              "helper-early-64": -109,
+              "helper-transpose-64": -109,
+              "helper-pace-64": 2,
+              "helper-amortized-64": 76,
+              "helper-width-1-64": 32,
+              "helper-width-2-64": 64,
+              "helper-width-4-64": 128,
+              "helper-late-512": -996,
+              "helper-early-512": -1005,
+              "helper-transpose-512": -1005,
+              "helper-pace-512": 2,
+              "helper-amortized-512": 634,
+              "helper-width-1-512": 256,
+              "helper-width-2-512": 512,
+              "helper-width-4-512": 1024
+            }
+          },
+          "best_single": {
+            "delta": 2776,
+            "less": 0,
+            "equal": 9,
+            "more": 18,
+            "nonzero": {
+              "helper-late-8": 3,
+              "helper-early-8": 3,
+              "helper-transpose-8": 3,
+              "helper-pace-8": 2,
+              "helper-amortized-8": 7,
+              "helper-width-1-8": 4,
+              "helper-width-2-8": 8,
+              "helper-width-4-8": 16,
+              "helper-pace-64": 2,
+              "helper-amortized-64": 76,
+              "helper-width-1-64": 32,
+              "helper-width-2-64": 64,
+              "helper-width-4-64": 128,
+              "helper-pace-512": 2,
+              "helper-amortized-512": 634,
+              "helper-width-1-512": 256,
+              "helper-width-2-512": 512,
+              "helper-width-4-512": 1024
+            }
+          }
+        },
+        "guarded16": {
+          "meeting": {
+            "delta": -2301,
+            "less": 6,
+            "equal": 10,
+            "more": 11,
+            "nonzero": {
+              "helper-amortized-8": 1,
+              "helper-width-2-8": 2,
+              "helper-width-4-8": 4,
+              "helper-late-64": -28,
+              "helper-early-64": -61,
+              "helper-transpose-64": -61,
+              "helper-amortized-64": 18,
+              "helper-width-1-64": 8,
+              "helper-width-2-64": 16,
+              "helper-width-4-64": 32,
+              "helper-late-512": -924,
+              "helper-early-512": -957,
+              "helper-transpose-512": -957,
+              "helper-amortized-512": 158,
+              "helper-width-1-512": 64,
+              "helper-width-2-512": 128,
+              "helper-width-4-512": 256
+            }
+          }
+        }
+      },
+      "ids": {
+        "main/disabled": {
+          "speedup": 1.003638,
+          "blocks": [
+            1.039271,
+            0.96949
+          ],
+          "wins": 17,
+          "ties": 0,
+          "slower": {
+            "helper-misled-8": 0.93988672,
+            "helper-amortized-8": 0.95583638,
+            "helper-width-2-8": 0.92598688,
+            "helper-width-4-8": 0.79589597,
+            "helper-misled-64": 0.8911608,
+            "helper-width-4-64": 0.97931491,
+            "helper-late-512": 0.93251891,
+            "helper-transpose-512": 0.96196648,
+            "helper-misled-512": 0.94560527,
+            "helper-pace-512": 0.9991296
+          }
+        },
+        "main/guarded": {
+          "speedup": 1.767789,
+          "blocks": [
+            1.825488,
+            1.715994
+          ],
+          "wins": 19,
+          "ties": 0,
+          "slower": {
+            "helper-width-1-8": 0.84239828,
+            "helper-width-2-8": 0.66333905,
+            "helper-width-4-8": 0.68479165,
+            "helper-width-1-64": 0.73103452,
+            "helper-width-2-64": 0.85296981,
+            "helper-width-4-64": 0.91009142,
+            "helper-width-1-512": 0.51579637,
+            "helper-width-2-512": 0.62570533
+          }
+        },
+        "disabled/meeting": {
+          "speedup": 1.67965,
+          "blocks": [
+            1.690248,
+            1.672716
+          ],
+          "wins": 15,
+          "ties": 0,
+          "slower": {
+            "helper-transpose-8": 0.99126953,
+            "helper-width-1-8": 0.88077711,
+            "helper-width-2-8": 0.85119754,
+            "helper-width-4-8": 0.95130956,
+            "helper-late-64": 0.88056033,
+            "helper-early-64": 0.9791511,
+            "helper-transpose-64": 0.87439427,
+            "helper-width-2-64": 0.90801914,
+            "helper-width-4-64": 0.88924369,
+            "helper-late-512": 0.97900023,
+            "helper-early-512": 0.82843761,
+            "helper-transpose-512": 0.89506239
+          }
+        },
+        "meeting/relay-meeting": {
+          "speedup": 0.976827,
+          "blocks": [
+            0.997284,
+            0.957213
+          ],
+          "wins": 13,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.60636232,
+            "helper-transpose-8": 0.91655914,
+            "helper-misled-8": 0.835853,
+            "helper-pace-8": 0.98339374,
+            "helper-amortized-8": 0.90177904,
+            "helper-early-64": 0.96344916,
+            "helper-amortized-64": 0.98858919,
+            "helper-width-1-64": 0.90004233,
+            "helper-late-512": 0.92744695,
+            "helper-transpose-512": 0.9933071,
+            "helper-misled-512": 0.88075886,
+            "helper-amortized-512": 0.99853405,
+            "helper-width-1-512": 0.95009621,
+            "helper-width-4-512": 0.94412914
+          }
+        },
+        "meeting/frontier4": {
+          "speedup": 0.947008,
+          "blocks": [
+            0.947348,
+            0.947595
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.73874712,
+            "helper-transpose-8": 0.94792823,
+            "helper-misled-8": 0.80420879,
+            "helper-pace-8": 0.98128801,
+            "helper-amortized-8": 0.84435563,
+            "helper-width-2-8": 0.97651045,
+            "helper-width-4-8": 0.96531798,
+            "helper-late-64": 0.91994888,
+            "helper-early-64": 0.94696883,
+            "helper-width-1-64": 0.84573308,
+            "helper-width-2-64": 0.95215863,
+            "helper-width-4-64": 0.96666186,
+            "helper-late-512": 0.85764989,
+            "helper-transpose-512": 0.98281653,
+            "helper-misled-512": 0.93075933,
+            "helper-amortized-512": 0.97769954,
+            "helper-width-1-512": 0.88720161,
+            "helper-width-2-512": 0.91363813,
+            "helper-width-4-512": 0.89890135
+          }
+        },
+        "meeting/frontier16": {
+          "speedup": 0.94412,
+          "blocks": [
+            1.008555,
+            0.889191
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.7624874,
+            "helper-pace-8": 0.95726183,
+            "helper-amortized-8": 0.86332219,
+            "helper-width-1-8": 0.90156275,
+            "helper-width-2-8": 0.81805015,
+            "helper-width-4-8": 0.99423609,
+            "helper-late-64": 0.88556195,
+            "helper-early-64": 0.86037873,
+            "helper-transpose-64": 0.84891377,
+            "helper-width-1-64": 0.83956084,
+            "helper-width-2-64": 0.94124398,
+            "helper-width-4-64": 0.94134753,
+            "helper-late-512": 0.84590133,
+            "helper-transpose-512": 0.96695359,
+            "helper-misled-512": 0.79583649,
+            "helper-amortized-512": 0.97153353,
+            "helper-width-1-512": 0.96305986,
+            "helper-width-2-512": 0.96684113,
+            "helper-width-4-512": 0.99301577
+          }
+        },
+        "meeting/assist-meeting": {
+          "speedup": 0.964722,
+          "blocks": [
+            1.044968,
+            0.896377
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.63950997,
+            "helper-transpose-8": 0.95113869,
+            "helper-misled-8": 0.71162248,
+            "helper-pace-8": 0.81262567,
+            "helper-amortized-8": 0.78529178,
+            "helper-width-1-8": 0.86350435,
+            "helper-width-2-8": 0.88598714,
+            "helper-width-4-8": 0.88795848,
+            "helper-misled-64": 0.86504296,
+            "helper-pace-64": 0.98962818,
+            "helper-amortized-64": 0.89705334,
+            "helper-width-1-64": 0.5124769,
+            "helper-width-2-64": 0.74608042,
+            "helper-width-4-64": 0.98625927,
+            "helper-misled-512": 0.77738441,
+            "helper-amortized-512": 0.80110966,
+            "helper-width-1-512": 0.34793567,
+            "helper-width-2-512": 0.53518604,
+            "helper-width-4-512": 0.98091499
+          }
+        },
+        "meeting/assist-quarter": {
+          "speedup": 0.91941,
+          "blocks": [
+            1.018257,
+            0.840686
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.97257448,
+            "helper-early-8": 0.62904819,
+            "helper-transpose-8": 0.75201612,
+            "helper-misled-8": 0.76601753,
+            "helper-pace-8": 0.8219946,
+            "helper-amortized-8": 0.81825035,
+            "helper-width-1-8": 0.85327355,
+            "helper-width-2-8": 0.81483811,
+            "helper-width-4-8": 0.73021171,
+            "helper-misled-64": 0.97420236,
+            "helper-pace-64": 0.92624143,
+            "helper-width-1-64": 0.74127623,
+            "helper-width-2-64": 0.71608434,
+            "helper-width-4-64": 0.61734439,
+            "helper-misled-512": 0.74637137,
+            "helper-amortized-512": 0.89537322,
+            "helper-width-1-512": 0.57251267,
+            "helper-width-2-512": 0.5603052,
+            "helper-width-4-512": 0.52503691
+          }
+        },
+        "meeting/guarded": {
+          "speedup": 1.04866,
+          "blocks": [
+            1.039201,
+            1.058158
+          ],
+          "wins": 13,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.81366911,
+            "helper-amortized-8": 0.82305726,
+            "helper-width-1-8": 0.91290479,
+            "helper-width-2-8": 0.84158962,
+            "helper-width-4-8": 0.9044411,
+            "helper-pace-64": 0.98004293,
+            "helper-amortized-64": 0.91345496,
+            "helper-width-1-64": 0.58844307,
+            "helper-width-2-64": 0.7864413,
+            "helper-misled-512": 0.88018284,
+            "helper-amortized-512": 0.75290269,
+            "helper-width-1-512": 0.32941299,
+            "helper-width-2-512": 0.51923321,
+            "helper-width-4-512": 0.92070208
+          }
+        },
+        "meeting/guarded4": {
+          "speedup": 0.940797,
+          "blocks": [
+            0.870499,
+            1.021942
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.97703226,
+            "helper-early-8": 0.60819156,
+            "helper-transpose-8": 0.89588312,
+            "helper-misled-8": 0.8539232,
+            "helper-pace-8": 0.81432541,
+            "helper-amortized-8": 0.77032699,
+            "helper-width-1-8": 0.85900499,
+            "helper-width-2-8": 0.78073764,
+            "helper-width-4-8": 0.80300914,
+            "helper-amortized-64": 0.97595434,
+            "helper-width-1-64": 0.70781076,
+            "helper-width-2-64": 0.69575072,
+            "helper-width-4-64": 0.57650582,
+            "helper-misled-512": 0.7857542,
+            "helper-amortized-512": 0.84986847,
+            "helper-width-1-512": 0.57010369,
+            "helper-width-2-512": 0.52962545,
+            "helper-width-4-512": 0.51384754
+          }
+        },
+        "meeting/guarded16": {
+          "speedup": 1.007515,
+          "blocks": [
+            0.992778,
+            1.022024
+          ],
+          "wins": 9,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.94210793,
+            "helper-early-8": 0.72074414,
+            "helper-transpose-8": 0.97183309,
+            "helper-misled-8": 0.96850681,
+            "helper-pace-8": 0.90015824,
+            "helper-amortized-8": 0.86468125,
+            "helper-width-2-8": 0.87540878,
+            "helper-width-4-8": 0.8657211,
+            "helper-late-64": 0.90967909,
+            "helper-amortized-64": 0.98164019,
+            "helper-width-1-64": 0.85541689,
+            "helper-width-2-64": 0.91788851,
+            "helper-width-4-64": 0.82417824,
+            "helper-misled-512": 0.81545668,
+            "helper-amortized-512": 0.89652877,
+            "helper-width-1-512": 0.69642596,
+            "helper-width-2-512": 0.70571754,
+            "helper-width-4-512": 0.68746985
+          }
+        },
+        "relay-meeting/frontier4": {
+          "speedup": 0.969473,
+          "blocks": [
+            0.949929,
+            0.989953
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.94689126,
+            "helper-misled-8": 0.96214143,
+            "helper-pace-8": 0.99785871,
+            "helper-amortized-8": 0.93632208,
+            "helper-width-2-8": 0.89020266,
+            "helper-width-4-8": 0.92094641,
+            "helper-late-64": 0.87280361,
+            "helper-early-64": 0.98289445,
+            "helper-transpose-64": 0.94597084,
+            "helper-pace-64": 0.92516575,
+            "helper-width-1-64": 0.93965923,
+            "helper-width-2-64": 0.90729213,
+            "helper-width-4-64": 0.90650427,
+            "helper-late-512": 0.9247428,
+            "helper-transpose-512": 0.98943875,
+            "helper-pace-512": 0.96133384,
+            "helper-amortized-512": 0.9791349,
+            "helper-width-1-512": 0.93380187,
+            "helper-width-2-512": 0.89173334,
+            "helper-width-4-512": 0.95209575
+          }
+        },
+        "frontier4/frontier16": {
+          "speedup": 0.99695,
+          "blocks": [
+            1.064609,
+            0.938366
+          ],
+          "wins": 12,
+          "ties": 0,
+          "slower": {
+            "helper-pace-8": 0.97551567,
+            "helper-width-1-8": 0.83160186,
+            "helper-width-2-8": 0.837728,
+            "helper-late-64": 0.96262082,
+            "helper-early-64": 0.90856077,
+            "helper-transpose-64": 0.83676144,
+            "helper-amortized-64": 0.97769877,
+            "helper-width-1-64": 0.99270191,
+            "helper-width-2-64": 0.98853694,
+            "helper-width-4-64": 0.97381264,
+            "helper-late-512": 0.98630146,
+            "helper-transpose-512": 0.98385971,
+            "helper-misled-512": 0.85504003,
+            "helper-pace-512": 0.99483502,
+            "helper-amortized-512": 0.99369335
+          }
+        },
+        "frontier4/guarded": {
+          "speedup": 1.107341,
+          "blocks": [
+            1.096958,
+            1.116677
+          ],
+          "wins": 14,
+          "ties": 0,
+          "slower": {
+            "helper-amortized-8": 0.97477559,
+            "helper-width-1-8": 0.84206376,
+            "helper-width-2-8": 0.8618337,
+            "helper-width-4-8": 0.93693593,
+            "helper-misled-64": 0.93787532,
+            "helper-pace-64": 0.9782075,
+            "helper-amortized-64": 0.87601274,
+            "helper-width-1-64": 0.6957787,
+            "helper-width-2-64": 0.82595617,
+            "helper-misled-512": 0.94566104,
+            "helper-amortized-512": 0.77007574,
+            "helper-width-1-512": 0.3712944,
+            "helper-width-2-512": 0.56831386
+          }
+        },
+        "assist-meeting/guarded": {
+          "speedup": 1.087007,
+          "blocks": [
+            0.994481,
+            1.180483
+          ],
+          "wins": 20,
+          "ties": 0,
+          "slower": {
+            "helper-width-2-8": 0.9498892,
+            "helper-pace-64": 0.9903143,
+            "helper-early-512": 0.94410099,
+            "helper-amortized-512": 0.93982476,
+            "helper-width-1-512": 0.94676407,
+            "helper-width-2-512": 0.97019199,
+            "helper-width-4-512": 0.93861557
+          }
+        },
+        "assist-quarter/guarded4": {
+          "speedup": 1.023261,
+          "blocks": [
+            0.854891,
+            1.215605
+          ],
+          "wins": 13,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.96684414,
+            "helper-pace-8": 0.99067002,
+            "helper-amortized-8": 0.94143191,
+            "helper-width-2-8": 0.95815063,
+            "helper-amortized-64": 0.97479151,
+            "helper-width-1-64": 0.95485425,
+            "helper-width-2-64": 0.97160443,
+            "helper-width-4-64": 0.933848,
+            "helper-late-512": 0.96900723,
+            "helper-pace-512": 0.99261636,
+            "helper-amortized-512": 0.9491779,
+            "helper-width-1-512": 0.99579227,
+            "helper-width-2-512": 0.94524458,
+            "helper-width-4-512": 0.97868843
+          }
+        },
+        "guarded/guarded4": {
+          "speedup": 0.897142,
+          "blocks": [
+            0.837661,
+            0.965775
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.86971378,
+            "helper-early-8": 0.74746792,
+            "helper-transpose-8": 0.73087949,
+            "helper-misled-8": 0.81314608,
+            "helper-pace-8": 0.80020571,
+            "helper-amortized-8": 0.93593366,
+            "helper-width-1-8": 0.94095792,
+            "helper-width-2-8": 0.92769401,
+            "helper-width-4-8": 0.88785122,
+            "helper-late-64": 0.89918483,
+            "helper-early-64": 0.85962218,
+            "helper-transpose-64": 0.84554965,
+            "helper-misled-64": 0.96443154,
+            "helper-width-2-64": 0.88468233,
+            "helper-width-4-64": 0.55164773,
+            "helper-late-512": 0.80866933,
+            "helper-early-512": 0.85250312,
+            "helper-transpose-512": 0.85379372,
+            "helper-misled-512": 0.89271701,
+            "helper-width-4-512": 0.55810404
+          }
+        },
+        "guarded4/guarded16": {
+          "speedup": 1.070917,
+          "blocks": [
+            1.140471,
+            1.00008
+          ],
+          "wins": 19,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.96425468,
+            "helper-late-64": 0.77809323,
+            "helper-early-64": 0.95156626,
+            "helper-transpose-64": 0.83953376,
+            "helper-late-512": 0.94151003,
+            "helper-early-512": 0.89665143,
+            "helper-transpose-512": 0.82499109,
+            "helper-pace-512": 0.99289239
+          }
+        }
+      },
+      "http": {
+        "main/disabled": {
+          "speedup": 1.004035,
+          "blocks": [
+            0.984177,
+            1.025478
+          ],
+          "wins": 17,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.98891303,
+            "helper-early-8": 0.91874579,
+            "helper-transpose-8": 0.98444289,
+            "helper-pace-8": 0.96486515,
+            "helper-width-4-8": 0.98906616,
+            "helper-late-64": 0.95799384,
+            "helper-width-2-64": 0.94653279,
+            "helper-late-512": 0.9930905,
+            "helper-width-1-512": 0.94477907,
+            "helper-width-4-512": 0.93235381
+          }
+        },
+        "main/guarded": {
+          "speedup": 1.396885,
+          "blocks": [
+            1.348914,
+            1.45065
+          ],
+          "wins": 19,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.96821781,
+            "helper-misled-8": 0.97185094,
+            "helper-pace-8": 0.94672284,
+            "helper-early-64": 0.99413939,
+            "helper-width-1-64": 0.98516265,
+            "helper-width-2-64": 0.91850467,
+            "helper-width-1-512": 0.75715604,
+            "helper-width-2-512": 0.87513529
+          }
+        },
+        "disabled/meeting": {
+          "speedup": 1.384164,
+          "blocks": [
+            1.381293,
+            1.388336
+          ],
+          "wins": 18,
+          "ties": 0,
+          "slower": {
+            "helper-misled-8": 0.9477583,
+            "helper-width-2-8": 0.97307862,
+            "helper-transpose-64": 0.98378078,
+            "helper-width-1-64": 0.96314308,
+            "helper-width-2-64": 0.99135776,
+            "helper-width-4-64": 0.96546255,
+            "helper-late-512": 0.90919118,
+            "helper-early-512": 0.89917373,
+            "helper-transpose-512": 0.95649567
+          }
+        },
+        "meeting/relay-meeting": {
+          "speedup": 1.027689,
+          "blocks": [
+            1.050875,
+            1.003609
+          ],
+          "wins": 19,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.93082135,
+            "helper-early-8": 0.99846124,
+            "helper-pace-8": 0.97161946,
+            "helper-late-64": 0.98770115,
+            "helper-early-64": 0.97241178,
+            "helper-pace-64": 0.99905372,
+            "helper-amortized-64": 0.92069407,
+            "helper-pace-512": 0.98336323
+          }
+        },
+        "meeting/frontier4": {
+          "speedup": 0.990684,
+          "blocks": [
+            1.031815,
+            0.950258
+          ],
+          "wins": 13,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.88938772,
+            "helper-transpose-8": 0.91586124,
+            "helper-misled-8": 0.9757056,
+            "helper-pace-8": 0.9397031,
+            "helper-amortized-8": 0.94854069,
+            "helper-width-1-8": 0.89927263,
+            "helper-late-64": 0.94165105,
+            "helper-early-64": 0.95797323,
+            "helper-misled-64": 0.94792817,
+            "helper-amortized-64": 0.99173922,
+            "helper-width-1-64": 0.95739102,
+            "helper-late-512": 0.99794982,
+            "helper-pace-512": 0.96224649,
+            "helper-width-1-512": 0.99347708
+          }
+        },
+        "meeting/frontier16": {
+          "speedup": 1.023257,
+          "blocks": [
+            1.047766,
+            0.997214
+          ],
+          "wins": 17,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.98519503,
+            "helper-pace-8": 0.95283707,
+            "helper-width-1-8": 0.99380375,
+            "helper-late-64": 0.99668612,
+            "helper-early-64": 0.88805959,
+            "helper-transpose-64": 0.97699802,
+            "helper-amortized-64": 0.92398495,
+            "helper-width-4-64": 0.99839984,
+            "helper-pace-512": 0.99217292,
+            "helper-amortized-512": 0.97315528
+          }
+        },
+        "meeting/assist-meeting": {
+          "speedup": 1.013822,
+          "blocks": [
+            1.0484,
+            0.978867
+          ],
+          "wins": 16,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.92716223,
+            "helper-early-8": 0.99359785,
+            "helper-amortized-8": 0.98166858,
+            "helper-misled-64": 0.98648651,
+            "helper-pace-64": 0.97907,
+            "helper-amortized-64": 0.79453678,
+            "helper-width-2-64": 0.92498819,
+            "helper-pace-512": 0.97890196,
+            "helper-amortized-512": 0.8883722,
+            "helper-width-1-512": 0.75274382,
+            "helper-width-2-512": 0.80888514
+          }
+        },
+        "meeting/assist-quarter": {
+          "speedup": 0.987818,
+          "blocks": [
+            1.007916,
+            0.966739
+          ],
+          "wins": 10,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.95940979,
+            "helper-early-8": 0.9779792,
+            "helper-pace-8": 0.99860321,
+            "helper-amortized-8": 0.99540435,
+            "helper-width-1-8": 0.98006653,
+            "helper-width-2-8": 0.9688692,
+            "helper-width-4-8": 0.97831863,
+            "helper-misled-64": 0.931509,
+            "helper-pace-64": 0.96618782,
+            "helper-amortized-64": 0.82255166,
+            "helper-width-2-64": 0.94814622,
+            "helper-width-4-64": 0.88242774,
+            "helper-pace-512": 0.94693713,
+            "helper-amortized-512": 0.93617926,
+            "helper-width-1-512": 0.87957926,
+            "helper-width-2-512": 0.85615161,
+            "helper-width-4-512": 0.73557192
+          }
+        },
+        "meeting/guarded": {
+          "speedup": 1.005134,
+          "blocks": [
+            0.992259,
+            1.018923
+          ],
+          "wins": 15,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.95758463,
+            "helper-early-8": 0.97476115,
+            "helper-misled-8": 0.97053373,
+            "helper-pace-8": 0.96580896,
+            "helper-width-1-8": 0.99331746,
+            "helper-early-64": 0.91913801,
+            "helper-misled-64": 0.94042985,
+            "helper-amortized-64": 0.76620664,
+            "helper-width-2-64": 0.97884808,
+            "helper-amortized-512": 0.87708663,
+            "helper-width-1-512": 0.74702885,
+            "helper-width-2-512": 0.85271172
+          }
+        },
+        "meeting/guarded4": {
+          "speedup": 0.945651,
+          "blocks": [
+            0.956837,
+            0.933874
+          ],
+          "wins": 4,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.89049155,
+            "helper-early-8": 0.99399938,
+            "helper-transpose-8": 0.96176946,
+            "helper-misled-8": 0.93968261,
+            "helper-pace-8": 0.90458801,
+            "helper-amortized-8": 0.87892433,
+            "helper-width-1-8": 0.8450746,
+            "helper-width-2-8": 0.93141781,
+            "helper-width-4-8": 0.96139336,
+            "helper-late-64": 0.9130321,
+            "helper-early-64": 0.95277057,
+            "helper-transpose-64": 0.99325652,
+            "helper-misled-64": 0.90059458,
+            "helper-pace-64": 0.97168104,
+            "helper-amortized-64": 0.86872367,
+            "helper-width-1-64": 0.96985691,
+            "helper-width-2-64": 0.90412173,
+            "helper-width-4-64": 0.81110724,
+            "helper-pace-512": 0.98157001,
+            "helper-amortized-512": 0.91600134,
+            "helper-width-1-512": 0.91696205,
+            "helper-width-2-512": 0.80952922,
+            "helper-width-4-512": 0.68387457
+          }
+        },
+        "meeting/guarded16": {
+          "speedup": 0.996186,
+          "blocks": [
+            1.039499,
+            0.953256
+          ],
+          "wins": 8,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.94606743,
+            "helper-transpose-8": 0.97358972,
+            "helper-misled-8": 0.99421484,
+            "helper-pace-8": 0.87791995,
+            "helper-amortized-8": 0.97248031,
+            "helper-width-1-8": 0.98184498,
+            "helper-width-2-8": 0.97582015,
+            "helper-width-4-8": 0.95684927,
+            "helper-late-64": 0.98905148,
+            "helper-early-64": 0.92845466,
+            "helper-misled-64": 0.99045621,
+            "helper-amortized-64": 0.91275453,
+            "helper-width-2-64": 0.99025294,
+            "helper-width-4-64": 0.94889118,
+            "helper-pace-512": 0.98591602,
+            "helper-amortized-512": 0.93254622,
+            "helper-width-1-512": 0.96085995,
+            "helper-width-2-512": 0.88257337,
+            "helper-width-4-512": 0.83760263
+          }
+        },
+        "relay-meeting/frontier4": {
+          "speedup": 0.963992,
+          "blocks": [
+            0.981863,
+            0.946841
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.89075839,
+            "helper-transpose-8": 0.88397141,
+            "helper-misled-8": 0.94737179,
+            "helper-pace-8": 0.96715138,
+            "helper-amortized-8": 0.93516094,
+            "helper-width-1-8": 0.86835297,
+            "helper-width-4-8": 0.95836925,
+            "helper-late-64": 0.95337649,
+            "helper-early-64": 0.98515181,
+            "helper-transpose-64": 0.95613107,
+            "helper-misled-64": 0.92879827,
+            "helper-width-1-64": 0.87495307,
+            "helper-width-2-64": 0.96961082,
+            "helper-width-4-64": 0.97397698,
+            "helper-late-512": 0.96345677,
+            "helper-transpose-512": 0.96903813,
+            "helper-misled-512": 0.89634209,
+            "helper-pace-512": 0.978526,
+            "helper-width-1-512": 0.96921616,
+            "helper-width-2-512": 0.98224449
+          }
+        },
+        "frontier4/frontier16": {
+          "speedup": 1.032879,
+          "blocks": [
+            1.015459,
+            1.049414
+          ],
+          "wins": 18,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.9823658,
+            "helper-early-64": 0.92701922,
+            "helper-transpose-64": 0.97213482,
+            "helper-pace-64": 0.98338224,
+            "helper-amortized-64": 0.93168136,
+            "helper-width-4-64": 0.96230861,
+            "helper-early-512": 0.97420325,
+            "helper-transpose-512": 0.95536408,
+            "helper-amortized-512": 0.96712303
+          }
+        },
+        "frontier4/guarded": {
+          "speedup": 1.014587,
+          "blocks": [
+            0.961663,
+            1.07226
+          ],
+          "wins": 17,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.95483468,
+            "helper-misled-8": 0.99469935,
+            "helper-width-2-8": 0.94327138,
+            "helper-early-64": 0.95946106,
+            "helper-misled-64": 0.99208979,
+            "helper-amortized-64": 0.77258882,
+            "helper-width-2-64": 0.95710823,
+            "helper-amortized-512": 0.87164988,
+            "helper-width-1-512": 0.75193366,
+            "helper-width-2-512": 0.82365884
+          }
+        },
+        "assist-meeting/guarded": {
+          "speedup": 0.991431,
+          "blocks": [
+            0.946451,
+            1.040921
+          ],
+          "wins": 11,
+          "ties": 0,
+          "slower": {
+            "helper-early-8": 0.98104193,
+            "helper-misled-8": 0.87831387,
+            "helper-pace-8": 0.94922891,
+            "helper-width-1-8": 0.99029169,
+            "helper-width-2-8": 0.99605245,
+            "helper-late-64": 0.94816209,
+            "helper-early-64": 0.8574013,
+            "helper-misled-64": 0.95331243,
+            "helper-amortized-64": 0.96434382,
+            "helper-width-1-64": 0.99562712,
+            "helper-late-512": 0.98391651,
+            "helper-early-512": 0.97285766,
+            "helper-transpose-512": 0.89169036,
+            "helper-amortized-512": 0.98729635,
+            "helper-width-1-512": 0.99240782,
+            "helper-width-4-512": 0.9881462
+          }
+        },
+        "assist-quarter/guarded4": {
+          "speedup": 0.957313,
+          "blocks": [
+            0.949322,
+            0.966004
+          ],
+          "wins": 6,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.92816601,
+            "helper-transpose-8": 0.94653057,
+            "helper-misled-8": 0.89168089,
+            "helper-pace-8": 0.9058533,
+            "helper-amortized-8": 0.88298221,
+            "helper-width-1-8": 0.86226248,
+            "helper-width-2-8": 0.96134526,
+            "helper-width-4-8": 0.98269963,
+            "helper-late-64": 0.8874821,
+            "helper-early-64": 0.94594938,
+            "helper-transpose-64": 0.98439181,
+            "helper-misled-64": 0.96681253,
+            "helper-width-1-64": 0.91769156,
+            "helper-width-2-64": 0.95356782,
+            "helper-width-4-64": 0.91917695,
+            "helper-early-512": 0.93829974,
+            "helper-transpose-512": 0.99182354,
+            "helper-misled-512": 0.98125109,
+            "helper-amortized-512": 0.97844652,
+            "helper-width-2-512": 0.94554423,
+            "helper-width-4-512": 0.92971816
+          }
+        },
+        "guarded/guarded4": {
+          "speedup": 0.940821,
+          "blocks": [
+            0.964302,
+            0.91653
+          ],
+          "wins": 7,
+          "ties": 0,
+          "slower": {
+            "helper-late-8": 0.92993509,
+            "helper-transpose-8": 0.9285912,
+            "helper-misled-8": 0.96821221,
+            "helper-pace-8": 0.93661175,
+            "helper-amortized-8": 0.84132334,
+            "helper-width-1-8": 0.85075983,
+            "helper-width-2-8": 0.92174335,
+            "helper-width-4-8": 0.91495224,
+            "helper-late-64": 0.88835024,
+            "helper-transpose-64": 0.92294944,
+            "helper-misled-64": 0.95764142,
+            "helper-pace-64": 0.90331627,
+            "helper-width-1-64": 0.96712795,
+            "helper-width-2-64": 0.92365888,
+            "helper-width-4-64": 0.78079614,
+            "helper-early-512": 0.91762959,
+            "helper-misled-512": 0.98950401,
+            "helper-pace-512": 0.97114387,
+            "helper-width-2-512": 0.94935861,
+            "helper-width-4-512": 0.61551677
+          }
+        },
+        "guarded4/guarded16": {
+          "speedup": 1.053439,
+          "blocks": [
+            1.086391,
+            1.020755
+          ],
+          "wins": 24,
+          "ties": 0,
+          "slower": {
+            "helper-pace-8": 0.9705191,
+            "helper-width-4-8": 0.99527343,
+            "helper-early-64": 0.97447873
+          }
+        }
+      }
+    }
+  }
+}

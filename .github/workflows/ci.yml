@@ -228,6 +228,11 @@ jobs:
           cmp bench/results/crj-passive-relay/summary.json "$RUNNER_TEMP/crj-passive-relay.json"
           python3 -B bench/vldb/crj/relay_effects.py bench/results/crj-passive-relay > "$RUNNER_TEMP/relay-effects.json"
           cmp bench/results/crj-passive-relay/effects.json "$RUNNER_TEMP/relay-effects.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-frontier-helpers > "$RUNNER_TEMP/crj-frontier-helpers.json"
+          cmp bench/results/crj-frontier-helpers/summary.json "$RUNNER_TEMP/crj-frontier-helpers.json"
+          python3 -B bench/vldb/crj/helper_effects.py bench/results/crj-frontier-helpers > "$RUNNER_TEMP/helper-effects.json"
+          cmp bench/results/crj-frontier-helpers/effects.json "$RUNNER_TEMP/helper-effects.json"
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_helper_effects.py
           python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-fan-gcp > "$RUNNER_TEMP/crj-fan-gcp.json"
           cmp bench/results/crj-fan-gcp/summary.json "$RUNNER_TEMP/crj-fan-gcp.json"
           python3 -B bench/vldb/crj/fan_effects.py bench/results/crj-fan-gcp > "$RUNNER_TEMP/fan-effects.json"
