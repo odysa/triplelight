@@ -78,6 +78,7 @@ pub(super) enum Mode {
     Bid { wide: bool, tariff: Tariff },
     Sink { wide: bool, solo: bool }, Spokes { wide: bool, contacts: Contacts }, Assist(Assistance), Frontier, WideFrontier, Cited, WideCited,
     Observe, Forward, Reverse, Heuristic, Independent, Paired, Meeting, Auto, Hub, Two, Deferred(Opening),
+    Cover { reverse: bool }, Matched,
     Seal { meeting: bool },
     Residual { meeting: bool, relay: bool },
     Arena { meeting: bool, seal: bool },
@@ -95,11 +96,15 @@ impl Mode {
     }
 
     pub(super) fn staged(self) -> bool {
+        self.dependent() || matches!(self, Self::Cover { .. } | Self::Matched)
+    }
+
+    pub(super) fn dependent(self) -> bool {
         matches!(self, Self::Sink { .. } | Self::Bid { .. } | Self::Cycle { .. })
     }
 
     pub(super) fn cites(self) -> bool {
-        self.staged() || matches!(self, Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
+        self.dependent() || matches!(self, Self::Spokes { .. } | Self::Cited | Self::WideCited | Self::Assist(Assistance::Cited))
     }
 
     pub(super) fn frontier(self) -> Option<usize> {
@@ -123,6 +128,9 @@ impl Mode {
             "independent" => Self::Independent,
             "paired" => Self::Paired,
             "meeting" => Self::Meeting,
+            "cover" => Self::Cover { reverse: false },
+            "cover-reverse" => Self::Cover { reverse: true },
+            "matched" => Self::Matched,
             "auto" => Self::Auto,
             "defer-forward" => Self::Deferred(Opening::Forward),
             "defer-reverse" => Self::Deferred(Opening::Reverse),
@@ -256,6 +264,9 @@ impl Mode {
             Self::Independent => "independent",
             Self::Paired => "paired",
             Self::Meeting => "meeting",
+            Self::Cover { reverse: false } => "cover",
+            Self::Cover { reverse: true } => "cover-reverse",
+            Self::Matched => "matched",
             Self::Auto => "auto",
             Self::Deferred(Opening::Forward) => "defer-forward",
             Self::Deferred(Opening::Reverse) => "defer-reverse",

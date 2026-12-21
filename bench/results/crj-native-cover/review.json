@@ -1,0 +1,1241 @@
+{
+  "attempts": 3840,
+  "cells": {
+    "held-1": {
+      "cover": {
+        "completed": {
+          "edges": 270370,
+          "events": 282827,
+          "matched_pairs": 895,
+          "matching_passes": 95,
+          "matching_probes": 9631,
+          "max_peak_bytes": 238096,
+          "rounds": 282827
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-16": 4060,
+            "dense-64": 262012,
+            "direct-16": -16,
+            "direct-256": -256,
+            "direct-64": -64,
+            "disjoint-16": -48,
+            "disjoint-256": -768,
+            "disjoint-64": -192,
+            "duplicates-16": -6,
+            "duplicates-256": -6,
+            "duplicates-64": -6,
+            "empty-column-16": -1,
+            "empty-column-256": -1,
+            "empty-column-64": -1,
+            "empty-row-16": -1,
+            "empty-row-256": -1,
+            "empty-row-64": -1,
+            "hub-16": 13,
+            "hub-256": 253,
+            "hub-64": 61,
+            "identity-16": -2,
+            "identity-256": -2,
+            "identity-64": -2,
+            "long-inverse-16": 16,
+            "long-inverse-64": 64,
+            "mixed-late-center-16": -66,
+            "mixed-late-center-256": -1026,
+            "mixed-late-center-64": -258,
+            "nonempty-return-16": 44,
+            "nonempty-return-256": 764,
+            "nonempty-return-64": 188,
+            "sorted-16": -6,
+            "sorted-256": -6,
+            "sorted-64": -6
+          },
+          "counts": {
+            "equal": 12,
+            "less": 24,
+            "more": 10
+          }
+        },
+        "states": {
+          "capacity": 2,
+          "eligible": 46,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "cover-reverse": {
+        "completed": {
+          "edges": 270370,
+          "events": 282827,
+          "matched_pairs": 895,
+          "matching_passes": 95,
+          "matching_probes": 10524,
+          "max_peak_bytes": 238096,
+          "rounds": 282827
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-16": 4060,
+            "dense-64": 262012,
+            "direct-16": -16,
+            "direct-256": -256,
+            "direct-64": -64,
+            "disjoint-16": -48,
+            "disjoint-256": -768,
+            "disjoint-64": -192,
+            "duplicates-16": -6,
+            "duplicates-256": -6,
+            "duplicates-64": -6,
+            "empty-column-16": -1,
+            "empty-column-256": -1,
+            "empty-column-64": -1,
+            "empty-row-16": -1,
+            "empty-row-256": -1,
+            "empty-row-64": -1,
+            "hub-16": 13,
+            "hub-256": 253,
+            "hub-64": 61,
+            "identity-16": -2,
+            "identity-256": -2,
+            "identity-64": -2,
+            "long-inverse-16": 16,
+            "long-inverse-64": 64,
+            "mixed-late-center-16": -66,
+            "mixed-late-center-256": -1026,
+            "mixed-late-center-64": -258,
+            "nonempty-return-16": 44,
+            "nonempty-return-256": 764,
+            "nonempty-return-64": 188,
+            "sorted-16": -6,
+            "sorted-256": -6,
+            "sorted-64": -6
+          },
+          "counts": {
+            "equal": 12,
+            "less": 24,
+            "more": 10
+          }
+        },
+        "states": {
+          "capacity": 2,
+          "eligible": 46,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "disabled": {
+        "completed": {},
+        "states": {
+          "disabled": 54
+        }
+      },
+      "forward": {
+        "completed": {
+          "edges": 278063,
+          "events": 299006,
+          "max_peak_bytes": 241672,
+          "rounds": 299006
+        },
+        "states": {
+          "capacity": 4,
+          "eligible": 44,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "heuristic": {
+        "completed": {
+          "edges": 26529,
+          "events": 46880,
+          "max_peak_bytes": 241672,
+          "rounds": 46880
+        },
+        "states": {
+          "capacity": 4,
+          "eligible": 44,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "independent": {
+        "completed": {
+          "edges": 914664,
+          "events": 1623918,
+          "max_peak_bytes": 106560,
+          "rounds": 811959
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "matched": {
+        "completed": {
+          "edges": 10618,
+          "events": 20080,
+          "matched_pairs": 1151,
+          "matching_passes": 97,
+          "matching_probes": 10399,
+          "max_peak_bytes": 208912,
+          "rounds": 10040
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "cross-16": 2,
+            "cross-256": 2,
+            "cross-64": 2,
+            "geometric-16": 6,
+            "geometric-256": 86,
+            "geometric-64": 22,
+            "mixed-16": 66,
+            "mixed-256": 1026,
+            "mixed-64": 258
+          },
+          "counts": {
+            "equal": 38,
+            "more": 9
+          }
+        },
+        "states": {
+          "capacity": 1,
+          "eligible": 47,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "meeting": {
+        "completed": {
+          "edges": 9886,
+          "events": 18610,
+          "max_peak_bytes": 208904,
+          "rounds": 9305
+        },
+        "states": {
+          "capacity": 1,
+          "eligible": 47,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "paired": {
+        "completed": {
+          "edges": 27456,
+          "events": 41122,
+          "max_peak_bytes": 405512,
+          "rounds": 20561
+        },
+        "states": {
+          "capacity": 2,
+          "eligible": 46,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "reverse": {
+        "completed": {
+          "edges": 22263,
+          "events": 38264,
+          "max_peak_bytes": 249872,
+          "rounds": 38264
+        },
+        "states": {
+          "capacity": 4,
+          "eligible": 44,
+          "fixed": 3,
+          "same": 3
+        }
+      }
+    },
+    "held-32": {
+      "cover": {
+        "completed": {
+          "edges": 17047842,
+          "events": 17191371,
+          "matched_pairs": 1407,
+          "matching_passes": 99,
+          "matching_probes": 10911,
+          "max_peak_bytes": 3704896,
+          "rounds": 17191371
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-16": 4060,
+            "dense-256": 16776700,
+            "dense-64": 262012,
+            "direct-16": -16,
+            "direct-256": -256,
+            "direct-64": -64,
+            "disjoint-16": -48,
+            "disjoint-256": -768,
+            "disjoint-64": -192,
+            "duplicates-16": -6,
+            "duplicates-256": -6,
+            "duplicates-64": -6,
+            "empty-column-16": -1,
+            "empty-column-256": -1,
+            "empty-column-64": -1,
+            "empty-row-16": -1,
+            "empty-row-256": -1,
+            "empty-row-64": -1,
+            "hub-16": 13,
+            "hub-256": 253,
+            "hub-64": 61,
+            "identity-16": -2,
+            "identity-256": -2,
+            "identity-64": -2,
+            "long-inverse-16": 16,
+            "long-inverse-256": 256,
+            "long-inverse-64": 64,
+            "mixed-late-center-16": -66,
+            "mixed-late-center-256": -1026,
+            "mixed-late-center-64": -258,
+            "nonempty-return-16": 44,
+            "nonempty-return-256": 764,
+            "nonempty-return-64": 188,
+            "sorted-16": -6,
+            "sorted-256": -6,
+            "sorted-64": -6
+          },
+          "counts": {
+            "equal": 12,
+            "less": 24,
+            "more": 12
+          }
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "cover-reverse": {
+        "completed": {
+          "edges": 17047842,
+          "events": 17191371,
+          "matched_pairs": 1407,
+          "matching_passes": 99,
+          "matching_probes": 12318,
+          "max_peak_bytes": 3704896,
+          "rounds": 17191371
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-16": 4060,
+            "dense-256": 16776700,
+            "dense-64": 262012,
+            "direct-16": -16,
+            "direct-256": -256,
+            "direct-64": -64,
+            "disjoint-16": -48,
+            "disjoint-256": -768,
+            "disjoint-64": -192,
+            "duplicates-16": -6,
+            "duplicates-256": -6,
+            "duplicates-64": -6,
+            "empty-column-16": -1,
+            "empty-column-256": -1,
+            "empty-column-64": -1,
+            "empty-row-16": -1,
+            "empty-row-256": -1,
+            "empty-row-64": -1,
+            "hub-16": 13,
+            "hub-256": 253,
+            "hub-64": 61,
+            "identity-16": -2,
+            "identity-256": -2,
+            "identity-64": -2,
+            "long-inverse-16": 16,
+            "long-inverse-256": 256,
+            "long-inverse-64": 64,
+            "mixed-late-center-16": -66,
+            "mixed-late-center-256": -1026,
+            "mixed-late-center-64": -258,
+            "nonempty-return-16": 44,
+            "nonempty-return-256": 764,
+            "nonempty-return-64": 188,
+            "sorted-16": -6,
+            "sorted-256": -6,
+            "sorted-64": -6
+          },
+          "counts": {
+            "equal": 12,
+            "less": 24,
+            "more": 12
+          }
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "disabled": {
+        "completed": {},
+        "states": {
+          "disabled": 54
+        }
+      },
+      "forward": {
+        "completed": {
+          "edges": 17186607,
+          "events": 17470206,
+          "max_peak_bytes": 3719200,
+          "rounds": 17470206
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "heuristic": {
+        "completed": {
+          "edges": 386595,
+          "events": 669858,
+          "max_peak_bytes": 3719200,
+          "rounds": 669858
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "independent": {
+        "completed": {
+          "edges": 914664,
+          "events": 1623918,
+          "max_peak_bytes": 106560,
+          "rounds": 811959
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "matched": {
+        "completed": {
+          "edges": 76410,
+          "events": 151152,
+          "matched_pairs": 1407,
+          "matching_passes": 99,
+          "matching_probes": 10911,
+          "max_peak_bytes": 3194944,
+          "rounds": 75576
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "cross-16": 2,
+            "cross-256": 2,
+            "cross-64": 2,
+            "geometric-16": 6,
+            "geometric-256": 86,
+            "geometric-64": 22,
+            "mixed-16": 66,
+            "mixed-256": 1026,
+            "mixed-64": 258
+          },
+          "counts": {
+            "equal": 39,
+            "more": 9
+          }
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "meeting": {
+        "completed": {
+          "edges": 75678,
+          "events": 149682,
+          "max_peak_bytes": 3194912,
+          "rounds": 74841
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "paired": {
+        "completed": {
+          "edges": 354885,
+          "events": 500136,
+          "max_peak_bytes": 6340640,
+          "rounds": 250068
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "reverse": {
+        "completed": {
+          "edges": 317049,
+          "events": 530427,
+          "max_peak_bytes": 3752000,
+          "rounds": 530427
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      }
+    },
+    "tiny-32": {
+      "cover": {
+        "completed": {
+          "edges": 122,
+          "events": 217,
+          "matched_pairs": 37,
+          "matching_passes": 33,
+          "matching_probes": 165,
+          "max_peak_bytes": 2000,
+          "rounds": 217
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-4": 52,
+            "direct-4": -4,
+            "disjoint-4": -12,
+            "duplicates-4": -6,
+            "empty-column-4": -1,
+            "empty-row-4": -1,
+            "hub-4": 1,
+            "identity-4": -2,
+            "long-inverse-4": 4,
+            "mixed-late-center-4": -18,
+            "nonempty-return-4": 8,
+            "sorted-4": -6
+          },
+          "counts": {
+            "equal": 4,
+            "less": 8,
+            "more": 4
+          }
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "cover-reverse": {
+        "completed": {
+          "edges": 122,
+          "events": 217,
+          "matched_pairs": 37,
+          "matching_passes": 33,
+          "matching_probes": 202,
+          "max_peak_bytes": 2000,
+          "rounds": 217
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-4": 52,
+            "direct-4": -4,
+            "disjoint-4": -12,
+            "duplicates-4": -6,
+            "empty-column-4": -1,
+            "empty-row-4": -1,
+            "hub-4": 1,
+            "identity-4": -2,
+            "long-inverse-4": 4,
+            "mixed-late-center-4": -18,
+            "nonempty-return-4": 8,
+            "sorted-4": -6
+          },
+          "counts": {
+            "equal": 4,
+            "less": 8,
+            "more": 4
+          }
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "disabled": {
+        "completed": {},
+        "states": {
+          "disabled": 18
+        }
+      },
+      "forward": {
+        "completed": {
+          "edges": 141,
+          "events": 262,
+          "max_peak_bytes": 2216,
+          "rounds": 262
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "heuristic": {
+        "completed": {
+          "edges": 123,
+          "events": 240,
+          "max_peak_bytes": 2216,
+          "rounds": 240
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "independent": {
+        "completed": {
+          "edges": 304,
+          "events": 590,
+          "max_peak_bytes": 2312,
+          "rounds": 295
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "matched": {
+        "completed": {
+          "edges": 118,
+          "events": 224,
+          "matched_pairs": 37,
+          "matching_passes": 33,
+          "matching_probes": 165,
+          "max_peak_bytes": 2320,
+          "rounds": 112
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "cross-4": 2,
+            "geometric-4": 2,
+            "mixed-4": 18
+          },
+          "counts": {
+            "equal": 13,
+            "more": 3
+          }
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "meeting": {
+        "completed": {
+          "edges": 108,
+          "events": 202,
+          "max_peak_bytes": 2312,
+          "rounds": 101
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "paired": {
+        "completed": {
+          "edges": 167,
+          "events": 296,
+          "max_peak_bytes": 2568,
+          "rounds": 148
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      },
+      "reverse": {
+        "completed": {
+          "edges": 113,
+          "events": 215,
+          "max_peak_bytes": 2216,
+          "rounds": 215
+        },
+        "states": {
+          "eligible": 16,
+          "fixed": 1,
+          "same": 1
+        }
+      }
+    },
+    "tradeoff-1": {
+      "cover": {
+        "completed": {
+          "edges": 9104,
+          "events": 18624,
+          "matched_pairs": 416,
+          "matching_passes": 10,
+          "matching_probes": 832,
+          "max_peak_bytes": 238096,
+          "rounds": 18624
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "tradeoff-forward-16": 272,
+            "tradeoff-forward-64": 6208,
+            "tradeoff-reverse-16": -144,
+            "tradeoff-reverse-256": -8448,
+            "tradeoff-reverse-64": -1088
+          },
+          "counts": {
+            "less": 3,
+            "more": 2
+          }
+        },
+        "states": {
+          "capacity": 1,
+          "eligible": 5
+        }
+      },
+      "cover-reverse": {
+        "completed": {
+          "edges": 9104,
+          "events": 18624,
+          "matched_pairs": 416,
+          "matching_passes": 10,
+          "matching_probes": 832,
+          "max_peak_bytes": 238096,
+          "rounds": 18624
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "tradeoff-forward-16": -144,
+            "tradeoff-forward-256": -8448,
+            "tradeoff-forward-64": -1088,
+            "tradeoff-reverse-16": 272,
+            "tradeoff-reverse-64": 6208
+          },
+          "counts": {
+            "less": 3,
+            "more": 2
+          }
+        },
+        "states": {
+          "capacity": 1,
+          "eligible": 5
+        }
+      },
+      "disabled": {
+        "completed": {},
+        "states": {
+          "disabled": 6
+        }
+      },
+      "forward": {
+        "completed": {
+          "edges": 9104,
+          "events": 18624,
+          "max_peak_bytes": 241672,
+          "rounds": 18624
+        },
+        "states": {
+          "capacity": 1,
+          "eligible": 5
+        }
+      },
+      "heuristic": {
+        "completed": {
+          "edges": 8864,
+          "events": 17888,
+          "max_peak_bytes": 241672,
+          "rounds": 17888
+        },
+        "states": {
+          "capacity": 2,
+          "eligible": 4
+        }
+      },
+      "independent": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "max_peak_bytes": 53408,
+          "rounds": 19360
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "matched": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "matched_pairs": 672,
+          "matching_passes": 12,
+          "matching_probes": 1344,
+          "max_peak_bytes": 376896,
+          "rounds": 19360
+        },
+        "events_vs_meeting": {
+          "changes": {},
+          "counts": {
+            "equal": 6
+          }
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "meeting": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "max_peak_bytes": 376864,
+          "rounds": 19360
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "paired": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "max_peak_bytes": 376864,
+          "rounds": 19360
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "reverse": {
+        "completed": {
+          "edges": 9104,
+          "events": 18624,
+          "max_peak_bytes": 241672,
+          "rounds": 18624
+        },
+        "states": {
+          "capacity": 1,
+          "eligible": 5
+        }
+      }
+    },
+    "tradeoff-32": {
+      "cover": {
+        "completed": {
+          "edges": 74896,
+          "events": 150464,
+          "matched_pairs": 672,
+          "matching_passes": 12,
+          "matching_probes": 1344,
+          "max_peak_bytes": 3704896,
+          "rounds": 150464
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "tradeoff-forward-16": 272,
+            "tradeoff-forward-256": 114944,
+            "tradeoff-forward-64": 6208,
+            "tradeoff-reverse-16": -144,
+            "tradeoff-reverse-256": -8448,
+            "tradeoff-reverse-64": -1088
+          },
+          "counts": {
+            "less": 3,
+            "more": 3
+          }
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "cover-reverse": {
+        "completed": {
+          "edges": 74896,
+          "events": 150464,
+          "matched_pairs": 672,
+          "matching_passes": 12,
+          "matching_probes": 1344,
+          "max_peak_bytes": 3704896,
+          "rounds": 150464
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "tradeoff-forward-16": -144,
+            "tradeoff-forward-256": -8448,
+            "tradeoff-forward-64": -1088,
+            "tradeoff-reverse-16": 272,
+            "tradeoff-reverse-256": 114944,
+            "tradeoff-reverse-64": 6208
+          },
+          "counts": {
+            "less": 3,
+            "more": 3
+          }
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "disabled": {
+        "completed": {},
+        "states": {
+          "disabled": 6
+        }
+      },
+      "forward": {
+        "completed": {
+          "edges": 74896,
+          "events": 150464,
+          "max_peak_bytes": 3719200,
+          "rounds": 150464
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "heuristic": {
+        "completed": {
+          "edges": 140448,
+          "events": 281568,
+          "max_peak_bytes": 3719200,
+          "rounds": 281568
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "independent": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "max_peak_bytes": 53408,
+          "rounds": 19360
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "matched": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "matched_pairs": 672,
+          "matching_passes": 12,
+          "matching_probes": 1344,
+          "max_peak_bytes": 376896,
+          "rounds": 19360
+        },
+        "events_vs_meeting": {
+          "changes": {},
+          "counts": {
+            "equal": 6
+          }
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "meeting": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "max_peak_bytes": 376864,
+          "rounds": 19360
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "paired": {
+        "completed": {
+          "edges": 28032,
+          "events": 38720,
+          "max_peak_bytes": 376864,
+          "rounds": 19360
+        },
+        "states": {
+          "eligible": 6
+        }
+      },
+      "reverse": {
+        "completed": {
+          "edges": 74896,
+          "events": 150464,
+          "max_peak_bytes": 3719200,
+          "rounds": 150464
+        },
+        "states": {
+          "eligible": 6
+        }
+      }
+    },
+    "train-32": {
+      "cover": {
+        "completed": {
+          "edges": 2132634,
+          "events": 2169483,
+          "matched_pairs": 735,
+          "matching_passes": 99,
+          "matching_probes": 5523,
+          "max_peak_bytes": 934944,
+          "rounds": 2169483
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-128": 2096892,
+            "dense-32": 32700,
+            "dense-8": 492,
+            "direct-128": -128,
+            "direct-32": -32,
+            "direct-8": -8,
+            "disjoint-128": -384,
+            "disjoint-32": -96,
+            "disjoint-8": -24,
+            "duplicates-128": -6,
+            "duplicates-32": -6,
+            "duplicates-8": -6,
+            "empty-column-128": -1,
+            "empty-column-32": -1,
+            "empty-column-8": -1,
+            "empty-row-128": -1,
+            "empty-row-32": -1,
+            "empty-row-8": -1,
+            "hub-128": 125,
+            "hub-32": 29,
+            "hub-8": 5,
+            "identity-128": -2,
+            "identity-32": -2,
+            "identity-8": -2,
+            "long-inverse-128": 128,
+            "long-inverse-32": 32,
+            "long-inverse-8": 8,
+            "mixed-late-center-128": -514,
+            "mixed-late-center-32": -130,
+            "mixed-late-center-8": -34,
+            "nonempty-return-128": 380,
+            "nonempty-return-32": 92,
+            "nonempty-return-8": 20,
+            "sorted-128": -6,
+            "sorted-32": -6,
+            "sorted-8": -6
+          },
+          "counts": {
+            "equal": 12,
+            "less": 24,
+            "more": 12
+          }
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "cover-reverse": {
+        "completed": {
+          "edges": 2132634,
+          "events": 2169483,
+          "matched_pairs": 735,
+          "matching_passes": 99,
+          "matching_probes": 6258,
+          "max_peak_bytes": 934944,
+          "rounds": 2169483
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "dense-128": 2096892,
+            "dense-32": 32700,
+            "dense-8": 492,
+            "direct-128": -128,
+            "direct-32": -32,
+            "direct-8": -8,
+            "disjoint-128": -384,
+            "disjoint-32": -96,
+            "disjoint-8": -24,
+            "duplicates-128": -6,
+            "duplicates-32": -6,
+            "duplicates-8": -6,
+            "empty-column-128": -1,
+            "empty-column-32": -1,
+            "empty-column-8": -1,
+            "empty-row-128": -1,
+            "empty-row-32": -1,
+            "empty-row-8": -1,
+            "hub-128": 125,
+            "hub-32": 29,
+            "hub-8": 5,
+            "identity-128": -2,
+            "identity-32": -2,
+            "identity-8": -2,
+            "long-inverse-128": 128,
+            "long-inverse-32": 32,
+            "long-inverse-8": 8,
+            "mixed-late-center-128": -514,
+            "mixed-late-center-32": -130,
+            "mixed-late-center-8": -34,
+            "nonempty-return-128": 380,
+            "nonempty-return-32": 92,
+            "nonempty-return-8": 20,
+            "sorted-128": -6,
+            "sorted-32": -6,
+            "sorted-8": -6
+          },
+          "counts": {
+            "equal": 12,
+            "less": 24,
+            "more": 12
+          }
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "disabled": {
+        "completed": {},
+        "states": {
+          "disabled": 54
+        }
+      },
+      "forward": {
+        "completed": {
+          "edges": 2167071,
+          "events": 2238993,
+          "max_peak_bytes": 942096,
+          "rounds": 2238993
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "heuristic": {
+        "completed": {
+          "edges": 97215,
+          "events": 168969,
+          "max_peak_bytes": 942096,
+          "rounds": 168969
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "independent": {
+        "completed": {
+          "edges": 230232,
+          "events": 410130,
+          "max_peak_bytes": 53280,
+          "rounds": 205065
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "matched": {
+        "completed": {
+          "edges": 20769,
+          "events": 40716,
+          "matched_pairs": 735,
+          "matching_passes": 99,
+          "matching_probes": 5523,
+          "max_peak_bytes": 811040,
+          "rounds": 20358
+        },
+        "events_vs_meeting": {
+          "changes": {
+            "cross-128": 2,
+            "cross-32": 2,
+            "cross-8": 2,
+            "geometric-128": 42,
+            "geometric-32": 10,
+            "geometric-8": 2,
+            "mixed-128": 514,
+            "mixed-32": 130,
+            "mixed-8": 34
+          },
+          "counts": {
+            "equal": 39,
+            "more": 9
+          }
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "meeting": {
+        "completed": {
+          "edges": 20406,
+          "events": 39978,
+          "max_peak_bytes": 811024,
+          "rounds": 19989
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "paired": {
+        "completed": {
+          "edges": 90117,
+          "events": 127848,
+          "max_peak_bytes": 1597456,
+          "rounds": 63924
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      },
+      "reverse": {
+        "completed": {
+          "edges": 79917,
+          "events": 134202,
+          "max_peak_bytes": 958496,
+          "rounds": 134202
+        },
+        "states": {
+          "eligible": 48,
+          "fixed": 3,
+          "same": 3
+        }
+      }
+    }
+  },
+  "typed": 3840,
+  "workers": {
+    "codegen_units": 16,
+    "exporter": "1fcb4e1266978bed3b902472dfa01fee6f361ddf0b8916f139e48b199bbf05f5",
+    "http": "1d9e15a51f5c08927fdacc92510dd708030677d7941ecfd6315c036ee44efda9",
+    "ids": "fdff7409e144a38dd74576920d6119670f469179c99013a4a5561ad7b188080d",
+    "lto": false,
+    "revision": "c666b093f939c874e356fdfaa3f3d461a6c33818",
+    "toolchain": [
+      "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "binary: rustc",
+      "commit-hash: 0ef1bc386059596dada8fb65b50425aab2ea637a",
+      "commit-date: 2026-11-09",
+      "host: aarch64-apple-darwin",
+      "release: 1.100.0",
+      "LLVM version: 23.1.5"
+    ],
+    "tree": "e16e29ddb2952452cbbbc11c624d7b8340d57b25"
+  }
+}
