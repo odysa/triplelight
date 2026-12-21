@@ -2,6 +2,7 @@
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
 mod intersect;
+mod live;
 mod route;
 mod shape;
 mod stream;
@@ -22,6 +23,7 @@ const MAX_ATOMS: usize = 16;
 #[derive(Clone, Copy)]
 enum Mode {
     Direct,
+    DirectPacked,
     Exceptions,
     Auto,
     Race,
@@ -35,6 +37,7 @@ enum Mode {
 impl Mode {
     fn configured() -> Option<Self> {
         match std::env::var("TL_OPTIONAL_MASS").as_deref() {
+            Ok("direct") if Self::packed_requested() => Some(Self::DirectPacked),
             Ok("direct") => Some(Self::Direct),
             Ok("exceptions") => Some(Self::Exceptions),
             Ok("auto") => Some(Self::Auto),
@@ -54,7 +57,10 @@ impl Mode {
     }
 
     fn packed(self) -> bool {
-        matches!(self, Self::JoinedPacked | Self::FollowPacked)
+        matches!(
+            self,
+            Self::DirectPacked | Self::JoinedPacked | Self::FollowPacked
+        )
     }
 
     fn follows(self) -> bool {
@@ -62,7 +68,11 @@ impl Mode {
     }
 
     fn joins(self) -> bool {
-        matches!(self, Self::Joined | Self::Follow) || self.packed()
+        matches!(self, Self::Joined | Self::JoinedPacked) || self.follows()
+    }
+
+    fn consumes_roots(self) -> bool {
+        self.joins() || matches!(self, Self::DirectPacked)
     }
 
     fn merges(self) -> bool {
@@ -132,7 +142,7 @@ impl Work {
             t.note("sources", self.sources);
             t.note("aliases", self.aliases);
         }
-        if mode.joins() {
+        if mode.consumes_roots() {
             t.note("joined", self.joined);
             t.note("live", self.live);
             t.note("base_probes", self.base_probes);

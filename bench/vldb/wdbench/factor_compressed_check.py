@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from math import prod
 
 from audit_pack import uint
-from factor_compressed import ROOT_FIELDS, STORAGE
+from factor_compressed import LIVE_FIELDS, ROOT_FIELDS, STORAGE
 from factor_compressed_cases import ORDERS, POLICIES
 from factor_follow_panel import coupled
 from factor_race_report import probes
@@ -173,44 +173,69 @@ def storage(events, status, expected):
     return projection(events, status, len(expected.sizes), expected.live, (count, count))
 
 
-def logical(mode, policy, record, expected):
+def direct_width(item):
+    """Count syntactic occurrences, including aliases and unary guards.
+
+    Fixture terms all resolve. Never infer the number of resolved WDBench
+    constants from syntax alone.
+    """
+    _, groups = parse(f"SELECT * WHERE {{ {item.body} }}".encode())
+    return sum(len(group) for group, _ in groups)
+
+
+def logical(mode, policy, record, expected, width=None):
     log = record["logical"]
     fields = set(WORK) | EXTRA_FIELDS[mode]
     if policy != "scalar":
         fields.update(ROOT_FIELDS)
+        if mode == "direct":
+            fields.update(LIVE_FIELDS)
     require(set(log) == fields and all(uint(n) for n in log.values()))
     status = choice(log, record["choices"], policy, expected)
-    require(log["heads_refused"] == log["races"] == log["abandoned"] == 0)
-    require(log["joined"] == log["unions"] == log["intersections"] == int(expected.sources > 0))
-    require(log["live"] == (expected.live if expected.sources else 0))
-    require((log["sources"], log["aliases"]) == (expected.sources, expected.aliases))
-    require((log["meetings"], log["repeated"], log["corrections"])
-            == (expected.meetings, expected.repeated, expected.corrections))
     packed = status == "accepted"
     base = len(expected.sizes) if packed else expected.mandatory_work
     source_seeks = 0 if packed else expected.mandatory_seeks
-    require(log["base_probes"] == (base if expected.sources else 0))
+    if mode != "direct" or policy != "scalar":
+        require(log["joined"] == int(expected.sources > 0))
+        require(log["live"] == (expected.live if expected.sources else 0))
+        require(log["base_probes"] == (base if expected.sources else 0))
+    if mode == "direct":
+        require(log["components"] == 1 and uint(width, 1))
+        require(log["exceptions"] == log["repeated"] == log["corrections"] == 0)
+        require(log["seeks"] == source_seeks)
+        require(log["counts"] == base - source_seeks + expected.live * width)
+    else:
+        require(log["heads_refused"] == log["races"] == log["abandoned"] == 0)
+        require(log["joined"] == log["unions"] == log["intersections"] == int(expected.sources > 0))
+        require((log["sources"], log["aliases"]) == (expected.sources, expected.aliases))
+        require((log["meetings"], log["repeated"], log["corrections"])
+                == (expected.meetings, expected.repeated, expected.corrections))
     if mode == "joined":
         require(log["counts"] == base - source_seeks + expected.counts)
         require(expected.lower <= log["seeks"] - source_seeks <= expected.upper)
     require(probes(log) >= base)
     # Compare the complete remaining schedule, keeping scalar source costs separate.
     residual = {k: n for k, n in log.items() if k not in ROOT_FIELDS and k != "base_probes"}
+    if mode == "direct":
+        for name in LIVE_FIELDS:
+            residual.pop(name, None)
     residual["seeks"] -= source_seeks
     residual["counts"] -= base - source_seeks
     require(residual["seeks"] >= 0 and residual["counts"] >= 0)
     return status, residual
 
 
-def compare(plans, expected):
+def compare(plans, expected, width=None):
     """Changing the source must preserve every OPTIONAL counter."""
     work = {}
     residuals = {}
     statuses = {}
-    for mode in ORDERS:
+    orders = ORDERS if width is None else ("direct", *ORDERS)
+    require(set(plans) == {f"{mode}/{policy}" for mode in orders for policy in POLICIES})
+    for mode in orders:
         for policy in POLICIES:
             arm = f"{mode}/{policy}"
-            status, residual = logical(mode, policy, plans[arm], expected)
+            status, residual = logical(mode, policy, plans[arm], expected, width)
             require(residuals.setdefault(mode, residual) == residual)
             require(statuses.setdefault(policy, status) == status)
             work[arm] = probes(plans[arm]["logical"])

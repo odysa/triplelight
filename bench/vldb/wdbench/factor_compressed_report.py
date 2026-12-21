@@ -10,8 +10,9 @@ import re
 from statistics import median_low
 
 from audit_pack import sha, uint
-from factor_compressed_cases import ARMS, ORDERS, POLICIES, STARTS, cases, graph, schedule
-from factor_compressed_check import compare, reference, storage
+from factor_compressed import controls
+from factor_compressed_cases import ARMS, POLICIES, WITH_DIRECT, cases, graph, schedule
+from factor_compressed_check import compare, direct_width, reference, storage
 from factor_panel import LOADER, expected_document
 from factor_race import REQUESTS, SIZES
 from factor_race_report import COUNTERS, metrics, overhead, paired
@@ -24,8 +25,8 @@ PHYSICAL = ("build", "hit", "admitted", "declined", "built_bytes", "mask_rows", 
             "frame_rows", "frames", "direct_frames", "intersections")
 
 
-def medians(observed):
-    require(len(observed) == STARTS)
+def medians(observed, starts):
+    require(len(observed) == starts)
     keys = {key for item in observed for key in item}
     return {k: median_low([v.get(k, 0) for v in observed]) for k in keys}
 
@@ -38,13 +39,14 @@ def policies(mode, arm, costs):
     return dict(vs_scalar=paired(values, arm, scalar), vs_forced=paired(values, arm, "better"))
 
 
-def summary(panel, phase):
+def summary(panel, phase, arms):
+    orders = tuple(dict.fromkeys(arm.split("/")[0] for arm in arms))
     names = {name for name, item in panel.items() if item["eligible"]}
     plain = {name: item[phase]["plain"] for name, item in panel.items() if name in names}
     traced = {name: item[phase]["traced"] for name, item in panel.items() if name in names}
-    result = dict(cases=len(names), tracing={metric: overhead(plain, traced, metric, ARMS)
+    result = dict(cases=len(names), tracing={metric: overhead(plain, traced, metric, arms)
                                             for metric in METRICS[:2]}, work={}, comparisons={})
-    for arm in ARMS:
+    for arm in arms:
         total = Counter()
         for name in names:
             data = panel[name]
@@ -59,24 +61,25 @@ def summary(panel, phase):
         result["work"][arm] = total
     for metric in METRICS:
         source = plain if metric in METRICS[:2] else traced
-        values = {name: {arm: data[arm][metric] for arm in ARMS} for name, data in source.items()}
+        values = {name: {arm: data[arm][metric] for arm in arms} for name, data in source.items()}
         result["comparisons"][metric] = {
             f"{mode}/{policy}": policies(mode, f"{mode}/{policy}", values)
-            for mode in ORDERS for policy in POLICIES if policy != "scalar"}
+            for mode in orders for policy in POLICIES if policy != "scalar"}
     return result
 
 
-def inspect_case(item, text, plans, samples):
+def inspect_case(item, text, plans, samples, arms):
     roots = reference(item, text)
+    width = direct_width(item) if arms == WITH_DIRECT else None
     output = dict(reference=asdict(roots), eligible=roots.eligible())
     for phase in REQUESTS:
-        traces = {arm: plans[item.name, phase, arm][0] for arm in ARMS}
-        work = compare(traces, roots)
+        traces = {arm: plans[item.name, phase, arm][0] for arm in arms}
+        work = compare(traces, roots, width)
         stage = dict(logical=work, plain={}, traced={})
-        for arm in ARMS:
+        for arm in arms:
             _, policy = arm.split("/")
             records = plans[item.name, phase, arm]
-            require(len(records) == STARTS)
+            require(len(records) == len(arms))
             calls = samples[item.name, phase, arm, True]
             for logical, values in zip(records, calls, strict=True):
                 require(logical["logical"] == traces[arm]["logical"])
@@ -84,13 +87,13 @@ def inspect_case(item, text, plans, samples):
                 physical = storage(logical["storage"], work["status"][policy], roots)
                 require(not (set(physical) & set(values)))
                 values.update(physical)
-            stage["plain"][arm] = medians(samples[item.name, phase, arm, False])
-            stage["traced"][arm] = medians(calls)
+            stage["plain"][arm] = medians(samples[item.name, phase, arm, False], len(arms))
+            stage["traced"][arm] = medians(calls, len(arms))
         output[phase] = stage
     return output
 
 
-def check_panel(lines, size):
+def check_panel(lines, size, arms):
     info = next(lines)
     text = b"".join(graph(size))
     source = info["source"]
@@ -103,7 +106,7 @@ def check_panel(lines, size):
     bodies, pings = {}, []
     failures, outcomes, io = Counter(), Counter(), Counter()
     processes = 0
-    for ident, item in schedule(size):
+    for ident, item in schedule(size, arms):
         trial = next(lines)
         processes += 1
         require(all(trial[k] == v for k, v in ident.items()))
@@ -132,25 +135,26 @@ def check_panel(lines, size):
     if failures or any(key != "ok" for key in outcomes):
         return dict(report, failures=failures, incomplete=True)
     require(len(pings) == processes)
-    results = {item.name: inspect_case(item, text, plans, samples) for item in cases(size)}
+    results = {item.name: inspect_case(item, text, plans, samples, arms) for item in cases(size)}
     decisions = {}
     for phase in REQUESTS:
         decisions[phase] = {policy: Counter(item[phase]["logical"]["status"][policy]
                                             for item in results.values()) for policy in POLICIES}
     return dict(report, cases=results, selections=decisions,
-                summary={phase: summary(results, phase) for phase in REQUESTS})
+                summary={phase: summary(results, phase, arms) for phase in REQUESTS})
 
 
-def reduce(path):
+def reduce(path, arms=ARMS):
+    require(arms in (ARMS, WITH_DIRECT))
     with gzip.open(path) as raw:
         lines = (json.loads(line, object_pairs_hook=unique_object) for line in raw)
         header = next(lines)
         require(header["system"] == "Darwin" and sha(header["worker"]["sha256"]))
         require(re.fullmatch(r"[a-f0-9]{40}", header["worker"]["revision"]))
         require(len(header["timebase"]) == 2 and all(uint(n, 1) for n in header["timebase"]))
-        panels = {str(size): check_panel(lines, size) for size in SIZES}
+        panels = {str(size): check_panel(lines, size, arms) for size in SIZES}
         require(next(lines) == {"complete": True} and next(lines, None) is None)
-        return dict(order=list(ARMS), source=digest(path.read_bytes()), host=header, panels=panels)
+        return dict(order=list(arms), source=digest(path.read_bytes()), host=header, panels=panels)
 
 
 def compact(report):
@@ -162,8 +166,8 @@ def compact(report):
                 arms = {part: stage.pop(part) for part in ("plain", "traced")}
                 for metric in METRICS:
                     part = "plain" if metric in METRICS[:2] else "traced"
-                    stage[metric] = [arms[part][arm][metric] for arm in ARMS]
-                stage["probes"] = [stage["logical"]["probes"][arm] for arm in ARMS]
+                    stage[metric] = [arms[part][arm][metric] for arm in report["order"]]
+                stage["probes"] = [stage["logical"]["probes"][arm] for arm in report["order"]]
                 del stage["logical"]["probes"]
     return report
 
@@ -173,8 +177,9 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--full", action="store_true")
+    controls(parser)
     args = parser.parse_args()
-    report = reduce(args.archive)
+    report = reduce(args.archive, args.arms)
     with args.output.open("x") as out:
         json.dump(report if args.full else compact(report), out, indent=2, sort_keys=True)
         out.write("\n")

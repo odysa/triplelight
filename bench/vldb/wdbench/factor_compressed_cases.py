@@ -1,4 +1,4 @@
-"""Four root policies and two OPTIONAL schedules over identical RDF graphs."""
+"""Four root policies and independently controlled OPTIONAL schedules over identical RDF graphs."""
 
 from factor_fixtures import Fixture
 from factor_race import FOLLOW, cases as previous, source_graph
@@ -8,6 +8,8 @@ POLICIES = ("scalar", "cursor", "packed", "auto")
 ORDERS = ("joined", "follow")
 ARMS = tuple(f"{mode}/{policy}" for mode in ORDERS for policy in POLICIES)
 STARTS = len(ARMS)
+# Preserve the original eight-arm archive, including every rotation.
+WITH_DIRECT = tuple(f"direct/{policy}" for policy in POLICIES) + ARMS
 
 
 def graph(size):
@@ -42,11 +44,11 @@ def cases(size):
     yield Fixture("incoming", f"<urn:source> <urn:full> ?x1 . {even} {dense}", size, 0)
 
 
-def schedule(size):
-    for rep in range(STARTS):
+def schedule(size, arms=ARMS):
+    for rep in range(len(arms)):
         for index, item in enumerate(cases(size)):
-            shift = (rep + index) % STARTS
-            for route in ARMS[shift:] + ARMS[:shift]:
-                first = (ARMS.index(route) + index + rep) % 2 == 0
+            shift = (rep + index) % len(arms)
+            for route in arms[shift:] + arms[:shift]:
+                first = (arms.index(route) + index + rep) % 2 == 0
                 for traced in (first, not first):
                     yield dict(size=size, rep=rep, case=item.name, route=route, traced=traced), item
