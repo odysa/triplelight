@@ -1,0 +1,22 @@
+{
+  "version": "pos-departure-v1",
+  "raw": "output_departure scenario=inline mode=bytes capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=26\noutput_departure scenario=inline mode=quadratic capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=inline mode=terminal capacity=5 budget=262144 mass=193365 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=24\noutput_departure scenario=unpriced mode=bytes capacity=5 budget=262144 mass=181092 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=24\noutput_departure scenario=unpriced mode=quadratic capacity=5 budget=262144 mass=181092 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=27\noutput_departure scenario=unpriced mode=terminal capacity=5 budget=262144 mass=177395 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=27\noutput_departure scenario=light mode=bytes capacity=5 budget=262144 mass=195293 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=26\noutput_departure scenario=light mode=quadratic capacity=5 budget=262144 mass=195293 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=light mode=terminal capacity=5 budget=262144 mass=191596 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=24\noutput_departure scenario=heavy mode=bytes capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=26\noutput_departure scenario=heavy mode=quadratic capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=heavy mode=terminal capacity=5 budget=262144 mass=193365 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=24\noutput_departure scenario=highcall mode=bytes capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=26\noutput_departure scenario=highcall mode=quadratic capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=highcall mode=terminal capacity=5 budget=262144 mass=193365 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=24\noutput_departure scenario=light_transfer mode=bytes capacity=5 budget=262144 mass=193658 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=light_transfer mode=quadratic capacity=5 budget=262144 mass=193658 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=26\noutput_departure scenario=light_transfer mode=terminal capacity=5 budget=262144 mass=189961 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=transfer mode=bytes capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=26\noutput_departure scenario=transfer mode=quadratic capacity=5 budget=262144 mass=197062 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=25\noutput_departure scenario=transfer mode=terminal capacity=5 budget=262144 mass=193365 scale=70368744177664 price=0 value=351843720888320 lower=5 rounds=17 peak=24\n",
+  "rows": 71496,
+  "input_bytes": 2240,
+  "input_sha256": "88428274e4acbafe64bcfc1bc62574407f7f340d195e31949f44a97c1283d884",
+  "host": {
+    "system": "Darwin",
+    "boot_sha256": "13b4eb3536e1188fe647c1a4e74b8a1c4ed05ffd51958a9e38c738edcd3437e2",
+    "machine": "arm64",
+    "kernel": "27.0.0"
+  },
+  "binary_sha256": "8b861dddf005092c9b43e0f89ae6b7b2821af00ed874c6fe789ec7d300752dc9",
+  "peak_rss_bytes": 2064384,
+  "wall_ns": 6838917,
+  "user_s": 0.002544,
+  "sys_s": 0.0017189999999999998,
+  "block_in": 0,
+  "block_out": 0,
+  "graph": "ontology-v6",
+  "prior_sha256": "a4dc44810c69b24ee71794f10176dfbdae16819a318e05b935a7e8678ee02e96"
+}

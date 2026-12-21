@@ -1,0 +1,22 @@
+{
+  "version": "pos-departure-v1",
+  "raw": "output_departure scenario=inline mode=bytes capacity=46 budget=262144 mass=1776115 scale=70368744177664 price=235 value=3276277152352768 lower=47 rounds=18 peak=323\noutput_departure scenario=inline mode=quadratic capacity=46 budget=262144 mass=1776115 scale=70368744177664 price=346 value=3348914160549188 lower=48 rounds=19 peak=305\noutput_departure scenario=inline mode=terminal capacity=46 budget=262144 mass=1745575 scale=70368744177664 price=347 value=3352377887423968 lower=48 rounds=18 peak=309\noutput_departure scenario=unpriced mode=bytes capacity=45 budget=262144 mass=1529378 scale=70368744177664 price=298 value=3191212141667228 lower=46 rounds=19 peak=352\noutput_departure scenario=unpriced mode=quadratic capacity=45 budget=262144 mass=1529378 scale=70368744177664 price=572 value=3279688436732944 lower=47 rounds=19 peak=322\noutput_departure scenario=unpriced mode=terminal capacity=45 budget=262144 mass=1498838 scale=70368744177664 price=574 value=3285669636250828 lower=47 rounds=18 peak=318\noutput_departure scenario=light mode=bytes capacity=45 budget=262144 mass=1660525 scale=70368744177664 price=345 value=3240561185092474 lower=47 rounds=18 peak=363\noutput_departure scenario=light mode=quadratic capacity=45 budget=262144 mass=1660525 scale=70368744177664 price=530 value=3336905871488408 lower=48 rounds=19 peak=330\noutput_departure scenario=light mode=terminal capacity=45 budget=262144 mass=1629985 scale=70368744177664 price=533 value=3342341209062894 lower=48 rounds=19 peak=327\noutput_departure scenario=heavy mode=bytes capacity=46 budget=262144 mass=1775364 scale=70368744177664 price=235 value=3276318338438668 lower=47 rounds=18 peak=323\noutput_departure scenario=heavy mode=quadratic capacity=46 budget=262144 mass=1775364 scale=70368744177664 price=346 value=3348957747117228 lower=48 rounds=19 peak=305\noutput_departure scenario=heavy mode=terminal capacity=46 budget=262144 mass=1744824 scale=70368744177664 price=347 value=3352421771437574 lower=48 rounds=18 peak=309\noutput_departure scenario=highcall mode=bytes capacity=46 budget=262144 mass=1776115 scale=70368744177664 price=235 value=3276277152352768 lower=47 rounds=18 peak=323\noutput_departure scenario=highcall mode=quadratic capacity=46 budget=262144 mass=1776115 scale=70368744177664 price=346 value=3348914160549188 lower=48 rounds=19 peak=305\noutput_departure scenario=highcall mode=terminal capacity=46 budget=262144 mass=1745575 scale=70368744177664 price=347 value=3352377887423968 lower=48 rounds=18 peak=309\noutput_departure scenario=light_transfer mode=bytes capacity=45 budget=262144 mass=1649449 scale=70368744177664 price=345 value=3237091050626134 lower=47 rounds=18 peak=365\noutput_departure scenario=light_transfer mode=quadratic capacity=45 budget=262144 mass=1649449 scale=70368744177664 price=533 value=3331370018410420 lower=48 rounds=18 peak=335\noutput_departure scenario=light_transfer mode=terminal capacity=45 budget=262144 mass=1618909 scale=70368744177664 price=535 value=3336841948834328 lower=48 rounds=19 peak=331\noutput_departure scenario=transfer mode=bytes capacity=46 budget=262144 mass=1773369 scale=70368744177664 price=235 value=3276419344973114 lower=47 rounds=18 peak=324\noutput_departure scenario=transfer mode=quadratic capacity=46 budget=262144 mass=1773369 scale=70368744177664 price=346 value=3349077323969868 lower=48 rounds=19 peak=305\noutput_departure scenario=transfer mode=terminal capacity=46 budget=262144 mass=1742829 scale=70368744177664 price=347 value=3352542149398424 lower=48 rounds=18 peak=309\n",
+  "rows": 1000206,
+  "input_bytes": 31264,
+  "input_sha256": "f5843980c5c6867d9b46065f35731c821f31f568cfc4df5136f87024034fde2e",
+  "host": {
+    "system": "Darwin",
+    "boot_sha256": "13b4eb3536e1188fe647c1a4e74b8a1c4ed05ffd51958a9e38c738edcd3437e2",
+    "machine": "arm64",
+    "kernel": "27.0.0"
+  },
+  "binary_sha256": "8b861dddf005092c9b43e0f89ae6b7b2821af00ed874c6fe789ec7d300752dc9",
+  "peak_rss_bytes": 2195456,
+  "wall_ns": 30476959,
+  "user_s": 0.026338999999999998,
+  "sys_s": 0.001774,
+  "block_in": 0,
+  "block_out": 0,
+  "graph": "sp2-v6",
+  "prior_sha256": "b37937be83252cf1e0be6253e3d09770e017ad120a963ea59bef8785e6acac91"
+}
