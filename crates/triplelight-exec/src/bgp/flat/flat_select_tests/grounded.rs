@@ -245,6 +245,65 @@ fn greedy_keeps_its_first_row_sample(enabled: bool) {
     }
 }
 
+// Moving an all-accepting path test to the key producer can either
+// multiply or reduce path work. Keep the join order and result fixed.
+fn nonselective_preview(enabled: bool) {
+    for expand in [false, true] {
+        let mut data = Vec::new();
+        for root in 1..=97 {
+            data.push([root, 10, 9]);
+            let joint = if expand || root == 1 {
+                root
+            } else {
+                root + 200
+            };
+            data.push([joint, 12, 500]);
+            for witness in 0..if expand { 43 } else { 1 } {
+                data.push([joint, 11, 600 + witness]);
+            }
+        }
+        let snap = Triples::new(&data);
+        let budget = MemoryBudget::new(1 << 20);
+        let plan = bgp(&snap, Some(&budget));
+        let pats = [
+            [Var(0), p(10), p(9)],
+            [Var(0), p(11), Var(1)],
+            [Var(0), p(12), Var(2)],
+        ];
+        let mut calls = Vec::new();
+        let mut test: Option<Selection<'_>> = Some((
+            0,
+            Box::new(|x| {
+                calls.push(x.0);
+                true
+            }),
+        ));
+        let mut out = plan.eval_greedy_with(
+            &pats,
+            &[],
+            false,
+            vec![UNBOUND; 3],
+            &mut plain(),
+            &mut test,
+            None,
+        );
+        if let Some(pending) = test.take() {
+            crate::bgp::selection::retain_selected(&mut out, 3, pending, || {});
+        }
+        drop(test);
+        let expected: Vec<_> = if expand {
+            (1..=97)
+                .flat_map(|s| (600..643).flat_map(move |v| [s, v, 500].map(TermId)))
+                .collect()
+        } else {
+            vec![TermId(1), TermId(600), TermId(500)]
+        };
+        assert_eq!(out, expected);
+        assert_eq!(calls.len(), if enabled { 97 } else { expected.len() / 3 });
+        assert_eq!(budget.used(), 0);
+    }
+}
+
 fn sparql(enabled: bool) {
     let mut data = Vec::new();
     for i in 0..4 {
@@ -349,6 +408,7 @@ fn bound_path_membership() {
         pair::exercise(enabled);
         repeated_keys(enabled);
         greedy_keeps_its_first_row_sample(enabled);
+        nonselective_preview(enabled);
         sparql(enabled);
         if enabled {
             budget_and_cancellation();

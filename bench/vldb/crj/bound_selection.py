@@ -100,6 +100,8 @@ def plan_summary(lines):
         if where == "pair":
             for item in PAIR_FIELDS:
                 summary[item] = int(fields[item])
+            if "selection_resumed" in fields:
+                summary["selection_resumed"] = int(fields["selection_resumed"])
         if where == "lookahead":
             for item in ("selection_probes", "selection_choices"):
                 summary[item] = int(fields[item])
@@ -212,6 +214,9 @@ def plan_check(plan, bound):
     early = position == "bound"
     fields = {"position", "order", "steps", "out"}
     if position == "pair":
+        if "selection_resumed" in plan:
+            fields.add("selection_resumed")
+        resumed = plan.get("selection_resumed", 0)
         require(bound and set(plan) == fields | set(PAIR_FIELDS), "unrequested fusion")
         require(sorted(plan["order"]) == [0, 1] and plan["steps"] == [[1, plan["out"]]],
                 "incomplete fused order")
@@ -220,9 +225,13 @@ def plan_check(plan, bound):
                 and plan["selection_template_bytes"] >= 24
                 and plan["selection_template_bytes"] % 8 == 0
                 and plan["selection_batch_bytes"] % 8 == 0, "invalid fused counters")
-        if plan["selection_prefixes"]:
+        require(type(resumed) is int and 0 <= resumed <= plan["selection_prefixes"],
+                "invalid resumed prefix count")
+        if plan["selection_prefixes"] > resumed:
             require(plan["selection_batch_bytes"] >= 24, "missing batch capacity")
         else:
+            require(plan["selection_batch_bytes"] == 0, "charged an unconsumed batch")
+        if not plan["selection_prefixes"]:
             require(plan["selection_tests"] == 0, "tests on empty prefix")
         return
     if early:
