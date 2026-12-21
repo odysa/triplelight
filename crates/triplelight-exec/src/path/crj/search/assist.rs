@@ -91,7 +91,7 @@ impl Searches<'_> {
                 if boundary[0] { self.forward.remember(f) }
                 if boundary[1] { self.reverse.remember(r) }
             }
-            if let Some(proof) = self.known(pair, f, r, &mut None, space) {
+            if let Some(proof) = self.known(pair, (f, r), None, &mut None, space) {
                 return Some(proof)
             }
             if meeting && (x.is_some_and(|v| self.reverse.has(r, v))

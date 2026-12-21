@@ -1,6 +1,7 @@
 //! Experimental Competitive Reachability Joins. Each distinct demand
 //! receives one boolean verdict. Retention is committed only after the
 //! whole batch is decided. Failure drops the complete speculation.
+mod frames;
 mod index;
 mod labels;
 mod masks;
@@ -141,8 +142,8 @@ impl<'g> Crj<'g> {
         g: &'g S, walk: Walk, cfg: &'g Config, budget: Option<&'g MemoryBudget>,
         input: u64, interrupt: Option<&'g Interrupt>,
     ) -> Option<Self> {
-        let space = Space::new(budget, input, interrupt)?;
-        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero);
+        let mut space = Space::new(budget, input, interrupt)?;
+        let searches = Searches::new(g, walk.predicate, walk.reverse, walk.zero, &mut space);
         // The adaptive policy keeps full meeting state for row filters.
         // A global count can specialize this before its first event.
         let mode = if cfg.mode == Mode::Auto { Mode::Meeting } else { cfg.mode };
@@ -297,6 +298,7 @@ impl<'g> Crj<'g> {
     }
 
     fn decide(&mut self, pair: Pair, hub: Option<Hub<'_>>) -> Option<bool> {
+        self.meter.demand(pair);
         let (id, fresh) = self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
         if fresh {
             let started = self.meter.begin();
@@ -326,7 +328,9 @@ impl<'g> Crj<'g> {
     fn group(&mut self, rows: &[Row], (a,b): (usize,usize)) -> Option<()> {
         for (i, row) in rows.iter().enumerate() {
             if i.is_multiple_of(4096) { self.check() }
-            self.verdicts.intern(Verdict { pair: (row[a], row[b]), yes: None }, &mut self.space)?;
+            let pair = (row[a], row[b]);
+            self.meter.demand(pair);
+            self.verdicts.intern(Verdict { pair, yes: None }, &mut self.space)?;
         }
         Some(())
     }
@@ -372,9 +376,9 @@ impl<'g> Crj<'g> {
         self.finish(rows)
     }
 
-    pub(crate) fn finish(self, rows: usize) {
+    pub(crate) fn finish(mut self, rows: usize) {
         self.space.check();
-        let (sources, targets) = self.searches.counts();
+        let (sources, targets) = self.searches.finish(&mut self.meter);
         let counts = self.meter.strip_counts().unwrap_or_else(|| Counts { sources, targets, pairs: self.verdicts.len() });
         let reason = self.failure.unwrap_or("eligible");
         self.meter.report((self.cfg, self.mode), Some(&self.walk), rows, counts, reason, self.space.peak());

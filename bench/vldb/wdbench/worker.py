@@ -100,6 +100,10 @@ def worker_env(args):
     if not getattr(args, "crj", None):
         return env
     env["TL_CRJ"] = args.crj
+    if getattr(args, "frame", None):
+        env["TL_CRJ_FRAME"] = args.frame
+        if getattr(args, "frame_order", False):
+            env["TL_CRJ_FRAME_ORDER"] = "1"
     for control in ("support", "closed", "bridge", "domain", "open"):
         if getattr(args, control, None):
             key = "TL_CRJ_" + control.upper()

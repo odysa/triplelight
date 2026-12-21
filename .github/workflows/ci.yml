@@ -206,6 +206,17 @@ jobs:
           python3 -B bench/vldb/wdbench/http_stream_audit.py verify bench/results/crj-http-stream/verified.json
           cargo test --locked --manifest-path bench/vldb/crj/classification/Cargo.toml
           cargo test --locked --manifest-path bench/vldb/wdbench/Cargo.toml --example path_counts
+      - name: Verify compressed frame observations and physical work
+        run: |
+          TL_CRJ=meeting TL_CRJ_FRAME=carry TL_ADAPTIVE=all cargo test --locked --features server,async --test query reachability::
+          python3 -B -m unittest discover -s bench/vldb/crj -p test_frame_metrics.py
+          bash -n bench/vldb/crj/frame_trial.sh
+          python3 -B bench/vldb/crj/frame_ledger.py bench/results/crj-frames > "$RUNNER_TEMP/crj-frames.json"
+          cmp bench/results/crj-frames/review.json "$RUNNER_TEMP/crj-frames.json"
+          python3 -B bench/vldb/crj/replay_campaign.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-replay.json"
+          cmp bench/results/crj-frames-gcp/summary.json "$RUNNER_TEMP/frame-replay.json"
+          python3 -B bench/vldb/crj/frame_effects.py bench/results/crj-frames-gcp > "$RUNNER_TEMP/frame-effects.json"
+          cmp bench/results/crj-frames-gcp/effects.json "$RUNNER_TEMP/frame-effects.json"
       - name: Verify open sequences and independent HDT receipts
         run: |
           for policy in witness overlap count pivot lazy compact chain cover recover reciprocal orbit; do

@@ -160,6 +160,11 @@ impl<'g> Side<'g> {
 
     fn count(&self) -> usize { self.roots.len() }
 
+    fn finish(&self, meter: &mut Meter) -> usize {
+        meter.close_probe(&*self.probe);
+        self.count()
+    }
+
     fn recycle(&mut self, space: &mut Space<'_>) {
         self.roots.recycle(space);
         self.seen.recycle(space);
@@ -169,6 +174,13 @@ impl<'g> Side<'g> {
 
     fn has(&self, root: u32, endpoint: TermId) -> bool {
         self.seen.find((root, endpoint)).is_some()
+    }
+
+    fn reached(&self, id: u32, p: TermId, key: TermId, meter: &mut Meter) -> bool {
+        meter.posting_member(&*self.probe, p, key, || {
+            let c = self.roots.get(id);
+            (c.node == c.root).then_some((c.root, c.last))
+        }).unwrap_or_else(|| self.has(id, key))
     }
 
     /// One logical event is a returned edge or an end-of-list, including
@@ -186,7 +198,7 @@ impl<'g> Side<'g> {
         let c = self.roots.get(id);
         debug_assert!(!c.done());
         c.last.0.checked_add(1).and_then(|from| {
-            meter.probe(true, || self.probe.seek(&[p, c.node], TermId(from))).unwrap_or_else(|e| storage_failure(e))
+            meter.neighbor(&mut *self.probe, &[p, c.node], c.last, TermId(from))
         })
     }
 
@@ -393,13 +405,25 @@ pub(super) struct Searches<'g> {
 }
 
 impl<'g> Searches<'g> {
-    pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool) -> Self {
+    pub(super) fn new<S: Snapshot + ?Sized>(g: &'g S, p: Option<TermId>, inverse: bool, zero: bool, space: &mut Space<'_>) -> Self {
         let (f, r) = if inverse { (Perm::Pos, Perm::Pso) } else { (Perm::Pso, Perm::Pos) };
+        let mut side = |order| {
+            let probe = if let Some(access) = super::frames::compressed() {
+                g.frame_probe(order, access, &mut |bytes| space.input(bytes as u64).is_some())
+            } else {
+                g.probe(order)
+            };
+            Side::new(probe)
+        };
         Self {
             debts: deferred::Ledger::default(),
-            p, forward: Side::new(g.probe(f)), reverse: Side::new(g.probe(r)),
+            p, forward: side(f), reverse: side(r),
             domain: zero.then(|| (g.probe(Perm::Spo), g.probe(Perm::Osp))),
         }
+    }
+
+    pub(super) fn finish(&self, meter: &mut Meter) -> (usize, usize) {
+        (self.forward.finish(meter), self.reverse.finish(meter))
     }
 
     pub(super) fn counts(&self) -> (usize, usize) { (self.forward.count(), self.reverse.count()) }
@@ -438,9 +462,14 @@ impl<'g> Searches<'g> {
         side.first_outside(side.lookup(root)?, mark, outside, space)
     }
 
-    fn known(&self, pair: Pair, f: u32, r: u32, hub: &mut Option<Hub<'_>>, space: &Space<'_>) -> Option<Proof> {
-        if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
-        if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
+    fn known(&self, pair: Pair, (f, r): (u32, u32), changed: Option<[Option<TermId>; 2]>, hub: &mut Option<Hub<'_>>, space: &Space<'_>) -> Option<Proof> {
+        if let Some([x, y]) = changed {
+            if x == Some(pair.1) { return Some(Proof::Forward) }
+            if y == Some(pair.0) { return Some(Proof::Reverse) }
+        } else {
+            if self.forward.has(f, pair.1) { return Some(Proof::Forward) }
+            if self.reverse.has(r, pair.0) { return Some(Proof::Reverse) }
+        }
         // Equal immutable exterior labels are more restrictive
         // than arbitrary meetings. Test them even on a warm pivot.
         if hub.as_mut().is_some_and(|h| h.proves(self, f, r, space)) { return Some(Proof::Hub) }
@@ -466,7 +495,7 @@ impl<'g> Searches<'g> {
         let r = self.reverse.open(t, mode == Mode::Independent, space)?;
         if let Some(proof) = self.trivial(pair, meter) { return Some(proof) }
         let p = self.p?;
-        if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
+        if let Some(proof) = self.known(pair, (f, r), None, &mut hub, space) { return Some(proof) }
         if let Mode::Spokes { wide, contacts } = mode {
             if self.forward.intersects(f, &self.reverse, r, space) { return Some(Proof::Meet) }
             let plan = spokes::Plan::new(pair, p, (f, r), wide, contacts);
@@ -532,9 +561,9 @@ impl<'g> Searches<'g> {
                 if boundary[1] { self.reverse.remember(r) }
             }
             if let Some(h) = &mut hub { h.advance(x,y) }
-            if let Some(proof) = self.known(pair, f, r, &mut hub, space) { return Some(proof) }
-            if meeting && (x.is_some_and(|v| self.reverse.has(r, v))
-                || y.is_some_and(|v| self.forward.has(f, v)))
+            if let Some(proof) = self.known(pair, (f, r), meter.direct([x, y]), &mut hub, space) { return Some(proof) }
+            if meeting && (x.is_some_and(|v| self.reverse.reached(r, p, v, meter))
+                || y.is_some_and(|v| self.forward.reached(f, p, v, meter)))
             {
                 return Some(Proof::Meet)
             }
