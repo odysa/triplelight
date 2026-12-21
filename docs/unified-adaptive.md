@@ -6453,8 +6453,10 @@ On the [gap graph](../bench/vldb/unified/adaptive/evidence/margins-degree-128-v3
 matrix body. The 57,344 bytes of label gaps remained.
 The inference packet read 724,464 bytes and spent
 285,696 local bytes. The latter equaled the older auto
-grammar because counts were available without matrix
-access for the relevant saturated components.
+grammar. Eight leg contributions came from descriptors
+and 524,288 came from opened bodies. Within those bodies
+one active endpoint per edge gave degree one without
+examining any occupancy cell.
 
 The [Rust tests](../bench/vldb/unified/adaptive/matrix/position/tests.rs)
 enumerate every nonempty 4 × 4 subset, compact inactive
@@ -6497,5 +6499,337 @@ do
     name="$new/margins-$tag-128-v37.jsonl"
     nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel38" --positions --cap 128 --cases "${packet[@]}"
     python3 -B "$d/degree_panel.py" "$name" --replay
+done
+```
+
+
+## Revision 38. How many endpoint links must change?
+
+A two-edge switch or a second disjoint cycle in a strip
+destroyed the exact alignment of revision 37. We now allow
+a permutation on a selected subset of occurrence slots.
+The optimization variable is the number of **slot links**
+that change for an exact simple graph. Slot links are
+internal to the physical relation. They do not rename RDF
+IDs or modify the graph.
+
+```text
+Before
+  two degree orders -> one exact phase f or fall back
+                     -> run arithmetic on exact matches
+
+After
+  two degree orders -> phase coverage -> retain one slot per hit
+                     -> route the free slots in cycles
+                     -> f after the cycle permutation
+  forward stripe -> moved objects + unchanged arcs -> rank mask
+  reverse stripe -> moved subjects + inverse arcs -> rank mask
+  degree         -> either run length, cycles left unread
+```
+
+### Exact support theorem
+
+Consider any phase f from revision 37, even one yielding
+parallel edges. Expand both positive degree sequences
+in the existing label order. Let c(f) count the **distinct
+requested** pairs present under f. Then the minimum
+number of slots moved by a permutation σ satisfying
+the graph under f ∘ σ is
+
+```text
+m(f) = n − c(f).
+```
+
+Every currently absent requested pair requires a changed
+slot. There are n−c(f) such pairs. For sufficiency, reserve
+one witnessing slot per covered pair. Different pairs
+cannot reserve the same slot. Each subject's unreserved
+slot count now equals its number of missing incident
+edges. Applying f to the free slots gives precisely the
+same residual degrees on the object side. For each missing
+(s,o), consume one free subject slot x of s and one free
+object slot j of o and set σ(x) = f⁻¹(j). Every free
+subject and every free object slot is used once. These
+assignments form a permutation of the free slots with no
+fixed point, since a fixed point would witness a pair we
+called missing. Fix all reserved slots. This also proves
+that m(f) cannot be one.
+
+The proof uses **one** witness per requested pair.
+Counting all baseline occurrences that hit some requested
+pair can understate the support. In a four-slot example
+with both expanded lists (0,0,1,2), the identity pairing
+yields two copies of (0,0), plus (1,1) and (2,2). For the
+target {(0,0), (0,1), (1,0), (2,2)}, the correct support
+has size two, although three baseline slots hit requested
+cells.
+
+### All phases in one linear pass per orientation
+
+For a requested (s,o), let [l,h) and [u,v) be its subject
+and object occurrence intervals, respectively. The phases
+that witness it form one discrete circular interval.
+Taking differences of positions for f(i) = t+i and sums
+plus one for f(i) = t−1−i gives
+
+```text
+forward    [u−h+1, v−l)         modulo n
+reflected  [u+l+1, v+h)         modulo n
+length     min(n, (h−l)+(v−u)−1).
+```
+
+The length is capped before splitting at zero. A prefix
+sum of signed interval endpoints gives c(f) for every
+phase, including phases whose pairing has duplicates.
+Computing the two score arrays takes O(n) time and
+O(n) scratch after rank assignment. This avoids materializing
+2n candidate relations. For a chosen phase the [builder](../bench/vldb/unified/adaptive/matrix/position/repair.rs)
+intersects two arcs in constant time per requested pair.
+Monotone cursors over each run assign the remaining free
+slots in another O(n) pass. Per-graph source order,
+the strip schedule and the absence of a global sort are
+unchanged.
+
+### A single correction list for both directions
+
+For m > 0 write the moved slots as cycles of σ, each
+with its largest slot first, sorted by increasing first
+slot. New left-to-right maxima recover cycle boundaries.
+For example 3,1,6,2,5 gives (3 1)(6 2 5). The writer
+constructs the inverse assignment as a temporary table,
+visits unvisited cycle maxima in descending order and
+walks backwards, appending the maximum last. Reversing
+the whole list gives the prescribed order in O(n) work.
+The permutation has no persistent target array or second
+list. The low nibble of the tag retains the lane, reflection
+and offset bits. The high nibble is 1 for zero moves
+(the prior tags 16–31), m for 2 ≤ m < 15, and 15 followed
+by one byte m−15 otherwise. The optional offset and run
+lanes precede the little-endian packed slot list.
+With w = ⌈log₂ n⌉, bytes beyond the common tag and run
+lanes are exactly
+
+```text
+[t ≠ 0] + [m ≥ 15] + ⌈mw/8⌉.
+```
+
+The search minimizes this expression across phases,
+breaking ties by m, zero phase, forward orientation and
+offset. An unshifted solution can be cheaper even with
+more moves. The optimality is over this fixed tag and
+slot grammar. The scheme retains the prior minimal body
+on ties. Exact matches need no correction search because
+a moved support costs at least one byte. If a two-slot
+correction plus both required run lanes cannot improve
+the incumbent, no larger support can improve it either.
+All claims apply to n ≤ 256 with unchanged active labels.
+
+[Stripe evaluation](../bench/vldb/unified/adaptive/matrix/position/cycles.rs)
+begins with the queried run as a mask of natural slots.
+For every cycle arc x → y the corrected pair uses
+subject slot x and object slot f(y). If the queried run
+contains the relevant slot, remove it from the natural
+mask and insert its corrected opposite in a target
+mask. For reverse access the test is at f(y) and the
+insertion is x. Apply f or f⁻¹ only to the remaining
+natural spans. The resulting positions are exactly the
+adjacency in the chosen direction. Each maximal target
+span of length d visits d distinct, consecutive ranks.
+A single owner computation yields its first rank. Merge
+the rank intervals into the output mask. Degree needs
+only the run length because the correction preserves both
+margins.
+
+The number of initial spans is one. Deleting m slots
+increases it by at most m, applying the common circular
+map adds at most one wrap, and inserting at most m
+corrected singletons adds at most m spans. Thus at most
+2m+2 final spans need owner queries. The implementation
+can scan four words for each span and at most four per
+rank query, plus O(m) slot reads and the requested output.
+The spare masks are fixed-size. Opening validates cycle
+lengths, distinct slots, support bounds and padding. It
+uses a temporary 256-byte slot permutation to reject
+duplicate objects within any corrected row. Validation
+is a full fragment operation. It is included in elapsed
+times and file traffic. The direct matrix meter counts
+post-validation accesses.
+
+### Closest existing techniques
+
+Labeled endpoint stubs and rewiring under prescribed
+degrees are classical, including the [configuration model](https://www.cs.cornell.edu/courses/cs6241/2019sp/readings/Fosdick-2018-configuration.pdf#page=5).
+[Delgosha and Anantharam §4.7.1 and §9](https://arxiv.org/pdf/2301.05742#page=25)
+study compression of simple bipartite graphs with given
+degrees. [Navlakha et al.](https://navlakhalab.net/pubs/sigmod2008.pdf#page=2)
+combine a graph summary and edge corrections. The
+[fundamental bijection](https://arxiv.org/pdf/1811.00857#page=12)
+between cycles and left-to-right maxima supplies the
+list representation. [Circular pattern matching](https://arxiv.org/pdf/1907.01815#page=2)
+optimizes other rotation objectives such as Hamming
+distance. Here arbitrary permutations **within both
+repeated-label runs** are free during matching, and one
+baseline pair may occur many times. The proposed result
+combines the exact moved-support theorem with the
+distinct-pair phase sweep and a two-sided adjacency
+procedure on that minimum support. No priority claim
+is made for the underlying techniques.
+
+### Admission and counterexamples
+
+Source `58a2ff916f36fbd6c6267f88036d7b6e68518abf`.
+The macOS binary SHA-256 was
+`c6d819459b20806b31953e7a9d86d3f7badf30bd0ad138f3309f5ed7c7dcc13a`.
+Seven arms replay the same strip plans. The first four
+are auto, positions, products and aligned. The last
+three are repaired, fixlate and fixstrict. The latter
+two run the page policies of revision 35 on repaired
+matrices. For each pair of K and graph the unprojected
+repaired file is the baseline for page charges. The
+following table counts only the local aligned and
+repaired files. Active means edges in fragments on
+which the new form won. Moved is the number of support
+slots within those fragments.
+
+| K = 128 | Aligned bytes | Repaired bytes | Active | Moved |
+|---|---:|---:|---:|---:|
+| [Cycle](../bench/vldb/unified/adaptive/evidence/repair-toy-128-v38.jsonl) | 64,036 | 64,036 | 0 | 0 |
+| Switch | 112,676 | 65,060 | 65,536 | 1,024 |
+| Shuffle | 112,676 | 112,676 | 0 | 0 |
+| [Sweep](../bench/vldb/unified/adaptive/evidence/repair-defects-128-v38.jsonl) | 114,724 | 81,460 | 65,536 | 16,896 |
+| Parallel | 129,060 | 80,932 | 65,536 | 1,024 |
+| [Ontology](../bench/vldb/unified/adaptive/evidence/repair-real-128-v38.jsonl) | 296,442 | 295,124 | 16,213 | 12,520 |
+| Citations | 1,152,595 | 1,152,291 | 4,224 | 2,165 |
+| [Skew](../bench/vldb/unified/adaptive/evidence/repair-skew-128-v38.jsonl) | 4,764,845 | 4,751,514 | 61,073 | 38,296 |
+| Braid | 1,989,284 | 1,989,284 | 0 | 0 |
+| Cube | 2,407,324 | 2,407,324 | 0 | 0 |
+| Thin | 800,164 | 800,164 | 0 | 0 |
+| Wide | 9,265,074 | 9,265,074 | 0 | 0 |
+
+The switch correction adds two 7-bit slots to a one-byte
+offset. It recovers 47,616 of the 48,640 bytes lost
+against the unmodified cycle. The shuffle retains the
+plane representation. Sweep repeats the cycle 16 times
+for each k from 0 through 32, swapping the left edge of
+subject i with the right edge of 32+i for i < k.
+Each of the 16 exact cases needs no correction. The
+remaining 512 use 2k moved slots each. Parallel repeats
+32 four-edge subgraphs per strip. Its first component
+is the multiplicity counterexample above. All other
+components have edges (0,0), (0,1), (1,1), (2,2),
+translated by a multiple of three on each axis.
+Every second strip reverses the object labels. The
+reader recovers both directions using two moves for
+every strip, with both irregular lanes stored.
+
+The same detector mostly falls back on training data.
+On ontology even 16,213 active edges save only 1,318
+bytes. On citations the 304-byte change is below
+0.03% of the aligned file. On sweep the six scans took
+65.17 ms versus 37.60 ms despite the smaller file.
+The corrected ontology build took 33.88 ms compared
+with 15.23 ms. Single-run, shared-host diagnostics
+do not establish a speed difference.
+
+With [K = 256](../bench/vldb/unified/adaptive/evidence/repair-toy-256-v38.jsonl),
+each pair of cycles needs two moves per strip. This
+recovers the case lost to revision 37. The 89,124-byte
+cycle file falls to 32,548 bytes. The switch variant
+uses six moves per strip for 33,572 bytes, and shuffle
+stays at 89,124. In [parallel](../bench/vldb/unified/adaptive/evidence/repair-defects-256-v38.jsonl)
+the two halves now prefer **opposite orientations**.
+The minimum chooses 130 moved slots per strip. File
+size falls from 105,508 to 81,700 bytes but the six
+scans took 132.24 ms compared to 47.09 ms. On [real
+training inputs](../bench/vldb/unified/adaptive/evidence/repair-real-256-v38.jsonl)
+the ontology saving is 780 bytes and citations saves
+just 48 bytes. On [skew](../bench/vldb/unified/adaptive/evidence/repair-skew-256-v38.jsonl)
+the saving is 22,149 bytes on 85,636 active rows.
+Fixstrict takes 3,252,714 bytes on this million-edge
+numeric relation, excluding the dictionary.
+
+The storage packet covers 140 builds, 840 full scans
+and 16,800 prefix events. Every scan matched the raw
+order digest. Every prefix event matched the raw oracle
+and every loaded matrix was reconstructed independently
+from the stored bytes. Across 2,400 requests per policy
+the strict rule avoided all increases in byte traffic,
+with improvements on 704 and extra seeks on 648. The
+unconstrained placement spent more bytes on 547 and
+improved 225. Local pending rows did not change.
+
+Across 56 additional builds and 280 fresh query processes
+the endpoint-count oracle checked 1,400 answers. The 280
+row controls decoded 82,423,824 triples. All 1,120 direct
+answers decoded zero triples. Every structure-based file
+forecast matched. In [the switched graph](../bench/vldb/unified/adaptive/evidence/repaired-degrees-toy-128-v38.jsonl)
+the inference packet's local logical reads fell from
+9,747,456 to 310,272 bytes, equaling the exact cycle.
+Degree needs only the margins after file validation.
+In [parallel](../bench/vldb/unified/adaptive/evidence/repaired-degrees-defects-128-v38.jsonl)
+the same count fell from 18,299,904 to 3,947,520 bytes.
+[Ontology](../bench/vldb/unified/adaptive/evidence/repaired-degrees-real-128-v38.jsonl)
+fell from 17,723,519 to 15,996,739. This effect does
+not generalize. The [skew](../bench/vldb/unified/adaptive/evidence/repaired-degrees-skew-128-v38.jsonl)
+inference packet read 26 fewer file bytes but 1,135
+more local bytes than aligned. These aggregate trials
+use K = 128.
+
+### Checks and reproduction
+
+The [Rust exhaustive test](../bench/vldb/unified/adaptive/matrix/position/tests/recovery.rs)
+enumerates all 65,535 nonempty subsets of a 4 × 4
+matrix. It remaps used labels, checks the residual of
+each of the 2n phases against the distinct actual pair
+set, verifies the exact byte minimum and round-trips
+the winning corrected form even on tiny graphs where
+the ordinary grammar would choose a dense bitmap.
+Additional tests exercise byte boundaries through 256,
+both nonuniform margins and invalid rechecksummed
+supports. The [separate Python oracle](../bench/vldb/unified/adaptive/repair_check.py)
+expands the slots of each object to a bit mask. It
+unions rotations for every slot in one subject interval
+by doubling and adds the pair coverage masks in
+bit-sliced binary. It checks the chosen byte cost and
+support without using the difference sweep. It also
+recovers cycle boundaries from record maxima and
+compares each restored pair against raw input.
+
+All 74 panel, 47 standalone Rust tests and 78 source
+Python tests passed. The two Rust suites overlap.
+Standalone structural checking initially found a cycle
+between shape selection and the support writer through
+a common width function. Width now belongs to the
+shared bit-mask layer beneath both. A Python run that
+had loaded the newly expanded fixture list before the
+matching test split was interrupted while formatting a
+large difference. The corrected equal-degree tests name
+their three controls. The irregular fixture has its own
+multiplicity check. Standalone deslop, Clippy and
+repository deslop passed. No changes were made to the
+default production path.
+
+```sh
+d=bench/vldb/unified/adaptive
+rustc +1.100.0 --edition=2021 -O -D warnings "$d/panel.rs" -o "$scratch/l4-adaptive-panel39"
+for tag in toy defects real skew thin braid cube wide
+do
+    packet=("$tag")
+    if [ "$tag" = toy ]; then packet=(cycle switch shuffle); fi
+    if [ "$tag" = defects ]; then packet=(sweep parallel); fi
+    if [ "$tag" = real ]; then packet=(ontology citations); fi
+    caps=(128)
+    case "$tag" in toy|defects|real|skew) caps+=(256);; esac
+    for k in "${caps[@]}"
+    do
+        name="$new/repair-$tag-$k-v38.jsonl"
+        nice -n 15 python3 -B "$d/axis_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel39" --repaired --caps "$k" --cases "${packet[@]}"
+        python3 -B "$d/axis_panel.py" "$name" --replay
+    done
+    if [ "${#caps[@]}" = 2 ]; then
+        name="$new/repaired-degrees-$tag-128-v38.jsonl"
+        nice -n 15 python3 -B "$d/degree_panel.py" "$name" --input "$registered_dumps" --binary "$scratch/l4-adaptive-panel39" --repaired --cap 128 --cases "${packet[@]}"
+        python3 -B "$d/degree_panel.py" "$name" --replay
+    fi
 done
 ```
