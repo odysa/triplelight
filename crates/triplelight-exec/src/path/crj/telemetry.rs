@@ -101,6 +101,7 @@ struct Cap {
 }
 
 struct Matching {
+    rectangle: Option<bool>,
     roles: [usize; 2],
     size: usize,
     probes: u64,
@@ -191,7 +192,18 @@ impl Meter {
 
     pub(super) fn matching(&mut self, roles: [usize; 2], size: usize, probes: u64, passes: u64, started: Option<Instant>) {
         let ns = started.map_or(0, |t| t.elapsed().as_nanos());
-        self.matching = Some(Matching { roles, size, probes, passes, ns });
+        self.matching = Some(Matching { rectangle: None, roles, size, probes, passes, ns });
+    }
+
+    pub(super) fn rectangle_cover(&mut self, roles: [usize; 2], reverse: bool, started: Option<Instant>) {
+        let ns = started.map_or(0, |t| t.elapsed().as_nanos());
+        self.matching = Some(Matching {
+            rectangle: Some(reverse), roles, size: roles[0].min(roles[1]), probes: 0, passes: 0, ns,
+        });
+    }
+
+    pub(super) fn is_rectangle_cover(&self) -> bool {
+        self.matching.as_ref().is_some_and(|m| m.rectangle.is_some())
     }
 
     pub(super) fn end(&mut self, started: Option<Instant>) {
@@ -511,8 +523,12 @@ impl Meter {
                 use std::fmt::Write;
                 write!(&mut product, ",\"rescan_default\":{default},\"rescan_exceptions\":{count},\"rescan_bytes\":{bytes}").unwrap();
             }
-            if let Some(Matching { roles, size, probes, passes, ns }) = &self.matching {
+            if let Some(Matching { rectangle, roles, size, probes, passes, ns }) = &self.matching {
                 use std::fmt::Write;
+                if let Some(reverse) = rectangle {
+                    let side = if *reverse { "reverse" } else { "forward" };
+                    write!(&mut product, r#","rectangle_cover":"{side}""#).unwrap();
+                }
                 write!(&mut product, ",\"matched_pairs\":{size},\"matching_probes\":{probes},\"matching_passes\":{passes},\
                     \"matching_ns\":{ns},\"opened_forward\":{sources},\"opened_reverse\":{targets}").unwrap();
                 [sources, targets] = *roles;

@@ -10,6 +10,136 @@ use triplelight_rdf::{Literal, Term, vocab::xsd};
 const GRAPH: &[u8] = include_bytes!("../../../docs/vldb/example/graph.nt");
 const QUERY: &str = include_str!("../../../docs/vldb/example/weighted.rq");
 
+// Distinct endpoint keys (a,b) and (a,d) have masses (2,1) and
+// (1,2). Their overlap contributes exactly two zero-length witnesses.
+const OVERLAP: &[u8] = br#"<urn:a> <urn:k> <urn:A> .
+<urn:a> <urn:k> <urn:B> .
+<urn:a> <urn:owner> <urn:o2> .
+<urn:a> <urn:owner> <urn:o1> .
+<urn:a> <urn:q> <urn:yes> .
+<urn:a> <urn:allow> <urn:z1> .
+<urn:a> <urn:tag> <urn:v1> .
+<urn:a> <urn:tag> <urn:v2> .
+<urn:a> <urn:also> <urn:o2> .
+<urn:a> <urn:name> "word"@en .
+<urn:a> <urn:edge> <urn:c> .
+<urn:a> <urn:edge> <urn:d> .
+<urn:o2> <urn:rel> <urn:z1> .
+<urn:o2> <urn:rel> <urn:z3> .
+<urn:b> <urn:k> <urn:A> .
+<urn:b> <urn:owner> <urn:o2> .
+<urn:b> <urn:q> <urn:yes> .
+<urn:b> <urn:allow> <urn:z2> .
+<urn:b> <urn:other> <urn:w1> .
+<urn:b> <urn:other> <urn:w2> .
+<urn:b> <urn:also> <urn:o2> .
+<urn:b> <urn:edge> <urn:a> .
+<urn:c> <urn:k> <urn:A> .
+<urn:c> <urn:owner> <urn:o2> .
+<urn:c> <urn:also> <urn:o2> .
+<urn:c> <urn:edge> <urn:d> .
+<urn:d> <urn:k> <urn:B> .
+<urn:d> <urn:name> "word"@en .
+<urn:d> <urn:name> "word"@de .
+<urn:d> <urn:edge> <urn:c> .
+<urn:o1> <urn:rel> <urn:z1> .
+"#;
+
+fn overlap(path: &str) -> String {
+    format!(
+        "SELECT (COUNT(*) AS ?count) WHERE {{ \
+       ?s <urn:k> <urn:A> . ?s <urn:q> <urn:yes> . ?s <urn:owner> ?u . \
+       ?t <urn:k> <urn:B> . ?t <urn:name> ?v . ?s {path} ?t . }}"
+    )
+}
+
+fn receipts(log: &Path, key: &str) -> Vec<String> {
+    fs::read_to_string(log)
+        .unwrap_or_default()
+        .lines()
+        .filter(|s| s.contains(key))
+        .map(str::to_owned)
+        .collect()
+}
+
+fn cover_examples(log: &Path, sweep: &str, mode: &str) {
+    let dispatch = log.with_extension("dispatch");
+    let planned = || receipts(&dispatch, r#""rectangle_cover""#);
+    let representation = || receipts(log, r#""shape":"rectangle""#);
+    let tie = mode == "cover-reverse";
+    let column = sweep == "column";
+    let check = |lines: &[String], start: usize, roots: [usize; 2], reverse: bool| {
+        for line in &lines[start..] {
+            let selected = if reverse { "reverse" } else { "forward" };
+            let size = roots[0].min(roots[1]);
+            let opened = if reverse { [0, size] } else { [size, 0] };
+            for tag in [
+                format!(r#""rectangle_cover":"{selected}""#),
+                format!(
+                    r#""sources":{},"targets":{},"pairs":{},"#,
+                    roots[0],
+                    roots[1],
+                    roots[0] * roots[1]
+                ),
+                format!(r#""matched_pairs":{size},"matching_probes":0,"matching_passes":0,"#),
+                format!(
+                    r#""opened_forward":{},"opened_reverse":{},"#,
+                    opened[0], opened[1]
+                ),
+                r#""fallback":false"#.to_owned(),
+            ] {
+                assert!(line.contains(&tag), "missing {tag} in {line}");
+            }
+        }
+    };
+    let first = planned();
+    assert_eq!(first.len(), 4, "{first:?}");
+    check(&first, 0, [2, 2], tie);
+    for (i, line) in first.iter().enumerate() {
+        let inverse = column ^ (i >= 2);
+        assert!(line.contains(&format!(r#""inverse":{inverse},"#)), "{line}");
+    }
+    for (extra, expect, mut roots) in [
+        ("<urn:s3> <urn:b> <urn:B> .\n", 14, [3, 2]),
+        (
+            "<urn:t3> <urn:d> <urn:D> .\n<urn:t3> <urn:right> <urn:r1> .\n",
+            11,
+            [2, 3],
+        ),
+    ] {
+        let mut data = GRAPH.to_vec();
+        data.push(b'\n');
+        data.extend_from_slice(extra.as_bytes());
+        let graph = MemorySnapshot::from_ntriples(data.as_slice()).unwrap();
+        let start = planned().len();
+        count(&graph, QUERY, expect);
+        if column {
+            roots.swap(0, 1)
+        }
+        let lines = planned();
+        assert_eq!(lines.len(), start + 2);
+        check(&lines, start, roots, roots[1] < roots[0]);
+    }
+    let graph = MemorySnapshot::from_ntriples(OVERLAP).unwrap();
+    let start = planned().len();
+    count(&graph, &overlap("<urn:edge>+"), 7);
+    count(&graph, &overlap("^(<urn:edge>+)"), 0);
+    let lines = planned();
+    assert_eq!(lines.len(), start + 4);
+    check(&lines, start, [2, 2], tie);
+    let accepted = representation();
+    assert_eq!(accepted.len(), lines.len());
+    assert!(
+        accepted
+            .iter()
+            .all(|s| s.contains(r#""outcome":"Accepted""#))
+    );
+    count(&graph, &overlap("<urn:edge>*"), 9);
+    count(&graph, &overlap("^(<urn:edge>*)"), 2);
+    assert_eq!(planned(), lines);
+    assert_eq!(representation(), accepted);
+}
+
 fn count(graph: &MemorySnapshot, query: &str, expected: u64) {
     let term: Term = Literal::new_typed_literal(expected.to_string(), xsd::INTEGER).into();
     for raw_ids in [false, true] {
@@ -43,15 +173,53 @@ fn arm(log: &Path, sweep: &str) {
         &QUERY.replace("?s <urn:edge>+ ?t", "?t ^(<urn:edge>+) ?s"),
         11,
     );
-    let records = || {
-        fs::read_to_string(log)
-            .unwrap_or_default()
-            .lines()
-            .filter(|s| s.contains(r#""shape":"rectangle""#))
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
-    };
+    let records = || receipts(log, r#""shape":"rectangle""#);
     let accepted = records();
+    if let Some(order) = sweep.strip_suffix("-refuse") {
+        // A forced cap is incompatible with the all-cells control.
+        // Both fresh decisions must decline with no visited role or
+        // published subtotal. Ordinary evaluation still returns the bag.
+        let mode = env::var("TL_CRJ").unwrap();
+        let side = if mode == "cover" {
+            "forward"
+        } else {
+            "reverse"
+        };
+        let direction = if order == "row" {
+            "RowFirst"
+        } else {
+            "ColumnFirst"
+        };
+        assert_eq!(accepted.len(), 4);
+        for line in &accepted {
+            assert!(
+                line.contains(direction) && line.contains(r#""outcome":"Declined""#),
+                "{line}"
+            );
+        }
+        let declined = receipts(&log.with_extension("dispatch"), r#""rectangle_cover""#);
+        assert_eq!(declined.len(), 4, "{declined:?}");
+        for line in declined {
+            assert!(
+                line.contains(&format!(r#""rectangle_cover":"{side}""#)),
+                "{line}"
+            );
+            assert!(
+                line.contains(r#""fallback":true"#) && line.contains(r#""reason":"policy""#),
+                "{line}"
+            );
+            assert!(
+                line.contains(r#""pairs":0,"#) && line.contains(r#""events":0,"#),
+                "{line}"
+            );
+            assert!(
+                line.contains(r#""opened_forward":0,"opened_reverse":0"#),
+                "{line}"
+            );
+        }
+        assert!(!log.with_extension("factors").exists());
+        return;
+    }
     if matches!(sweep, "auto" | "row" | "column") {
         assert_eq!(accepted.len(), 4, "{accepted:?}");
         for line in &accepted {
@@ -78,6 +246,10 @@ fn arm(log: &Path, sweep: &str) {
         17,
     );
     assert_eq!(records(), accepted);
+    let mode = env::var("TL_CRJ").unwrap();
+    if mode.starts_with("cover") {
+        cover_examples(log, sweep, &mode);
+    }
 }
 
 #[test]
@@ -103,6 +275,12 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
         ("heuristic", "cells", "row"),
         ("independent", "cells", "row"),
         ("meeting", "cells", "row"),
+        ("cover", "cells", "row"),
+        ("cover", "cells", "column"),
+        ("cover-reverse", "cells", "row"),
+        ("cover-reverse", "cells", "column"),
+        ("cover", "cells", "row-refuse"),
+        ("cover-reverse", "cells", "column-refuse"),
     ] {
         let mut command = Command::new(env::current_exe().unwrap());
         for (name, _) in env::vars_os() {
@@ -115,12 +293,27 @@ fn weighted_reachability_counts_preserve_rdf_bags_and_dispatch() {
                 .env("TL_CRJ_STRIP", "2")
                 .env("TL_CRJ_STRIP_RETIRE", "1");
         }
+        if sweep.ends_with("-refuse") {
+            command.env("TL_CRJ_STRIP", "2").env(
+                "TL_CRJ_FACTOR_LOG",
+                root.join(format!("{mode}-{policy}-{sweep}.factors")),
+            );
+        }
+        if mode.starts_with("cover") {
+            command.env(
+                "TL_CRJ_LOG",
+                root.join(format!("{mode}-{policy}-{sweep}.dispatch")),
+            );
+        }
         let output = command
             .args(["--exact", &test, "--nocapture"])
             .env("TL_TEST_WEIGHTED_PATH", sweep)
             .env("TL_CRJ", mode)
             .env("TL_CRJ_FACTOR", policy)
-            .env("TL_CRJ_SWEEP", sweep)
+            .env(
+                "TL_CRJ_SWEEP",
+                sweep.strip_suffix("-refuse").unwrap_or(sweep),
+            )
             .env(
                 "TL_REPR_LOG",
                 root.join(format!("{mode}-{policy}-{sweep}.jsonl")),
