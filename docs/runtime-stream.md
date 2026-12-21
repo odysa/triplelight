@@ -212,6 +212,9 @@ descriptor size applies to the measured toolchain and host.
 A [separate spill codec experiment](runtime-packed.md) crosses the two join paths
 with packed ordinal records, including both dense refusals at 64 KiB.
 
+An [allocation experiment](runtime-scratch.md) isolates lending decoded rows
+and reusing rejected candidates, with separate controls for both.
+
 ## Reproduction
 
 Verify both frozen ledgers from a checkout containing this document.
