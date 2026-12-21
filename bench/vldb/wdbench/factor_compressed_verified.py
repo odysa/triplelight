@@ -58,7 +58,7 @@ def contract(matrix):
     available = [r["number"] for r in matrix.values() if "number" in r]
     if len(set(available)) > 1:
         return "disagreement"
-    if len(available) == len(MODES):
+    if matrix and len(available) == len(matrix):
         return "unanimous"
     return "partial_agreement" if len(available) > 1 else "insufficient"
 
