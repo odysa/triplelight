@@ -8,9 +8,9 @@ mod witness;
 use rank::Ranked;
 use witness::Witnesses;
 
-use super::super::Side;
 use super::{
-    END, Groups, Meter, Plan, Product, Searches, Space, TermId, UNBOUND, exceptions::Active, retire,
+    END, Groups, Meter, Plan, Product, Role, Searches, Space, TermId, UNBOUND, exceptions::Active,
+    retire,
 };
 use skip::Layer;
 use std::fmt::Write;
@@ -53,82 +53,6 @@ impl Stats {
     }
 }
 
-/// Stable handle to a retained private traversal. The order uses
-/// these handles only to ask for proofs. It never owns a search.
-#[derive(Clone, Copy)]
-struct Role {
-    reverse: bool,
-    id: u32,
-}
-
-impl Side<'_> {
-    fn tape_checkpoint(&self, id: u32) -> (u32, u64) {
-        (self.roots.get(id).tail, self.seen.next_growth())
-    }
-    fn after_checkpoint(&self, id: u32, mark: u32) -> Option<(u32, TermId)> {
-        let index = if mark == END {
-            self.roots.get(id).first
-        } else {
-            self.seen.get(mark).next
-        };
-        if index == END {
-            return None;
-        }
-        let node = self.seen.get(index);
-        debug_assert_eq!(node.origin, id);
-        Some((index, node.value))
-    }
-    fn arrival_ordinal(&self, root: u32, vertex: TermId) -> Option<u32> {
-        self.seen.find((root, vertex))
-    }
-    fn reaches_root(&self, root: u32, target: &Self, other: u32) -> bool {
-        self.has(root, target.roots.get(other).root)
-    }
-}
-
-impl Searches<'_> {
-    /// Retain both discovery marks and estimate the room for one
-    /// additional distinct discovery on each side of the next pivot.
-    fn checkpoint(&self, row: Role, column: Role) -> ([u32; 2], u64) {
-        let [(f, x), (r, y)] =
-            [row, column].map(|role| self.side(role.reverse).tape_checkpoint(role.id));
-        ([f, r], x + y)
-    }
-    fn after(&self, role: Role, mark: u32) -> Option<(u32, TermId)> {
-        self.side(role.reverse).after_checkpoint(role.id, mark)
-    }
-    fn reverse_witness(&self, row: Role, column: Role, space: &Space<'_>) -> Option<TermId> {
-        self.side(column.reverse)
-            .arrivals(Some(column.id), None, space)
-            .map(|(_, v)| v)
-            .filter(|&v| self.arrived(row, v).is_some())
-            .min()
-    }
-    fn retained(&self, reverse: bool, key: TermId) -> Option<Role> {
-        Some(Role {
-            reverse,
-            id: self.side(reverse).lookup(key)?,
-        })
-    }
-    fn arrived(&self, role: Role, value: TermId) -> Option<u32> {
-        self.side(role.reverse).arrival_ordinal(role.id, value)
-    }
-    fn finished(&self, role: Role) -> bool {
-        self.side(role.reverse).exhausted(role.id)
-    }
-    fn connected(&self, a: Role, b: Role) -> bool {
-        let f = self.side(a.reverse);
-        let r = self.side(b.reverse);
-        f.reaches_root(a.id, r, b.id) || r.reaches_root(b.id, f, a.id)
-    }
-    fn first_witness(&self, a: Role, b: Role, space: &Space<'_>) -> Option<TermId> {
-        self.side(a.reverse)
-            .arrivals(Some(a.id), None, space)
-            .map(|(_, v)| v)
-            .find(|&v| self.arrived(b, v).is_some())
-    }
-}
-
 #[derive(Clone, Copy)]
 struct Row {
     key: TermId,
@@ -154,10 +78,7 @@ struct Visit {
 
 impl Visit {
     fn deep(&self, slot: Slot, walks: &Searches<'_>) -> bool {
-        self.yes
-            && !walks.connected(self.row.cursor, slot.cursor)
-            && walks.arrived(self.row.cursor, slot.first).is_none()
-            && walks.arrived(slot.cursor, self.row.first).is_none()
+        self.yes && walks.deep((self.row.cursor, self.row.first), (slot.cursor, slot.first))
     }
 }
 
@@ -171,7 +92,7 @@ pub(super) struct Order {
 
 impl Groups {
     fn frontier_charge(&self, rows: usize, plan: Plan) -> u64 {
-        Order::charge(self.live, plan)
+        Order::charge(self.live, plan, self.live)
             + (size_of::<retire::Credit>() * rows + size_of::<(u32, u32)>() * self.frequency.len())
                 as u64
     }
@@ -231,7 +152,7 @@ impl Groups {
             live,
             known: Witnesses::new(plan),
             rank: if plan.ranked() {
-                Some(Ranked::new(plan, self.live, space)?)
+                Some(Ranked::new(plan, self.live, self.live, space)?)
             } else {
                 None
             },
@@ -240,7 +161,7 @@ impl Groups {
 }
 
 impl Order {
-    fn charge(n: usize, plan: Plan) -> u64 {
+    fn charge(n: usize, plan: Plan, width: usize) -> u64 {
         let overhead = if plan.ranked() || plan == Plan::Double {
             1024
         } else {
@@ -250,7 +171,7 @@ impl Order {
             + (size_of::<Slot>() * n
                 + Layer::charge(n)
                 + Witnesses::charge(plan, n)
-                + Ranked::charge(plan, n)) as u64
+                + Ranked::charge(plan, n, width)) as u64
     }
 
     /// Existing credits remain in the caller's row ledger. Here we
@@ -258,7 +179,7 @@ impl Order {
     /// reverse evidence from the same retained tapes.
     fn from_links(
         links: &Active,
-        n: usize,
+        (n, plan, width): (usize, Plan, usize),
         keys: &[TermId],
         weights: &[u64],
         reverse: bool,
@@ -302,8 +223,8 @@ impl Order {
             slots,
             mass,
             live,
-            known: Witnesses::new(Plan::Switch),
-            rank: Some(Ranked::new(Plan::Switch, n, space)?),
+            known: Witnesses::new(plan),
+            rank: Some(Ranked::new(plan, n, width, space)?),
         })
     }
 
@@ -404,8 +325,18 @@ impl Order {
             return [END; 2];
         }
         let (tips, pages) = walks.checkpoint(row, column);
-        Ranked::protect(&mut self.rank, pages, checkpoint, &mut stats.rank, space);
+        self.protect(pages, checkpoint, stats, space);
         tips
+    }
+
+    fn protect(
+        &mut self,
+        pages: u64,
+        checkpoint: [u64; 2],
+        stats: &mut Stats,
+        space: &mut Space<'_>,
+    ) {
+        Ranked::protect(&mut self.rank, pages, checkpoint, &mut stats.rank, space);
     }
 
     fn observe(
@@ -449,14 +380,15 @@ impl Product<'_> {
         walks: &Searches<'_>,
         space: &mut Space<'_>,
     ) -> Option<Result<Order, Active>> {
-        let charge = Order::charge(live, Plan::Switch);
+        let (plan, width) = self.trial.guard.recall().unwrap_or((Plan::Switch, live));
+        let charge = Order::charge(live, plan, width);
         let retained = (self.rows.keys.len() * size_of::<retire::Credit>()) as u64;
         let refund = self.trial.index_bytes.checked_sub(retained)?;
         self.trial.guard.request(charge);
-        let order = space.upgrade(links, refund, charge, |old, space| {
+        let mut order = space.upgrade(links, refund, charge, |old, space| {
             Order::from_links(
                 old,
-                live,
+                (live, plan, width),
                 self.columns.keys,
                 self.columns.mass,
                 self.reverse,
@@ -464,9 +396,20 @@ impl Product<'_> {
                 space,
             )
         })?;
-        if order.is_ok() {
+        if let Ok(index) = &mut order {
             self.trial.guard.upgrade(refund);
+            if self.trial.history.tracking() {
+                index.rank.as_mut()?.restore(
+                    &mut self.trial.history,
+                    self.columns.keys,
+                    &index.slots,
+                    walks,
+                    &mut self.trial.frontier,
+                    space,
+                );
+            }
         }
+        self.trial.history.release(space);
         Some(order)
     }
 
@@ -493,6 +436,8 @@ impl Product<'_> {
     ) -> Option<u64> {
         let (rows, columns) = (self.rows, self.columns);
         let (mut ledger, mut sum, next) = progress.resume();
+        let guarded =
+            matches!(self.plan, Plan::Paid | Plan::Full) || self.trial.guard.recall().is_some();
         order.prime(walks, &mut self.trial.frontier, space);
         // A failed unmatched probe may already have exhausted a column.
         for k in 0..order.slots.len() {
@@ -534,7 +479,27 @@ impl Product<'_> {
                     &mut self.trial.frontier,
                     space,
                 );
-                let answer = self.visit(walks, i, j, calls, meter, space)?;
+                // A visit may need several paid rounds before reaching
+                // a verdict. Recheck before each later round so a page
+                // boundary inside the visit can still retire the index.
+                let completed = *calls as u64;
+                let answer = self.visit_with(
+                    walks,
+                    (i, j),
+                    calls,
+                    meter,
+                    space,
+                    |walks, events, stats, space| {
+                        if guarded && events != before {
+                            order.protect(
+                                walks.contact_growth(),
+                                [events, completed],
+                                stats,
+                                space,
+                            );
+                        }
+                    },
+                )?;
                 let visit = Visit {
                     k,
                     row,

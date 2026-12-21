@@ -38,6 +38,12 @@ impl<'a> Space<'a> {
         Some(())
     }
 
+    /// Drop a temporary buffer before returning its payload charge.
+    pub(super) fn release<T>(&mut self, buffer: T, bytes: u64) {
+        drop(buffer);
+        self.keep(self.bytes - bytes);
+    }
+
     /// Yield a dispensable index before a retained search may grow.
     /// The next charge still checks the actual shared query budget.
     pub(super) fn yield_index<T>(
@@ -48,8 +54,7 @@ impl<'a> Space<'a> {
         }
         let Some(data) = index.take() else { return false };
         let released = refund(&data);
-        drop(data);
-        self.keep(self.bytes - released);
+        self.release(data, released);
         true
     }
 
@@ -81,8 +86,7 @@ impl<'a> Space<'a> {
     ) -> Option<Result<U, T>> {
         if self.input(bytes).is_none() { return Some(Err(prior)) }
         let replacement = build(&prior, self)?;
-        drop(prior);
-        self.keep(self.bytes - retired);
+        self.release(prior, retired);
         Some(Ok(replacement))
     }
 

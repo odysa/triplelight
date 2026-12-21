@@ -30,6 +30,7 @@ pub(super) struct Directory {
     layers: Vec<Layer>,
     plan: Plan,
     n: usize,
+    initial: usize,
 }
 
 fn reserve<T>(buf: &mut Vec<T>, space: &mut Space<'_>) -> Option<u32> {
@@ -45,13 +46,14 @@ fn reserve<T>(buf: &mut Vec<T>, space: &mut Space<'_>) -> Option<u32> {
 }
 
 impl Directory {
-    pub(super) fn new(plan: Plan, n: usize) -> Self {
+    pub(super) fn new(plan: Plan, n: usize, initial: usize) -> Self {
         Self {
             labels: Table::new(),
             waiting: vec![],
             layers: vec![],
             plan,
             n,
+            initial,
         }
     }
 
@@ -70,18 +72,7 @@ impl Directory {
         (rank != 0).then_some(rank)
     }
 
-    /// The scheduler supplies distinct discoveries, including after a
-    /// column has a witness. Counts include all initially live columns,
-    /// even ones retired later, so dropping a column never creates a
-    /// false claim of universal coverage.
-    pub(super) fn add(
-        &mut self,
-        (k, vertex): (u32, TermId),
-        unowned: bool,
-        slots: &[Slot],
-        walks: &Searches<'_>,
-        space: &mut Space<'_>,
-    ) -> Option<u32> {
+    fn label(&mut self, vertex: TermId, space: &mut Space<'_>) -> Option<u32> {
         let (id, _) = self.labels.intern(
             Label {
                 vertex,
@@ -92,8 +83,34 @@ impl Directory {
             },
             space,
         )?;
+        Some(id)
+    }
+
+    pub(super) fn seed(&mut self, vertex: TermId, rank: u32, space: &mut Space<'_>) -> Option<()> {
+        let id = self.label(vertex, space)?;
+        debug_assert_eq!(self.labels.get(id).rank, 0);
+        self.labels.edit(id).rank = rank;
+        Some(())
+    }
+
+    /// The scheduler supplies distinct discoveries, including after a
+    /// column has a witness. Counts include all initially live columns,
+    /// even ones retired later, so dropping a column never creates a
+    /// false claim of universal coverage.
+    pub(super) fn add(
+        &mut self,
+        (slot, vertex): (Option<u32>, TermId),
+        unowned: bool,
+        slots: &[Slot],
+        walks: &Searches<'_>,
+        space: &mut Space<'_>,
+    ) -> Option<u32> {
+        let id = self.label(vertex, space)?;
         let label = self.labels.edit(id);
-        if unowned && label.rank == 0 {
+        if unowned
+            && label.rank == 0
+            && let Some(k) = slot
+        {
             let pointer = reserve(&mut self.waiting, space)?;
             self.waiting.push(Posting {
                 k,
@@ -102,12 +119,14 @@ impl Directory {
             label.head = pointer;
         }
         label.count += 1;
-        debug_assert!(label.count as usize <= self.n);
+        debug_assert!(label.count as usize <= self.initial);
         if label.layer != END {
-            self.layers[label.layer as usize].erase(k, space);
+            if let Some(k) = slot {
+                self.layers[label.layer as usize].erase(k, space);
+            }
         } else if (self.plan.packed() || matches!(self.plan, Plan::Dense | Plan::Runs))
-            && label.count as usize == self.n.div_ceil(2)
-            && self.n > 1
+            && label.count as usize == self.initial.div_ceil(2)
+            && self.initial > 1
         {
             let index = reserve(&mut self.layers, space)?;
             space.input(Layer::charge(self.n) as u64)?;
@@ -135,7 +154,7 @@ impl Directory {
             return;
         };
         let label = self.labels.get(id);
-        if label.count as usize == self.n {
+        if label.count as usize == self.initial {
             row.full = true;
             stats.full += 1;
         } else if row.lock.is_none() && label.layer != END {
