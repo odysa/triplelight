@@ -1428,3 +1428,66 @@ bound, a separation for unknown future support and a graph trap
 for the deterministic tie order. It includes complete negative
 results for the six shapes above. Its cost unit remains singleton
 fallback work.
+
+### Native checks for support thresholds
+
+At revision `217da4637fd8da4ed617d82321378566c233f1ff`,
+[the independent verifier](../bench/vldb/crj/rectangle_proof/slot_units.py)
+replayed [150 unit records](../bench/results/crj-rectangle-proof/slot-units.json)
+on Skew, Split, Striped, Front and Surplus. It checks the two
+orientations at 127, 128 and 256, with Fold, Reset, Fill, Deficit
+and Discount. Each arm totals 374,288 events and 175,576 explicit
+visits over 30 runs. For each restart arm all 15 row sweeps
+restart and no column sweep does. Front discards one live proof
+bit at restart at each size. The reference checks each aggregated
+native counter it predicts and the histogram reference's full
+ordered events and decisions. These native unit diagnostics
+contain counts, so they do not independently establish the exact
+order within the native event stream.
+
+The recorded internal peak charge for Skew at 128 in row order
+is 499,968 bytes with Fold, 500,992 with Reset or Fill and 501,120
+with Deficit or Discount. Reset and Fill use eight bytes per
+roster position. Deficit and Discount add a fixed 128-byte
+shortlist containing up to 32 rank IDs. Discount reduces the
+threshold numerator for retired and permanently local leaves,
+without reducing this allocation. On the 128-column Front case,
+Discount drops 32 positions and issues 22 tree builds to reach
+4,571 checks. On the same shape Fold needs 4,557 checks and no
+restart. These budget charges are specific to the tested 64-bit
+layout and do not measure resident memory.
+
+We separately checked 28 weighted raw traces each for
+[Reset](../bench/results/crj-rectangle-proof/contact-reset.json),
+[Fill](../bench/results/crj-rectangle-proof/contact-fill.json),
+[Deficit](../bench/results/crj-rectangle-proof/contact-deficit.json)
+and [Discount](../bench/results/crj-rectangle-proof/contact-discount.json).
+Each plan uses 316 events, 40 explicit visits and 56 ordinal
+checks over those 28 records. The audit includes the ordered
+events and decisions, positive path closure, weighted scalar
+and an independent cut on the small trace inputs. These tiny
+cases do **not** trigger overflow. They check ordinary behavior
+with the new controls requested. This audit contains no native
+implementation of `labels` or randomized selection.
+
+Use the [weighted setup](crj-rectangle-proof.md) at the indicated
+revision. The debug unit and query workers had SHA-256
+`6ca1f3750aa0556ffa74fc439157e0943e91c786b11f4beeffaf397d07c4fe9f`
+and `78c761aa4b52301d19dd542f3072d62f4a1ddb91949cdcb66655f18395996980`.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+"$unit" path::crj::rectangle::tests::contact::slots:: \
+    --test-threads 1 --nocapture > "$private/slots.log"
+python3 -B -m "$proof.slot_units" "$private/slots.log" \
+    | cmp - "$out/slot-units.json"
+for policy in reset fill deficit discount
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+```
