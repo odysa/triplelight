@@ -32,6 +32,11 @@ class MatchedCoverage(unittest.TestCase):
             self.assertEqual(counts["status"], {"matched": 1, "timeout": 1})
         self.assertIsNone(dispatch.ratio([], {}, {})["geometric"])
 
+    def test_refuse_incomplete_supplement_before_printing_any_row(self):
+        pairs = {"ids": {"base/meeting": {}}, "http": {}}
+        with self.assertRaisesRegex(ValueError, "missing table comparisons: ids/forward.*http/meeting"):
+            next(dispatch.table({"matched_pairs": pairs}))
+
     def test_primary_archives(self):
         result = dispatch.report(cases=True)
         data = result["eligibility"]

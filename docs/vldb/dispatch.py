@@ -156,9 +156,14 @@ def report(root=ARCHIVE, *, raw=False, cases=False):
 
 def table(report):
     """Rows for the ten registered candidate comparisons in the paper supplement."""
+    policies = ("forward", "reverse", "heuristic", "paired", "meeting")
+    pairs_by_mode = report["matched_pairs"]
+    missing = [f"{mode}/{policy}" for mode in ("ids", "http") for policy in policies
+               if "base/" + policy not in pairs_by_mode[mode]]
+    require(not missing, f"missing table comparisons: {', '.join(missing)}")
     for mode, interface in (("ids", "IDs"), ("http", "HTTP")):
-        pairs = report["matched_pairs"][mode]
-        for policy in ("forward", "reverse", "heuristic", "paired", "meeting"):
+        pairs = pairs_by_mode[mode]
+        for policy in policies:
             item = pairs["base/" + policy]
             whole, active, other = (item[group] for group in ("common", "observed", "outside"))
             require([g["queries"] for g in (whole, active, other)] == [1211, 9, 1202],
