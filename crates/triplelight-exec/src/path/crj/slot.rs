@@ -360,6 +360,7 @@ mod tests {
                 (0, 1),
                 &mut table,
                 &mut space,
+                &mut Meter::default(),
                 SlotMode::Minority,
             )
             .unwrap();
