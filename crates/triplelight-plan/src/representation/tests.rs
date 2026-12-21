@@ -248,3 +248,67 @@ fn extreme_inputs_saturate_without_affecting_storage_answers() {
     }
     assert_eq!(record.lines().count(), 1);
 }
+
+#[test]
+fn asymmetric_degree_only_prices_matching_predicate_profiles() {
+    use crate::{model::TermId, stats::Stats};
+    let p = TermId(2);
+    let stats = Stats::from_spo((1..=4096).map(|i| [TermId(1), p, TermId(i)])).unwrap();
+    let forward = stats.predicate_degree(p, false);
+    let reverse = stats.predicate_degree(p, true);
+    let local = profile(4096, Encoding::Packed, false);
+    let rect = |s, t| Rectangle::new(s, t, 128).directions(local, local);
+    let baseline = rect(1, 4).choose(Sweep::Auto, None);
+    assert_eq!(baseline.operator(), Direction::RowFirst);
+    let weighted = rect(1, 4)
+        .degrees(forward, reverse)
+        .choose(Sweep::Auto, None);
+    assert_eq!(weighted.rows(), 4);
+    assert_eq!(
+        (weighted.operator(), weighted.reason()),
+        (Direction::ColumnFirst, Reason::Degree)
+    );
+    let transposed = rect(4, 1)
+        .degrees(reverse, forward)
+        .choose(Sweep::Auto, None);
+    assert_eq!(transposed.operator(), Direction::RowFirst);
+    assert_eq!(
+        transposed.scores(),
+        [weighted.scores()[1], weighted.scores()[0]]
+    );
+    let missing = rect(1, 4).degrees(forward, None).choose(Sweep::Auto, None);
+    assert_eq!(missing.scores(), baseline.scores());
+    let other = Stats::from_spo([[TermId(1), p, TermId(7)]]).unwrap();
+    let small = other.predicate_degree(p, true);
+    for mismatched in [
+        rect(1, 4).degrees(forward, small),
+        rect(1, 4).degrees(small, small),
+    ] {
+        let choice = mismatched.choose(Sweep::Auto, None);
+        assert_eq!(
+            (choice.reason(), choice.scores()),
+            (Reason::Cost, baseline.scores())
+        );
+    }
+    let forced = rect(1, 4)
+        .degrees(forward, reverse)
+        .choose(Sweep::Row, None);
+    assert_eq!(
+        (forced.operator(), forced.scores()),
+        (Direction::RowFirst, baseline.scores())
+    );
+    let refused = rect(1, 4)
+        .degrees(forward, reverse)
+        .choose(Sweep::Auto, Some(127));
+    assert_eq!(refused.reason(), Reason::Budget);
+    let mut bytes = Vec::new();
+    weighted.write(&mut bytes, Outcome::Accepted).unwrap();
+    let log = String::from_utf8(bytes).unwrap();
+    for field in [
+        r#""inputs":[1, 4]"#,
+        r#""degree":{"rows":[4096, 4096],"roots":[1,"#,
+        r#""exact":[true, false]"#,
+    ] {
+        assert!(log.contains(field), "{log}");
+    }
+}

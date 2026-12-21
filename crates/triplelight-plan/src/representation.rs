@@ -2,6 +2,7 @@
 //! physically equivalent alternatives. Neither estimates nor forcing can
 //! bypass storage validation, reservations, cancellation or checked counts.
 //! Callers keep their old dispatch when no policy was requested.
+use crate::stats::Degree;
 use crate::storage::{Encoding, PrefixProfile, TailCache};
 use std::sync::OnceLock;
 
@@ -20,6 +21,7 @@ pub enum Reason {
     Cardinality,
     Cost,
     Residency,
+    Degree,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,6 +145,7 @@ pub struct Decision<T> {
     exact_inputs: bool,
     profiles: Profiles,
     alternatives: [Work; 2],
+    degrees: Option<[Degree; 2]>,
     prices: Prices,
     scratch: u64,
     budget: Option<u64>,
@@ -198,6 +201,14 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
     fn write(&self, out: &mut impl std::io::Write, outcome: Outcome) -> std::io::Result<()> {
         let p = self.profiles;
         let budget = self.budget.map_or_else(|| "null".into(), |b| b.to_string());
+        let degree = self.degrees.map(|d| {
+            format!(
+                r#"{{"rows":{:?},"roots":{:?},"exact":{:?}}}"#,
+                d.map(Degree::rows),
+                d.map(Degree::roots),
+                d.map(Degree::exact)
+            )
+        });
         writeln!(
             out,
             concat!(
@@ -205,7 +216,7 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
                 r#""inputs":{:?},"exact_inputs":{},"rows":{},"scratch":{},"budget":{},"arms":{},"known":{},"#,
                 r#""sampled":{},"shared":{},"packed":{},"adaptive":{},"blocks":{},"local_bytes":{},"#,
                 r#""available":{},"reusable":{},"resident":{},"cached_blocks":{},"projectable_blocks":{},"#,
-                r#""references":{},"features":{:?},"prices":{:?},"scores":{:?}}}"#
+                r#""references":{},"degree":{},"features":{:?},"prices":{:?},"scores":{:?}}}"#
             ),
             self.shape,
             self.operator,
@@ -230,6 +241,7 @@ impl<T: Copy + std::fmt::Debug> Decision<T> {
             p.cached,
             p.projectable,
             p.references,
+            degree.as_deref().unwrap_or("null"),
             self.alternatives.map(Work::features),
             self.prices,
             self.scores()
@@ -334,6 +346,7 @@ impl Star {
             budget,
             profiles: self.profiles,
             alternatives: [rows, factor],
+            degrees: None,
             prices: ANALYTIC,
         }
     }
@@ -374,6 +387,7 @@ pub struct Rectangle {
     scratch: u64,
     forward: Option<PrefixProfile>,
     reverse: Option<PrefixProfile>,
+    degrees: Option<[Degree; 2]>,
 }
 
 impl Rectangle {
@@ -385,6 +399,7 @@ impl Rectangle {
             scratch: scratch_bytes,
             forward: None,
             reverse: None,
+            degrees: None,
         }
     }
 
@@ -399,21 +414,60 @@ impl Rectangle {
         self
     }
 
+    /// Optional statistics for a single predicate on the same snapshot.
+    /// Match directions to the supplied profiles, including on inverse paths.
+    /// The caller controls the experiment and checks the active graph.
+    #[must_use]
+    pub fn degrees(mut self, forward: Option<Degree>, reverse: Option<Degree>) -> Self {
+        self.degrees = forward.zip(reverse).map(|(a, b)| [a, b]);
+        self
+    }
+
+    fn matched_degrees(&self) -> Option<[Degree; 2]> {
+        let [forward, reverse] = self.degrees?;
+        if forward.rows() != reverse.rows() {
+            return None;
+        }
+        for p in [self.forward?, self.reverse?] {
+            let (lo, hi) = p.row_bounds();
+            if !(lo..=hi).contains(&forward.rows()) {
+                return None;
+            }
+        }
+        self.degrees
+    }
+
     pub fn choose(self, policy: Sweep, budget: Option<u64>) -> Decision<Direction> {
+        let degrees = if policy == Sweep::Auto {
+            self.matched_degrees()
+        } else {
+            None
+        };
         let mut profiles = Profiles::default();
-        let mut price = |roots: u64, profile: Option<PrefixProfile>| {
+        let mut price = |roots: u64, profile: Option<PrefixProfile>, degree: Option<Degree>| {
             profiles.observe(profile);
             let mut work = Work {
                 seeks: roots,
                 ..Work::default()
             };
             if let Some(p) = profile {
-                work.add_access(p, roots, 0);
+                let mut visits = roots;
+                if let Some(d) = degree {
+                    // Assume participating roots have average degree. The
+                    // initial seek covers the first neighbor. Additional
+                    // neighbors can cross frames at the mean frame density.
+                    let edges = Work::fraction(d.rows(), roots, d.roots());
+                    let extra = edges.saturating_sub(roots.min(d.roots()));
+                    visits =
+                        visits.saturating_add(Work::fraction(p.blocks(), extra, p.decoded_rows()));
+                    work.comparisons = edges;
+                }
+                work.add_access(p, visits, 0);
             }
             work
         };
-        let first = price(self.sources, self.forward);
-        let second = price(self.targets, self.reverse);
+        let first = price(self.sources, self.forward, degrees.map(|d| d[0]));
+        let second = price(self.targets, self.reverse, degrees.map(|d| d[1]));
         let (operator, reason) = match policy {
             Sweep::Off => (Direction::Fallback, Reason::Disabled),
             _ if budget.is_some_and(|b| self.scratch > b) => (Direction::Fallback, Reason::Budget),
@@ -427,10 +481,21 @@ impl Rectangle {
                 };
                 (direction, Reason::Cardinality)
             }
-            Sweep::Auto if second.score(ANALYTIC) < first.score(ANALYTIC) => {
-                (Direction::ColumnFirst, Reason::Cost)
+            Sweep::Auto => {
+                let direction = if second.score(ANALYTIC) < first.score(ANALYTIC) {
+                    Direction::ColumnFirst
+                } else {
+                    Direction::RowFirst
+                };
+                (
+                    direction,
+                    if degrees.is_some() {
+                        Reason::Degree
+                    } else {
+                        Reason::Cost
+                    },
+                )
             }
-            Sweep::Auto => (Direction::RowFirst, Reason::Cost),
         };
         Decision {
             operator,
@@ -443,6 +508,7 @@ impl Rectangle {
             budget,
             profiles,
             alternatives: [first, second],
+            degrees: self.degrees,
             prices: ANALYTIC,
         }
     }
@@ -587,6 +653,7 @@ impl Intersection {
             rows: smallest,
             profiles: self.profiles,
             alternatives: [cursor, packed],
+            degrees: None,
             prices,
             scratch: 0,
             budget: None,
