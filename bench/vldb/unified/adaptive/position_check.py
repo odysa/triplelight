@@ -154,7 +154,7 @@ def decode(data,n,dims):
     return mode,sorted(pairs),at
 
 
-def audit(raw,image,n,k,arm,trace,observe=None,reference=None):
+def audit(raw,image,n,k,arm,trace,observe=None,reference=None,capture=None):
     require(arm in ALL and k<=256,"expected small rank matrices")
     counts=Counter(parts=0,rows=0,body=0,gaps=0,**{x:0 for x in SHAPES})
     supports=Counter()
@@ -171,6 +171,7 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None):
             at=20
             covered=0
             usage=Counter()
+            profiles=[] if capture else None
             for predicate in sorted(expected):
                 edges=expected[predicate]
                 size=len(edges)
@@ -181,7 +182,7 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None):
                     dims=tuple(map(len,labels))
                     pairs=sorted((labels[0][s],labels[1][o]) for s,o in edges)
                     ordinary=costs(pairs,dims,DIRECT)
-                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage)
+                    used=occurrence.inspect(memoryview(payload)[at:],edges,ordinary,counts,usage,profiles,predicate)
                     if used is not None:
                         at+=used
                         covered+=size
@@ -218,6 +219,8 @@ def audit(raw,image,n,k,arm,trace,observe=None,reference=None):
             require(len(payload)==at and covered==rows,"body framing")
             if direct:
                 occurrence.accumulate(counts,usage)
+            if capture:
+                capture(tuple(profiles))
             counts["rows"]+=rows
 
         options=dict(inspect=inspect)

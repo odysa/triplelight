@@ -17,6 +17,7 @@ pub(crate) enum DegreePlan {
     Once,
     Overlap,
     Infer,
+    Natural,
 }
 
 #[derive(Default)]
@@ -29,6 +30,7 @@ pub(crate) struct DegreeStats {
     pub(crate) matrix_rows: u128,
     pub(crate) separated: u64,
     pub(crate) coalesced: u64,
+    pub(crate) natural: crate::adaptive::Natural,
 }
 
 impl DegreeStats {
@@ -90,7 +92,8 @@ impl Sweep<'_> {
                 continue;
             }
             let side = self.axis(i);
-            if self.plan == DegreePlan::Infer && e.low[1] == e.high[1] {
+            if matches!(self.plan, DegreePlan::Infer | DegreePlan::Natural) && e.low[1] == e.high[1]
+            {
                 let d = capacity(e, side);
                 let full = u128::from(rows).is_multiple_of(d)
                     && u128::from(rows) / d == capacity(e, 2 - side);
@@ -135,7 +138,7 @@ impl Sweep<'_> {
     }
 
     fn submit(&mut self, e: Entry, span: Span, mask: u8, mut labels: Option<Mapping>) {
-        let mask = if self.plan == DegreePlan::Infer {
+        let mask = if matches!(self.plan, DegreePlan::Infer | DegreePlan::Natural) {
             self.infer(e, span.rows, mask, &mut labels)
         } else {
             mask
@@ -202,37 +205,44 @@ impl Sweep<'_> {
         Ok(())
     }
 
-    fn matrix(&mut self, leaf: Relation, mask: u8, map: Option<Mapping>) -> io::Result<()> {
+    fn matrix<R: Read + Seek>(
+        &mut self,
+        archive: &mut Archive<R>,
+        span: Span,
+        mask: u8,
+        map: Option<Mapping>,
+    ) -> io::Result<()> {
         let aliases = mask == 3 && self.legs[0] == self.legs[1];
-        for i in legs(mask) {
-            if aliases && i == 1 {
-                break;
+        let requested =
+            [0, 1].map(|i| (mask & (1 << i) != 0 && (!aliases || i == 0)).then_some(self.legs[i]));
+        let counts = if self.plan == DegreePlan::Natural {
+            let image = archive.image(span, self.t)?;
+            Relation::natural_degrees(&image, requested, &mut self.t.local, &mut self.bill.natural)?
+        } else {
+            let leaf = archive.leaf(span, self.t)?;
+            requested.map(|leg| {
+                let mut pairs = Vec::new();
+                if let Some((p, reverse)) = leg {
+                    if let Some(rect) = leaf.rectangle(p, &mut self.t.local) {
+                        rect.degrees(reverse, &mut self.t.local, |k, n| pairs.push((k, n)));
+                    }
+                }
+                pairs
+            })
+        };
+        for (i, mut pairs) in counts.into_iter().enumerate() {
+            if pairs.is_empty() {
+                continue;
             }
             let active = if aliases { mask } else { 1 << i };
-            let (p, reverse) = self.legs[i];
-            let Some(rect) = leaf.rectangle(p, &mut self.t.local) else {
-                continue;
-            };
-            let external = map.as_ref().filter(|(side, _)| *side == self.axis(i));
-            let mut pairs = Vec::new();
-            let mut valid = true;
-            rect.degrees(reverse, &mut self.t.local, |key, n| {
-                let id = if let Some((_, ids)) = external {
-                    if key != pairs.len() as u64 || key >= ids.len() as u64 {
-                        valid = false;
-                        return;
-                    }
-                    ids[key as usize]
-                } else {
-                    key
-                };
-                pairs.push((id, n));
-            });
-            guard(
-                valid
-                    && external.is_none_or(|(_, ids)| ids.len() == pairs.len())
-                    && pairs.windows(2).all(|w| w[0].0 < w[1].0),
-            )?;
+            if let Some((_, ids)) = map.as_ref().filter(|(side, _)| *side == self.axis(i)) {
+                guard(ids.len() == pairs.len())?;
+                for (j, (key, _)) in pairs.iter_mut().enumerate() {
+                    guard(*key == j as u64)?;
+                    *key = ids[j];
+                }
+            }
+            guard(pairs.windows(2).all(|w| w[0].0 < w[1].0))?;
             self.bill.matrix_rows += pairs.iter().map(|r| u128::from(r.1)).sum::<u128>()
                 * u128::from(active.count_ones());
             self.queue.pairs(pairs, active, self.t);
@@ -271,8 +281,7 @@ impl Sweep<'_> {
                     if span.height > 0 {
                         self.expand(archive, span, mask)?
                     } else {
-                        let leaf = archive.leaf(span, self.t)?;
-                        self.matrix(leaf, mask, labels)?;
+                        self.matrix(archive, span, mask, labels)?;
                     }
                 }
                 Step::Count(n) => {

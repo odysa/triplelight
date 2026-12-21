@@ -1,15 +1,37 @@
 //! Fixed-subject triangle counts. Local witnesses share the anchor
 //! fold. The other source bands receive matching endpoint segments
 //! through the inverse directory, with one pending mask per band.
+mod natural;
 mod registered;
 pub(crate) use registered::Owners;
 
-use super::super::{matrix::Matrix, Relation};
+use super::super::{matrix::Matrix, packed::Axis, Relation};
 use crate::contract::{Triple, Work};
 
 /// A view of the fragments of one predicate. The caller supplies
 /// strictly sorted endpoint sets and owns the accumulated result.
 pub(crate) struct Rectangle<'a>(&'a [super::Part]);
+
+fn degrees(
+    axes: &[Axis; 2],
+    grid: &Matrix,
+    n: usize,
+    side: usize,
+    w: &mut Work,
+    mut emit: impl FnMut(u64, u64),
+) {
+    let axis = &axes[side];
+    let end = axes[1 - side].len();
+    w.read_bytes += 8;
+    for (rank, label) in axis.sweep(w).enumerate() {
+        let mass = if axis.len() == n {
+            1
+        } else {
+            grid.degree(side, rank, end, w)
+        };
+        emit(label, mass);
+    }
+}
 
 impl Rectangle<'_> {
     /// Marginals in local ID order within each predicate fragment.
@@ -17,17 +39,7 @@ impl Rectangle<'_> {
     pub(crate) fn degrees(&self, reverse: bool, w: &mut Work, mut emit: impl FnMut(u64, u64)) {
         let side = usize::from(reverse);
         for part in self.0 {
-            let axis = &part.axes[side];
-            let end = part.axes[1 - side].len();
-            w.read_bytes += 8;
-            for (rank, label) in axis.sweep(w).enumerate() {
-                let mass = if axis.len() == part.count {
-                    1
-                } else {
-                    part.grid.degree(side, rank, end, w)
-                };
-                emit(label, mass);
-            }
+            degrees(part.axes.both(), &part.grid, part.count, side, w, &mut emit);
         }
     }
 

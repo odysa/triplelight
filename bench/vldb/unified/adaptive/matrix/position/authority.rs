@@ -128,6 +128,28 @@ impl Positions {
         }
     }
 
+    pub(in crate::adaptive::matrix) fn boundaries<'a>(
+        src: &mut Input<'a>,
+        n: usize,
+        tag: u8,
+        major: usize,
+        labels: usize,
+    ) -> io::Result<&'a [u8]> {
+        guard(
+            (1..=LIMIT).contains(&n)
+                && (12..=15).contains(&tag)
+                && usize::from(tag & 1) == major
+                && (1..=n).contains(&labels),
+        )?;
+        let mask = if tag & 2 != 0 {
+            Some(src.take(n.div_ceil(8))?)
+        } else {
+            None
+        };
+        guard(super::Runs::new(n, labels, mask).valid())?;
+        Ok(mask.unwrap_or_default())
+    }
+
     pub(in crate::adaptive::matrix) fn recover(
         src: &mut Input,
         dims: [usize; 2],
@@ -136,14 +158,7 @@ impl Positions {
         ranks: &[u8],
     ) -> io::Result<Self> {
         let n = ranks.len();
-        guard(
-            (1..=LIMIT).contains(&n) && (12..=15).contains(&tag) && usize::from(tag & 1) != minor,
-        )?;
-        let marks = if tag & 2 != 0 {
-            src.take(n.div_ceil(8))?
-        } else {
-            &[]
-        };
+        let marks = Self::boundaries(src, n, tag, 1 - minor, dims[1 - minor])?;
         let grid = Self::generated(dims, 1 - minor, marks, ranks);
         guard(grid.valid())?;
         Ok(grid)

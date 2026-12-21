@@ -48,7 +48,7 @@ def matrix(edges,labels,target):
     return result
 
 
-def inspect(raw,edges,ordinary,counts,usage):
+def inspect(raw,edges,ordinary,counts,usage,profiles=None,predicate=None):
     """Check an entire direct part byte for byte against the source.
 
     A direct payload contains no rank planes. Recovering the fixed major
@@ -64,6 +64,9 @@ def inspect(raw,edges,ordinary,counts,usage):
     expected=b"".join(columns)+matrix_bytes
     require(cost+1==len(expected) and raw[:len(expected)]==expected,"occurrence column, marker, or price")
     rank_count=len(labels[target])
+    if profiles is not None:
+        import natural_check
+        profiles.append(natural_check.profile(predicate,edges,target))
     usage["parts"]+=1
     usage["slots"]+=n
     usage["representatives"]+=rank_count

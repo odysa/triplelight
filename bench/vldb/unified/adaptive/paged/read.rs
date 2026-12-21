@@ -161,7 +161,7 @@ impl<R: Read + Seek> Archive<R> {
         })
     }
 
-    fn leaf(&mut self, span: Span, t: &mut Traffic) -> io::Result<Relation> {
+    fn image(&mut self, span: Span, t: &mut Traffic) -> io::Result<Vec<u8>> {
         guard(span.bytes >= 28)?;
         let mut bytes = vec![0u8; usize::try_from(span.bytes).map_err(io::Error::other)?];
         self.source.seek(SeekFrom::Start(span.start))?;
@@ -170,6 +170,10 @@ impl<R: Read + Seek> Archive<R> {
         t.leaves += 1;
         guard(&bytes[..8] == b"TLTILE01" && read_word(&bytes[12..]) == span.rows)?;
         t.parts += u64::from(u32::from_le_bytes(bytes[8..12].try_into().unwrap()));
+        Ok(bytes)
+    }
+    fn leaf(&mut self, span: Span, t: &mut Traffic) -> io::Result<Relation> {
+        let bytes = self.image(span, t)?;
         Relation::restore(&bytes, &mut t.local, &mut t.schedule.synthesis)
     }
 

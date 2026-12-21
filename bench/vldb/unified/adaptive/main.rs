@@ -17,6 +17,15 @@ fn main() {
     let mut bytes = Vec::new();
     relation.write(&mut bytes).unwrap();
     let loaded = Relation::open(&bytes).unwrap();
+    let mut native = adaptive::Natural::default();
+    let margins = Relation::natural_degrees(
+        &bytes,
+        [Some((0, false)), Some((0, true))],
+        &mut Work::default(),
+        &mut native,
+    )
+    .unwrap();
+    assert_eq!(margins, [vec![(0, 1), (1, 1)], vec![(3, 1), (u64::MAX, 1)]]);
     let mut work = Work::default();
     println!(
         "{} metered={} bytes={:?}",

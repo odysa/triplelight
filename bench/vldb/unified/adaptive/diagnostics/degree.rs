@@ -80,7 +80,25 @@ impl Answer {
             matrix_rows,
             separated,
             coalesced,
+            natural,
         } = work;
+        let crate::adaptive::Natural {
+            parts,
+            events,
+            peer_rows,
+            target_rows,
+            ignored,
+            lists,
+            runs,
+            active_runs,
+            refills,
+            keys,
+            matches,
+            duels,
+            packed_reads,
+            cache_reads,
+            peak_bytes,
+        } = natural;
         assert_eq!(
             (stats.rows, stats.common, stats.joined),
             (rows, common, joined)
@@ -88,7 +106,7 @@ impl Answer {
         let count = digest.count;
         let hash = finish(digest);
         format!(
-            r#""rows":{rows:?},"joined":{joined},"common":{common},"keys":{count},"hash":{hash},"descriptor_rows":{descriptor_rows},"owner_rows":{owner_rows},"matrix_rows":{matrix_rows},"separated":{separated},"coalesced":{coalesced}"#
+            r#""rows":{rows:?},"joined":{joined},"common":{common},"keys":{count},"hash":{hash},"descriptor_rows":{descriptor_rows},"owner_rows":{owner_rows},"matrix_rows":{matrix_rows},"separated":{separated},"coalesced":{coalesced},"run_parts":{parts},"run_events":{events},"peer_rows":{peer_rows},"target_rows":{target_rows},"unselected_rows":{ignored},"adjacency_lists":{lists},"natural_runs":{runs},"active_runs":{active_runs},"refills":{refills},"run_keys":{keys},"matches":{matches},"duels":{duels},"packed_reads":{packed_reads},"cache_reads":{cache_reads},"peak_run_bytes":{peak_bytes}"#
         )
     }
 }
@@ -100,6 +118,7 @@ pub(crate) fn probe(path: &str, mode: &str, cap: usize, trace: &str) -> io::Resu
         "once" => Some(DegreePlan::Once),
         "overlap" => Some(DegreePlan::Overlap),
         "infer" => Some(DegreePlan::Infer),
+        "natural" => Some(DegreePlan::Natural),
         _ => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,

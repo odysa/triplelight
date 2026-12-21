@@ -2,11 +2,12 @@ use super::*;
 use std::collections::BTreeMap;
 
 type Legs = [(u64, bool); 2];
-const PLANS: [DegreePlan; 4] = [
+const PLANS: [DegreePlan; 5] = [
     DegreePlan::Separate,
     DegreePlan::Once,
     DegreePlan::Overlap,
     DegreePlan::Infer,
+    DegreePlan::Natural,
 ];
 
 fn check(data: &[u8], rows: &[Triple], legs: Legs, plan: DegreePlan) -> (Traffic, DegreeStats) {
@@ -204,6 +205,43 @@ fn aliased_and_different_queries_cover_all_layouts_and_plans() {
                     assert!(charges[a].0 <= charges[b].0 && charges[a].1 <= charges[b].1);
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn direct_degree_merges_match_identical_envelopes_and_aliased_legs() {
+    let rows: Vec<_> = (0..1057)
+        .map(|i| [65537 * i, 11 + (i / 540), i * 73 % 19])
+        .collect();
+    for fee in [None, Some(0), Some(64)] {
+        let mut data = Vec::new();
+        deferred(
+            rows.iter().copied().map(Ok),
+            &mut data,
+            128,
+            Plan::Known(rows.len() as u64),
+            fee,
+            Strategy::Occurrences,
+        )
+        .unwrap();
+        let mut active = false;
+        for q in [11, 12, 13] {
+            for bits in 0..4 {
+                let legs = [(11, bits & 1 != 0), (q, bits & 2 != 0)];
+                let (older, _) = check(&data, &rows, legs, DegreePlan::Infer);
+                let (new, bill) = check(&data, &rows, legs, DegreePlan::Natural);
+                assert_eq!(
+                    (older.leaves, older.images, older.directory),
+                    (new.leaves, new.images, new.directory)
+                );
+                assert_eq!(new.schedule.synthesis.rows, 0);
+                assert_eq!(older.schedule.synthesis.rows, bill.natural.events);
+                active |= bill.natural.active_runs > 0;
+            }
+        }
+        if fee == Some(64) {
+            assert!(active);
         }
     }
 }
