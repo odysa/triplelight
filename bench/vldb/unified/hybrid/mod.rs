@@ -2,6 +2,8 @@
 //! owns its least original ID. Only nonidentity mappings occupy alias slots.
 mod directory;
 mod expand;
+mod gap;
+use gap::Gap;
 mod leaders;
 use leaders::Walk;
 #[cfg(test)]
@@ -20,6 +22,7 @@ const MAGIC: u64 = u64::from_le_bytes(*b"TLFIBR01");
 /// JOINT shares class membership across S and O. Predicates always keep
 /// their original IDs, even if an IRI also appears as an endpoint.
 pub struct Fibers<const JOINT: bool> {
+    gap: Gap,
     walk: Walk,
     core: Relation,
     subjects: Directory,
@@ -146,6 +149,7 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
             }
         }
         Self {
+            gap: Gap::current(),
             walk: Walk::current(),
             core: Relation::build(&reduced),
             subjects: Directory::build(&s),
@@ -191,6 +195,7 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
         }
         let core = Relation::open(core)?;
         Ok(Self {
+            gap: Gap::current(),
             walk: Walk::current(),
             core,
             subjects,
@@ -247,6 +252,9 @@ impl<const JOINT: bool> Index for Fibers<JOINT> {
             }
             if prefix.is_empty() && self.core.terminals.is_none() {
                 return self.first_group(order, lo, w);
+            }
+            if self.gap != Gap::Expand && !prefix.is_empty() {
+                return self.repair(order, prefix, lo, w);
             }
         }
         let mut first = None;
