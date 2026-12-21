@@ -36,7 +36,7 @@ def phases(entry, cache):
         yield reply, records(events[j])
 
 
-def accounting(events, cache):
+def accounting(events, cache, retained=0):
     charge = one(events, "packed_scratch")
     batch = one(events, "packed_batch")
     roles = one(events, "packed_roles")
@@ -54,7 +54,7 @@ def accounting(events, cache):
         asked = max(batch["source"], batch["target"]) + batch["fixed"]
     else:
         asked = roles["source"] + roles["targets"]
-    paid = int(asked <= capacity(cache, "pos"))
+    paid = int(asked + retained <= capacity(cache, "pos"))
     require(charge == dict(source="local" if paid else "declined", requested=asked), "reservation mismatch")
     return dict(trace=trace, asked=asked, packed=paid, single=bool(batch), details=batch or roles)
 
