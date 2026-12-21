@@ -1,7 +1,10 @@
 """Independent checks of sparse and reverse-sign placement bounds."""
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
-from . import group_game, group_locations as panel, mask_locations as old
+from . import group_effect, group_game, group_locations as panel, mask_locations as old
 
 
 class ChargedGroups(unittest.TestCase):
@@ -48,3 +51,21 @@ class ChargedGroups(unittest.TestCase):
             self.assertEqual(costs[1:], [limited, full])
             self.assertEqual(maximum[1:], [worst, worst])
             self.assertLess(full, limited)
+
+    def test_unmodified_old_control_and_changed_counters(self):
+        path = panel.DIRECTORY / "locations.jsonl"
+        report = group_effect.effects(path)
+        self.assertEqual(report["32"]["worst_regression"]["additional"], 479)
+        raw = path.read_bytes().splitlines(keepends=True)
+        sample = json.loads(raw[1])
+        with TemporaryDirectory() as root:
+            altered = Path(root) / "attempts.jsonl"
+            for field in ("ordered", "trace", "probes"):
+                row = dict(sample)
+                if field == "probes":
+                    row[field] = [*sample[field][:2], [1, 1]]
+                else:
+                    row[field] = "0"*64
+                altered.write_bytes(raw[0]+json.dumps(row).encode()+b"\n"+b"".join(raw[2:]))
+                with self.assertRaises(ValueError):
+                    group_effect.effects(altered)

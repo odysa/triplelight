@@ -450,6 +450,10 @@ work on 475 placements relative to the incumbent and gives up
 selected using the placement average could favor the opposite
 choice from one selected using the minimax objective.
 
+The [complete-group follow-up](crj-group-probes.md) keeps the same
+worst regret while reducing the mean in a fixed word order. It
+retains both control measurements on all these placements.
+
 ## Registered WD2 prediction
 
 The [registration](../bench/results/crj-posting-oracle/sign-masks/wdbench-plan.json)
