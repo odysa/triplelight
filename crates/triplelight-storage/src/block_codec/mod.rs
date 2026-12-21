@@ -1,6 +1,8 @@
 //! Internal codec for one block of sorted triple IDs.
 mod adaptive;
 pub(super) mod scratch;
+mod gap_mask;
+pub(super) use gap_mask::GapMask;
 pub(super) use adaptive::Policy;
 use crate::model::TermId;
 use std::io::{self, ErrorKind};

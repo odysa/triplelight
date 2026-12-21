@@ -156,6 +156,21 @@ impl Lane {
                 data[offset..end].copy_from_slice(body);
                 (base, last[2].0, BLOCK_ROWS as u16, width, end)
             }
+            TailFrame::Gaps(gaps) => {
+                // A retained sparse posting still needs a FOR stream.
+                // Expand one checked frame only for the repacking sink.
+                let mut ids = [0u64; BLOCK_ROWS as usize];
+                let mut n = 0;
+                gaps.words(&mut |word, mut mask| {
+                    while mask != 0 {
+                        ids[n] = (word << 6) | u64::from(mask.trailing_zeros());
+                        n += 1;
+                        mask &= mask - 1;
+                    }
+                    Ok(())
+                })?;
+                Self::repack(data, offset, n, |i| ids[i])?
+            }
             TailFrame::Column(ids) => Self::repack(data, offset, ids.len(), |i| ids[i].0)?,
             TailFrame::Rows(rows) => Self::repack(data, offset, rows.len(), |i| rows[i][2].0)?,
         };
