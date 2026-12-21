@@ -100,8 +100,17 @@ struct Cap {
     future: u64,
 }
 
+struct Matching {
+    roles: [usize; 2],
+    size: usize,
+    probes: u64,
+    passes: u64,
+    ns: u128,
+}
+
 #[derive(Default)]
 pub(super) struct Meter {
+    matching: Option<Matching>,
     frames: super::frames::Trial,
     timed: bool,
     return_reuses: [u64; 2],
@@ -177,6 +186,11 @@ impl Meter {
     }
 
     pub(super) fn begin(&self) -> Option<Instant> { self.timed.then(Instant::now) }
+
+    pub(super) fn matching(&mut self, roles: [usize; 2], size: usize, probes: u64, passes: u64, started: Option<Instant>) {
+        let ns = started.map_or(0, |t| t.elapsed().as_nanos());
+        self.matching = Some(Matching { roles, size, probes, passes, ns });
+    }
 
     pub(super) fn end(&mut self, started: Option<Instant>) {
         if let Some(t) = started { self.total_ns += t.elapsed().as_nanos() }
@@ -473,8 +487,14 @@ impl Meter {
         let inverse = walk.is_some_and(|w| w.reverse);
         let known = walk.is_some_and(|w| w.predicate.is_some());
         if let Some(path) = &cfg.log {
-            let Counts { sources, targets, pairs } = cardinalities;
+            let Counts { mut sources, mut targets, pairs } = cardinalities;
             let mut product = String::new();
+            if let Some(Matching { roles, size, probes, passes, ns }) = &self.matching {
+                use std::fmt::Write;
+                write!(&mut product, ",\"matched_pairs\":{size},\"matching_probes\":{probes},\"matching_passes\":{passes},\
+                    \"matching_ns\":{ns},\"opened_forward\":{sources},\"opened_reverse\":{targets}").unwrap();
+                [sources, targets] = *roles;
+            }
             if let Some([bytes, fills, hits, restricted, skipped]) = self.masks {
                 use std::fmt::Write;
                 write!(&mut product, ",\"mask_bytes\":{bytes},\"mask_fills\":{fills},\"mask_hits\":{hits},\"mask_restricted\":{restricted},\"mask_skipped\":{skipped}").unwrap();
@@ -510,19 +530,19 @@ impl Meter {
                 let [absent, no, yes] = self.citations;
                 write!(&mut product, ",\"citation_miss\":{absent},\"citation_no\":{no},\"citation_yes\":{yes}").unwrap();
             }
-            if mode.staged() {
+            if mode.dependent() {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sink_frames\":{},\"sink_live\":{},\"sink_max_depth\":{},\
                     \"sink_cycles\":{},\"sink_max_members\":{},\"sink_max_roles\":{},\"sink_roles\":{},\"sink_components\":{}",
                     self.sink_frames, self.sink_live, self.sink_max_depth, self.sink_cycles, self.sink_max_members,
                     self.sink_max_roles, self.offers, self.rounds).unwrap();
             }
-            if mode.staged() || matches!(mode, Mode::Spokes { .. }) {
+            if mode.dependent() || matches!(mode, Mode::Spokes { .. }) {
                 use std::fmt::Write;
                 let [no, yes] = self.rectangles;
                 write!(&mut product, ",\"rect_no\":{no},\"rect_yes\":{yes}").unwrap();
             }
-            if mode.frontier().is_some() || mode.staged() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
+            if mode.frontier().is_some() || mode.dependent() || matches!(mode, Mode::Spokes { .. } | Mode::Residual { .. } | Mode::Assist(_)) {
                 use std::fmt::Write;
                 write!(&mut product, ",\"sealed\":{},\"relayed\":{}", self.sealed, self.relayed).unwrap();
             }
