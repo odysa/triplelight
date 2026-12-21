@@ -1,0 +1,85 @@
+{
+  "ablate": "same schedule with and without initial matching",
+  "certificate": "direct or exhaustion or two paid arrivals at the designated object",
+  "comparator": "minimum total retained BFS events per query in the same certificate family",
+  "format": "yago-anchor-v1",
+  "ranks": [
+    21,
+    40
+  ],
+  "selector": "object of fixed source pattern on the path predicate",
+  "siblings": "also retain zero, one or two first exterior labels, independently of marker",
+  "studies": {
+    "classes": {
+      "inputs": "1a4174a02aaba9ded27dd2df1a0b7e393825f6cac5be044431bb474ac73324df",
+      "markers": {
+        "class-01-grand": "http://yago-knowledge.org/resource/Protein",
+        "class-01-parent": "http://yago-knowledge.org/resource/Protein",
+        "class-02-grand": "http://yago-knowledge.org/resource/Chemical_compound",
+        "class-02-parent": "http://yago-knowledge.org/resource/Chemical_compound",
+        "class-03-grand": "http://yago-knowledge.org/resource/Badminton_Tournament_Q13357858",
+        "class-03-parent": "http://yago-knowledge.org/resource/Badminton_Tournament_Q13357858",
+        "class-04-grand": "http://yago-knowledge.org/resource/Tennis_Tournament_Q13219666",
+        "class-04-parent": "http://yago-knowledge.org/resource/Tennis_Tournament_Q13219666",
+        "class-05-grand": "http://yago-knowledge.org/resource/Honorary_Doctorate_Q11415564",
+        "class-05-parent": "http://yago-knowledge.org/resource/Honorary_Doctorate_Q11415564",
+        "class-06-grand": "http://yago-knowledge.org/resource/Award",
+        "class-06-parent": "http://yago-knowledge.org/resource/Award",
+        "class-07-grand": "http://yago-knowledge.org/resource/2_U002E_1_Q22231112",
+        "class-07-parent": "http://yago-knowledge.org/resource/2_U002E_1_Q22231112",
+        "class-08-grand": "http://yago-knowledge.org/resource/Honorary_citizenship",
+        "class-08-parent": "http://yago-knowledge.org/resource/Honorary_citizenship"
+      }
+    },
+    "original": {
+      "inputs": "5987c97d34dc29fc9b2e20e46082a4e80b73d48954fcff46fc00883682b49a4e",
+      "markers": {
+        "sibling-01": "http://yago-knowledge.org/resource/Protein",
+        "sibling-02": "http://yago-knowledge.org/resource/Badminton_Tournament_Q13357858",
+        "sibling-03": "http://yago-knowledge.org/resource/Tennis_Tournament_Q13219666",
+        "sibling-04": "http://yago-knowledge.org/resource/Honorary_Doctorate_Q11415564",
+        "sibling-05": "http://yago-knowledge.org/resource/2_U002E_1_Q22231112",
+        "sibling-06": "http://yago-knowledge.org/resource/Honorary_citizenship",
+        "sibling-07": "http://yago-knowledge.org/resource/Cn_Q22231119",
+        "sibling-08": "http://yago-knowledge.org/resource/2_U002E_2_Q22231113",
+        "sibling-09": "http://yago-knowledge.org/resource/Building",
+        "sibling-10": "http://yago-knowledge.org/resource/Primary_metabolite",
+        "sibling-11": "http://yago-knowledge.org/resource/First-Level_Administrative_Country_Subdivision_Q10864048",
+        "sibling-12": "http://yago-knowledge.org/resource/Non-Metropolitan_District_Council_Election_Q107358924",
+        "sibling-13": "http://yago-knowledge.org/resource/Wta_Tennis_Tournament_Q26836193",
+        "sibling-14": "http://yago-knowledge.org/resource/Administrative_Territorial_Entity_Of_A_Single_Country_Q12076836",
+        "sibling-15": "http://yago-knowledge.org/resource/Cabinet__u0028_government_u0029_",
+        "sibling-16": "http://yago-knowledge.org/resource/Government_agency",
+        "sibling-17": "http://yago-knowledge.org/resource/Electoral_district",
+        "sibling-18": "http://yago-knowledge.org/resource/National_championship",
+        "sibling-19": "http://schema.org/Corporation",
+        "sibling-20": "http://yago-knowledge.org/resource/Syndrome"
+      }
+    },
+    "subsequent": {
+      "inputs": "75a4110dbbdc54206c5680c26f05c94b0e4aec6efd2b6f2cf3883cf8ae0122bd",
+      "markers": {
+        "sibling-21": "http://yago-knowledge.org/resource/Architectural_Element_Q391414",
+        "sibling-22": "http://yago-knowledge.org/resource/Single-Day_Road_Race_Q2912397",
+        "sibling-23": "http://yago-knowledge.org/resource/Autosomal_Recessive_Disease_Q10267817",
+        "sibling-24": "http://yago-knowledge.org/resource/Ambassador_To_A_Country_Q29645886",
+        "sibling-25": "http://yago-knowledge.org/resource/Commander__u0028_order_u0029_",
+        "sibling-26": "http://yago-knowledge.org/resource/Second-Level_Administrative_Country_Subdivision_Q13220204",
+        "sibling-27": "http://yago-knowledge.org/resource/Ambassador_Of_A_Country_Q29645880",
+        "sibling-28": "http://yago-knowledge.org/resource/Grand_Cross",
+        "sibling-29": "http://yago-knowledge.org/resource/Legislative_election",
+        "sibling-30": "http://yago-knowledge.org/resource/Autosomal_Dominant_Disease_Q18553439",
+        "sibling-31": "http://yago-knowledge.org/resource/House",
+        "sibling-32": "http://yago-knowledge.org/resource/Document",
+        "sibling-33": "http://yago-knowledge.org/resource/School",
+        "sibling-34": "http://yago-knowledge.org/resource/Master_u0027_s_degree",
+        "sibling-35": "http://yago-knowledge.org/resource/Software",
+        "sibling-36": "http://yago-knowledge.org/resource/Activity_Q1914636",
+        "sibling-37": "http://yago-knowledge.org/resource/Knight_Q2261440",
+        "sibling-38": "http://yago-knowledge.org/resource/Sports_competition",
+        "sibling-39": "http://yago-knowledge.org/resource/Protected_area",
+        "sibling-40": "http://yago-knowledge.org/resource/Container"
+      }
+    }
+  }
+}
