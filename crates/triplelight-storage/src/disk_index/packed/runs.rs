@@ -33,14 +33,17 @@ impl Layout {
         u32::try_from(hi.0.checked_sub(lo.0)?).ok()?;
         let first = usize::try_from(range.start / BLOCK_ROWS).ok()?;
         let last = usize::try_from((range.end - 1) / BLOCK_ROWS).ok()?;
-        if last <= first {
-            return None;
-        }
         // Allow four bytes per boundary ID. For every intervening lane,
         // its minimum is at least the previous fence plus one, hence
         // width <= bits(high - previous - 1). Eight trailing zero bytes
         // make the final unaligned 64-bit load safe even for a singleton (width zero).
-        let boundary = BLOCK_ROWS - range.start % BLOCK_ROWS + (range.end - 1) % BLOCK_ROWS + 1;
+        let boundary = if first == last {
+            // A short prefix may occupy only part of one logical frame.
+            // Count that slice exactly once, including a full aligned frame.
+            range.end - range.start
+        } else {
+            BLOCK_ROWS - range.start % BLOCK_ROWS + (range.end - 1) % BLOCK_ROWS + 1
+        };
         let mut bytes = PAD + 4 * boundary as usize;
         for (i, pair) in directory[first..last].windows(2).enumerate() {
             if i.is_multiple_of(256) {
@@ -156,6 +159,22 @@ impl Lane {
                 data[offset..end].copy_from_slice(body);
                 (base, last[2].0, BLOCK_ROWS as u16, width, end)
             }
+            TailFrame::Gaps(gaps) => {
+                // A retained sparse posting still needs a FOR stream.
+                // Expand one checked frame only for the repacking sink.
+                let mut ids = [0u64; BLOCK_ROWS as usize];
+                let mut n = 0;
+                gaps.words(&mut |word, mut mask| {
+                    while mask != 0 {
+                        ids[n] = (word << 6) | u64::from(mask.trailing_zeros());
+                        n += 1;
+                        mask &= mask - 1;
+                    }
+                    Ok(())
+                })?;
+                Self::repack(data, offset, n, |i| ids[i])?
+            }
+            TailFrame::Column(ids) => Self::repack(data, offset, ids.len(), |i| ids[i].0)?,
             TailFrame::Rows(rows) => Self::repack(data, offset, rows.len(), |i| rows[i][2].0)?,
         };
         let relative = |id: u64| {

@@ -66,16 +66,79 @@ def shape(case):
     return "single" if len(case.variables) == 1 else "multi"
 
 
+ACCESS = ("frames", "payload_bytes", "matched_rows", "frame_rows", "decoded_rows", "mask_rows",
+          "lane_rows", "gap_frames", "shared_frames", "references", "donor_retries", "donor_bytes",
+          "donor_rows", "donor_decoded_rows")
+ACCESS_LINE = re.compile(rb"packed_access " + b" ".join(k.encode() + rb"=(\d+)" for k in ACCESS))
+
+
+def add_access(counts, match):
+    values = tuple(map(int, match.groups()))
+    (frames, data, matched, rows, decoded, masks, lanes, gaps, shared,
+     references, retries, donor_bytes, donor_rows, donor_decoded) = values
+    reads = references + retries
+    if not (frames <= rows <= 256 * frames and matched <= rows == decoded + masks + lanes
+            and 22 * frames <= data <= 6171 * frames and gaps + shared <= lanes
+            and shared + retries <= references <= frames - gaps
+            and reads <= donor_rows <= 512 * reads and 27 * reads <= donor_bytes <= 12342 * reads
+            and donor_decoded <= donor_rows and (donor_decoded > 0) == (references > shared)):
+        raise ValueError("invalid packed access counts")
+    for name, value in zip(ACCESS, values, strict=True):
+        if value:
+            counts["access." + name] += value
+
+
 def events(raw):
     # An interrupted worker can leave a truncated line. Accept complete,
     # whitelisted diagnostic fields only. An attempted prefix projection
     # can still fall back. Only a completed seed is a fused join.
     counts = Counter()
     for line in raw.splitlines():
+        workspace = re.fullmatch(
+            rb"packed_workspace state=(admitted|declined) retained=(\d+) scratch=(\d+)", line)
+        if workspace:
+            state = "workspace." + workspace[1].decode()
+            retained, scratch = map(int, workspace.groups()[1:])
+            if not 0 < retained <= (16 << 20) or not (12 << 10) < scratch <= (290 << 10):
+                raise ValueError("invalid posting workspace")
+            counts[state] += 1
+            counts[state + ".retained"] += retained
+            counts[state + ".scratch"] += scratch
+            continue
+        access = ACCESS_LINE.fullmatch(line)
+        if access:
+            add_access(counts, access)
+            continue
+        masks = re.fullmatch(
+            rb"packed_gap_mask rows=(\d+) anchors=(\d+) width1=(\d+) width2=(\d+) width3=(\d+) width4=(\d+)", line)
+        if masks:
+            rows, anchors, *widths = map(int, masks.groups())
+            if not 0 < sum(widths) <= rows <= 256 * sum(widths) or anchors > rows - sum(widths):
+                raise ValueError("invalid gap mask counts")
+            counts["gap_mask.rows"] += rows
+            counts["gap_mask.anchors"] += anchors
+            for width, frames in enumerate(widths, start=1):
+                if frames:
+                    counts[f"gap_mask.width{width}"] += frames
+            continue
+        folded = re.fullmatch(rb"packed_intersection inputs=(\d+) rows=(\d+)", line)
+        if folded:
+            width, produced = map(int, folded.groups())
+            if not 2 <= width <= 8 or produced >= 1 << 64:
+                raise ValueError("invalid posting intersection")
+            counts[f"intersection.inputs{width}"] += 1
+            counts["intersection.rows"] += produced
+            continue
+        unary = re.fullmatch(rb"packed_unary rows=(\d+) direct_frames=(\d+)", line)
+        if unary:
+            counts["unary.calls"] += 1
+            counts["unary.rows"] += int(unary[1])
+            counts["frames.direct"] += int(unary[2])
+            continue
         seed = re.fullmatch(rb"packed_seed access=(attempt|declined|plain-seed|packed-seed|diagonal-empty|pair|chain) rows=(\d+)", line)
         tail = re.fullmatch(
             rb"packed_tail action=(build|hit) shape=(dense|sparse) rows=\d+ bytes=\d+ "
-            rb"direct_frames=(\d+) osp_frames=(\d+) gap_frames=(\d+)", line)
+            rb"direct_frames=(\d+)(?: osp_frames=(\d+) gap_frames=(\d+))?", line)
         filtered = re.fullmatch(
             rb"packed_filter mode=(sweep|fence|carry|progressive|target) input_rows=\d+ target_blocks=(\d+) visits=(\d+) "
             rb"direct_frames=(\d+)", line)
@@ -129,7 +192,7 @@ def events(raw):
         if tail:
             counts["tail." + tail[1].decode()] += 1
             counts["tail." + tail[2].decode()] += 1
-            for name, value in zip(("direct", "osp", "gap"), tail.groups()[2:]):
+            for name, value in zip(("direct", "osp", "gap"), tail.groups(default=b"0")[2:]):
                 if int(value):
                     counts["frames." + name] += int(value)
     return counts

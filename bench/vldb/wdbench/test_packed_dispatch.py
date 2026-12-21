@@ -23,6 +23,57 @@ class Dispatch(unittest.TestCase):
         self.assertEqual(shape(case(b'?x1 <p> .')), "unparsed")
         self.assertEqual(shape(case(b'anything', "paths")), "other")
 
+    def test_projection_rows_are_disjoint_and_donor_retries_are_charged(self):
+        row = (b"packed_access frames=5 payload_bytes=439 matched_rows=848 frame_rows=893 "
+               b"decoded_rows=254 mask_rows=256 lane_rows=383 gap_frames=1 shared_frames=1 "
+               b"references=3 donor_retries=1 donor_bytes=1548 donor_rows=1280 donor_decoded_rows=640")
+        counts = events(row + b"\n" + row)
+        self.assertEqual(counts["access.mask_rows"], 512)
+        self.assertEqual(counts["access.donor_bytes"], 3096)
+        self.assertEqual(events(row + b" ignored"), {})
+        for bad in [row.replace(b"mask_rows=256", b"mask_rows=255"),
+                    row.replace(b"references=3", b"references=1"),
+                    row.replace(b"donor_rows=1280", b"donor_rows=5000"),
+                    row.replace(b"donor_bytes=1548", b"donor_bytes=83")]:
+            with self.assertRaises(ValueError):
+                events(bad)
+
+    def test_workspace_requests_keep_admissions_separate_from_declines(self):
+        good = b"packed_workspace state=admitted retained=714 scratch=14834"
+        lost = b"packed_workspace state=declined retained=2048 scratch=296960"
+        counts = events(b"\n".join([good, good, lost, good + b" extra"]))
+        self.assertEqual(counts, {"workspace.admitted": 2, "workspace.admitted.retained": 1428,
+                                  "workspace.admitted.scratch": 29668, "workspace.declined": 1,
+                                  "workspace.declined.retained": 2048, "workspace.declined.scratch": 296960})
+        for bad in (good.replace(b"714", b"0"), good.replace(b"14834", b"12288"),
+                    lost.replace(b"296960", b"296961")):
+            with self.assertRaises(ValueError):
+                events(bad)
+
+    def test_completed_folds_are_distinct_from_built_postings(self):
+        log = b"packed_intersection inputs=3 rows=161"
+        empty = b"packed_intersection inputs=8 rows=0"
+        out = events(b"\n".join([log, empty, log + b" garbage"]))
+        self.assertEqual(out, {"intersection.inputs3": 1, "intersection.inputs8": 1, "intersection.rows": 161})
+        for bad in (log.replace(b"=3", b"=1"), log.replace(b"=3", b"=9"),
+                    log.replace(b"161", str(1 << 64).encode())):
+            with self.assertRaises(ValueError):
+                events(bad)
+
+    def test_gap_mask_anchors_and_widths(self):
+        row = b"packed_gap_mask rows=765 anchors=8 width1=1 width2=0 width3=2 width4=0"
+        self.assertEqual(events(row), {"gap_mask.rows": 765, "gap_mask.anchors": 8,
+                                      "gap_mask.width1": 1, "gap_mask.width3": 2})
+        for bad in [row.replace(b"anchors=8", b"anchors=763"), row.replace(b"width1=1", b"width1=0")]:
+            with self.assertRaises(ValueError):
+                events(bad)
+
+    def test_singleton_and_unversioned_posting_counters(self):
+        raw = (b"packed_unary rows=500 direct_frames=1\n"
+               b"packed_tail action=hit shape=sparse rows=777 bytes=500 direct_frames=0\n")
+        self.assertEqual(events(raw), {"frames.direct": 1, "unary.calls": 1, "unary.rows": 500,
+                                       "tail.hit": 1, "tail.sparse": 1})
+
     def test_only_recognized_counters_survive(self):
         raw = (b'packed_seed access=attempt rows=0\n'
                b'packed_tail action=build shape=sparse rows=700 bytes=256 direct_frames=2 osp_frames=1 gap_frames=0\n'

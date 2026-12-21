@@ -1,6 +1,7 @@
 //! Raw block reads below the index cache and cursors. Individual misses and
 //! uncached verification runs share all decoding and integrity checks.
 
+mod access;
 mod fetch;
 
 use super::{
@@ -119,7 +120,7 @@ where
         mut visit: impl FnMut(&[[TermId; N]]) -> io::Result<()>,
     ) -> io::Result<()> {
         let mut rows = Vec::new();
-        self.visit_frames(blocks, |i, n, bytes| {
+        self.visit_frames(blocks, READ_BYTES, |i, n, bytes| {
             timed_read(READ_INDEX, || self.decode_checked(i, n, bytes, &mut rows))?;
             visit(&rows)
         })
@@ -128,6 +129,7 @@ where
     fn visit_frames(
         &self,
         blocks: std::ops::Range<usize>,
+        read_limit: usize,
         mut visit: impl FnMut(usize, usize, &[u8]) -> io::Result<()>,
     ) -> io::Result<()> {
         if blocks.start > blocks.end || blocks.end > self.block_count() {
@@ -136,15 +138,18 @@ where
         // Projected blocks need not be adjacent in logical order. Group
         // adjacent blocks in one bounded positional read without changing
         // checksum, row-count, ordering or callback boundaries.
-        let mut buf = Vec::with_capacity(READ_BYTES);
+        let mut buf = Vec::with_capacity(read_limit);
         let mut start = blocks.start;
         while start < blocks.end {
             let first = self.blocks[start];
             let mut size = first.length as usize;
+            if size > read_limit {
+                return Err(invalid("block larger than reserved read buffer"));
+            }
             let mut end = start + 1;
             while end < blocks.end {
                 let next = size + self.blocks[end].length as usize;
-                if next > READ_BYTES || self.blocks[end].offset != first.offset + size as u64 {
+                if next > read_limit || self.blocks[end].offset != first.offset + size as u64 {
                     break;
                 }
                 size = next;
@@ -169,10 +174,130 @@ where
     }
 }
 
+/// A fully checked ordered lane holds a whole logical block. A shared
+/// logical frame can span one or two selected OSP donor subranges.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum TailSource {
+    Plain,
+    Gap,
+    Shared,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Projection {
+    Off,
+    Local,
+    Shared,
+    All,
+}
+
+impl Projection {
+    fn configured() -> Self {
+        static GATE: std::sync::OnceLock<Projection> = std::sync::OnceLock::new();
+        *GATE.get_or_init(|| match std::env::var("TL_PACKED_SOURCE").as_deref() {
+            Ok("local") => Self::Local,
+            Ok("shared") => Self::Shared,
+            Ok("all") => Self::All,
+            _ => Self::Off,
+        })
+    }
+
+    fn accepts(self, bytes: &[u8]) -> bool {
+        match self {
+            Self::Off => false,
+            Self::Local => bytes.len() != super::shared::REFERENCE,
+            Self::Shared => bytes.len() == super::shared::REFERENCE,
+            Self::All => true,
+        }
+    }
+}
+
+impl DiskIndex<3> {
+    /// Ordinary V5 has its own byte mask and cursor kernels. The second
+    /// reader handles only adaptive or OSP-backed indexes with CRC-32C.
+    pub(super) fn supports_projected_tail(&self) -> bool {
+        self.legacy_sha256.is_none()
+            && match self.codec {
+                Some(block_codec::Format::Adaptive) => true,
+                Some(block_codec::Format::Rotated(_)) => self.osp.is_some(),
+                _ => false,
+            }
+    }
+
+    /// Input is one unverified logical block. Only a successful Some
+    /// exposes out[..n]. On None discard scratch and use the ordinary
+    /// decoder. Errors include both descriptor and donor integrity checks.
+    pub(super) fn project_tail(
+        &self,
+        block: usize,
+        bytes: &[u8],
+        key: [TermId; 2],
+        out: &mut [TermId; BLOCK_ROWS as usize],
+    ) -> io::Result<Option<TailSource>> {
+        if !self.supports_projected_tail() {
+            return Ok(None);
+        }
+        let Some(meta) = self.blocks.get(block) else {
+            return Err(invalid("logical frame out of bounds"));
+        };
+        if bytes.len() != meta.length as usize {
+            return Err(invalid("wrong logical frame length"));
+        }
+        self.verify_bytes(block, bytes)?;
+        if self.last_keys[block][..2] != key {
+            return Ok(None);
+        }
+        let codec = self.codec.ok_or_else(|| invalid("missing lane codec"))?;
+        let n = (self.rows - block as u64 * BLOCK_ROWS).min(BLOCK_ROWS) as usize;
+        let ids = &mut out[..n];
+        let source = if let Some(file) = &self.osp
+            && bytes.len() == super::shared::REFERENCE
+        {
+            let mut scratch = [TermId(0); BLOCK_ROWS as usize];
+            let mut filled = 0;
+            let mut mixed = false;
+            super::shared::visit_projection(file, bytes, n, |frame, count, selected| {
+                if mixed || codec.ordered_lane::<1>(frame, key, &mut scratch[..count])?.is_none() {
+                    mixed = true;
+                    return Ok(());
+                }
+                let part = &scratch[selected];
+                if filled != 0 && ids[filled - 1] >= part[0] {
+                    return Err(invalid("unordered OSP donor boundary"));
+                }
+                ids[filled..filled + part.len()].copy_from_slice(part);
+                filled += part.len();
+                Ok(())
+            })?;
+            if mixed {
+                return Ok(None);
+            }
+            if filled != n {
+                return Err(invalid("incomplete shared lane"));
+            }
+            TailSource::Shared
+        } else {
+            match codec.ordered_lane::<2>(bytes, key, ids)? {
+                None => return Ok(None),
+                Some(true) => TailSource::Gap,
+                Some(false) => TailSource::Plain,
+            }
+        };
+        if ids[n - 1] != self.last_keys[block][2]
+            || (block > 0 && self.last_keys[block - 1] >= [key[0], key[1], ids[0]])
+        {
+            return Err(invalid("wrong projected index fence"));
+        }
+        Ok(Some(source))
+    }
+}
+
 /// Packed frames have passed CRC verification. The sink must check
 /// the offsets and fence through `tail_words` before publishing them.
 pub(super) enum TailFrame<'a> {
     Packed { bytes: &'a [u8], prev: Option<[TermId;3]>, last: [TermId;3] },
+    Gaps(block_codec::GapMask<'a>),
+    Column(&'a [TermId]),
     Rows(&'a [[TermId;3]]),
 }
 
@@ -181,6 +306,19 @@ impl TailFrame<'_> {
         match self {
             Self::Packed { bytes, prev, last } => {
                 block_codec::tail_words(bytes, prev, last, &mut add)?;
+            }
+            Self::Gaps(gaps) => gaps.words(&mut add)?,
+            Self::Column(ids) => {
+                let (mut word, mut bits) = (0, 0);
+                for &TermId(x) in ids {
+                    if word != x >> 6 {
+                        if bits != 0 { add(word, bits)?; }
+                        word = x >> 6;
+                        bits = 0;
+                    }
+                    bits |= 1 << (x & 63);
+                }
+                if bits != 0 { add(word, bits)?; }
             }
             Self::Rows(rows) => {
                 for row in rows {
@@ -196,29 +334,69 @@ impl TailFrame<'_> {
 /// A projected prefix always has exact row bounds. A filter can also
 /// provide the ordered subset of logical frames that could contain hits.
 pub(super) enum TailRange<'a> {
-    All(Range<u64>),
+    All(Range<u64>, usize),
     Filtered(Range<u64>, &'a [Range<usize>]),
 }
 
 impl From<Range<u64>> for TailRange<'_> {
     fn from(range: Range<u64>) -> Self {
-        Self::All(range)
+        Self::All(range, READ_BYTES)
     }
 }
 
 impl DiskIndex<3> {
+    /// Charge a posting build for the actual read cap plus its transient
+    /// frame buffers. Return the cap with the row range so the reader and
+    /// admission cannot choose different coalescing limits.
+    pub(super) fn posting_span(
+        &self,
+        rows: Range<u64>,
+        limit: usize,
+    ) -> io::Result<(TailRange<'static>, usize)> {
+        let span = (rows.start / BLOCK_ROWS) as usize..rows.end.div_ceil(BLOCK_ROWS) as usize;
+        let blocks = self
+            .blocks
+            .get(span)
+            .ok_or_else(|| invalid("bad posting range"))?;
+        // Keep the normal cap on large pools. On a small pool, coalesce up
+        // to an eighth of it, always allowing one legal triple frame.
+        const MAX_FRAME: usize = 27 + 24 * BLOCK_ROWS as usize;
+        let mut cap = (limit / 8).clamp(MAX_FRAME, READ_BYTES);
+        // Inspect at most 64 descriptors before admission. POS offsets are
+        // not necessarily monotone, so an endpoint difference would be unsafe.
+        if blocks.len() <= 64 {
+            cap = cap.min(blocks.iter().map(|b| b.length as usize).sum());
+        }
+        // 6 KiB logical triples, 2 KiB projected lane, 2 KiB sparse repack,
+        // 2 KiB codec scratch. A shared index can additionally read two raw
+        // donors and hold decoded triples and an ordered donor lane.
+        let scratch = cap + (12 << 10) + if self.osp.is_some() { 22 << 10 } else { 0 };
+        Ok((TailRange::All(rows, cap), scratch))
+    }
+
     /// Project a two-column prefix one checked frame at a time.
     /// Boundary and nonstandard frames still use the ordinary validator.
     pub(super) fn fold_tail<'a>(
         &self, prefix: [TermId; 2], span: impl Into<TailRange<'a>>, direct: bool,
         check: &dyn Fn(), mut accept: impl FnMut(TailFrame<'_>) -> io::Result<()>,
     ) -> io::Result<usize> {
-        let (range, windows) = match span.into() {
-            TailRange::All(rows) => (rows, None),
-            TailRange::Filtered(rows, windows) => (rows, Some(windows)),
+        let (range, windows, read_limit) = match span.into() {
+            TailRange::All(rows, cap) => (rows, None, cap),
+            TailRange::Filtered(rows, windows) => (rows, Some(windows), READ_BYTES),
         };
         let mut decoded = Vec::new();
         let mut direct_frames = 0;
+        let mut work = access::Work::start();
+        let projection = if direct && self.supports_projected_tail() {
+            Projection::configured()
+        } else {
+            Projection::Off
+        };
+        static GAP_MASK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let gap_mask = projection != Projection::Off
+            && self.codec == Some(block_codec::Format::Adaptive)
+            && *GAP_MASK.get_or_init(|| std::env::var("TL_PACKED_GAPS").as_deref() == Ok("words"));
+        let mut lane = [TermId(0); BLOCK_ROWS as usize];
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
         let mut expected = None;
         let mut visit = |i: usize, n: usize, bytes: &[u8]| {
@@ -228,7 +406,8 @@ impl DiskIndex<3> {
             let lo = range.start.saturating_sub(base) as usize;
             let hi = (range.end - base).min(n as u64) as usize;
             timed_read(READ_INDEX, || {
-                if direct && lo == 0 && hi == BLOCK_ROWS as usize
+                let attempted = lo == 0 && hi == n && projection.accepts(bytes);
+                let delivered = if direct && lo == 0 && hi == BLOCK_ROWS as usize
                     && self.supports_lanes()
                     && block_codec::plain_tail(bytes, self.last_keys[i][2])
                 {
@@ -238,11 +417,28 @@ impl DiskIndex<3> {
                     let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
                     accept(TailFrame::Packed { bytes, prev, last })?;
                     direct_frames += 1;
+                    access::Delivery::Mask
+                } else if attempted && gap_mask && block_codec::GapMask::accepts(bytes) {
+                    self.verify_bytes(i, bytes)?;
+                    let prev = i.checked_sub(1).map(|j| self.last_keys[j]);
+                    let gaps = block_codec::GapMask::open(bytes, n, prefix, prev, self.last_keys[i])?;
+                    let (width, anchors) = gaps.profile();
+                    accept(TailFrame::Gaps(gaps))?;
+                    access::Delivery::Gaps(width, anchors)
+                } else if attempted
+                    && let Some(source) = self.project_tail(i, bytes, prefix, &mut lane)?
+                {
+                    accept(TailFrame::Column(&lane[..n]))?;
+                    access::Delivery::Lane(source)
                 } else {
                     self.decode_checked(i, n, bytes, &mut decoded)?;
                     let slice = &decoded[lo..hi];
                     if slice.iter().any(|row| row[..2] != prefix) { return Err(invalid("unexpected tail prefix")) }
                     accept(TailFrame::Rows(slice))?;
+                    access::Delivery::Rows
+                };
+                if let Some(work) = work.as_mut() {
+                    work.add(bytes, n, hi - lo, attempted, delivered);
                 }
                 Ok(())
             })
@@ -270,12 +466,13 @@ impl DiskIndex<3> {
                 )?;
             if !grouped {
                 for window in selected.iter().filter(|r| !r.is_empty()) {
-                    self.visit_frames(window.clone(), &mut visit)?;
+                    self.visit_frames(window.clone(), read_limit, &mut visit)?;
                 }
             }
         } else {
-            self.visit_frames(blocks, visit)?;
+            self.visit_frames(blocks, read_limit, visit)?;
         }
+        if let Some(work) = work { work.report() }
         Ok(direct_frames)
     }
 }

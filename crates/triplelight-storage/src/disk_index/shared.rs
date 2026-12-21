@@ -13,7 +13,10 @@ const MAX_BYTES: usize = 27 + ROWS * 24;
 impl DiskIndex<3> {
     pub(super) fn projection_source(path: &Path) -> io::Result<Option<Self>> {
         let idx = Self::open(path)?;
-        Ok((idx.legacy_sha256.is_none() && idx.codec.is_some() && idx.osp.is_none()).then_some(idx))
+        Ok(
+            (idx.legacy_sha256.is_none() && idx.codec.is_some() && idx.osp.is_none())
+                .then_some(idx),
+        )
     }
 
     /// The first physical frame starts at a byte offset. Store each frame's
@@ -37,13 +40,19 @@ impl DiskIndex<3> {
     }
 }
 
-pub(super) fn project<const N: usize>(
+/// The caller verifies the enclosing POS frame first. Authenticate the
+/// complete OSP interval before exposing either compressed frame. The
+/// visitor receives its full row count and the selected local row range,
+/// in logical POS order. Consumers validate decoded order and POS bounds.
+pub(super) fn visit_projection(
     source: &File,
     bytes: &[u8],
     n: usize,
-    codec: block_codec::Format,
-    out: &mut Vec<[TermId; N]>,
+    mut visit: impl FnMut(&[u8], usize, std::ops::Range<usize>) -> io::Result<()>,
 ) -> io::Result<()> {
+    if bytes.len() != REFERENCE || !(1..=ROWS).contains(&n) {
+        return Err(invalid("invalid OSP reference"));
+    }
     let offset = u64::from_le_bytes(bytes[..8].try_into().unwrap());
     let skip = bytes[8] as usize;
     let last = bytes[9] as usize + 1;
@@ -51,8 +60,7 @@ pub(super) fn project<const N: usize>(
     let more = usize::from(total > ROWS);
     let len = |at| u16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()) as usize;
     let sizes = [len(10), len(16)];
-    if N != 3
-        || offset < HEADER
+    if offset < HEADER
         || total > ROWS * more + last
         || (more == 0 && bytes[16..].iter().any(|&b| b != 0))
         || sizes[..=more]
@@ -63,9 +71,6 @@ pub(super) fn project<const N: usize>(
     }
     let mut buf = [0; 2 * MAX_BYTES];
     read_exact_at_traced(source, &mut buf[..sizes[0] + sizes[1]], offset, Some(4))?;
-    let mut temp = Vec::with_capacity(ROWS);
-    out.clear();
-    out.reserve(n);
     for i in 0..=more {
         let at = 12 + 6 * i;
         let crc = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap());
@@ -74,13 +79,87 @@ pub(super) fn project<const N: usize>(
         if block_codec::crc32c(frame) != crc {
             return Err(invalid("shared OSP checksum mismatch"));
         }
-        codec.decode_into::<3>(frame, if i == more { last } else { ROWS }, &mut temp)?;
-        let from = if i == 0 { skip } else { 0 };
-        for &[o, s, p] in temp[from..].iter().take(n - out.len()) {
+    }
+    let first = if more == 0 { last } else { ROWS };
+    visit(&buf[..sizes[0]], first, skip..total.min(ROWS))?;
+    if more != 0 {
+        visit(&buf[sizes[0]..sizes[0] + sizes[1]], last, 0..total - ROWS)?;
+    }
+    Ok(())
+}
+
+/// Work represented by one successfully checked borrow descriptor.
+/// Each donor is fetched in full before either subrange is delivered.
+pub(super) fn donor_work(bytes: &[u8], n: usize) -> (usize, usize) {
+    debug_assert_eq!(bytes.len(), REFERENCE);
+    let len = |at| u16::from_le_bytes(bytes[at..at + 2].try_into().unwrap()) as usize;
+    let first = if n + usize::from(bytes[8]) > ROWS { ROWS } else { 0 };
+    (len(10) + len(16), first + usize::from(bytes[9]) + 1)
+}
+
+pub(super) fn project<const N: usize>(
+    source: &File,
+    bytes: &[u8],
+    n: usize,
+    codec: block_codec::Format,
+    out: &mut Vec<[TermId; N]>,
+) -> io::Result<()> {
+    if N != 3 {
+        return Err(invalid("invalid OSP reference"));
+    }
+    let mut temp = Vec::with_capacity(ROWS);
+    out.clear();
+    out.reserve(n);
+    visit_projection(source, bytes, n, |frame, count, range| {
+        codec.decode_into::<3>(frame, count, &mut temp)?;
+        for &[o, s, p] in &temp[range] {
             let mut row = [TermId(0); N];
             row[..3].copy_from_slice(&[p, o, s]);
             out.push(row);
         }
+        Ok(())
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, io::Write};
+
+    #[test]
+    fn authenticate_both_donors_before_exposing_the_first() -> io::Result<()> {
+        let path = std::env::temp_dir().join(format!("tl-shared-{}", std::process::id()));
+        let mut file = File::options()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)?;
+        fs::remove_file(&path)?;
+        file.write_all(&[0; HEADER as usize])?;
+        let mut descriptor = [0; REFERENCE];
+        descriptor[..8].copy_from_slice(&HEADER.to_le_bytes());
+        descriptor[8] = 254;
+        descriptor[9] = 3;
+        for i in 0..2 {
+            let payload = [i as u8 + 1; 27];
+            file.write_all(&payload)?;
+            let at = 10 + i * 6;
+            descriptor[at..at + 2].copy_from_slice(&27u16.to_le_bytes());
+            descriptor[at + 2..at + 6]
+                .copy_from_slice(&block_codec::crc32c(&payload).to_le_bytes());
+        }
+        let mut visits = Vec::new();
+        visit_projection(&file, &descriptor, 5, |frame, count, rows| {
+            visits.push((frame[0], count, rows));
+            Ok(())
+        })?;
+        assert_eq!(visits, [(1, 256, 254..256), (2, 4, 0..3)]);
+        for bad in [0, 7, 257] {
+            assert!(visit_projection(&file, &descriptor, bad, |_, _, _| unreachable!()).is_err());
+        }
+        assert!(visit_projection(&file, &descriptor[..21], 5, |_, _, _| unreachable!()).is_err());
+        descriptor[21] ^= 1;
+        assert!(visit_projection(&file, &descriptor, 5, |_, _, _| unreachable!()).is_err());
+        Ok(())
     }
-    Ok(())
 }

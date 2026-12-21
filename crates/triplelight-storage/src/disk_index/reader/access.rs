@@ -1,0 +1,151 @@
+//! Successful projection work, separate from whole-query physical I/O.
+//! Preserve the cost of shared frames even when a speculative projection
+//! declines a mixed donor and the checked decoder must read both again.
+use super::{super::shared, TailSource};
+use std::sync::OnceLock;
+
+pub(super) enum Delivery {
+    Mask,
+    Gaps(usize, usize),
+    Lane(TailSource),
+    Rows,
+}
+
+#[derive(Default)]
+pub(super) struct Work {
+    frames: u64,
+    payload_bytes: u64,
+    matched_rows: u64,
+    frame_rows: u64,
+    decoded_rows: u64,
+    mask_rows: u64,
+    gap_mask_rows: u64,
+    gap_widths: [u64; 4],
+    anchors: u64,
+    lane_rows: u64,
+    gap_frames: u64,
+    shared_frames: u64,
+    references: u64,
+    donor_retries: u64,
+    donor_bytes: u64,
+    donor_rows: u64,
+    donor_decoded_rows: u64,
+}
+
+impl Work {
+    pub(super) fn start() -> Option<Self> {
+        static ENABLED: OnceLock<bool> = OnceLock::new();
+        ENABLED
+            .get_or_init(|| std::env::var_os("TL_PACKED_TRACE").is_some())
+            .then(Self::default)
+    }
+
+    pub(super) fn add(
+        &mut self,
+        bytes: &[u8],
+        n: usize,
+        matched: usize,
+        attempted: bool,
+        path: Delivery,
+    ) {
+        self.frames += 1;
+        self.payload_bytes += bytes.len() as u64;
+        self.matched_rows += matched as u64;
+        self.frame_rows += n as u64;
+        match path {
+            Delivery::Rows => self.decoded_rows += n as u64,
+            Delivery::Mask => self.mask_rows += n as u64,
+            Delivery::Gaps(width, anchors) => {
+                self.mask_rows += n as u64;
+                self.gap_mask_rows += n as u64;
+                self.gap_widths[width - 1] += 1;
+                self.anchors += anchors as u64;
+            }
+            Delivery::Lane(kind) => {
+                self.lane_rows += n as u64;
+                self.shared_frames += u64::from(kind == TailSource::Shared);
+                self.gap_frames += u64::from(kind == TailSource::Gap);
+            }
+        }
+        if bytes.len() == shared::REFERENCE {
+            let (size, rows) = shared::donor_work(bytes, n);
+            let ordinary = matches!(path, Delivery::Rows);
+            let retry = u64::from(ordinary && attempted);
+            self.references += 1;
+            self.donor_retries += retry;
+            self.donor_bytes += size as u64 * (1 + retry);
+            self.donor_rows += rows as u64 * (1 + retry);
+            if ordinary {
+                self.donor_decoded_rows += rows as u64;
+            }
+        }
+    }
+
+    pub(super) fn report(self) {
+        if self.gap_mask_rows != 0 {
+            let [w1, w2, w3, w4] = self.gap_widths;
+            eprintln!(
+                "packed_gap_mask rows={} anchors={} width1={w1} width2={w2} width3={w3} width4={w4}",
+                self.gap_mask_rows, self.anchors
+            );
+        }
+        eprintln!(
+            "packed_access frames={} payload_bytes={} matched_rows={} frame_rows={} decoded_rows={} mask_rows={} lane_rows={} gap_frames={} shared_frames={} references={} donor_retries={} donor_bytes={} donor_rows={} donor_decoded_rows={}",
+            self.frames,
+            self.payload_bytes,
+            self.matched_rows,
+            self.frame_rows,
+            self.decoded_rows,
+            self.mask_rows,
+            self.lane_rows,
+            self.gap_frames,
+            self.shared_frames,
+            self.references,
+            self.donor_retries,
+            self.donor_bytes,
+            self.donor_rows,
+            self.donor_decoded_rows,
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn count_mixed_donors_twice_but_only_one_decoded_projection() {
+        let mut work = Work::default();
+        let mut reference = [0u8; shared::REFERENCE];
+        reference[8] = 192;
+        reference[9] = 63;
+        reference[10..12].copy_from_slice(&300u16.to_le_bytes());
+        reference[16..18].copy_from_slice(&87u16.to_le_bytes());
+        work.add(&reference, 127, 127, true, Delivery::Rows);
+        assert_eq!(work.donor_retries, 1);
+        assert_eq!(work.donor_bytes, 774);
+        assert_eq!((work.donor_rows, work.donor_decoded_rows), (640, 320));
+        work.add(
+            &reference,
+            127,
+            127,
+            true,
+            Delivery::Lane(TailSource::Shared),
+        );
+        work.add(&reference, 127, 82, false, Delivery::Rows);
+        work.add(&[0; 90], 256, 256, true, Delivery::Lane(TailSource::Gap));
+        work.add(&[0; 283], 256, 256, false, Delivery::Mask);
+        assert_eq!((work.frames, work.payload_bytes), (5, 439));
+        assert_eq!((work.matched_rows, work.frame_rows), (848, 893));
+        assert_eq!(
+            (work.decoded_rows, work.mask_rows, work.lane_rows),
+            (254, 256, 383)
+        );
+        assert_eq!(
+            (work.shared_frames, work.gap_frames, work.references),
+            (1, 1, 3)
+        );
+        assert_eq!((work.donor_rows, work.donor_decoded_rows), (1280, 640));
+        assert_eq!(work.donor_bytes, 1548);
+    }
+}

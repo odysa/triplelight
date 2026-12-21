@@ -8,7 +8,7 @@ from pathlib import Path
 import audit
 import audit_pack as evidence
 from audit_pack import encoded, parse, require
-from packed_dispatch import ARMS, shape
+from packed_dispatch import ACCESS, ARMS, shape
 from prepare import cases, digest, manifest
 from run import ISOLATED_BNODES, TRIPLES, graph
 
@@ -20,6 +20,9 @@ EVENTS = {"fetch.exact", "fetch.twice", "fetch.quad", "fetch.requested", "fetch.
           "seed.diagonal-empty", "seed.pair", "seed.chain", "seed.attempt", "seed.packed-seed", "seed.plain-seed", "seed.declined",
           "tail.build", "tail.hit", "tail.dense", "tail.sparse", "frames.direct", "frames.osp",
           "frames.gap", "frames.target", "frames.visits", "filter.fence", "filter.sweep", "filter.target"}
+EVENTS.update({"access." + key for key in ACCESS})
+EVENTS.update(("unary.calls", "unary.rows", "gap_mask.rows", "gap_mask.anchors"))
+EVENTS.update(f"gap_mask.width{width}" for width in range(1, 5))
 PROTOCOL = dict(format="wdbench-dispatch-v1", graph=evidence.DERIVED,
                 query_manifest_sha256=evidence.SUPPORT["full_manifest_sha256"],
                 base_sha256=evidence.STORE, limits=evidence.LIMITS, stats=False,

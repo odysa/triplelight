@@ -22,6 +22,8 @@ use words::Words;
 
 const LISTS: usize = 8;
 const SLOTS: usize = 32;
+// The selective filter and progressive coverage retain their own
+// 512-row threshold. Only full posting construction is tunable.
 const MIN_ROWS: u64 = 512;
 type Key = [TermId; 2];
 
@@ -110,7 +112,7 @@ impl Tail {
 
 #[derive(PartialEq, Eq)]
 enum Reservation {
-    Posting,
+    Posting(usize),
     Coverage,
     Scratch,
 }
@@ -118,6 +120,16 @@ enum Reservation {
 struct Charge {
     available: Arc<AtomicUsize>,
     bytes: usize,
+}
+
+impl Charge {
+    /// Once the reader and builders have returned, only the posting's
+    /// retained payload remains. Earlier exits drop the whole charge.
+    fn keep(&mut self, retained: usize) {
+        let transient = self.bytes - retained;
+        self.bytes = retained;
+        self.available.fetch_add(transient, Ordering::Relaxed);
+    }
 }
 
 impl Drop for Charge {
@@ -130,6 +142,12 @@ struct Posting {
     prefix: Key,
     tail: Tail,
     _charge: Charge,
+}
+
+impl Posting {
+    fn trace_hit(&self) {
+        trace("hit", &self.tail, self._charge.bytes, 0);
+    }
 }
 
 // A one-bit negative filter keeps probes on unrelated keys away from
@@ -222,10 +240,18 @@ impl Residents {
 pub(super) struct Pool {
     mode: Mode,
     shape: Shape,
+    posting_floor: u16,
     limit: usize,
     available: Arc<AtomicUsize>,
     residents: Mutex<Residents>,
     keys: AtomicU64,
+}
+
+fn posting_floor(value: Option<&str>) -> u16 {
+    value
+        .and_then(|text| text.parse().ok())
+        .filter(|rows| (32..=MIN_ROWS as u16).contains(rows))
+        .unwrap_or(MIN_ROWS as u16)
 }
 
 impl Pool {
@@ -255,13 +281,16 @@ impl Pool {
                 size_of::<Posting>() + 64
             );
         }
-        Some(Box::new(Self::new(mode, shape, limit)))
+        let mut pool = Self::new(mode, shape, limit);
+        pool.posting_floor = posting_floor(std::env::var("TL_PACKED_MIN_ROWS").ok().as_deref());
+        Some(Box::new(pool))
     }
 
     fn new(mode: Mode, shape: Shape, limit: usize) -> Self {
         Self {
             mode,
             shape,
+            posting_floor: MIN_ROWS as u16,
             limit,
             available: Arc::new(AtomicUsize::new(limit)),
             residents: Mutex::default(),
@@ -295,9 +324,19 @@ impl Pool {
         if purpose != Reservation::Scratch && bytes > self.limit / 2 {
             return Ok(None);
         }
+        let bytes = if let Reservation::Posting(scratch) = purpose {
+            // Admit both parts under one lock. The peer limit applies to
+            // the retained part. Never evict for an impossible request.
+            if scratch > self.limit - bytes {
+                return Ok(None);
+            }
+            bytes + scratch
+        } else {
+            bytes
+        };
         let mut entries = self.resident()?;
         while self.available.load(Ordering::Relaxed) < bytes {
-            if purpose != Reservation::Posting || !entries.evict() {
+            if !matches!(purpose, Reservation::Posting(_)) || !entries.evict() {
                 return Ok(None);
             }
         }
@@ -335,7 +374,7 @@ fn trace(action: &str, tail: &Tail, bytes: usize, direct: usize) {
         };
         let count = tail.len();
         eprintln!(
-            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct} osp_frames=0 gap_frames=0"
+            "packed_tail action={action} shape={shape} rows={count} bytes={bytes} direct_frames={direct}"
         );
     }
 }
@@ -364,7 +403,7 @@ impl DiskIndex<3> {
         let n = plan.rows();
         let (key, range, layout, cost) = match plan {
             Plan::Reuse(hit) => {
-                trace("hit", &hit.tail, hit._charge.bytes, 0);
+                hit.trace_hit();
                 return Ok(Some(hit));
             }
             Plan::Scan {
@@ -377,7 +416,17 @@ impl DiskIndex<3> {
         let Some(pool) = &self.packed else {
             return Ok(None);
         };
-        let Some((charge, generation)) = pool.reserve(cost, Reservation::Posting)? else {
+        let (range, scratch) = self.posting_span(range, pool.limit)?;
+        let admission = pool.reserve(cost, Reservation::Posting(scratch))?;
+        if tracing() {
+            let state = if admission.is_some() {
+                "admitted"
+            } else {
+                "declined"
+            };
+            eprintln!("packed_workspace state={state} retained={cost} scratch={scratch}");
+        }
+        let Some((mut charge, generation)) = admission else {
             return Ok(None);
         };
         let mut frames = 0;
@@ -398,6 +447,7 @@ impl DiskIndex<3> {
                 .map(Tail::Sparse),
         };
         let Some(tail) = built else { return Ok(None) };
+        charge.keep(cost);
         trace("build", &tail, cost, frames);
         let posting = Arc::new(Posting {
             prefix: key,
@@ -437,7 +487,7 @@ impl DiskIndex<3> {
         }
         let range = self.range(&key)?;
         let n = range.end - range.start;
-        if n < MIN_ROWS {
+        if n < u64::from(pool.posting_floor) {
             return Ok(None);
         }
         let (lo, hi) = (self.get(range.start)?[2], self.get(range.end - 1)?[2]);
@@ -495,6 +545,10 @@ pub(crate) fn intersect_tails<'a>(
     } else {
         &[]
     };
+    if lists.len() == 1 {
+        let (index, key) = lists.next().unwrap();
+        return filter::one(lenders, index, key, check, emit);
+    }
     if (3..=LISTS).contains(&lists.len())
         && let Some(mode) = filter::configured_multi()
     {
@@ -547,11 +601,11 @@ fn intersect_postings<'a>(
         };
         pinned.push(posting);
     }
-    Ok(Some(Tail::common(
-        pinned.iter().map(|p| &p.tail),
-        check,
-        emit,
-    )))
+    let rows = Tail::common(pinned.iter().map(|p| &p.tail), check, emit);
+    if tracing() {
+        eprintln!("packed_intersection inputs={} rows={rows}", pinned.len());
+    }
+    Ok(Some(rows))
 }
 
 // A resident posting accelerates any cursor. The adapter has no access

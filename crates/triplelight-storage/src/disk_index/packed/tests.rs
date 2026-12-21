@@ -105,6 +105,135 @@ fn all_widths_and_extreme_ids_roundtrip_and_reject_corruption() {
 }
 
 #[test]
+fn ordered_projection_checks_each_version_and_both_fences() {
+    use crate::disk_index::reader::TailSource;
+    let data = rows(1, (0..580u64).map(|i| 1 + 2 * i + (i / 43) * 20_000_000))
+        .chain(rows(2, 1..16))
+        .collect::<Vec<_>>();
+    for (version, want) in [
+        (None, None),
+        (Some(IndexVersion::V3), None),
+        (Some(IndexVersion::V4), None),
+        (Some(V5), None),
+        (
+            Some(IndexVersion::V6(block_codec::Policy::Gap)),
+            Some(TailSource::Gap),
+        ),
+        (
+            Some(IndexVersion::V6(block_codec::Policy::Dictionary)),
+            Some(TailSource::Plain),
+        ),
+        (
+            Some(IndexVersion::V6(block_codec::Policy::All)),
+            Some(TailSource::Gap),
+        ),
+    ] {
+        let (mut idx, file) = index(&data, version, Mode::Full, 1 << 20);
+        assert_eq!(idx.supports_projected_tail(), want.is_some());
+        let mut tail = [TermId(0); 256];
+        for i in [0, 1, 2] {
+            let meta = idx.blocks[i];
+            let mut bytes = vec![0; meta.length as usize];
+            file.read_exact_at(&mut bytes, meta.offset).unwrap();
+            let result = idx.project_tail(i, &bytes, key(1), &mut tail).unwrap();
+            assert_eq!(result, if i == 2 { None } else { want });
+            if result.is_some() {
+                assert!(
+                    tail.iter()
+                        .eq(data[i * 256..(i + 1) * 256].iter().map(|row| &row[2]))
+                );
+                assert_eq!(
+                    idx.project_tail(i, &bytes, key(3), &mut tail).unwrap(),
+                    None
+                );
+                assert!(
+                    idx.project_tail(i, &bytes[..bytes.len() - 1], key(1), &mut tail)
+                        .is_err()
+                );
+                let last = idx.last_keys[i][2];
+                idx.last_keys[i][2].0 += 1;
+                assert!(idx.project_tail(i, &bytes, key(1), &mut tail).is_err());
+                idx.last_keys[i][2] = last;
+                if i == 1 {
+                    idx.last_keys[0] = data[256];
+                    assert!(idx.project_tail(1, &bytes, key(1), &mut tail).is_err());
+                    idx.last_keys[0] = data[255];
+                }
+                bytes[0] ^= 1;
+                assert!(idx.project_tail(i, &bytes, key(1), &mut tail).is_err());
+            }
+        }
+    }
+}
+
+#[test]
+fn ordered_lanes_preserve_rotation_nonminimal_width_and_final_padding_checks() {
+    use crate::block_codec::{Format, Packing, Policy};
+    for n in [1, 2, 17, 57, 63, 64, 97, 199, 255, 256] {
+        let mut data = rows(1, (0..n as u64).map(|i| i + 1 + ((i / 19) << 60))).collect::<Vec<_>>();
+        for order in [2, 1] {
+            if order == 1 {
+                for [a, b, c] in &mut data {
+                    (*a, *b, *c) = (*b, *c, *a);
+                }
+            }
+            let key = if order == 1 {
+                [data[0][2], data[0][0]]
+            } else {
+                [data[0][0], data[0][1]]
+            };
+            for (codec, bytes) in [
+                (Format::Adaptive, Policy::All.encode(&data).unwrap()),
+                (Format::Adaptive, Policy::Gap.encode(&data).unwrap()),
+                (
+                    Format::Rotated(Packing::Fast),
+                    block_codec::encode(&data, true, Packing::Fast).unwrap(),
+                ),
+                (
+                    Format::Rotated(Packing::Standard),
+                    block_codec::encode(&data, true, Packing::Standard).unwrap(),
+                ),
+            ] {
+                let mut ids = vec![TermId(0); n];
+                let mut project = |bytes: &[u8]| {
+                    if order == 1 {
+                        codec.ordered_lane::<1>(bytes, key, &mut ids)
+                    } else {
+                        codec.ordered_lane::<2>(bytes, key, &mut ids)
+                    }
+                };
+                assert!(project(&bytes[..bytes.len() - 1]).is_err());
+                let mut long = bytes.clone();
+                long.push(0);
+                assert!(project(&long).is_err());
+                assert!(project(&bytes).unwrap().is_some());
+                assert!(ids.iter().eq(data.iter().map(|row| &row[order])));
+            }
+        }
+    }
+    let codec = Format::Adaptive;
+    let mut out = [TermId(0); 3];
+    let mut bytes = block_codec::encode(
+        &rows(1, 5..=7).collect::<Vec<_>>(),
+        false,
+        Packing::Standard,
+    )
+    .unwrap();
+    // Same values relative to a smaller base with a wider valid lane.
+    bytes[16] = 1;
+    bytes[26] = 3;
+    bytes[27] = 4 | 5 << 3 | 2 << 6;
+    bytes.push(1);
+    assert_eq!(
+        codec.ordered_lane::<2>(&bytes, key(1), &mut out).unwrap(),
+        Some(false)
+    );
+    assert_eq!(out, [TermId(5), TermId(6), TermId(7)]);
+    bytes[28] |= 2;
+    assert!(codec.ordered_lane::<2>(&bytes, key(1), &mut out).is_err());
+}
+
+#[test]
 fn direct_masks_require_unshared_v5_even_when_the_lane_bytes_would_fit() {
     // Include a V6 frame whose fallback encoding is also a plain FOR
     // lane. A width check alone cannot establish the file version.
@@ -219,6 +348,109 @@ fn overlap_across_unaligned_blocks_all_versions_and_modes() {
 }
 
 #[test]
+fn singleton_emits_exactly_the_prefix_across_frames_and_with_cache_hits() {
+    let data = rows(1, 1..=113)
+        .chain(rows(2, (0..10_001u64).map(|i| 29 + 3 * i)))
+        .chain(rows(3, 1..=2))
+        .collect::<Vec<_>>();
+    for version in [
+        None,
+        Some(IndexVersion::V3),
+        Some(IndexVersion::V4),
+        Some(V5),
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+    ] {
+        let (mut idx, _) = index(&data, version, Mode::Full, 1 << 20);
+        for shape in [Shape::Dense, Shape::Sparse] {
+            idx.packed = Some(Box::new(Pool::new(Mode::Full, shape, 2 << 20)));
+            for resident in [false, true] {
+                if resident {
+                    assert_eq!(
+                        intersect_tails(&[], [(&idx, key(2)); 2].into_iter(), &|| {}, None)
+                            .unwrap(),
+                        Some(10_001)
+                    );
+                }
+                let calls = Cell::new(0usize);
+                let check = || calls.set(calls.get() + 1);
+                for (prefix, n) in [(1, 113), (2, 10_001), (3, 2), (4, 0)] {
+                    let run = |emit| {
+                        intersect_tails(&[], [(&idx, key(prefix))].into_iter(), &check, emit)
+                    };
+                    let want = data
+                        .iter()
+                        .filter_map(|r| (r[1] == TermId(prefix)).then_some(r[2]));
+                    let mut values = vec![];
+                    assert_eq!(run(None).unwrap(), Some(n));
+                    assert_eq!(run(Some(&mut |id| values.push(id))).unwrap(), Some(n));
+                    assert!(values.iter().copied().eq(want));
+                }
+                assert!(calls.get() >= 10);
+                let pool = idx.packed.as_ref().unwrap();
+                assert_eq!(pool.lookup(key(2)).unwrap().is_some(), resident);
+                calls.set(0);
+                let cancel = || {
+                    check();
+                    assert!(calls.get() < 3);
+                };
+                let stopped = catch_unwind(AssertUnwindSafe(|| {
+                    let _ = intersect_tails(
+                        &[],
+                        [(&idx, key(2))].into_iter(),
+                        &cancel,
+                        Some(&mut |_| {}),
+                    );
+                }));
+                assert!(stopped.is_err());
+                assert!(pool.resident().is_ok());
+                if !resident {
+                    assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+                }
+            }
+        }
+        idx.packed = None;
+        assert_eq!(
+            intersect_tails(
+                &[],
+                [(&idx, key(2))].into_iter(),
+                &|| {},
+                Some(&mut |_| panic!())
+            )
+            .unwrap(),
+            None
+        );
+    }
+}
+
+#[test]
+fn invalid_late_frame_fails_even_after_singleton_output() {
+    let data = rows(1, 1..=2048).collect::<Vec<_>>();
+    let (idx, file) = index(&data, Some(V5), Mode::Full, 1 << 20);
+    let mut byte = [0];
+    let at = idx.blocks[3].offset + 27;
+    file.read_exact_at(&mut byte, at).unwrap();
+    file.write_all_at(&[byte[0] ^ 1], at).unwrap();
+    let mut output = vec![];
+    let error = intersect_tails(
+        &[],
+        [(&idx, key(1))].into_iter(),
+        &|| {},
+        Some(&mut |id| output.push(id)),
+    )
+    .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidData);
+    assert_eq!(output.len(), 3 * 256);
+    assert!(
+        idx.packed
+            .as_ref()
+            .unwrap()
+            .lookup(key(1))
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[test]
 fn disjoint_mixed_indexes_and_skew_are_safe() {
     let a: Vec<_> = rows(1, 1..1025)
         .chain(rows(2, 1..60000))
@@ -257,9 +489,19 @@ fn disjoint_mixed_indexes_and_skew_are_safe() {
     );
     assert_eq!(
         intersect_tails(&[], [(&idx, key(1))].into_iter(), &|| {}, None).unwrap(),
-        None
+        Some(1024)
     );
     let (tiny, _) = index(&b, Some(V5), Mode::Full, 128);
+    assert_eq!(
+        intersect_tails(
+            &[],
+            [(&tiny, key(1))].into_iter(),
+            &|| {},
+            Some(&mut |_| panic!())
+        )
+        .unwrap(),
+        None
+    );
     assert_eq!(
         intersect_tails(&[], pair(&tiny), &|| {}, Some(&mut |_| panic!())).unwrap(),
         None
@@ -523,7 +765,7 @@ fn packed_prefix_bounds_reject_a_malformed_directory_and_return_all_charges() {
 }
 
 #[test]
-fn shared_pos_uses_checked_fallback_across_two_source_frames() {
+fn shared_pos_handles_mixed_and_constant_two_source_frames() {
     use crate::disk_index::{shared, transpose_pos};
     let dir = std::env::temp_dir().join(format!("packed-osp-{}", std::process::id()));
     fs::create_dir(&dir).unwrap();
@@ -536,8 +778,7 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
     }
     let mut pso = osp.iter().map(|&[o, s, p]| [p, s, o]).collect::<Vec<_>>();
     pso.sort_unstable();
-    {
-        let version = V5;
+    for version in [V5, IndexVersion::V6(block_codec::Policy::All)] {
         for (name, data) in [("osp", &osp), ("pso", &pso)] {
             write_index_format(
                 fs::File::create(dir.join(name)).unwrap(),
@@ -550,6 +791,20 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
         transpose_pos(&dir, true, 1 << 20).unwrap().unwrap();
         let mut idx = DiskIndex::<3>::open(dir.join("pos")).unwrap();
         assert_eq!(idx.blocks[3].length as usize, shared::REFERENCE);
+        let (_, scratch) = idx.posting_span(3 * 256..5 * 256, 1 << 20).unwrap();
+        assert_eq!(scratch, (34 << 10) + 2 * shared::REFERENCE);
+        let mut ids = [TermId(0); 256];
+        let project = |block: usize, ids: &mut [TermId; 256]| {
+            let mut raw = [0; shared::REFERENCE];
+            idx.file.read_exact_at(&mut raw, idx.blocks[block].offset)?;
+            idx.project_tail(block, &raw, key(2), ids)
+        };
+        assert_eq!(project(0, &mut ids).unwrap(), None);
+        assert_eq!(
+            project(3, &mut ids).unwrap(),
+            Some(crate::disk_index::reader::TailSource::Shared)
+        );
+        assert!(ids.iter().copied().eq((769..=1024).map(|i| TermId(3 * i))));
         let direct = idx
             .fold_tail(key(2), 0..n, true, &|| {}, |frame| {
                 frame.words(|_, _| Ok(()))
@@ -584,6 +839,20 @@ fn shared_pos_uses_checked_fallback_across_two_source_frames() {
         file.read_exact_at(&mut b, at).unwrap();
         file.write_all_at(&[b[0] ^ 1], at).unwrap();
         idx.clear_cache().unwrap();
+        // Rank 20 uses donor 21 only for its final row. An unused part
+        // of that donor is still protected by the complete donor CRC.
+        for block in [20, 21] {
+            let mut raw = [0; shared::REFERENCE];
+            idx.file
+                .read_exact_at(&mut raw, idx.blocks[block].offset)
+                .unwrap();
+            assert!(
+                idx.project_tail(block, &raw, key(2), &mut ids)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("checksum")
+            );
+        }
         let result = intersect_tails(&[], arms(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
             .unwrap_err();
         assert_eq!(result.kind(), ErrorKind::InvalidData);
@@ -1004,8 +1273,11 @@ fn one_idle_peer_charge_is_exclusive_and_returns_to_its_owner() {
     let borrower = peers[2].as_ref().unwrap();
     let a = borrower.packed.as_ref().unwrap();
     let b = peers[1].as_ref().unwrap().packed.as_ref().unwrap();
-    let _held = a.reserve(1 << 20, Reservation::Posting).unwrap().unwrap();
-    let _more = a.reserve(1, Reservation::Posting).unwrap().unwrap();
+    let _held = a
+        .reserve(1 << 20, Reservation::Posting(0))
+        .unwrap()
+        .unwrap();
+    let _more = a.reserve(1, Reservation::Posting(0)).unwrap().unwrap();
     let pair = [1, 2].map(|i| (borrower, key(i)));
     let triple = [1, 2, 3].map(|i| (borrower, key(i)));
     let check = || {};
@@ -1272,5 +1544,220 @@ fn progressive_pair_is_exact_when_readers_race_and_when_admission_is_refused() {
         assert!(pool.lookup(key(2)).unwrap().is_none());
         pool.clear().unwrap();
         assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+    }
+}
+
+#[test]
+fn posting_workspace_and_payload_are_one_atomic_reservation() {
+    let data: Vec<_> = rows(1, 1..=1024).chain(rows(2, 1..=1024)).collect();
+    for shape in [Shape::Dense, Shape::Sparse] {
+        let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 18);
+        idx.packed.as_mut().unwrap().shape = shape;
+        let Some(Plan::Scan { cost, range, .. }) = idx.plan(key(1), &|| {}).unwrap() else {
+            panic!()
+        };
+        let (span, scratch) = idx.posting_span(range, 1 << 18).unwrap();
+        let crate::disk_index::reader::TailRange::All(_, cap) = span else {
+            panic!()
+        };
+        let payload = idx.blocks[..4]
+            .iter()
+            .map(|b| b.length as usize)
+            .sum::<usize>();
+        assert_eq!(cap, payload);
+        assert_eq!(scratch, payload + (12 << 10));
+        for available in [scratch + cost - 1, scratch + cost, scratch + 2 * cost] {
+            idx.packed = Some(Box::new(Pool::new(Mode::Full, shape, available)));
+            let pool = idx.packed.as_ref().unwrap();
+            let build = || idx.plan(key(1), &|| {}).unwrap().unwrap();
+            let charge = || pool.limit - pool.available.load(Ordering::Relaxed);
+            if available < scratch + cost {
+                assert!(idx.project(build(), &|| panic!()).unwrap().is_none());
+                assert_eq!(charge(), 0);
+                continue;
+            }
+            let cancelled = catch_unwind(AssertUnwindSafe(|| {
+                let _ = idx.project(build(), &|| {
+                    assert_eq!(charge(), scratch + cost);
+                    panic!("cancelled before first frame")
+                });
+            }));
+            assert!(cancelled.is_err());
+            assert_eq!(charge(), 0);
+            assert!(pool.lookup(key(1)).unwrap().is_none());
+            let held = idx
+                .project(build(), &|| {
+                    assert_eq!(charge(), scratch + cost);
+                    assert!(
+                        pool.reserve(cost, Reservation::Posting(scratch))
+                            .unwrap()
+                            .is_none()
+                    );
+                })
+                .unwrap()
+                .unwrap();
+            assert_eq!(charge(), cost);
+            let mut output = Vec::new();
+            let result =
+                intersect_postings(pair(&idx), &|| {}, Some(&mut |x| output.push(x.0))).unwrap();
+            if available == scratch + cost {
+                assert!(result.is_none());
+                assert!(output.is_empty());
+            } else {
+                assert_eq!(result, Some(1024));
+                assert!(output.into_iter().eq(1..=1024));
+            }
+            idx.clear_cache().unwrap();
+            assert_eq!(charge(), cost);
+            drop(held);
+            assert_eq!(charge(), 0);
+        }
+    }
+}
+
+#[test]
+fn posting_read_window_changes_io_grouping_only() {
+    use crate::disk_index::reader::TailRange;
+    let data: Vec<_> = rows(1, 1..=256 * 67).collect();
+    for format in [
+        None,
+        Some(V5),
+        Some(IndexVersion::V6(block_codec::Policy::All)),
+    ] {
+        let (idx, _) = index(&data, format, Mode::Stream, 1 << 20);
+        let all = 0..data.len() as u64;
+        for (limit, cap) in [(32 << 10, 6171), (256 << 10, 32768), (4 << 20, 256 << 10)] {
+            let (span, scratch) = idx.posting_span(all.clone(), limit).unwrap();
+            assert!(matches!(&span, TailRange::All(_, actual) if *actual == cap));
+            assert_eq!(scratch, cap + (12 << 10));
+            let mut next = 1;
+            idx.fold_tail(key(1), span, true, &|| {}, |frame| {
+                frame.words(|word, mut bits| {
+                    while bits != 0 {
+                        assert_eq!(word * 64 + u64::from(bits.trailing_zeros()), next);
+                        next += 1;
+                        bits &= bits - 1;
+                    }
+                    Ok(())
+                })
+            })
+            .unwrap();
+            assert_eq!(next, 1 + data.len() as u64);
+        }
+        let too_small = TailRange::All(all, idx.blocks[0].length as usize - 1);
+        let err = idx
+            .fold_tail(key(1), too_small, true, &|| {}, |_| panic!())
+            .unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidData);
+    }
+}
+
+#[test]
+fn posting_floor_rejects_out_of_range_overrides() {
+    for text in [
+        None,
+        Some(""),
+        Some("0"),
+        Some("31"),
+        Some("513"),
+        Some("-1"),
+        Some("65568"),
+    ] {
+        assert_eq!(posting_floor(text), 512);
+    }
+    for n in 32..=512 {
+        assert_eq!(posting_floor(Some(&n.to_string())), n);
+    }
+}
+
+#[test]
+fn short_three_way_postings_cover_partial_and_single_frame_prefixes() {
+    // The system fixtures exercise 225-row lists with 161 common IDs,
+    // a dense 257-row overlap, and a 129/129/65 sparse case with 17 hits.
+    for (sizes, hits) in [
+        ([225, 225, 225], 161),
+        ([257; 3], 257),
+        ([129, 129, 65], 17),
+    ] {
+        for step in [1, 10_003] {
+            let mut data: Vec<_> = rows(1, 1..=17).collect();
+            for (i, n) in sizes.into_iter().enumerate() {
+                let k = i as u64 + 2;
+                let ids = (1..=hits).chain((hits..n).map(|j| j + 1000 * k));
+                data.extend(rows(k, ids.map(|id| id * step)));
+            }
+            for version in [Some(V5), Some(IndexVersion::V6(block_codec::Policy::All))] {
+                let (mut idx, _) = index(&data, version, Mode::Full, 1 << 20);
+                fn lists(idx: &DiskIndex) -> [(&DiskIndex, Key); 3] {
+                    [2, 3, 4].map(|k| (idx, key(k)))
+                }
+                idx.packed.as_mut().unwrap().shape = Shape::Adaptive;
+                assert_eq!(
+                    intersect_postings(lists(&idx).into_iter(), &|| {}, Some(&mut |_| panic!()))
+                        .unwrap(),
+                    None
+                );
+                idx.packed.as_mut().unwrap().posting_floor = 32;
+                let expected: Vec<_> = (1..=hits).map(|i| TermId(i * step)).collect();
+                let mut ids = Vec::new();
+                let count = intersect_tails(
+                    &[],
+                    lists(&idx).into_iter(),
+                    &|| {},
+                    Some(&mut |id| ids.push(id)),
+                )
+                .unwrap();
+                assert_eq!(count, Some(hits));
+                assert_eq!(ids, expected);
+                assert_eq!(
+                    intersect_postings(lists(&idx).into_iter(), &|| {}, None).unwrap(),
+                    count
+                );
+                let pool = idx.packed.as_ref().unwrap();
+                for k in 2..=4 {
+                    let hit = pool.lookup(key(k)).unwrap().unwrap();
+                    assert_eq!(hit.tail.len(), sizes[k as usize - 2]);
+                    assert_eq!(
+                        hit.tail.seek(TermId(step * hits)),
+                        Some(TermId(step * hits))
+                    );
+                }
+                idx.clear_cache().unwrap();
+                assert_eq!(pool.available.load(Ordering::Relaxed), pool.limit);
+            }
+        }
+    }
+}
+
+#[test]
+fn short_sparse_postings_admit_exact_slice_and_check_the_final_u32_offset() {
+    for n in [
+        0, 1, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 511, 512,
+    ] {
+        let origin = u64::MAX - u64::from(u32::MAX);
+        let ids: Vec<_> = (0..n)
+            .map(|i| if i + 1 == n { u64::MAX } else { origin + i })
+            .collect();
+        let data: Vec<_> = rows(1, ids.iter().copied())
+            .chain(rows(2, ids.iter().copied()))
+            .collect();
+        let (mut idx, _) = index(&data, Some(V5), Mode::Full, 1 << 20);
+        let pool = idx.packed.as_mut().unwrap();
+        pool.shape = Shape::Sparse;
+        pool.posting_floor = 32;
+        let mut output = vec![];
+        let result =
+            intersect_postings(pair(&idx), &|| {}, Some(&mut |x| output.push(x.0))).unwrap();
+        assert_eq!(result, (n >= 32).then_some(n));
+        if n >= 32 {
+            assert_eq!(output, ids);
+            let mut probe = idx.query_probe();
+            assert_eq!(
+                probe.seek(&key(1), TermId(u64::MAX - 1)).unwrap(),
+                Some(TermId(u64::MAX))
+            );
+        } else {
+            assert!(output.is_empty());
+        }
     }
 }
