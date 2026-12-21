@@ -47,8 +47,9 @@ def fixture(name, n):
 class Grid:
     """Compare the same weighted input with a full retained execution."""
 
-    def __init__(self, name, n, inverse):
-        g, a, b, self.count, self.optimum = fixture(name, n)
+    def __init__(self, name, n, inverse, *, make=fixture, execute=replay):
+        g, a, b, self.count, self.optimum = make(name, n)
+        self.execute = execute
         self.graph, self.inverse = g, inverse
         self.left, self.right = (b, a) if inverse else (a, b)
         self.closure = g.closure(self.left, True, inverse)
@@ -79,18 +80,24 @@ class Grid:
         prefix.update(policy=policy, groups=len(set(_first(job, job.anchor).values())),
                       events=len(job.events), edges=sum(e[6] is not None for e in job.events),
                       matched=len(columns), probes=job.extras, reserved=job.reserved,
-                      transposed=bool(job.row), live_columns=len(columns), index_declined=False)
-        visits, decisions, fields = replay(job, rows, columns, self.closure, policy, **limits)
+                      transposed=bool(job.row), live_columns=len(columns),
+                      index_declined=limits.get("declined", False))
+        visits, decisions, fields = self.execute(job, rows, columns, self.closure, policy, **limits)
+        refusal = limits.get("refusal")
         if self.tape is None:
+            if refusal is not None:
+                raise ValueError("an unlimited control must precede refusal checks")
             self.tape = job.events
-        if self.tape != job.events:
+        if self.tape[:refusal] != job.events:
             raise ArithmeticError("event sequence changed across controls")
         for key, _ in job.groups:
             if key not in self.proofs:
                 self.proofs[key] = _staircase(self.graph, set(), *key, True, self.inverse, "meeting")
-        bound = job.packing(self.proofs)
-        if not bound <= self.optimum <= len(job.events) <= 2 * bound:
-            raise ArithmeticError("event packing or offline price disagrees")
+        bound = None
+        if refusal is None:
+            bound = job.packing(self.proofs)
+            if not bound <= self.optimum <= len(job.events) <= 2 * bound:
+                raise ArithmeticError("event packing or offline price disagrees")
 
         tape, pairs, rounds = job.events, len(visits), job.rounds
         if stop is not None:
@@ -104,6 +111,7 @@ class Grid:
             if (job.events[stop][0] != rounds or decisions[pairs][1:3] != tape[-1][1:3]
                     or tape[-1][3] != "fr"[job.anchor]):
                 raise ArithmeticError("refusal did not interrupt the reported unresolved cell")
+        stop = stop or refusal
         prefix.update(redeemed=job.redeemed, bulk=0 if stop else m * n - pairs)
         checks = dict(v=1, strategy="meeting", eligible=True, reason="capacity" if stop else "eligible",
                       rows=sum(self.left.values()) * sum(self.right.values()), sources=m,

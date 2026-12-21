@@ -517,3 +517,119 @@ Run at repository root.
 python3 -B -m bench.vldb.crj.rectangle_proof.owner_checks \
     | cmp - bench/results/crj-rectangle-proof/owner-history.json
 ```
+
+## 5. Native verification and pressure
+
+At revision `96668d2532c9db39b4727518a9efce9981f943c2` the
+[transfer verifier](../bench/vldb/crj/rectangle_proof/transfer_units.py)
+checks [224 full records and 17 reduced caps](../bench/results/crj-rectangle-proof/transfer-units.json).
+The matrix has two sweeps at $n=12,132,156,192$ on Decoy, Cached,
+Threshold and Evict. All seven arms use exactly 46,760 events
+apiece over the full panel. Each delayed plan upgrades 24 times,
+enters the short tail twice
+and remains below the trigger six times.
+
+| Arm | Explicit calls | Nominations recorded | Restored ranks | Restored owners |
+|---|---:|---:|---:|---:|
+| Retire | 576,984 | – | – | – |
+| Switch | 12,148 | – | – | – |
+| Rent | 62,242 | – | – | – |
+| Paid | 38,236 | – | – | – |
+| Replay | 68,686 | 2,780 | 33 | 2,717 |
+| Full | 12,152 | – | – | – |
+| Restore | 43,438 | 3,436 | 39 | 3,360 |
+
+Replay regresses against Rent in aggregate. Restore still takes
+more explicit calls than eager Full. These totals give equal
+weight to runs only in the sense that they sum the work,
+so the largest products have the most influence.
+
+The fourth graph, **Evict**, retires the first nominating column.
+From private $x_i$, source 0 reaches $h'$ and all other sources
+reach $h$. Vertex $h'$ points to every $y_j$ and precedes $h$,
+which points to all $y_j$ except $y_0$. Exactly $n^2-n+1$ cells
+are positive. Reverse column 0 promotes $h'$ and later retires.
+At 132 rows in row order, 132 proposals include one from the
+retired column. Its promotion assigns 131 live columns.
+
+The price $7n+5$ buys all forward depths three, reverse column
+0's exhaustion at nine and every other reverse depth four.
+Without column 0's exhaustion, $n-1$ forward tapes would have
+to exhaust at $4n+1$ each. Among the remaining columns a short
+row forces at least $n-1$ distinct extra reverse arrivals. A
+short column forces an extra arrival on each ordinary forward
+tape, and two each if omitted. This covers all shortfalls for
+$n\ge4$.
+
+The native ledger charges 20 bytes per original column in the
+tested layout. During an upgrade each retired nonempty column
+retains eight bytes of promotion capacity in the rank request.
+Full and Restore add one bit per internal node of the complete
+power-of-two tree, rounded up to 64-bit words, for unowned
+survivors. Charges are internal accounting. The audit reconstructs
+the counts from the synthetic edges, including ranks that survive
+their originating columns. Native unit output gives totals only.
+The model compares exact event order across its own controls.
+
+The Threshold pressure input at 132 rows has 11 refused attempts.
+At 108,000 bytes the matched opening stops at 256 events.
+At 111,000 and 113,000 the optional index is declined, with 41
+complete streaming decisions before refusal. At 114,000 through
+142,000 the history releases at event 386, 514 or 1,034.
+At 147,000 the rank index releases at 1,422, then mandatory
+progress fails at 1,423. The audit uses the reported refusal and
+release locations as inputs. It checks completed decisions,
+charges and tape-prefix counters, without treating interrupted
+calls as answers.
+
+[Earlier pressure evidence](../bench/results/crj-rectangle-proof/transfer-early.json)
+retains a failure that led to a change in the native implementation.
+Checking for mandatory growth only at the start of a cell
+missed a later round in the same cell. Caps 149,603, 149,604
+and 152,244 all refused after 1,423 events, including the
+149,604-byte peak of Retire. The revised check before every
+paid round releases at 1,422 events and 1,418 completed visits.
+All three now finish at 1,798 events and 6,962 visits with a
+149,056-byte peak. At 167,514 and above in the panel the same
+answer takes 1,481 visits. This confirms the value of release and
+the possible extra scan work. The theorem in Section 3 assumes
+uninterrupted maintenance.
+
+The old six-cap capture came from an uncommitted patch on
+`038d5c59df40317ec46ff2033f2771e80a9a4e75`, with patch
+SHA-256 `d1690b389a49152f5fdee4402a72d88c92e231a7bd3a7780b696c6c49f7deaa7`.
+The receipt preserves normalized counters for those six attempts.
+It cannot be regenerated from the repaired revision alone.
+
+A separate weighted test checks raw event and decision order,
+bag counts, closure and a min-cut on each small instance.
+[Paid](../bench/results/crj-rectangle-proof/contact-paid.json)
+and [Full](../bench/results/crj-rectangle-proof/contact-full.json)
+each take 40 explicit calls. [Replay](../bench/results/crj-rectangle-proof/contact-replay.json)
+and [Restore](../bench/results/crj-rectangle-proof/contact-restore.json)
+each take 72. Every policy uses 316 events in its 28 cases.
+The delayed plans certify four opening products and remain linked
+in the other 24, without a history transfer. No latency claim
+follows from these debug checks.
+
+Use the [weighted setup](crj-rectangle-proof.md) at the revision
+above. The unit and query workers respectively had SHA-256
+`3340b9aeaecf5562a0d035ef7a8d9b10aae6a2ed1f8d6051ffab451ad4b8c157`
+and `3e44da22bff157d27f6519ef4450edb921d5ca5ee3c41c7e3e57f2f9aaa5b203`.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+"$unit" path::crj::rectangle::tests::contact::transfer:: \
+    --test-threads 1 --nocapture > "$private/transfer.log"
+python3 -B -m "$proof.transfer_units" "$private/transfer.log" \
+    | cmp - "$out/transfer-units.json"
+for policy in paid replay full restore
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+```
