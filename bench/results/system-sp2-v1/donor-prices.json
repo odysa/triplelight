@@ -1,0 +1,721 @@
+{
+  "AS": {
+    "0": {
+      "best": [
+        {
+          "cold_share": "0",
+          "reuse": {
+            "calls": 17,
+            "charged": 102629,
+            "cold_gain": -29998,
+            "donors": 1255,
+            "expected_gain": "72631",
+            "payload": 102629,
+            "saved": 72631,
+            "selected": 1232
+          },
+          "separate": {
+            "calls": 1232,
+            "charged": 198675,
+            "cold_gain": -126044,
+            "donors": 1255,
+            "expected_gain": "72631",
+            "payload": 198675,
+            "saved": 72631,
+            "selected": 1232
+          }
+        },
+        {
+          "cold_share": "1/4",
+          "reuse": {
+            "calls": 17,
+            "charged": 102629,
+            "cold_gain": -29998,
+            "donors": 1255,
+            "expected_gain": "187895/4",
+            "payload": 102629,
+            "saved": 72631,
+            "selected": 1232
+          },
+          "separate": {
+            "calls": 1225,
+            "charged": 196430,
+            "cold_gain": -124317,
+            "donors": 1249,
+            "expected_gain": "46011/2",
+            "payload": 196430,
+            "saved": 72113,
+            "selected": 1225
+          }
+        },
+        {
+          "cold_share": "1/2",
+          "reuse": {
+            "calls": 17,
+            "charged": 100402,
+            "cold_gain": -28577,
+            "donors": 1242,
+            "expected_gain": "21624",
+            "payload": 100402,
+            "saved": 71825,
+            "selected": 1222
+          },
+          "separate": {
+            "calls": 4,
+            "charged": 1786,
+            "cold_gain": -505,
+            "donors": 8,
+            "expected_gain": "388",
+            "payload": 1786,
+            "saved": 1281,
+            "selected": 4
+          }
+        },
+        {
+          "cold_share": "3/4",
+          "reuse": {
+            "calls": 6,
+            "charged": 45304,
+            "cold_gain": -8942,
+            "donors": 403,
+            "expected_gain": "2384",
+            "payload": 45304,
+            "saved": 36362,
+            "selected": 397
+          },
+          "separate": {
+            "calls": 1,
+            "charged": 475,
+            "cold_gain": -118,
+            "donors": 2,
+            "expected_gain": "3/4",
+            "payload": 475,
+            "saved": 357,
+            "selected": 1
+          }
+        },
+        {
+          "cold_share": "1",
+          "reuse": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          },
+          "separate": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          }
+        }
+      ],
+      "breakpoints": 34,
+      "cold_choice": [],
+      "fixed_independent": {
+        "calls": 1232,
+        "charged": 198675,
+        "donors": 1255,
+        "gain": -126044,
+        "payload": 198675,
+        "saved": 72631,
+        "selected": 1232
+      },
+      "fixed_reuse": {
+        "calls": 17,
+        "charged": 102629,
+        "donors": 1255,
+        "gain": -29998,
+        "payload": 102629,
+        "saved": 72631,
+        "selected": 1232
+      }
+    },
+    "64": {
+      "best": [
+        {
+          "cold_share": "0",
+          "reuse": {
+            "calls": 17,
+            "charged": 103717,
+            "cold_gain": -31086,
+            "donors": 1255,
+            "expected_gain": "72631",
+            "payload": 102629,
+            "saved": 72631,
+            "selected": 1232
+          },
+          "separate": {
+            "calls": 1232,
+            "charged": 277523,
+            "cold_gain": -204892,
+            "donors": 1255,
+            "expected_gain": "72631",
+            "payload": 198675,
+            "saved": 72631,
+            "selected": 1232
+          }
+        },
+        {
+          "cold_share": "1/4",
+          "reuse": {
+            "calls": 17,
+            "charged": 103717,
+            "cold_gain": -31086,
+            "donors": 1255,
+            "expected_gain": "186807/4",
+            "payload": 102629,
+            "saved": 72631,
+            "selected": 1232
+          },
+          "separate": {
+            "calls": 492,
+            "charged": 139702,
+            "cold_gain": -95485,
+            "donors": 518,
+            "expected_gain": "18583/2",
+            "payload": 108214,
+            "saved": 44217,
+            "selected": 492
+          }
+        },
+        {
+          "cold_share": "1/2",
+          "reuse": {
+            "calls": 13,
+            "charged": 100264,
+            "cold_gain": -29000,
+            "donors": 1233,
+            "expected_gain": "21132",
+            "payload": 99432,
+            "saved": 71264,
+            "selected": 1216
+          },
+          "separate": {
+            "calls": 4,
+            "charged": 2042,
+            "cold_gain": -761,
+            "donors": 8,
+            "expected_gain": "260",
+            "payload": 1786,
+            "saved": 1281,
+            "selected": 4
+          }
+        },
+        {
+          "cold_share": "3/4",
+          "reuse": {
+            "calls": 2,
+            "charged": 40645,
+            "cold_gain": -7974,
+            "donors": 360,
+            "expected_gain": "8749/4",
+            "payload": 40517,
+            "saved": 32671,
+            "selected": 357
+          },
+          "separate": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          }
+        },
+        {
+          "cold_share": "1",
+          "reuse": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          },
+          "separate": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          }
+        }
+      ],
+      "breakpoints": 29,
+      "cold_choice": [],
+      "fixed_independent": {
+        "calls": 1232,
+        "charged": 277523,
+        "donors": 1255,
+        "gain": -204892,
+        "payload": 198675,
+        "saved": 72631,
+        "selected": 1232
+      },
+      "fixed_reuse": {
+        "calls": 17,
+        "charged": 103717,
+        "donors": 1255,
+        "gain": -31086,
+        "payload": 102629,
+        "saved": 72631,
+        "selected": 1232
+      }
+    },
+    "sharing": {
+      "constant_key": {
+        "carry": {
+          "calls": 68,
+          "longest": 334,
+          "payload": 59935,
+          "runs": 23,
+          "selected": 855
+        },
+        "restart": {
+          "calls": 68,
+          "longest": 334,
+          "payload": 62716,
+          "runs": 23,
+          "selected": 855
+        },
+        "separate_payload": 114931,
+        "unlimited": {
+          "calls": 23,
+          "longest": 334,
+          "payload": 59935,
+          "runs": 23,
+          "selected": 855
+        }
+      },
+      "double": 1209,
+      "logical": {
+        "carry": {
+          "calls": 91,
+          "longest": 404,
+          "payload": 102629,
+          "runs": 23,
+          "selected": 1232
+        },
+        "restart": {
+          "calls": 91,
+          "longest": 404,
+          "payload": 107900,
+          "runs": 23,
+          "selected": 1232
+        },
+        "separate_payload": 198675,
+        "unlimited": {
+          "calls": 23,
+          "longest": 404,
+          "payload": 102629,
+          "runs": 23,
+          "selected": 1232
+        }
+      },
+      "lower_bound": 99338,
+      "repeated": 96046,
+      "single": 46,
+      "unique": 102629
+    }
+  },
+  "all": {
+    "0": {
+      "best": [
+        {
+          "cold_share": "0",
+          "reuse": {
+            "calls": 73,
+            "charged": 402283,
+            "cold_gain": -155546,
+            "donors": 1961,
+            "expected_gain": "246737",
+            "payload": 402283,
+            "saved": 246737,
+            "selected": 1748
+          },
+          "separate": {
+            "calls": 1748,
+            "charged": 609753,
+            "cold_gain": -363016,
+            "donors": 1961,
+            "expected_gain": "246737",
+            "payload": 609753,
+            "saved": 246737,
+            "selected": 1748
+          }
+        },
+        {
+          "cold_share": "1/4",
+          "reuse": {
+            "calls": 81,
+            "charged": 392399,
+            "cold_gain": -147662,
+            "donors": 1944,
+            "expected_gain": "586549/4",
+            "payload": 392399,
+            "saved": 244737,
+            "selected": 1735
+          },
+          "separate": {
+            "calls": 1719,
+            "charged": 592767,
+            "cold_gain": -349286,
+            "donors": 1934,
+            "expected_gain": "381157/4",
+            "payload": 592767,
+            "saved": 243481,
+            "selected": 1719
+          }
+        },
+        {
+          "cold_share": "1/2",
+          "reuse": {
+            "calls": 48,
+            "charged": 225336,
+            "cold_gain": -49188,
+            "donors": 1589,
+            "expected_gain": "63480",
+            "payload": 225336,
+            "saved": 176148,
+            "selected": 1535
+          },
+          "separate": {
+            "calls": 28,
+            "charged": 18496,
+            "cold_gain": -8205,
+            "donors": 54,
+            "expected_gain": "1043",
+            "payload": 18496,
+            "saved": 10291,
+            "selected": 28
+          }
+        },
+        {
+          "cold_share": "3/4",
+          "reuse": {
+            "calls": 21,
+            "charged": 144435,
+            "cold_gain": -20531,
+            "donors": 695,
+            "expected_gain": "62311/4",
+            "payload": 144435,
+            "saved": 123904,
+            "selected": 674
+          },
+          "separate": {
+            "calls": 1,
+            "charged": 475,
+            "cold_gain": -118,
+            "donors": 2,
+            "expected_gain": "3/4",
+            "payload": 475,
+            "saved": 357,
+            "selected": 1
+          }
+        },
+        {
+          "cold_share": "1",
+          "reuse": {
+            "calls": 1,
+            "charged": 539,
+            "cold_gain": 28,
+            "donors": 3,
+            "expected_gain": "28",
+            "payload": 539,
+            "saved": 567,
+            "selected": 2
+          },
+          "separate": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          }
+        }
+      ],
+      "breakpoints": 176,
+      "cold_choice": [
+        [
+          1235,
+          261,
+          2021,
+          2022
+        ],
+        [
+          1236,
+          306,
+          2022,
+          2023
+        ]
+      ],
+      "fixed_independent": {
+        "calls": 1748,
+        "charged": 609753,
+        "donors": 1961,
+        "gain": -363016,
+        "payload": 609753,
+        "saved": 246737,
+        "selected": 1748
+      },
+      "fixed_reuse": {
+        "calls": 73,
+        "charged": 402283,
+        "donors": 1961,
+        "gain": -155546,
+        "payload": 402283,
+        "saved": 246737,
+        "selected": 1748
+      }
+    },
+    "64": {
+      "best": [
+        {
+          "cold_share": "0",
+          "reuse": {
+            "calls": 73,
+            "charged": 406955,
+            "cold_gain": -160218,
+            "donors": 1961,
+            "expected_gain": "246737",
+            "payload": 402283,
+            "saved": 246737,
+            "selected": 1748
+          },
+          "separate": {
+            "calls": 1748,
+            "charged": 721625,
+            "cold_gain": -474888,
+            "donors": 1961,
+            "expected_gain": "246737",
+            "payload": 609753,
+            "saved": 246737,
+            "selected": 1748
+          }
+        },
+        {
+          "cold_share": "1/4",
+          "reuse": {
+            "calls": 78,
+            "charged": 397581,
+            "cold_gain": -152812,
+            "donors": 1944,
+            "expected_gain": "581495/4",
+            "payload": 392589,
+            "saved": 244769,
+            "selected": 1736
+          },
+          "separate": {
+            "calls": 985,
+            "charged": 567028,
+            "cold_gain": -351586,
+            "donors": 1202,
+            "expected_gain": "73685",
+            "payload": 503988,
+            "saved": 215442,
+            "selected": 985
+          }
+        },
+        {
+          "cold_share": "1/2",
+          "reuse": {
+            "calls": 46,
+            "charged": 227976,
+            "cold_gain": -52039,
+            "donors": 1586,
+            "expected_gain": "61949",
+            "payload": 225032,
+            "saved": 175937,
+            "selected": 1533
+          },
+          "separate": {
+            "calls": 10,
+            "charged": 5789,
+            "cold_gain": -2283,
+            "donors": 19,
+            "expected_gain": "1223/2",
+            "payload": 5149,
+            "saved": 3506,
+            "selected": 10
+          }
+        },
+        {
+          "cold_share": "3/4",
+          "reuse": {
+            "calls": 18,
+            "charged": 141886,
+            "cold_gain": -20842,
+            "donors": 671,
+            "expected_gain": "29259/2",
+            "payload": 140734,
+            "saved": 121044,
+            "selected": 652
+          },
+          "separate": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          }
+        },
+        {
+          "cold_share": "1",
+          "reuse": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          },
+          "separate": {
+            "calls": 0,
+            "charged": 0,
+            "cold_gain": 0,
+            "donors": 0,
+            "expected_gain": "0",
+            "payload": 0,
+            "saved": 0,
+            "selected": 0
+          }
+        }
+      ],
+      "breakpoints": 165,
+      "cold_choice": [],
+      "fixed_independent": {
+        "calls": 1748,
+        "charged": 721625,
+        "donors": 1961,
+        "gain": -474888,
+        "payload": 609753,
+        "saved": 246737,
+        "selected": 1748
+      },
+      "fixed_reuse": {
+        "calls": 73,
+        "charged": 406955,
+        "donors": 1961,
+        "gain": -160218,
+        "payload": 402283,
+        "saved": 246737,
+        "selected": 1748
+      }
+    },
+    "sharing": {
+      "constant_key": {
+        "carry": {
+          "calls": 69,
+          "longest": 334,
+          "payload": 61655,
+          "runs": 24,
+          "selected": 860
+        },
+        "restart": {
+          "calls": 69,
+          "longest": 334,
+          "payload": 64436,
+          "runs": 24,
+          "selected": 860
+        },
+        "separate_payload": 117017,
+        "unlimited": {
+          "calls": 24,
+          "longest": 334,
+          "payload": 61655,
+          "runs": 24,
+          "selected": 860
+        }
+      },
+      "double": 1535,
+      "logical": {
+        "carry": {
+          "calls": 295,
+          "longest": 404,
+          "payload": 403674,
+          "runs": 216,
+          "selected": 1748
+        },
+        "restart": {
+          "calls": 295,
+          "longest": 404,
+          "payload": 412467,
+          "runs": 216,
+          "selected": 1748
+        },
+        "separate_payload": 609753,
+        "unlimited": {
+          "calls": 216,
+          "longest": 404,
+          "payload": 403674,
+          "runs": 216,
+          "selected": 1748
+        }
+      },
+      "lower_bound": 304877,
+      "repeated": 207470,
+      "single": 426,
+      "unique": 402283
+    }
+  },
+  "checks": [
+    [
+      "ids",
+      "q5b",
+      "verified"
+    ],
+    [
+      "ids",
+      "q10",
+      "verified"
+    ],
+    [
+      "owned",
+      "q5b",
+      "verified"
+    ],
+    [
+      "owned",
+      "q10",
+      "verified"
+    ],
+    [
+      "http",
+      "q5b",
+      "verified"
+    ],
+    [
+      "http",
+      "q10",
+      "verified"
+    ]
+  ],
+  "max_descriptors": 16,
+  "max_payload": 12342,
+  "preflight": true,
+  "sha256": "fac767f40c0b21d46ab35825c2fbcf046f30e7b5de17460dd65573b26f7458ff"
+}

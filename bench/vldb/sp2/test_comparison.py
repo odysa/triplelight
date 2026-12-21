@@ -8,6 +8,7 @@ import unittest
 from answers import XSD
 from comparison import OPS, PAIRS, assignments, graph, vector
 from comparison_report import FIXES, matrices, replay, responses
+import exact_release
 from request_cost import cost
 import windows
 
@@ -93,3 +94,21 @@ class Published(unittest.TestCase):
         journal[2], journal[3] = journal[3], journal[2]
         with self.assertRaisesRegex(ValueError, "changed comparison assignment"):
             matrices(data, {"ref": journal[1]["subjects"]})
+
+
+class CleanRebuild(unittest.TestCase):
+    def test_single_revision_and_equal_results(self):
+        exact_release.replay(ROOT)
+        summary = json.loads((ROOT / "exact.json").read_bytes())
+        self.assertEqual(summary["equality"]["counts"], {"verified": 89})
+        self.assertEqual(summary["original"], json.loads((ROOT / "comparison.json").read_bytes())["correction"])
+        for kind, count in (("operators", 204), ("windows", 30)):
+            self.assertEqual(summary[kind]["requests"], count)
+            self.assertEqual(summary[kind]["changed_or_incomplete"], [])
+        self.assertEqual(summary["windows"]["calendar_errors"], [])
+
+    def test_archived_binary_identity_cannot_cross_releases(self):
+        payload = json.loads(gzip.decompress((ROOT / "exact.json.gz").read_bytes()))
+        payload["check_equality"][0]["subjects"]["revision"] = FIXES["second"]
+        with self.assertRaisesRegex(ValueError, "wrong clean rebuild"):
+            exact_release.summary(ROOT, gzip.compress(json.dumps(payload).encode()))

@@ -66,12 +66,15 @@ python3 -B "$suite/request_cost.py" "$work/output" --seal "$raw/requests.jsonl"
 (cd "$suite"; python3 -B -c 'from comparison_report import FIXES
 for name, pin in FIXES.items():
     print(name, pin)') > "$work/followups"
-while read -r name revision <&3; do
-    directory="$work/build/$name"
+stage_sp2_release() {
+    local name="$1" revision="$2" directory="$work/build/$1"
     mkdir "$directory"
     git archive "$revision" Cargo.toml Cargo.lock README.md rust-toolchain.toml src crates vendor bench/vldb/wdbench |
         tar -xf - -C "$directory"
     build_sp2_release "$directory" "$work/$name" "$revision"
+}
+while read -r name revision <&3; do
+    stage_sp2_release "$name" "$revision"
     python3 -B "$suite/check_equality.py" "$raw/eq-$name.jsonl" --release main "$work/$name" --revision "$revision"
 done 3< "$work/followups"
 check_sp2_comparisons() {
@@ -89,4 +92,16 @@ check_sp2_comparisons cmp
 check_sp2_comparisons windows --windows
 python3 -B "$suite/correction.py" "$work/second" "$(cat "$work/second/revision")" "$work/graphs/10000" "$raw/correction.jsonl"
 python3 -B "$suite/comparison_report.py" "$work/output" --seal "$raw"
+pin=$(cd "$suite"; python3 -B -c 'from exact_release import PIN; print(PIN)')
+stage_sp2_release exact "$pin"
+for name in check_equality comparison; do
+    python3 -B "$suite/$name.py" "$raw/$name-exact.jsonl" --release main "$work/exact" --revision "$pin"
+done
+python3 -B "$suite/comparison.py" "$raw/windows-exact.jsonl" --release main "$work/exact" --revision "$pin" --windows
+python3 -B "$suite/correction.py" "$work/exact" "$pin" "$work/graphs/10000" "$raw/correction-exact.jsonl"
+python3 -B "$suite/exact_release.py" "$work/output" --seal "$raw"
+python3 -B "$suite/donor_probe.py" "$work/system" "$scale" "$raw/donors.jsonl"
+python3 -B "$suite/donor_probe.py" "$work/system" "$scale" "$raw/unpriced.jsonl" --unpriced
+python3 -B "$suite/donor_probe.py" "$work/system" "$scale" "$raw/lanes.jsonl" --lanes
+python3 -B "$suite/donor_report.py" "$work/output" --seal "$raw"
 echo "Checked summaries in $work/output"

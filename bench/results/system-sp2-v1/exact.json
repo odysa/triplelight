@@ -1,0 +1,38 @@
+{
+  "equality": {
+    "counts": {
+      "verified": 89
+    },
+    "discrepancies": []
+  },
+  "operators": {
+    "calendar_errors": null,
+    "changed_or_incomplete": [],
+    "requests": 204
+  },
+  "original": {
+    "http": {
+      "verified": 17
+    },
+    "ids": {
+      "unexpected_result": 3,
+      "verified": 14
+    },
+    "owned": {
+      "unexpected_result": 3,
+      "verified": 14
+    }
+  },
+  "revision": "a56ed96bcbee7751242d2638470a38ac35c59ae5",
+  "same_binary": {
+    "triplelight": false,
+    "wdbench-ids": true,
+    "wdbench-owned": true
+  },
+  "sha256": "b62c443d78fa49a7e03256fd9a91f3dc5af803b6a6cdc0c017474488b4d757e2",
+  "windows": {
+    "calendar_errors": [],
+    "changed_or_incomplete": [],
+    "requests": 30
+  }
+}
