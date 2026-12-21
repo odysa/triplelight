@@ -1,0 +1,946 @@
+{
+  "seed1303": {
+    "failures": [
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          3101,
+          3052
+        ],
+        "chronology": "33fb41060fc5ef21f5f9a3e922c019ffe31bc533cfe829f8c374936980300c95",
+        "events": 7200,
+        "extra": [
+          6205,
+          8219,
+          9067,
+          9279,
+          9809,
+          10339,
+          10445,
+          11081
+        ],
+        "index": 0,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": true,
+        "width": 106
+      },
+      {
+        "after": "live2",
+        "before": "live1",
+        "calls": [
+          3101,
+          3052
+        ],
+        "chronology": "33fb41060fc5ef21f5f9a3e922c019ffe31bc533cfe829f8c374936980300c95",
+        "events": 7200,
+        "extra": [
+          6205,
+          8219,
+          9067,
+          9279,
+          9809,
+          10339,
+          10445,
+          11081
+        ],
+        "index": 0,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": true,
+        "width": 106
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          648,
+          634
+        ],
+        "chronology": "9a13d256bb33f25339dba0cf785a67ed74e343e8c0524f1fb9945c2ad61f4795",
+        "events": 3972,
+        "extra": [
+          1004,
+          1016,
+          1055,
+          1067,
+          1106,
+          1118,
+          1208,
+          1220,
+          1310,
+          1322,
+          1361,
+          1373,
+          1463,
+          1475,
+          1565,
+          1577,
+          1667,
+          1679,
+          1718,
+          1730,
+          1769,
+          1781,
+          1820,
+          1832,
+          1871,
+          1883,
+          1973,
+          1985,
+          2024,
+          2036,
+          2177,
+          2189,
+          2228,
+          2240,
+          2432,
+          2444,
+          2483,
+          2495,
+          2585,
+          2597
+        ],
+        "index": 7,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 51
+      },
+      {
+        "after": "live2",
+        "before": "live1",
+        "calls": [
+          648,
+          634
+        ],
+        "chronology": "9a13d256bb33f25339dba0cf785a67ed74e343e8c0524f1fb9945c2ad61f4795",
+        "events": 3972,
+        "extra": [
+          1004,
+          1016,
+          1055,
+          1067,
+          1106,
+          1118,
+          1208,
+          1220,
+          1310,
+          1322,
+          1361,
+          1373,
+          1463,
+          1475,
+          1565,
+          1577,
+          1667,
+          1679,
+          1718,
+          1730,
+          1769,
+          1781,
+          1820,
+          1832,
+          1871,
+          1883,
+          1973,
+          1985,
+          2024,
+          2036,
+          2177,
+          2189,
+          2228,
+          2240,
+          2432,
+          2444,
+          2483,
+          2495,
+          2585,
+          2597
+        ],
+        "index": 7,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 51
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          782,
+          726
+        ],
+        "chronology": "56c6fac815abfdd3b8224bd2ca5d965d39bc20ceb4914c0ba115b26d2440f57c",
+        "events": 4222,
+        "extra": [
+          1503,
+          1607,
+          1711,
+          1763,
+          1815,
+          1867,
+          1919,
+          2023,
+          2075,
+          2127,
+          2231,
+          2283,
+          2335,
+          2387,
+          2491,
+          2595,
+          2699
+        ],
+        "index": 15,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 52
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          782,
+          726
+        ],
+        "chronology": "56c6fac815abfdd3b8224bd2ca5d965d39bc20ceb4914c0ba115b26d2440f57c",
+        "events": 4222,
+        "extra": [
+          1503,
+          1607,
+          1711,
+          1763,
+          1815,
+          1867,
+          1919,
+          2023,
+          2075,
+          2127,
+          2231,
+          2283,
+          2335,
+          2387,
+          2491,
+          2595,
+          2699
+        ],
+        "index": 15,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 52
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          531,
+          455
+        ],
+        "chronology": "b7627ecef2a9d67b4c774a61460919159b1a4d3573759f6a5187c3de76b90263",
+        "events": 1566,
+        "extra": [
+          858,
+          902,
+          946,
+          990,
+          1034,
+          1078,
+          1210,
+          1254,
+          1298,
+          1606,
+          1738,
+          1826,
+          1870,
+          1914
+        ],
+        "index": 19,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 44
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          531,
+          455
+        ],
+        "chronology": "b7627ecef2a9d67b4c774a61460919159b1a4d3573759f6a5187c3de76b90263",
+        "events": 1566,
+        "extra": [
+          858,
+          902,
+          946,
+          990,
+          1034,
+          1078,
+          1210,
+          1254,
+          1298,
+          1606,
+          1738,
+          1826,
+          1870,
+          1914
+        ],
+        "index": 19,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 44
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          1253,
+          1134
+        ],
+        "chronology": "646fa7e881ac479b00b7db903f53279256d21635d86101e701ad7a6276c1cfc6",
+        "events": 2832,
+        "extra": [
+          3526,
+          3564,
+          3830,
+          3868,
+          3982,
+          4020,
+          4134,
+          4172,
+          4514,
+          4552,
+          4666,
+          4704,
+          4742,
+          4780,
+          4818,
+          4856,
+          5502,
+          5540
+        ],
+        "index": 25,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": true,
+        "width": 76
+      },
+      {
+        "after": "live2",
+        "before": "live1",
+        "calls": [
+          1253,
+          1134
+        ],
+        "chronology": "646fa7e881ac479b00b7db903f53279256d21635d86101e701ad7a6276c1cfc6",
+        "events": 2832,
+        "extra": [
+          3526,
+          3564,
+          3830,
+          3868,
+          3982,
+          4020,
+          4134,
+          4172,
+          4514,
+          4552,
+          4666,
+          4704,
+          4742,
+          4780,
+          4818,
+          4856,
+          5502,
+          5540
+        ],
+        "index": 25,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": true,
+        "width": 76
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          1118,
+          1084
+        ],
+        "chronology": "617b0efacbb35a72391ea2704cd261703e1e702f932d54e46fb5d5c0f1e5e52e",
+        "events": 3630,
+        "extra": [
+          4022,
+          4029,
+          4068,
+          5454,
+          5480,
+          5580,
+          7155,
+          7181,
+          7281,
+          7307
+        ],
+        "index": 39,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 63
+      },
+      {
+        "after": "live2",
+        "before": "live1",
+        "calls": [
+          1118,
+          1084
+        ],
+        "chronology": "617b0efacbb35a72391ea2704cd261703e1e702f932d54e46fb5d5c0f1e5e52e",
+        "events": 3630,
+        "extra": [
+          4022,
+          4029,
+          4068,
+          5454,
+          5480,
+          5580,
+          7155,
+          7181,
+          7281,
+          7307
+        ],
+        "index": 39,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 63
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          1435,
+          1022
+        ],
+        "chronology": "3b9f48b7e19ded5e14a841c6f161d5d875b32a0ef2470cf19a5e2472139c3118",
+        "events": 3868,
+        "extra": [
+          1228,
+          1342,
+          1399,
+          1456,
+          1513,
+          1570,
+          1627,
+          1684,
+          1798,
+          1855,
+          1912,
+          1969,
+          2026,
+          2083,
+          2197,
+          2254,
+          2368,
+          2425,
+          2482,
+          2539,
+          2596,
+          2710,
+          2767,
+          2881,
+          2938,
+          3109,
+          3223
+        ],
+        "index": 45,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": false,
+        "width": 57
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          1435,
+          1022
+        ],
+        "chronology": "3b9f48b7e19ded5e14a841c6f161d5d875b32a0ef2470cf19a5e2472139c3118",
+        "events": 3868,
+        "extra": [
+          1228,
+          1342,
+          1399,
+          1456,
+          1513,
+          1570,
+          1627,
+          1684,
+          1798,
+          1855,
+          1912,
+          1969,
+          2026,
+          2083,
+          2197,
+          2254,
+          2368,
+          2425,
+          2482,
+          2539,
+          2596,
+          2710,
+          2767,
+          2881,
+          2938,
+          3109,
+          3223
+        ],
+        "index": 45,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": false,
+        "width": 57
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          274,
+          275
+        ],
+        "chronology": "fda3217b0eeea193faf37dbbf6d4a20b43d068bb34d67a2f529abaaf13177c0d",
+        "events": 1380,
+        "extra": [
+          369,
+          400,
+          462,
+          493,
+          524
+        ],
+        "index": 59,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": false,
+        "width": 31
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          274,
+          275
+        ],
+        "chronology": "fda3217b0eeea193faf37dbbf6d4a20b43d068bb34d67a2f529abaaf13177c0d",
+        "events": 1380,
+        "extra": [
+          369,
+          400,
+          462,
+          493,
+          524
+        ],
+        "index": 59,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": false,
+        "width": 31
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          398,
+          345
+        ],
+        "chronology": "970adb098d1832cb097ef35a07148d1fe4327a47792908f8b1f3c4eea86f7b41",
+        "events": 1374,
+        "extra": [
+          1467,
+          1543,
+          1619,
+          1809,
+          1847,
+          1885,
+          1923,
+          1961,
+          2037,
+          2075,
+          2227,
+          2265,
+          2303,
+          2341,
+          2417,
+          2455,
+          2493
+        ],
+        "index": 60,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 38
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          398,
+          345
+        ],
+        "chronology": "970adb098d1832cb097ef35a07148d1fe4327a47792908f8b1f3c4eea86f7b41",
+        "events": 1374,
+        "extra": [
+          1467,
+          1543,
+          1619,
+          1809,
+          1847,
+          1885,
+          1923,
+          1961,
+          2037,
+          2075,
+          2227,
+          2265,
+          2303,
+          2341,
+          2417,
+          2455,
+          2493
+        ],
+        "index": 60,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 38
+      }
+    ],
+    "totals": {
+      "different": 18,
+      "instances": 64,
+      "more": 2
+    }
+  },
+  "seed17": {
+    "failures": [
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          48,
+          47
+        ],
+        "chronology": "0ff687309129a3cef76115c9e71eb578aa205838197edc25a6b5eb8de5e3b42d",
+        "events": 80,
+        "extra": [
+          57
+        ],
+        "index": 846,
+        "meeting": true,
+        "projection": "Group",
+        "slack": 3,
+        "star": true,
+        "width": 12
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          48,
+          47
+        ],
+        "chronology": "0ff687309129a3cef76115c9e71eb578aa205838197edc25a6b5eb8de5e3b42d",
+        "events": 80,
+        "extra": [
+          57
+        ],
+        "index": 846,
+        "meeting": true,
+        "projection": "Group",
+        "slack": 3,
+        "star": true,
+        "width": 12
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          59,
+          57
+        ],
+        "chronology": "6b77e24bdbd286e6bd963a83e46b46ca50c8124791f898533c5b5733389ac033",
+        "events": 98,
+        "extra": [
+          75
+        ],
+        "index": 1507,
+        "meeting": true,
+        "projection": "Coalesced",
+        "slack": 1,
+        "star": true,
+        "width": 9
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          51,
+          51
+        ],
+        "chronology": "9519a4a4b848111c3b95ecc41767568a34c505f1fb7e3ebc00fe788500cde8b8",
+        "events": 98,
+        "extra": [
+          40
+        ],
+        "index": 1604,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": true,
+        "width": 7
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          12,
+          13
+        ],
+        "chronology": "e9c2a38050e8f614cb800e9b3c4721ef7b7415cd3dc75ca37bce0e75f2891b36",
+        "events": 22,
+        "extra": [
+          19
+        ],
+        "index": 2021,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 3,
+        "star": true,
+        "width": 5
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          27,
+          26
+        ],
+        "chronology": "2722701a930d8396253cde1af13fdbec872b0fe3f696b7ce7ec8c0c3e03521c0",
+        "events": 76,
+        "extra": [
+          47
+        ],
+        "index": 2694,
+        "meeting": true,
+        "projection": "Group",
+        "slack": 1,
+        "star": true,
+        "width": 6
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          23,
+          22
+        ],
+        "chronology": "9e6c244f5cd8d176358c2aefce02085c0ec030c96f418f5fa36817132598dadf",
+        "events": 24,
+        "extra": [
+          32,
+          34
+        ],
+        "index": 2815,
+        "meeting": true,
+        "projection": "Coalesced",
+        "slack": 1,
+        "star": false,
+        "width": 7
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          25,
+          22
+        ],
+        "chronology": "581df22b9a15d61f904d16e375e1781e6d166173ed2a446b9afe3d465f9f7412",
+        "events": 36,
+        "extra": [
+          39
+        ],
+        "index": 3022,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": true,
+        "width": 5
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          67,
+          62
+        ],
+        "chronology": "5dc658fc20eaab0bbff4f180c539c44b6024230ed422ca823224c032fe69dd64",
+        "events": 94,
+        "extra": [
+          102,
+          104,
+          107
+        ],
+        "index": 3982,
+        "meeting": true,
+        "projection": "Group",
+        "slack": 1,
+        "star": true,
+        "width": 9
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          59,
+          60
+        ],
+        "chronology": "5ceb17836953931c4a5413753ddeed1453696adeed4521ba924f5f67e1afbb27",
+        "events": 106,
+        "extra": [
+          35
+        ],
+        "index": 4117,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 9
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          59,
+          60
+        ],
+        "chronology": "5ceb17836953931c4a5413753ddeed1453696adeed4521ba924f5f67e1afbb27",
+        "events": 106,
+        "extra": [
+          35
+        ],
+        "index": 4117,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 9
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          33,
+          32
+        ],
+        "chronology": "b90954054da724eaed3886edcdcddbd3c600215c71567bf83e309df8a96e4817",
+        "events": 50,
+        "extra": [
+          59
+        ],
+        "index": 4119,
+        "meeting": true,
+        "projection": "Marks",
+        "slack": 1,
+        "star": true,
+        "width": 9
+      },
+      {
+        "after": "live1",
+        "before": "live0",
+        "calls": [
+          31,
+          32
+        ],
+        "chronology": "d26e327f613e25f41dbb28abb17101e9734e23247a64679afff633f887a9522f",
+        "events": 52,
+        "extra": [
+          34
+        ],
+        "index": 4348,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 7
+      },
+      {
+        "after": "live2",
+        "before": "live0",
+        "calls": [
+          31,
+          32
+        ],
+        "chronology": "d26e327f613e25f41dbb28abb17101e9734e23247a64679afff633f887a9522f",
+        "events": 52,
+        "extra": [
+          34
+        ],
+        "index": 4348,
+        "meeting": true,
+        "projection": "Cells",
+        "slack": 1,
+        "star": true,
+        "width": 7
+      },
+      {
+        "after": "guarded",
+        "before": "reserved",
+        "calls": [
+          50,
+          50
+        ],
+        "chronology": "75b312ce85292329820ed71448ed4c19760eb09d8473c416c69cbe67bfe03799",
+        "events": 66,
+        "extra": [
+          38,
+          39,
+          63
+        ],
+        "index": 4570,
+        "meeting": true,
+        "projection": "Raw",
+        "slack": 1,
+        "star": false,
+        "width": 8
+      }
+    ],
+    "totals": {
+      "different": 15,
+      "instances": 5000,
+      "more": 5
+    }
+  }
+}

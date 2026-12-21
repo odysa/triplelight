@@ -112,19 +112,39 @@ class Window(Completion):
                 self.s["forward_fresh"] += 1
             self._consider(vertex, side)
 
+    def _reserve(self, col):
+        return 1
+
     def _suffix(self, f, col):
         self.s["bridge_checks"] += 1
         if self.held is None:
             return None
         live = self.held.count
         left = len(self.p.b.slots)-col.rank
-        if self.slack*(left-live-1) < live:
+        if self.slack*(left-live-self._reserve(col)) < live:
             self.s["mask_declined"] += 1
             return None
         self.s["mask_rows"] += 1
         self.s["mask_slots"] += left
         self.s["mask_load"] += live
         return self.held, col.rank
+
+    def _charge(self, row, f, rank):
+        slot = self.p.b.slots[rank]
+        if self.p.payer(row.owner, slot.owner) != (row.rank, rank):
+            return 0
+        if f.done:
+            self.s["final_tests"] += 1
+            negative = slot.owner not in f.first
+        else:
+            self.s["reverse_clocks"] += 1
+            r = self.tapes[1][slot.owner]
+            self.s["final_tests"] += int(r.done)
+            negative = r.done and row.owner not in r.first
+        if negative:
+            self.s["debit_payments"] += 1
+            return self.p.due(row.owner, slot.owner)
+        return 0
 
     def _settle(self, row, f, mask, start):
         # Keep the chosen label fixed, but let later reverse insertions erase
@@ -143,20 +163,5 @@ class Window(Completion):
             self.s["closed_load"] += live
         else:
             self.s["open_load"] += live
-        debit = 0
-        for rank in mask:
-            slot = self.p.b.slots[rank]
-            if self.p.payer(row.owner, slot.owner) != (row.rank, rank):
-                continue
-            if f.done:
-                self.s["final_tests"] += 1
-                negative = slot.owner not in f.first
-            else:
-                self.s["reverse_clocks"] += 1
-                r = self.tapes[1][slot.owner]
-                self.s["final_tests"] += int(r.done)
-                negative = r.done and row.owner not in r.first
-            if negative:
-                debit += self.p.due(row.owner, slot.owner)
-                self.s["debit_payments"] += 1
+        debit = sum(self._charge(row, f, rank) for rank in mask)
         return checked(self._full(row)-debit)
