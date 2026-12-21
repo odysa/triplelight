@@ -1,0 +1,17 @@
+failures:
+
+---- disk_index::transpose::stream::schedule::pool::tests::a_long_fat_run_requires_multiple_independent_flushes stdout ----
+
+thread 'disk_index::transpose::stream::schedule::pool::tests::a_long_fat_run_requires_multiple_independent_flushes' (1074833550) panicked at crates/triplelight-storage/src/disk_index/transpose/stream/schedule/pool/tests.rs:45:5:
+assertion `left == right` failed
+  left: 24
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    disk_index::transpose::stream::schedule::pool::tests::a_long_fat_run_requires_multiple_independent_flushes
+
+test result: FAILED. 19 passed; 1 failed; 2 ignored; 0 measured; 305 filtered out; finished in 3.65s
+
+error: test failed, to rerun pass `-p triplelight-storage --lib`

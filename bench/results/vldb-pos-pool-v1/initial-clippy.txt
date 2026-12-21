@@ -1,0 +1,11 @@
+error: using `chunks_exact` with a constant chunk size
+   --> crates/triplelight-storage/src/disk_index/transpose/stream/schedule/pool/pages.rs:230:36
+    |
+230 |             for (j, page) in bytes.chunks_exact(PAGE).enumerate() {
+    |                                    ^^^^^^^^^^^^^^^^^^ help: consider using `as_chunks` instead: `as_chunks::<PAGE>().0.iter()`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#chunks_exact_to_as_chunks
+    = note: `-D clippy::chunks-exact-to-as-chunks` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::chunks_exact_to_as_chunks)]`
+
+error: could not compile `triplelight-storage` (lib test) due to 1 previous error

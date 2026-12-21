@@ -1,0 +1,1466 @@
+{
+  "summary": {
+    "outputs": 84,
+    "vetoes": 12,
+    "metadata": {
+      "interval": 20,
+      "controller": 2016,
+      "metadata": 7032
+    },
+    "totals": {
+      "off": {
+        "runs": 33916,
+        "writes": 67874,
+        "emitted": 20381604,
+        "inserted": 20380428,
+        "moved": 0,
+        "total": 20380428,
+        "peak_rss": 5373952,
+        "wins": 0,
+        "losses": 19
+      },
+      "auto": {
+        "runs": 1035,
+        "writes": 2112,
+        "emitted": 20381604,
+        "inserted": 20189566,
+        "moved": 2177064,
+        "total": 22366630,
+        "peak_rss": 5603328,
+        "wins": 0,
+        "losses": 0
+      },
+      "pool": {
+        "runs": 521,
+        "writes": 1084,
+        "emitted": 20381604,
+        "inserted": 20321102,
+        "moved": 39255040,
+        "total": 59576142,
+        "peak_rss": 5472256,
+        "wins": 17,
+        "losses": 1
+      },
+      "mixed": {
+        "runs": 520,
+        "writes": 1082,
+        "emitted": 20381604,
+        "inserted": 20321102,
+        "moved": 35520400,
+        "total": 55841502,
+        "peak_rss": 5685248,
+        "wins": 17,
+        "losses": 0
+      }
+    },
+    "bounds": {
+      "capacity": 388,
+      "lower": 472,
+      "observed": 520
+    }
+  },
+  "cases": {
+    "synthetic-v5/local-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3997,
+        "writes": 7996,
+        "emitted": 1890141,
+        "copies": {
+          "writer": "original",
+          "inserted": 1890085,
+          "moved": 0,
+          "total": 1890085
+        },
+        "peak_rss": 4849664
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 85,
+        "writes": 172,
+        "emitted": 1890141,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1878137,
+          "moved": 195552,
+          "total": 2073689
+        },
+        "peak_rss": 5079040
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 31,
+        "writes": 64,
+        "emitted": 1890141,
+        "copies": {
+          "inserted": 1890085,
+          "swaps": 3590,
+          "moved": 3676160,
+          "stationary": 1,
+          "total": 5566245
+        },
+        "peak_rss": 5128192
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 31,
+        "writes": 64,
+        "emitted": 1890141,
+        "copies": {
+          "inserted": 1890085,
+          "swaps": 3590,
+          "moved": 3676160,
+          "stationary": 1,
+          "total": 5566245
+        },
+        "peak_rss": 4849664
+      }
+    },
+    "synthetic-v5/ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3996,
+        "writes": 7994,
+        "emitted": 1466726,
+        "copies": {
+          "writer": "original",
+          "inserted": 1466670,
+          "moved": 0,
+          "total": 1466670
+        },
+        "peak_rss": 4833280
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 72,
+        "writes": 146,
+        "emitted": 1466726,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1454722,
+          "moved": 195624,
+          "total": 1650346
+        },
+        "peak_rss": 4784128
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 31,
+        "writes": 64,
+        "emitted": 1466726,
+        "copies": {
+          "inserted": 1466670,
+          "swaps": 2790,
+          "moved": 2856960,
+          "stationary": 2,
+          "total": 4323630
+        },
+        "peak_rss": 5160960
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 31,
+        "writes": 64,
+        "emitted": 1466726,
+        "copies": {
+          "inserted": 1466670,
+          "swaps": 2790,
+          "moved": 2856960,
+          "stationary": 2,
+          "total": 4323630
+        },
+        "peak_rss": 4833280
+      }
+    },
+    "synthetic-v5/light-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3996,
+        "writes": 7994,
+        "emitted": 1539554,
+        "copies": {
+          "writer": "original",
+          "inserted": 1539498,
+          "moved": 0,
+          "total": 1539498
+        },
+        "peak_rss": 4882432
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 74,
+        "writes": 150,
+        "emitted": 1539554,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1527550,
+          "moved": 195552,
+          "total": 1723102
+        },
+        "peak_rss": 4800512
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 30,
+        "writes": 62,
+        "emitted": 1539554,
+        "copies": {
+          "inserted": 1539498,
+          "swaps": 2919,
+          "moved": 2989056,
+          "stationary": 1,
+          "total": 4528554
+        },
+        "peak_rss": 5226496
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 30,
+        "writes": 62,
+        "emitted": 1539554,
+        "copies": {
+          "inserted": 1539498,
+          "swaps": 2919,
+          "moved": 2989056,
+          "stationary": 1,
+          "total": 4528554
+        },
+        "peak_rss": 4784128
+      }
+    },
+    "synthetic-v5/heavy-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3997,
+        "writes": 7996,
+        "emitted": 1816961,
+        "copies": {
+          "writer": "original",
+          "inserted": 1816905,
+          "moved": 0,
+          "total": 1816905
+        },
+        "peak_rss": 5029888
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 83,
+        "writes": 168,
+        "emitted": 1816961,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1804957,
+          "moved": 195624,
+          "total": 2000581
+        },
+        "peak_rss": 4964352
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 32,
+        "writes": 66,
+        "emitted": 1816961,
+        "copies": {
+          "inserted": 1816905,
+          "swaps": 3470,
+          "moved": 3553280,
+          "stationary": 2,
+          "total": 5370185
+        },
+        "peak_rss": 4767744
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 32,
+        "writes": 66,
+        "emitted": 1816961,
+        "copies": {
+          "inserted": 1816905,
+          "swaps": 3470,
+          "moved": 3553280,
+          "stationary": 2,
+          "total": 5370185
+        },
+        "peak_rss": 5177344
+      }
+    },
+    "synthetic-v6/local-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3996,
+        "writes": 7994,
+        "emitted": 628593,
+        "copies": {
+          "writer": "original",
+          "inserted": 628537,
+          "moved": 0,
+          "total": 628537
+        },
+        "peak_rss": 4718592
+      },
+      "auto": {
+        "policy": "16",
+        "runs": 45,
+        "writes": 92,
+        "emitted": 628593,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 628537,
+          "moved": 196560,
+          "total": 825097
+        },
+        "peak_rss": 4833280
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 16,
+        "writes": 34,
+        "emitted": 628593,
+        "copies": {
+          "inserted": 628537,
+          "swaps": 1188,
+          "moved": 1216512,
+          "stationary": 1,
+          "total": 1845049
+        },
+        "peak_rss": 4784128
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 16,
+        "writes": 34,
+        "emitted": 628593,
+        "copies": {
+          "inserted": 628537,
+          "swaps": 1188,
+          "moved": 1216512,
+          "stationary": 1,
+          "total": 1845049
+        },
+        "peak_rss": 4800512
+      }
+    },
+    "synthetic-v6/ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3996,
+        "writes": 7994,
+        "emitted": 542780,
+        "copies": {
+          "writer": "original",
+          "inserted": 542724,
+          "moved": 0,
+          "total": 542724
+        },
+        "peak_rss": 4833280
+      },
+      "auto": {
+        "policy": "16",
+        "runs": 40,
+        "writes": 82,
+        "emitted": 542780,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 542724,
+          "moved": 196344,
+          "total": 739068
+        },
+        "peak_rss": 4784128
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 15,
+        "writes": 32,
+        "emitted": 542780,
+        "copies": {
+          "inserted": 542724,
+          "swaps": 1024,
+          "moved": 1048576,
+          "stationary": 1,
+          "total": 1591300
+        },
+        "peak_rss": 4866048
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 15,
+        "writes": 32,
+        "emitted": 542780,
+        "copies": {
+          "inserted": 542724,
+          "swaps": 1024,
+          "moved": 1048576,
+          "stationary": 1,
+          "total": 1591300
+        },
+        "peak_rss": 4898816
+      }
+    },
+    "synthetic-v6/light-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 3996,
+        "writes": 7994,
+        "emitted": 563588,
+        "copies": {
+          "writer": "original",
+          "inserted": 563532,
+          "moved": 0,
+          "total": 563532
+        },
+        "peak_rss": 4997120
+      },
+      "auto": {
+        "policy": "16",
+        "runs": 41,
+        "writes": 84,
+        "emitted": 563588,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 563532,
+          "moved": 196416,
+          "total": 759948
+        },
+        "peak_rss": 4784128
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 16,
+        "writes": 34,
+        "emitted": 563588,
+        "copies": {
+          "inserted": 563532,
+          "swaps": 1060,
+          "moved": 1085440,
+          "stationary": 1,
+          "total": 1648972
+        },
+        "peak_rss": 4866048
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 16,
+        "writes": 34,
+        "emitted": 563588,
+        "copies": {
+          "inserted": 563532,
+          "swaps": 1060,
+          "moved": 1085440,
+          "stationary": 1,
+          "total": 1648972
+        },
+        "peak_rss": 5193728
+      }
+    },
+    "synthetic-v6/heavy-ordered": {
+      "off": null,
+      "auto": null,
+      "pool": null,
+      "mixed": null
+    },
+    "sp2-v6/local-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 1029,
+        "writes": 2060,
+        "emitted": 1776171,
+        "copies": {
+          "writer": "original",
+          "inserted": 1776115,
+          "moved": 0,
+          "total": 1776115
+        },
+        "peak_rss": 5177344
+      },
+      "auto": {
+        "policy": "4",
+        "runs": 83,
+        "writes": 168,
+        "emitted": 1776171,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1755487,
+          "moved": 138888,
+          "total": 1894375
+        },
+        "peak_rss": 5472256
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 56,
+        "writes": 114,
+        "emitted": 1776171,
+        "copies": {
+          "inserted": 1766902,
+          "swaps": 3318,
+          "moved": 3397632,
+          "stationary": 19,
+          "total": 5164534
+        },
+        "peak_rss": 5472256
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 56,
+        "writes": 114,
+        "emitted": 1776171,
+        "copies": {
+          "inserted": 1766902,
+          "swaps": 3318,
+          "moved": 3397632,
+          "stationary": 19,
+          "total": 5164534
+        },
+        "peak_rss": 5128192
+      }
+    },
+    "sp2-v6/ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 1029,
+        "writes": 2060,
+        "emitted": 1529434,
+        "copies": {
+          "writer": "original",
+          "inserted": 1529378,
+          "moved": 0,
+          "total": 1529378
+        },
+        "peak_rss": 5046272
+      },
+      "auto": {
+        "policy": "4",
+        "runs": 80,
+        "writes": 162,
+        "emitted": 1529434,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1508750,
+          "moved": 138888,
+          "total": 1647638
+        },
+        "peak_rss": 5111808
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 53,
+        "writes": 108,
+        "emitted": 1529434,
+        "copies": {
+          "inserted": 1520165,
+          "swaps": 2859,
+          "moved": 2927616,
+          "stationary": 20,
+          "total": 4447781
+        },
+        "peak_rss": 5406720
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 53,
+        "writes": 108,
+        "emitted": 1529434,
+        "copies": {
+          "inserted": 1520165,
+          "swaps": 2859,
+          "moved": 2927616,
+          "stationary": 20,
+          "total": 4447781
+        },
+        "peak_rss": 5439488
+      }
+    },
+    "sp2-v6/light-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 1029,
+        "writes": 2060,
+        "emitted": 1660581,
+        "copies": {
+          "writer": "original",
+          "inserted": 1660525,
+          "moved": 0,
+          "total": 1660525
+        },
+        "peak_rss": 5029888
+      },
+      "auto": {
+        "policy": "4",
+        "runs": 81,
+        "writes": 164,
+        "emitted": 1660581,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1639897,
+          "moved": 138960,
+          "total": 1778857
+        },
+        "peak_rss": 5341184
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 52,
+        "writes": 106,
+        "emitted": 1660581,
+        "copies": {
+          "inserted": 1651312,
+          "swaps": 3111,
+          "moved": 3185664,
+          "stationary": 22,
+          "total": 4836976
+        },
+        "peak_rss": 5406720
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 52,
+        "writes": 106,
+        "emitted": 1660581,
+        "copies": {
+          "inserted": 1651312,
+          "swaps": 3111,
+          "moved": 3185664,
+          "stationary": 22,
+          "total": 4836976
+        },
+        "peak_rss": 5472256
+      }
+    },
+    "sp2-v6/heavy-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 1029,
+        "writes": 2060,
+        "emitted": 1775420,
+        "copies": {
+          "writer": "original",
+          "inserted": 1775364,
+          "moved": 0,
+          "total": 1775364
+        },
+        "peak_rss": 5177344
+      },
+      "auto": {
+        "policy": "4",
+        "runs": 83,
+        "writes": 168,
+        "emitted": 1775420,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 1754736,
+          "moved": 138888,
+          "total": 1893624
+        },
+        "peak_rss": 5029888
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 56,
+        "writes": 114,
+        "emitted": 1775420,
+        "copies": {
+          "inserted": 1766151,
+          "swaps": 3326,
+          "moved": 3405824,
+          "stationary": 19,
+          "total": 5171975
+        },
+        "peak_rss": 5079040
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 56,
+        "writes": 114,
+        "emitted": 1775420,
+        "copies": {
+          "inserted": 1766151,
+          "swaps": 3326,
+          "moved": 3405824,
+          "stationary": 19,
+          "total": 5171975
+        },
+        "peak_rss": 5111808
+      }
+    },
+    "citations-v6/local-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 4,
+        "writes": 10,
+        "emitted": 774671,
+        "copies": {
+          "writer": "original",
+          "inserted": 774615,
+          "moved": 0,
+          "total": 774615
+        },
+        "peak_rss": 4390912
+      },
+      "auto": {
+        "policy": "1",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 774671,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 774615,
+          "moved": 49608,
+          "total": 824223
+        },
+        "peak_rss": 4472832
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 4,
+        "writes": 10,
+        "emitted": 774671,
+        "copies": {
+          "inserted": 774615,
+          "swaps": 1475,
+          "moved": 1510400,
+          "stationary": 0,
+          "total": 2285015
+        },
+        "peak_rss": 4521984
+      },
+      "mixed": {
+        "policy": "1",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 774671,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 774615,
+          "moved": 49608,
+          "total": 824223
+        },
+        "peak_rss": 4800512
+      }
+    },
+    "citations-v6/ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "writer": "original",
+          "inserted": 79982,
+          "moved": 0,
+          "total": 79982
+        },
+        "peak_rss": 4374528
+      },
+      "auto": {
+        "policy": "off",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "writer": "original",
+          "inserted": 79982,
+          "moved": 0,
+          "total": 79982
+        },
+        "peak_rss": 4390912
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "inserted": 79982,
+          "swaps": 152,
+          "moved": 155648,
+          "stationary": 0,
+          "total": 235630
+        },
+        "peak_rss": 4538368
+      },
+      "mixed": {
+        "policy": "off",
+        "runs": 1,
+        "writes": 4,
+        "emitted": 80038,
+        "copies": {
+          "writer": "original",
+          "inserted": 79982,
+          "moved": 0,
+          "total": 79982
+        },
+        "peak_rss": 4669440
+      }
+    },
+    "citations-v6/light-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 2,
+        "writes": 6,
+        "emitted": 386291,
+        "copies": {
+          "writer": "original",
+          "inserted": 386235,
+          "moved": 0,
+          "total": 386235
+        },
+        "peak_rss": 4358144
+      },
+      "auto": {
+        "policy": "off",
+        "runs": 2,
+        "writes": 6,
+        "emitted": 386291,
+        "copies": {
+          "writer": "original",
+          "inserted": 386235,
+          "moved": 0,
+          "total": 386235
+        },
+        "peak_rss": 4407296
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 2,
+        "writes": 6,
+        "emitted": 386291,
+        "copies": {
+          "inserted": 386235,
+          "swaps": 732,
+          "moved": 749568,
+          "stationary": 0,
+          "total": 1135803
+        },
+        "peak_rss": 4472832
+      },
+      "mixed": {
+        "policy": "off",
+        "runs": 2,
+        "writes": 6,
+        "emitted": 386291,
+        "copies": {
+          "writer": "original",
+          "inserted": 386235,
+          "moved": 0,
+          "total": 386235
+        },
+        "peak_rss": 4456448
+      }
+    },
+    "citations-v6/heavy-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 4,
+        "writes": 10,
+        "emitted": 724891,
+        "copies": {
+          "writer": "original",
+          "inserted": 724835,
+          "moved": 0,
+          "total": 724835
+        },
+        "peak_rss": 4358144
+      },
+      "auto": {
+        "policy": "1",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 724891,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 724835,
+          "moved": 49608,
+          "total": 774443
+        },
+        "peak_rss": 4407296
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 724891,
+        "copies": {
+          "inserted": 724835,
+          "swaps": 1385,
+          "moved": 1418240,
+          "stationary": 0,
+          "total": 2143075
+        },
+        "peak_rss": 4440064
+      },
+      "mixed": {
+        "policy": "1",
+        "runs": 3,
+        "writes": 8,
+        "emitted": 724891,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 724835,
+          "moved": 49608,
+          "total": 774443
+        },
+        "peak_rss": 4521984
+      }
+    },
+    "ontology-v6/local-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 104,
+        "writes": 210,
+        "emitted": 197118,
+        "copies": {
+          "writer": "original",
+          "inserted": 197062,
+          "moved": 0,
+          "total": 197062
+        },
+        "peak_rss": 4308992
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 9,
+        "writes": 20,
+        "emitted": 197118,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 197062,
+          "moved": 9936,
+          "total": 206998
+        },
+        "peak_rss": 4390912
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 197118,
+        "copies": {
+          "inserted": 197062,
+          "swaps": 356,
+          "moved": 364544,
+          "stationary": 3,
+          "total": 561606
+        },
+        "peak_rss": 4636672
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 197118,
+        "copies": {
+          "inserted": 197062,
+          "swaps": 356,
+          "moved": 364544,
+          "stationary": 3,
+          "total": 561606
+        },
+        "peak_rss": 4456448
+      }
+    },
+    "ontology-v6/ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 104,
+        "writes": 210,
+        "emitted": 181148,
+        "copies": {
+          "writer": "original",
+          "inserted": 181092,
+          "moved": 0,
+          "total": 181092
+        },
+        "peak_rss": 4308992
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 9,
+        "writes": 20,
+        "emitted": 181148,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 181092,
+          "moved": 9936,
+          "total": 191028
+        },
+        "peak_rss": 4571136
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 181148,
+        "copies": {
+          "inserted": 181092,
+          "swaps": 324,
+          "moved": 331776,
+          "stationary": 3,
+          "total": 512868
+        },
+        "peak_rss": 4407296
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 181148,
+        "copies": {
+          "inserted": 181092,
+          "swaps": 324,
+          "moved": 331776,
+          "stationary": 3,
+          "total": 512868
+        },
+        "peak_rss": 4653056
+      }
+    },
+    "ontology-v6/light-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 104,
+        "writes": 210,
+        "emitted": 195349,
+        "copies": {
+          "writer": "original",
+          "inserted": 195293,
+          "moved": 0,
+          "total": 195293
+        },
+        "peak_rss": 4390912
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 9,
+        "writes": 20,
+        "emitted": 195349,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 195293,
+          "moved": 9936,
+          "total": 205229
+        },
+        "peak_rss": 4358144
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 195349,
+        "copies": {
+          "inserted": 195293,
+          "swaps": 353,
+          "moved": 361472,
+          "stationary": 3,
+          "total": 556765
+        },
+        "peak_rss": 4653056
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 5,
+        "writes": 12,
+        "emitted": 195349,
+        "copies": {
+          "inserted": 195293,
+          "swaps": 353,
+          "moved": 361472,
+          "stationary": 3,
+          "total": 556765
+        },
+        "peak_rss": 4669440
+      }
+    },
+    "ontology-v6/heavy-ordered": {
+      "off": null,
+      "auto": null,
+      "pool": null,
+      "mixed": null
+    },
+    "compact-v6/local-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 501,
+        "writes": 1004,
+        "emitted": 908317,
+        "copies": {
+          "writer": "original",
+          "inserted": 908261,
+          "moved": 0,
+          "total": 908261
+        },
+        "peak_rss": 5324800
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 78,
+        "writes": 158,
+        "emitted": 908317,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 888515,
+          "moved": 40248,
+          "total": 928763
+        },
+        "peak_rss": 5586944
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 908317,
+        "copies": {
+          "inserted": 900695,
+          "swaps": 1678,
+          "moved": 1718272,
+          "stationary": 15,
+          "total": 2618967
+        },
+        "peak_rss": 5324800
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 908317,
+        "copies": {
+          "inserted": 900695,
+          "swaps": 1678,
+          "moved": 1718272,
+          "stationary": 15,
+          "total": 2618967
+        },
+        "peak_rss": 5390336
+      }
+    },
+    "compact-v6/ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 501,
+        "writes": 1004,
+        "emitted": 847276,
+        "copies": {
+          "writer": "original",
+          "inserted": 847220,
+          "moved": 0,
+          "total": 847220
+        },
+        "peak_rss": 5373952
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 77,
+        "writes": 156,
+        "emitted": 847276,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 826926,
+          "moved": 40248,
+          "total": 867174
+        },
+        "peak_rss": 5226496
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 847276,
+        "copies": {
+          "inserted": 839878,
+          "swaps": 1568,
+          "moved": 1605632,
+          "stationary": 15,
+          "total": 2445510
+        },
+        "peak_rss": 5292032
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 847276,
+        "copies": {
+          "inserted": 839878,
+          "swaps": 1568,
+          "moved": 1605632,
+          "stationary": 15,
+          "total": 2445510
+        },
+        "peak_rss": 4980736
+      }
+    },
+    "compact-v6/light-ordered": {
+      "off": {
+        "policy": "off",
+        "runs": 501,
+        "writes": 1004,
+        "emitted": 896556,
+        "copies": {
+          "writer": "original",
+          "inserted": 896500,
+          "moved": 0,
+          "total": 896500
+        },
+        "peak_rss": 5242880
+      },
+      "auto": {
+        "policy": "8",
+        "runs": 77,
+        "writes": 156,
+        "emitted": 896556,
+        "copies": {
+          "writer": "fixed",
+          "inserted": 875982,
+          "moved": 40248,
+          "total": 916230
+        },
+        "peak_rss": 5603328
+      },
+      "pool": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 896556,
+        "copies": {
+          "inserted": 888934,
+          "swaps": 1657,
+          "moved": 1696768,
+          "stationary": 15,
+          "total": 2585702
+        },
+        "peak_rss": 5324800
+      },
+      "mixed": {
+        "policy": "pool",
+        "runs": 36,
+        "writes": 74,
+        "emitted": 896556,
+        "copies": {
+          "inserted": 888934,
+          "swaps": 1657,
+          "moved": 1696768,
+          "stationary": 15,
+          "total": 2585702
+        },
+        "peak_rss": 5685248
+      }
+    },
+    "compact-v6/heavy-ordered": {
+      "off": null,
+      "auto": null,
+      "pool": null,
+      "mixed": null
+    }
+  },
+  "bounds": {
+    "synthetic-v5/local-ordered": {
+      "capacity": 13,
+      "numerator": 7218385676913155,
+      "scale": 281474976710656,
+      "lower": 26,
+      "observed": 31,
+      "iteration": 39,
+      "total_price": 20326798262,
+      "prices_sha256": "8a496e825c0fadd56cea49eff6093e501f5e42e798e71a1c6bac374d7c56773a"
+    },
+    "synthetic-v5/ordered": {
+      "capacity": 12,
+      "numerator": 7074730639144194,
+      "scale": 281474976710656,
+      "lower": 26,
+      "observed": 31,
+      "iteration": 40,
+      "total_price": 19692461377,
+      "prices_sha256": "2d785e85293b3ff6a8376af65f19bcc9c2528684e3285d5dd0f005cd1e88a1a6"
+    },
+    "synthetic-v5/light-ordered": {
+      "capacity": 12,
+      "numerator": 7096603422849725,
+      "scale": 281474976710656,
+      "lower": 26,
+      "observed": 30,
+      "iteration": 37,
+      "total_price": 19897832150,
+      "prices_sha256": "d327e230e5c44b3e16c25e8be4742307437ac3d4e6ec50fe0e0f2094524c9111"
+    },
+    "synthetic-v5/heavy-ordered": {
+      "capacity": 13,
+      "numerator": 7200958331659263,
+      "scale": 281474976710656,
+      "lower": 26,
+      "observed": 32,
+      "iteration": 39,
+      "total_price": 19931329842,
+      "prices_sha256": "e613eca6d2db6543c5b72c0b81e67171c176c7269071bd67ea792d6042e2febc"
+    },
+    "synthetic-v6/local-ordered": {
+      "capacity": 10,
+      "numerator": 4062372267490011,
+      "scale": 281474976710656,
+      "lower": 15,
+      "observed": 16,
+      "iteration": 36,
+      "total_price": 7510374234,
+      "prices_sha256": "1fe3f8d9b820108e482636992076e43f22e2e6899ecbd357fcc45b96bea32988"
+    },
+    "synthetic-v6/ordered": {
+      "capacity": 10,
+      "numerator": 3916439344901350,
+      "scale": 281474976710656,
+      "lower": 14,
+      "observed": 15,
+      "iteration": 40,
+      "total_price": 7673912535,
+      "prices_sha256": "e05c7ca05edaeb92c4eb0eb2339dbd6fe68c1215084bcef7e5b86cd6963869e1"
+    },
+    "synthetic-v6/light-ordered": {
+      "capacity": 10,
+      "numerator": 4064336453893780,
+      "scale": 281474976710656,
+      "lower": 15,
+      "observed": 16,
+      "iteration": 35,
+      "total_price": 7666336798,
+      "prices_sha256": "c2de8c1c47c87caee2956c55c776d2056793a97ad461c95b5afaf523a23c7ca8"
+    },
+    "sp2-v6/local-ordered": {
+      "capacity": 46,
+      "numerator": 13609789214652625,
+      "scale": 281474976710656,
+      "lower": 49,
+      "observed": 56,
+      "iteration": 34,
+      "total_price": 7435310915,
+      "prices_sha256": "6917f0225af7ee7b87d81beaffe2bb392ee91290418a76fc57c602fff800ac8f"
+    },
+    "sp2-v6/ordered": {
+      "capacity": 45,
+      "numerator": 13266180740335816,
+      "scale": 281474976710656,
+      "lower": 48,
+      "observed": 53,
+      "iteration": 39,
+      "total_price": 7170753141,
+      "prices_sha256": "1a90f8f7ae1e9735cea9fbd1c07c9a3bd39908aff413e9b080f39c2555f6e4ed"
+    },
+    "sp2-v6/light-ordered": {
+      "capacity": 45,
+      "numerator": 13555431460599931,
+      "scale": 281474976710656,
+      "lower": 49,
+      "observed": 52,
+      "iteration": 40,
+      "total_price": 7250356192,
+      "prices_sha256": "1189217cd3451ad571b3d6c67ef0c696157af6ab9b79a6af2f96fb131b4524bc"
+    },
+    "sp2-v6/heavy-ordered": {
+      "capacity": 46,
+      "numerator": 13609923941759730,
+      "scale": 281474976710656,
+      "lower": 49,
+      "observed": 56,
+      "iteration": 34,
+      "total_price": 7433833190,
+      "prices_sha256": "525bf74d63c2a6cf9076aea9e8e3f0bd2228610143e7e901253f4afa6aaf1402"
+    },
+    "citations-v6/local-ordered": {
+      "capacity": 3,
+      "numerator": 281474976710656,
+      "scale": 281474976710656,
+      "lower": 3,
+      "observed": 3,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d"
+    },
+    "citations-v6/ordered": {
+      "capacity": 1,
+      "numerator": 281474976710656,
+      "scale": 281474976710656,
+      "lower": 1,
+      "observed": 1,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d"
+    },
+    "citations-v6/light-ordered": {
+      "capacity": 2,
+      "numerator": 281474976710656,
+      "scale": 281474976710656,
+      "lower": 2,
+      "observed": 2,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d"
+    },
+    "citations-v6/heavy-ordered": {
+      "capacity": 3,
+      "numerator": 281474976710656,
+      "scale": 281474976710656,
+      "lower": 3,
+      "observed": 3,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "f8c2c3a4ece2189d90497cf2b54f3c2eb7901aaa9c39ba3f635c7aee5d61e11d"
+    },
+    "ontology-v6/local-ordered": {
+      "capacity": 5,
+      "numerator": 1407374883553280,
+      "scale": 281474976710656,
+      "lower": 5,
+      "observed": 5,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230"
+    },
+    "ontology-v6/ordered": {
+      "capacity": 5,
+      "numerator": 1407374883553280,
+      "scale": 281474976710656,
+      "lower": 5,
+      "observed": 5,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230"
+    },
+    "ontology-v6/light-ordered": {
+      "capacity": 5,
+      "numerator": 1407374883553280,
+      "scale": 281474976710656,
+      "lower": 5,
+      "observed": 5,
+      "iteration": 0,
+      "total_price": 0,
+      "prices_sha256": "2f7eaacf490839d9c603736149286272aea4df46c0daf58f0c70062041c68230"
+    },
+    "compact-v6/local-ordered": {
+      "capacity": 34,
+      "numerator": 9660521448283686,
+      "scale": 281474976710656,
+      "lower": 35,
+      "observed": 36,
+      "iteration": 38,
+      "total_price": 3075052822,
+      "prices_sha256": "239577c693a29ec6a6df4c650a4952517c6d2f1ce4583ff976cbcd355dc98aac"
+    },
+    "compact-v6/ordered": {
+      "capacity": 34,
+      "numerator": 9626530069880570,
+      "scale": 281474976710656,
+      "lower": 35,
+      "observed": 36,
+      "iteration": 40,
+      "total_price": 2954205880,
+      "prices_sha256": "c8e10d9759f9a535bd11abbff96d1f0f35c9c0dd18f8208f6889b6ca1aa5b101"
+    },
+    "compact-v6/light-ordered": {
+      "capacity": 34,
+      "numerator": 9644731851103312,
+      "scale": 281474976710656,
+      "lower": 35,
+      "observed": 36,
+      "iteration": 37,
+      "total_price": 3071603139,
+      "prices_sha256": "a14d05a882c5727c8edb1879fba7dc0b9db0d5d972f3af08de8b040d8327cad1"
+    }
+  }
+}

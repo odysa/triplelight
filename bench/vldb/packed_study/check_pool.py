@@ -9,6 +9,7 @@ from pathlib import Path
 from check_output import original, priced
 from output_schedule import ENTRY, Trace
 from output_trial import SETTINGS, cases
+from pool_bound import certify
 from pool_model import OVERHEAD, PAGE, PAGES, SLOTS, baseline, pooled
 from pool_trial import REVISION, VERSION, MODES
 from pos_oracle import greedy
@@ -128,8 +129,12 @@ def check(path):
     require(next(data) == dict(kind="complete", stable=True, failed=0)
             and next(data, None) is None, "incomplete pool trial")
     require(len(layouts) == 1, "changing pool metadata")
+    bounds = {key: certify(reference_rows[key][4], outputs_for_case["mixed"]["runs"])
+              for key, outputs_for_case in result.items() if outputs_for_case["mixed"]}
+    aggregate = {name: sum(b[name] for b in bounds.values())
+                 for name in ("capacity", "lower", "observed")}
     return dict(summary=dict(outputs=outputs, vetoes=vetoes, metadata=dict(layouts.pop()),
-                             totals=totals), cases=result)
+                             totals=totals, bounds=aggregate), cases=result, bounds=bounds)
 
 
 if __name__ == "__main__":
