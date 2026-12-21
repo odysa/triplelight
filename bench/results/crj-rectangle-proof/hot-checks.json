@@ -1,0 +1,1323 @@
+{
+  "active": {
+    "pairs": 2099520,
+    "replacements": 168,
+    "seed": 47519,
+    "streams": 72,
+    "suffixes": 95040
+  },
+  "graphs": {
+    "random": {
+      "cases": 512,
+      "closed": 64487,
+      "denied": 478,
+      "omissions": 15271,
+      "paused": 1880,
+      "runs": 5120,
+      "swaps": 569
+    },
+    "seed": 18441,
+    "tiny": {
+      "cases": 1024,
+      "closed": 22748,
+      "denied": 78,
+      "omissions": 3970,
+      "paused": 200,
+      "runs": 10240,
+      "swaps": 4
+    }
+  },
+  "limits": {
+    "denied": 211,
+    "event_caps": 397,
+    "invalid": 3,
+    "refused": 396,
+    "runs": 212,
+    "swaps_before_denial": 151
+  },
+  "orders": {
+    "orders": 50400,
+    "prefixes": 504000,
+    "replacements": 5880
+  },
+  "ramp": [
+    {
+      "area": 98,
+      "emissions": 29,
+      "emitted": 120,
+      "incidences": 32,
+      "interior": 91,
+      "margin": false,
+      "mean_size": 8,
+      "placements": 13,
+      "price_reads": 50,
+      "replacements": 12,
+      "residual": 49,
+      "sizes": [
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "slot_scans": 244,
+      "width": 1
+    },
+    {
+      "area": 98,
+      "emissions": 29,
+      "emitted": 121,
+      "incidences": 32,
+      "interior": 92,
+      "margin": true,
+      "mean_size": 8,
+      "placements": 4,
+      "price_reads": 50,
+      "replacements": 3,
+      "residual": 42,
+      "sizes": [
+        [
+          9,
+          8
+        ],
+        [
+          8,
+          7
+        ]
+      ],
+      "slot_scans": 65,
+      "width": 1
+    },
+    {
+      "area": 1922,
+      "emissions": 125,
+      "emitted": 2016,
+      "incidences": 128,
+      "interior": 1891,
+      "margin": false,
+      "mean_size": 32,
+      "placements": 61,
+      "price_reads": 242,
+      "replacements": 60,
+      "residual": 961,
+      "sizes": [
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "slot_scans": 4084,
+      "width": 1
+    },
+    {
+      "area": 1922,
+      "emissions": 125,
+      "emitted": 2017,
+      "incidences": 128,
+      "interior": 1892,
+      "margin": true,
+      "mean_size": 32,
+      "placements": 20,
+      "price_reads": 242,
+      "replacements": 19,
+      "residual": 930,
+      "sizes": [
+        [
+          33,
+          32
+        ],
+        [
+          32,
+          31
+        ]
+      ],
+      "slot_scans": 1313,
+      "width": 1
+    },
+    {
+      "area": 32258,
+      "emissions": 509,
+      "emitted": 32640,
+      "incidences": 512,
+      "interior": 32131,
+      "margin": false,
+      "mean_size": 128,
+      "placements": 253,
+      "price_reads": 1010,
+      "replacements": 252,
+      "residual": 16129,
+      "sizes": [
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "slot_scans": 65524,
+      "width": 1
+    },
+    {
+      "area": 32258,
+      "emissions": 509,
+      "emitted": 32641,
+      "incidences": 512,
+      "interior": 32132,
+      "margin": true,
+      "mean_size": 128,
+      "placements": 84,
+      "price_reads": 1010,
+      "replacements": 83,
+      "residual": 16002,
+      "sizes": [
+        [
+          129,
+          128
+        ],
+        [
+          128,
+          127
+        ]
+      ],
+      "slot_scans": 21665,
+      "width": 1
+    },
+    {
+      "area": 130050,
+      "emissions": 1021,
+      "emitted": 130816,
+      "incidences": 1024,
+      "interior": 129795,
+      "margin": false,
+      "mean_size": 256,
+      "placements": 509,
+      "price_reads": 2034,
+      "replacements": 508,
+      "residual": 65025,
+      "sizes": [
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ]
+      ],
+      "slot_scans": 262132,
+      "width": 1
+    },
+    {
+      "area": 130050,
+      "emissions": 1021,
+      "emitted": 130816,
+      "incidences": 1024,
+      "interior": 129795,
+      "margin": true,
+      "mean_size": 256,
+      "placements": 170,
+      "price_reads": 2034,
+      "replacements": 169,
+      "residual": 64770,
+      "sizes": [
+        [
+          256,
+          255
+        ],
+        [
+          257,
+          256
+        ]
+      ],
+      "slot_scans": 87713,
+      "width": 1
+    },
+    {
+      "area": 147,
+      "emissions": 43,
+      "emitted": 176,
+      "incidences": 48,
+      "interior": 133,
+      "margin": false,
+      "mean_size": 8,
+      "placements": 26,
+      "price_reads": 111,
+      "replacements": 24,
+      "residual": 49,
+      "sizes": [
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "slot_scans": 488,
+      "width": 2
+    },
+    {
+      "area": 148,
+      "emissions": 43,
+      "emitted": 177,
+      "incidences": 48,
+      "interior": 134,
+      "margin": true,
+      "mean_size": 8,
+      "placements": 9,
+      "price_reads": 111,
+      "replacements": 7,
+      "residual": 42,
+      "sizes": [
+        [
+          8,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          9
+        ]
+      ],
+      "slot_scans": 163,
+      "width": 2
+    },
+    {
+      "area": 2883,
+      "emissions": 187,
+      "emitted": 3008,
+      "incidences": 192,
+      "interior": 2821,
+      "margin": false,
+      "mean_size": 32,
+      "placements": 122,
+      "price_reads": 543,
+      "replacements": 120,
+      "residual": 961,
+      "sizes": [
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "slot_scans": 8168,
+      "width": 2
+    },
+    {
+      "area": 2884,
+      "emissions": 187,
+      "emitted": 3009,
+      "incidences": 192,
+      "interior": 2822,
+      "margin": true,
+      "mean_size": 32,
+      "placements": 41,
+      "price_reads": 543,
+      "replacements": 39,
+      "residual": 930,
+      "sizes": [
+        [
+          32,
+          31
+        ],
+        [
+          33,
+          33
+        ],
+        [
+          32,
+          31
+        ]
+      ],
+      "slot_scans": 2755,
+      "width": 2
+    },
+    {
+      "area": 48387,
+      "emissions": 763,
+      "emitted": 48896,
+      "incidences": 768,
+      "interior": 48133,
+      "margin": false,
+      "mean_size": 128,
+      "placements": 506,
+      "price_reads": 2271,
+      "replacements": 504,
+      "residual": 16129,
+      "sizes": [
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "slot_scans": 131048,
+      "width": 2
+    },
+    {
+      "area": 48388,
+      "emissions": 763,
+      "emitted": 48897,
+      "incidences": 768,
+      "interior": 48134,
+      "margin": true,
+      "mean_size": 128,
+      "placements": 169,
+      "price_reads": 2271,
+      "replacements": 167,
+      "residual": 16002,
+      "sizes": [
+        [
+          129,
+          129
+        ],
+        [
+          128,
+          127
+        ],
+        [
+          128,
+          127
+        ]
+      ],
+      "slot_scans": 43843,
+      "width": 2
+    },
+    {
+      "area": 195075,
+      "emissions": 1531,
+      "emitted": 196096,
+      "incidences": 1536,
+      "interior": 194565,
+      "margin": false,
+      "mean_size": 256,
+      "placements": 1018,
+      "price_reads": 4575,
+      "replacements": 1016,
+      "residual": 65025,
+      "sizes": [
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ]
+      ],
+      "slot_scans": 524264,
+      "width": 2
+    },
+    {
+      "area": 195076,
+      "emissions": 1531,
+      "emitted": 196097,
+      "incidences": 1536,
+      "interior": 194566,
+      "margin": true,
+      "mean_size": 256,
+      "placements": 340,
+      "price_reads": 4575,
+      "replacements": 338,
+      "residual": 64516,
+      "sizes": [
+        [
+          257,
+          256
+        ],
+        [
+          255,
+          255
+        ],
+        [
+          257,
+          256
+        ]
+      ],
+      "slot_scans": 175426,
+      "width": 2
+    },
+    {
+      "area": 245,
+      "emissions": 71,
+      "emitted": 288,
+      "incidences": 80,
+      "interior": 217,
+      "margin": false,
+      "mean_size": 8,
+      "placements": 52,
+      "price_reads": 305,
+      "replacements": 48,
+      "residual": 49,
+      "sizes": [
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "slot_scans": 976,
+      "width": 4
+    },
+    {
+      "area": 246,
+      "emissions": 71,
+      "emitted": 291,
+      "incidences": 80,
+      "interior": 220,
+      "margin": true,
+      "mean_size": 8,
+      "placements": 17,
+      "price_reads": 305,
+      "replacements": 13,
+      "residual": 42,
+      "sizes": [
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          9,
+          8
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          8,
+          7
+        ]
+      ],
+      "slot_scans": 293,
+      "width": 4
+    },
+    {
+      "area": 4805,
+      "emissions": 311,
+      "emitted": 4992,
+      "incidences": 320,
+      "interior": 4681,
+      "margin": false,
+      "mean_size": 32,
+      "placements": 244,
+      "price_reads": 1505,
+      "replacements": 240,
+      "residual": 961,
+      "sizes": [
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "slot_scans": 16336,
+      "width": 4
+    },
+    {
+      "area": 4806,
+      "emissions": 311,
+      "emitted": 4995,
+      "incidences": 320,
+      "interior": 4684,
+      "margin": true,
+      "mean_size": 32,
+      "placements": 81,
+      "price_reads": 1505,
+      "replacements": 77,
+      "residual": 930,
+      "sizes": [
+        [
+          33,
+          33
+        ],
+        [
+          33,
+          32
+        ],
+        [
+          32,
+          31
+        ],
+        [
+          32,
+          31
+        ],
+        [
+          32,
+          31
+        ]
+      ],
+      "slot_scans": 5381,
+      "width": 4
+    },
+    {
+      "area": 80645,
+      "emissions": 1271,
+      "emitted": 81408,
+      "incidences": 1280,
+      "interior": 80137,
+      "margin": false,
+      "mean_size": 128,
+      "placements": 1012,
+      "price_reads": 6305,
+      "replacements": 1008,
+      "residual": 16129,
+      "sizes": [
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "slot_scans": 262096,
+      "width": 4
+    },
+    {
+      "area": 80646,
+      "emissions": 1271,
+      "emitted": 81411,
+      "incidences": 1280,
+      "interior": 80140,
+      "margin": true,
+      "mean_size": 128,
+      "placements": 337,
+      "price_reads": 6305,
+      "replacements": 333,
+      "residual": 16002,
+      "sizes": [
+        [
+          128,
+          127
+        ],
+        [
+          129,
+          129
+        ],
+        [
+          129,
+          128
+        ],
+        [
+          128,
+          127
+        ],
+        [
+          128,
+          127
+        ]
+      ],
+      "slot_scans": 87173,
+      "width": 4
+    },
+    {
+      "area": 325125,
+      "emissions": 2551,
+      "emitted": 326656,
+      "incidences": 2560,
+      "interior": 324105,
+      "margin": false,
+      "mean_size": 256,
+      "placements": 2036,
+      "price_reads": 12705,
+      "replacements": 2032,
+      "residual": 65025,
+      "sizes": [
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ]
+      ],
+      "slot_scans": 1048528,
+      "width": 4
+    },
+    {
+      "area": 325126,
+      "emissions": 2551,
+      "emitted": 326658,
+      "incidences": 2560,
+      "interior": 324107,
+      "margin": true,
+      "mean_size": 256,
+      "placements": 679,
+      "price_reads": 12705,
+      "replacements": 675,
+      "residual": 64516,
+      "sizes": [
+        [
+          255,
+          255
+        ],
+        [
+          257,
+          256
+        ],
+        [
+          257,
+          256
+        ],
+        [
+          257,
+          256
+        ],
+        [
+          256,
+          255
+        ]
+      ],
+      "slot_scans": 349829,
+      "width": 4
+    },
+    {
+      "area": 343,
+      "emissions": 99,
+      "emitted": 400,
+      "incidences": 112,
+      "interior": 301,
+      "margin": false,
+      "mean_size": 8,
+      "placements": 78,
+      "price_reads": 595,
+      "replacements": 72,
+      "residual": 49,
+      "sizes": [
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "slot_scans": 1464,
+      "width": 6
+    },
+    {
+      "area": 345,
+      "emissions": 99,
+      "emitted": 404,
+      "incidences": 112,
+      "interior": 305,
+      "margin": true,
+      "mean_size": 8,
+      "placements": 26,
+      "price_reads": 595,
+      "replacements": 20,
+      "residual": 42,
+      "sizes": [
+        [
+          8,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          7
+        ]
+      ],
+      "slot_scans": 456,
+      "width": 6
+    },
+    {
+      "area": 6727,
+      "emissions": 435,
+      "emitted": 6976,
+      "incidences": 448,
+      "interior": 6541,
+      "margin": false,
+      "mean_size": 32,
+      "placements": 366,
+      "price_reads": 2947,
+      "replacements": 360,
+      "residual": 961,
+      "sizes": [
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "slot_scans": 24504,
+      "width": 6
+    },
+    {
+      "area": 6729,
+      "emissions": 435,
+      "emitted": 6980,
+      "incidences": 448,
+      "interior": 6545,
+      "margin": true,
+      "mean_size": 32,
+      "placements": 122,
+      "price_reads": 2947,
+      "replacements": 116,
+      "residual": 930,
+      "sizes": [
+        [
+          32,
+          31
+        ],
+        [
+          33,
+          33
+        ],
+        [
+          33,
+          33
+        ],
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          31
+        ],
+        [
+          32,
+          31
+        ],
+        [
+          32,
+          31
+        ]
+      ],
+      "slot_scans": 8136,
+      "width": 6
+    },
+    {
+      "area": 112903,
+      "emissions": 1779,
+      "emitted": 113920,
+      "incidences": 1792,
+      "interior": 112141,
+      "margin": false,
+      "mean_size": 128,
+      "placements": 1518,
+      "price_reads": 12355,
+      "replacements": 1512,
+      "residual": 16129,
+      "sizes": [
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "slot_scans": 393144,
+      "width": 6
+    },
+    {
+      "area": 112905,
+      "emissions": 1779,
+      "emitted": 113924,
+      "incidences": 1792,
+      "interior": 112145,
+      "margin": true,
+      "mean_size": 128,
+      "placements": 506,
+      "price_reads": 12355,
+      "replacements": 500,
+      "residual": 16002,
+      "sizes": [
+        [
+          129,
+          129
+        ],
+        [
+          129,
+          129
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          128,
+          127
+        ],
+        [
+          128,
+          127
+        ],
+        [
+          128,
+          127
+        ],
+        [
+          128,
+          127
+        ]
+      ],
+      "slot_scans": 131016,
+      "width": 6
+    },
+    {
+      "area": 455175,
+      "emissions": 3571,
+      "emitted": 457216,
+      "incidences": 3584,
+      "interior": 453645,
+      "margin": false,
+      "mean_size": 256,
+      "placements": 3054,
+      "price_reads": 24899,
+      "replacements": 3048,
+      "residual": 65025,
+      "sizes": [
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          256,
+          256
+        ]
+      ],
+      "slot_scans": 1572792,
+      "width": 6
+    },
+    {
+      "area": 455177,
+      "emissions": 3571,
+      "emitted": 457220,
+      "incidences": 3584,
+      "interior": 453649,
+      "margin": true,
+      "mean_size": 256,
+      "placements": 1018,
+      "price_reads": 24899,
+      "replacements": 1012,
+      "residual": 64516,
+      "sizes": [
+        [
+          257,
+          256
+        ],
+        [
+          257,
+          256
+        ],
+        [
+          257,
+          256
+        ],
+        [
+          256,
+          256
+        ],
+        [
+          255,
+          255
+        ],
+        [
+          255,
+          255
+        ],
+        [
+          257,
+          256
+        ]
+      ],
+      "slot_scans": 524232,
+      "width": 6
+    }
+  ],
+  "switches": [
+    {
+      "area": 33,
+      "emissions": 36,
+      "emitted": 68,
+      "incidences": 39,
+      "interior": 32,
+      "margin": false,
+      "placements": 17,
+      "price_reads": 64,
+      "replacements": 16,
+      "residual": 16,
+      "sizes": [
+        [
+          18,
+          2
+        ],
+        [
+          17,
+          2
+        ]
+      ],
+      "slot_scans": 388,
+      "turns": 16
+    },
+    {
+      "area": 33,
+      "emissions": 20,
+      "emitted": 36,
+      "incidences": 39,
+      "interior": 16,
+      "margin": true,
+      "placements": 1,
+      "price_reads": 32,
+      "residual": 16,
+      "sizes": [
+        [
+          18,
+          2
+        ],
+        [
+          17,
+          2
+        ]
+      ],
+      "slot_scans": 4,
+      "turns": 16
+    },
+    {
+      "area": 129,
+      "emissions": 132,
+      "emitted": 260,
+      "incidences": 135,
+      "interior": 128,
+      "margin": false,
+      "placements": 65,
+      "price_reads": 256,
+      "replacements": 64,
+      "residual": 64,
+      "sizes": [
+        [
+          66,
+          2
+        ],
+        [
+          65,
+          2
+        ]
+      ],
+      "slot_scans": 4612,
+      "turns": 64
+    },
+    {
+      "area": 129,
+      "emissions": 68,
+      "emitted": 132,
+      "incidences": 135,
+      "interior": 64,
+      "margin": true,
+      "placements": 1,
+      "price_reads": 128,
+      "residual": 64,
+      "sizes": [
+        [
+          66,
+          2
+        ],
+        [
+          65,
+          2
+        ]
+      ],
+      "slot_scans": 4,
+      "turns": 64
+    },
+    {
+      "area": 513,
+      "emissions": 516,
+      "emitted": 1028,
+      "incidences": 519,
+      "interior": 512,
+      "margin": false,
+      "placements": 257,
+      "price_reads": 1024,
+      "replacements": 256,
+      "residual": 256,
+      "sizes": [
+        [
+          258,
+          2
+        ],
+        [
+          257,
+          2
+        ]
+      ],
+      "slot_scans": 67588,
+      "turns": 256
+    },
+    {
+      "area": 513,
+      "emissions": 260,
+      "emitted": 516,
+      "incidences": 519,
+      "interior": 256,
+      "margin": true,
+      "placements": 1,
+      "price_reads": 512,
+      "residual": 256,
+      "sizes": [
+        [
+          258,
+          2
+        ],
+        [
+          257,
+          2
+        ]
+      ],
+      "slot_scans": 4,
+      "turns": 256
+    },
+    {
+      "area": 2049,
+      "emissions": 2052,
+      "emitted": 4100,
+      "incidences": 2055,
+      "interior": 2048,
+      "margin": false,
+      "placements": 1025,
+      "price_reads": 4096,
+      "replacements": 1024,
+      "residual": 1024,
+      "sizes": [
+        [
+          1026,
+          2
+        ],
+        [
+          1025,
+          2
+        ]
+      ],
+      "slot_scans": 1056772,
+      "turns": 1024
+    },
+    {
+      "area": 2049,
+      "emissions": 1028,
+      "emitted": 2052,
+      "incidences": 2055,
+      "interior": 1024,
+      "margin": true,
+      "placements": 1,
+      "price_reads": 2048,
+      "residual": 1024,
+      "sizes": [
+        [
+          1026,
+          2
+        ],
+        [
+          1025,
+          2
+        ]
+      ],
+      "slot_scans": 4,
+      "turns": 1024
+    }
+  ]
+}
