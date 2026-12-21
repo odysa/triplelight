@@ -129,13 +129,16 @@ initial results.
 | [Vatedka and Tchamkerten](https://arxiv.org/pdf/1909.06444) | Expected single-symbol access near entropy for memoryless sources is possible. | The query budget here is a per-word threshold, with a graph-specific directory paid once. For one-bit probes the proof prices an address shared by arbitrarily many queries, obtaining a curve as the directory budget grows. |
 | [Cover, IEEE TIT 1973](https://isl.stanford.edu/~cover/papers/transIT/0073cove.pdf#page=2) and [modular matchings](https://www.math.emory.edu/~dwight/papers/5-DKS-Factors.pdf#page=2), extended by [Diwan, §2](https://www.cse.iitb.ac.in/~aad/postscript/levels.pdf#page=3) | Ranking constrained words and assigning labels using a sum of positions and a rank are established. | For $m=C(t-1)+1$ at exactly $C$ directory states, the [finite construction](directory-modal.md) may suppress true hits to allocate overflow without a graph-sized table. The modulus follows the outgoing degree. Repeated labels on entry are handled by telescoping integer interval lengths. |
 
-The finite result is unusually sensitive to what the directory can
-name. At three states the 82-target block needs exactly 134 payload
-bits. A fourth state uses the same two-bit field. The proof does not
-give a minimum in that expanded model. There is no priority claim
-for a general method of compressing integer lists or for the matching
-and coding primitives. No result here bounds CPU cache misses or
-certifies a particular candidate layout's total bits.
+The 82-target example needs exactly 134 payload bits even with
+[four directory states](directory-four.md). Standard
+[covering constraints](https://arxiv.org/pdf/2504.01932#page=2)
+can ensure a close prediction for every word. A one-bit decoder
+must also fit the words assigned to each exact mask into the
+remaining bits, even when several queries share one address.
+This proof is specific to the ternary block. There is no priority
+claim for a general method of compressing integer lists or for the
+matching and coding primitives. No result here bounds CPU cache
+misses or certifies a candidate layout's total bits.
 
 ## 2. Compressed access and intermediate multiplicity
 
