@@ -2,7 +2,7 @@ from pathlib import Path
 import unittest
 
 from .bound_selection import (
-    CONTROLS, PRIMARY, compare, design, logical_tests, plan_check, plan_summary,
+    CONTROLS, PRIMARY, compare, design, logical_tests, pair_comparison, plan_check, plan_summary,
 )
 
 
@@ -128,3 +128,12 @@ class BoundSelection(unittest.TestCase):
                        dict(selection_batch_bytes=10), dict(steps=[[1, 10], [10, 7]]), dict(order=[1])):
             with self.assertRaises(ValueError):
                 plan_check(plan | change, True)
+
+    def test_published_two_step_panel_keeps_the_preview_controls(self):
+        folder = Path(__file__).resolve().parents[2] / "results" / "vldb-bound-selection"
+        counts = pair_comparison(folder / "preview.jsonl", folder / "pair.jsonl")
+        self.assertEqual(sum(counts.values()), 40)
+        self.assertEqual(sum(n for (_, arm, status, _), n in counts.items()
+                             if arm == "bound" and status == "ok"), 8)
+        self.assertEqual(sum(n for (_, _, status, _), n in counts.items()
+                             if status == "memory_limit"), 26)
