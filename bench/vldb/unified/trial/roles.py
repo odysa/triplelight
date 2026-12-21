@@ -42,6 +42,7 @@ def validate(q):
 def check(row, request, expected, joint):
     require(row["schema"] == "fiber-reach-v2", "reader version")
     require(row["positions"] == request["positions"], "navigation")
+    require(row.get("support") == request.get("support"), "support")
     for choice in ("retire", "defer"):
         require(row.get(choice, False) == request.get(choice, False), choice)
     require(row["arm"] == ("joint" if joint else "role") + "-fibers", "arm")
@@ -83,6 +84,9 @@ def launch(args):
     for key in ("retire", "defer"):
         if getattr(args, key):
             flags[key] = True
+    if args.support:
+        require(args.retire, "support filtering needs retirement")
+        flags["support"] = args.support
     jobs = list(product(args.policies, args.modes))
     require(jobs and len(jobs) == len(set(jobs)), "launch schedule")
     pins = {k: identity(getattr(args, k)) for k in ("image", "packet", "binary")}
@@ -137,6 +141,7 @@ if __name__ == "__main__":
     p.add_argument("--positions", action="store_true")
     p.add_argument("--retire", action="store_true")
     p.add_argument("--defer", action="store_true")
+    p.add_argument("--support", choices=("support","last","exhaust","saturate","either"))
     p.add_argument("--joint", action="store_true")
     p.add_argument("--timeout", type=int, default=180)
     p.add_argument("--mask-words", type=int, default=2**19)

@@ -1,6 +1,9 @@
 //! Each class owns a resumable FIFO cursor. The arrival and queue keys
 //! have different types of evidence, even when their numeric IDs coincide.
-use super::{row::Row, Budget, Failure, Key, Navigator, Order, Schedule, Stats, FORWARD, REVERSE};
+use super::{
+    axis::Endpoint, row::Row, Budget, Failure, Key, Navigator, Order, Schedule, Stats, Support,
+    FORWARD, REVERSE,
+};
 use std::collections::{hash_map::Entry, HashMap, HashSet, VecDeque};
 
 struct Cursor {
@@ -45,6 +48,13 @@ impl Cursor {
             + self.literals.len()
     }
 
+    fn expire(&mut self, key: Key, budget: &mut Budget, stats: &mut Stats) {
+        if self.reached.remove(&key) {
+            stats.expired_hits += 1;
+            budget.used -= 1;
+        }
+    }
+
     fn decision(&self, target: Key) -> Option<bool> {
         if self.reached.contains(&target) {
             Some(true)
@@ -62,6 +72,7 @@ impl Cursor {
         nav: &Navigator<J>,
         predicate: u64,
         keep_ids: bool,
+        endpoint: Endpoint<'_>,
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<Option<u64>, Failure> {
@@ -77,7 +88,11 @@ impl Cursor {
             self.current = None;
             return Ok(None);
         };
-        if !self.reached.contains(&hit.reached) {
+        // Only terminal credit expires. Literal bridge certificates and
+        // discovery keys can still prove paths to unrelated future targets.
+        if nav.support.trims() && !endpoint.pending(hit.reached) {
+            stats.skipped_hits += 1;
+        } else if !self.reached.contains(&hit.reached) {
             budget.add(1, stats)?;
             self.reached.insert(hit.reached);
         }
@@ -99,13 +114,14 @@ impl Cursor {
         &mut self,
         nav: &Navigator<J>,
         predicate: u64,
-        target: Key,
+        endpoint: Endpoint<'_>,
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<bool, Failure> {
+        let target = endpoint.key();
         while !self.reached.contains(&target) && !self.exhausted() {
             stats.steps += 1;
-            self.advance(nav, predicate, false, budget, stats)?;
+            self.advance(nav, predicate, false, endpoint, budget, stats)?;
         }
         Ok(self.reached.contains(&target))
     }
@@ -144,17 +160,64 @@ impl Searches {
         }
     }
 
+    /// Commit a pivot only after delivering its last event to both searches.
+    /// Transfer ownership of the existing hits. There is no copy and no
+    /// materialized table of outstanding pairs.
+    pub(super) fn finish(
+        &mut self,
+        policy: Support,
+        [source, target]: [Endpoint<'_>; 2],
+        budget: &mut Budget,
+        stats: &mut Stats,
+    ) -> Option<HashSet<Key>> {
+        let (s, t) = (source.key(), target.key());
+        if let Some(cursor) = self.forward.get_mut(&s) {
+            cursor.expire(t, budget, stats);
+        }
+        let column = self.reverse.get_mut(&t)?;
+        column.expire(s, budget, stats);
+        // Reverse-only uses column-major order and the ordinary retirement
+        // at its outer boundary. There is nothing to prepay in that order.
+        if self.schedule == Schedule::Reverse {
+            return None;
+        }
+        let remaining = source.remaining();
+        let done = column.exhausted();
+        if !policy.release(remaining, column.reached.len(), done) {
+            return None;
+        }
+        let cursor = self.reverse.remove(&t).unwrap();
+        stats.releases[if remaining == 0 {
+            0
+        } else if done {
+            1
+        } else {
+            2
+        }] += 1;
+        budget.used -= cursor.records();
+        Some(cursor.reached)
+    }
+
     pub(super) fn positive<const J: bool>(
         &mut self,
         nav: &Navigator<J>,
-        [s, t]: [Key; 2],
+        [source, target]: [Endpoint<'_>; 2],
         budget: &mut Budget,
         stats: &mut Stats,
     ) -> Result<bool, Failure> {
         let p = self.predicate;
+        let (s, t) = (source.key(), target.key());
         if self.schedule == Schedule::Reverse {
             return Cursor::acquire(&mut self.reverse, t, REVERSE, budget, stats)?
-                .one_way(nav, p, s, budget, stats);
+                .one_way(nav, p, source, budget, stats);
+        }
+        if target.settled() {
+            // The scalar already includes this cell. The original scan opens
+            // the forward cursor before testing reverse evidence unless deferred.
+            if !nav.defer {
+                Cursor::acquire(&mut self.forward, s, FORWARD, budget, stats)?;
+            }
+            return Ok(false);
         }
         if nav.defer && self.schedule != Schedule::Forward {
             if let Some(result) = self.reverse.get(&t).and_then(|r| r.decision(s)) {
@@ -163,7 +226,7 @@ impl Searches {
         }
         let f = Cursor::acquire(&mut self.forward, s, FORWARD, budget, stats)?;
         if self.schedule == Schedule::Forward {
-            return f.one_way(nav, p, t, budget, stats);
+            return f.one_way(nav, p, target, budget, stats);
         }
         if let Some(result) = f.decision(t) {
             return Ok(result);
@@ -181,14 +244,14 @@ impl Searches {
         }
         loop {
             stats.steps += 1;
-            let x = f.advance(nav, p, meet, budget, stats)?;
+            let x = f.advance(nav, p, meet, target, budget, stats)?;
             let forward_hit = f.reached.contains(&t);
             if self.schedule == Schedule::Early && (forward_hit || f.exhausted()) {
                 return Ok(forward_hit);
             }
             // The competitive argument charges a full pair. Early exit here
             // can starve a reverse cursor shared by every subsequent pivot.
-            let y = r.advance(nav, p, meet, budget, stats)?;
+            let y = r.advance(nav, p, meet, source, budget, stats)?;
             if forward_hit || r.reached.contains(&s) {
                 return Ok(true);
             }

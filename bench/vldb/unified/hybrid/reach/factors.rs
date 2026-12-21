@@ -1,37 +1,10 @@
 //! Positive-length reachability is constant on S × O cells. Zero-length
 //! evidence is diagonal in the *original* active terms. Keep only nonzero
 //! diagonal masses, then enumerate the outer product in first-use order.
-use super::{search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
-use std::collections::{hash_map::Entry, HashMap};
+use super::{axis::Factor, search::Searches, Budget, Failure, Key, Navigator, Schedule, Stats};
+use std::collections::HashMap;
 
 type Bag<'a> = &'a [(u64, u64)];
-
-#[derive(Default)]
-struct Factor {
-    order: Vec<Key>,
-    by_class: HashMap<Key, u128>,
-}
-
-impl Factor {
-    fn add(
-        &mut self,
-        key: Key,
-        weight: u64,
-        budget: &mut Budget,
-        stats: &mut Stats,
-    ) -> Result<(), Failure> {
-        let mass = match self.by_class.entry(key) {
-            Entry::Vacant(slot) => {
-                budget.add(2, stats)?;
-                self.order.push(key);
-                slot.insert(0)
-            }
-            Entry::Occupied(slot) => slot.into_mut(),
-        };
-        *mass = mass.checked_add(weight.into()).ok_or(Failure::Overflow)?;
-        Ok(())
-    }
-}
 
 #[derive(Default)]
 struct Demand {
@@ -41,6 +14,17 @@ struct Demand {
 }
 
 impl Demand {
+    /// Positive-path mass for this class cell. Star identities were already
+    /// handled in the original ID space. This is also the prepayment rule.
+    fn due(&self, source: Key, target: Key) -> Result<u128, Failure> {
+        let mass = self
+            .left
+            .mass(source)
+            .checked_mul(self.right.mass(target))
+            .ok_or(Failure::Overflow)?;
+        Ok(mass - self.diagonal.get(&[source, target]).copied().unwrap_or(0))
+    }
+
     fn prepare<const J: bool>(
         nav: &Navigator<J>,
         [left, right]: [Bag<'_>; 2],
@@ -117,12 +101,12 @@ impl<const J: bool> Navigator<'_, J> {
             used: 0,
             limit: max_records,
         };
-        let demand = Demand::prepare(self, bags, star, &mut budget, stats)?;
+        let mut demand = Demand::prepare(self, bags, star, &mut budget, stats)?;
         let mut total = stats.diagonal;
         // A predicate-only term is not a vertex. Conversely, an absent
         // label allows precisely the identity payment made above.
-        if demand.left.order.is_empty()
-            || demand.right.order.is_empty()
+        if demand.left.len() == 0
+            || demand.right.len() == 0
             || !self.has_predicate(p, &mut stats.work)
         {
             return Ok(total);
@@ -131,35 +115,45 @@ impl<const J: bool> Navigator<'_, J> {
         // Column-major pivots for a reverse-only search permute independent
         // cursors, preserving the sequence of demands within each one.
         let reverse = self.retire && schedule == Schedule::Reverse;
-        let (outer, inner) = if reverse {
-            (&demand.right, &demand.left)
-        } else {
-            (&demand.left, &demand.right)
-        };
+        let shape = [demand.left.len(), demand.right.len()];
         let fixed = budget.used;
-        for &root in &outer.order {
-            let a = outer.by_class[&root];
-            for &other in &inner.order {
-                let b = inner.by_class[&other];
-                let [s, t] = if reverse {
-                    [other, root]
+        for outer in 0..shape[usize::from(reverse)] {
+            for inner in 0..shape[usize::from(!reverse)] {
+                let (i, j) = if reverse {
+                    (inner, outer)
                 } else {
-                    [root, other]
+                    (outer, inner)
                 };
-                let mass = a.checked_mul(b).ok_or(Failure::Overflow)?;
-                let due = mass - demand.diagonal.get(&[s, t]).copied().unwrap_or(0);
-                if due == 0 {
-                    continue;
+                let left = demand.left.at(i);
+                let right = demand.right.at(j);
+                let (s, t) = (left.key(), right.key());
+                let due = demand.due(s, t)?;
+                if due != 0 {
+                    stats.class_pairs += 1;
+                    let before = stats.events;
+                    if searches.positive(self, [left, right], &mut budget, stats)? {
+                        total = total.checked_add(due).ok_or(Failure::Overflow)?;
+                    }
+                    stats.reused += u64::from(stats.events == before);
                 }
-                stats.class_pairs += 1;
-                let before = stats.events;
-                if searches.positive(self, [s, t], &mut budget, stats)? {
-                    total = total.checked_add(due).ok_or(Failure::Overflow)?;
+                // Expire even star-only pivots. A direct key can have been
+                // reached much earlier through a different pivot.
+                if self.support.trims() {
+                    if let Some(hits) =
+                        searches.finish(self.support, [left, right], &mut budget, stats)
+                    {
+                        for key in hits {
+                            let amount = demand.due(key, t)?;
+                            total = total.checked_add(amount).ok_or(Failure::Overflow)?;
+                            stats.prepaid_pairs += u64::from(amount != 0);
+                        }
+                        demand.right.settle(t);
+                    }
                 }
-                stats.reused += u64::from(stats.events == before);
             }
             if self.retire {
-                searches.retire(root, &mut budget);
+                let factor = if reverse { &demand.right } else { &demand.left };
+                searches.retire(factor.at(outer).key(), &mut budget);
                 if matches!(schedule, Schedule::Forward | Schedule::Reverse) {
                     debug_assert_eq!(budget.used, fixed);
                 }
