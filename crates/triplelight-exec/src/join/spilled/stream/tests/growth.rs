@@ -107,6 +107,20 @@ fn attempt(
             }),
             true,
         ),
+        name if name.starts_with("pay65535_fail_") || name.starts_with("weak") => (
+            packed().test_spill_growth(SpillGrowth::PriceFault {
+                weak: name.starts_with("weak"),
+                step: name
+                    .contains("_fail_")
+                    .then_some(usize::from(name.ends_with("_second"))),
+                tags: name.contains("_tags_"),
+            }),
+            true,
+        ),
+        name if name.starts_with("pay") => (
+            packed().with_priced_checkpoint_spill_growth(0, name[3..].parse().unwrap()),
+            true,
+        ),
         "price1" => (packed().with_tentative_spill_growth(1), true),
         "price4" => (packed().with_tentative_spill_growth(4), true),
         "trial_fail_rows_first"
