@@ -8,7 +8,7 @@ type Sink<'a> = dyn FnMut(usize, &mut Work) -> bool + 'a;
 type Occurrences<'a> = dyn FnMut(usize, Span, &mut Work) -> bool + 'a;
 
 impl Bands {
-    fn low(&self, code: usize) -> usize {
+    pub(super) fn low(&self, code: usize) -> usize {
         code & ((1 << self.shift) - 1)
     }
 
@@ -23,7 +23,7 @@ impl Bands {
     pub(in super::super) fn map(&self, source: Span, code: usize, w: &mut Work) -> Span {
         let terminal = self.labels.map(source, code >> self.shift, w);
         match &self.child {
-            Some(child) => child.map(child.starts.expand(terminal, w), self.low(code), w),
+            Some(child) => child.map(child.expand(terminal, w), self.low(code), w),
             None => terminal,
         }
     }
@@ -59,6 +59,9 @@ impl Bands {
         w: &mut Work,
     ) -> Option<usize> {
         if self.child.is_some() {
+            if self.navigation.route {
+                return self.seek_down(row, code, w);
+            }
             let mut found = None;
             self.row(row, code..sigma, w, &mut |o, _| {
                 found = Some(o);
@@ -99,7 +102,7 @@ impl Bands {
             let (value, terminal) = self.labels.route(i, w);
             let prefix = base + (value << self.shift);
             let more = if let Some(child) = &self.child {
-                child.row_from(child.starts.group(terminal, w), band, prefix, w, emit)
+                child.row_from(child.group(terminal, w), band, prefix, w, emit)
             } else {
                 emit(prefix, w)
             };
@@ -135,7 +138,7 @@ impl Bands {
         self.labels.leaves(r, &range, w, &mut |digit, terminal, w| {
             let prefix = base + (digit << self.shift);
             if let Some(child) = &self.child {
-                child.leaves_from(child.starts.expand(terminal, w), band, prefix, w, emit)
+                child.leaves_from(child.expand(terminal, w), band, prefix, w, emit)
             } else {
                 emit(prefix, terminal, w)
             }
@@ -173,8 +176,8 @@ impl Bands {
     fn meet(&self, a: Span, b: Span, base: usize, w: &mut Work, state: &mut Matches) -> bool {
         if let Some(child) = &self.child {
             self.labels.paired(a, b, w, &mut |digit, l, r, w| {
-                let left = child.starts.group(l, w);
-                let right = child.starts.group(r, w);
+                let left = child.group(l, w);
+                let right = child.group(r, w);
                 child.meet(left, right, base + (digit << self.shift), w, state)
             })
         } else {

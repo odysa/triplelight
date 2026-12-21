@@ -327,6 +327,31 @@ impl Bits {
         self.cut(r.start, w)..self.cut(r.end, w)
     }
 
+    /// Probe the current and next payload words for the adjacent set bit
+    /// before buying a second select. This is bounded even on a long run.
+    pub(super) fn adjacent(&self, i: usize, w: &mut Work) -> Span {
+        if self.n == self.ones {
+            return i..i + 1;
+        }
+        let start = self.cut(i, w);
+        if i + 1 == self.ones {
+            return start..self.n;
+        }
+        let j = start + 1;
+        let word = j / 64;
+        let mut value = inspect(&self.words, word, w) & (u64::MAX << (j % 64));
+        if value != 0 {
+            return start..word * 64 + value.trailing_zeros() as usize;
+        }
+        if word + 1 < self.words.len() {
+            value = inspect(&self.words, word + 1, w);
+            if value != 0 {
+                return start..(word + 1) * 64 + value.trailing_zeros() as usize;
+            }
+        }
+        start..self.cut(i + 1, w)
+    }
+
     pub fn group(&self, i: usize, w: &mut Work) -> Span {
         self.expand(i..i + 1, w)
     }
@@ -475,10 +500,20 @@ impl Matrix {
     }
 
     /// Partition around one symbol. The final live prefix certifies a hit.
-    pub fn lower_rank(&self, mut r: Span, code: usize, w: &mut Work) -> (usize, bool) {
+    pub fn lower_rank(&self, r: Span, code: usize, w: &mut Work) -> (usize, bool) {
+        let (n, position) = self.lower_terminal(r, code, w);
+        (n, position.is_some())
+    }
+
+    pub(super) fn lower_terminal(
+        &self,
+        mut r: Span,
+        code: usize,
+        w: &mut Work,
+    ) -> (usize, Option<usize>) {
         debug_assert!(!self.lsd);
         if code >= 1usize << self.layers.len() {
-            return (r.len(), false);
+            return (r.len(), None);
         }
         let mut n = 0;
         for (d, bits) in self.layers.iter().enumerate() {
@@ -493,7 +528,7 @@ impl Matrix {
                 break;
             }
         }
-        (n, !r.is_empty())
+        (n, (!r.is_empty()).then_some(r.start))
     }
 
     /// Enumerate present symbols in numeric order with their terminal spans.

@@ -151,3 +151,37 @@ fn incomplete_lower_digits_never_certify_the_whole_range() {
         assert_eq!((w.decoded, w.sorted, w.buffered), (0, 0, 0));
     }
 }
+
+#[test]
+fn bounded_adjacent_select_covers_endpoints_and_sparse_fallbacks() {
+    for n in [1, 2, 63, 64, 65, 127, 128, 129, 1023, 2048] {
+        for step in [1, 2, 3, 63, 64, 65, 126, 127, 128, 129, 511] {
+            let starts = Bits::starts(n, (0..n).step_by(step));
+            for j in 0..starts.ones() {
+                let a = starts.group(j, &mut Work::default());
+                let b = starts.adjacent(j, &mut Work::default());
+                assert_eq!(a, b);
+            }
+        }
+    }
+}
+
+#[test]
+fn guided_successor_backtracks_across_missing_and_exhausted_suffixes() {
+    let rows = irregular();
+    for policy in ["1", "1,2,3,4,5,6", "2,4,5", "5"] {
+        let mut index = Relation::assemble(&rows, 0, policy);
+        let mut w = Work::default();
+        for mode in ["off", "near", "route", "fused"] {
+            index.bands.configure(mode);
+            for slice in rows.chunk_by(|a, b| a[..2] == b[..2]) {
+                let [s, p, _] = slice[0];
+                for lower in (0..360).chain([u64::MAX - 1, u64::MAX]) {
+                    let got = index.pair_seek(ORDERS[0], &[s, p], lower, &mut w);
+                    let expected = slice.iter().find(|row| row[2] >= lower).copied();
+                    assert_eq!(got, expected, "{mode} {policy} {s} {p} {lower}");
+                }
+            }
+        }
+    }
+}

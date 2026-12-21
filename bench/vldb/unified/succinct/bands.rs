@@ -6,6 +6,7 @@ mod excess;
 mod plan;
 use excess::Excess;
 mod query;
+mod route;
 #[cfg(test)]
 mod tests;
 
@@ -20,6 +21,7 @@ pub(super) struct Bands {
     shift: usize,
     child: Option<Box<Bands>>,
     excess: Option<Box<Excess>>,
+    navigation: route::Navigation,
 }
 
 fn reverse(x: usize, bits: usize) -> usize {
@@ -74,6 +76,7 @@ impl Bands {
                 shift,
                 child: None,
                 excess: None,
+                navigation: Default::default(),
             };
         }
         // The MSD wavelet matrix finishes in reversed-digit order, stable
@@ -132,6 +135,7 @@ impl Bands {
             shift,
             child: Some(Box::new(child)),
             excess,
+            navigation: Default::default(),
         }
     }
 
@@ -207,6 +211,7 @@ impl Bands {
             shift,
             child,
             excess: None,
+            navigation: Default::default(),
         })
     }
 

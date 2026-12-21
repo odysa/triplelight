@@ -144,11 +144,21 @@ impl Relation {
         self
     }
 
+    pub(super) fn with_routing(mut self, mode: &str) -> Self {
+        self.bands.configure(mode);
+        self
+    }
+
     fn configure(self) -> Self {
-        if let Ok(policy) = std::env::var("TL_SUCCINCT_ENVELOPE") {
-            self.with_envelopes(&policy)
+        let configured = if let Ok(policy) = std::env::var("TL_SUCCINCT_ROUTING") {
+            self.with_routing(&policy)
         } else {
             self
+        };
+        if let Ok(policy) = std::env::var("TL_SUCCINCT_ENVELOPE") {
+            configured.with_envelopes(&policy)
+        } else {
+            configured
         }
     }
 
