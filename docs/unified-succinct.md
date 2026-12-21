@@ -4402,3 +4402,111 @@ python3 -B support_check.py
 python3 -B support_check.py --builder "$OUT/build" --driver "$OUT/probe" \
   --output "$OUT/signed"
 ```
+
+## A67 · Prefix credits for interleaved retained packets
+
+A65 saves direct probes and A66 removes repeated signed support
+lookups. Both leave a scalar read per surviving PS row.
+`TL_SUCCINCT_FRONTIER_WINDOW=credit` batches retained rows after
+a prefix has been observed. `fixed` admits the same maximum
+65,536-label window even without earlier results. Both require
+a live A65 continuation and at most `2³¹` object codes. They
+share the existing scratch grant with the mask queues and A66
+support arrays. The default continues to read retained rows
+individually.
+
+```text
+A65 continuation    current PS row -> scalar residual labels + queued heads
+A67 continuation    current PS row -> per-predicate retained cursor
+                                       if empty, price a complete PS prefix
+                                       if admitted, reconstruct marked labels
+                                       otherwise, visit the ordinary row
+                                    -> interleave with queued direct heads
+                                    -> charge actual retained deliveries
+```
+
+**Admission.** Let `d_p` be the number of retained objects delivered
+since predicate `p` activated its merge. At a refill, limit the payload
+to `min(d_p, 65536, floor(free_bytes/8))` labels. Two equally sized
+u32 planes must coexist during reconstruction. Release the second
+before callbacks and release the first once its last group has been
+served. Runs smaller than 64 labels stay scalar. A flat residual matrix
+can price the largest fitting prefix exactly by rank at the allowed
+edge boundary. For a projection try a consecutive interval, halving
+its group count on refusal. Price it recursively without decoding
+labels. Before pricing the left child reserve one edge per active
+right row. Nonempty child packets have at least one edge each, so
+this pruning cannot reject an interval that fits. Recursion at a leaf
+counts either its rows or its low-suffix interval. The admitted length
+is exact. Halving need not find the largest admissible prefix.
+
+**Prefix guarantee.** At every stop, let `D` count retained callbacks
+inside activated cursors, `L` count retained labels decoded into
+packet planes and `C` count those packet labels actually delivered.
+Then `L − C ≤ D` and `L ≤ 2D` in credit mode. Every predicate
+has at most one unfinished packet. All earlier packets have been
+fully consumed. The unfinished packet for `p` contains at most the
+value of `d_p` at its refill, hence at most its current value. Sum
+over predicates and use `C ≤ D`. This holds even if a lower direct
+head stops the caller before a prepared retained object is sent.
+A grant refusal invokes the exact row method before any output from
+that row. By A64's packet invariant and A65's merge invariant, neither
+activation nor refusal requires a replayed full triple.
+
+This guarantee concerns speculative retained labels. It does not
+bound rank inspections, writes at successive levels, signed support
+lookahead, speculative moved-column heads or elapsed time. Rejected
+mass probes and narrow prefixes can cost more than scalar access.
+Each planning read and temporary label write is charged. The trace
+reports plans, planning reads, windows, loaded labels, consumed packet
+labels, total retained callbacks, largest packet and denied grants.
+Bit 31 in the scratch code marks the start of one retained row and
+does not constrain external RDF IDs.
+
+The underlying [compact binary relation operations](https://barbay.cl/Publications/2013-IC-CompactBinaryRelationRepresentationsWithRichFunctionality-BarbayClaudeNavarro.pdf)
+and [vectorized batch processing](https://db.cs.cmu.edu/papers/2021/ngom-damon2021.pdf)
+are established techniques. The candidate contribution here is
+a measurable prefix guarantee across interleaved PS streams whose
+retained callbacks can be preempted by direct columns. This is no
+claim of first priority for batching, rank or priority queues.
+
+**Results.** The [A67 ledger](../bench/vldb/unified/succinct/results/credit-a67/)
+contains 198 independent checks on the two real training graphs and
+four synthetic inputs. All three modes use A65 `frontier` and A66
+`staged`. Replaying with the input tapes recomputes each reference by
+canonical sorting, including the last predicate's complete PSO answer.
+A complete scan must finish with `L = C`. Every credit stop satisfies
+the prefix guarantee. No call exceeds the grant.
+
+| SPO graph | Rows | Off, bytes | Fixed, bytes | Credit, bytes | Credit planning reads | Credit window labels |
+|---|---:|---:|---:|---:|---:|---:|
+| Ontology | 71,496 | 46,205,128 | 17,071,016 | 19,223,200 | 39,592 | 67,327 |
+| Citations | 352,807 | 173,318,344 | 31,437,616 | 33,633,416 | 615,808 | 306,775 |
+| Pure | 16,981 | 5,022,208 | 21,392,248 | 8,252,104 | 3,830,896 | 1,088 |
+| Holes | 50,832 | 24,538,336 | 23,617,216 | 23,994,400 | 7,056,384 | 12,386 |
+| Shared | 23,598 | 10,066,728 | 10,819,656 | 51,129,064 | 41,173,360 | 192 |
+| Burst | 87,180 | 24,689,576 | 2,743,275,312 | 29,455,920 | 7,542,368 | 1,534 |
+
+For 31 ontology rows the fixed control decodes 62,745 unused packet
+labels and reads 1,838,584 B. Credit decodes zero unused labels and
+reads 26,176 B, compared with 26,136 B without packets. At 16,384
+ontology results, credit decodes 4,459 unused labels and reads
+4,696,536 B compared with 9,886,776 B without packets. On citations
+the corresponding costs are 4,538 unused labels and 3,407,488 B
+compared with 8,374,584 B.
+
+Two failures of the cost model are material. For shared supports,
+3,082 planning calls produced two useful windows. A short remaining
+support can pay for its own mass repeatedly before each scalar row.
+For burst, one row has over 80,000 retained edges. The fixed operator
+repeatedly prices a huge subtree, spends 2,721,571,824 B on planning
+alone and increases total reads over 111-fold. Credit still regresses
+on both graphs. The prefix theorem is consistent with both failures.
+An independent bound on planning work is necessary. No setting is
+promoted on these observations.
+
+```sh
+python3 -B credit_check.py
+python3 -B credit_check.py --data "$DATA" --builder "$OUT/build" \
+  --driver "$OUT/probe" --output "$OUT/retained"
+```

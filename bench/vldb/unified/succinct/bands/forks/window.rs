@@ -108,6 +108,128 @@ impl Bands {
         })
     }
 }
+/// Price a prefix of complete retained rows. Parent packets sent to
+/// either child still contain one or more edges there. Reserve that
+/// lower bound for the sibling before descending, so an oversized
+/// high-degree row cannot force a full mass walk.
+impl Projection<'_> {
+    fn capped(&self, depth: usize, rows: Span, cap: usize, w: &mut Work) -> Option<usize> {
+        if rows.is_empty() {
+            return Some(0);
+        }
+        if rows.len() > cap {
+            return None;
+        }
+        let Some(level) = self.tree.levels.get(depth) else {
+            let n = if self.tree.suffix == 0 {
+                rows.len()
+            } else {
+                self.packets.expand(rows, w).len()
+            };
+            return (n <= cap).then_some(n);
+        };
+        let a = level.child(&rows, false, w);
+        let b = level.child(&rows, true, w);
+        let left = self.capped(depth + 1, a, cap.checked_sub(b.len())?, w)?;
+        let right = self.capped(depth + 1, b, cap - left, w)?;
+        Some(left + right)
+    }
+}
+
+#[derive(Default)]
+pub(in super::super) struct Packet {
+    codes: Vec<u32>,
+    start: usize,
+}
+
+impl Packet {
+    pub(in super::super) fn empty(&self) -> bool {
+        self.start == self.codes.len()
+    }
+
+    pub(in super::super) fn bytes(&self) -> usize {
+        self.codes.capacity() * 4
+    }
+
+    /// Move exactly one marked group to the caller, leaving the
+    /// next marker in place irrespective of previous group degree.
+    pub(in super::super) fn group(&mut self) -> impl Iterator<Item = usize> + '_ {
+        let begin = self.start;
+        debug_assert!(self.codes[begin] & FIRST != 0);
+        self.start += 1;
+        while self.start < self.codes.len() && self.codes[self.start] & FIRST == 0 {
+            self.start += 1;
+        }
+        self.codes[begin..self.start]
+            .iter()
+            .map(|v| (v & !FIRST) as usize)
+    }
+}
+
+impl Bands {
+    /// Both arguments use logical PS group ordinals. A flat matrix
+    /// has exact edge cuts. A branch may return a shorter safe prefix.
+    pub(in super::super) fn fit_packet(
+        &self,
+        mut rows: Span,
+        capacity: usize,
+        w: &mut Work,
+    ) -> Option<(Span, usize)> {
+        let first = rows.start;
+        let mut groups = rows.len().min(capacity);
+        if let Some(tree) = self.branch() {
+            while groups != 0 {
+                rows.end = first + groups;
+                if let Some(n) = tree.capped(0, rows.clone(), capacity, w) {
+                    return Some((rows, n));
+                }
+                groups /= 2;
+            }
+            return None;
+        }
+        self.flat()?;
+        if groups == 0 {
+            return None;
+        }
+        let first_edge = self.starts.cut(first, w);
+        let exclusive = first_edge.saturating_add(capacity);
+        if exclusive < self.starts.len() {
+            rows.end = rows.end.min(self.starts.owner(exclusive, w));
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        let n = self.starts.cut(rows.end, w) - first_edge;
+        Some((rows, n))
+    }
+
+    pub(in super::super) fn load_packet(
+        &self,
+        rows: Span,
+        n: usize,
+        bits: usize,
+        w: &mut Work,
+    ) -> Packet {
+        let mut codes = vec![0; n];
+        let mut tmp = vec![0; n];
+        if let Some(tree) = self.branch() {
+            let used = tree.gather((0, 0), rows, &mut codes, &mut tmp, w);
+            debug_assert_eq!(used, n);
+        } else {
+            let range = self.starts.expand(rows.clone(), w);
+            self.flat()
+                .unwrap()
+                .decode_window(range.clone(), bits, 0, &mut codes, &mut tmp, w);
+            self.starts.runs(range, w, |r, _| {
+                codes[r.start] |= FIRST;
+                true
+            });
+            w.buffered += rows.len() as u64;
+        }
+        Packet { codes, start: 0 }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{transfer, FIRST};

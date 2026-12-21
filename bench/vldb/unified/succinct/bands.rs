@@ -2,6 +2,8 @@
 //! sequence of digits at this level. Its repeated high prefixes contract
 //! into single digits. The corresponding suffix rows are stored in the
 //! stable terminal order of those digits, not their source order.
+mod credit;
+pub(super) use credit::WindowMode;
 mod excess;
 mod forks;
 pub(super) use forks::Pull;

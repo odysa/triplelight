@@ -1,6 +1,7 @@
 //! Stateful source-order navigation pays at most one rank interval per
 //! moved column per touched predicate. A strict prefix can stop before
 //! that investment. No admitted or declined transition repeats a row.
+use super::super::bands::WindowMode;
 use super::{scale, OnceLock, Order, Relation, Triple, Work};
 
 #[cfg(test)]
@@ -8,7 +9,7 @@ mod tests;
 
 #[cfg(feature = "frontier_trace")]
 thread_local! {
-    static RECEIPT: std::cell::Cell<[u64; 13]> = const { std::cell::Cell::new([0; 13]) };
+    static RECEIPT: std::cell::Cell<[u64; 21]> = const { std::cell::Cell::new([0; 21]) };
 }
 
 struct Plan {
@@ -16,6 +17,7 @@ struct Plan {
     bounds: (u64, Option<u64>),
     delay: u32,
     source: Source,
+    window: WindowMode,
     budget: usize,
 }
 
@@ -26,8 +28,8 @@ enum Source {
     Staged,
 }
 
-fn enabled() -> Option<(u32, Source)> {
-    static POLICY: OnceLock<Option<(u32, Source)>> = OnceLock::new();
+fn enabled() -> Option<(u32, Source, WindowMode)> {
+    static POLICY: OnceLock<Option<(u32, Source, WindowMode)>> = OnceLock::new();
     *POLICY.get_or_init(|| {
         let delay = match std::env::var("TL_SUCCINCT_CONTINUATION").as_deref() {
             Ok("ordinary") => u32::MAX,
@@ -40,7 +42,12 @@ fn enabled() -> Option<(u32, Source)> {
             Ok("staged") => Source::Staged,
             _ => Source::Scalar,
         };
-        Some((delay, source))
+        let window = match std::env::var("TL_SUCCINCT_FRONTIER_WINDOW").as_deref() {
+            Ok("fixed") => WindowMode::Fixed,
+            Ok("credit") => WindowMode::Credit,
+            _ => WindowMode::Off,
+        };
+        Some((delay, source, window))
     })
 }
 
@@ -48,7 +55,7 @@ impl Relation {
     /// Available only to the standalone research driver. One receipt
     /// per visit on its calling thread, never attached to an index.
     #[cfg(feature = "frontier_trace")]
-    pub fn take_frontier() -> [u64; 13] {
+    pub fn take_frontier() -> [u64; 21] {
         RECEIPT.take()
     }
 
@@ -63,7 +70,7 @@ impl Relation {
         if order[2] != 2 || prefix.len() > 1 || !self.bands.is_detached() {
             return false;
         }
-        let Some((delay, source)) = enabled() else {
+        let Some((delay, source, window)) = enabled() else {
             return false;
         };
         let plan = Plan {
@@ -71,6 +78,7 @@ impl Relation {
             bounds,
             delay,
             source,
+            window,
             budget: scale::grant(),
         };
         let counts = self.frontier_scan(plan, prefix, w, emit);
@@ -85,12 +93,13 @@ impl Relation {
         prefix: &[u64],
         w: &mut Work,
         emit: &mut dyn FnMut(Triple) -> bool,
-    ) -> Option<[u64; 13]> {
+    ) -> Option<[u64; 21]> {
         let Plan {
             order,
             bounds: (lo, hi),
             delay,
             source,
+            window,
             budget,
         } = plan;
         let [a, b, _] = order;
@@ -101,12 +110,12 @@ impl Relation {
             return None;
         }
         if hi.is_some_and(|bound| lo >= bound) {
-            return Some([0; 13]);
+            return Some([0; 21]);
         }
         let fixed = match prefix {
             [p] => {
                 let Some(id) = self.domain[1].lookup(*p, w) else {
-                    return Some([0; 13]);
+                    return Some([0; 21]);
                 };
                 Some(id)
             }
@@ -116,7 +125,7 @@ impl Relation {
         let band =
             (if lo == 0 { 0 } else { d.lower(lo, w) })..hi.map_or(d.len(), |h| d.lower(h, w));
         if band.is_empty() {
-            return Some([0; 13]);
+            return Some([0; 21]);
         }
         let (first, second) = if let Some(p) = fixed {
             (p..p + 1, band)
@@ -139,6 +148,7 @@ impl Relation {
             slots,
             self.domain[2].len(),
             budget.checked_sub(reserved)?,
+            window,
             w,
         )?;
         let mut send = self.translator(None, emit);
@@ -187,9 +197,9 @@ impl Relation {
                 frontier.reset();
             }
         }
-        let mut result = [0; 13];
+        let mut result = [0; 21];
         result[..8].copy_from_slice(&frontier.counters());
-        result[8..].copy_from_slice(&[
+        result[8..13].copy_from_slice(&[
             groups,
             w.read_bytes - start - object_reads,
             prepared,
@@ -197,6 +207,7 @@ impl Relation {
             (active * 4) as u64,
         ]);
         result[7] += result[12];
+        result[13..].copy_from_slice(&frontier.window_counters());
         Some(result)
     }
 }

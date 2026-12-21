@@ -69,6 +69,7 @@ fn plan(order: Order, delay: bool) -> Plan {
         bounds: (0, None),
         delay: u32::from(delay),
         source: Source::Scalar,
+        window: WindowMode::Off,
         budget: 1 << 20,
     }
 }
@@ -79,7 +80,7 @@ fn verify(
     plan: Plan,
     prefix: &[u64],
     stop: usize,
-) -> ([u64; 13], Work) {
+) -> ([u64; 21], Work) {
     let [a, b, _] = plan.order;
     let (lo, hi) = plan.bounds;
     let field = if prefix.is_empty() { a } else { b };
@@ -358,6 +359,48 @@ fn online_programs_recover_sparse_and_shared_atoms_across_two_predicate_words() 
             }
             target.sort_unstable_by_key(|&(s, p, _)| (p, s));
             assert_eq!(got, target);
+        }
+    }
+}
+
+#[test]
+fn interleaved_retained_credit_is_conserved_across_all_predicates_and_cap_fallback() {
+    let rows = input(true);
+    for (signed, local) in [(true, false), (false, true)] {
+        let rel = build(&rows, local, signed);
+        for order in [SPO, PSO] {
+            let reference = sorted(&rows, order);
+            for window in [WindowMode::Fixed, WindowMode::Credit] {
+                for budget in [64, 128, 1024, 1 << 20] {
+                    for stop in [1, 65, 300, 1024, usize::MAX] {
+                        let mut cfg = plan(order, true);
+                        cfg.source = if budget < 256 {
+                            Source::Scalar
+                        } else {
+                            Source::Staged
+                        };
+                        cfg.window = window;
+                        cfg.budget = budget;
+                        let (metrics, w) = verify(&rel, &reference, cfg, &[], stop);
+                        let [windows, loaded, consumed, retained, largest]: [u64; 5] =
+                            metrics[15..20].try_into().unwrap();
+                        assert!(consumed <= retained && retained <= w.decoded);
+                        assert!(loaded >= consumed && loaded >= largest);
+                        if window == WindowMode::Credit {
+                            assert!(loaded - consumed <= retained);
+                            if stop <= 65 {
+                                assert_eq!(loaded, 0);
+                            }
+                        }
+                        if stop == usize::MAX {
+                            assert_eq!(loaded, consumed);
+                            if budget >= 1024 {
+                                assert!(windows > 0);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
