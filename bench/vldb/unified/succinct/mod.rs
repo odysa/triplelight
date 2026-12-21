@@ -4,10 +4,10 @@
 mod alphabet;
 mod bits;
 mod columns;
-mod image;
 #[cfg(feature = "fiber")]
 #[path = "../hybrid/mod.rs"]
 pub mod hybrid;
+mod image;
 mod reverse;
 mod scan;
 mod terminals;
