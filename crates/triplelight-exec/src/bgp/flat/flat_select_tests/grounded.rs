@@ -1,4 +1,5 @@
 //! Bound unary tests preserve the BGP's bag, encounter order and memory contract.
+mod pair;
 use super::fixture::{MemSnap, int, iri};
 use super::*;
 use crate::bgp::{Bgp, Consumer, Selection, sorted_probe_tests::Triples};
@@ -345,6 +346,7 @@ fn bound_path_membership() {
     const CHILD: &str = "TL_TEST_GROUNDED_CHILD";
     if let Ok(mode) = std::env::var(CHILD) {
         let enabled = mode == "bound";
+        pair::exercise(enabled);
         repeated_keys(enabled);
         greedy_keeps_its_first_row_sample(enabled);
         sparql(enabled);

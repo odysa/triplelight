@@ -100,3 +100,31 @@ class BoundSelection(unittest.TestCase):
             compare(compaction, compaction, ladder)
         with self.assertRaises(ValueError):
             compare(compaction, ladder, preview)
+
+    def test_replay_two_step_panel(self):
+        panels = list(design(pair=True))
+        self.assertEqual(len(panels), 120)
+        for cap in (1024, 96, 256, 8, 2, 1):
+            keys = [r["case"] for r in panels if r["budget_mib"] == cap and r["mirror"] == 0]
+            cases = PRIMARY + CONTROLS if cap == 1024 else PRIMARY if cap == 96 else ("paths/213",)
+            self.assertEqual(keys, [k for k in cases for _ in range(4)])
+            grouped = [(r["case"], r["arm"]) for r in panels if r["budget_mib"] == cap]
+            self.assertEqual(grouped, grouped[::-1])
+        with self.assertRaises(ValueError):
+            list(design(ladder=True, pair=True))
+
+    def test_fusion_is_one_step_with_two_pattern_indices(self):
+        line = ("plan_trace strategy=greedy patterns=2 in=1 out=7 us=100 "
+                "path_selection=pair selection_prefixes=10 selection_tests=60 "
+                "selection_template_bytes=24 selection_batch_bytes=384 order=1,0 "
+                "| [private] access=path-pair in=1 out=7 us=92")
+        plan, = plan_summary([line])
+        plan_check(plan, True)
+        self.assertEqual(plan["steps"], [[1, 7]])
+        self.assertEqual(plan["order"], [1, 0])
+        with self.assertRaises(ValueError):
+            plan_check(plan, False)
+        for change in (dict(selection_prefixes=0), dict(selection_tests=2), dict(selection_template_bytes=16),
+                       dict(selection_batch_bytes=10), dict(steps=[[1, 10], [10, 7]]), dict(order=[1])):
+            with self.assertRaises(ValueError):
+                plan_check(plan | change, True)
