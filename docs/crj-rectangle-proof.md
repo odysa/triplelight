@@ -1222,3 +1222,751 @@ python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
 python3 -B -m bench.vldb.crj.rectangle_proof.sparse_checks \
     | cmp - bench/results/crj-rectangle-proof/sparse.json
 ```
+
+## Pricing the paired prefixes before invoking flow
+
+A useful alternative to filling every capped tape is to certify an
+explicit feasible allocation at the **paired frontier**. The
+[price solver](../bench/vldb/crj/rectangle_proof/sparse_price.py)
+first reads one event at every active role and runs ordinary paired
+steps over the exceptions. Its work $B$ is a feasible upper bound.
+The charges below can certify a smaller optimum directly. On a gap
+the solver resumes the deletion-capped oracle, retaining all probes.
+A gap never substitutes an approximate answer for an exact one.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Paired prefixes] --> B[Probe to deletion caps] --> C[Minimum cut]
+  end
+  subgraph After
+    D[Paired prefixes] --> E[Trimmed feasible vector]
+    D --> F[Disjoint charges and omission costs]
+    F --> G{Equal costs}
+    E --> G
+    G -->|yes| T[Exact work and proof vector]
+    G -->|no| H[Check whole-shore alternatives]
+    H -->|tight| T
+    H -->|gap| R[Resume capped cut]
+    R --> T
+  end
+```
+
+### Feasible trimming
+
+Start again from the known first tokens, without buying another copy.
+For each hard pair, choose an exposed staircase point with least extra
+cost, resolving ties lexicographically, and extend the logical vector
+to include it. The paired snapshot contains at least one such point.
+For every active role test whether all its opposite prefixes already
+settle their incident requests without it. This is the earlier
+unfinished-tape test applied at the new levels. Drop the entire
+droppable subset on one side, or one free equal-ID pair under star,
+whichever saves most. No loss of proof is possible since no non-free
+cell loses both endpoints and every dropped endpoint had an opposite
+proof. This is a feasible upper bound. The local choices can be
+suboptimal.
+
+### Extra charges for direct discoveries and exhaustion
+
+Start with the mark and residual matching bound $L$. Prefer mark
+witnesses outside the exception set, breaking ties in favor of
+opposites with no negative hard incidences. Each marked charge has
+two possible paying roles. Count an incidence at **both**, even
+when two reciprocal marks choose the same pair. Do the same for
+residual matching charges.
+
+If a positive hard pair has no useful meeting, its direct discovery
+in one direction is mandatory. This is established either by the
+direct model or by exposing both direct hits and finding no meeting
+strictly earlier in both coordinates. Skip any pair chosen as a
+mark witness. Each remaining such pair gives one fresh token, since
+the event names both the private root and the opposite goal and
+cannot be a first contact. Let $D$ count these extra charges and
+include their two incidences as well.
+
+For each role $i$ let $z_i$ lower-bound its full length. If complete,
+use its actual length. Otherwise at least one further event is due.
+Also count the $r$ distinct vertices in the union of observed arrivals
+and non-free positive opposite goals. A complete tape needs at least
+$r$ discoveries and one list end per vertex in the union enlarged
+with its seed. Thus use the maximum of the current length plus one
+and $2r$ plus one if the seed is outside the union. The union size
+uses the number of positive incidences plus observed distinct arrivals
+outside those incidences. No dense positive matrix is constructed.
+
+At a full role at least $w_i=\max(0,z_i-c_i)$ further tokens are
+available, where $c_i$ counts the above incidences. Assign nonnegative
+prices to negative cells so that their sum at each role is at most
+$w_i$. The implementation greedily spends the smaller residual budget
+on each negative hard pair. It also pairs available empty roles,
+whose capacity is at most one, with available non-free counterparts
+in a linear scan. Leaving a possible sale unused only weakens the
+bound. Every negative needs a full endpoint. Assign each price to
+one such endpoint. The capacities prove
+
+$$
+ \mathrm{OPT}\ge L+D+\sum_{e\ \mathrm{negative}}\mathrm{price}(e).
+$$
+
+This last step is ordinary fractional matching weak duality.
+The extra information here is the capacity left after accounting
+for every possible collision with a marked or direct token.
+
+### An independent omission bound
+
+Write $a_i$ for the count of positive incident requests where the
+opposite first event does not already reach $i$. If $i$ is omitted,
+each such request requires a later direct arrival. These are
+distinct across all omitted roles. At most one arrival per role
+can be used for its mark. For each negative hard pair incident
+to $i$ whose opposite has **no other negative hard pair**, also
+charge that opposite's final list end if $i$ is omitted. Both
+endpoints of a hard negative are live. Such an end is strictly
+later than the first token, unique to the assigned omission,
+and never an arrival. Write $h_i$ for the sum of these end charges
+and $\max(0,a_i-1)$. Use zero for an empty role.
+
+If an allocation omits $y$ out of $N$ roles it therefore costs at
+least $L$ plus the $y$ smallest $h_i$. Independently, the paired
+frontier took $(B-N)/2$ paired steps after its initial purchases.
+Immediately before each such step the request was still unresolved.
+Any feasible allocation must contain at least one of those two
+next tokens. The pairs are disjoint and use no first token.
+Every non-omitted role also needs its own first token. Thus, sorting
+the $h_i$ in increasing order, a second lower bound is
+
+$$
+ \min_{0\le y\le N}
+ \max\left\{L+\sum_{i=1}^y h_i,\quad
+             N-y+(B-N)/2\right\}.
+$$
+
+Compute the penalties from opposite first-label frequencies, free
+diagonals and the negative exception lists. Their values are
+bounded by $N$, so a histogram suffices. Take the maximum of
+the independent lower bounds. Their charged sets can overlap.
+
+### Whole-shore alternatives
+
+If the bounds still leave a gap, write $Z_F,Z_R$ for the two
+shore sums of $z_i$, and $d_i$ for the sum of $z_j$ over negative
+neighbors of $i$. Either all forward roles exhaust, all reverse
+roles exhaust, or each side has a non-full role. In the last
+case the two negative neighborhoods must exhaust on opposite
+shores. Hence another independent bound is
+
+$$
+ \min\left\{Z_F,Z_R,
+   \min_{s\in F}d_s+\min_{t\in R}d_t\right\}.
+$$
+
+When a shore sum attains this bound and is at least as good as
+the previous lower bounds, check whether every tape on that shore
+really ends at $z_i$. Respect every deletion cap. Exact exhaustion
+exhibits a vector attaining the bound. Failure leaves the probes
+available to the final cut. Negative degrees and incident masses
+are obtained from hard negatives and totals over empty roles with
+free identities excluded.
+
+After reading the factors and building the paired staircases, these
+checks require expected $O(N+P+U+J)$ dictionary and integer operations.
+This cost can be wasted when the bounds leave a gap. A tight lower
+bound alone neither answers the count nor supplies an optimal vector.
+
+### Coverage and ablations
+
+The [finite checks](../bench/vldb/crj/rectangle_proof/price_checks.py)
+compare the returned vector with all explicit staircases, the scalar
+with relational closure, and the interval and final optimum with
+both the full Cartesian cut and the deletion control. The extended
+sample adds 10,000 seeded cases with missing predicates, absent IDs,
+empty factors and self-loops. All 27,360 results agree.
+
+| Cases | Mark and matching tight | Add direct | Add exhaustion | Max with omissions | Add whole shore | Upper tight | No cut |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Grid | 6,254 | 6,428 | 9,755 | 9,788 | 9,830 | 14,737 | 9,754 |
+| Seeded | 468 | 472 | 783 | 797 | 831 | 1,418 | 820 |
+| Extended | 5,593 | 5,594 | 6,831 | 6,836 | 6,956 | 8,539 | 6,893 |
+
+Greedy vectors alone were optimal in 3,624 cases. Dropping roles
+raised this to 24,004. Whole-shore checks added another 690.
+Across the finite corpus the price solver reduced probes from
+715,873 to 682,076 and cut arcs from 802,617 to 514,266, with
+no increase observed on either metric. It avoided flow in
+17,467 cases overall but only 4,178 of the 12,896 cases containing
+exceptions. The [ledger](../bench/results/crj-rectangle-proof/prices.json)
+retains all 9,893 gaps as family, zero-based local case number,
+lower bound, exact cost and upper bound. The solver still completed
+every one. This workload gives no basis for claiming that most
+general products with exceptions skip the cut.
+
+### Synthetic cost controls
+
+The [fixture definitions](../bench/vldb/crj/rectangle_proof/price_shapes.py)
+use sorted integer IDs and independent cost and weighted-count
+formulas. In addition to hubs and the preceding four shapes, two
+examples check the negative arguments.
+
+* **Interleaved.** All $n=32{,}768$ sources point to a common hub.
+  Every target except seven is reached from it. At zero-based target
+  positions $4096j$ for $j=1,\ldots,7$, replace that edge by one from
+  a new private predecessor. The ordinary marks cost $2n-7$ and the
+  exceptional reverse exhaustions cost 21. Failing to exhaust any
+  of the seven requires every forward tape to exhaust. The optimum
+  is 65,550. There are 229,376 exceptions and 1,073,512,448 positives.
+* **Blocks.** There are 16 sources at each of three disjoint hubs.
+  Eight six-target blocks have labels $2,1,2,0,2,3,1,3$ where zero
+  means no incoming edge. Forward exhaustions cost 27, 39 or 27
+  according to hub. Nonempty reverse exhaustions cost 35. The whole
+  shores cost 1,488 and 1,476. The two least negative-neighborhood
+  sums are 846 and 864. Together they exceed 1,476, so all reverse
+  tapes give the optimum. With the fixture weights the scalar is
+  7,753 over 672 true cells. There are 1,344 exceptions.
+
+The [solver benchmark](../bench/vldb/crj/rectangle_proof/price_profile.py)
+launches a fresh Python process per trial. It rotates the starting
+method across four rounds and two orientations, reversing the path
+when swapping factors. It times the solver after graph construction
+and garbage collection. Peak RSS includes construction and interpreter
+state. The [344 raw trials](../bench/results/crj-rectangle-proof/price-profile.jsonl)
+record CPU and wall time, high-water memory, status, counts, probes,
+cut size and module hashes. All answers and costs matched the
+independent formulas. Each of the 18 shapes in both orientations
+closed without flow. The table gives canonical orientation medians.
+The baseline is the exact deletion-capped solver.
+
+| Shape | Baseline probes | Price probes | Baseline CPU ms | Price CPU ms | Baseline peak MiB | Price peak MiB |
+|---|---:|---:|---:|---:|---:|---:|
+| Negative 32,768 | 229,378 | 65,540 | 1,275.8 | 549.5 | 399.1 | 248.6 |
+| Overlap 32,768 | 196,604 | 196,604 | 748.0 | 444.6 | 305.9 | 242.2 |
+| Outlier 32,768 | 131,070 | 131,070 | 986.6 | 571.3 | 333.1 | 259.5 |
+| Detour 32,768 | 196,612 | 65,540 | 1,269.6 | 555.8 | 362.6 | 252.2 |
+| Interleaved | 1,212,430 | 65,564 | 8,379.0 | 1,510.2 | 1,183.1 | 399.7 |
+| Blocks | 2,964 | 2,848 | 58.6 | 6.1 | 27.9 | 26.7 |
+
+The price solver used less CPU in 142 of 144 paired trials, less
+wall time in 141 and lower peak RSS in 118 with two RSS ties.
+Median peak RSS rose on five panels. CPU losses occurred on reversed
+`tall` and canonical `wide` in round 2, with zero-based numbering.
+On inputs eligible for the earlier first-contact formula, that
+specialized scalar-and-cost method won 54 of 56 CPU pairs against
+pricing. It does not reconstruct optimal prefix vectors. The
+[sequential development pilot](../bench/results/crj-rectangle-proof/price-pilot.txt)
+also contains a small outlier regression. Its rounded CPU seconds
+and cumulative process peak use a different protocol and are
+excluded from the panel estimates.
+
+These short offline Python trials ran at low priority on a shared
+arm64 Darwin host, without CPU pinning or machine isolation.
+They characterize these synthetic solver inputs. They say nothing
+about HTTP, embedded Rust, cold I/O or actual store latency. The
+shapes were used during development, so the timings should be read
+as mechanism checks with no held-out generalization claim.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+python3 -B -m "$proof.price_checks" | cmp - "$out/prices.json"
+python3 -B -m "$proof.price_checks" --profile "$out/price-profile.jsonl"
+nice -n 12 python3 -B -m "$proof.price_profile" --rounds 4 > price.local.jsonl
+python3 -B -m "$proof.price_checks" --profile price.local.jsonl
+```
+
+## Retiring exhausted exceptions
+
+The [retirement reference](../bench/vldb/crj/rectangle_proof/retirement.py)
+keeps the initial live-anchor prelude and the grouped exception
+order. Consider a successful execution with the roster available.
+An explicit visit can end with either or both roles exhausted.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    L[First-label buckets] --> X[Visit immutable exceptions]
+    X --> P[Check for a cached sign]
+  end
+  subgraph After
+    G[Surviving buckets] --> V[Visit remaining exception]
+    V --> C[Exhausted column]
+    C --> U[Unlink for later rows]
+    U --> A[Credit future opened hits]
+    V --> R[Exhausted row]
+    R --> S[Replace whole row from arrivals]
+    V --> B[Neither exhausted]
+    B --> G
+  end
+```
+
+* When the column exhausts, remove it from all future groups,
+  including any singleton lookup. For every distinct demanded
+  source reached by that reverse cursor, credit the column's weight
+  to the corresponding **later opened** row. Exclude any free
+  diagonal. Untouched rows have already been settled in reverse.
+  Deferring removal until the current row ends is equivalent,
+  because each column occurs once per row.
+* When the row exhausts, discard all its provisional mass, including
+  previous column credits. Replace it with the sum of demanded
+  target weights reached by that forward cursor. Stop this row.
+  This replacement also applies when the same visit retired a column.
+* Add free active star identities separately. Check the final
+  weighted arithmetic before exposing an answer. The reference
+  uses an exact wide mass during provisional additions. Budget or
+  overflow failure returns no scalar.
+
+**Proof of equivalence.** A complete tape gives the exact sign of
+every incident non-free pair by direct discovery or exhaustion.
+Every removed visit would thus have purchased nothing, including
+no reservation redemption. Induction in the original group order
+preserves the entire ordered sequence of private deliveries. A
+removed column has one sign per future row, with each new positive
+credited once from its distinct arrival. All negative contributions
+are zero. Full-row replacement supersedes every earlier credit
+to that row. Consequently the same weighted answer and competitive
+purchase bound hold. Fewer explicit visits do not imply fewer edges.
+
+### A sharp bound on negative visits
+
+Let $m,n$ be the logical factor sizes, $E$ the number of delivered
+events and $U^+$ the number of **positive** first-contact exceptions.
+Each explicit negative requires at least one full endpoint, so its
+row or column cannot occur in any later explicit visit. In the
+bipartite graph of explicit negative visits, the earliest edge in
+a cycle would have both endpoints still needed later. This is
+impossible. Hence the graph is a forest. The number of explicit
+visits is at most
+
+$$
+ U^++\max(0,m+n-1).
+$$
+
+A live bucket iterator encounters at most two excluded classes per
+row, plus at most two excluded singletons. Removing entries and
+empty classes is constant work per deletion with linked rosters.
+Every closed tape is scanned for distinct arrivals at most once for
+retirement. Thus expected bookkeeping is $O(m+n+E+U^+)$ besides
+the cost of the traversals and proof tests themselves. The early
+roster refusal path has no such bound.
+
+**Sharp family.** Use $n$ sources and $n$ targets with $2n$ private
+disjoint chains, directed out of each source and into each target.
+The first source and last target chains each have $n$ edges. All
+others have one. Every pair is negative. All first events are
+distinct arrivals, so the unretired sweep visits $n^2$ exceptions.
+The first row uses two more rounds at each of the first $n-1$
+columns, exhausting them. Its final two rounds exhaust the row.
+The last column then consumes two rounds per remaining row.
+Both endpoints finish on the final visit. Thus $2n-1$ visits
+suffice. All $10n-4$ events are still purchased. A negative
+rectangle requires all of at least one shore to exhaust, so the
+optimum is $5n-2$. The forest and competitive bounds are tight
+on the same instance.
+
+**Positive obstruction.** Instead use paths
+$s_i\to A\to H\to B\to t_j$ with the three interior vertices shared
+by every pair. All first contacts miss. At $n\ge2$ no role exhausts.
+The first pair reaches $H$ on both sides after three events each.
+Later pairs advance through the opposite first label at depth five.
+In row $i$, up to $i-2$ earlier columns already see $A$. For $i>1$
+column $i-1$ advances to $A$ as the row reaches $H$. Column $i$
+then agrees at $H$. If present, column $i+1$ advances to $H$ as
+the row reaches $B$. Every later column has $B$ already. The
+last role in each orientation ends at depth three and every other
+role at depth five. Work is $10n-4$ with **all $n^2$ visits**.
+Each diagonal pair needs at least six total events, since a direct
+hit needs at least seven and any meeting spans four edges with at
+least two list ends. Buying every role through $H$ attains $6n$.
+This separates positive and negative visits at equal event counts.
+
+### Retirement checks
+
+The [reference ledger](../bench/results/crj-rectangle-proof/retire.json)
+compares both orders with independent relational closure. Each new
+explicit stream is an ordered subsequence of the original, with
+the same signs. The checks compare every private delivery by role,
+root, value and exhaustion, including repeated end markers. They
+also test the stronger per-edge assertion about later visits,
+both closures, orientation changes, missing IDs, checked overflow
+and budget refusal.
+
+| Family | Cases | Grouped visits | Retired visits | Explicit negatives | Cases saving visits |
+|---|---:|---:|---:|---:|---:|
+| Grid | 15,360 | 14,736 | 13,170 | 5,010 | 1,320 |
+| Seeded | 2,000 | 11,616 | 10,556 | 915 | 342 |
+| Extended | 10,000 | 31,705 | 28,475 | 2,341 | 793 |
+
+All 313,311 events agreed. The 36 larger synthetic controls used the
+same count formulas as pricing. Interleaved dropped from 229,376
+visits to seven in each direction. At $n=32{,}768$ the private
+chains used 65,535 visits and 327,676 events for 1,073,741,824
+cells. The latter unretired visit count is analytic. Only sizes two
+and 128 were run with both methods for the chains and bridge.
+
+At native source `bfaf463ef6dc7391bfb2133a8b10a65e05154656` the
+[weighted trace check](../bench/results/crj-rectangle-proof/contact-retire.json)
+covered 28 embedded executions. Visits fell from 80 to 72 with the
+same 316 events. It verifies that an omitted residual cell has a
+proof **at the point of omission**. The
+[unit dispatch check](../bench/results/crj-rectangle-proof/retire-units.json)
+compares 19 additional injected runs with a separate reconstruction
+of their integer graphs, axes, weights, traversal summaries and
+roster charges. The unit dispatch carries no answer scalar. The
+native asserts check their expected counts, and the reference
+computes them separately. Both capture sets reproduced on a second
+run. These plus-only checks do not establish HTTP performance or
+memory use outside the charged structures.
+
+The two directions of Blocks originally visited 1,344 cells each.
+They now visit 80 and 74 at the same 2,744 and 2,544 purchases.
+They issue 317 and 282 future credits, of which 293 and 240 are
+later superseded by whole-row replacement. A small additional
+case checks a prepaid first-direct singleton replaced in exactly
+this way. A separate test ensures a positive unopened row does
+not receive another credit. On the tested 64-bit build the charged
+roster is $516+16m+4n+28g$ bytes for $g$ distinct live labels,
+including a per-row ledger. This can cost more than the unretired
+group index.
+
+Use the earlier capture setup with the corresponding native checkout
+and weighted test worker. The unit command selects the 64-bit
+`triplelight-exec` library test executable.
+
+```sh
+python3 -B -m "$proof.retire_checks" | cmp - "$out/retire.json"
+python3 -B -m "$proof.capture_weighted" "$private/retire" \
+    --factor contact-retire --root "$native" --worker "$worker" \
+    --profile "$profile" --library "$library"
+python3 -B -m "$proof.contact_traces" "$private/retire" --policy retire \
+    | cmp - "$out/contact-retire.json"
+"$unit" path::crj::rectangle::tests::contact:: --test-threads 1 \
+    --nocapture > "$private/unit.log"
+python3 -B -m "$proof.retire_units" "$private/unit.log" \
+    | cmp - "$out/retire-units.json"
+```
+
+## Suppressing positive exceptions without a pair table
+
+The [activation experiment](../bench/vldb/crj/rectangle_proof/activation.py)
+targets the positive obstruction above. Use ordinary unrestricted
+meeting, the larger endpoint factor as the logical rows and the same
+live prelude, group order, reservations and weighted ledger. Write $m$
+and $n$ for the two distinct role counts and $E$ for the number of
+private events including end markers. Each reached set contains only
+vertices reached by **positive-length** walks. The first arrivals
+$f_s$ and $r_t$ are fixed through the remainder of the sweep.
+
+```mermaid
+flowchart LR
+  subgraph Before
+    A[Static first-contact groups] --> B[Visit remaining cells]
+    B --> C[Retire exhausted roles]
+  end
+  subgraph After
+    D[Preclose exhausted columns] --> G[Global successor]
+    G --> L[Local successor for first row label]
+    L --> F[Current group and singleton tests]
+    F --> P[Visit unknown cell]
+    P --> R[Retire or activate new proofs]
+    R --> G
+  end
+```
+
+**Forward tests.** First remove all nonempty columns already exhausted
+in the prelude. Their complete projections supply the usual credits to
+all opened rows. Unopened rows are still handled separately. When the
+next live column is $t$, skip its entire remaining group if $r_t=s$ or
+$F_s$ now reaches $r_t$. Otherwise skip $t$ alone if $F_s$ reaches $t$
+or $R_t$ reaches $s$. The free star identity is handled separately
+even if the same vertex is present in both factors.
+
+**Symmetric test.** Also skip $t$ when $R_t$ now reaches $f_s$.
+That arrival makes the whole class of rows with first label $f_s$
+positive at this column. Store one fact per distinct arrival, never
+one per implied pair. The membership ablation performs the same
+logical test one column at a time.
+
+Each skip either credits a reached endpoint, concatenates two
+positive-length walks or uses the preexisting identity rule. The
+aggregate already tentatively credited every live column, so taking
+a positive skip requires no mass updates. A negative explicit
+decision still subtracts its column mass. Column closure and full
+row replacement are unchanged. The old sweep would have obtained the
+same answer at each skip with zero advances. If it would have closed
+a column, that closure is already accounted for. A row that is
+exhausted during an explicit call is replaced immediately. Induction
+on the original order therefore gives the **same ordered events**,
+including reservation redemptions. Every surviving visit is in the
+original order. This preserves the private event guarantee and also
+applies up to an event budget failure.
+
+### Sparse successor bound
+
+Flatten first-label groups into immutable contiguous intervals.
+A global deletion occurs when a column retires. A local deletion
+at $(a,j)$ occurs when the reverse cursor of column ordinal $j$
+reaches a tracked row label $a$. Track labels used by at least
+$\theta\ge1$ opened rows. Other labels still use the symmetric test
+by membership. There are at most
+$P=\min(E,n\lfloor m/\theta\rfloor)$ distinct local facts. A
+successful membership skip on an untracked label can be charged at
+most $\theta-1$ times per reverse arrival.
+
+For the global deletions maintain maximal contiguous deleted spans.
+Each member points to its span, so one dereference gives the next
+live ordinal. Merging adjacent spans rewrites the smaller side.
+Each rewritten member at least doubles its span and has
+$O(\log(n+1))$ rewrites. Initially a local deletion points to the
+next ordinal. Starting at the global successor, follow the current
+label's local pointers and apply the global successor after each
+hop. Compress traversed local pointers to the answer, which can be
+the end sentinel. Every bypassed ordinal remains hidden because
+deletions only accumulate.
+
+For $Q$ lookups the number of local hops is
+$O((P+Q)\log(n+1))$. Fix a lookup returning ordinal $z$. At visited
+$j$, let $d$ be the old local pointer distance. If $z-j\ge 2d$,
+compression at least doubles that pointer's distance. This can
+happen logarithmically often per stored deletion. Otherwise the
+next visited ordinal is at least $j+d$, more than halving the
+distance remaining to $z$. The other hops never increase this
+distance. Hence there are only logarithmically many hops of the
+second kind per lookup. This elementary bound needs no assumptions
+on the interleaving of local and global deletions.
+
+Every explicit call either consumes a new event or sees a cached
+meeting involving neither first label and neither direct endpoint.
+Call the latter count $D$. Both roles are live at entry, so a negative
+cannot be cached. The call count is at most $E+D$. A skipped group
+charges one distinct row arrival or one group named $s$ per row.
+A skipped direct singleton charges a distinct arrival or the free
+identity. Add at most one terminal lookup per row and the untracked
+label charges. Thus $Q=O(m+\theta E+D)$. At fixed threshold the
+extra index space is $O(m+n+P)$ and expected bookkeeping work is
+$O((m+n+E+D)\log(n+1))$, excluding traversal and ordinary meeting
+tests. Hash operations use expected constant time. The reference
+does not time these operations.
+
+### Promoting a meeting
+
+Allow at most $k$ promoted vertices. After a positive explicit call
+with no direct or first-label explanation and no already shared
+promoted vertex, promote the first forward arrival present on the
+reverse side, if space remains. This works for a paid call as well
+as a cached one. Keep the base global successor and one additional
+layer for each nonempty subset of the promoted vertices. A layer
+also hides every column whose reverse cursor has reached a vertex
+of that subset. For each lookup, use exactly the subset reached by
+the current forward cursor. This can change within a row.
+
+Promotion forks existing layers, initializes their local pointers
+from the underlying deletion facts and applies the new permanent
+hiding rule. Copying arbitrary compressed jumps between incomparable
+subsets would be unsafe. Future reverse arrivals update the relevant
+layers. A hidden pair has a common witness, so the same induction
+applies. If all possible deep meeting vertices belong to a set of
+size at most $k$, then $D\le k$. Every cached deep visit must
+promote a previously unused vertex, or it would have been skipped.
+A paid promotion uses one of these vertices too. This conditional
+bound makes no assumption that the first promoted vertex will be
+the most useful one.
+
+This version pays for up to $2^k$ layers. Extra space is
+$O(m+n+E+2^k(n+P))$ including ordered forward arrival lists. The
+work bound with variable parameters is
+$O((m+n+\theta E+D+2^k(n+E))\log(n+1)+kQ)$.
+The scan to select a promoted vertex runs at most $k$ times.
+This is a small fixed-budget design. It does not justify promoting
+an unrestricted number of vertices.
+
+### How many witnesses are needed?
+
+The [fixtures](../bench/vldb/crj/rectangle_proof/activation_shapes.py)
+all have $n$ sources and $n$ targets with unit weights, directed plus
+and all answers true. Counts below price **private BFS events**,
+including list ends. All lower bounds use the most permissive
+retained meeting model.
+
+* **Delayed.** Use $s_i\to x_i\to H\to t_j$ with private $x_i$.
+  Each of $n$ disjoint pairs requires four events. Buying three
+  per forward role and one per reverse role attains $4n$. Once
+  a row reaches $H$ it can skip the remaining group.
+* **Shared.** In the shared bridge above, the forward test alone
+  still makes $(n^2+3n-2)/2$ calls. The symmetric test saves the
+  $\sum_{i=2}^n(i-2)$ calls to columns already reaching $A$,
+  leaving $3n-2$. The membership version still inspects those
+  column ordinals. Promoting $H$ saves the $n-1$ cached deep
+  meetings and leaves $2n-1$ calls.
+* **Barrier.** All sources point to $A$. Use $A\to g\to t_0$ and
+  give $g$ another $2n$ private predecessors ordered before $A$.
+  Every other $t_j$ has exactly two predecessors $d,A$ in that
+  order, where $d$ has no incoming edges. Put $g$ first among
+  the successors of $A$. In every row the first column requires
+  two paired advances. Its reverse role has still not reached $A$.
+  In row one each other column reaches $A$ on its second event,
+  while the row hits that target. Those columns now settle every
+  subsequent row even though the first column is unresolved at
+  the start of each. An immutable skipped prefix per row label can
+  never advance past that first column. Membership takes $n^2$
+  inspections while sparse jumps take $2n-1$. Work is $8n-2$.
+* **Private.** Use $s_i\to x_i\to H\to y_j\to t_j$, all $x_i,y_j$
+  private. The same disjoint-pair proof as for Shared gives $6n$.
+  No role exhausts. With unique first labels, every direct or
+  first-label skip needs a distinct arrival, up to a constant
+  factor. Even with both directions indexed this leaves
+  $n^2-O(E)$ calls. One promoted $H$ suffices for all deep meetings.
+* **Split.** In Private let each $x_i$ point to both $H_0,H_1$ in
+  that order. Give the first half of the $y_j$ predecessor $H_0$
+  only and the others $H_1$ only. The first pivot on the first
+  half cannot skip the second half. There are still
+  $n^2/2-O(E)$ calls with one pivot. Two pivots suffice.
+
+**Barrier optimum.** For $n\ge2$ use three events per forward
+role, one on the first reverse role and two on every other reverse
+role, costing $5n-1$. If all forward prefixes have length at least
+three, each omitted two-event reverse proof on $j>0$ requires
+*every* forward cursor to reach $t_j$ directly. These are distinct
+events beyond depth three and pay for the missing two events. An
+omitted first reverse role also requires another direct arrival
+at $t_0$. If some forward prefix is shorter than three, then
+$R_{t_0}$ must reach $A$ at depth at least $2n+3$, and every other
+reverse role needs at least two events. In addition, each source
+needs a forward first event or a distinct direct discovery in
+$R_{t_1}$ beyond depth two. These disjoint charges total at least
+$5n+1$.
+
+**Split optimum.** For even $n\ge8$ use four events per forward
+role and three per reverse role, costing $7n$. Suppose $q>0$
+forward roles stop before depth four. No such row has reached any
+$y_j$, so all reverse roles need at least three events. Every
+second-half reverse role must also reach all $q$ corresponding
+$x_i$ or their sources. It reaches $H_1$ at depth three, then
+uses an end marker and at least $q$ more events. The excess
+$(n/2)(1+q)$ pays for all $4q$ possibly missing forward events.
+Otherwise all forward roles already have depth four. Each reverse
+role shorter than three requires all forward roles to reach its
+own $y_j$ or $t_j$ beyond depth four, paying for at least three
+missing events each.
+
+### Activation checks
+
+[Run the audit](../bench/vldb/crj/rectangle_proof/activation_checks.py)
+from the repository root. It includes all 9,018 meeting cases from
+the earlier grid, seeded and extended families. The ledger also
+records every increase in ordinal inspections from tracking only
+repeated labels instead of all labels, by family and zero-based
+case index within that family's meeting stream.
+
+```sh
+python3 -B -m unittest discover -s bench/vldb/crj/rectangle_proof -t .
+python3 -B -m "$proof.activation_checks" | cmp - "$out/activation.json"
+```
+
+All 71,870 ordered events agree with retirement in each ablation.
+The [ledger](../bench/results/crj-rectangle-proof/activation.json)
+distinguishes explicit calls, ordinal inspections after the
+successor, local pointer hops and stored distinct local facts.
+These have different costs. A fact can have multiple physical
+copies when pivots are enabled.
+
+| Policy | Explicit | Inspections | Hops | Facts | Cached deep |
+|---|---:|---:|---:|---:|---:|
+| Retire | 11,597 | — | — | — | — |
+| Forward tests | 8,989 | 27,545 | 0 | 0 | 282 |
+| Membership | 7,860 | 27,545 | 0 | 0 | 282 |
+| Repeated labels | 7,860 | 19,604 | 9,601 | 5,298 | 282 |
+| All labels | 7,860 | 15,556 | 14,373 | 11,866 | 282 |
+| One pivot | 7,742 | 15,269 | 14,066 | 11,866 | 164 |
+| Two pivots | 7,668 | 15,083 | 13,876 | 11,866 | 90 |
+
+Restricting the index to repeated labels costs extra inspections
+on **2,933** cases. Conversely, the all-label index pays more
+pointer hops than the inspections it saves over membership on
+these small cases. Many promotions save no visits. The ablation
+measures logical operations, with no implication for elapsed time.
+
+The same audit compares every ablation and an independent explicit
+minimum cut at $n=2,8,128$. The table below reports **only** the
+executed controls at $n=32{,}768$ except duplicate counts. Delayed
+also ran with one pivot, and Barrier with one pivot, with identical
+events and visits and no promotions. The large optima follow the
+formulas above. The audit does not materialize a billion-pair
+oracle or run quadratic control sweeps at that scale.
+
+| Family | Policy | OPT | Events | Explicit | Inspections | Hops |
+|---|---|---:|---:|---:|---:|---:|
+| Shared | All labels | 196,608 | 327,676 | 98,302 | 131,068 | 65,531 |
+| Shared | One pivot | 196,608 | 327,676 | 65,535 | 98,301 | 65,531 |
+| Delayed | Forward tests | 131,072 | 196,608 | 65,535 | 98,303 | 0 |
+| Barrier | All labels | 163,839 | 262,142 | 65,535 | 65,535 | 65,533 |
+| Private | One pivot | 196,608 | 327,676 | 131,065 | 131,065 | 0 |
+| Split | Two pivots | 229,376 | 393,208 | 163,830 | 163,830 | 0 |
+
+### Native positive-skip replay
+
+At native source `3ebbd05ed0fd5d7949d6c09d6bd1e1ab163ddc91`,
+`contact-frontier` implements all-label activation and
+`contact-pivot` allows one promoted vertex. Both are plus-only.
+The [second checker](../bench/vldb/crj/rectangle_proof/activation_dispatch.py)
+expands every ordinal on tiny products, including positions bypassed
+by a compressed pointer. It requires a retained proof for each
+omission at its original position. It reconstructs distinct reverse
+arrival IDs from delivery order and prices the largest accessed ID
+per layer. This also checks the implicit reference on 4,164 known,
+nonempty plus fixtures in both modes.
+
+The [frontier](../bench/results/crj-rectangle-proof/contact-frontier.json)
+and [pivot](../bench/results/crj-rectangle-proof/contact-pivot.json)
+captures each contain 28 weighted embedded controls. Four per
+policy certified in the prelude. Both modes made 40 explicit
+visits, down from 72 with retirement, and both still used 316
+events. No promotion occurred. Both made 64 ordinal inspections
+and 20 local hops. Each complete private capture reproduced on a
+second run with identical checked records.
+
+The [unit receipts](../bench/results/crj-rectangle-proof/activation-units.json)
+cover five positive families at sizes 17 and 127 in both sweeps
+and modes. The two sizes of Split use the integer grouping rule
+$\lfloor2j/n\rfloor$ for zero-based $j$. The earlier even-size
+Split optimum formula is not used here. The checker compares
+the complete implicit and exhaustive reference streams on these
+inputs, then the published aggregate counters from the native unit
+tests. Those tests assert the full weighted scalar separately.
+They do not emit cell-level native traces. All 40 unit receipts
+reproduced on a second run.
+
+| Mode | Cases | Events | Explicit | Ordinal checks | Hops | Promotions |
+|---|---:|---:|---:|---:|---:|---:|
+| Frontier | 20 | 13,176 | 67,672 | 68,238 | 1,122 | 0 |
+| Pivot | 20 | 13,176 | 19,950 | 20,516 | 1,122 | 12 |
+
+At size 127 in row order, visits on Private went from 16,129 to
+501, but Split still took 8,375 after promotion. Delayed and Barrier
+had equal visits with either policy. The static charge increased
+even on the no-promotion cases. On this 64-bit build it is
+$512+16m+8g+36l$ bytes with $g$ first-label groups and $l$ live
+columns before preclosing. Pivot adds $12l$. Each layer uses a
+separate vector of four-byte links indexed by dense arrival ID,
+growing to powers of two with a minimum of four entries on first
+access. The resulting jump charges ranged from zero to 2,048 bytes
+in these unit runs. No growth was denied in the captures. A denied
+shortcut still permits individual membership tests, but the local
+hop bound above relies on storing the compressed pointers. These
+accounting checks do not measure peak process memory or latency.
+
+Use the same capture variables as above, with the newer native
+checkout and its corresponding workers.
+
+```sh
+for policy in frontier pivot
+do
+    python3 -B -m "$proof.capture_weighted" "$private/$policy" \
+        --factor "contact-$policy" --root "$native" --worker "$worker" \
+        --profile "$profile" --library "$library"
+    python3 -B -m "$proof.contact_traces" "$private/$policy" \
+        --policy "$policy" | cmp - "$out/contact-$policy.json"
+done
+"$unit" path::crj::rectangle::tests::contact::activation:: --nocapture \
+    > "$private/activation.log"
+python3 -B -m "$proof.activation_units" "$private/activation.log" \
+    | cmp - "$out/activation-units.json"
+```

@@ -81,7 +81,9 @@ if __name__ == "__main__":
     parser.add_argument("--worker", type=Path, required=True)
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--library", type=Path, required=True)
-    parser.add_argument("--factor", choices=("cells", "contact", "contact-live", "contact-groups"), default="cells")
+    choices = ("cells", "contact", "contact-live", "contact-groups", "contact-retire",
+               "contact-frontier", "contact-pivot")
+    parser.add_argument("--factor", choices=choices, default="cells")
     args = parser.parse_args()
     capture(args.root.resolve(), args.output.resolve(), args.worker.resolve(),
             args.profile.resolve(), args.library.resolve(), args.factor)
