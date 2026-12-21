@@ -356,3 +356,25 @@ root run
 a=bench/results/runtime-accounting/flow
 python3 -B -m bench.vldb.component_flow.refine replay "$a/minimax-plan.json" "$a/raw.jsonl.gz" "$a/minimax.jsonl.gz" | cmp - "$a/minimax-summary.json"
 ```
+
+## Continuous checks
+
+CI pins SHA-256 of both registration documents and both summaries,
+regenerates the input digests, reaggregates every archived line and
+checks both uncompressed stream hashes. The commitments live in
+[receipts.py](../bench/vldb/component_flow/receipts.py) under Git
+revision history. They detect drift without authenticating a human
+signer. The two complete algorithm replays above remain separate.
+
+Five short tests cover ordering, clipping, infinite termination,
+support, grouping, adversarial finite prices and explicit coin trees.
+During test authoring one full-exposure expected price was set to 7
+instead of 8. The fixture has two startup requests, two paid primary
+moves and **two** complete groups of two probes each. The corrected
+test counts all fixed postings on both visits. The earlier stream
+checks and the model were unchanged.
+
+```sh
+python3 -B -m unittest bench.vldb.component_flow.test_flow
+python3 -B -m bench.vldb.component_flow.receipts
+```
