@@ -117,3 +117,56 @@ both directions against a direct pairwise oracle on every four-row
 sequence with two keys and three values, ordered output and COUNT
 comparisons against ordinary evaluation, unsafe shapes, mixed types,
 an exact reservation boundary, interruption and a late storage error.
+
+## Diagnostic registration
+
+Use the SP²Bench graphs and request framing from [the existing panel](README.md).
+Compare the same raw-ID binary with the control absent and set to 1.
+The graph builder is fixed at
+`6970eab1b94a4c56be38da709698a2d6f0930c3f`, four external index orders
+and no storage experiments. Verify files before and after each scale.
+A third run with the control enabled records plan and budget data.
+The instrumented run is separate from both primary arms. Preserve
+each failure and make no timing comparison on this shared host.
+
+| Scale | Arm order | Queries per fresh worker |
+|---|---|---|
+| 10k | off, on, traced | Original Q6, COUNT mirror |
+| 100k | on, off, traced | Original Q6, COUNT mirror |
+| 1M | off, on, traced | Original Q6, COUNT mirror |
+
+Each worker has a single Rayon thread, a 64 MiB cache, a 128 MiB query
+budget, a three-second engine deadline, a five-second client deadline,
+500,000 rows, a 64 MiB serialized body cap and a sampled 64 MiB scratch
+guard. SELECT uses the pinned original request digest
+`311653d4d447266e8d6e90208cd943c03e79e0128a76195d64daca4117a8785b`.
+Replacing only the projection by a global COUNT(*) gives digest
+`2afb78a7cdf2ad9b29fe6ad194263a00f1188af6b91f413e8ba68d924c66047d`.
+Check the complete unordered typed SELECT bag against the archived
+graph-derived answer and the single typed integer against its cardinality.
+Only SELECT is an original benchmark query. Independent Turtle scans
+also count the left and right bags, possible pairs, same-key pairs,
+pairs satisfying the condition, tied winning groups and final rows.
+These are logical cardinalities. Engine counters need not equal the
+potential pair count when an evaluation aborts or uses another plan.
+
+The following commands use a prepared SP²Bench graph directory, the pinned
+loader folder with revision and checksums, and a fresh worker directory.
+The loader and worker are built from different revisions. Both arms
+read the same verified files at each scale.
+
+```sh
+mkdir "$worker"
+git rev-parse HEAD > "$worker/revision"
+cargo +1.100.0 build --release --locked --manifest-path bench/vldb/wdbench/Cargo.toml \
+  --features runtime-probe --bin wdbench-ids --target-dir "$worker/target"
+cp "$worker/target/release/wdbench-ids" "$worker/"
+(cd "$worker" && shasum -a 256 revision wdbench-ids > checksums)
+uv run --isolated --with pyoxigraph==0.5.13 python -B bench/vldb/sp2/extrema.py report.json --run "$graphs" "$loader" "$worker" "$private"
+python3 -B bench/vldb/sp2/extrema.py report.json
+```
+
+The private directory retains all supervised attempts. The public report
+contains normalized outcomes, graph and binary digests, typed answer
+signatures, and the two diagnostic ledgers per graph. It excludes source
+requests, row contents, file paths and elapsed times.
