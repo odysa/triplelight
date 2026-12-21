@@ -1,0 +1,280 @@
+//! One independent diagnostic process. Inputs are training-only. All
+//! timings include answer consumption, separate from serialization.
+#[path = "mod.rs"]
+mod adaptive;
+#[path = "../contract.rs"]
+mod contract;
+#[path = "../operations.rs"]
+mod operations;
+#[path = "../permutations.rs"]
+mod permutations;
+use adaptive::{Policy, Relation, Strategy};
+use contract::{Index, Triple, Work, ORDERS};
+use operations::{aggregate, contains, forward, neighbors, predicates, reverse, scan, triangles};
+use permutations::Copies;
+use std::{collections::BTreeMap, fs, hint::black_box, time::Instant};
+
+fn source(name: &str) -> Vec<Triple> {
+    let mut rows = Vec::new();
+    match name {
+        "dense" => {
+            for s in 0..1000 {
+                for o in 0..1000 {
+                    rows.push([s, 0, o]);
+                }
+            }
+        }
+        "hubs" => {
+            for k in 0..2000 {
+                for i in 0..64 {
+                    for j in 0..64 {
+                        if i < 4 || j < 4 {
+                            rows.push([64 * k + i, 0, 64 * k + j]);
+                        }
+                    }
+                }
+            }
+        }
+        "random" => {
+            for s in 0..62500u64 {
+                let mut group = [[0u64; 3]; 16];
+                for (j, row) in group.iter_mut().enumerate() {
+                    let p = j as u64 / 4;
+                    let base = mix(s.wrapping_mul(4) + p);
+                    let o = (base + (j as u64 % 4) * 104729) % 62501;
+                    *row = [s, p, o];
+                }
+                group.sort_unstable();
+                rows.extend(group);
+            }
+        }
+        "repeated" => {
+            for s in 0..31250u64 {
+                let base = 32 * ((s / 73) % 256);
+                for j in 0..32 {
+                    rows.push([s, 0, base + j]);
+                }
+            }
+        }
+        file => {
+            let bytes = fs::read(file).unwrap();
+            let (blocks, tail) = bytes.as_chunks::<24>();
+            assert!(tail.is_empty());
+            rows = blocks
+                .iter()
+                .map(|rec| {
+                    std::array::from_fn(|i| {
+                        u64::from_le_bytes(rec[8 * i..8 * i + 8].try_into().unwrap())
+                    })
+                })
+                .collect();
+        }
+    }
+    assert!(!rows.is_empty() && rows.windows(2).all(|w| w[0] < w[1]));
+    rows
+}
+
+fn mix(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9e3779b97f4a7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+    z ^ (z >> 31)
+}
+
+fn trace(rows: &[Triple], n: usize, seed: u64) -> Vec<Triple> {
+    (0..n)
+        .map(|i| {
+            // One hot request in four. The two seeds differ. The eight
+            // high-demand endpoints are shared by design.
+            let x = mix(seed + i as u64);
+            let slot = if i % 4 == 0 { mix(x % 8) } else { x };
+            rows[slot as usize % rows.len()]
+        })
+        .collect()
+}
+
+#[derive(Default)]
+struct Digest {
+    hash: u64,
+    count: u64,
+}
+
+impl Digest {
+    fn word(&mut self, v: u64) {
+        self.hash = (self.hash ^ v)
+            .rotate_left(23)
+            .wrapping_mul(0x9e3779b97f4a7c15);
+    }
+
+    fn id(&mut self, v: u64) -> bool {
+        self.count += 1;
+        self.word(v);
+        true
+    }
+
+    fn row(&mut self, r: Triple) -> bool {
+        self.word(r[0]);
+        self.word(r[1]);
+        self.id(r[2])
+    }
+}
+
+fn batch(name: &str, n: usize, mut run: impl FnMut(usize, &mut Work, &mut Digest)) {
+    let mut times = Vec::with_capacity(n);
+    let mut checksum = Digest::default();
+    let mut work = Work::default();
+    for i in 0..n {
+        let start = Instant::now();
+        run(black_box(i), &mut work, &mut checksum);
+        black_box(&checksum);
+        times.push(start.elapsed().as_nanos());
+        checksum.word(i as u64);
+        checksum.word(checksum.count);
+    }
+    let Work {
+        read_bytes,
+        decoded,
+        buffered,
+        sorted,
+    } = work;
+    let Digest { hash, count } = checksum;
+    println!(
+        r#"{{"op":"{name}","ns":{times:?},"bytes":{read_bytes},"decoded":{decoded},"sorted":{sorted},"buffered":{buffered},"results":{count},"hash":{hash}}}"#
+    );
+}
+
+fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T) {
+    let start = Instant::now();
+    let built = build(black_box(rows));
+    let build_ns = start.elapsed().as_nanos();
+    let size = built.size();
+    let start = Instant::now();
+    let mut image = Vec::new();
+    built.write(&mut image).unwrap();
+    let write_ns = start.elapsed().as_nanos();
+    let total = image.len();
+    assert_eq!(
+        total as u64,
+        size.payload + size.replicas + size.navigation + size.framing
+    );
+    drop(built);
+    let start = Instant::now();
+    let index = T::open(&image).unwrap();
+    let open_ns = start.elapsed().as_nanos();
+    assert_eq!(size, index.size());
+    let contract::Size {
+        payload,
+        navigation,
+        replicas,
+        framing,
+    } = size;
+    println!(
+        r#"{{"engine":"{}","metered":{},"rows":{},"build_ns":{build_ns},"write_ns":{write_ns},"open_ns":{open_ns},"bytes":{total},"payload":{payload},"navigation":{navigation},"replicas":{replicas},"framing":{framing}}}"#,
+        T::NAME,
+        T::METERED,
+        rows.len()
+    );
+    drop(image);
+    let keys = trace(rows, q, 0x8840628);
+    for (n, order) in ORDERS.into_iter().enumerate() {
+        let name = ["spo", "sop", "pso", "pos", "osp", "ops"][n];
+        batch(name, 1, |_, w, h| {
+            index.visit(order, &[], 0, None, w, &mut |r| h.row(r))
+        });
+    }
+    batch("contains", q, |i, w, h| {
+        let mut r = keys[i];
+        if i % 3 == 0 {
+            r[2] ^= 0x8000000000000000;
+        }
+        h.id(u64::from(contains(&index, r, w)));
+    });
+    batch("seek", q, |i, w, h| {
+        let [s, p, o] = keys[i];
+        if let Some(r) = index.seek(ORDERS[0], &[s, p], o, w) {
+            h.row(r);
+        }
+    });
+    batch("fwd", q, |i, w, h| {
+        let [s, p, _] = keys[i];
+        neighbors(&index, forward(s, p), w, &mut |v| h.id(v));
+    });
+    batch("rev", q, |i, w, h| {
+        let [_, p, o] = keys[i];
+        neighbors(&index, reverse(o, p), w, &mut |v| h.id(v));
+    });
+    batch("predicates", q, |i, w, h| {
+        let [s, _, o] = keys[i];
+        neighbors(&index, predicates(s, o), w, &mut |v| h.id(v));
+    });
+    batch("pattern", q, |i, w, h| {
+        let [s, _, _] = keys[i];
+        scan(&index, [Some(s), None, None], w, &mut |r| h.row(r));
+    });
+    batch("count", q, |i, w, h| {
+        let [_, p, o] = keys[i];
+        h.id(index.count(ORDERS[5], &[o, p], w));
+    });
+    batch("intersect", q, |i, w, h| {
+        let [s, p, _] = keys[i];
+        let [t, a, _] = keys[(i + 1) % q];
+        index.intersect(forward(s, p), forward(t, a), w, &mut |v| h.id(v));
+    });
+    batch("intersect_count", q, |i, w, h| {
+        let [s, p, _] = keys[i];
+        let [t, a, _] = keys[(i + 1) % q];
+        h.id(index.intersect_count(forward(s, p), forward(t, a), w));
+    });
+    batch("join", q.min(4), |i, w, h| {
+        let [s, p, _] = keys[i];
+        triangles(&index, s, [p, p, p], w, &mut |x, y| {
+            h.word(x);
+            h.id(y)
+        });
+    });
+    batch("aggregate", q.min(4), |i, w, h| {
+        let [s, p, _] = keys[i];
+        let n = aggregate(&index, s, [p, p, p], w);
+        h.word((n >> 64) as u64);
+        h.id(n as u64);
+    });
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let data = args.next().unwrap();
+    let arm = args.next().unwrap();
+    let q = args.next().unwrap().parse::<usize>().unwrap();
+    assert!(args.next().is_none() && q > 0);
+    let rows = source(&data);
+    match arm.as_str() {
+        "one" => panel::<Copies<1>>(&rows, q, Copies::build),
+        "cyclic" => panel::<Copies<3>>(&rows, q, Copies::build),
+        "six" => panel::<Copies<6>>(&rows, q, Copies::build),
+        "auto" => panel::<Relation>(&rows, q, Relation::build),
+        "sparse" | "tiled" | "trained" | "copy" => panel::<Relation>(&rows, q, |rows| {
+            let strategy = if arm == "sparse" {
+                Strategy::Sparse
+            } else {
+                Strategy::Tiled
+            };
+            let options = Policy {
+                strategy,
+                replicas: arm == "copy",
+                ..Policy::default()
+            };
+            if matches!(arm.as_str(), "sparse" | "tiled") {
+                return Relation::with_policy(rows, options, |_, _, _| 1);
+            }
+            let mut heat = BTreeMap::<_, u16>::new();
+            for [s, p, o] in trace(rows, 4096, 0x154837) {
+                *heat.entry((p, false, s)).or_default() += 1;
+                *heat.entry((p, true, o)).or_default() += 1;
+            }
+            Relation::with_policy(rows, options, |p, r, id| {
+                heat.get(&(p, r, id)).copied().unwrap_or(0)
+            })
+        }),
+        _ => panic!("unknown arm"),
+    }
+}
