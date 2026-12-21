@@ -68,6 +68,41 @@ pub(in crate::adaptive) struct Axis {
     representatives: Option<Representatives>,
 }
 
+/// The count operator can consume an event column in its native
+/// run order without asking for a dictionary or inverse matrix.
+pub(super) enum Column {
+    Labels(Axis),
+    Events(Occurrences),
+}
+
+pub(super) struct Occurrences {
+    first: u64,
+    gaps: Packed,
+}
+
+impl Occurrences {
+    pub(super) fn sweep(&self, w: &mut Work) -> impl ExactSizeIterator<Item = u64> + '_ {
+        w.read_bytes += 8;
+        self.gaps.sweep(w)
+    }
+
+    pub(super) fn offset(&self, slot: usize, w: &mut Work) -> u64 {
+        self.gaps.get(slot, w)
+    }
+
+    /// Check after a complete pass and before translating any offset.
+    pub(super) fn base(&self, min: u64, max: u64) -> io::Result<u64> {
+        let tail = self.gaps.len * self.gaps.width % 64;
+        guard(
+            min == 0
+                && self.first.checked_add(max).is_some()
+                && 64 - max.leading_zeros() as usize == self.gaps.width
+                && (tail == 0 || self.gaps.words.last().unwrap() >> tail == 0),
+        )?;
+        Ok(self.first)
+    }
+}
+
 /// Estimates and uncharged bounds for planning. Actual lookups
 /// and sweeps go through Axis and debit the caller's work meter.
 pub(in crate::adaptive) struct Header<'a>(&'a Axis);
@@ -204,11 +239,8 @@ impl Axis {
 
     /// Sort only slot IDs. Compact one representative of every distinct
     /// offset into the front of the same order buffer and scatter ranks.
-    fn generate(
-        first: u64,
-        gaps: Packed,
-        usage: &mut Synthesis,
-    ) -> io::Result<(Self, Option<Vec<u8>>)> {
+    fn generate(values: Occurrences, usage: &mut Synthesis) -> io::Result<(Self, Option<Vec<u8>>)> {
+        let gaps = &values.gaps;
         let n = gaps.len;
         let mut work = Work::default();
         let mut order: Vec<_> = (0..n).map(|i| i as u8).collect();
@@ -227,13 +259,8 @@ impl Axis {
             }
             ranks[usize::from(slot)] = (nlabels - 1) as u8;
         }
-        let last = prev.unwrap();
-        let tail = n * gaps.width % 64;
-        guard(
-            first.checked_add(last).is_some()
-                && 64 - last.leading_zeros() as usize == gaps.width
-                && (tail == 0 || gaps.words.last().unwrap() >> tail == 0),
-        )?;
+        values.base(0, prev.unwrap())?;
+        let Occurrences { first, gaps } = values;
         order.truncate(nlabels);
         let representatives = Some(Representatives::new(order.into_boxed_slice(), gaps.width));
         usage.fragment(n, nlabels, work.read_bytes);
@@ -252,6 +279,13 @@ impl Axis {
         n: usize,
         usage: &mut Synthesis,
     ) -> io::Result<(Self, Option<Vec<u8>>)> {
+        match Self::read(src, n)? {
+            Column::Labels(axis) => Ok((axis, None)),
+            Column::Events(values) => Self::generate(values, usage),
+        }
+    }
+
+    pub(super) fn read(src: &mut Input, n: usize) -> io::Result<Column> {
         let first = src.u64()?;
         let count = src.u32()?;
         let tag = src.u8()?;
@@ -259,7 +293,10 @@ impl Axis {
         if tag & 128 != 0 {
             let width = usize::from(tag & 127);
             guard(count == n && n <= 256 && width > 0)?;
-            return Self::generate(first, Packed::body(src, n, width)?, usage);
+            return Ok(Column::Events(Occurrences {
+                first,
+                gaps: Packed::body(src, n, width)?,
+            }));
         }
         let gaps = Packed::body(src, count, usize::from(tag))?;
         guard(gaps.get(0, &mut Work::default()) == 0)?;
@@ -278,14 +315,11 @@ impl Axis {
                 .and_then(|n| n.checked_add(gaps.get(last, &mut Work::default())))
                 .is_some(),
         )?;
-        Ok((
-            Self {
-                first,
-                gaps,
-                representatives: None,
-            },
-            None,
-        ))
+        Ok(Column::Labels(Self {
+            first,
+            gaps,
+            representatives: None,
+        }))
     }
 }
 

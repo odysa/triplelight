@@ -315,6 +315,27 @@ impl Matrix {
         }
     }
 
+    /// Read only the authoritative run boundaries. The caller scans
+    /// the packed values to validate the strict order within each run.
+    pub(super) fn boundaries<'a>(
+        src: &mut Input<'a>,
+        n: usize,
+        major: usize,
+        labels: usize,
+        w: &mut Work,
+    ) -> io::Result<impl ExactSizeIterator<Item = bool> + 'a> {
+        let tag = src.u8()?;
+        let bits = position::Positions::boundaries(src, n, tag, major, labels)?;
+        w.read_bytes += 1 + bits.len() as u64;
+        Ok((0..n).map(move |i| {
+            if bits.is_empty() {
+                (i + 1).is_multiple_of(n / labels)
+            } else {
+                bits[i / 8] & (1 << (i % 8)) != 0
+            }
+        }))
+    }
+
     pub(super) fn open(
         src: &mut Input,
         dims: [usize; 2],

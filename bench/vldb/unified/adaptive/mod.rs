@@ -11,7 +11,7 @@ mod query;
 pub(crate) use query::{Access, Owners, Registry, Residency, Stored};
 mod routing;
 mod streamed;
-pub(crate) use packed::Synthesis;
+pub(crate) use packed::{Natural, Synthesis};
 mod tiles;
 
 use crate::contract::{Index, Order, Size, Triple, Work};

@@ -2,6 +2,8 @@
 //! so we pack label minus first label minus position. A consecutive
 //! interval has zero-width gaps, including intervals ending at u64::MAX.
 mod axis;
+mod margins;
+pub(crate) use margins::Natural;
 #[cfg(test)]
 mod tests;
 use super::image::{guard, Field, Input, Sink};

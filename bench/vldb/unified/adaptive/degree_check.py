@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import heapq
 
 import page_check
+import natural_check
 from panel import require
 
 MASK=(1<<64)-1
@@ -61,6 +62,7 @@ class Node:
     group:tuple|None=None
     side:int|None=None
     d:int=0
+    profiles:tuple=()
 
     @classmethod
     def page(cls,children):
@@ -82,10 +84,15 @@ class Node:
 class Tree:
     def __init__(self):
         self.leaves=[]
+        self.profiles=()
+
+    def capture(self,profiles):
+        self.profiles=profiles
 
     def observe(self,rows,entry,group,axis,count):
         self.leaves.append(Node(rows,entry.low,entry.high,entry.length,
-                                group=group,side=axis,d=count))
+                                group=group,side=axis,d=count,profiles=self.profiles))
+        self.profiles=()
 
     def levels(self):
         nodes=self.leaves
@@ -95,7 +102,7 @@ class Tree:
             nodes=[Node.page(nodes[i:i+64]) for i in range(0,len(nodes),64)]
             yield nodes
 
-    def forecast(self,truth,k):
+    def forecast(self,truth,k,natural=False):
         levels=list(self.levels())
         root=levels[-1][0]
         for sample in truth:
@@ -106,8 +113,12 @@ class Tree:
             bound=2+2*k*depth[0]
             heads=2+2*(depth[0]+1)+128*sum(d+1 for d in depth[1:])
             axis=128*k*(depth[1]+1)
-            yield dict(bound=bound,heads=heads,labels=axis,depth=depth,
-                       by_mode={m:estimate(root,legs,m) for m in MODES})
+            usage=natural_check.bill() if natural else None
+            prices={m:estimate(root,legs,m,usage if m=="infer" else None) for m in MODES}
+            result=dict(bound=bound,heads=heads,labels=axis,depth=depth,by_mode=prices)
+            if natural:
+                result["natural"]=dict(usage)
+            yield result
 
 
 def overlap(leaves,legs):
@@ -124,7 +135,7 @@ def overlap(leaves,legs):
     return peak
 
 
-def estimate(root,legs,mode):
+def estimate(root,legs,mode,usage=None):
     """Simulate masks top down without reproducing the Rust scheduler."""
     bill=Counter(directory=28,images=0,leaves=0,axis_pages=0,axis_bytes=0,
                  axis_ids=0,descriptor_rows=0,owner_rows=0,seeks=1,separated=0,coalesced=0)
@@ -134,6 +145,9 @@ def estimate(root,legs,mode):
         if not node.children:
             bill["leaves"]+=1
             bill["images"]+=node.size
+            if usage is not None:
+                for profile in node.profiles:
+                    profile.add(set(request),usage)
             return
         bill["directory"]+=node.size
         pages=set()
