@@ -1600,3 +1600,141 @@ python3 "$U/object_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D
 
 Build both binaries from A41 following A40. Each script without
 arguments checks the associated archive.
+
+## A42. Matching two short projections at rank cuts
+
+A42 (`c8cfa7d0689b954c94e45c5376529ffb4568ca4b`) asks whether two
+short rank paths can replace one long directional path. It exposes
+a measurable cost of maintaining opposing block counts. Results reject
+this design on the current training data.
+
+Let i enumerate PSO edges and j enumerate OPS edges. Let `K = 2^d`,
+`1 ≤ d ≤ 15`, `b = ceil(n/K)`, `h = w(b)`. Store both endpoint
+delimiters and two h-level MSD projections. Store `U[i] = floor(j/K)`
+and `V[j] = floor(i/K)`. No projection includes the opposite low bits.
+A tile `(a,c)` consists of all pairs with block numbers a and c.
+It forms a contiguous span of U terminals under label c and a
+contiguous span of V terminals under label a. This follows from
+stability and the contiguity of every input block. The spans have the
+same length q, at most K. Their two local orders are related by a
+permutation π. There is one physical matching per tile.
+
+```mermaid
+flowchart LR
+  subgraph A41
+    O[Object intervals] --> T[PS ordinal projection]
+    T --> PS[PS row labels]
+  end
+  subgraph A42
+    R[PS intervals] --> U[Object block labels]
+    J[Object intervals] --> V[PS block labels]
+    U --> A[PS ordered tile]
+    V --> B[Object ordered tile]
+    A <-->|Two reflections| B
+  end
+```
+
+**Matching proof.** Start each cycle at its least position. Write it
+as `v_0 ... v_(k-1)` with `π(v_t) = v_(t+1)`, subscripts modulo k.
+Reflections F and G map t to `1−t` and `2−t` respectively. Each
+reflection is an involution, `G(F(v_t)) = v_(t+1)`, and
+`F(G(v_t)) = v_(t−1)`. Store signed displacements only at positions
+of nontrivial cycles. Any such position stays in the marked set after
+either step, so a single mask names both streams. Group 64 marked
+positions per page with independently packed zigzag widths. Two rank
+probes and at most four packed words suffice. The factorization itself
+is [classical](https://arxiv.org/abs/1202.5319). Compressed permutation
+access in both directions also has substantial
+[prior art](https://arxiv.org/abs/0902.1038).
+
+**Cut proof.** Within one endpoint list the opposite edge positions
+are strictly increasing, including across block boundaries. For target
+cut z, split the list into smaller, equal and greater block labels by
+projecting `floor(z/K)`. Only equal labels need refinement. For the
+kth such occurrence, the source ordinal is the list start plus the
+number of smaller labels plus k. Hence its source block a is known
+even when the equal labels span several source blocks. Let x and y be
+the two tile starts computed as `U.boundary(aK,c)` and
+`V.boundary(cK,a)`. A U terminal t maps to `y + π(t−x)`. Its true
+opposing ordinal is below z exactly when that terminal is below
+`V.boundary(z,a)`. Stability proves this last equivalence. The
+condition is monotone in k because the original list was sorted.
+Binary search therefore recovers the exact cut even though π can be
+nonmonotone and a can change. The reverse proof swaps the projections
+and reverses the reflections. No inverse wavelet select is needed for
+the comparison. Endpoint delimiters still use select.
+
+A cut costs `O((h+1)(1+log(1+q')))` rank or word operations, where
+`q' ≤ K` is the matching block-label frequency in the endpoint list.
+Reporting an endpoint still pays one h-level inverse walk. The direct
+join scans the shorter side and uses rank cuts on the other side.
+Full POS synthesis can visit P times O pairs. Query scratch consists
+of scalar state apart from the existing SOP and OSP transpositions.
+Construction uses stable counts, one temporary within-block offset per
+edge, object and block counters and `O(K)` temporary cycle space.
+Counting and matching take `O(n+K+O)` work before matrix construction.
+The two temporary label arrays and matrix construction buffers scale
+with n. This remains an in-memory builder.
+
+**Physical accounting.** In `TLSUCC12` the increment over A1 is exactly
+`16 + (2 + 2h − w(O))V(n) + 8ceil(M/64) + L` bytes, with M moved
+positions and L packed page bytes including padding. Every tile count
+can be inferred from either projection. The common count table carries
+at most `log2 binomial(n+b²−1,b²−1)` bits by stars and bars, with
+row and column totals further constraining it. The image writer charges
+the entire second projection including its samples to replica bytes,
+a conservative upper bound on that overlap. Most of the second stream
+also carries essential information. Recovering the association from
+either projection alone is generally impossible. For example, with
+two PS positions in one block, two object blocks of size two and all
+positions distinct, assigning the other source block to different
+positions inside a destination block changes V while U and the
+singleton tile matchings can stay unchanged.
+
+The [32 builds and four panels](../bench/vldb/unified/succinct/results/paired-a42/)
+compare d equal to 6, 12, 15 and the balanced
+`min(15,ceil(w(n)/2))`. At 10M, balanced coincides with 12 and their
+images are byte-identical. Both took 2.31–2.32 user CPU seconds.
+Peak process RSS was 893–903 MB. All four choices lost on image size
+on every input. Balanced stored 51,204,240 bytes at 10M compared with
+32,695,584 for A1. Its replica upper bound was 16,875,072 bytes.
+
+| Input | A1 B | Best paired B | Balanced B | M balanced |
+|---|---:|---:|---:|---:|
+| Ontology | 195624 | 303272 | 308448 | 50285 |
+| Citations | 805456 | 1391136 | 1391136 | 255688 |
+| 1M repeated | 1547200 | 3234800 | 3234800 | 0 |
+| 1M sparse | 15899696 | 16526416 | 16526416 | 380514 |
+| 10M split | 32695584 | 51204240 | 51204240 | 6594427 |
+
+Even zero moved positions on repeated leaves a loss of over 2× because
+the endpoint universe is much smaller than the edge universe. Medians
+of round p50s on heavy COUNT, in microseconds, retain the same controls,
+primer and 128 probes per cell as A41. The machine was shared and the
+first rotation overlapped local checks. These are diagnostic results.
+
+| Input and order | A1 | A41 direct | d6 | Balanced | d12 | d15 | Native |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ontology POS | 97.08 | 5.71 | 153.73 | 144.69 | 175.00 | 137.19 | 4.71 |
+| Ontology SPO | 1.65 | 10.65 | 11.73 | 9.83 | 7.69 | 5.77 | 1.50 |
+| Citations POS | 524.92 | 42.17 | 902.13 | 943.33 | 1030.83 | 1010.04 | 17.13 |
+| Citations SPO | 16.67 | 260.69 | 332.65 | 301.60 | 312.13 | 304.69 | 7.06 |
+
+The two extra tile rank walks and repeated boundary refinement dominate.
+The balanced six scans on citations took 726–807 ms apiece. The
+independent Python parser recovered both delimiters and every projected
+label on both real inputs, checked both involution laws and sorted each
+tile by actual target position to verify the complete mapping. The
+96 Rust tests include every permutation up to eight positions, partial
+blocks, 32,768-element cycles and crossing endpoint cuts. All five
+262-case independent modes passed.
+
+Use `TL_SUCCINCT_AXIS=paired` or `paired-6` through `paired-15`
+(explicit widths 1 to 15 are supported). A42 keeps A41 direct as a
+control. Build the two binaries from A42 and run
+
+```sh
+python3 "$U/pair_panel.py" --builder "$BUILDER" --driver "$REVERSE" --data "$D" --output NEW_ROTATIONS
+```
+
+Running without arguments checks all stored totals and rotations.
