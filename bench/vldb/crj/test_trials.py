@@ -48,7 +48,7 @@ class CheckTrials(unittest.TestCase):
                 self.assertFalse(any(k.startswith(("TL_CRJ_FRAME", "TL_CRJ_FRONTIER")) for k in env))
 
     def test_ordinal_replay_selects_only_a_staged_scheduler(self):
-        for layout in ("plain", "suffix", "slot", "slotbits"):
+        for layout in ("plain", "suffix", "slot", "slotbits", "linked", "minority"):
             for name in ("1", "4", "-sink1", "-bid1-events", "-bid4-4", "-cycle-priced4"):
                 arm = layout+name
                 self.assertEqual(controls(arm)["crj"], arm)
