@@ -59,7 +59,7 @@ class _Axis:
 
 
 class _Run:
-    def __init__(self, graph, left, right, inverse, width, layout, cap, join):
+    def __init__(self, graph, left, right, inverse, width, layout, cap, join, *, slots=None):
         self.stats = Counter(calls=0, paused=0, omitted=0, closed_pairs=0, stripe_pairs=0)
         self.meet = join(width, self.stats) if join else None
 
@@ -71,7 +71,7 @@ class _Run:
 
         self.view = _View([[tape(d, i, key) for i, key in enumerate(keys)]
                            for d, keys in enumerate((left, right))])
-        ctor = Links if layout == "links" else Packed
+        ctor = slots or (Links if layout == "links" else Packed)
         self.axes = [_Axis(tapes, weights, ctor, width, self.stats)
                      for tapes, weights in zip(self.view.axes, (left, right))]
         self.selected = []
