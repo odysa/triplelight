@@ -1,0 +1,10 @@
+Local S2 after 11 passed and 1 ignored, before the next Rust gate
+Available KiB 15622704
+Guard KiB 15728640
+Short on local space
+Retried the stopped Clippy, V6 and deslop sequence with 17587940 KiB free.
+
+First ad-hoc comparison print after checking the synthetic V5 price cells
+KeyError: 'partial_peak'
+The diagnostic print looked in work instead of placement.
+The checked stream_controls.py replays all six existing receipts without rerunning the executable.

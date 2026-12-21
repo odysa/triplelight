@@ -1,0 +1,39 @@
+{
+  "binary_sha256": "32742f50b62e2622b65ff83c729f8ffe9bfa2b33cbe6990ba278822c7ec90eb8",
+  "graph": "citations-v6",
+  "host": {
+    "boot_sha256": "13b4eb3536e1188fe647c1a4e74b8a1c4ed05ffd51958a9e38c738edcd3437e2",
+    "kernel": "27.0.0",
+    "machine": "arm64",
+    "system": "Darwin"
+  },
+  "revision": "b9fda48ccb614179e32296be0e5f138c94e5267a",
+  "run": {
+    "adaptive": "all",
+    "block_in": 0,
+    "block_out": 0,
+    "exit_code": 0,
+    "major_faults": 0,
+    "peak_rss_bytes": 2408448,
+    "raw": "pos_stream decision=admit budget=268435456 fixed=693808 rows=352807 blocks=1379 predicates=1 pso_decoded=549 stage=0 spills=0\npos_price scenario=unpriced ordered=true scatter=true\npos_cost arm=independent stored=724971 primary=13374785 extents=23180 references=0 donor=0 requests=0 score=724971000\npos_cost arm=scatter stored=30338 primary=538230 extents=23180 references=1379 donor=13366104 requests=24465 score=30338000\npos_cost arm=ordered stored=30338 primary=538230 extents=23180 references=1379 donor=13366104 requests=24465 score=30338000\npos_price scenario=light ordered=true scatter=true\npos_cost arm=independent stored=724971 primary=13374785 extents=23180 references=0 donor=0 requests=0 score=2655857500\npos_cost arm=scatter stored=336591 primary=8727739 extents=23180 references=796 donor=4840926 requests=8906 score=2514859100\npos_cost arm=ordered stored=336591 primary=8727739 extents=23180 references=796 donor=4840926 requests=8906 score=2514859100\npos_price scenario=heavy ordered=true scatter=true\npos_cost arm=independent stored=724971 primary=13374785 extents=23180 references=0 donor=0 requests=0 score=15583276000\npos_cost arm=scatter stored=675191 primary=13235741 extents=23180 references=150 donor=147290 requests=346 score=15563886000\npos_cost arm=ordered stored=675191 primary=13235741 extents=23180 references=150 donor=147290 requests=346 score=15563886000\npos_price scenario=highcall ordered=true scatter=true\npos_cost arm=independent stored=724971 primary=13374785 extents=23180 references=0 donor=0 requests=0 score=20033836000\npos_cost arm=scatter stored=718559 primary=13368373 extents=23180 references=21 donor=6874 requests=21 score=20033262000\npos_cost arm=ordered stored=718559 primary=13368373 extents=23180 references=21 donor=6874 requests=21 score=20033262000\npos_price scenario=light_transfer ordered=true scatter=true\npos_cost arm=independent stored=724971 primary=13374785 extents=23180 references=0 donor=0 requests=0 score=2062449500\npos_cost arm=scatter stored=30338 primary=538230 extents=23180 references=1379 donor=13366104 requests=24465 score=1420771400\npos_cost arm=ordered stored=30338 primary=538230 extents=23180 references=1379 donor=13366104 requests=24465 score=1420771400\npos_price scenario=transfer ordered=true scatter=true\npos_cost arm=independent stored=724971 primary=13374785 extents=23180 references=0 donor=0 requests=0 score=14099756000\npos_cost arm=scatter stored=193423 primary=5659074 extents=23180 references=1066 donor=8034307 requests=14684 score=13886804000\npos_cost arm=ordered stored=193423 primary=5659074 extents=23180 references=1066 donor=8034307 requests=14684 score=13886804000\npos_placement payload=30338 local=724971 partial_peak=1\npos_verified rows=352807 references=1379 donor=724708 payload=724971 blocks=1379\n",
+    "swaps": 0,
+    "sys_s": 0.007026999999999999,
+    "user_s": 0.035668,
+    "wall_ns": 67493666
+  },
+  "snapshot": {
+    "codec": "RDFIDX06",
+    "files_bytes": {
+      "MANIFEST": 170,
+      "dictionary.unified": 155204,
+      "osp": 774408,
+      "pos": 774671,
+      "pso": 781525,
+      "spo": 780656
+    },
+    "manifest_sha256": "a07f2a0bef7d06a706cea023d49eb2cd89cf2ae6b191984510ba02a942a6b719",
+    "rows": 352807
+  },
+  "stable": true,
+  "version": "pos-stream-v1"
+}

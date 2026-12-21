@@ -1,5 +1,5 @@
 use super::*;
-use crate::disk_index::transpose::{immediate, tests::prepare};
+use crate::disk_index::transpose::{immediate, shared, tests::prepare};
 use std::{fs, path::PathBuf};
 
 fn directory(name: &str) -> PathBuf {
@@ -17,7 +17,7 @@ fn sources(dir: &Path) -> (DiskIndex<3>, Buckets) {
     (osp, ranges)
 }
 
-fn build(
+pub(in crate::disk_index::transpose) fn build(
     dir: &Path,
     share: bool,
     ordered: bool,
