@@ -870,3 +870,25 @@ rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
 python3 -B paths.py "$OUT/paths.gz" --exe "$OUT/paths" --sources "$SOURCE"
 python3 -B paths.py "$OUT/paths.gz" > "$OUT/paths.json"
 ```
+
+### Supplied citation endpoint product
+
+The additional citation control fixes the principal investigator's
+`weighted` and `closure` queries. The checker reads their two independent
+VALUES lists and checks that the demands and fixed predicate agree.
+It verifies the simple IRI fixture by assigning the lexicographic
+zero-based ordinal of every angle-bracketed IRI plus 2⁶⁰ and comparing
+every reconstructed, deduplicated SPO record against the supplied binary
+dump. This dictionary rule is specific to the supplied graph. The
+missing term is outside its dictionary and receives the test value
+u64::MAX. A separate Python traversal computes the weighted bag from
+the N-Triples file. The two Rust methods and the independent Rust oracle
+are checked against that answer. Only the aggregate and work counters
+are exported from the Rust kernel. The closure rows in the report
+come from Python. No real timing is reported.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
+python3 -B paired.py "$SOURCE" "$OUT/paths" > "$OUT/citations-demand.json"
+```

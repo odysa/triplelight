@@ -296,3 +296,24 @@ therefore cannot establish elapsed-time improvements.
 cd bench/vldb/unified/radical
 python3 -B paths.py results/path-weighted.gz | cmp - results/path-weighted.json
 ```
+
+## Exact paired citation demand
+
+The [paired citation receipt](citations-demand.json) verifies the entire
+352,807-row dump against 27,771 sorted bracketed IRIs. The two supplied
+VALUES arms include duplicate and absent IDs. The 42 distinct demands
+produce 30 distinct matching pairs with total multiplicity 42. Every
+layout agrees with the independent Python and Rust oracles.
+The balanced direct solver reads 350,302 stored tokens, constructs
+462,347 arcs and propagates over 88,402 live arcs. It charges 14,606,320
+logical index bytes and 44,038,440 bytes of scratch capacity. Indexed
+BFS reconstructs 1,190,675 triples and charges 152,558,760 index bytes.
+The direct route reconstructs no triples. Its substantial setup means
+this comparison alone gives no reason to prefer it over a selective
+bidirectional meet algorithm. No timing or HTTP result is inferred.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings paths.rs -o "$OUT/paths"
+python3 -B paired.py "$SOURCE" "$OUT/paths" | cmp - results/citations-demand.json
+```

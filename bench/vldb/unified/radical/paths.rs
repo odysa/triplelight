@@ -226,6 +226,26 @@ fn main() -> io::Result<()> {
     let db = Relation::open(&bytes)?;
     println!("rows={} p={p} edges={n} bytes={}", rows.len(), bytes.len());
     drop(bytes);
+    if args[1] == "paired" {
+        let mut payload = String::new();
+        io::stdin().read_to_string(&mut payload)?;
+        let mut l = Vec::new();
+        let mut r = Vec::new();
+        for record in payload.lines() {
+            let (role, value) = record
+                .split_once(' ')
+                .ok_or_else(|| io::Error::other("role and ID required"))?;
+            let id = value.parse::<u64>().map_err(io::Error::other)?;
+            match role {
+                "L" => l.push((id, 1)),
+                "R" => r.push((id, 1)),
+                _ => return Err(io::Error::other("unknown role")),
+            }
+        }
+        assert!(!l.is_empty() && !r.is_empty());
+        measure(&db, p, "weighted", &l, &r, first, &data);
+        return Ok(());
+    }
     let left = sample(&left);
     let many = sample(&right);
     measure(&db, p, "one", &[(middle, 3)], &[(single, 4)], first, &data);
