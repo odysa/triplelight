@@ -1152,6 +1152,8 @@ impl<S: Snapshot + ?Sized> Ctx<'_, S> {
 
 #[cfg(test)]
 mod tests {
+    mod ordered_optional;
+    mod reader;
     mod weighted_contract;
     use super::*;
     use crate::model::{Perm, TripleBatch};

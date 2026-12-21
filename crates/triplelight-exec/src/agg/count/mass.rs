@@ -2,6 +2,7 @@
 //! optional arms. A root occurrence always contributes at least one row
 //! per OPTIONAL. Correct that baseline only at non-unit degrees.
 mod intersect;
+mod live;
 mod route;
 mod shape;
 mod stream;
@@ -22,25 +23,76 @@ const MAX_ATOMS: usize = 16;
 #[derive(Clone, Copy)]
 enum Mode {
     Direct,
+    DirectPacked,
     Exceptions,
     Auto,
     Race,
     Intersect,
     Union,
     Joined,
+    Follow,
+    JoinedPacked,
+    FollowPacked,
+    Defer,
+    DeferPacked,
 }
 impl Mode {
     fn configured() -> Option<Self> {
         match std::env::var("TL_OPTIONAL_MASS").as_deref() {
+            Ok("direct") if Self::packed_requested() => Some(Self::DirectPacked),
             Ok("direct") => Some(Self::Direct),
             Ok("exceptions") => Some(Self::Exceptions),
             Ok("auto") => Some(Self::Auto),
             Ok("race") => Some(Self::Race),
             Ok("intersect") => Some(Self::Intersect),
             Ok("union") => Some(Self::Union),
+            Ok("joined") if Self::packed_requested() => Some(Self::JoinedPacked),
+            Ok("follow") if Self::packed_requested() => Some(Self::FollowPacked),
             Ok("joined") => Some(Self::Joined),
+            Ok("follow") => Some(Self::Follow),
+            Ok("defer") if Self::packed_requested() => Some(Self::DeferPacked),
+            Ok("defer") => Some(Self::Defer),
             _ => None,
         }
+    }
+
+    fn packed_requested() -> bool {
+        std::env::var("TL_OPTIONAL_ROOTS").as_deref() == Ok("packed")
+    }
+
+    fn packed(self) -> bool {
+        matches!(
+            self,
+            Self::DirectPacked | Self::JoinedPacked | Self::FollowPacked | Self::DeferPacked
+        )
+    }
+
+    fn defers(self) -> bool {
+        matches!(self, Self::Defer | Self::DeferPacked)
+    }
+
+    fn follows(self) -> bool {
+        matches!(self, Self::Follow | Self::FollowPacked) || self.defers()
+    }
+
+    fn joins(self) -> bool {
+        matches!(self, Self::Joined | Self::JoinedPacked) || self.follows()
+    }
+
+    fn consumes_roots(self) -> bool {
+        self.joins() || matches!(self, Self::DirectPacked)
+    }
+
+    fn merges(self) -> bool {
+        matches!(self, Self::Union) || self.joins()
+    }
+
+    fn intersects(self) -> bool {
+        matches!(self, Self::Intersect) || self.merges()
+    }
+
+    fn races(self) -> bool {
+        matches!(self, Self::Race) || self.intersects()
     }
 }
 
@@ -63,6 +115,15 @@ struct Work {
     joined: usize,
     live: u128,
     base_probes: u128,
+    credits: u128,
+    point_reads: u128,
+    point_hits: u128,
+    initial_reads: u128,
+    deferred_misses: u128,
+    root_requests: usize,
+    root_lists: usize,
+    root_declines: usize,
+    root_keys: u128,
 }
 
 impl Work {
@@ -77,27 +138,39 @@ impl Work {
         t.note("counts", self.counts);
         t.note("repeated", self.repeated);
         t.note("corrections", self.corrections);
-        if matches!(
-            mode,
-            Mode::Race | Mode::Intersect | Mode::Union | Mode::Joined
-        ) {
+        if mode.races() {
             t.note("races", self.races);
             t.note("abandoned", self.abandoned);
         }
-        if matches!(mode, Mode::Intersect | Mode::Union | Mode::Joined) {
+        if mode.intersects() {
             t.note("intersections", self.intersections);
             t.note("meetings", self.meetings);
             t.note("last_candidates", self.last_candidates);
         }
-        if matches!(mode, Mode::Union | Mode::Joined) {
+        if mode.merges() {
             t.note("unions", self.unions);
             t.note("sources", self.sources);
             t.note("aliases", self.aliases);
         }
-        if matches!(mode, Mode::Joined) {
+        if mode.consumes_roots() {
             t.note("joined", self.joined);
             t.note("live", self.live);
             t.note("base_probes", self.base_probes);
+        }
+        if mode.follows() {
+            t.note("credits", self.credits);
+            t.note("point_reads", self.point_reads);
+            t.note("point_hits", self.point_hits);
+        }
+        if mode.defers() {
+            t.note("initial_reads", self.initial_reads);
+            t.note("deferred_misses", self.deferred_misses);
+        }
+        if mode.packed() {
+            t.note("root_requests", self.root_requests);
+            t.note("root_lists", self.root_lists);
+            t.note("root_declines", self.root_declines);
+            t.note("root_keys", self.root_keys);
         }
     }
 }
@@ -209,8 +282,8 @@ fn execute<S: Snapshot + ?Sized>(
     }
     let _held = budget.map(|b| b.try_charge(bytes)).transpose().ok()?;
     let mut selected = mode;
-    let heads = if matches!(mode, Mode::Union | Mode::Joined) {
-        intersect::workspace(proof.union_width(matches!(mode, Mode::Joined)))
+    let heads = if mode.merges() {
+        intersect::workspace(proof.union_width(mode.joins()))
     } else {
         0
     };
@@ -228,7 +301,7 @@ fn execute<S: Snapshot + ?Sized>(
     } else {
         None
     };
-    if matches!(mode, Mode::Union | Mode::Joined)
+    if mode.merges()
         && let Some(t) = trace
     {
         let refused = matches!(selected, Mode::Intersect);
