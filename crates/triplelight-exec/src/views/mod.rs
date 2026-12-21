@@ -1,5 +1,7 @@
 //! Graph views over the active RDF dataset, with optional query-time entailment.
 pub(crate) mod dataset;
+#[cfg(test)]
+pub(crate) mod fixture;
 
 use crate::model::{TermId, id_tag};
 use crate::storage::{DatasetView, EntailmentProvider, Snapshot, StorageError};
