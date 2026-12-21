@@ -80,3 +80,45 @@ does not imply low byte traffic.
 cd bench/vldb/unified/radical
 python3 -B ledger.py results/balanced-1m.gz | cmp - results/balanced-1m.json
 ```
+
+## Matched grouping ablation
+
+The second [ledger](local-1m.gz) and [summary](local-1m.json) cover the
+same 48 processes and 288 ordered scans at revision
+b07065fb0f1e300efeaaf1852676896c540b292b. All finished and agreed.
+All layouts use the same dictionary, ID order, packed label catalog,
+bidirectional posting maps and query code. Flat suppresses sharing.
+Balanced intersects siblings. Local selects ordered trees within fixed
+windows of up to 32 subjects. Selection and grouping are included in
+each build. No layout reorders the triples to improve clustering.
+
+| Graph | Flat B/t | Balanced B/t | Local B/t | Build ms flat / balanced / local |
+|---|---:|---:|---:|---:|
+| identical | 2.65653 | 0.00024 | 0.00024 | 65.5 / 16.5 / 22.8 |
+| cluster | 5.24523 | 1.90602 | 1.84455 | 76.1 / 34.2 / 50.3 |
+| stripe | 5.24523 | 5.24523 | 5.24523 | 75.8 / 86.3 / 97.8 |
+| five | 5.85647 | 3.65358 | 2.29531 | 68.0 / 64.1 / 116.8 |
+| hub | 10.37720 | 10.09596 | 10.09596 | 118.7 / 113.3 / 119.5 |
+| random | 9.90646 | 9.90646 | 9.90646 | 116.7 / 119.5 / 129.6 |
+| wide | 15.40646 | 15.40646 | 15.40646 | 108.4 / 122.2 / 127.7 |
+| GO-basic subset | 7.19698 | 8.58626 | 8.37153 | structural only |
+| Citations | 4.42831 | 4.58844 | 4.57606 | structural only |
+
+Bytes per triple exclude the identical dictionary. Each synthetic build
+time is the median across two process starts on a shared host.
+The short runs of five subjects are the best case for changing grouping.
+Local reduces 504,832 tokens to 226,176 while building 82% more slowly
+than balanced. The random graph pays for grouping with no benefit.
+
+**Both real layouts are smaller with sharing disabled.** Local reduces
+the GO-basic token count from 71,496 to 62,025 and the citation count from
+352,807 to 347,040. Introducing non-singleton groups makes their boundaries
+and parent links explicit. The extra bytes outweigh the drop in token
+count. The flat layout plus dictionary costs 10.26751 and 4.86822 B/t,
+respectively. Minimizing token count alone is a poor storage objective
+on these graphs.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B ledger.py results/local-1m.gz | cmp - results/local-1m.json
+```
