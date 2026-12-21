@@ -5,11 +5,32 @@ import unittest
 from pathlib import Path
 
 import panel
+import band_census
 
 ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Ledger(unittest.TestCase):
+    def test_segmented_occurrence_counts_and_independent_price(self):
+        ledger = ROOT / "bands-v5.jsonl"
+        records = json.loads((ROOT / "band-census-v5.json").read_text())
+        band_census.verify(records, ledger)
+        self.assertEqual(records["citations"]["parts"][0]["bands"]["distinct"], 122822)
+        runs = panel.replay(ledger)
+        self.assertEqual(sum(r["n"] for r in runs), 84)
+        by_case = {(r["data"], r["arm"]): r for r in runs}
+        for graph in ["ontology", "citations", *panel.GENERATED]:
+            minimum = by_case[graph, "bands"]
+            for arm in panel.BANDS:
+                self.assertLessEqual(minimum["bytes"], by_case[graph, arm]["bytes"])
+                op = by_case[graph, arm]["operations"]
+                self.assertEqual(op["adjacent_count"]["decoded"], 0)
+                self.assertGreater(op["adjacent_merge"]["decoded"], 0)
+        self.assertEqual(by_case["citations", "bands"]["navigation"], 137808)
+        traffic = by_case["citations", "band4"]["operations"]
+        self.assertEqual(traffic["adjacent_count"]["bytes"], 84629)
+        self.assertEqual(traffic["adjacent_merge"]["bytes"], 350191)
+
     def test_boundary_elimination_preserves_the_minimum_image_price(self):
         original = {(r["data"], r["arm"]): r for r in panel.replay(ROOT / "cover-v4.jsonl")}
         optimized = panel.replay(ROOT / "transfer-v4.jsonl")

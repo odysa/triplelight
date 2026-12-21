@@ -890,3 +890,212 @@ nice -n 15 python3 -B "$d/panel.py" "$new_transfer" --binary /tmp/tl-panel \
   --arms six cover trained_cover dual
 python3 -B "$d/panel.py" "$d/evidence/transfer-v4.jsonl" --replay
 ```
+
+## Fifth design using shared target lists and segmented occurrences
+
+The fourth design saved about 2% of total storage by optimizing the
+last bit of otherwise overlapping coordinates. The fifth replaces
+those projections. Each source band has one sorted dictionary of its
+distinct targets. For each target, store a segment of increasing
+local source numbers, one number per edge. This is a complete
+canonical payload. An inverse route names the occupied bands per
+target. A query can test two local subjects against the same occurrence
+stream without decoding a target ID.
+
+```mermaid
+flowchart LR
+  A[Before, row and column pair labels] --> B[Coverage cut and completed runs]
+  C[After, sorted ranked pairs] --> D[Boundary histogram]
+  D --> E[Choose a source band width]
+  E --> F[Use consumed target slots as temporary column links]
+  F --> G[Distinct targets and segmented local row bits]
+  F --> H[Occupied source bands per target]
+  G --> I[One-row equality or two-row intersection]
+  H --> J[Locate target in each band]
+  J --> G
+  G --> K[Reverse local row extraction]
+```
+
+### Construction invariant
+
+For a predicate of E distinct ranked pairs, put every 2ᵇ consecutive
+rows in a band, with b chosen from zero through ten. For G bands,
+C distinct targets and L distinct (band, target) pairs, store L target
+ranks in band order, increasing within each band. Emit each target's
+nonempty segment of local row ranks in order. Its final edge has a
+terminal bit. Each consecutive 64 edges occupy one terminal word and
+b bit planes of 64 bits. A chunk may cross several band boundaries.
+Two cumulative columns locate band edge spans and target spans, and
+one column holds cumulative terminal counts at chunk ends.
+
+For each target, store its increasing list of occupied band ranks and
+a cumulative column of list ends. All cumulative columns except chunk
+terminal counts use the positive-degree subtraction described earlier.
+The target rank and segment containing an edge determine its object,
+and the band and b bit planes determine its subject. Every edge has
+one such location. The inverse route contains real information, up to
+L ceil(log₂ G) bits before padding. At b = 0 it exposes full source
+IDs by rank, effectively duplicating the adjacency. We charge the
+entire route even in that case and retain no hidden endpoint lists.
+
+Once local ranking is complete, scan the consumed pairs backwards.
+Prepend each pair's slot to its target's chain, replacing the slot's
+target field with the old head. The head table identifies the target.
+Because the input is sorted by source, traversing a chain gives strictly
+increasing source ranks. Consecutive band changes identify exactly
+the distinct (band, target) entries, so this same reverse pass also
+counts the edges and distinct entries in each band. Prefix sums reserve
+their output intervals. Traverse chains in increasing target order.
+Append one local number per edge and mark a terminal on the last
+entry in each band. At each terminal append the target to its band
+and the band to the target's inverse route. The two orders follow
+from traversal order alone. No second triple sort, edge-sized array
+of next pointers or temporary file is needed here. Time after choosing
+b is O(E (b+1) + R + C) for R rows. Temporary head and cursor arrays
+cost O(C+G) words. Unpacked output lists, the consumed input and
+predicate grouping still require linear memory. This timing does not
+establish a streaming billion-triple build.
+
+### Pricing all widths from the sorted input
+
+For consecutive sources i and k of the same target, their band ranks
+differ exactly when the highest set bit of i XOR k is at least b.
+Add one histogram entry at that bit, saturating at the largest tested
+b. Put each first occurrence at the largest b. The suffix sum at b is
+then precisely L for that width. Weighting each update by the target's
+training visits also counts every forecast reverse-band visit. This
+takes O(E+C+number of widths) time with one previous rank per target.
+The independent [census](../bench/vldb/unified/adaptive/band_census.py)
+uses explicit set unions without this histogram.
+
+Let F(n,m) = B(n, bit_length(m)), where zero has width zero.
+For T = ceil(E/64) the entire matrix image in bytes is
+
+```text
+2 + F(G,E−G) + F(G,L−G) + F(C,L−C)
+  + F(L,C−1) + F(L,G−1) + F(T,L) + 8 T (b+1).
+```
+
+The two bytes encode matrix kind 5 and b. The maxima of all six
+columns are exact. Every axis endpoint is active, and cumulative
+columns end at their totals. In addition to the two inverse columns,
+the target-span column and chunk cumulative counts are charged as
+navigation. Terminal bits and all bit-plane padding count as payload.
+The minimum-byte policy minimizes this full expression over the
+tested widths. Ties prefer fewer source bits.
+
+The balanced policy adds a synthetic build fee per dictionary entry,
+a forward scan estimate and a reverse search estimate. For a band
+with edge interval [a,z) and total row demand n, the forward estimate
+charges n (ceil(z/64) − floor(a/64)) chunks. Per chunk it charges
+b+1 word reads and decodes plus a combined line and page penalty.
+Let w denote integer bit length. Per forecast reverse-band visit it
+charges 4 + w(ceil(L/G)) + 2w(T) words with decoding and a miss per
+word. Row-demand and degree prefix sums allow all candidate forward
+counts in O(R) total work across dyadic groups. The model ignores
+early exit from equality tests, actual binary-search paths, reverse
+local extraction and cache reuse. It has no wall-time optimality claim.
+
+### Direct intersection inside an occurrence stream
+
+A forward request forms an equality bit mask from each touched chunk
+of local source planes. A match at position i points to the target
+with ordinal equal to the number of terminal bits strictly before i.
+The chunk prefix and a masked popcount give this ordinal. A bounded
+request first binary searches the sorted targets in its own band and
+selects terminal positions to trim its edge span. Reverse enumeration
+finds the occupied bands of one target. In each band it binary searches
+the target list, then selects the two bounding terminals by searching
+chunk counts. Reading local row positions inside that range reconstructs
+the ordered sources. Reverse enumeration therefore costs
+O(h (log(L+1) + log(T+1)) + z (b+1)) for h touched bands and z
+occurrences inspected after the initial axis searches. For a forward
+span touching q chunks with z matches the cost is O(q (b+1) + z)
+after locating the bounds. Repeated forward scans may inspect a whole
+band once per active subject, up to 2ᵇ visits. The meter counts each.
+
+Consider two rows of one band, lower first, with equality masks A
+and D. Let T be the terminal mask, interpreted as one little-endian
+bit string over the band. In each target segment A contains zero
+or one bit. If no bit is present, subtracting A leaves that segment
+unchanged. If the bit is at a and the segment ends at t, subtracting
+2ᵃ from 2ᵗ changes exactly positions a through t. The borrow cannot
+escape the segment. Therefore
+
+```text
+common = ((T − A) XOR T) AND D.
+```
+
+The D mark comes at or after the A mark whenever both exist because
+the segment is sorted by source. The expression has exactly one bit
+for each common target. A single borrow across 64-bit chunks implements
+subtraction even if one segment covers many chunks. Population counts
+give the intersection cardinality without target IDs, row buffers or
+ordering work. For enumeration, rank only the surviving D marks.
+Two tails from different bands or predicates use the existing ordered
+word or ID merge. Every occurrence and propagation is on the query
+path. The procedure needs no stored pairwise intersections.
+
+[Banded list merging](https://arxiv.org/pdf/1006.0809#page=6),
+[vertical bit scans](https://www.cs.albany.edu/~jhh/courses/readings/li.sigmod13.scan.pdf#page=5),
+[bit-sliced arithmetic](https://www.cs.umb.edu/~poneil/SIGBSTMH.pdf)
+and [carry propagation across bit streams](https://www2.cs.sfu.ca/~ashriram/papers/2012_HPCA_Parabix.pdf#page=5)
+all have precedents. The narrower questions are whether an ordered
+segmented incidence representation permits this direct join across
+two endpoint tests, and whether the histogram can choose a useful
+physical width after paying all navigation costs. The subtraction
+identity alone is no priority claim.
+
+### Fifth training panel
+
+The [fifth ledger](../bench/vldb/unified/adaptive/evidence/bands-v5.jsonl)
+uses `72ba9a87fa259f81b9da421b04426812bfda1c76`. All 84 process starts
+finished. The two added operations compare counts for adjacent ranks
+in the same predicate. Pair each sampled subject rank i with i XOR 1
+when possible, otherwise its predecessor or itself. This is intentionally
+favorable for the compressed operator. The materialized path collects
+the first list, charges its buffer and merges with the second. All
+digests agree. The earlier independent random tail pairs remain in
+the ledger. The [census](../bench/vldb/unified/adaptive/evidence/band-census-v5.json)
+reproduced all four real-input image prices, including the choices
+of the weighted model.
+
+| Input | Arm | Image bytes | Navigation bytes | Build ms | Forward µs | Reverse µs | Random count µs | Adjacent count µs | Materialized µs |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Ontology | Dual | 454,521 | 120 | 3.76 | 0.21 | 0.33 | 0.29 | 0.29 | 0.54 |
+| Ontology | Minimum | 316,506 | 64,264 | 7.74 | 0.62 | 0.83 | 0.75 | 0.62 | 1.21 |
+| Ontology | Balanced | 323,154 | 80,536 | 9.88 | 0.42 | 0.83 | 0.54 | 0.46 | 0.90 |
+| Ontology | b = 4 | 351,042 | 120,104 | 6.26 | 0.25 | 0.79 | 0.29 | 0.25 | 0.56 |
+| Citations | Dual | 1,512,993 | 24 | 21.68 | 0.54 | 0.81 | 0.92 | 0.83 | 1.42 |
+| Citations | Minimum | 928,674 | 137,808 | 37.83 | 4.79 | 4.62 | 7.75 | 4.65 | 9.85 |
+| Citations | Balanced | 1,007,890 | 186,592 | 39.82 | 2.88 | 8.04 | 4.42 | 2.33 | 5.79 |
+| Citations | b = 4 | 1,427,562 | 518,680 | 23.44 | 0.71 | 11.71 | 1.00 | 0.38 | 1.71 |
+
+Query figures are pooled medians. Ontology's minimum image plus
+dictionary occupied 536,037 bytes or 7.497 bytes per triple. Citations
+used 1,083,878 bytes or 3.072 bytes per triple. These are 51.33% and
+69.99% below the corresponding measured native training snapshots.
+The citation minimum used b = 10 with 122,822 target entries over
+352,807 edges. Its PSO and POS scans took median 99.3 and 38.4 ms,
+against 7.8 and 5.4 ms for dual. Narrowing to b = 4 helped the forward
+path but its reverse path inspected 5,259,117 logical bytes for 96
+requests. The direct adjacent count for this narrow layout used
+84,629 bytes against 350,191 for the materialized merge. The benefit
+does not extend automatically to other row pairs.
+
+The random minimum used 4,964,524 bytes compared with 5,452,472 for
+dual. Its reverse median rose from 0.54 to 3.21 µs. Repeated, complete
+and hub inputs used 910,938, 784,650 and 1,358,298 minimum bytes,
+all larger than the first tiled images. On the complete graph the
+direct adjacent count took 1.88 µs against 26.29 for the materialized
+merge, while random-pair counts took 13.52 µs against 7.96 on dual.
+These are uncontrolled shared-host training diagnostics. They provide
+no evidence of native throughput, HTTP latency or cold storage I/O.
+
+```sh
+nice -n 15 python3 -B "$d/panel.py" "$new_bands" --binary /tmp/tl-panel \
+  --input "$registered_dumps" --cases ontology citations random repeated dense hubs \
+  --arms six matched dual bands balanced band4 band7
+python3 -B "$d/band_census.py" "$new_bands" "$new_census" --input "$registered_dumps"
+python3 -B -m unittest discover -s "$d" -p test_panel.py
+```
