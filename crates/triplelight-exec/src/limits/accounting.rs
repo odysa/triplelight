@@ -88,6 +88,15 @@ pub struct MemoryReport {
     pub spill_checkpoint_matches: u64,
     /// Saved probe positions discarded after budget changes.
     pub spill_checkpoint_invalidations: u64,
+    /// Candidate positions examined in adaptive spill trials,
+    /// including those observed before a success or cancellation.
+    pub spill_price_positions: u64,
+    /// Actual price comparisons after grouping positions in a probe.
+    pub spill_price_evaluations: u64,
+    /// Candidates becoming best, including the first observation.
+    pub spill_price_selections: u64,
+    /// Trials sealing their choice early by an upper bound.
+    pub spill_price_certificates: u64,
     /// Scratch directories whose cleanup failed.
     pub cleanup_failures: u64,
     /// At least one cumulative counter overflowed and was clamped.
@@ -139,6 +148,10 @@ pub(super) struct Ledger {
     skipped_probe_bytes: AtomicU64,
     checkpoint_matches: AtomicU64,
     checkpoint_invalidations: AtomicU64,
+    price_positions: AtomicU64,
+    price_evaluations: AtomicU64,
+    price_selections: AtomicU64,
+    price_certificates: AtomicU64,
     cleanup_failures: AtomicU64,
     saturated: AtomicBool,
 }
@@ -219,6 +232,10 @@ impl MemoryBudget {
             spill_skipped_probe_bytes: log.skipped_probe_bytes.load(Relaxed),
             spill_checkpoint_matches: log.checkpoint_matches.load(Relaxed),
             spill_checkpoint_invalidations: log.checkpoint_invalidations.load(Relaxed),
+            spill_price_positions: log.price_positions.load(Relaxed),
+            spill_price_evaluations: log.price_evaluations.load(Relaxed),
+            spill_price_selections: log.price_selections.load(Relaxed),
+            spill_price_certificates: log.price_certificates.load(Relaxed),
             cleanup_failures: log.cleanup_failures.load(Relaxed),
             saturated: log.saturated.load(Relaxed),
         })
@@ -315,6 +332,21 @@ impl MemoryBudget {
             log.add(&log.skipped_probe_records, records);
             log.add(&log.skipped_probe_bytes, bytes);
             log.add(&log.checkpoint_matches, matches);
+        }
+    }
+
+    pub(super) fn observed_prices(
+        &self,
+        positions: usize,
+        evaluations: usize,
+        wins: usize,
+        stopped: bool,
+    ) {
+        if let Some(log) = &self.ledger {
+            log.add(&log.price_positions, positions as u64);
+            log.add(&log.price_evaluations, evaluations as u64);
+            log.add(&log.price_selections, wins as u64);
+            log.add(&log.price_certificates, u64::from(stopped));
         }
     }
 

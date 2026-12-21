@@ -79,21 +79,11 @@ impl Pair<'_> {
             if a.0 < b.0 { a } else { b }
         });
         let mut pinned = None;
-        if let Some((mark, keep, weight, price)) =
-            output.begin_pair(self.width, current, remaining, check)
-        {
+        if let Some((mark, trial)) = output.begin_pair(self.width, current, remaining, check) {
             let free = self.budget.available();
             let mut covered = 0;
-            pinned = Replay::pin(
-                self.budget,
-                self.build,
-                self.probe,
-                self.part,
-                weight,
-                price,
-                keep - mark,
-            )
-            .unwrap_or_else(|e| storage_failure(e));
+            pinned = Replay::pin(self.budget, self.build, self.probe, self.part, trial)
+                .unwrap_or_else(|e| storage_failure(e));
             if let Some(files) = &mut pinned {
                 check();
                 files.validate().unwrap_or_else(|e| storage_failure(e));
@@ -103,8 +93,8 @@ impl Pair<'_> {
                     check();
                     return;
                 }
-                covered = keep - mark;
-                let rows = output.rollback(keep, check);
+                covered = files.covered().unwrap_or_else(|e| storage_failure(e));
+                let rows = output.rollback(mark + covered, check);
                 files.restart(rows).unwrap_or_else(|e| storage_failure(e));
                 // No transient payload or scratch from the first pass
                 // survives here. Cancellation precedes any new charge.
