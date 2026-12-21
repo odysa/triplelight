@@ -6,6 +6,22 @@ import ledger
 
 
 class Ledger(unittest.TestCase):
+    def test_unified_budgets_include_dictionary_manifest_and_integer_caps(self):
+        store = json.loads((ledger.RESULTS / "vldb-wave48/import.json").read_bytes())
+        rows = [line for line in ledger.unified(store) if line.startswith("| ")]
+        self.assertEqual(rows[1], "| 40% smaller | 15,870,958,856 | 12.661 | 40.00% | 12,784,781,434 | +5,068,452,608 |")
+        self.assertEqual(rows[2], "| 12 B/triple | 15,042,813,576 | 12.000 | 43.13% | 11,956,636,154 | +4,240,307,328 |")
+        self.assertEqual(rows[3], "| 60% smaller | 10,580,639,237 | 8.440 | 60.00% | 7,494,461,815 | -221,867,011 |")
+        self.assertEqual(rows[4], "| 8 B/triple | 10,028,542,384 | 8.000 | 62.09% | 6,942,364,962 | -773,963,864 |")
+        for name in store["files_bytes"]:
+            bad = copy.deepcopy(store)
+            bad["bytes"] -= bad["files_bytes"].pop(name)
+            with self.assertRaisesRegex(ValueError, "file charges"):
+                list(ledger.unified(bad))
+        store["bytes"] += 1
+        with self.assertRaisesRegex(ValueError, "file charges"):
+            list(ledger.unified(store))
+
     def test_pareto_includes_a_tradeoff_and_ties_and_excludes_partial_arms(self):
         def build(size, rate):
             return dict(builds=2, store_bytes=size, triples_per_s=rate,

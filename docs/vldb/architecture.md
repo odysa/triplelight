@@ -107,3 +107,118 @@ spurious pairs.
 
 See [the experiment ledger](experiments.md) for the existing evidence
 and [the protocol](roadmap.md) for the missing integrated controls.
+
+## Level 4 experiment on one physical relation
+
+Can the same physical edge support both traversal directions and all
+six logical orders? The experiment compares three independent
+hypotheses in isolated implementations. Succinct navigation might
+recover other orders without materializing them, structure-dependent
+layouts might profit from selective replication, and factoring repeated
+neighborhoods might make whole lists reusable. These are candidate
+design spaces. Every candidate needs its own invariant, lossless
+decoder, diagram, construction and access analysis and independent
+test record. The current formats and default plans stay fixed.
+
+The diagram separates an existing boundary from the proposed one.
+A logical order is a promise about the answers. It may cost a scan,
+a sort, a materialized index or a composition of navigation steps.
+
+```mermaid
+flowchart TB
+    subgraph Current[Current controls]
+        ID[Dictionary IDs] --> R[Sorted runs]
+        R --> A[Independent SPO PSO OSP POS]
+        R --> B[Shared frames including OSP-backed POS]
+        A --> C[Production reader]
+        B --> C
+    end
+    subgraph Experiment[Isolated candidate]
+        N[Sorted SPO IDs] --> D[Build and serialize]
+        D --> E[Edge payload]
+        D --> M[Navigation and framing]
+        D --> P[Replicas if any]
+        E --> O[Reopen without source]
+        M --> O
+        P --> O
+        O --> V[Six ordered views]
+        V --> K[Prefix range seek count]
+        V --> I[Intersection with emission or count]
+    end
+    K -.-> F[Weighted factors]
+    I -.-> F
+    V -.-> T[Forward and reverse CRJ cursors]
+    F -.-> T
+    T -.-> W[Weighted count or bag replay]
+```
+
+Solid arrows inside the experiment describe the required interface.
+Dashed arrows require a separate execution adapter and measured
+dispatch. The original `visit` call can stop an enumeration but cannot
+resume it across calls. CRJ must charge rescans, a saved position
+or a new resumable cursor, including work to find the end of a list.
+
+### Logical operations and cost attribution
+
+The initial Rust boundary in `bench/vldb/unified/contract.rs`
+(revision `efff5d26`) consumes sorted SPO triples of opaque 64-bit IDs,
+including zero and the maximum ID. Duplicates leave a single edge.
+Check results again after opening the serialized image alone with
+the same format version. Every visit emits canonical `[s,p,o]` rows
+in strictly increasing requested order, accepting SPO, SOP, PSO, POS,
+OSP and OPS. Prefix values follow that order. The first unbound
+coordinate lies in the half-open interval `[lo,hi)`. A missing upper
+bound includes the maximum ID. A rejecting sink stops delivery
+immediately. Charge work already performed before the first delivery.
+
+| Request | Contract mapping | What needs separate evidence |
+|---|---|---|
+| Membership | Fully bound visit with `(0,None)`, stop after one | Work on absent edges and duplicate input |
+| Pattern scan | Put bound positions first, visit remaining positions in order | Enforce repeated-variable equalities and any extra filters, charge reordering |
+| Ordered range scan | Visit with prefix length zero to two and explicit bounds | Empty range, out-of-domain positions, stop after the first or the last row |
+| Prefix count | `count` on any prefix | Default enumerates, a native cardinality path needs activation counts |
+| Seek | `seek` at lower bound | Default stops at first visit, a fresh seek need not preserve cursor state |
+| Forward and reverse | PSO with `[p,s]` and POS with `[p,o]` | Charge both directions and inversions separately |
+| Predicates for an edge | SOP with `[s,o]` | Fixed-predicate lookup cannot substitute for a wildcard |
+| Intersection and count | `intersect` and `intersect_count` on two length-two prefixes, compare final IDs | Default buffers the left list and scans the right, count uses the same stream. IDs must use a common domain. |
+| Multiway join and aggregation | Compose ordered access and higher operators | No general join, grouping, typed evaluation or HTTP boundary in this trait. Report absent adapters as unsupported. |
+
+### Physical accounting
+
+1. Reconcile the entire image with four disjoint charges for payload,
+   navigation, replicas and framing including padding. Count the term
+   dictionary once per full store. Add any external files and all
+   ID maps. Identify what independently recovers an edge in each
+   direction. A second list stored as a navigation vector can carry
+   redundant information even if there is one field called payload.
+   Report auxiliary information that survives a fresh open separately
+   from any reconstructed resident copy. The [directory analysis](navigation.md)
+   gives a controlled family for checking such claims.
+2. Distinguish the cost of building from sorted IDs from ingestion.
+   Charge parsing, dictionary construction, remapping, deduplication,
+   external sorts, merge passes, image writing, reopen and any rebuild
+   separately. Track CPU, elapsed time, run volume, bytes written and
+   reread, allocation high-water marks, resident memory and temporary
+   disk including simultaneous old and new files.
+3. `METERED=false` means the work vector lacks a complete accounting
+   rule. Otherwise `read_bytes` counts nominal index bytes inspected
+   with repetition, `decoded` counts reconstructed full triples including
+   emissions, `sorted` counts positions or rows submitted to a runtime
+   sort and `buffered` counts transient appends. None directly counts
+   partial ID decodes, resident bytes, physical I/O or hardware misses.
+   Instrument these separately. Divide bytes by returned edges for
+   nonempty lists. Report absolute bytes and seeks for empty lists.
+4. For each order and prefix length, give bounds and measured work
+   for finding the first row, the next row, the last row, a miss and
+   a full scan. Name costs in terms of input edges, returned edges,
+   degrees, visited blocks and temporary results as applicable. Report
+   compressed and decoded execution separately. A correct answer from
+   an unobserved fallback cannot establish direct compressed execution.
+
+Connect the measured access paths to the same query above. Charge
+both the restricted source intersections and the target lookup.
+Measure private witness counts, factor size, candidate pairs and
+weighted outputs. Freeze the order seen by the event oracle or
+recompute it for the changed traversal. A single logical event can
+induce many navigation steps, and the same physical block can supply
+many events. The [registration](roadmap.md) separates these effects.

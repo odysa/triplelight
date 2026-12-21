@@ -13,8 +13,18 @@ end-to-end cost.
   body chasing and a separate deterministic rounding argument.
 * [The architecture](architecture.md) follows a weighted path count
   through the planned interfaces and records what already executes.
+  The Level 4 experiment asks whether one edge payload can serve both
+  directions and six ordered views. Its three independent architecture
+  proposals are hypotheses awaiting comparable measurements.
+* [Directory bounds](navigation.md) separate queries answered from a
+  fixed summary from queries that decide whether to continue after
+  probing the graph. The [finite check](navigation.py) tests both.
+  A [general rate bound](directory-rate.md) and a
+  [packed storage study](directory-shifts.md) show how much the
+  remaining payload and the public tables matter.
 * [The experiment ledger](experiments.md) regenerates the measured
-  denominators and the storage frontier from checked campaign reports.
+  denominators, the storage frontier and conditional space budgets
+  from checked campaign reports.
 * [The roadmap](roadmap.md) registers comparisons, admission rules,
   research targets and open engineering work.
 * [The current proofs](../crj-theory.md) give the certificate model,
