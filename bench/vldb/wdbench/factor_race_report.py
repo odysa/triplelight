@@ -11,8 +11,9 @@ from statistics import median_low
 from audit_pack import sha, uint
 from factor_fixtures import SIZE, fixtures, graph
 from factor_intersection import check_meetings, components
+from factor_joined import joined
 from factor_panel import LOADER, WORK, expected_document
-from factor_race import (CACHE, INTERSECTION, REPETITIONS, REQUESTS, ROUTES, SIZES, UNION,
+from factor_race import (CACHE, INTERSECTION, JOINED, REPETITIONS, REQUESTS, ROUTES, SIZES, UNION,
                          cases as panel_cases, controls, schedule)
 from factor_scope import digest, parse, require
 from factor_union import profiles
@@ -24,6 +25,8 @@ OLD = "6d36cf506b06f4fcf5c83b81c2774435b587ef1d995c207f6197c409ee03209c"
 COUNTERS = ("cpu_ns", "disk_bytes", "pageins")
 EXTRA = {"intersections", "meetings", "last_candidates"}
 UNION_FIELDS = {"unions", "aliases", "sources", "heads_bytes", "heads_refused"}
+JOINED_FIELDS = {"joined", "live", "base_probes"}
+UNION_REPORT = "d9f9133448016efe9a2ae07323b9217f8665c8a196e4fc6aaca90fe7f5d53577"
 RACE = "c733f514965439e0a64be8e0bece5cde0647b0930c8e91946010295aa2808e91"
 
 
@@ -60,14 +63,17 @@ def cost_check(item, plans, routes=ROUTES, text=None):
         query = f"SELECT * WHERE {{ {item.body} }}".encode()
         single = components(query)
         multi = [(n, q) for n, q in profiles(query) if n > 1]
+        bases = joined(query) if routes == JOINED else []
         candidate = plans[routes[-1]]
         require(single in (0, 1) and candidate["last_candidates"] == 0)
-        if routes == UNION:
+        if routes == JOINED and not bases:
+            require(all(candidate[k] == 0 for k in JOINED_FIELDS))
+        if routes in (UNION, JOINED):
             require(candidate["heads_refused"] == 0)
-            if not multi:
+            if not multi and not bases:
                 require(all(candidate[k] == 0 for k in UNION_FIELDS))
-        if routes == UNION and multi:
-            physical, = multi
+        if routes in (UNION, JOINED) and (multi or bases):
+            physical, = multi + bases
             require(not single)
             extra = validate(item, text, physical, candidate, probes(plans["direct"]),
                              probes(plans["exceptions"]), probes(candidate))
@@ -78,9 +84,12 @@ def cost_check(item, plans, routes=ROUTES, text=None):
             require(2 * probes(candidate) <= 3 * forced)
             result["bound"] = (3 * forced) // 2
         else:
-            require({k: v for k, v in candidate.items() if k not in EXTRA | UNION_FIELDS} == race)
+            require({k: v for k, v in candidate.items() if k not in EXTRA | UNION_FIELDS | JOINED_FIELDS} == race)
             require(candidate["meetings"] == candidate["intersections"] == 0)
-        result.update(active=bool(single if routes == INTERSECTION else multi), meetings=candidate["meetings"],
+        active = single if routes == INTERSECTION else multi
+        if routes == JOINED:
+            active = any(m for _, m, _ in bases)
+        result.update(active=bool(active), meetings=candidate["meetings"],
                       race_abandoned=result.pop("abandoned"), race_winner=result.pop("winner"))
     return result
 
@@ -209,12 +218,14 @@ def check_panel(lines, size, previous, routes):
             require(bool(plan) == traced)
             if traced:
                 fields = set(WORK)
-                if arm in ("race", "intersect", "union"):
+                if arm in ("race", "intersect", "union", "joined"):
                     fields.update(("races", "abandoned"))
-                if arm in ("intersect", "union"):
+                if arm in ("intersect", "union", "joined"):
                     fields.update(EXTRA)
-                if arm == "union":
+                if arm in ("union", "joined"):
                     fields.update(UNION_FIELDS)
+                if arm == "joined":
+                    fields.update(JOINED_FIELDS)
                 require(set(plan) == fields and all(uint(x) for x in plan.values()))
                 require(plans.setdefault((item.name, arm), plan) == plan)
                 if size == SIZE and item.name in previous and arm in ("direct", "exceptions", "auto"):
@@ -258,7 +269,17 @@ def check_panel(lines, size, previous, routes):
         for name, case in old["cases"].items():
             require(all(cases[name]["probes"][arm] == case["probes"][arm] for arm in routes[:-1]))
         active = {name: c for name, c in cases.items() if c["active"]}
-        section = "intersections" if routes == INTERSECTION else "unions"
+        if routes == JOINED:
+            previous_union = BASE.parent.parent / "optional-union/report.json"
+            require(digest(previous_union.read_bytes()) == UNION_REPORT)
+            earlier = json.loads(previous_union.read_bytes())["panels"][str(size)]["cases"]
+            for name, prior_case in earlier.items():
+                now = cases[name]["probes"]
+                require(all(now[k] == prior_case["probes"][k] for k in routes[:-1]))
+                if not cases[name]["active"]:
+                    require(now["joined"] == prior_case["probes"]["union"])
+            report["previous_union"] = UNION_REPORT
+        section = {INTERSECTION: "intersections", UNION: "unions", JOINED: "joins"}[routes]
         report[section] = dict(cases=len(active), prior=RACE, versus_race=race_comparison(active, routes[-1]),
                                        costs=contrast([c["probes"] for c in active.values()], routes[-1]),
                                        summary={phase: phase_summary(active, phase, routes) for phase in REQUESTS})

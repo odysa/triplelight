@@ -135,7 +135,7 @@ fn check(snap: &MemSnap, body: &str, expected: Option<i64>, accepted: bool) -> S
 fn supported(mode: &str) {
     let active = matches!(
         mode,
-        "exceptions" | "direct" | "auto" | "race" | "intersect" | "union"
+        "exceptions" | "direct" | "auto" | "race" | "intersect" | "union" | "joined"
     );
     let snap = fixture();
     let separate = format!("{ANCHOR} {P} {Q}");
@@ -147,7 +147,19 @@ fn supported(mode: &str) {
         (separate.clone(), 10),
         (grouped, 9),
         (repeated, 12),
-        (mixed, 15),
+        (mixed.clone(), 15),
+        (
+            format!("{ANCHOR} . ?k <urn:left> ?m OPTIONAL {{ ?k <urn:left> ?u }}"),
+            6,
+        ),
+        (
+            format!("{ANCHOR} . ?k <urn:left> ?m OPTIONAL {{ ?k <urn:q> 9 }}"),
+            4,
+        ),
+        (
+            format!("{ANCHOR} . ?k <urn:left> ?m OPTIONAL {{ ?k <urn:absent> ?u }}"),
+            4,
+        ),
         (disconnected, 45),
         (format!("{ANCHOR} . ?k <urn:left> ?m . {PRODUCT}"), 12),
         (
@@ -186,9 +198,9 @@ fn supported(mode: &str) {
     let line = check(&snap, &separate, Some(10), true);
     assert_eq!(
         field(&line, "exceptions"),
-        u128::from(matches!(mode, "exceptions" | "union"))
+        u128::from(matches!(mode, "exceptions" | "union" | "joined"))
     );
-    if mode == "union" {
+    if matches!(mode, "union" | "joined") {
         assert_eq!(field(&line, "unions"), 1);
         assert_eq!(field(&line, "sources"), 2);
         assert_eq!(field(&line, "aliases"), 0);
@@ -224,7 +236,7 @@ fn supported(mode: &str) {
         true,
     );
     assert_eq!(field(&line, "exceptions"), u128::from(mode != "direct"));
-    if matches!(mode, "intersect" | "union") {
+    if matches!(mode, "intersect" | "union" | "joined") {
         assert_eq!(field(&line, "intersections"), 1);
         assert_eq!(heads(&line), 0);
         assert_eq!(field(&line, "meetings"), 2);
@@ -247,7 +259,16 @@ fn supported(mode: &str) {
         .collect::<String>();
     check(&snap, &format!("{ANCHOR}{full}"), Some(4), true);
     unsupported(&snap);
-    charged(&snap, &separate);
+    charged(&snap, &separate, 10);
+    if mode == "joined" {
+        let tr = check(&snap, &mixed, Some(15), true);
+        assert_eq!(field(&tr, "live"), 3);
+        assert_eq!(field(&tr, "joined"), 1);
+        assert_eq!(field(&tr, "base_probes"), 11);
+        assert_eq!(field(&tr, "races"), 0);
+        charged(&snap, &mixed, 15);
+        charged(&snap, &format!("{ANCHOR} . ?k <urn:left> ?m {P}"), 8);
+    }
 }
 
 // Graph equality is exact RDF term equality even for ill-typed literals.
@@ -351,8 +372,8 @@ fn unsupported(snap: &MemSnap) {
     }
 }
 
-fn charged(snap: &MemSnap, body: &str) {
-    let line = check(snap, body, Some(10), true);
+fn charged(snap: &MemSnap, body: &str, expected: i64) {
+    let line = check(snap, body, Some(expected), true);
     let bytes = u64::try_from(field(&line, "descriptor_bytes")).unwrap();
     let extra = heads(&line) as u64;
     let full = bytes + extra;
@@ -373,7 +394,7 @@ fn charged(snap: &MemSnap, body: &str) {
             let QueryResult::Solutions { rows, .. } = answer.unwrap() else {
                 unreachable!()
             };
-            assert_eq!(rows, vec![vec![Some(int(10))]]);
+            assert_eq!(rows, vec![vec![Some(int(expected))]]);
             let declined = limit < full;
             let report = budget.report().unwrap();
             assert_eq!(
@@ -415,6 +436,7 @@ fn forced_and_automatic() {
         "race",
         "intersect",
         "union",
+        "joined",
     ] {
         let mut child = std::process::Command::new(std::env::current_exe().unwrap());
         child

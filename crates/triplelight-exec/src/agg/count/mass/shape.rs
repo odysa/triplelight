@@ -161,7 +161,7 @@ impl<'a> Proof<'a> {
 
     /// Upper bound before any dictionary access. A compiled constant
     /// can remove a posting, never introduce another repeatable one.
-    pub(super) fn union_width(&self) -> usize {
+    pub(super) fn union_width(&self, joined: bool) -> usize {
         let mut width = 0;
         self.visit(|_, atoms| {
             let (mut base, mut optional, mut binary) = (0, 0, 0);
@@ -177,7 +177,7 @@ impl<'a> Proof<'a> {
                     }
                 }
             }
-            if base == 1 && binary > 1 {
+            if (base == 1 && binary > 1) || (joined && base > 1 && binary > 0) {
                 width = width.max(optional);
             }
             true
