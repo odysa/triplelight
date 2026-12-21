@@ -1128,3 +1128,277 @@ why counting distinct postings after a logical schedule can
 destroy a competitive guarantee. It gives a replacement rule,
 an exact finite oracle, a lower bound preserving all vertex
 degrees and per-case receipts for multiple eligible anchors.
+
+## Admission of witnesses into a fixed number of bits
+
+Packing the first 31 ranks leaves one sentinel bit for unassigned
+columns and all later ranks. An adversary can spend those 31 slots
+on singleton owners. A different extreme, splitting all columns
+among 33 equally frequent owners, can defeat a threshold rule that
+only admits heavy ones.
+
+[The admission model](../bench/vldb/crj/rectangle_proof/slots.py)
+preserves the same immutable owner chosen for each column. An exact
+bit merely lets the successor tree eliminate a proved hit before a
+singleton test. Promoting an owner, deciding a pair and reaching a
+label are unchanged. Use $W$ exact bits with $1\le W\le31$.
+The remaining bit is the sentinel. Simulations with smaller $W$
+leave any spare exact positions unused.
+
+```mermaid
+flowchart LR
+    subgraph before["Before · fixed codes"]
+        A[Promotion order] --> B[First W exact]
+        B --> C[Singleton test for all later ranks]
+    end
+    subgraph after["After · reuse the W positions once"]
+        D[First W exact] --> E[Nominate W plus one]
+        E --> F[Freeze eligible support and discard old masks]
+        F --> G[Update lifetime counts]
+        G --> H[Grant a fresh bit when safe]
+        H --> I[Rebuild global summaries]
+        I --> G
+    end
+```
+
+### One restart and a sharp deterministic charge
+
+Keep the original encoding up to and including the operation that
+nominates owner $W+1$. Restart immediately after its assignments,
+before the next lookup. Let $n$ denote the immutable positions in the
+roster, $N\le n$ those budgeted in the new epoch and
+
+$$
+ b=\left\lfloor\frac{N}{W+1}\right\rfloor .
+$$
+
+In `reset`, `fill` and `deficit` set $N=n$. Count each eligible
+active owner assignment present at restart and each subsequent one.
+A column retiring later stays counted. A position retired without
+an owner consumes one of the unassigned positions and adds no
+support. A promotion assigns its whole batch before any optional
+grants. Grant a vacant bit to every unencoded owner with support
+strictly greater than $b$. Such owners fit since $(W+1)(b+1)>N$.
+`reset` makes just these grants. The stronger policies below also
+reserve enough space for every possible sequence of forced grants.
+
+**Charge.** Let $E_F$ count distinct positive forward arrival facts
+$(s,v)$ in the retained execution. From the restart on, at most
+$bE_F$ singleton jumps occur for reached but unencoded owners.
+Indeed, a jump needs a reached owner $v$ in row $s$ and an active
+position assigned to $v$. For that row and owner there are at most
+$b$ positions ever assigned while $v$ is eligible for such a jump.
+The step crossing $b$ grants its bit before another lookup. Already
+visited positions in a row cannot be revisited. Before restart all
+owners have exact bits. This bound excludes dense jumps, conflict
+visits, other reasons for singleton tests and all graph traversal
+work. If the restart allocation is refused the old policy survives
+without this bound.
+
+The factor $b$ is sharp for this **abstract** coding problem.
+Place $b$ positions at each of $W+1$ permanent owners, with no other
+positive tests. In each new row expose only some owner without a bit.
+At most $W$ rows can escape by granting a fresh bit during the row.
+Remaining rows cost $b$ singleton jumps per exposed fact. For a fixed
+deterministic policy one can compute such a stream in advance. This
+is a lower bound for irreversible bit grants and per-position fallback,
+not for arbitrary successor structures or graph executions.
+
+A restart must invalidate every old folded rule. For example let
+$W=2,n=6$ with owners $(1,2,2,2,0,0)$, zero meaning unassigned.
+Local evidence covers positions 1, 5 and 6. A row reaching owner 2
+permits a full failure and a proof suppressing the bit of owner 1.
+Assign owner 3 at position 5. The new mandatory encoding gives the
+first bit to owner 2. Keeping that stale rule can now hide position
+2 from a row with the same first label and no reached owner.
+[This case is tested](../bench/vldb/crj/rectangle_proof/test_slots.py).
+
+After restart, changes are only from sentinel to an unused exact
+bit and permanent deletion. Rebuilding the global tree after each
+grant keeps the folded proofs valid because a new exact bit has
+never been suppressed. Every affected sentinel position that was
+locally blocked remains so. With $P$ distinct reverse facts in total,
+the previous argument gives the same $2P$ peak live bound per epoch
+and at most $4P\lceil\log_2 n\rceil$ learned bits over both. Each
+restart needs one global rebuild plus at most $W$ further rebuilds,
+each taking $O(n)$ work by a bottom-up scan. Clearing the old folded
+table costs its size. This count does not include finding owners,
+membership tests or cursor advances.
+
+### Exactly when a vacant bit is safe
+
+Frequency thresholds of this kind are classical. See
+[Misra and Gries, Finding Repeated Elements](https://www.cs.utexas.edu/~misra/scannedPdf.dir/FindRepeatedElements.pdf#page=2).
+We maintain exact counts per owner from the live roster and all later
+assignments. Our question is how early it is safe to **commit a bit
+permanently** while guaranteeing immediate encoding of every
+subsequent heavy owner.
+
+After granting all mandatory bits, let $R$ bits be vacant and
+$U$ eligible positions still unassigned. Sort the positive counts
+of waiting owners as $c_1\ge c_2\ge\cdots$ and pad with zeros to
+allow new owners. Ties use earlier nomination. Future assignments
+can use any owner, including a new one. Retirements can consume
+positions without giving support. An admission is safe if all
+possible continuations fit. The test runs after the restart and
+after each nonempty assignment batch. A retirement by itself can
+delay safe admissions until the next batch.
+
+* `fill` grants owner 1 when $U<R$. Every new heavy owner needs
+  at least one more position, so at most $U$ bits are necessary.
+* `deficit` grants owner 1 exactly when $R>0$, $c_1>0$ and
+
+$$
+ U < \sum_{i=2}^{R+1}(b+1-c_i).
+$$
+
+In either case repeat until the test fails. After that grant the
+remaining $R-1$ bits are insufficient exactly when $R$ more owners
+can be made heavy. Their minimum cost is the displayed sum. Each
+term is necessary to raise its owner past $b$, and assigning those
+positions actually realizes the overflow. This proves necessity
+and sufficiency on the abstract continuation model.
+
+More generally, reserving $q\le R$ optional bits is safest on the
+$q$ largest waiting counts. The number of additional heavy owners
+that would overflow is $R-q+1$. Removing the $q$ largest counts
+maximizes the sum of the cheapest $R-q+1$ remaining deficits.
+If any set of $q$ grants is safe then that choice is safe, and its
+prefixes are safe by undoing grants. The repeated test therefore
+makes the **maximum number of safe grants at the current state**.
+Only the largest $R+1$ counts are needed for the next test.
+An implementation can keep that prefix under monotone increments
+in $O(W)$ work per assignment. A grant shortens the required prefix
+by one. [The checker](../bench/vldb/crj/rectangle_proof/slot_checks.py)
+instead re-sorts and independently enumerates continuation trees.
+
+Early safe grants need not help in hindsight. For $N=6$, $W=1$,
+$b=3$, start with supports $(2,1,1)$ and $U=2$. Owner 1 can safely
+take the bit. Spend both remaining assignments on owner 2. `fill`
+has waited until $U=0$ and can now admit owner 2. Its largest
+unencoded support is 2 while `deficit` leaves 3.
+
+### Excluding permanent local proofs
+
+An active column whose reverse arrivals contain the first labels
+of **all** opened rows can never require a singleton fallback.
+Its weight still contributes normally. Exclude it from the roster
+being packed and subtract it and the already retired columns from
+$N$. `discount` uses this test only when all opened rows have the
+same first label. `labels` uses every distinct first label. These
+sets freeze at restart and can be found in one scan of the stored
+reverse facts and a table of distinct first labels, using a count
+per position. This costs $O(n+P+m)$ expected work with constant
+expected dictionary operations and $m$ opened rows. The same bit
+proof and singleton bound hold for the smaller $N$.
+
+### Adversarial complete rectangles
+
+All cells below are positive under a nonempty path. All weights
+are one. The [graph generator](../bench/vldb/crj/rectangle_proof/rank_shapes.py)
+specifies the actual total ID orders. Write $k=33,n=128$.
+
+For `skew` use the split construction
+$s_i\to x_i\to H_\ell\to y_j\to t_j$ with every $x_i$ pointing
+to all hubs, but just one incoming hub per $y_j$. Give each of
+the first $k-2$ hubs one column in order, then alternate the last
+two hubs. Indices start at zero. As before, the exact meeting price
+is $(k+5)n$. The first $k+2$ forward steps and three reverse steps
+attain it. If any reverse cursor stops short of three, each forward
+cursor must reach that column's private intermediate or its target
+beyond step $k+2$. This covers every reverse deficit and rules out
+forward deficits. Otherwise a forward deficit $d>0$ misses at least
+$\min(k,d)$ hubs including the last, so at least $\min(k,d)+2$
+reverse cursor events beyond depth three are needed to reach that
+private $x_i$ or its source. They cannot cover a second row's
+deficit. For `split` and `striped` every hub has at least two
+columns, giving $2\min(k,d)\ge d$ instead.
+
+In the row orientation on `skew`, the first row nominates owners
+in order through the first 31 singleton hubs. At column $j<31$,
+its forward cursor has enough steps to see $H_j$ by the end
+of two additional paired steps. Its private reverse cursor takes
+exactly those two extra steps to get to $H_j$. No direct or
+first-label shortcut intervenes. In particular, reaching $y_j$
+from the forward root requires $k+4+2j$ steps, later than $3+2j$.
+The common promotion is the hub. The other two hubs each support
+fewer than half the columns, so no dense lock on either can
+rescue the remaining positions. A reverse cursor meets the
+private $x_i$ in source order and must stop by the first such
+arrival during a paid visit in row $i$. It cannot have reached a
+later row's private label already. Only $x_i$ is reachable among
+the private source labels in row $i$. With singleton groups by
+$y_j$ and just the first 31 exact bits, every trailing column
+therefore costs an ordinal check in every row. The same argument
+gives at least $n(n-31)$ checks as $n$ increases with $k=33$.
+
+For `surplus` and `front`, $e=32$ extra columns at the end or
+start respectively have just the edges $A\to t_j$. Every source
+points to $A$. The remaining $n-e$ columns use the hubs cyclically
+through $A\to H_\ell\to y_j\to t_j$. Put $2n$ dummy predecessors
+before $A$ at every hub. For `mixed` split the sources evenly
+between $A,B$, beginning with $B$, and put the extras first.
+Both bases have the same edges to hubs and extra targets. Give $B$
+another $3n$ low-priority sinks, preventing its forward list from
+ending early. Every extra target sees $A$ then $B$ in reverse.
+The first row thus has to discover the second label in those
+reverse cursors before the restart.
+
+With $a$ bases the exact retained price here is
+$(k+5)n-(3-a)e$. Choose forward depth $k+2$, ordinary reverse depth
+three and extra reverse depth $a$. If any ordinary reverse prefix
+is shorter, each forward row must instead reach that column's
+private intermediate or target. There are enough rows even for
+a three-event deficit. Each missing reverse base at an extra
+requires a direct forward hit on that target from a source of the
+missing base. All these compensating arrivals are distinct, beyond
+forward depth $k+2$. If the largest forward deficit is $d>0$, it
+misses at least $\min(k,d)$ final hubs. One reverse cursor per
+missed hub must reach the relevant base or source behind the $2n$
+dummy predecessors. Thus the extra reverse work pays for all
+forward deficits since $2n\min(k,d)\ge nd$. The arguments use
+disjoint compensating events. Inverting all roles and demands
+transposes the optimum.
+
+The [72 untimed replays](../bench/results/crj-rectangle-proof/slot-grid.json)
+compare every candidate's ordered events and explicit decisions with
+the histogram implementation, and answers with transitive closure.
+Here are the forward sweeps. The last six columns are ordinal checks.
+
+| Family | Events | Visits | Fold | Reset | Fill | Deficit | Discount | All labels |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Skew | 9,404 | 4,383 | 16,384 | 4,419 | 4,419 | 4,419 | 4,419 | 4,419 |
+| Split | 9,362 | 4,505 | 5,135 | 16,350 | 5,009 | 5,009 | 5,009 | 5,009 |
+| Striped | 9,404 | 4,382 | 4,886 | 16,384 | 4,940 | 4,919 | 4,919 | 4,919 |
+| Surplus | 9,276 | 4,287 | 4,557 | 12,288 | 12,288 | 8,240 | 4,571 | 4,571 |
+| Front | 9,276 | 4,287 | 4,557 | 12,288 | 12,288 | 8,240 | 4,571 | 4,571 |
+| Mixed | 9,340 | 4,319 | 4,573 | 12,320 | 12,320 | 8,256 | 8,256 | 4,573 |
+
+No inverse sweep in this panel changes the number of checks across
+policies. Restart alone handles skew well but loses almost all
+pruning on the balanced shapes. Even the strongest rule increases
+checks on three shapes. It also pays for support counts and tree
+rebuilds. The table supports no default change.
+
+The [finite results](../bench/results/crj-rectangle-proof/slot-states.json)
+check 10,419 admissible states for $2\le N\le12$ and
+$1\le W\le\min(5,N-1)$, comparing 172,573 grant subsets against
+the full completion oracle. The test includes nonempty pending
+supports with all counts at most $b$, each occupied slot having
+consumed at least one assignment. A further 556 states have
+already committed too many grants for worst-case safety. The
+deficit rule initially admits more than the slack rule in 5,578
+states. An independent seeded test compares 115,207 suffixes with
+literal scans after changes including 1,920 resets and 1,920
+simulated denials. All counts here are from the algorithmic
+reference. They exclude Rust execution and allocator behavior.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+for section in states grid
+do
+    python3 -B -m "$proof.slot_checks" "$section" | cmp - "$out/slot-$section.json"
+done
+python3 -B -m unittest "$proof.test_slots"
+```
