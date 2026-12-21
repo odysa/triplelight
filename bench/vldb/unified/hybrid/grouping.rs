@@ -13,6 +13,8 @@ enum Build {
     Objects,
     Refine,
     Sparse,
+    Bands,
+    Ranked,
 }
 
 pub(super) fn build<const J: bool>(sorted: &[Triple]) -> Option<Fibers<J>> {
@@ -28,6 +30,8 @@ pub(super) fn build<const J: bool>(sorted: &[Triple]) -> Option<Fibers<J>> {
         Ok("objects") => Build::Objects,
         Ok("refine") => Build::Refine,
         Ok("sparse") => Build::Sparse,
+        Ok("bands") => Build::Bands,
+        Ok("ranked") => Build::Ranked,
         _ => return None,
     };
     Some(assemble(sorted, mode))
@@ -49,8 +53,8 @@ fn assemble<const J: bool>(input: &[Triple], mode: Build) -> Fibers<J> {
         rows
     };
     let second_map = match mode {
-        Build::Refine | Build::Sparse => {
-            refine::objects(input, &mut removed, matches!(mode, Build::Sparse))
+        Build::Refine | Build::Sparse | Build::Bands | Build::Ranked => {
+            refine::objects(input, &mut removed, mode)
         }
         _ => partition(input, 2 - first, &mut removed, filter, count),
     };
@@ -143,6 +147,8 @@ mod tests {
             Build::Objects,
             Build::Refine,
             Build::Sparse,
+            Build::Bands,
+            Build::Ranked,
         ] {
             let mut test = Vec::new();
             assemble::<false>(rows, policy).write(&mut test).unwrap();

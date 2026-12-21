@@ -5,7 +5,9 @@
 //! touched subset and its complement. Objects reached for the first time
 //! form one extra class. Labels own counts and one temporary transition.
 //! No hash of a neighborhood or persistent transition table is needed.
-use super::{Directory, Triple};
+use super::{Build, Directory, Triple};
+mod bands;
+use bands::Bands;
 use std::collections::HashMap;
 
 const NONE: u32 = u32::MAX;
@@ -74,12 +76,17 @@ impl Partition {
 
 enum Labels {
     Direct { base: u64, slots: Vec<u32> },
+    Bands(Box<Bands>),
     Sparse(HashMap<u64, u32>),
 }
 
 impl Labels {
-    fn new(input: &[Triple], sparse: bool) -> Self {
-        if !sparse && !input.is_empty() {
+    fn new(input: &[Triple], mode: Build) -> Self {
+        if matches!(mode, Build::Bands | Build::Ranked) {
+            if let Some(slots) = Bands::build(input, matches!(mode, Build::Ranked)) {
+                return Self::Bands(Box::new(slots));
+            }
+        } else if matches!(mode, Build::Refine) && !input.is_empty() {
             let (lo, hi) = input.iter().fold((u64::MAX, 0), |(lo, hi), row| {
                 (lo.min(row[2]), hi.max(row[2]))
             });
@@ -102,6 +109,7 @@ impl Labels {
                     }
                 }
             }
+            Self::Bands(slots) => slots.visit(f),
             Self::Sparse(labels) => {
                 for (&key, &label) in labels {
                     f(key, label as usize);
@@ -113,6 +121,7 @@ impl Labels {
     fn entry(&mut self, id: u64) -> &mut u32 {
         match self {
             Self::Direct { base, slots } => &mut slots[(id - *base) as usize],
+            Self::Bands(slots) => slots.slot_mut(id),
             Self::Sparse(map) => map.entry(id).or_insert(NONE),
         }
     }
@@ -120,14 +129,15 @@ impl Labels {
     fn get(&self, id: u64) -> u32 {
         match self {
             Self::Direct { base, slots } => slots[(id - *base) as usize],
+            Self::Bands(slots) => slots.slot(id),
             Self::Sparse(map) => map[&id],
         }
     }
 }
 
-fn classes(input: &[Triple], removed: &[u64], sparse: bool) -> (Labels, usize) {
+fn classes(input: &[Triple], removed: &[u64], mode: Build) -> (Labels, usize) {
     let mut partition = Partition::default();
-    let mut labels = Labels::new(input, sparse);
+    let mut labels = Labels::new(input, mode);
     let mut offset = 0;
     for group in input.chunk_by(|a, b| a[..2] == b[..2]) {
         let mut unseen = None;
@@ -142,8 +152,8 @@ fn classes(input: &[Triple], removed: &[u64], sparse: bool) -> (Labels, usize) {
     (labels, partition.cells.len())
 }
 
-pub(super) fn objects(input: &[Triple], removed: &mut [u64], sparse: bool) -> Directory {
-    let (labels, n) = classes(input, removed, sparse);
+pub(super) fn objects(input: &[Triple], removed: &mut [u64], mode: Build) -> Directory {
+    let (labels, n) = classes(input, removed, mode);
     let mut first = vec![u64::MAX; n];
     labels.visit(|o, i| first[i] = first[i].min(o));
     let mut aliases = Vec::new();
@@ -191,8 +201,8 @@ mod tests {
                     }
                 }
             }
-            for sparse in [false, true] {
-                let (labels, high) = classes(&rows, &[0], sparse);
+            for mode in [Build::Refine, Build::Sparse, Build::Bands, Build::Ranked] {
+                let (labels, high) = classes(&rows, &[0], mode);
                 let mut seen = [None; 4];
                 labels.visit(|value, slot| seen[(value - (u64::MAX - 3)) as usize] = Some(slot));
                 assert!(high <= expected.iter().filter(|&&n| n > 0).count());
@@ -219,7 +229,7 @@ mod tests {
                 8 - bits.count_ones() as usize,
             );
             let mut observed = [bits];
-            let direct = objects(&rows, &mut observed, false);
+            let direct = objects(&rows, &mut observed, Build::Ranked);
             assert_eq!(observed, reference);
             let mut work = crate::contract::Work::default();
             for o in 0..4 {
