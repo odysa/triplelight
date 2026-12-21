@@ -114,6 +114,31 @@ impl Bits {
     }
 }
 
+impl Matrix {
+    /// Recover predicate labels for temporary query ownership maps.
+    /// Two byte columns coexist transiently, never a u32 image.
+    pub(in super::super::super) fn labels8(&self, n: usize, w: &mut Work) -> Vec<u8> {
+        debug_assert!(self.lsd && self.layers.len() <= 8);
+        let mut labels = vec![0; n];
+        let mut next = vec![0; n];
+        if self.layers.is_empty() {
+            w.buffered += n as u64;
+        }
+        for (shift, layer) in self.layers.iter().enumerate().rev() {
+            let zeros = n - layer.ones;
+            let mut ones = 0;
+            layer.digits::<false>(0..n, w, |i, b| {
+                let slot = if b == 0 { i - ones } else { zeros + ones };
+                next[i] = labels[slot] | ((b as u8) << shift);
+                ones += b;
+            });
+            w.buffered += n as u64;
+            std::mem::swap(&mut labels, &mut next);
+        }
+        labels
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
