@@ -3073,3 +3073,30 @@ every row portion requiring a second sort. Temporary writes charge each
 directory offset, repeated lane input, scatter and matrix scratch use.
 The limit refers to explicit scratch arrays. It excludes the immutable
 relation, stack, allocator metadata and external consumer.
+
+### Isolated sweep controls
+
+The [1M regular sweep](../bench/vldb/unified/succinct/results/lane-sweep-a54/)
+at `7a09da893` kept A53's image hash. The four independent combinations
+`off`, `carry`, `restore` and `both` passed six SHA-256 order checks
+each in separate processes. Timings rotate off, both, both, off.
+The checker also verifies which independent toggle changed work
+counters for each order. Accounting includes rescans. Nominal index
+bytes for SPO fell from 234,453,312 to 83,756,160 while transient
+position writes rose from 34,785,041 to 38,482,381. OSP nominal reads
+fell from 241,213,208 to 164,427,752 and temporary writes rose from
+10,045,684 to 12,845,940. Highest process RSS among all eight runs was
+16,809,984 bytes.
+
+| Median elapsed ms | SPO | SOP | PSO | POS | OSP | OPS |
+|---|---:|---:|---:|---:|---:|---:|
+| A53 | 341.05 | 344.75 | 334.66 | 315.61 | 235.12 | 233.84 |
+| A54 | 127.88 | 127.07 | 120.28 | 101.64 | 125.30 | 125.70 |
+
+A54 brings the sum from 1.805 s to 0.728 s on this control.
+All observations are shared-host diagnostics. A52's earlier 0.867 s
+came from a different process series and binary. A matched comparison
+is needed to claim a lead over that layout. Run `python3 -B lane_sweep.py
+--graph regular` to audit. Rebuild with `--data <pilot-root> --builder
+<main> --sweep <transport_bench> --output <new-dir>`. The supplied A53
+reference set can be replaced explicitly with `--reference <folder>`.
