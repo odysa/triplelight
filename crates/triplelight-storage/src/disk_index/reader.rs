@@ -4,6 +4,8 @@
 mod access;
 mod certified;
 mod donor;
+#[cfg(test)]
+mod edges;
 mod fetch;
 
 // The packed pool owns the allocation and its lifetime. Only this
@@ -352,6 +354,34 @@ enum Input<'a> {
     Replayed(certified::Interval<'a>),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Boundary {
+    Off,
+    Partial,
+    Edges,
+}
+
+impl Boundary {
+    fn configured() -> Self {
+        static MODE: std::sync::OnceLock<Boundary> = std::sync::OnceLock::new();
+        *MODE.get_or_init(|| match std::env::var("TL_PACKED_BOUNDARY").as_deref() {
+            Ok("partial") => Self::Partial,
+            Ok("edges") => Self::Edges,
+            _ => Self::Off,
+        })
+    }
+
+    fn accepts(self, rank: usize, rows: &Range<u64>, count: u64) -> bool {
+        let start = rank as u64 * BLOCK_ROWS;
+        match self {
+            Self::Off => false,
+            Self::Partial => rows.start > start || rows.end < start.saturating_add(BLOCK_ROWS).min(count),
+            Self::Edges => rank as u64 == rows.start / BLOCK_ROWS
+                || rank as u64 == rows.end.saturating_sub(1) / BLOCK_ROWS,
+        }
+    }
+}
+
 impl From<Range<u64>> for TailRange<'_> {
     fn from(range: Range<u64>) -> Self {
         Self::All(range, READ_BYTES)
@@ -359,36 +389,37 @@ impl From<Range<u64>> for TailRange<'_> {
 }
 
 impl DiskIndex<3> {
-    /// Reuse only a clipped endpoint that the exact prefix lookup already
-    /// authenticated. A memo miss preserves the normal encoded interval.
+    /// A prefix lookup may have warmed the first and last frames. Even
+    /// aligned endpoints may be resident. A miss preserves the encoded interval.
     /// Do not pin a trailing entry across other ranks or nested callbacks.
     fn visit_window(
         &self,
         mut span: Range<usize>,
         rows: &Range<u64>,
         read_limit: usize,
-        boundaries: bool,
+        boundaries: Boundary,
         proof: Option<&certified::Span<'_>>,
         visit: &mut impl FnMut(usize, usize, Input<'_>) -> io::Result<()>,
     ) -> io::Result<()> {
         if span.start > span.end || span.end > self.block_count() {
             return Err(invalid("block out of range"));
         }
-        let partial = |rank: usize| {
-            let start = rank as u64 * BLOCK_ROWS;
-            rows.start > start || rows.end < (start + BLOCK_ROWS).min(self.rows)
-        };
-        let memo = |rank: usize| {
+        let cached = |rank: usize| {
             self.memo_lookup(self.epoch.load(Ordering::Acquire), rank as u64, Arc::clone)
+                .or_else(|| match boundaries {
+                    Boundary::Edges => self.peek_shared(rank as u64),
+                    _ => None,
+                })
         };
-        if boundaries && !span.is_empty() && partial(span.start)
-            && let Some(saved) = memo(span.start)
+        if !span.is_empty() && boundaries.accepts(span.start, rows, self.rows)
+            && let Some(saved) = cached(span.start)
         {
             visit(span.start, saved.len(), Input::Boundary(saved))?;
             span.start += 1;
         }
-        let trailing = boundaries && !span.is_empty() && partial(span.end - 1)
-            && self.memo_lookup(self.epoch.load(Ordering::Acquire), (span.end - 1) as u64, |_| ()).is_some();
+        let trailing = !span.is_empty() && boundaries.accepts(span.end - 1, rows, self.rows)
+            && (self.memo_lookup(self.epoch.load(Ordering::Acquire), (span.end - 1) as u64, |_| ()).is_some()
+                || (boundaries == Boundary::Edges && self.peek_shared((span.end - 1) as u64).is_some()));
         if trailing {
             span.end -= 1;
         }
@@ -410,7 +441,7 @@ impl DiskIndex<3> {
             visit(rank, BLOCK_ROWS as usize, replay(rank)?)?;
         }
         if trailing {
-            if let Some(saved) = memo(end) {
+            if let Some(saved) = cached(end) {
                 visit(end, saved.len(), Input::Boundary(saved))?;
             } else {
                 // Clearing the cache or an intervening nested query can
@@ -513,7 +544,7 @@ impl DiskIndex<3> {
 
     /// Project a two-column prefix one checked frame at a time.
     /// Boundary frames use either the ordinary validator or its previously
-    /// checked output in this thread's block memo.
+    /// checked output in the selected cache.
     pub(super) fn fold_frames<'a>(
         &self, prefix: [TermId; 2], span: impl Into<TailRange<'a>>, direct: bool,
         marks: Option<&Marks>, check: &dyn Fn(),
@@ -548,9 +579,7 @@ impl DiskIndex<3> {
         let mut lane = [TermId(0); BLOCK_ROWS as usize];
         let blocks = (range.start / BLOCK_ROWS) as usize..range.end.div_ceil(BLOCK_ROWS) as usize;
         let mut expected = None;
-        static BOUNDARY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let boundaries = direct && !range.is_empty() && *BOUNDARY.get_or_init(||
-            std::env::var("TL_PACKED_BOUNDARY").as_deref() == Ok("partial"));
+        let boundaries = if direct && !range.is_empty() { Boundary::configured() } else { Boundary::Off };
         let proof = marks.and_then(|m| m.span(self.instance, &self.last_keys, &range, prefix, check));
         let mut visit = |i: usize, n: usize, input: Input<'_>| {
             if expected != Some(i) || i.is_multiple_of(16) { check() }
