@@ -4,6 +4,7 @@
 //! stable terminal order of those digits, not their source order.
 mod excess;
 mod object;
+mod paired;
 pub(super) use object::Orientation;
 mod plan;
 use excess::Excess;
@@ -21,6 +22,7 @@ pub(super) struct Bands {
     starts: Bits,
     labels: Matrix,
     object_rows: Option<usize>,
+    paired: Option<Box<paired::Paired>>,
     shift: usize,
     child: Option<Box<Bands>>,
     excess: Option<Box<Excess>>,
@@ -84,6 +86,7 @@ impl Bands {
                 child: None,
                 excess: None,
                 object_rows: None,
+                paired: None,
                 navigation: Default::default(),
             };
         }
@@ -144,6 +147,7 @@ impl Bands {
             child: Some(Box::new(child)),
             excess,
             object_rows: None,
+            paired: None,
             navigation: Default::default(),
         }
     }
@@ -153,7 +157,8 @@ impl Bands {
     }
 
     pub(super) fn flat(&self) -> Option<&Matrix> {
-        (self.child.is_none() && self.object_rows.is_none()).then_some(&self.labels)
+        (self.child.is_none() && self.object_rows.is_none() && !self.is_paired())
+            .then_some(&self.labels)
     }
 
     pub(super) fn edges(&self) -> usize {
@@ -171,6 +176,9 @@ impl Bands {
     /// A child has exactly one group per parent digit. Reading its
     /// delimiter first reveals the length of the parent without a header.
     pub(super) fn encode(&self, out: &mut Encoder) -> io::Result<()> {
+        if self.is_paired() {
+            return self.encode_pair(out);
+        }
         if let Some(next) = &self.child {
             next.encode(out)?;
         }
@@ -221,6 +229,7 @@ impl Bands {
             child,
             excess: None,
             object_rows: None,
+            paired: None,
             navigation: Default::default(),
         })
     }

@@ -222,6 +222,10 @@ enum Strategy {
     ObjectRanks,
     ObjectDirect,
     SignedDirect,
+    Pair6,
+    PairBalanced,
+    Pair12,
+    Pair15,
 }
 
 struct Panel {
@@ -335,13 +339,15 @@ fn main() {
         (11, Some("quotient-pos")) => &[Greedy, PackedOne, LiftedOne, LiftedThree],
         (12, Some("aligned-pos")) => &[Ordinal, Signed, SignedOrdinal, SharedRanks, Lattice],
         (12, Some("objects-pos"|"objects-spo"))=>&[Ordinal,Objects,ObjectRanks,ObjectDirect,SignedDirect],
+        (12, Some("paired-pos" | "paired-spo")) => &[Pair6, PairBalanced, Pair12, ObjectDirect, Pair15],
         _ => panic!(concat!(
             "reverse_bench rows.bin db probes rounds [frontier | forward off degree uniform adaptive",
             " | pruned off pruned uniform adaptive | envelope off pruned shared all",
             " | chain-spo flat optimal | chain-pos flat optimal",
             " | quotient-pos stable greedy packed1 lifted1 lifted3",
             " | aligned-pos flat flat signed signed signed signed",
-            " | objects-pos/objects-spo flat flat objects objects objects signed-objects]"
+            " | objects-pos/objects-spo flat flat objects objects objects signed-objects",
+            " | paired-pos/paired-spo flat shift6 balanced shift12 objects shift15]"
         )),
     };
     let from_images = args.len() >= 8;

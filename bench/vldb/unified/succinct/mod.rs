@@ -1,6 +1,6 @@
-//! Single-copy relation with an order-preserving contraction of SP groups.
-//! An LSD matrix induces the physical order of the object matrix. No edge
-//! permutation, reverse adjacency payload, or expanded SP row is retained.
+//! Succinct relation with an order-preserving contraction of SP groups.
+//! The default uses a single object matrix. Opt-in physical alternatives
+//! include object-major ranking and paired projections with local matchings.
 mod alphabet;
 mod bands;
 mod bits;
@@ -217,7 +217,10 @@ impl Relation {
         let quotients = quotient.and_then(|shift| {
             Quotients::build(shift, &stream, &positions, &subjects, domain[2].len())
         });
-        let bands = if shape.axis.use_objects(n, m, domain[2].len()) {
+        let bands = if let (Orientation::Paired(d), false) = (shape.axis, n == 0) {
+            let shift = d.unwrap_or_else(|| bits::width(n).div_ceil(2).clamp(1, 15));
+            Bands::pair(stream, positions, domain[2].len(), shift)
+        } else if shape.axis.use_objects(n, m, domain[2].len()) {
             Bands::transpose(stream, positions, domain[2].len())
         } else {
             Bands::build(stream, positions, domain[2].len(), chain)

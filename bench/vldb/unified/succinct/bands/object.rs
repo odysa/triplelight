@@ -12,6 +12,7 @@ pub(in super::super) enum Orientation {
     Rows,
     Objects,
     Price,
+    Paired(Option<usize>),
 }
 
 impl Orientation {
@@ -19,6 +20,12 @@ impl Orientation {
         match std::env::var("TL_SUCCINCT_AXIS").as_deref() {
             Ok("object") => Self::Objects,
             Ok("price") => Self::Price,
+            Ok("paired") => Self::Paired(None),
+            Ok(v) if v.starts_with("paired-") => v[7..]
+                .parse()
+                .ok()
+                .filter(|k| (1..=15).contains(k))
+                .map_or(Self::Rows, |k| Self::Paired(Some(k))),
             _ => Self::Rows,
         }
     }
@@ -26,7 +33,7 @@ impl Orientation {
     pub(in super::super) fn use_objects(self, n: usize, m: usize, objects: usize) -> bool {
         n > 0
             && match self {
-                Self::Rows => false,
+                Self::Rows | Self::Paired(_) => false,
                 Self::Objects => true,
                 Self::Price => {
                     8 + super::width(m) as u128 * Bits::stream_bytes(n)
@@ -113,6 +120,7 @@ impl Bands {
             excess: None,
             navigation: Default::default(),
             object_rows: Some(m),
+            paired: None,
         }
     }
 
@@ -143,8 +151,8 @@ impl Bands {
         })
     }
 
-    pub(in super::super) fn object_matrix(&self) -> Option<&Matrix> {
-        self.object_rows.map(|_| &self.labels)
+    pub(in super::super) fn is_transposed(&self) -> bool {
+        self.object_rows.is_some()
     }
 }
 

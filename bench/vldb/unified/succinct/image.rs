@@ -6,6 +6,7 @@ use super::{quotient, terminals::Layout, Bands, Forest, Quotients, Relation, Ter
 use crate::contract::Size;
 use std::io::{self, Write};
 
+const PAIRED: &[u8; 8] = b"TLSUCC12";
 const OBJECTS: &[u8; 8] = b"TLSUCC11";
 const FOREST: &[u8; 8] = b"TLSUCC10";
 const CHAIN: &[u8; 8] = b"TLSUCC08";
@@ -107,7 +108,9 @@ impl Relation {
             check: SEED,
             size: Size::default(),
         };
-        if self.bands.object_matrix().is_some() {
+        if self.bands.is_paired() {
+            writer.header(&[u64::from_le_bytes(*PAIRED)])?;
+        } else if self.bands.is_transposed() {
             writer.header(&[u64::from_le_bytes(*OBJECTS)])?;
         }
         if let Some(map) = &self.quotients {
@@ -164,7 +167,8 @@ impl Relation {
         let mut reader = Decoder(payload);
         let mut magic = reader.word()?.to_le_bytes();
         let objects = &magic == OBJECTS;
-        if objects {
+        let paired = &magic == PAIRED;
+        if objects || paired {
             magic = reader.word()?.to_le_bytes();
             if !matches!(&magic, MAGIC | FOREST) {
                 return Err(malformed());
@@ -214,7 +218,9 @@ impl Relation {
             let predicates = Matrix::decode(&mut reader, m, domain[1].len(), true)?;
             (subjects, predicates, None)
         };
-        let bands = if objects {
+        let bands = if paired {
+            Bands::decode_pair(&mut reader, n, m, domain[2].len())?
+        } else if objects {
             Bands::decode_objects(&mut reader, n, m, domain[2].len())?
         } else {
             Bands::decode(&mut reader, n, m, domain[2].len(), cuts)?
