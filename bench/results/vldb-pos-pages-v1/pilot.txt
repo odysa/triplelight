@@ -1,0 +1,14 @@
+Shared Darwin arm64 host, first local unit run
+test_page_prices.Vacancies.test_outsized_singleton_and_directory_growth
+Trace has sixteen 27-byte payloads, 36-byte entries, two pages and ticket 1.
+AssertionError: -16 != 1
+Ran 4 tests in 0.898s
+FAILED (failures=1)
+
+The unpriced singleton cover costs 16 and the vacancy debit is 32.
+This ticket can leave the scalar lower bound negative. The checker now
+takes the stronger of the priced lower bound and the exact minimum with
+per-run capacity alone. The original expectation also missed that the
+15th entry requires a second directory page. With two pages, terminal
+bypass extends a single run from 14 to 15 records. A run of 16 needs
+an earlier cut in either mode.
