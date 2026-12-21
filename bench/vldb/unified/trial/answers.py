@@ -42,6 +42,9 @@ def environment(scratch, switch, trace, folder):
     if switch != "default":
         env.update(TL_CRJ=switch)
     if trace:
+        # Native traces only append to a fresh log supplied by the harness.
+        for name in ("paths.jsonl", "memory.jsonl"):
+            (folder / name).touch(exist_ok=False)
         env.update(TL_CRJ_LOG=str(folder / "paths.jsonl"), TL_MEMORY_LOG=str(folder / "memory.jsonl"))
     return env
 
