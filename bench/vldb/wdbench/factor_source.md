@@ -115,3 +115,74 @@ difference identity, compares all earlier counter values on
 identical graph files and preserves the complete transition table
 for earlier packed versus scalar index-byte comparisons. Keep
 projection payload separate from whole-query index bytes.
+
+## Results
+
+All [16,128 attempts](../../results/optional-source/trials.jsonl.gz)
+returned their exact typed counts. The [report](../../results/optional-source/report.json)
+and [paired audit](../../results/optional-source/consumers.json)
+retain all 28 cases across both scales. Every one of the 448
+overlapping case, phase, scale and arm combinations reproduced
+the prior probe, index read, index byte and dictionary byte
+medians. The twelve eligible cases per scale give these sums.
+
+| Roots | Source | Direct probes | Ordered probes | Point probes | Initial index reads | Initial index bytes |
+|---:|---|---:|---:|---:|---:|---:|
+| 1,024 | Scalar | 32,789 | 37,944 | 32,353 | 188 | 94,964 |
+| 1,024 | Packed | 13,419 | 18,574 | 12,983 | 161 | 124,660 |
+| 16,384 | Scalar | 525,749 | 608,184 | 517,633 | 2,467 | 1,119,789 |
+| 16,384 | Packed | 214,539 | 296,974 | 206,423 | 1,360 | 1,192,229 |
+
+At either size and under every source choice, ordered used fewer
+probes than direct on one eligible case, tied on two, and lost
+on nine. Point reads won two, tied on one and lost on nine.
+At the larger size their two wins saved 16,367 probes on
+duplicate OPTIONAL groups and 16,337 on a sparse inverse
+posting with three mandatory constraints. Alternation cost
+16,386 extra probes and mixed density cost 8,194 extra.
+The net saving of 8,116 survives a common change of source.
+The nine losses remain. A mandatory-source comparison alone
+would obscure this distribution.
+
+For each fixed policy every corresponding index-byte comparison
+across consumers tied, as did the number of index reads.
+Each consumer's forced packed choice increased initial index
+bytes on all ten accepted cases at each size and tied on two
+pre-output declines. The earlier two consumers therefore keep
+all forty increases and eight initial ties across both scales.
+Their forty-eight repeat comparisons still tie at zero.
+The direct arm independently shows the same pattern. An empty
+accepted intersection still added 20,497 bytes at the larger
+size. Matching the mandatory source attributes the observed
+index-byte difference here to root production. It gives no
+general invariance of decoder or cache costs.
+
+At 16,384 roots, the initial sums of case-median process CPU
+for direct, ordered and point reads were 58.47, 65.84 and
+59.03 ms with scalar roots, then 33.22, 40.89 and 33.55 ms
+with forced packed roots. Point reads exceeded direct CPU on
+ten of twelve initial packed cases. Median traced-to-plain
+CPU ratios ranged from 1.11 to 2.28 over the four scale and
+phase panels. The process meter recorded only ten intervals
+with disk bytes across all requests and no page-in intervals.
+Neither the shared cache nor concurrent host activity was
+isolated. These timings describe the local diagnostic only.
+
+## Reproduction
+
+Use the [probe recipe](factor_race.md) at
+`5739663cebc2b787786e4e22a2614def688db1cf` for a fresh run.
+The loader remains the same four-order native release. Use
+separate empty output directories for replay and collection.
+
+```sh
+B=bench/vldb/wdbench
+P=bench/results/optional-source
+python3 -B "$B/factor_compressed_report.py" --direct "$P/trials.jsonl.gz" "$OUT/report.json"
+python3 -B "$B/factor_source.py" "$OUT/report.json" "$OUT/consumers.json"
+cmp "$P/report.json" "$OUT/report.json"
+cmp "$P/consumers.json" "$OUT/consumers.json"
+python3 -B -m unittest discover -s "$B" -p test_factor_source.py
+nice -n 10 python3 -B "$B/factor_compressed.py" --direct "$NEW/trials.jsonl.gz" \
+  "$LOADER" "$WORKER" "$(cat "$WORKER/revision")"
+```
