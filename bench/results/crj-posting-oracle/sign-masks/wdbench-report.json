@@ -1,0 +1,286 @@
+{
+  "attempts": 55,
+  "failures": [],
+  "logical_accesses": {
+    "mask-certified": {
+      "best": 4259957,
+      "total": 4320394
+    },
+    "mask-eager": {
+      "best": 4259957,
+      "total": 4307400
+    },
+    "mask-interleave": {
+      "best": 4259957,
+      "total": 4320343
+    },
+    "mask-prefix": {
+      "best": 4259957,
+      "total": 4320343
+    },
+    "stride": {
+      "best": 4259957,
+      "total": 4308031
+    }
+  },
+  "observed_replay": {
+    "mask-certified": {
+      "edges": 323292,
+      "events": 541288,
+      "index_words": 13009,
+      "indexed_labels": 416443,
+      "marked_labels": 9005,
+      "marked_rows": 710935,
+      "pairs": 416443,
+      "rows": 27227058,
+      "seeks": 541288,
+      "selected_labels": 9005,
+      "weight_chunks": 12973,
+      "weights": 8437
+    },
+    "mask-eager": {
+      "edges": 323292,
+      "events": 541288,
+      "index_words": 12991,
+      "indexed_labels": 415897,
+      "marked_labels": 9005,
+      "marked_rows": 710935,
+      "pairs": 416443,
+      "rows": 27227058,
+      "seeks": 541288,
+      "selected_labels": 8999,
+      "weight_chunks": 0,
+      "weights": 8470
+    },
+    "mask-interleave": {
+      "edges": 323292,
+      "events": 541288,
+      "index_words": 12992,
+      "indexed_labels": 415906,
+      "marked_labels": 9005,
+      "marked_rows": 710935,
+      "pairs": 416443,
+      "rows": 27227058,
+      "seeks": 541288,
+      "selected_labels": 9001,
+      "weight_chunks": 12973,
+      "weights": 8437
+    },
+    "mask-prefix": {
+      "edges": 323292,
+      "events": 541288,
+      "index_words": 12992,
+      "indexed_labels": 415906,
+      "marked_labels": 9005,
+      "marked_rows": 710935,
+      "pairs": 416443,
+      "rows": 27227058,
+      "seeks": 541288,
+      "selected_labels": 9001,
+      "weight_chunks": 12973,
+      "weights": 8437
+    },
+    "stride": {
+      "edges": 323292,
+      "events": 541288,
+      "index_words": 13009,
+      "indexed_labels": 416443,
+      "marked_labels": 9005,
+      "marked_rows": 710935,
+      "pairs": 416443,
+      "rows": 27227058,
+      "seeks": 541288,
+      "selected_labels": 9005,
+      "weight_chunks": 0,
+      "weights": 9047
+    }
+  },
+  "per_case": {
+    "c2rpqs/123": {
+      "mask-certified": 1573,
+      "mask-eager": 1571,
+      "mask-interleave": 1573,
+      "mask-prefix": 1573,
+      "stride": 1571
+    },
+    "c2rpqs/124": {
+      "mask-certified": 198,
+      "mask-eager": 198,
+      "mask-interleave": 198,
+      "mask-prefix": 198,
+      "stride": 198
+    },
+    "c2rpqs/125": {
+      "mask-certified": 188115,
+      "mask-eager": 188100,
+      "mask-interleave": 188115,
+      "mask-prefix": 188115,
+      "stride": 188106
+    },
+    "c2rpqs/126": {
+      "mask-certified": 1535,
+      "mask-eager": 1563,
+      "mask-interleave": 1535,
+      "mask-prefix": 1535,
+      "stride": 1576
+    },
+    "c2rpqs/127": {
+      "mask-certified": 1450,
+      "mask-eager": 1448,
+      "mask-interleave": 1450,
+      "mask-prefix": 1450,
+      "stride": 1448
+    },
+    "c2rpqs/129": {
+      "mask-certified": 182721,
+      "mask-eager": 182706,
+      "mask-interleave": 182721,
+      "mask-prefix": 182721,
+      "stride": 182709
+    },
+    "c2rpqs/132": {
+      "mask-certified": 186842,
+      "mask-eager": 186827,
+      "mask-interleave": 186842,
+      "mask-prefix": 186842,
+      "stride": 186833
+    },
+    "c2rpqs/133": {
+      "mask-certified": 194591,
+      "mask-eager": 194575,
+      "mask-interleave": 194591,
+      "mask-prefix": 194591,
+      "stride": 194578
+    },
+    "c2rpqs/143": {
+      "mask-certified": 3561973,
+      "mask-eager": 3549067,
+      "mask-interleave": 3561973,
+      "mask-prefix": 3561973,
+      "stride": 3549609
+    },
+    "c2rpqs/234": {
+      "mask-certified": 1396,
+      "mask-eager": 1345,
+      "mask-interleave": 1345,
+      "mask-prefix": 1345,
+      "stride": 1403
+    }
+  },
+  "reservations": {
+    "mask-certified": {
+      "aborted_spill_bytes": 0,
+      "admitted_bytes": 2437069924,
+      "materialized_bytes": 1536356648,
+      "materialized_rows": 29474240,
+      "peak_reserved_bytes": 763637432,
+      "refused_bytes": 0,
+      "spill_bytes": 0,
+      "unwound_bytes": 0
+    },
+    "mask-eager": {
+      "aborted_spill_bytes": 0,
+      "admitted_bytes": 2437069924,
+      "materialized_bytes": 1536356648,
+      "materialized_rows": 29474240,
+      "peak_reserved_bytes": 763637432,
+      "refused_bytes": 0,
+      "spill_bytes": 0,
+      "unwound_bytes": 0
+    },
+    "mask-interleave": {
+      "aborted_spill_bytes": 0,
+      "admitted_bytes": 2437069924,
+      "materialized_bytes": 1536356648,
+      "materialized_rows": 29474240,
+      "peak_reserved_bytes": 763637432,
+      "refused_bytes": 0,
+      "spill_bytes": 0,
+      "unwound_bytes": 0
+    },
+    "mask-prefix": {
+      "aborted_spill_bytes": 0,
+      "admitted_bytes": 2437069924,
+      "materialized_bytes": 1536356648,
+      "materialized_rows": 29474240,
+      "peak_reserved_bytes": 763637432,
+      "refused_bytes": 0,
+      "spill_bytes": 0,
+      "unwound_bytes": 0
+    },
+    "stride": {
+      "aborted_spill_bytes": 0,
+      "admitted_bytes": 2437069924,
+      "materialized_bytes": 1536356648,
+      "materialized_rows": 29474240,
+      "peak_reserved_bytes": 763637432,
+      "refused_bytes": 0,
+      "spill_bytes": 0,
+      "unwound_bytes": 0
+    }
+  },
+  "sentinels": 5,
+  "verified": 55,
+  "worker_lifetime": {
+    "mask-certified": {
+      "max_rss_bytes": 3736207360,
+      "platform": "darwin",
+      "ru_inblock": 0,
+      "ru_majflt": 0,
+      "ru_maxrss": 3736207360,
+      "ru_minflt": 399951,
+      "ru_nivcsw": 35347,
+      "ru_nvcsw": 24826,
+      "ru_oublock": 0,
+      "workers": 1
+    },
+    "mask-eager": {
+      "max_rss_bytes": 4127047680,
+      "platform": "darwin",
+      "ru_inblock": 0,
+      "ru_majflt": 0,
+      "ru_maxrss": 4127047680,
+      "ru_minflt": 382786,
+      "ru_nivcsw": 12627,
+      "ru_nvcsw": 2385,
+      "ru_oublock": 0,
+      "workers": 1
+    },
+    "mask-interleave": {
+      "max_rss_bytes": 4074799104,
+      "platform": "darwin",
+      "ru_inblock": 0,
+      "ru_majflt": 0,
+      "ru_maxrss": 4074799104,
+      "ru_minflt": 380374,
+      "ru_nivcsw": 6551,
+      "ru_nvcsw": 2384,
+      "ru_oublock": 0,
+      "workers": 1
+    },
+    "mask-prefix": {
+      "max_rss_bytes": 4091052032,
+      "platform": "darwin",
+      "ru_inblock": 0,
+      "ru_majflt": 0,
+      "ru_maxrss": 4091052032,
+      "ru_minflt": 380235,
+      "ru_nivcsw": 26141,
+      "ru_nvcsw": 3469,
+      "ru_oublock": 0,
+      "workers": 1
+    },
+    "stride": {
+      "max_rss_bytes": 4092657664,
+      "platform": "darwin",
+      "ru_inblock": 0,
+      "ru_majflt": 0,
+      "ru_maxrss": 4092657664,
+      "ru_minflt": 389337,
+      "ru_nivcsw": 9600,
+      "ru_nvcsw": 2702,
+      "ru_oublock": 0,
+      "workers": 1
+    }
+  }
+}

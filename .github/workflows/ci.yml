@@ -280,6 +280,27 @@ jobs:
           python3 -B -m bench.vldb.crj.postings.sign_prefix | cmp - bench/results/crj-posting-oracle/sign-prefix/model.json
           python3 -B -m bench.vldb.crj.postings.sign_minimax | cmp - bench/results/crj-posting-oracle/sign-prefix/minimax.json
           python3 -B -m bench.vldb.crj.postings.sign_report | cmp - bench/results/crj-posting-oracle/sign-prefix/report.json
+          python3 -B -m bench.vldb.crj.postings.sign_index | cmp - bench/results/crj-posting-oracle/sign-index/model.json
+          python3 -B -m bench.vldb.crj.postings.index_report | cmp - bench/results/crj-posting-oracle/sign-index/report.json
+          python3 -B -m bench.vldb.crj.postings.index_locality | cmp - bench/results/crj-posting-oracle/sign-index/locality-report.json
+          python3 -B -m bench.vldb.crj.postings.chunk_model | cmp - bench/results/crj-posting-oracle/sign-chunks/model.json
+          python3 -B -m bench.vldb.crj.postings.chunk_game | cmp - bench/results/crj-posting-oracle/sign-chunks/game.json
+          python3 -B -m bench.vldb.crj.postings.chunk_report | cmp - bench/results/crj-posting-oracle/sign-chunks/report.json
+          python3 -B -m bench.vldb.crj.postings.chunk_dispatch report | cmp - bench/results/crj-posting-oracle/sign-chunks/wdbench-report.json
+          python3 -B -m bench.vldb.crj.postings.mask_model | cmp - bench/results/crj-posting-oracle/sign-masks/model.json
+          python3 -B -m bench.vldb.crj.postings.mask_game | cmp - bench/results/crj-posting-oracle/sign-masks/game.json
+          python3 -B -m bench.vldb.crj.postings.mask_envelope | cmp - bench/results/crj-posting-oracle/sign-masks/envelope.json
+          python3 -B -m bench.vldb.crj.postings.mask_dispatch plan | cmp - bench/results/crj-posting-oracle/sign-masks/wdbench-plan.json
+          python3 -B -m bench.vldb.crj.postings.mask_locations forecast | cmp - bench/results/crj-posting-oracle/sign-masks/location-forecast.json
+          python3 -B -m bench.vldb.crj.postings.mask_report | cmp - bench/results/crj-posting-oracle/sign-masks/report.json
+          python3 -B -m bench.vldb.crj.postings.mask_locations report | cmp - bench/results/crj-posting-oracle/sign-masks/location-report.json
+          python3 -B -m bench.vldb.crj.postings.mask_wdreport | cmp - bench/results/crj-posting-oracle/sign-masks/wdbench-report.json
+          python3 -B -m bench.vldb.crj.postings.group_game | cmp - bench/results/crj-posting-oracle/sign-groups/game.json
+          python3 -B -m bench.vldb.crj.postings.group_locations forecast | cmp - bench/results/crj-posting-oracle/sign-groups/location-forecast.json
+          python3 -B -m bench.vldb.crj.postings.group_locations report | cmp - bench/results/crj-posting-oracle/sign-groups/location-report.json
+          python3 -B -m bench.vldb.crj.postings.group_effect | cmp - bench/results/crj-posting-oracle/sign-groups/effects.json
+          python3 -B -m bench.vldb.crj.postings.group_random_report | cmp - bench/results/crj-posting-oracle/sign-random/report.json
+          python3 -B -m bench.vldb.crj.postings.group_adaptive_report | cmp - bench/results/crj-posting-oracle/sign-random/adaptive.json
           python3 -B -m bench.vldb.crj.postings.linked_dispatch report | cmp - bench/results/crj-posting-oracle/links/report.json
           python3 -B -m bench.vldb.crj.postings.sink_price_checks | cmp - bench/results/crj-posting-oracle/sink/price-checks.json
           python3 -B -m bench.vldb.crj.postings.sink_price_dispatch report > "$RUNNER_TEMP/crj-sink-price.json"

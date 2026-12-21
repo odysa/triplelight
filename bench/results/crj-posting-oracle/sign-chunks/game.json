@@ -1,0 +1,45 @@
+{
+  "ambiguous": 21060,
+  "games": 35178,
+  "labels_through": 256,
+  "max_excess": 12,
+  "max_pending": 10,
+  "widths": {
+    "16": {
+      "certified": "358/289",
+      "complete": "119/96",
+      "inequality_checks": 15672,
+      "limiting_probe_floor": "23/20"
+    },
+    "24": {
+      "certified": "1577/1298",
+      "complete": "175/144",
+      "inequality_checks": 16015,
+      "limiting_probe_floor": "171/148"
+    },
+    "32": {
+      "certified": "1387/1153",
+      "complete": "77/64",
+      "inequality_checks": 16188,
+      "limiting_probe_floor": "227/196"
+    },
+    "48": {
+      "certified": "3088/2593",
+      "complete": "343/288",
+      "inequality_checks": 16357,
+      "limiting_probe_floor": "339/292"
+    },
+    "64": {
+      "certified": "5461/4609",
+      "complete": "455/384",
+      "inequality_checks": 16446,
+      "limiting_probe_floor": "451/388"
+    },
+    "96": {
+      "certified": "12223/10369",
+      "complete": "679/576",
+      "inequality_checks": 16527,
+      "limiting_probe_floor": "135/116"
+    }
+  }
+}

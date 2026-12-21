@@ -1,0 +1,878 @@
+{
+  "attempts": 1176,
+  "host": "shared-host",
+  "line_bytes": 128,
+  "revision": "d12dae844b80015eb5248bd69be804daba025efb",
+  "trials": {
+    "alternating-4": {
+      "arms": {
+        "bitmap": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              4386,
+              4356
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              4456,
+              4442
+            ]
+          },
+          "modeled_references": 24624,
+          "prewalk_ns": 13063.0,
+          "stream_ns": 13729.0
+        },
+        "bitmap-exact": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              4386,
+              4356
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              4456,
+              4442
+            ]
+          },
+          "modeled_references": 28976,
+          "prewalk_ns": 15229.0,
+          "stream_ns": 15854.5
+        },
+        "exact": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              5136,
+              5136
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              5159,
+              5159
+            ]
+          },
+          "modeled_references": 32400,
+          "prewalk_ns": 17625.0,
+          "stream_ns": 18417.0
+        },
+        "linked": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              2630,
+              2573
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              2653,
+              2596
+            ]
+          },
+          "modeled_references": 19600,
+          "prewalk_ns": 10750.0,
+          "stream_ns": 11458.5
+        },
+        "list": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              3712,
+              3051
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              4101,
+              3799
+            ]
+          },
+          "modeled_references": 36480,
+          "prewalk_ns": 21438.0,
+          "stream_ns": 22833.0
+        },
+        "list-exact": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              3712,
+              3051
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              4101,
+              3799
+            ]
+          },
+          "modeled_references": 40832,
+          "prewalk_ns": 23979.0,
+          "stream_ns": 25312.5
+        },
+        "minority": {
+          "distinct_lines": 2563,
+          "lru_first_second_by_kib": {
+            "128": [
+              5135,
+              5135
+            ],
+            "512": [
+              2563,
+              0
+            ],
+            "64": [
+              5158,
+              5158
+            ]
+          },
+          "modeled_references": 28048,
+          "prewalk_ns": 14271.0,
+          "stream_ns": 15750.0
+        }
+      },
+      "classes": 2563
+    },
+    "alternating-64": {
+      "arms": {
+        "bitmap": {
+          "distinct_lines": 5758,
+          "lru_first_second_by_kib": {
+            "128": [
+              8854,
+              8838
+            ],
+            "512": [
+              7736,
+              6692
+            ],
+            "64": [
+              8913,
+              8906
+            ]
+          },
+          "modeled_references": 24624,
+          "prewalk_ns": 13750.0,
+          "stream_ns": 25000.0
+        },
+        "bitmap-exact": {
+          "distinct_lines": 7678,
+          "lru_first_second_by_kib": {
+            "128": [
+              10841,
+              10814
+            ],
+            "512": [
+              10509,
+              10387
+            ],
+            "64": [
+              10898,
+              10888
+            ]
+          },
+          "modeled_references": 28976,
+          "prewalk_ns": 16333.0,
+          "stream_ns": 35333.0
+        },
+        "exact": {
+          "distinct_lines": 7678,
+          "lru_first_second_by_kib": {
+            "128": [
+              11375,
+              11375
+            ],
+            "512": [
+              11244,
+              11244
+            ],
+            "64": [
+              11396,
+              11396
+            ]
+          },
+          "modeled_references": 32400,
+          "prewalk_ns": 18812.5,
+          "stream_ns": 37666.5
+        },
+        "linked": {
+          "distinct_lines": 5696,
+          "lru_first_second_by_kib": {
+            "128": [
+              5895,
+              5796
+            ],
+            "512": [
+              5764,
+              5630
+            ],
+            "64": [
+              5916,
+              5822
+            ]
+          },
+          "modeled_references": 19600,
+          "prewalk_ns": 11416.5,
+          "stream_ns": 23875.0
+        },
+        "list": {
+          "distinct_lines": 7678,
+          "lru_first_second_by_kib": {
+            "128": [
+              10309,
+              9999
+            ],
+            "512": [
+              9035,
+              7607
+            ],
+            "64": [
+              10520,
+              10396
+            ]
+          },
+          "modeled_references": 36480,
+          "prewalk_ns": 21166.5,
+          "stream_ns": 35479.0
+        },
+        "list-exact": {
+          "distinct_lines": 7678,
+          "lru_first_second_by_kib": {
+            "128": [
+              10309,
+              9999
+            ],
+            "512": [
+              9035,
+              7607
+            ],
+            "64": [
+              10520,
+              10396
+            ]
+          },
+          "modeled_references": 40832,
+          "prewalk_ns": 23250.0,
+          "stream_ns": 43270.5
+        },
+        "minority": {
+          "distinct_lines": 5696,
+          "lru_first_second_by_kib": {
+            "128": [
+              9391,
+              9391
+            ],
+            "512": [
+              8473,
+              7588
+            ],
+            "64": [
+              9412,
+              9412
+            ]
+          },
+          "modeled_references": 28048,
+          "prewalk_ns": 15083.0,
+          "stream_ns": 24917.0
+        }
+      },
+      "classes": 9723
+    },
+    "clustered-4": {
+      "arms": {
+        "bitmap": {
+          "distinct_lines": 1720,
+          "lru_first_second_by_kib": {
+            "128": [
+              2608,
+              2358
+            ],
+            "512": [
+              1720,
+              0
+            ],
+            "64": [
+              2682,
+              2640
+            ]
+          },
+          "modeled_references": 24624,
+          "prewalk_ns": 12687.0,
+          "stream_ns": 13062.5
+        },
+        "bitmap-exact": {
+          "distinct_lines": 2560,
+          "lru_first_second_by_kib": {
+            "128": [
+              3466,
+              3216
+            ],
+            "512": [
+              2560,
+              0
+            ],
+            "64": [
+              3541,
+              3499
+            ]
+          },
+          "modeled_references": 28976,
+          "prewalk_ns": 14895.5,
+          "stream_ns": 15624.5
+        },
+        "exact": {
+          "distinct_lines": 2560,
+          "lru_first_second_by_kib": {
+            "128": [
+              4229,
+              4229
+            ],
+            "512": [
+              2560,
+              0
+            ],
+            "64": [
+              4241,
+              4241
+            ]
+          },
+          "modeled_references": 32400,
+          "prewalk_ns": 18041.0,
+          "stream_ns": 18854.5
+        },
+        "linked": {
+          "distinct_lines": 1720,
+          "lru_first_second_by_kib": {
+            "128": [
+              1725,
+              1711
+            ],
+            "512": [
+              1720,
+              0
+            ],
+            "64": [
+              1737,
+              1734
+            ]
+          },
+          "modeled_references": 19600,
+          "prewalk_ns": 11125.0,
+          "stream_ns": 11458.5
+        },
+        "list": {
+          "distinct_lines": 2560,
+          "lru_first_second_by_kib": {
+            "128": [
+              3456,
+              2772
+            ],
+            "512": [
+              2560,
+              0
+            ],
+            "64": [
+              3492,
+              3158
+            ]
+          },
+          "modeled_references": 36480,
+          "prewalk_ns": 22083.0,
+          "stream_ns": 21834.0
+        },
+        "list-exact": {
+          "distinct_lines": 2560,
+          "lru_first_second_by_kib": {
+            "128": [
+              3456,
+              2772
+            ],
+            "512": [
+              2560,
+              0
+            ],
+            "64": [
+              3492,
+              3158
+            ]
+          },
+          "modeled_references": 40832,
+          "prewalk_ns": 24479.5,
+          "stream_ns": 24542.0
+        },
+        "minority": {
+          "distinct_lines": 1720,
+          "lru_first_second_by_kib": {
+            "128": [
+              3389,
+              3389
+            ],
+            "512": [
+              1720,
+              0
+            ],
+            "64": [
+              3401,
+              3401
+            ]
+          },
+          "modeled_references": 28048,
+          "prewalk_ns": 14583.0,
+          "stream_ns": 15187.5
+        }
+      },
+      "classes": 2560
+    },
+    "clustered-64": {
+      "arms": {
+        "bitmap": {
+          "distinct_lines": 5400,
+          "lru_first_second_by_kib": {
+            "128": [
+              8065,
+              7974
+            ],
+            "512": [
+              6830,
+              4868
+            ],
+            "64": [
+              8159,
+              8078
+            ]
+          },
+          "modeled_references": 24624,
+          "prewalk_ns": 14479.0,
+          "stream_ns": 25896.0
+        },
+        "bitmap-exact": {
+          "distinct_lines": 7680,
+          "lru_first_second_by_kib": {
+            "128": [
+              10408,
+              10317
+            ],
+            "512": [
+              10136,
+              8205
+            ],
+            "64": [
+              10452,
+              10371
+            ]
+          },
+          "modeled_references": 28976,
+          "prewalk_ns": 16708.0,
+          "stream_ns": 36750.0
+        },
+        "exact": {
+          "distinct_lines": 7680,
+          "lru_first_second_by_kib": {
+            "128": [
+              10941,
+              10941
+            ],
+            "512": [
+              10894,
+              9563
+            ],
+            "64": [
+              10950,
+              10950
+            ]
+          },
+          "modeled_references": 32400,
+          "prewalk_ns": 19958.0,
+          "stream_ns": 39271.0
+        },
+        "linked": {
+          "distinct_lines": 5400,
+          "lru_first_second_by_kib": {
+            "128": [
+              5461,
+              5451
+            ],
+            "512": [
+              5414,
+              5357
+            ],
+            "64": [
+              5470,
+              5468
+            ]
+          },
+          "modeled_references": 19600,
+          "prewalk_ns": 12562.5,
+          "stream_ns": 29875.0
+        },
+        "list": {
+          "distinct_lines": 7680,
+          "lru_first_second_by_kib": {
+            "128": [
+              10195,
+              9703
+            ],
+            "512": [
+              9503,
+              7499
+            ],
+            "64": [
+              10203,
+              9964
+            ]
+          },
+          "modeled_references": 36480,
+          "prewalk_ns": 20687.5,
+          "stream_ns": 33062.5
+        },
+        "list-exact": {
+          "distinct_lines": 7680,
+          "lru_first_second_by_kib": {
+            "128": [
+              10195,
+              9703
+            ],
+            "512": [
+              9503,
+              7499
+            ],
+            "64": [
+              10203,
+              9964
+            ]
+          },
+          "modeled_references": 40832,
+          "prewalk_ns": 22792.0,
+          "stream_ns": 43437.5
+        },
+        "minority": {
+          "distinct_lines": 5400,
+          "lru_first_second_by_kib": {
+            "128": [
+              8661,
+              8661
+            ],
+            "512": [
+              7587,
+              5983
+            ],
+            "64": [
+              8670,
+              8670
+            ]
+          },
+          "modeled_references": 28048,
+          "prewalk_ns": 16500.5,
+          "stream_ns": 25938.0
+        }
+      },
+      "classes": 9728
+    },
+    "spread-4": {
+      "arms": {
+        "bitmap": {
+          "distinct_lines": 1988,
+          "lru_first_second_by_kib": {
+            "128": [
+              2234,
+              2073
+            ],
+            "512": [
+              1988,
+              0
+            ],
+            "64": [
+              2398,
+              2338
+            ]
+          },
+          "modeled_references": 9019,
+          "prewalk_ns": 4854.0,
+          "stream_ns": 6125.0
+        },
+        "bitmap-exact": {
+          "distinct_lines": 1988,
+          "lru_first_second_by_kib": {
+            "128": [
+              2251,
+              2072
+            ],
+            "512": [
+              1988,
+              0
+            ],
+            "64": [
+              2399,
+              2342
+            ]
+          },
+          "modeled_references": 8851,
+          "prewalk_ns": 5229.5,
+          "stream_ns": 6124.5
+        },
+        "exact": {
+          "distinct_lines": 1988,
+          "lru_first_second_by_kib": {
+            "128": [
+              2251,
+              2072
+            ],
+            "512": [
+              1988,
+              0
+            ],
+            "64": [
+              2399,
+              2342
+            ]
+          },
+          "modeled_references": 8852,
+          "prewalk_ns": 5166.5,
+          "stream_ns": 6145.5
+        },
+        "linked": {
+          "distinct_lines": 1987,
+          "lru_first_second_by_kib": {
+            "128": [
+              2014,
+              1984
+            ],
+            "512": [
+              1987,
+              0
+            ],
+            "64": [
+              2030,
+              2015
+            ]
+          },
+          "modeled_references": 17683,
+          "prewalk_ns": 15521.0,
+          "stream_ns": 17042.0
+        },
+        "list": {
+          "distinct_lines": 1988,
+          "lru_first_second_by_kib": {
+            "128": [
+              2462,
+              1985
+            ],
+            "512": [
+              1988,
+              0
+            ],
+            "64": [
+              2702,
+              2353
+            ]
+          },
+          "modeled_references": 12054,
+          "prewalk_ns": 7896.0,
+          "stream_ns": 8062.5
+        },
+        "list-exact": {
+          "distinct_lines": 1988,
+          "lru_first_second_by_kib": {
+            "128": [
+              2251,
+              2072
+            ],
+            "512": [
+              1988,
+              0
+            ],
+            "64": [
+              2399,
+              2342
+            ]
+          },
+          "modeled_references": 8854,
+          "prewalk_ns": 5146.0,
+          "stream_ns": 6125.0
+        },
+        "minority": {
+          "distinct_lines": 1988,
+          "lru_first_second_by_kib": {
+            "128": [
+              2360,
+              2134
+            ],
+            "512": [
+              1988,
+              0
+            ],
+            "64": [
+              2563,
+              2478
+            ]
+          },
+          "modeled_references": 9876,
+          "prewalk_ns": 5666.5,
+          "stream_ns": 6666.5
+        }
+      },
+      "classes": 1988
+    },
+    "spread-64": {
+      "arms": {
+        "bitmap": {
+          "distinct_lines": 3136,
+          "lru_first_second_by_kib": {
+            "128": [
+              3388,
+              3325
+            ],
+            "512": [
+              3136,
+              0
+            ],
+            "64": [
+              3467,
+              3433
+            ]
+          },
+          "modeled_references": 9019,
+          "prewalk_ns": 5208.0,
+          "stream_ns": 12500.0
+        },
+        "bitmap-exact": {
+          "distinct_lines": 3136,
+          "lru_first_second_by_kib": {
+            "128": [
+              3372,
+              3299
+            ],
+            "512": [
+              3136,
+              0
+            ],
+            "64": [
+              3442,
+              3402
+            ]
+          },
+          "modeled_references": 8851,
+          "prewalk_ns": 5750.0,
+          "stream_ns": 15625.0
+        },
+        "exact": {
+          "distinct_lines": 3136,
+          "lru_first_second_by_kib": {
+            "128": [
+              3372,
+              3299
+            ],
+            "512": [
+              3136,
+              0
+            ],
+            "64": [
+              3442,
+              3402
+            ]
+          },
+          "modeled_references": 8852,
+          "prewalk_ns": 5729.5,
+          "stream_ns": 15625.0
+        },
+        "linked": {
+          "distinct_lines": 4161,
+          "lru_first_second_by_kib": {
+            "128": [
+              4276,
+              4240
+            ],
+            "512": [
+              4161,
+              4008
+            ],
+            "64": [
+              4295,
+              4278
+            ]
+          },
+          "modeled_references": 17683,
+          "prewalk_ns": 26062.5,
+          "stream_ns": 80500.0
+        },
+        "list": {
+          "distinct_lines": 3136,
+          "lru_first_second_by_kib": {
+            "128": [
+              4222,
+              3775
+            ],
+            "512": [
+              3136,
+              0
+            ],
+            "64": [
+              4483,
+              4260
+            ]
+          },
+          "modeled_references": 12054,
+          "prewalk_ns": 11500.0,
+          "stream_ns": 13916.0
+        },
+        "list-exact": {
+          "distinct_lines": 3136,
+          "lru_first_second_by_kib": {
+            "128": [
+              3372,
+              3299
+            ],
+            "512": [
+              3136,
+              0
+            ],
+            "64": [
+              3442,
+              3402
+            ]
+          },
+          "modeled_references": 8854,
+          "prewalk_ns": 5729.5,
+          "stream_ns": 15729.0
+        },
+        "minority": {
+          "distinct_lines": 3136,
+          "lru_first_second_by_kib": {
+            "128": [
+              3518,
+              3412
+            ],
+            "512": [
+              3136,
+              0
+            ],
+            "64": [
+              3623,
+              3571
+            ]
+          },
+          "modeled_references": 9876,
+          "prewalk_ns": 6250.0,
+          "stream_ns": 16020.5
+        }
+      },
+      "classes": 9146
+    }
+  }
+}
