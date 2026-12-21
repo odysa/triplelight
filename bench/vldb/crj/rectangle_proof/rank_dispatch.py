@@ -34,11 +34,14 @@ class _Roster:
     """Fully expanded membership sets. Scan contiguous jumps instead of querying trees."""
 
     def __init__(self, policy, columns, arrivals, m, *, memo_stop=None, rank_stop=None,
-                 slot_width=31, slot_deny=False, election=None):
+                 slot_width=31, slot_deny=False, election=None, renewal=None):
         self.policy = policy
-        self._election = election
+        self._observer = election if renewal is None else renewal
+        self._renewal = renewal
         if election is not None and policy != "reset":
             raise ValueError("experimental elections require an unmodified roster")
+        if renewal is not None and (policy != "deficit" or slot_deny or rank_stop):
+            raise ValueError("renewal assumes a fully funded deficit experiment")
         self._columns = columns
         self._n = len(columns)
         self.gone = set()
@@ -54,7 +57,9 @@ class _Roster:
         self._rank_stop = rank_stop
         self._exposures = 0
         if policy in PACKED:
-            if policy in POLICIES:
+            if renewal is not None:
+                self._mask = renewal
+            elif policy in POLICIES:
                 labels = (next(iter(row)) for row in arrivals.left.values() if row)
                 self._mask = Remap(self._n, policy, width=slot_width, deny=slot_deny,
                                    labels=labels, election=election)
@@ -123,6 +128,8 @@ class _Roster:
             self.fields["rank_locks"] += 1
 
     def start(self, row):
+        if self._renewal is not None:
+            self._renewal.start(next(iter(row)))
         self._full = False
         self._pending = None
         self._lock = None
@@ -151,8 +158,8 @@ class _Roster:
                 end += 1
             present = set(range(1, end))
         if rank in present:
-            if self._election is not None:
-                self._election.missed(s, rank)
+            if self._observer is not None:
+                self._observer.missed(s, rank)
             if self.policy in ("bits", *PACKED):
                 present = {k for k in present if self._encoded(k)}
             elif self.policy == "runs":
@@ -190,6 +197,11 @@ class _Roster:
                 self._pending = self._mask.successor(j, f, ranks)
                 for k in range(j, self._n):
                     column = self._columns[k]
+                    if self._renewal is not None and self._renewal.passive(k):
+                        if (column not in self.gone and f not in self._reverse[column]
+                                and column != f and s not in self._reverse[column]):
+                            raise ArithmeticError("unsupported permanent local deletion")
+                        continue
                     if (column not in self.gone and f not in self._reverse[column]
                             and self._owners.get(column) not in ranks):
                         if k != self._pending:
@@ -297,15 +309,20 @@ class _Roster:
         return self.fields
 
 
-def replay(job, rows, columns, closure, policy, *, release=None, **limits):
+def replay(job, rows, columns, closure, policy, *, release=None, renewal=None, **limits):
     seen = _Observed(job)
     buckets = {}
     for t in columns:
         if seen.right[t]:
             buckets.setdefault(next(iter(seen.right[t])), []).append(t)
     ordered = [t for bucket in buckets.values() for t in bucket]
-    roster = _Roster(policy, ordered, seen, len(rows), **limits)
     opened = [s for s in rows if seen.left.get(s)]
+    if renewal is not None:
+        if release is not None:
+            raise ValueError("renewal assumes an uninterrupted rank directory")
+        labels = [next(iter(seen.left[s])) for s in opened]
+        renewal.install(opened, labels, ordered, limits.get("slot_width", 31))
+    roster = _Roster(policy, ordered, seen, len(rows), renewal=renewal, **limits)
     prepaid = Counter()
     fields = Counter(preclosed=0, closed_rows=0, closed_columns=0, forward_pairs=0,
                      future_pairs=0, replaced_pairs=0, negative_pairs=0)

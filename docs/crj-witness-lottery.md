@@ -498,3 +498,288 @@ do
 done
 python3 -B -m unittest "$proof.test_volunteer"
 ```
+
+## A deterministic response when the roster shrinks
+
+The preceding game forbids recycling a bit. In an ordered
+reachability sweep we can often prove that a column will **never
+again need a rank lookup**. There is then a different tradeoff.
+Discard a generation of proof masks and rebuild the bit assignment
+on a sufficiently small remaining roster. The following controls
+are independent reference implementations. None changes the
+sweep's order, arithmetic or event budget.
+
+```mermaid
+flowchart LR
+   subgraph before["Before · one assignment generation"]
+       A[First overflow] --> B[Count lifetime positions]
+       B --> C[Unencoded singleton fallback]
+   end
+   subgraph after["After · monotone local proofs"]
+       D[New reverse fact or completed row] --> E[Recheck one waiting representative]
+       E --> F[Exclude fully proven column]
+       F --> G[Track live count and owner supports]
+       G --> H{Large missed owner?}
+       H -->|yes| I[Discard old masks and pack active positions]
+       H -->|no| J[Keep current generation]
+   end
+```
+
+### One surviving row per column
+
+At sweep entry let $s_i$ be the distinct opened row roots and
+$f_i$ their fixed first positive arrivals. A column $t$ with
+retained reverse arrivals $R_t$ has a permanent positive proof
+at row $i$ if any of the following holds.
+
+$$
+ f_i\in R_t,\qquad s_i\in R_t,\qquad f_i=t.
+$$
+
+The first is a meeting, the second a direct reverse discovery,
+the last a direct forward discovery. A control uses only the
+first test. These rules apply to positive length, even when row
+and column IDs coincide. Neither seed is a positive arrival.
+A column is passive for this index when every remaining opened
+row has such a proof. Retiring an exhausted column under the
+ordinary credit rule also removes it from this index. This
+operation keeps the normal mass of a passive nonretired column.
+It creates no credit and does not cancel the later whole-row
+replacement on forward exhaustion.
+
+[The representative index](../bench/vldb/crj/rectangle_proof/residual.py)
+finds all such positions as the sweep progresses. Group rows
+by $f_i$, visit groups by decreasing last row index, and keep
+the rows of each group in descending order. One backward scan
+of the rows builds that ordering. Each active column holds one
+position in this sequence of groups and members.
+
+* Skip a whole group when its first label is covered. Within
+  a surviving group skip each individual covered source.
+* A group with no remaining member can be skipped. When its
+  **original last use** is already past, all later groups in
+  the sequence have expired too. Otherwise exhaust just that
+  group and advance to the next. A partially skipped group
+  can run out of remaining members earlier than a later group.
+* Stop at any uncovered representative. Recheck only if its row
+  ends, its source arrives, or its first label arrives. Maintain a
+  waiting set by representative row. A reverse arrival elsewhere
+  remains recorded for later membership tests.
+
+A pointer never needs to move back. Every already skipped position
+is in the past or has a permanent proof. Reaching the end therefore
+establishes full coverage. Conversely a stopped pointer supplies an
+actual counterexample to full coverage. The fixed sweep may use
+stronger tests at particular visits. The index is exact for these
+three local tests only.
+
+Let $P$ be the number of distinct reverse arrival facts,
+$m$ the opened row count and $n$ the initial roster length.
+Every individual skip costs one distinct reverse source fact.
+Every skipped group with a covered first label costs one reverse
+label fact or the unique group with $f_i=t$. Exhausting a group
+early requires at least one individual skip in that group. The
+same fact therefore pays at most once for such a group exhaustion.
+A deadline either ends the search or exhausts such a partial
+group. Each fact can also invalidate a stopped representative at
+most once. This gives at most $n+P$ deadline rechecks and
+$2n+2P$ total searches including initialization. Counting a group
+inspection for each search and each of the three kinds of skip
+bounds inspections by $3n+5P$. Expected work is $O(m+n+P)$
+with constant expected membership and waiting-set operations.
+The index needs the row groups, a pointer and a waiting-set
+membership per active position, and access to the reverse facts.
+The Python version stores a separate copy of the facts for
+verification.
+
+### When to pay for a new packing
+
+Let $L$ be the number of positions not yet passive or retired
+and let $B$ be its value when the current packing was built.
+Use the same first overflow trigger as before. On each rebuild
+compact positions in their original order, count only current
+members, and apply the exact deficit grants with
+$b=\lfloor B/(W+1)\rfloor$. In this generation charge subsequent
+assignments to lifetime support as before. Delete a position from
+the search tree whenever it becomes passive. For each owner also
+maintain its **active** support, decrementing on deletions.
+All controls keep this same representative index.
+
+| Control | Additional rebuild condition |
+|---|---|
+| Once | Never |
+| Boundary | At row entry when $B>0$ and $2L\le B$ |
+| Immediate | Whenever a deletion or row transition gives $B>0$ and $2L\le B$ |
+| Pressure | On a singleton fallback whose owner has active support $>2L/(W+1)$ |
+
+Pressure always pays the triggering lookup. On such a fallback the
+owner was unencoded, so its active support was at most $B/(W+1)$.
+Consequently $2L<B$ and it receives a mandatory bit in a fresh
+packing. This gives a first-principles reason to repack without
+predicting future access frequencies.
+
+Rebuilding clears every previous local mask, so no stale bit can
+hide a new owner. Omitting a passive position before a group or
+dense skip may change which member triggers the skip. Every later
+position covered by that same guard remains covered. The first
+remaining position still requiring paired work is unchanged.
+The [expanded verifier](../bench/vldb/crj/rectangle_proof/rank_dispatch.py)
+checks the local evidence, ordinary closure on every omitted pair,
+and the full decision and event sequences independently.
+
+**Charge.** Let $L_i$ denote the live count as opened row $i$
+begins, and $e_i$ its number of distinct forward arrivals. For
+Boundary and Immediate the singleton count after first overflow
+is bounded by
+
+$$
+ \sum_i e_i \left\lfloor\frac{2L_i}{W+1}\right\rfloor.
+$$
+
+At the first miss on an owner in row $i$, the packing size is at
+most $2L_i$. This also holds when first overflow occurs partway
+through that row. The active support is bounded by the lifetime
+cap. Subsequent misses on the same fact must all come from this
+initial set of positions. They only disappear as the row advances,
+even if the index is rebuilt. A position acquiring the same owner
+later can only be the currently visited position. It cannot supply
+a later miss.
+
+For Pressure allow one extra fallback for each rebuild after the
+first. The first nontriggering miss on a fact has active support
+at most $2L/(W+1)$, which suffices for the same proof. Even if the
+packing itself has become much too large for that inequality,
+no extra rebuild is needed while cheap owners are all that miss.
+
+**Bookkeeping.** Every rebuild at least halves the previous size.
+The sum of compacted lengths is at most $2n$ and a zero length
+requires no new work on positions. Thus at most $2n(W+1)$
+position participations are needed for global tree builds,
+including up to $W$ rebuilds for fresh bit grants per generation.
+Compact in stable order and map a suffix start with binary search.
+Maintain support counters by rank, clearing only touched entries
+when compacting. The index replays reverse facts for surviving
+positions. In the worst case this adds $O(P\log(n+1))$ replay
+work. The earlier folded bound applied per generation gives
+$O(P\log^2(n+1)+Q\log(n+1))$ search work for $Q$ lookups,
+besides bookkeeping and the cursor costs. Peak auxiliary storage
+is $O(m+n+P)$ words, counting a constant number of simultaneous
+generations. The expanded reference re-sorts waiting owners for
+the optional grants and separately scans candidate positions to
+check correctness.
+
+Replacing two in the trigger inequalities by any real
+$\gamma>1$ gives the analogous bound with $\gamma L_i$ and
+at most $\gamma n/(\gamma-1)$ total compacted positions.
+The reported controls use two only.
+
+### A missing root and an adverse change of ownership
+
+**Actual.** In the last-owner graph change the final source.
+Its first edge goes to $H_{k-1}$ and its remaining edges to each
+early $y_j$. The $10n$ dummy hub predecessors now precede
+every genuine predecessor. An early $y_j$ has predecessor order
+$H_g,s_{n-1},A$. Also give $A$ $2n$ private sinks immediately
+after the last hub, before the private intermediates. The
+first row still assigns every position. Reverse prefixes on
+the second row now reach the final source and then $A$.
+Their first-label evidence alone cannot cover the last source,
+since its label is $H_{k-1}$. Direct evidence at $s_{n-1}$ can.
+The actual-root test therefore eliminates these columns from
+future consideration, whereas the first-label-only control
+retains them almost to the end.
+
+With $n=kb$, the exact price is $8n-2b+k-3$. Use $k+2$
+events from the first source, three from the middle sources
+and one from the last. Reverse prefixes of five on early columns
+and three on late columns suffice. Any forward deficit forces
+reverse work past all $10n$ dummy predecessors in a late column.
+Any reverse deficit forces each middle source beyond step three
+to reach that private intermediate or target, with at least five
+such sources. These are distinct charges.
+
+**Turnover.** Rebuilding too early can discard the useful bit.
+Set $n=2kb$ with $k=32$. Use the ordinary last-owner construction
+on just the first $n/2$ targets in $k$ groups of size $b$.
+Change the last source to point to a new $B$ with $B\to A$.
+Add $H_{k-1}\to A$ and let all $n/2$ new targets have only
+predecessor $A$. The predecessor order at $A$ begins $B,H_{k-1}$
+then the middle sources. Use $10n$ dummy predecessors per hub
+and $5n$ private sinks after the hubs at $X$.
+
+The exact price is $7n+k+1-b$. Forward lengths $k+2$,
+three and five on the first, middle and last sources respectively
+suffice. Use four reverse events at every target except the $b$
+ordinary last-group targets needing three. As above, a forward
+deficit forces reverse work beyond the hub dummies and a reverse
+deficit on an ordinary column forces distinct extra arrivals in
+the middle rows. A shorter reverse prefix on a new target would
+need $X$'s cursor to reach $A$, $B$ or that target directly.
+This requires passing all $5n$ sinks, enough extra work for
+the at most $2n$ total deficits on these new targets.
+
+During the first row the extra reverse cursors see $A$ then
+$B$ then the last hub. This makes the last hub heavy, so its
+bit is assured. At the next row the extra half becomes fully
+passive. Both Boundary and Immediate repack. The remaining
+supports are all $b$. The fixed tie order now excludes exactly
+the last owner. On the early reverse cursors, reaching $A$ no
+longer gives permanent coverage because the last row needs $B$.
+Remaining $A$-rows therefore repeatedly pay for the missing bit.
+Pressure keeps that bit in this case.
+
+Pressure can lose as well. In an [abstract test](../bench/vldb/crj/rectangle_proof/test_shrinking.py)
+use two bits and three owners of support five. The first two
+receive bits. Shrink to $(1,1,5)$. A fact on owner three
+triggers Pressure after one miss. Owner two loses its bit and
+can cost one on every remaining row. Once pays five initial misses
+and no more for any number of rows on owner two. This rules out
+a history-independent dominance claim for Pressure.
+
+### Checks and limits
+
+The [grid ledger](../bench/results/crj-rectangle-proof/shrink-grid.json)
+contains 168 runs. The table reports row-oriented **ordinal checks**
+with direct evidence enabled.
+
+| Family | $n$ | Events | Explicit | Once | Boundary | Immediate | Pressure |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Last owner | 128 | 1,520 | 378 | 760 | 382 | 378 | 379 |
+| Last owner | 256 | 3,048 | 758 | 2,544 | 766 | 758 | 759 |
+| Actual | 128 | 1,764 | 377 | 756 | 381 | 377 | 378 |
+| Actual | 256 | 3,540 | 757 | 2,536 | 765 | 757 | 758 |
+| Turnover | 128 | 1,528 | 378 | 378 | 506 | 506 | 378 |
+| Turnover | 256 | 3,060 | 758 | 758 | 1,524 | 1,524 | 758 |
+
+With first labels only, Actual at 256 takes 2,784 checks on
+each policy. Across 42 matched settings Pressure saves checks
+in six, loses in zero and adds 36 total position participations
+in tree builds. Immediate saves checks in six and loses in four,
+adding 1,500 build positions. Boundary also wins six and loses
+four, adding 420. The original six families at 128 see no
+change in ordinal counts across these restart schedules.
+The [mixed-sign tests](../bench/results/crj-rectangle-proof/shrink-mixed.json)
+use a single exact bit to cause early overflow. Of 2,116
+weighted cases, 115 overflow and 85 restart again on Immediate.
+Two cases have higher ordinal counts under both Immediate and
+Boundary. The reference checks original and transposed ordered
+event and decision streams and the checked count against
+transitive closure. These studies have no native timing data.
+
+The [coverage checks](../bench/results/crj-rectangle-proof/shrink-states.json)
+compare representatives with literal remaining-row scans at
+1,152,000 cuts in 160,000 small schedules. They vary three
+first labels, two target identities, the use of direct proofs
+and four possible arrivals each occurring in one of four slots
+or absent. The [price checks](../bench/results/crj-rectangle-proof/shrink-prices.json)
+solve 18 small graph optima by a separately constructed min-cut.
+
+```sh
+proof=bench.vldb.crj.rectangle_proof
+out=bench/results/crj-rectangle-proof
+for section in states mixed prices grid
+do
+    python3 -B -m "$proof.shrink_checks" "$section" | cmp - "$out/shrink-$section.json"
+done
+python3 -B -m unittest "$proof.test_shrinking"
+```
