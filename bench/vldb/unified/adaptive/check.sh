@@ -11,4 +11,4 @@ done
 "${rust[@]}" adaptive/conformance.rs -o "$out/check"
 "$out/check"
 python3 -B adaptive/audit.py
-python3 -B -m unittest discover -s adaptive -p test_panel.py
+python3 -B -m unittest discover -s adaptive -p 'test_*.py'
