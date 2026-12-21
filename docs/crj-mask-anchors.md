@@ -335,6 +335,121 @@ the negative mass follows by subtraction. A data-dependent policy
 near this conservative boundary could do better. On an all-positive
 bag the eager policy can also pay for unnecessary probes.
 
+## Generated evidence
+
+The [paired fixture](../bench/vldb/crj/postings/mask_capture.py)
+includes duplicate bags of several sizes, concentrated signs, cases
+that defeat early stopping, and placements on both sides of a
+speculative probe boundary. These are deliberately selected cases.
+The [raw public projection](../bench/results/crj-posting-oracle/sign-masks/runs.jsonl)
+has 3,150 verified requests. One ordered audit for each of 15
+shapes and ten policies is followed by 20 rotations and mirrors
+per cell. Generated typed bags, serialized answer order, traversal
+work and measured reservation peaks agree across policies. The
+logged demand, event and proof digest agrees on every order audit.
+
+The [summary](../bench/results/crj-posting-oracle/sign-masks/report.json)
+weights each shape once. `R` counts extra weight loads, including
+eager probes. `Y` counts sign words read during weighing, including
+rereads on a failed trial. The two fixed scans reconstruct the
+comparator independently for each shape. The policy names are the
+middle part of `TL_CRJ=minority-<name>4` except for the two fixed
+scans.
+
+| Name | Distinguishing operation | R | Y | Logical accesses |
+|---|---|---:|---:|---:|
+| `linked4` | Always mark positives | 0 | 0 | 114,207 |
+| `linked-negative4` | Always mark negatives | 0 | 0 | 124,600 |
+| `bitmap` | Full positive scan | 8,461 | 0 | 82,267 |
+| `certified` | Previous single-anchor control | 1,285 | 127 | 75,218 |
+| `mask-price` | Both anchors, full smaller class | 3,066 | 572 | 77,444 |
+| `mask-certified` | Stop weighing once determined | 2,136 | 153 | 76,095 |
+| `mask-prefix` | Also stop accumulating signs | 2,136 | 153 | 75,513 |
+| `mask-budget` | Try the earlier order first | 1,750 | 128 | 75,102 |
+| `mask-interleave` | Share the word across orders | 1,293 | 92 | 74,609 |
+| `mask-eager` | Observe positives during indexing | 2,165 | 144 | 75,533 |
+| Better direct scan per shape | Free sign selection | 0 | 0 | 72,090 |
+
+The [model checks](../bench/results/crj-posting-oracle/sign-masks/model.json)
+cover 59,048 signed compositions through ten rows and 5,724
+additional boundary cases. The second anchor alone changes
+performance in both directions. It reduces logical work on
+22,443 small compositions and increases it on 527. For weights
+`(1,1,1,−3,−1)` the earlier control probes the first negative.
+Learning a positive count for free creates a tie in the pending
+counts. Inspecting positives now takes two probes. The protected
+trial and interleaved rule avoid all 527 regressions in the
+small enumeration. This property does not persist at larger sizes.
+
+On `trial-miss` the limited trial spends 26 positive probes
+and two word reads, missing a decisive positive at rank 27. It
+then spends 464 negative probes and 32 more word reads. The
+interleaved rule needs 41 probes and two words on this same input.
+On `regret-bound` the excess is just past the protected prefix.
+Interleaving costs 3,824, the unprotected rule costs 3,796 and
+the original order costs 3,331.
+
+Eager probes avoid eight word loads on `sparse-positives` and
+one on `eager-resume`. On `eager-loss` they waste 29 weight
+probes because every label has the same sign. In the small
+enumeration they increase logical work on 667 compositions.
+
+### Shared-host diagnostic clocks
+
+The median retention stage exceeds the median replay stage in
+134 of 150 cells. The interleaved pass has a lower combined median
+than the separate trial on nine of 15 shapes. Eager probing has a
+higher combined median than bitmap on 12 of 15 shapes despite
+its lower aggregate access count. The combined median is taken
+over each request's replay plus retention time. The report keeps
+every increase by shape. These observations identify failures of
+the logical model to rank elapsed time. We make no controlled
+latency claim from this shared host. All six additions remain
+opt-in.
+
+### Every location of one excess
+
+The [location forecast](../bench/results/crj-posting-oracle/sign-masks/location-forecast.json)
+was frozen at `5f0a26d2c19eed907f54870c9b415ec3039a271c` before
+the exhaustive worker run. It uses closed-form ranks of positive
+and negative labels within the fixed groups. This check does
+not enumerate alternative completions or call the earlier
+certificate estimator. For example, for positive rank `i` the
+old pass reads `i` weights and `g(i)` words. The trial can pay
+for at most the largest rank `t` such that `t+g(t)≤s`. A miss
+pays that prefix cost before scanning negatives. Interleaving
+can inspect `s` positives because it reads the mandatory words
+only once.
+
+We placed all excess at each interior position of 4 and 32
+groups, covering 120 and 960 locations respectively. Each of four
+workers evaluated the same sequence of 1,080 generated SPARQL
+queries. The [counter projection](../bench/results/crj-posting-oracle/sign-masks/locations.jsonl)
+retains common fields once per location after exact equality
+across arms. It keeps the four probe counts separately. All
+4,320 typed answers, replay counts and ordered comparisons match.
+The [aggregate](../bench/results/crj-posting-oracle/sign-masks/location-report.json)
+uses each possible location once. Each row compares the given
+policy to the old certified order. The difference is new minus
+old, measured in logical accesses.
+
+| D | Policy | Lower | Equal | Higher | Sum of differences | Maximum regret |
+|---:|---|---:|---:|---:|---:|---:|
+| 128 | Smaller class | 62 | 1 | 57 | −232 | 60 |
+| 128 | Separate trial | 59 | 3 | 58 | +3 | 61 |
+| 128 | Interleaved | 59 | 4 | 57 | −58 | 60 |
+| 1,024 | Smaller class | 494 | 1 | 465 | −14,624 | 494 |
+| 1,024 | Separate trial | 468 | 27 | 465 | −981 | 495 |
+| 1,024 | Interleaved | 468 | 17 | 475 | −1,970 | 493 |
+
+The measured worst regrets agree with the sharp bounds. At
+1,024 labels, attaining the minimax value improves the worst
+case by just one access over the smaller class. It increases
+work on 475 placements relative to the incumbent and gives up
+12,654 aggregate savings relative to the smaller class. A policy
+selected using the placement average could favor the opposite
+choice from one selected using the minimax objective.
+
 ## Registered WD2 prediction
 
 The [registration](../bench/results/crj-posting-oracle/sign-masks/wdbench-plan.json)
@@ -422,6 +537,11 @@ python3 -B -m bench.vldb.crj.postings.mask_capture \
     "$tmp/target/debug/triplelight" "$ids" "$tmp/planted" \
     --host shared-host --revision "$revision"
 python3 -B -m bench.vldb.crj.postings.mask_report "$tmp/planted/runs.jsonl"
+python3 -B -m bench.vldb.crj.postings.mask_locations capture \
+    "$tmp/target/debug/triplelight" "$ids" "$tmp/locations" --revision "$revision"
+python3 -B -m bench.vldb.crj.postings.mask_locations project \
+    "$ids" "$tmp/locations" > "$tmp/locations.jsonl"
+python3 -B -m bench.vldb.crj.postings.mask_locations report "$tmp/locations.jsonl"
 ```
 
 Use the same manifest-pinned store and original source as the
@@ -445,5 +565,8 @@ The proof checks and preregistration can run without a store.
 python3 -B -m bench.vldb.crj.postings.mask_model | cmp - "$root/model.json"
 python3 -B -m bench.vldb.crj.postings.mask_game | cmp - "$root/game.json"
 python3 -B -m bench.vldb.crj.postings.mask_envelope | cmp - "$root/envelope.json"
+python3 -B -m bench.vldb.crj.postings.mask_report | cmp - "$root/report.json"
+python3 -B -m bench.vldb.crj.postings.mask_locations forecast | cmp - "$root/location-forecast.json"
+python3 -B -m bench.vldb.crj.postings.mask_locations report | cmp - "$root/location-report.json"
 python3 -B -m unittest bench.vldb.crj.postings.test_mask_model
 ```
