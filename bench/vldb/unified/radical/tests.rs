@@ -9,7 +9,10 @@ fn open_with(input: &[Triple], shape: Shape) -> Relation {
     reopened(input, shape, Routing::Mirrored)
 }
 fn reopened(input: &[Triple], shape: Shape, route: Routing) -> Relation {
-    let grammar = Relation::routed(input, shape, route);
+    roundtrip(Relation::routed(input, shape, route))
+}
+
+fn roundtrip(grammar: Relation) -> Relation {
     assert!(Relation::METERED);
     let mut bytes = Vec::new();
     grammar.write(&mut bytes).unwrap();
@@ -42,16 +45,33 @@ fn visit(db: &Relation, order: Order, key: &[u64], lo: u64, hi: Option<u64>) -> 
     rows
 }
 
+fn covers() -> [Cover; 4] {
+    [
+        Cover::Classes,
+        Cover::Vertical,
+        Cover::Horizontal,
+        Cover::Best,
+    ]
+}
+
 fn check(source: &[Triple], exhaustive: bool) {
     for shape in [Shape::Balanced, Shape::Flat, Shape::Local, Shape::Runs] {
         for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
-            check_shape(source, exhaustive, shape, route);
+            check_index(source, exhaustive, reopened(source, shape, route));
+        }
+    }
+    for cover in covers() {
+        for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+            check_index(
+                source,
+                exhaustive,
+                roundtrip(Relation::rectangles(source, cover, route)),
+            );
         }
     }
 }
 
-fn check_shape(source: &[Triple], exhaustive: bool, shape: Shape, route: Routing) {
-    let db = reopened(source, shape, route);
+fn check_index(source: &[Triple], exhaustive: bool, db: Relation) {
     let mut rows = source.to_vec();
     rows.dedup();
     let mut tails = Vec::new();
@@ -362,6 +382,15 @@ fn every_three_vertex_digraph_has_exact_weighted_positive_closure() {
         }
         triples.sort_unstable();
         let answer = positive_bfs(&triples, u64::MAX, &left, &right);
+        for cover in covers() {
+            for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+                let db = roundtrip(Relation::rectangles(&triples, cover, route));
+                let mut w = Work::default();
+                let result = db.reach_count(u64::MAX, &left, &right, &mut w).unwrap();
+                assert_eq!(result.count, answer, "mask={mask} {cover:?} {route:?}");
+                assert_eq!(w.decoded, 0);
+            }
+        }
         for shape in [Shape::Flat, Shape::Balanced, Shape::Local, Shape::Runs] {
             for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
                 let db = reopened(&triples, shape, route);
@@ -510,4 +539,103 @@ fn a_complete_rectangle_collapses_before_reachability() {
     assert_eq!(proof.flow.arcs, 3);
     assert_eq!(proof.flow.mask_arcs, 0);
     assert_eq!(w.decoded, 0);
+}
+
+#[test]
+fn fixed_predicate_clips_rectangles_and_self_pairs_need_positive_paths() {
+    let rows: Vec<_> = (0..20)
+        .flat_map(|s| {
+            [0, 5, u64::MAX]
+                .into_iter()
+                .flat_map(move |p| (9..30).map(move |o| [s, p, o]))
+        })
+        .collect();
+    for cover in covers() {
+        let db = roundtrip(Relation::rectangles(&rows, cover, Routing::Reverse));
+        assert_eq!(db.mapping.len(), 1);
+        let mut w = Work::default();
+        assert_eq!(
+            db.witness_count(&[0, 0, 5], &mut w),
+            Some(20 * 21u128.pow(3))
+        );
+        let response = db
+            .reach_count(
+                5,
+                &[(1, 2), (15, 1), (30, 7)],
+                &[(1, 1), (15, 3), (29, 3)],
+                &mut w,
+            )
+            .unwrap();
+        assert_eq!(response.count, 3 * 6);
+        assert_eq!(
+            (
+                response.tokens,
+                response.bridges,
+                response.classes,
+                response.slabs
+            ),
+            (1, 1, 1, 1)
+        );
+        assert_eq!(response.flow.arcs, 4);
+        assert_eq!(w.decoded, 0);
+        let full = &[(15, u64::MAX)];
+        let double = &[(15, u64::MAX), (15, u64::MAX)];
+        let cap = response.flow.scratch_bound;
+        assert_eq!(
+            db.reach_bounded(0, full, full, cap, &mut w).unwrap().count,
+            u128::from(u64::MAX).pow(2)
+        );
+        assert!(matches!(
+            db.reach_bounded(0, full, full, cap - 1, &mut w),
+            Err(reach::Failure::Budget { .. })
+        ));
+        assert_eq!(
+            db.reach_bounded(0, double, full, cap, &mut w).unwrap_err(),
+            reach::Failure::Overflow
+        );
+    }
+}
+
+#[test]
+fn active_receiver_overlap_must_be_rejected_even_with_valid_marginals() {
+    // The first two labels have one subject run, the third has another.
+    // Extending the second receiver to the left creates exactly one
+    // duplicate edge while preserving each axis and posting separately.
+    let rows = [[0, 1, 0], [0, 1, 1], [1, 1, 0], [1, 1, 1], [1, 1, 2]];
+    for route in [Routing::Mirrored, Routing::Forward, Routing::Reverse] {
+        let mut db = roundtrip(Relation::rectangles(&rows, Cover::Classes, route));
+        assert_eq!(db.mapping.len(), 2);
+        db.receivers = Spans::build(&[0, 1], &[2, 2]);
+        db.total += 1;
+        let mut image = Vec::new();
+        db.write(&mut image).unwrap();
+        assert!(Relation::open(&image).is_err());
+        assert!(db.validate().is_err());
+    }
+}
+
+#[test]
+fn complete_receiver_signatures_can_lose_an_unbounded_factor() {
+    let (m, d) = (31, 128);
+    let mut rows = Vec::new();
+    for s in 0..=2 * m {
+        if s % 2 == 1 {
+            rows.push([s, 2, 0]);
+        } else {
+            for col in 0..d {
+                if s < 2 * m || col % 2 == 0 {
+                    rows.push([s, 1, col]);
+                }
+            }
+        }
+    }
+    for (cover, count) in [
+        (Cover::Classes, m * d + d / 2 + m),
+        (Cover::Vertical, 2 * m + d / 2),
+        (Cover::Best, 2 * m + d / 2),
+    ] {
+        let db = roundtrip(Relation::rectangles(&rows, cover, Routing::Mirrored));
+        assert_eq!(db.mapping.len() as u64, count);
+        assert_eq!(visit(&db, ORDERS[0], &[], 0, None), rows);
+    }
 }

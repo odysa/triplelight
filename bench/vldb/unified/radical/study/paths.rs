@@ -2,6 +2,7 @@
 //! query graph. Indexed search stops when all distinct targets are found.
 #[path = "../../contract.rs"]
 pub mod contract;
+mod fixtures;
 #[path = "../mod.rs"]
 pub mod radical;
 #[path = "../selection.rs"]
@@ -33,9 +34,12 @@ fn source(shape: &str, path: Option<&str>) -> io::Result<Vec<Triple>> {
             rows.push(row);
         }
         assert!(rows.is_sorted());
+    } else if let Some(case) = fixtures::Pattern::parse(shape) {
+        return Ok(case.rows(if shape == "flip" { 262144 } else { 65536 }));
     } else {
         let (n, d) = match shape {
             "complete" => (1024, 1024),
+            "square" => (1000, 1000),
             "layers" => (8192, 64),
             "shift" => (4096, 64),
             "islands" => (4096, 64),
@@ -47,7 +51,7 @@ fn source(shape: &str, path: Option<&str>) -> io::Result<Vec<Triple>> {
             let begin = rows.len();
             for j in 0..d {
                 let o = match shape {
-                    "complete" => j,
+                    "complete" | "square" => j,
                     "layers" => (s / d + 1) * d + j,
                     "shift" => (s + j + 1) % n,
                     "islands" => s / d * d + j,
@@ -201,8 +205,7 @@ fn main() -> io::Result<()> {
     if !(3..=4).contains(&args.len()) {
         return Err(io::Error::other("LAYOUT GRAPH 0|1 [SPO.bin]"));
     }
-    let (shape, route) =
-        selection::parse(&args[0]).ok_or_else(|| io::Error::other("unknown layout"))?;
+    let build = selection::parse(&args[0]).ok_or_else(|| io::Error::other("unknown layout"))?;
     let first = args[2] == "1";
     let rows = source(&args[1], args.get(3).map(|s| s.as_str()))?;
     let mut freq = BTreeMap::new();
@@ -220,7 +223,7 @@ fn main() -> io::Result<()> {
     right.dedup();
     let middle = left[left.len() / 2];
     let single = data[&middle][0];
-    let model = Relation::routed(&rows, shape, route);
+    let model = build(&rows);
     let mut bytes = Vec::new();
     model.write(&mut bytes)?;
     drop(model);

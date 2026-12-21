@@ -82,6 +82,16 @@ impl Spans {
         [&self.starts, &self.lengths, &self.links]
     }
 
+    pub fn implicit(&self) -> bool {
+        self.starts.len() == 0
+    }
+
+    /// Call only on constructed or validated spans. A canonical parent
+    /// column with no bits must be constant zero because the first is zero.
+    pub fn partitioned(&self) -> bool {
+        !self.crossing && self.links.bytes() == 0
+    }
+
     pub fn crossing(&self) -> bool {
         self.crossing
     }
@@ -167,6 +177,40 @@ impl Spans {
                 return true;
             }
             low -= delta;
+        }
+    }
+
+    /// Visit each overlapping interval once. Those beginning at the
+    /// left boundary are already included by the point query.
+    pub fn intersecting(
+        &self,
+        window: Range<usize>,
+        w: &mut Work,
+        mut emit: impl FnMut(usize, Range<usize>, &mut Work),
+    ) {
+        if window.is_empty() {
+            return;
+        }
+        if self.implicit() {
+            for i in window {
+                emit(i, i..i + 1, w);
+            }
+            return;
+        }
+        self.covering(window.start, w, |i, _, w| {
+            let end = self.span(i, w).end.min(window.end);
+            emit(i, window.start..end, w);
+            true
+        });
+        let start = super::partition(0..self.starts.len(), |i| {
+            self.starts.get(i, w) <= window.start as u64
+        });
+        for i in start..self.starts.len() {
+            let span = self.span(i, w);
+            if span.start >= window.end {
+                break;
+            }
+            emit(i, span.start..span.end.min(window.end), w);
         }
     }
 

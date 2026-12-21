@@ -1192,3 +1192,198 @@ and both orientation guarantees on the complete 4×4 domain.
 [The receipt](../bench/vldb/unified/radical/results/rect/partitions.json)
 also records the first witnesses for the largest observed ratios and
 the comb construction through 256 bridges.
+
+### Rectangle image and query execution
+
+The standalone Rust layout names are `classes`, `vertical`, `horizontal`
+and `best`. Each takes the existing routing suffix. All four begin with
+the same maximal vertical-run construction and pay for the sort of those
+C runs by (label, head). The subject and PO catalogs retain their original
+orders. Classes merges equal lists. Vertical keeps the latest rectangle
+per subject span and extends it exactly when its label end equals the
+new label rank.
+
+Horizontal computes the transposed tiling **without expanding the runs**.
+Create a set and a clear event per vertical run at its start and end
+subject ranks. Sort by rank, removals before insertions. Maintain the
+maximal active label intervals in an ordered map, storing each interval's
+birth rank. A removal splits the containing interval and an insertion
+merges its neighbors. Close the affected rectangles at each change,
+dropping zero-height intervals formed within the same event boundary.
+No label is both inserted and removed at one boundary because its input
+runs are maximal. An interval active on both sides of the boundary and
+unchanged in extent therefore has no interior or adjacent change event.
+Exactly those intervals continue across the boundary. This proves
+equivalence to merging maximal runs on a dense transpose. The Rust test
+compares the complete rectangle sets on every 4×4 grid. The event sweep
+costs O(C log(C+1)) time including its sort and O(C) space.
+Best constructs both orientations, choosing vertical on a tie in counts.
+All construction work is charged, including the discarded direction.
+
+Intern the two axes independently. Order distinct spans by start,
+breaking ties by decreasing end. Let H and G be their counts on the
+subject and label axes, M the incidence count, and S and D the domain
+sizes. Sort the M pairs by (g,h) and use a per-head running cursor to
+assign the opposite (h,g) ordering. Time after run extraction is
+O(C log(C+1) + M log(M+1) + D log(D+1)). The second term subsumes
+both span sorts, their interning lookups and the incidence sort.
+The current build retains the sorted input, both catalogs and
+O(C + M) temporary records. The earlier bounded streaming construction
+still produces only the one-axis image.
+
+For singleton label spans retain TLRAD001–006 byte layouts. Otherwise
+use TLRAX001–006 for nested or disjoint label spans and TLRAY001–006
+for crossing label spans. The final digit still records routing and
+subject-span mode. The PO and OP catalogs retain D entries. The reverse
+incidence boundary column now has G + 1 entries. Append three packed
+columns for the G receiver starts, lengths and links, in that order.
+Their headers add 51 framing bytes. Starts and lengths count as payload.
+Links count as navigation. The direct slot column has M entries.
+The existing cycle shortcuts or mirrored transpose now index M slots.
+Thus the previous byte formula applies with C replaced by M, the
+posting boundary count changed to G + 1 and these three extra columns.
+When the rectangle contains many labels, the PO and OP catalogs still
+pay for every distinct terminal.
+
+Each local cursor now covers a PO interval. A predicate query binary
+searches for the first interval ending after its lower bound and the
+first starting at or after its upper bound. Adjacent local intervals
+are disjoint, hence both starts and ends are ordered. Counts sum the
+lengths of clipped intervals. The private-witness degree product uses
+the same lengths. For a fixed label, visit all containing receiver spans.
+Membership can binary search each span's owner list independently.
+Counting needs their lengths but no sort. Ordered subject emission and
+reverse intersection can use an individual list directly when coverage
+is known to be unique. Otherwise order its a owner IDs by head rank in
+O(a log(a+1)) time with O(a) additional positions. Account for all
+positions even if the caller stops on its first match. PSO and OSP use
+a heap cursor per (label, covering receiver) within each first key. The
+heap can be as large as the represented group. No subject-label pair is
+ever emitted twice.
+
+**Validation.** Check that the two catalogs are ordered, both span
+systems cover their domains with canonical links, every opposite slot
+agrees, and all owner lists are nonoverlapping. Sum all rectangle areas
+with checked arithmetic and compare to the stored distinct edge count.
+If all receiver spans are disjoint, the separate owner checks suffice.
+Otherwise two different g lists might cover a common edge. Sweep heads
+in start order, retiring expired rectangles by a min-heap. Active label
+intervals are indexed by start. The greatest start strictly below the
+new end is the only predecessor whose end needs inspection, since the
+active set was previously disjoint. Reject any overlap. The extra stage
+costs O(M log(Δ+1)) time plus M local lookups and O(Δ) positions for
+maximum simultaneous occupancy Δ. The startup observer marks the start
+of relation validation after column reads and cycle shortcut checks.
+The complete open measurement includes all these steps. The standalone
+image reader continues to assume a trusted, same-version artifact.
+
+### Positive paths without expanding receiver classes
+
+```mermaid
+flowchart LR
+  subgraph Before
+    P[Subject slabs] --> Q[Upward segment tree] --> R[Heads]
+    R --> T[Classes from full owner signatures]
+    T -->|Identity bridges| P
+  end
+  subgraph Rectangle
+    U[Subject slabs] --> A[Upward segment tree] --> B[Heads]
+    B -->|One arc per rectangle| C[Receiver spans]
+    C --> D[Downward segment tree] --> V[Label slabs]
+    V -->|Witnessed ID equality| U
+  end
+```
+
+For p+, clip every intersecting PO span to the contiguous catalog range
+of p. Retrieve overlaps by stabbing the left boundary once and visiting
+the spans whose starts lie strictly inside the range. Count the Mₚ
+projected rectangles before reserving their workspace. Read each
+incidence once and map its head into a dense query-local range. Cut
+both axes at the projected interval endpoints. Each sending slab has a
+constant set of outgoing objects. Each receiving slab has a constant set
+of incoming subjects. Some sending slabs in interior gaps may have no
+outgoing edges. Their presence cannot add paths.
+
+In the upward segment tree a leaf can reach a head exactly when the
+corresponding subject slab lies in that head's interval. In the mirrored
+downward tree a receiver span can reach precisely its covered label
+slabs. Therefore paths through a single incidence arc represent exactly
+the original one-edge relation. Add a receiver-to-sender bridge if and
+only if a common RDF ID occurs in both slabs. Every actual positive walk
+maps to this graph. Conversely, pick an actual common ID independently
+at each bridge of a graph walk. Every consecutive pair satisfies the
+original edge relation because the corresponding incidence covers the
+whole slab product. The source and target roles are distinct, so even a
+positive self path must traverse an incidence. Add repeated endpoint
+weights in the respective components. The earlier SCC and bit-mask
+solver counts each reachable weighted pair exactly once.
+
+A linear merge of the two ordered catalogs suffices for all bridges.
+When IDs are equal, emit one bridge. Compare the maximum IDs of the
+current slabs and jump to the end of the slab with smaller maximum,
+advancing both on a tie. No later opposite slab can have a witness
+for the skipped slab. The larger slab stays at its current match so
+that a later witness is still visible. Both slab indices are monotone
+and at least one advances per bridge. With U sending and V receiving
+slabs there are at most U + V − 1 bridges. The traversal may still
+inspect S + Dₚ IDs when matches are sparse. The projected graph has
+O(Mₚ) vertices and O(Mₚ log(Mₚ+1)) arcs. Its input workspace is
+bounded by 144Mₚ + 512 bytes for logical array capacities on a 64-bit
+target, before the existing SCC budget. That covers a pair of ranks,
+two spans, four boundary ranks and four bridges per incidence. The
+separate solver admission includes its arc array, so total workspace
+may be superlinear. A failed admission returns a budget refusal.
+
+The storage module handles all physical slot and rank lookups. The
+path module consumes interval lists and callbacks on sorted catalogs.
+A standalone structure check caught the initial two-way dependency
+between the graph and the reader. Separating these responsibilities
+removed that cycle and kept the graph independent of the wire format.
+The two-sided solver is selected only for explicit receiver spans.
+A purely singleton receiving axis uses the earlier signature projection.
+
+### Rectangle study protocol
+
+Use one shared-host worker, reverse incidence routing for all layouts
+and the earlier mirrored process ordering. Avoid selecting any policy
+from local timings. The primary study compares runs, classes, vertical,
+horizontal and best on ten one-million-row inputs and two structural
+training sources. Include complete index size, reordering, auxiliary
+workspace counters, construction, image serialization, open and the
+nested relation-validation duration. Every synthetic build is reopened
+and compared against all six independent sorts. Repeat the two real
+inputs once per layout with timings removed. The full-process memory
+measurement includes the sorted source, image and reference checks.
+
+Retain the earlier identical, cluster, shift, hub, random and wide
+controls. On flip, 999 persistent isolated subjects share 999 objects,
+and one extra subject selects alternating objects. Each of the 999
+intervening rows has one filler edge and the first 500 have another.
+On comb use 99,999 bridges in each of the two transposed blocks and
+finish with six singleton rows. On skew one subject has half the
+edges. Each remaining subject has one. On singleton both sides have
+unit degree and opposite orders. A separate 1,600-edge smoke run
+verified all six scans on these four shapes and every measured layout.
+In that run flip retained 1,600 slots under whole signatures and 98
+under individual runs. Singleton used 1,600 throughout.
+
+The separate positive path study uses the same five layouts and
+the earlier method order and endpoint controls, with one million edges
+in the complete square. Retain layers, shift, islands, chain and sparse.
+Add flip with 262,144 edges and skew with 65,536. Require exact counts
+against independent traversal and zero decoded triples on the direct
+route. Keep the earlier 256 MiB workspace limit. The two real inputs
+remain structural diagnostics.
+
+```sh
+cd bench/vldb/unified/radical
+rustc +1.100.0 --edition=2021 -O -D warnings study/experiment.rs -o "$OUT/rect"
+rustc +1.100.0 --edition=2021 -O -D warnings study/paths.rs -o "$OUT/rect-paths"
+python3 -B study/ledger.py "$OUT/axis.gz" --exe "$OUT/rect" --sources "$SOURCE" \
+  --compiler 'rustc 1.100.0 --edition=2021 -O -D warnings' \
+  --graphs flip comb singleton skew identical cluster shift hub random wide \
+  --layouts runs-reverse classes-reverse vertical-reverse horizontal-reverse best-reverse
+python3 -B study/ledger.py "$OUT/axis.gz" > "$OUT/axis.json"
+python3 -B study/paths.py "$OUT/paths.gz" --exe "$OUT/rect-paths" --sources "$SOURCE" --rectangles
+python3 -B study/paths.py "$OUT/paths.gz" > "$OUT/paths.json"
+```

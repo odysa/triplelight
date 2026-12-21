@@ -2,6 +2,7 @@
 //! Build a query-local graph from interval tokens, preserving role changes
 //! only where the corresponding object and subject IDs really are equal.
 mod dag;
+mod dual;
 use super::{partition, run, Relation};
 use crate::contract::Work;
 mod projection;
@@ -48,6 +49,35 @@ impl Relation {
                 .any(|&(s, v)| v > 0 && self.subject(s, w).is_some())
         {
             return Ok(Reach::default());
+        }
+        if !self.receivers.implicit() {
+            let mut tokens = 0;
+            self.receivers.intersecting(start..end, w, |g, _, w| {
+                tokens += run(&self.by_label, g, w).len();
+            });
+            let mut tiles = dual::Tiles::new(tokens, limit)?;
+            self.receivers.intersecting(start..end, w, |g, span, w| {
+                let heads =
+                    run(&self.by_label, g, w).map(|i| self.mapping.owner(i, &self.by_subject, w));
+                tiles.push(span, heads);
+            });
+            let mut graph = tiles.finish(
+                |h, w| self.ranges.span(h, w),
+                |i, w| self.subjects.at(i, w),
+                |i, w| self.o.get(i, w),
+                w,
+            )?;
+            for &(s, weight) in sources {
+                if let Some(rank) = self.subject(s, w) {
+                    graph.source(rank, weight);
+                }
+            }
+            for &(o, weight) in targets {
+                if let Some(rank) = self.terminal([p, o], w) {
+                    graph.target(rank, weight);
+                }
+            }
+            return graph.solve(w);
         }
         let tokens = (self.by_label.at(end, w) - self.by_label.at(start, w)) as usize;
         // Covers posting IDs, a sorted owner copy, spans, boundaries,

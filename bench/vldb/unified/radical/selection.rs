@@ -1,13 +1,23 @@
 //! Layout names shared by the standalone executable and comparison driver.
-use crate::radical::{Routing, Shape};
+use crate::contract::Triple;
+use crate::radical::{Cover, Relation, Routing, Shape};
 
-pub fn parse(name: &str) -> Option<(Shape, Routing)> {
+enum Layout {
+    Rules(Shape),
+    Tiles(Cover),
+}
+
+pub fn parse(name: &str) -> Option<impl FnOnce(&[Triple]) -> Relation> {
     let (shape, mode) = name.split_once('-').unwrap_or((name, "mirrored"));
-    let shape = match shape {
-        "balanced" | "build" => Shape::Balanced,
-        "local" => Shape::Local,
-        "flat" => Shape::Flat,
-        "runs" => Shape::Runs,
+    let layout = match shape {
+        "balanced" | "build" => Layout::Rules(Shape::Balanced),
+        "local" => Layout::Rules(Shape::Local),
+        "flat" => Layout::Rules(Shape::Flat),
+        "runs" => Layout::Rules(Shape::Runs),
+        "classes" => Layout::Tiles(Cover::Classes),
+        "vertical" => Layout::Tiles(Cover::Vertical),
+        "horizontal" => Layout::Tiles(Cover::Horizontal),
+        "best" => Layout::Tiles(Cover::Best),
         _ => return None,
     };
     let mode = match mode {
@@ -16,5 +26,8 @@ pub fn parse(name: &str) -> Option<(Shape, Routing)> {
         "reverse" => Routing::Reverse,
         _ => return None,
     };
-    Some((shape, mode))
+    Some(move |rows: &[Triple]| match layout {
+        Layout::Rules(shape) => Relation::routed(rows, shape, mode),
+        Layout::Tiles(cover) => Relation::rectangles(rows, cover, mode),
+    })
 }

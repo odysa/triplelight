@@ -95,8 +95,8 @@ fn main() -> io::Result<()> {
             let db = if task=="build" {
                 Relation::build(&rows)
             } else {
-                let (shape,mode) = selection::parse(task).ok_or_else(|| io::Error::other("unknown layout"))?;
-                Relation::routed(&rows, shape, mode)
+                let build = selection::parse(task).ok_or_else(|| io::Error::other("unknown layout"))?;
+                build(&rows)
             };
             let mut out = BufWriter::new(File::create_new(path)?);
             db.write(&mut out)?;
@@ -111,7 +111,7 @@ fn main() -> io::Result<()> {
         }
         _ => {
             return Err(io::Error::other(
-                "(build|flat|local|runs)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | reach IMAGE P LEFT.tsv RIGHT.tsv",
+                "(build|flat|local|runs|classes|vertical|horizontal|best)[-forward|-reverse] SPO.bin IMAGE | verify SPO.bin IMAGE | count IMAGE P... | reach IMAGE P LEFT.tsv RIGHT.tsv",
             ))
         }
     }

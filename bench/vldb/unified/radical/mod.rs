@@ -9,6 +9,8 @@ pub use grammar::Shape;
 pub use incidence::Routing;
 mod packed;
 pub mod reach;
+mod rect;
+pub use rect::Cover;
 mod spans;
 pub mod stream;
 
@@ -24,6 +26,7 @@ pub struct Relation {
     total: u64,
     subjects: Column,
     ranges: Spans,
+    receivers: Spans,
     p: Column,
     o: Column,
     by_label: Column,
@@ -101,6 +104,7 @@ impl Relation {
             total,
             subjects: Column::increasing(subjects),
             ranges,
+            receivers: Spans::build(&[], &[]),
             p: Column::new(&p),
             o: Column::new(&o),
             by_label: Column::increasing(&labels),
@@ -147,13 +151,6 @@ impl Relation {
         }
     }
 
-    fn postings(&self, key: Tail, w: &mut Work) -> Range<usize> {
-        let (order, [x, y]) = key;
-        let pair = if order[0] == 1 { [x, y] } else { [y, x] };
-        self.terminal(pair, w)
-            .map_or(0..0, |t| run(&self.by_label, t, w))
-    }
-
     fn owner(&self, position: usize, w: &mut Work) -> Range<usize> {
         let id = self.mapping.owner(position, &self.by_subject, w);
         self.ranges.span(id, w)
@@ -178,107 +175,21 @@ impl Relation {
             &self.by_subject,
         ];
         self.mapping.append(&mut columns);
+        if !self.receivers.implicit() {
+            columns.extend(self.receivers.columns());
+        }
         columns
     }
 
-    /// Verify boundaries, nesting, the two incidence views and set semantics.
-    /// No edge expansion is needed for a shared run.
-    fn validate(&self) -> io::Result<()> {
-        let mut w = Work::default();
-        let (s, t, c) = (self.subjects.len(), self.p.len(), self.mapping.len());
-        if self.by_subject.len() == 0
-            || self.by_label.len() != t.checked_add(1).ok_or_else(invalid)?
-            || t != self.o.len()
-            || t != self.reversed.len()
-            || c as u64 > self.total
-            || s as u64 > self.total
-            || t > c
-            || self.heads() > c
-        {
-            return Err(invalid());
-        }
-        for col in [&self.by_subject, &self.by_label] {
-            if col.at(0, &mut w) != 0
-                || col.at(col.len() - 1, &mut w) != c as u64
-                || (1..col.len()).any(|i| col.at(i - 1, &mut w) >= col.at(i, &mut w))
-            {
-                return Err(invalid());
-            }
-        }
-        if (1..s).any(|i| self.subjects.at(i - 1, &mut w) >= self.subjects.at(i, &mut w)) {
-            return Err(invalid());
-        }
-        self.ranges.validate(s, self.heads())?;
-        let mut cursors: Vec<_> = (0..self.heads())
-            .map(|h| run(&self.by_subject, h, &mut w))
-            .collect();
-        let mut total = 0u64;
-        let mut last = None;
-        for i in 0..t {
-            if i > 0 && self.pair(i - 1, &mut w) >= self.pair(i, &mut w) {
-                return Err(invalid());
-            }
-            let j = self.reversed.get(i, &mut w) as usize;
-            if j >= t {
-                return Err(invalid());
-            }
-            let [a, b] = self.pair(j, &mut w);
-            if last.is_some_and(|k| k >= [b, a]) {
-                return Err(invalid());
-            }
-            last = Some([b, a]);
-            let mut end = 0;
-            for at in run(&self.by_label, i, &mut w) {
-                let h = self.mapping.owner(at, &self.by_subject, &mut w);
-                let cur = cursors.get_mut(h).ok_or_else(invalid)?;
-                if self.local_label(cur.next().ok_or_else(invalid)?, &mut w) != i {
-                    return Err(invalid());
-                }
-                let span = self.ranges.span(h, &mut w);
-                if span.start < end {
-                    return Err(invalid());
-                }
-                end = span.end;
-                total = total.checked_add(span.len() as u64).ok_or_else(invalid)?;
-            }
-        }
-        if total != self.total {
-            return Err(invalid());
-        }
-        Ok(())
-    }
-}
-
-impl Index for Relation {
-    const NAME: &'static str = "radical";
-    const METERED: bool = true;
-    fn build(sorted: &[Triple]) -> Self {
-        Self::build_with(sorted, Shape::Balanced)
-    }
-    fn size(&self) -> Size {
-        let cols = self.columns();
-        let replicas = cols.len() - self.mapping.replica_columns();
-        let sum = |slice: &[&Column]| slice.iter().map(|c| c.bytes()).sum();
-        Size {
-            payload: sum(&cols[..7]),
-            navigation: sum(&cols[7..replicas]),
-            replicas: sum(&cols[replicas..]),
-            framing: 16 + packed::HEADER * cols.len() as u64,
-        }
-    }
-    fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
-        let mut version = *b"TLRAD001";
-        version[7] += self.mapping.routing() as u8 + 3 * u8::from(self.ranges.crossing());
-        out.write_all(&version)?;
-        out.write_all(&self.total.to_le_bytes())?;
-        for col in self.columns() {
-            col.write(out)?;
-        }
-        Ok(())
-    }
-    fn open(mut image: &[u8]) -> io::Result<Self> {
-        let (version, rest) = image
-            .strip_prefix(b"TLRAD00")
+    /// Same checks as Index::open. Report the transition from reading
+    /// columns and checking permutation shortcuts to verifying the relation.
+    pub fn open_observed(mut image: &[u8], before_validate: impl FnOnce()) -> io::Result<Self> {
+        let (kind, image_tail) = image
+            .strip_prefix(b"TLRA")
+            .and_then(|x| x.split_first())
+            .ok_or_else(invalid)?;
+        let (version, rest) = image_tail
+            .strip_prefix(b"00")
             .and_then(|x| x.split_first())
             .ok_or_else(invalid)?;
         if !(b'1'..=b'6').contains(version) {
@@ -306,12 +217,143 @@ impl Index for Relation {
             reversed: read()?,
             by_subject: read()?,
             mapping: incidence::Map::read(mode, direct, &mut image)?,
+            receivers: match kind {
+                b'D' => Spans::build(&[], &[]),
+                b'X' | b'Y' => {
+                    let mut next = || Column::read(&mut image);
+                    let groups = Spans::open(next()?, next()?, next()?, *kind == b'Y');
+                    if groups.implicit() {
+                        return Err(invalid());
+                    }
+                    groups
+                }
+                _ => return Err(invalid()),
+            },
         };
         if !image.is_empty() {
             return Err(invalid());
         }
+        before_validate();
         relation.validate()?;
         Ok(relation)
+    }
+
+    /// Verify boundaries, nesting, the two incidence views and set semantics.
+    /// No edge expansion is needed for a shared run.
+    fn validate(&self) -> io::Result<()> {
+        let mut w = Work::default();
+        let (s, t, c) = (self.subjects.len(), self.p.len(), self.mapping.len());
+        if self.by_subject.len() == 0
+            || self.by_label.len() == 0
+            || t != self.o.len()
+            || t != self.reversed.len()
+            || c as u64 > self.total
+            || s as u64 > self.total
+            || t as u64 > self.total
+            || self.by_label.len() - 1 > c
+            || self.heads() > c
+        {
+            return Err(invalid());
+        }
+        for col in [&self.by_subject, &self.by_label] {
+            if col.at(0, &mut w) != 0
+                || col.at(col.len() - 1, &mut w) != c as u64
+                || (1..col.len()).any(|i| col.at(i - 1, &mut w) >= col.at(i, &mut w))
+            {
+                return Err(invalid());
+            }
+        }
+        if (1..s).any(|i| self.subjects.at(i - 1, &mut w) >= self.subjects.at(i, &mut w)) {
+            return Err(invalid());
+        }
+        self.ranges.validate(s, self.heads())?;
+        let groups = self.by_label.len() - 1;
+        self.receivers.validate(t, groups)?;
+        let mut cursors: Vec<_> = (0..self.heads())
+            .map(|h| run(&self.by_subject, h, &mut w))
+            .collect();
+        let mut total = 0u64;
+        let mut last = None;
+        for i in 0..t {
+            if i > 0 && self.pair(i - 1, &mut w) >= self.pair(i, &mut w) {
+                return Err(invalid());
+            }
+            let j = self.reversed.get(i, &mut w) as usize;
+            if j >= t {
+                return Err(invalid());
+            }
+            let [a, b] = self.pair(j, &mut w);
+            if last.is_some_and(|k| k >= [b, a]) {
+                return Err(invalid());
+            }
+            last = Some([b, a]);
+        }
+        for i in 0..groups {
+            let width = self.receivers.span(i, &mut w).len() as u64;
+            let mut end = 0;
+            for at in run(&self.by_label, i, &mut w) {
+                let h = self.mapping.owner(at, &self.by_subject, &mut w);
+                let cur = cursors.get_mut(h).ok_or_else(invalid)?;
+                if self.local_label(cur.next().ok_or_else(invalid)?, &mut w) != i {
+                    return Err(invalid());
+                }
+                let span = self.ranges.span(h, &mut w);
+                if span.start < end {
+                    return Err(invalid());
+                }
+                end = span.end;
+                let area = width.checked_mul(span.len() as u64).ok_or_else(invalid)?;
+                total = total.checked_add(area).ok_or_else(invalid)?;
+            }
+        }
+        if !self.receivers.partitioned() {
+            self.disjoint(&mut w)?;
+        }
+        if total != self.total {
+            return Err(invalid());
+        }
+        Ok(())
+    }
+}
+
+impl Index for Relation {
+    const NAME: &'static str = "radical";
+    const METERED: bool = true;
+    fn build(sorted: &[Triple]) -> Self {
+        Self::build_with(sorted, Shape::Balanced)
+    }
+    fn size(&self) -> Size {
+        let cols = self.columns();
+        let core = cols.len() - if self.receivers.implicit() { 0 } else { 3 };
+        let replicas = core - self.mapping.replica_columns();
+        let sum = |slice: &[&Column]| slice.iter().map(|c| c.bytes()).sum::<u64>();
+        let [starts, lengths, links] = self.receivers.columns();
+        Size {
+            payload: sum(&cols[..7]) + starts.bytes() + lengths.bytes(),
+            navigation: sum(&cols[7..replicas]) + links.bytes(),
+            replicas: sum(&cols[replicas..core]),
+            framing: 16 + packed::HEADER * cols.len() as u64,
+        }
+    }
+    fn write(&self, out: &mut dyn io::Write) -> io::Result<()> {
+        let mut version = *b"TLRAD001";
+        if !self.receivers.implicit() {
+            version[4] = if self.receivers.crossing() {
+                b'Y'
+            } else {
+                b'X'
+            };
+        }
+        version[7] += self.mapping.routing() as u8 + 3 * u8::from(self.ranges.crossing());
+        out.write_all(&version)?;
+        out.write_all(&self.total.to_le_bytes())?;
+        for col in self.columns() {
+            col.write(out)?;
+        }
+        Ok(())
+    }
+    fn open(image: &[u8]) -> io::Result<Self> {
+        Self::open_observed(image, || {})
     }
     fn count(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
         self.cardinality(order, prefix, w)

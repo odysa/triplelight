@@ -2,6 +2,7 @@
 //! Sorted input construction and the independent oracle are outside timings.
 #[path = "../../contract.rs"]
 mod contract;
+mod fixtures;
 #[path = "../../permutations.rs"]
 mod permutations;
 #[path = "../mod.rs"]
@@ -21,6 +22,9 @@ const NAMES: [&str; 6] = ["spo", "sop", "pso", "pos", "osp", "ops"];
 
 fn synthetic(shape: &str, n: u64) -> Vec<Triple> {
     assert!(n > 0 && n % 16 == 0 && n <= 1 << 20);
+    if let Some(case) = fixtures::Pattern::parse(shape) {
+        return case.rows(n);
+    }
     if shape == "cuts" {
         let m = n.isqrt();
         assert_eq!(m * m, n);
@@ -215,6 +219,7 @@ fn query<T: Index>(
 fn run<T: Index>(
     mut rows: Vec<Triple>,
     build: impl FnOnce(&[Triple]) -> T,
+    restore: impl FnOnce(&[u8], &mut Option<Instant>) -> io::Result<T>,
     aggregate: fn(&T, [u64; 2], &mut Work) -> u128,
 ) -> io::Result<()> {
     let begin = Instant::now();
@@ -229,16 +234,15 @@ fn run<T: Index>(
         image.len() as u64,
         size.payload + size.navigation + size.replicas + size.framing
     );
-    if image.starts_with(b"TLRAD") {
+    if image.starts_with(b"TLRA") {
         let mut at = 16;
-        let mut columns = vec![
-            0u64;
-            if matches!(image[7], b'1' | b'4') {
-                11
-            } else {
-                13
-            }
-        ];
+        let core = if matches!(image[7], b'1' | b'4') {
+            11
+        } else {
+            13
+        };
+        let extra = if image[4] == b'D' { 0 } else { 3 };
+        let mut columns = vec![0u64; core + extra];
         for length in &mut columns {
             *length = u64::from_le_bytes(image[at..at + 8].try_into().unwrap());
             let width = image[at + 16] as u64;
@@ -246,18 +250,25 @@ fn run<T: Index>(
         }
         assert_eq!(at, image.len());
         println!(
-            "subjects={} labels={} rules={} tokens={} version={}",
+            "subjects={} labels={} rules={} tokens={} version={} groups={} receiver={}",
             columns[0],
             columns[3],
             columns[9] - 1,
             columns[6],
-            image[7] - b'0'
+            image[7] - b'0',
+            columns[5] - 1,
+            image[4] as char
         );
     }
     drop(model);
     let start = Instant::now();
-    let db = T::open(&image)?;
-    let open = start.elapsed().as_nanos();
+    let mut validation = None;
+    let db = restore(&image, &mut validation)?;
+    let finish = Instant::now();
+    let open = finish.duration_since(start).as_nanos();
+    if let Some(at) = validation {
+        println!("validate={}", finish.duration_since(at).as_nanos());
+    }
     assert_eq!(size, db.size());
     drop(image);
     let source = rows.len();
@@ -297,14 +308,24 @@ fn main() -> io::Result<()> {
         synthetic(shape, input.parse().map_err(io::Error::other)?)
     };
     match index.as_str() {
-        "six" => run::<Copies<6>>(rows, Copies::<6>::build, fold),
-        "three" => run::<Copies<3>>(rows, Copies::<3>::build, fold),
+        "six" => run::<Copies<6>>(
+            rows,
+            Copies::<6>::build,
+            |image, _| Copies::<6>::open(image),
+            fold,
+        ),
+        "three" => run::<Copies<3>>(
+            rows,
+            Copies::<3>::build,
+            |image, _| Copies::<3>::open(image),
+            fold,
+        ),
         other => {
-            let (shape, mode) =
-                selection::parse(other).ok_or_else(|| io::Error::other("unknown index"))?;
+            let build = selection::parse(other).ok_or_else(|| io::Error::other("unknown index"))?;
             run::<Relation>(
                 rows,
-                |rows| Relation::routed(rows, shape, mode),
+                build,
+                |image, at| Relation::open_observed(image, || *at = Some(Instant::now())),
                 |db, keys, w| db.witness_count(&keys, w).unwrap(),
             )
         }

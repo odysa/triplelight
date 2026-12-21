@@ -23,7 +23,64 @@ fn push(row: Triple, w: &mut Work, emit: &mut dyn FnMut(Triple) -> bool) -> bool
     emit(row)
 }
 
+/// A single contiguous posting needs no workspace. If several receiver
+/// groups contain a label, collect just the head IDs and order them once.
+#[derive(Default)]
+struct Posting {
+    positions: Range<usize>,
+    heads: Vec<usize>,
+}
+
 impl Relation {
+    fn posting_span(&self, list: &Posting, i: usize, w: &mut Work) -> Range<usize> {
+        if list.heads.is_empty() {
+            self.owner(i, w)
+        } else {
+            self.ranges.span(list.heads[i], w)
+        }
+    }
+
+    fn posting(&self, t: usize, w: &mut Work) -> Posting {
+        let mut list = Posting::default();
+        self.receivers.covering(t, w, |g, single, w| {
+            let slots = run(&self.by_label, g, w);
+            if single {
+                list.positions = slots;
+            } else {
+                w.buffered += slots.len() as u64;
+                list.heads
+                    .extend(slots.map(|i| self.mapping.owner(i, &self.by_subject, w)));
+                list.positions = 0..list.heads.len();
+            }
+            true
+        });
+        if list.heads.len() > 1 {
+            w.sorted += list.heads.len() as u64;
+            list.heads.sort_unstable();
+        }
+        list
+    }
+
+    fn fixed_tail(&self, (order, [x, y]): Tail, w: &mut Work) -> Option<usize> {
+        self.terminal(if order[0] == 1 { [x, y] } else { [y, x] }, w)
+    }
+
+    fn postings(&self, key: Tail, w: &mut Work) -> Posting {
+        self.fixed_tail(key, w)
+            .map_or_else(Posting::default, |t| self.posting(t, w))
+    }
+
+    fn owner_count(&self, t: usize, w: &mut Work) -> u64 {
+        let mut n = 0;
+        self.receivers.covering(t, w, |g, _, w| {
+            for i in run(&self.by_label, g, w) {
+                n += self.owner(i, w).len() as u64;
+            }
+            true
+        });
+        n
+    }
+
     fn limits(&self, win: Window, w: &mut Work) -> Range<usize> {
         let start = if win.low == 0 {
             0
@@ -65,21 +122,39 @@ impl Relation {
         start..end
     }
 
+    fn local_range(&self, slot: usize, w: &mut Work) -> Range<usize> {
+        self.receivers.span(self.local_label(slot, w), w)
+    }
+
+    fn local_count(&self, h: usize, t: &Range<usize>, w: &mut Work) -> u64 {
+        let slots = self.local(h, t, w);
+        if self.receivers.implicit() {
+            return slots.len() as u64;
+        }
+        slots
+            .map(|i| {
+                let labels = self.local_range(i, w);
+                (labels.start.max(t.start)..labels.end.min(t.end)).len() as u64
+            })
+            .sum()
+    }
+
     fn local(&self, h: usize, t: &Range<usize>, w: &mut Work) -> Range<usize> {
         let span = run(&self.by_subject, h, w);
         if span.len() < 2 {
-            let hit = t.contains(&(self.local_label(span.start, w)));
+            let labels = self.local_range(span.start, w);
+            let hit = labels.end > t.start && labels.start < t.end && !t.is_empty();
             return span.start..span.start + usize::from(hit);
         }
         let start = if t.start == 0 {
             span.start
         } else {
-            partition(span.clone(), |i| self.local_label(i, w) < t.start)
+            partition(span.clone(), |i| self.local_range(i, w).end <= t.start)
         };
         let end = if t.end == self.p.len() {
             span.end
         } else {
-            partition(start..span.end, |i| self.local_label(i, w) < t.end)
+            partition(start..span.end, |i| self.local_range(i, w).start < t.end)
         };
         start..end
     }
@@ -107,18 +182,20 @@ impl Relation {
         let complete = self.ranges.covering(rank, w, |id, single, w| {
             let direct = single && (axis == 1 || fixed.is_some());
             for at in self.local(id, &label, w) {
-                let t = self.local_label(at, w);
-                let [p, o] = self.pair(t, w);
-                if axis == 2 && !fixed.map_or_else(|| win.has(o), |x| o == x && win.has(p)) {
-                    continue;
-                }
-                if direct {
-                    if !emit([p, o], w) {
-                        return false;
+                let group = self.local_range(at, w);
+                for t in group.start.max(label.start)..group.end.min(label.end) {
+                    let [p, o] = self.pair(t, w);
+                    if axis == 2 && !fixed.map_or_else(|| win.has(o), |x| o == x && win.has(p)) {
+                        continue;
                     }
-                } else {
-                    w.buffered += 1;
-                    buffer.push(if axis == 1 { [p, o] } else { [o, p] });
+                    if direct {
+                        if !emit([p, o], w) {
+                            return false;
+                        }
+                    } else {
+                        w.buffered += 1;
+                        buffer.push(if axis == 1 { [p, o] } else { [o, p] });
+                    }
                 }
             }
             true
@@ -146,14 +223,16 @@ impl Relation {
         emit: &mut dyn FnMut(u64, &mut Work) -> bool,
     ) {
         if order[2] == 0 {
-            let mut tokens = self.postings((order, prefix), w);
+            let list = self.postings((order, prefix), w);
+            let mut tokens = list.positions.clone();
             let subjects = self.limits(win, w);
             if subjects.start > 0 {
-                tokens.start =
-                    partition(tokens.clone(), |i| self.owner(i, w).end <= subjects.start);
+                tokens.start = partition(tokens.clone(), |i| {
+                    self.posting_span(&list, i, w).end <= subjects.start
+                });
             }
             for at in tokens {
-                let span = self.owner(at, w);
+                let span = self.posting_span(&list, at, w);
                 if span.start >= subjects.end {
                     break;
                 }
@@ -187,9 +266,11 @@ impl Relation {
         let Some(rank) = self.subject(s, w) else {
             return false;
         };
-        let at = run(&self.by_label, t, w);
-        let i = partition(at.clone(), |i| self.owner(i, w).end <= rank);
-        i < at.end && self.owner(i, w).start <= rank
+        !self.receivers.covering(t, w, |g, _, w| {
+            let at = run(&self.by_label, g, w);
+            let i = partition(at.clone(), |i| self.owner(i, w).end <= rank);
+            i == at.end || self.owner(i, w).start > rank
+        })
     }
 
     pub(super) fn cardinality(&self, order: Order, prefix: &[u64], w: &mut Work) -> u64 {
@@ -201,7 +282,7 @@ impl Relation {
                 };
                 let mut n = 0;
                 self.ranges.covering(r, w, |id, _, w| {
-                    n += run(&self.by_subject, id, w).len() as u64;
+                    n += self.local_count(id, &(0..self.p.len()), w);
                     true
                 });
                 n
@@ -210,16 +291,13 @@ impl Relation {
                 let mut n = 0;
                 for i in self.label_range(order[0], Some(x), Window::ALL, w) {
                     let t = self.by_order(order[0], i, w);
-                    for at in run(&self.by_label, t, w) {
-                        n += self.owner(at, w).len() as u64;
-                    }
+                    n += self.owner_count(t, w);
                 }
                 n
             }
             &[x, y] if order[2] == 0 => self
-                .postings((order, [x, y]), w)
-                .map(|i| self.owner(i, w).len() as u64)
-                .sum(),
+                .fixed_tail((order, [x, y]), w)
+                .map_or(0, |t| self.owner_count(t, w)),
             &[x, y] if order[2] == 2 => {
                 let (s, p) = if order[0] == 0 { (x, y) } else { (y, x) };
                 let Some(r) = self.subject(s, w) else {
@@ -228,7 +306,7 @@ impl Relation {
                 let t = self.label_range(1, Some(p), Window::ALL, w);
                 let mut n = 0;
                 self.ranges.covering(r, w, |id, _, w| {
-                    n += self.local(id, &t, w).len() as u64;
+                    n += self.local_count(id, &t, w);
                     true
                 });
                 n
@@ -252,7 +330,7 @@ impl Relation {
         }
     }
 
-    /// Merge one interval cursor per label in this P or O group.
+    /// Merge a cursor per label and covering receiver in this P or O group.
     fn interleave(
         &self,
         axis: usize,
@@ -265,31 +343,34 @@ impl Relation {
         let mut queue = BinaryHeap::new();
         for i in labels {
             let t = self.by_order(axis, i, w);
-            let tokens = run(&self.by_label, t, w);
-            let at = if subjects.start == 0 {
-                tokens.start
-            } else {
-                partition(tokens.clone(), |j| self.owner(j, w).end <= subjects.start)
-            };
-            if at < tokens.end {
-                let span = self.owner(at, w);
-                if span.start < subjects.end {
-                    let other = if axis == 1 {
-                        self.o.get(t, w)
-                    } else {
-                        self.p.get(t, w)
-                    };
-                    queue.push(Reverse((
-                        span.start.max(subjects.start),
-                        other,
-                        span.end,
-                        at + 1,
-                        tokens.end,
-                    )));
-                    w.buffered += 1;
-                    w.sorted += 1;
+            self.receivers.covering(t, w, |g, _, w| {
+                let tokens = run(&self.by_label, g, w);
+                let at = if subjects.start == 0 {
+                    tokens.start
+                } else {
+                    partition(tokens.clone(), |j| self.owner(j, w).end <= subjects.start)
+                };
+                if at < tokens.end {
+                    let span = self.owner(at, w);
+                    if span.start < subjects.end {
+                        let other = if axis == 1 {
+                            self.o.get(t, w)
+                        } else {
+                            self.p.get(t, w)
+                        };
+                        queue.push(Reverse((
+                            span.start.max(subjects.start),
+                            other,
+                            span.end,
+                            at + 1,
+                            tokens.end,
+                        )));
+                        w.buffered += 1;
+                        w.sorted += 1;
+                    }
                 }
-            }
+                true
+            });
         }
         while let Some(Reverse((rank, other, end, next, limit))) = queue.pop() {
             let s = self.subjects.at(rank, w);
@@ -368,8 +449,9 @@ impl Relation {
             for i in self.label_range(order[0], fixed, win, w) {
                 let t = self.by_order(order[0], i, w);
                 let [p, o] = self.pair(t, w);
-                for at in run(&self.by_label, t, w) {
-                    for r in self.owner(at, w) {
+                let list = self.posting(t, w);
+                for at in list.positions.clone() {
+                    for r in self.posting_span(&list, at, w) {
                         let s = self.subjects.at(r, w);
                         if !push([s, p, o], w, emit) {
                             return;
@@ -414,11 +496,13 @@ impl Relation {
     ) -> u64 {
         let mut count = 0;
         if left.0[2] == 0 && right.0[2] == 0 {
-            let mut a = self.postings(left, w);
-            let mut b = self.postings(right, w);
+            let la = self.postings(left, w);
+            let lb = self.postings(right, w);
+            let mut a = la.positions.clone();
+            let mut b = lb.positions.clone();
             while !a.is_empty() && !b.is_empty() {
-                let l = self.owner(a.start, w);
-                let r = self.owner(b.start, w);
+                let l = self.posting_span(&la, a.start, w);
+                let r = self.posting_span(&lb, b.start, w);
                 let overlap = l.start.max(r.start)..l.end.min(r.end);
                 if let Some(sink) = emit.as_deref_mut() {
                     for id in overlap {
@@ -492,7 +576,7 @@ impl Relation {
             let mut degrees = Vec::with_capacity(keys.len());
             for (i, key) in keys.iter().enumerate() {
                 let inherited = stack.last().map_or(0, |(_, v, _)| v[i]);
-                degrees.push(inherited + self.local(h, key, w).len() as u64);
+                degrees.push(inherited + self.local_count(h, key, w));
             }
             let product = nonnegative_product(&degrees)?;
             let added = product - stack.last().map_or(0, |x| x.2);
@@ -529,13 +613,13 @@ impl Relation {
                 let Reverse((end, expired)) = pending.pop().unwrap();
                 advance(end, &active)?;
                 for (a, key) in active.iter_mut().zip(keys) {
-                    *a -= self.local(expired, key, w).len() as u64;
+                    *a -= self.local_count(expired, key, w);
                 }
             }
             if let Some(span) = start {
                 advance(span.start, &active)?;
                 for (a, key) in active.iter_mut().zip(keys) {
-                    *a += self.local(id, key, w).len() as u64;
+                    *a += self.local_count(id, key, w);
                 }
                 pending.push(Reverse((span.end, id)));
                 w.buffered += 1;

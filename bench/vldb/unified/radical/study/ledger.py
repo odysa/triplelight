@@ -16,8 +16,11 @@ import sys
 
 CASES = ("identical", "cluster", "stripe", "five", "hub", "random", "wide")
 DEFAULT = ("balanced", "three", "six", "flat", "local")
-LAYOUTS = DEFAULT + ("runs",) + tuple(f"{shape}-{mode}" for shape in ("balanced", "flat", "local","runs")
-                          for mode in ("forward", "reverse"))
+SHAPES = ("runs", "classes", "vertical", "horizontal", "best")
+LAYOUTS = DEFAULT + SHAPES + tuple(
+    f"{shape}-{mode}" for shape in ("balanced", "flat", "local") + SHAPES
+    for mode in ("forward", "reverse"))
+TIMES = ("build", "encode", "open", "validate")
 REAL = ("ontology", "citations")
 OPS = ("member", "forward", "prefix_count", "reverse", "predicates", "common",
        "intersection", "star", "spo", "sop", "pso", "pos", "osp", "ops")
@@ -50,8 +53,10 @@ def parse(raw, structural=False):
             if len(samples)!=(3 if name=="star" else 1 if name in OPS[-6:] else 127):
                 raise ValueError("missing query calls")
             operators[name] = record if structural else record | {"ns": samples}
+    if info.get("validate", 0) > info["open"]:
+        raise ValueError("validation timer outside open")
     if structural:
-        for key in ("build","encode","open"):
+        for key in TIMES:
             info.pop(key,None)
     if (set(operators)!=set(OPS) or info.get("verified")!=6 or info["metered"]!="true"
             or any(operators[k]["sum"]!=info["n"] for k in OPS[-6:])):
@@ -139,7 +144,7 @@ def summarize(path):
     for (graph,variant),group in groups.items():
         h=group[0]["info"]
         n=h["n"]
-        info={k:v for k,v in h.items() if k not in ("build","encode","open")}
+        info={k:v for k,v in h.items() if k not in TIMES}
         if not all(all(e["info"][k]==v for k,v in info.items()) for e in group):
             raise ValueError("layout changed between starts")
         info["image_bytes"]=sum(h[k] for k in ("payload","navigation","replicas","framing"))
@@ -152,7 +157,9 @@ def summarize(path):
             info["with_dictionary_bpt"]=round((info["image_bytes"]+src["dictionary_bytes"])/n,5)
             info["native_total_bpt"]=round(src["native_bytes"]/n,5)
         else:
-            for metric in ("build","encode","open"):
+            for metric in TIMES:
+                if metric not in h:
+                    continue
                 info[metric+"_ns"]=median(e["info"][metric] for e in group)
             if "rss_bytes" in group[0]:
                 info["process_peak_bytes"]=max(e["rss_bytes"] for e in group)
@@ -179,7 +186,7 @@ def main():
     parser.add_argument("out",type=Path)
     parser.add_argument("--exe",type=Path)
     parser.add_argument("--layouts",nargs="+",choices=LAYOUTS,default=DEFAULT)
-    parser.add_argument("--graphs",nargs="+",choices=CASES+("shift","cuts"),default=CASES)
+    parser.add_argument("--graphs",nargs="+",choices=CASES+("shift","cuts","flip","comb","skew","singleton"),default=CASES)
     parser.add_argument("--turns",type=int,default=2)
     parser.add_argument("--rows",type=int,default=1_000_000)
     parser.add_argument("--sources",type=Path)

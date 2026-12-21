@@ -262,6 +262,7 @@ impl Relation {
                 total: report.distinct,
                 subjects: encoded,
                 ranges,
+                receivers: super::Spans::build(&[], &[]),
                 p,
                 o,
                 by_label,

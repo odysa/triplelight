@@ -16,6 +16,9 @@ from ledger import digest, REAL, schedule
 
 GRAPHS = ("complete", "layers", "shift", "islands", "chain", "sparse")
 LAYOUTS = ("flat", "balanced", "runs", "runs-forward", "runs-reverse")
+RECT_GRAPHS = ("square", "layers", "shift", "islands", "chain", "sparse", "flip", "skew")
+RECT_LAYOUTS = ("runs-reverse", "classes-reverse", "vertical-reverse",
+                "horizontal-reverse", "best-reverse")
 
 
 def parse(output, graph, turn):
@@ -76,7 +79,8 @@ def campaign(args):
             sources[graph] = info
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"],
                                        cwd=Path(__file__).parent, text=True).strip()
-    manifest = dict(schema="reach-1", graphs=[*GRAPHS, *sources], layouts=LAYOUTS,
+    graphs, layouts = (RECT_GRAPHS, RECT_LAYOUTS) if args.rectangles else (GRAPHS, LAYOUTS)
+    manifest = dict(schema="reach-1", graphs=[*graphs, *sources], layouts=layouts,
                     turns=2, sources=sources, revision=revision,
                     executable=digest(args.exe), driver=digest(Path(__file__)),
                     common=digest(Path(__file__).with_name("ledger.py")),
@@ -135,6 +139,7 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--exe", type=Path)
     parser.add_argument("--sources", type=Path)
+    parser.add_argument("--rectangles", action="store_true")
     args = parser.parse_args()
     if args.exe:
         return campaign(args)
