@@ -320,7 +320,7 @@ With 82 ternary answers, 28 required fast and three directory
 states, marking every mode occurrence needs 135 payload bits.
 The [finite code](directory-modal.md) hides a match on selected
 inputs to reuse smaller masks' spare codes, reaching the 134-bit
-minimum. This excludes using a fourth directory state.
+minimum even with a [fourth state](directory-four.md) allowed.
 
 ## 4. Executing on projections and factors
 

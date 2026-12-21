@@ -23,7 +23,8 @@ end-to-end cost.
   The [joint bound](directory-joint.md) prices the rest of the
   store at this rate and gives the first-order one-bit tradeoff.
   A [finite modal code](directory-modal.md) attains the exact
-  payload minimum on a family of ternary blocks. A
+  payload minimum on a family of ternary blocks. For the 82-column
+  example the [fourth code](directory-four.md) cannot save a bit. A
   [packed storage study](directory-shifts.md) counts metadata
   and public tables in finite implementations.
 * [The experiment ledger](experiments.md) regenerates the measured
