@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 fn open(input: &[Triple]) -> Relation {
     let grammar = Relation::build(input);
-    assert!(Relation::METERED);
+    const { assert!(Relation::METERED) };
     let mut bytes = Vec::new();
     grammar.write(&mut bytes).unwrap();
     let Size {
