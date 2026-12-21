@@ -509,3 +509,26 @@ fn all_live_head_links_and_first_bridge_ids_transpose() {
 }
 
 mod credits;
+
+#[test]
+fn admission_widths_covered_before_large_replay() {
+    use super::super::steps::Stream;
+    use std::mem::size_of;
+    assert!(size_of::<Endpoint>() <= 16);
+    assert!(size_of::<Cursor<'_>>() <= 512);
+    assert!(size_of::<Trace>() <= 64);
+    assert!(size_of::<Hit>() <= 128);
+    assert!(size_of::<Stream>() <= 512);
+    assert!(size_of::<Vec<usize>>() <= 24);
+    assert!(size_of::<usize>() <= 8);
+    println!(
+        "endpoint={} cursor={} trace={} hit={} stream={} vec={} usize={}",
+        size_of::<Endpoint>(),
+        size_of::<Cursor<'_>>(),
+        size_of::<Trace>(),
+        size_of::<Hit>(),
+        size_of::<Stream>(),
+        size_of::<Vec<usize>>(),
+        size_of::<usize>()
+    );
+}
