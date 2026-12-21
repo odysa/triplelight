@@ -15,8 +15,10 @@ HERE = Path(__file__).resolve().parent
 ARMS = ["one", "cyclic", "six", "sparse", "auto", "tiled", "trained", "copy"]
 PAIRS = ["adjacent", "matched", "trained_pairs", "complete"]
 COVERS = ["cover", "trained_cover", "dual"]
+BANDS = ["bands", "balanced", "band4", "band7"]
 OPS = ["spo", "sop", "pso", "pos", "osp", "ops", "contains", "seek", "fwd", "rev",
        "predicates", "pattern", "count", "intersect", "intersect_count", "join", "aggregate"]
+EXTRA = ["adjacent_count", "adjacent_merge"]
 GENERATED = ["dense", "hubs", "random", "repeated"]
 
 
@@ -54,6 +56,13 @@ def plan(config):
                     yield dict(dataset=dataset, pair=i, reverse=rev, arm=arm)
 
 
+def operation_names(config):
+    if config["format"] == "tl-adaptive-training-1":
+        return OPS
+    require(config["format"] == "tl-adaptive-training-2", "format")
+    return OPS + EXTRA
+
+
 def check(config, row, references):
     data, arm = row["dataset"], row["arm"]
     require(row.get("status") == 0 and not row.get("timeout") and not row.get("error"), "child failed")
@@ -63,7 +72,9 @@ def check(config, row, references):
     require(bool(head["metered"]) and head["rows"] == config["data"][data]["rows"], "rows")
     if arm not in ["cyclic", "six", "copy", "complete", *COVERS]:
         require(head["replicas"] == 0, "unexpected copied masks")
-    require([op["op"] for op in ops] == OPS, "incomplete operations")
+    require([op["op"] for op in ops] == operation_names(config), "incomplete operations")
+    if len(ops) > len(OPS):
+        require(ops[-2]["hash"] == ops[-1]["hash"], "direct and materialized counts differ")
     for op in ops:
         name = op["op"]
         n = 1 if name in OPS[:6] else config["queries"]
@@ -72,7 +83,7 @@ def check(config, row, references):
         require(len(op["ns"]) == n and all(v >= 0 for v in op["ns"]), "timer samples")
         if name in OPS[:6]:
             require(op["results"] == head["rows"] and op["decoded"] >= head["rows"], "scan")
-        if head["engine"] == "adaptive" and name in ("count", "intersect", "intersect_count"):
+        if head["engine"] == "adaptive" and name in ("count", "intersect", "intersect_count", "adjacent_count"):
             require(op["decoded"] == op["buffered"] == op["sorted"] == 0, "materialization")
     signature = [(op["op"], op["results"], op["hash"]) for op in ops]
     require(references.setdefault(data, signature) == signature, "different query digest")
@@ -124,7 +135,7 @@ def run(args):
     require(len(data) == len(args.cases), "duplicate datasets")
     code = [*HERE.rglob("*.rs"), Path(__file__), HERE.parent / "contract.rs",
             HERE.parent / "permutations.rs", HERE.parent / "operations.rs"]
-    config = dict(format="tl-adaptive-training-1", data=data, arms=args.arms, pairs=args.pairs,
+    config = dict(format="tl-adaptive-training-2", data=data, arms=args.arms, pairs=args.pairs,
                   queries=args.queries, deadline=args.deadline, kernel=platform.release(),
                   os=platform.system(), machine=platform.machine(), boot=boot(), binary=checksum(binary),
                   revision=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=HERE).strip(),
@@ -153,7 +164,7 @@ def run(args):
 
 def replay(path):
     config, *rows, final = map(json.loads, path.read_text().splitlines())
-    require(config["format"] == "tl-adaptive-training-1" and final["count"] == len(rows)
+    require(final["count"] == len(rows)
             and not final["failures"] and config["boot"] == final["boot"]
             and config["binary"] == final["binary"], "incomplete ledger")
     groups, references = defaultdict(list), {}
@@ -172,7 +183,7 @@ def replay(path):
         med["process_rss"] = statistics.median(r["rss"] for r in attempts)
         med["process_cpu_s"] = statistics.median(r["user_s"] + r["sys_s"] for r in attempts)
         operations = {}
-        for i, name in enumerate(OPS):
+        for i, name in enumerate(operation_names(config)):
             measured = [r["events"][i+1] for r in attempts]
             ns = sorted(t for r in measured for t in r["ns"])
             logical = {k: measured[0][k] for k in ("results", "bytes", "decoded", "buffered", "sorted")}
@@ -197,7 +208,7 @@ def main():
     p.add_argument("--pairs", type=int, default=1)
     p.add_argument("--queries", type=int, default=96)
     p.add_argument("--deadline", type=float, default=180)
-    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+COVERS+["margins"], default=ARMS)
+    p.add_argument("--arms", nargs="+", choices=ARMS+PAIRS+COVERS+BANDS+["margins"], default=ARMS)
     p.add_argument("--cases", nargs="+", choices=[*GENERATED, "ontology", "citations"],
                    default=["ontology", "citations"])
     args = p.parse_args()

@@ -153,6 +153,8 @@ fn all_binary_relations_orders_prefixes_ranges_and_mixed_tail_pairs() {
             (Strategy::Margins, false),
             (Strategy::Cover, true),
             (Strategy::Dual, true),
+            (Strategy::Bands, false),
+            (Strategy::Balanced, false),
         ] {
             let r = checked(&rows, mode, replicas);
             for order in ORDERS {
@@ -217,10 +219,17 @@ fn multi_tile_boundaries_and_disjoint_global_coordinates() {
         Strategy::Margins,
         Strategy::Cover,
         Strategy::Dual,
+        Strategy::Bands,
+        Strategy::Balanced,
     ] {
         for copies in [false, true] {
             let r = checked(&rows, mode, copies);
-            if copies && !matches!(mode, Strategy::Sparse | Strategy::Margins) {
+            if copies
+                && !matches!(
+                    mode,
+                    Strategy::Sparse | Strategy::Margins | Strategy::Bands | Strategy::Balanced
+                )
+            {
                 assert!(r.size().replicas > 0);
             }
             for order in ORDERS {

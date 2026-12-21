@@ -1,5 +1,6 @@
 //! Experimental predicate-local, bidirectional edge ownership. The only
 //! dependency is the shared ID relation contract.
+mod bands;
 mod cut;
 mod image;
 mod matrix;
@@ -26,6 +27,8 @@ pub enum Strategy {
     Margins,
     Cover,
     Dual,
+    Bands,
+    Balanced,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -33,6 +36,7 @@ pub struct Policy {
     pub strategy: Strategy,
     pub replicas: bool,
     pub prices: Prices,
+    pub band_bits: Option<u8>,
 }
 
 impl Default for Policy {
@@ -41,6 +45,7 @@ impl Default for Policy {
             strategy: Strategy::Auto,
             replicas: false,
             prices: Prices::default(),
+            band_bits: None,
         }
     }
 }

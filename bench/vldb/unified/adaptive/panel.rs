@@ -143,6 +143,51 @@ fn batch(name: &str, n: usize, mut run: impl FnMut(usize, &mut Work, &mut Digest
     );
 }
 
+// A local trace isolates the shared-segment operator. Form adjacent
+// pairs independently of every physical layout, before timing calls.
+fn neighboring_subjects(rows: &[Triple], keys: &[Triple]) -> Vec<Triple> {
+    let mut by_predicate = BTreeMap::<u64, Vec<u64>>::new();
+    for &[s, p, _] in rows {
+        let axis = by_predicate.entry(p).or_default();
+        if axis.last() != Some(&s) {
+            axis.push(s);
+        }
+    }
+    keys.iter()
+        .map(|&[s, p, _]| {
+            let axis = &by_predicate[&p];
+            let i = axis.binary_search(&s).unwrap();
+            let j = if i ^ 1 < axis.len() {
+                i ^ 1
+            } else {
+                i.saturating_sub(1)
+            };
+            [s, p, axis[j]]
+        })
+        .collect()
+}
+
+fn materialized<T: Index>(index: &T, [s, p, t]: Triple, w: &mut Work) -> u64 {
+    let mut left = Vec::new();
+    neighbors(index, forward(s, p), w, &mut |v| {
+        left.push(v);
+        true
+    });
+    w.buffered += left.len() as u64;
+    let (mut i, mut count) = (0, 0);
+    neighbors(index, forward(t, p), w, &mut |v| {
+        while i < left.len() && left[i] < v {
+            i += 1;
+        }
+        if left.get(i) == Some(&v) {
+            count += 1;
+            i += 1;
+        }
+        i < left.len()
+    });
+    count
+}
+
 fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T) {
     let start = Instant::now();
     let built = build(black_box(rows));
@@ -238,6 +283,14 @@ fn panel<T: Index>(rows: &[Triple], q: usize, build: impl FnOnce(&[Triple]) -> T
         h.word((n >> 64) as u64);
         h.id(n as u64);
     });
+    let pairs = neighboring_subjects(rows, &keys);
+    batch("adjacent_count", q, |i, w, h| {
+        let [s, p, t] = pairs[i];
+        h.id(index.intersect_count(forward(s, p), forward(t, p), w));
+    });
+    batch("adjacent_merge", q, |i, w, h| {
+        h.id(materialized(&index, pairs[i], w));
+    });
 }
 
 fn main() {
@@ -253,45 +306,54 @@ fn main() {
         "six" => panel::<Copies<6>>(&rows, q, Copies::build),
         "auto" => panel::<Relation>(&rows, q, Relation::build),
         "sparse" | "tiled" | "trained" | "copy" | "adjacent" | "matched" | "trained_pairs"
-        | "complete" | "margins" | "cover" | "trained_cover" | "dual" => {
-            panel::<Relation>(&rows, q, |rows| {
-                let strategy = match arm.as_str() {
-                    "sparse" => Strategy::Sparse,
-                    "adjacent" => Strategy::Adjacent,
-                    "margins" => Strategy::Margins,
-                    "cover" | "trained_cover" => Strategy::Cover,
-                    "dual" => Strategy::Dual,
-                    "matched" | "trained_pairs" | "complete" => Strategy::Matched,
-                    _ => Strategy::Tiled,
-                };
-                let mut options = Policy {
-                    strategy,
-                    replicas: matches!(
-                        arm.as_str(),
-                        "copy" | "complete" | "cover" | "trained_cover" | "dual"
-                    ),
-                    ..Policy::default()
-                };
-                if matches!(arm.as_str(), "cover" | "dual") {
-                    options.prices.build_record = 0;
-                    return Relation::with_policy(rows, options, |_, _, _| 0);
-                }
-                if matches!(
+        | "complete" | "margins" | "cover" | "trained_cover" | "dual" | "bands" | "balanced"
+        | "band4" | "band7" => panel::<Relation>(&rows, q, |rows| {
+            let strategy = match arm.as_str() {
+                "sparse" => Strategy::Sparse,
+                "adjacent" => Strategy::Adjacent,
+                "margins" => Strategy::Margins,
+                "cover" | "trained_cover" => Strategy::Cover,
+                "dual" => Strategy::Dual,
+                "bands" | "band4" | "band7" => Strategy::Bands,
+                "balanced" => Strategy::Balanced,
+                "matched" | "trained_pairs" | "complete" => Strategy::Matched,
+                _ => Strategy::Tiled,
+            };
+            let mut options = Policy {
+                strategy,
+                replicas: matches!(
                     arm.as_str(),
-                    "sparse" | "tiled" | "adjacent" | "matched" | "margins"
-                ) {
-                    return Relation::with_policy(rows, options, |_, _, _| 1);
-                }
-                let mut heat = BTreeMap::<_, u16>::new();
-                for [s, p, o] in trace(rows, 4096, 0x154837) {
-                    *heat.entry((p, false, s)).or_default() += 1;
-                    *heat.entry((p, true, o)).or_default() += 1;
-                }
-                Relation::with_policy(rows, options, |p, r, id| {
-                    heat.get(&(p, r, id)).copied().unwrap_or(0)
-                })
+                    "copy" | "complete" | "cover" | "trained_cover" | "dual"
+                ),
+                ..Policy::default()
+            };
+            if strategy == Strategy::Bands {
+                options.band_bits = match arm.as_str() {
+                    "band4" => Some(4),
+                    "band7" => Some(7),
+                    _ => None,
+                };
+                return Relation::with_policy(rows, options, |_, _, _| 0);
+            }
+            if matches!(arm.as_str(), "cover" | "dual") {
+                options.prices.build_record = 0;
+                return Relation::with_policy(rows, options, |_, _, _| 0);
+            }
+            if matches!(
+                arm.as_str(),
+                "sparse" | "tiled" | "adjacent" | "matched" | "margins"
+            ) {
+                return Relation::with_policy(rows, options, |_, _, _| 1);
+            }
+            let mut heat = BTreeMap::<_, u16>::new();
+            for [s, p, o] in trace(rows, 4096, 0x154837) {
+                *heat.entry((p, false, s)).or_default() += 1;
+                *heat.entry((p, true, o)).or_default() += 1;
+            }
+            Relation::with_policy(rows, options, |p, r, id| {
+                heat.get(&(p, r, id)).copied().unwrap_or(0)
             })
-        }
+        }),
         _ => panic!("unknown arm"),
     }
 }

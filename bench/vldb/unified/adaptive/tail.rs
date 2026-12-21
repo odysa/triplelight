@@ -55,9 +55,7 @@ impl<'a> Tail<'a> {
     fn count(&mut self, work: &mut Work) -> u64 {
         let mut count = 0;
         if let Self::Neighbors(_, stripe) = self {
-            while let Some((_, word)) = stripe.word(work) {
-                count += u64::from(word.count_ones());
-            }
+            return stripe.count(work);
         } else {
             while self.next(work).is_some() {
                 count += 1;
@@ -122,6 +120,14 @@ impl Relation {
         let mut total = 0;
         if let (Tail::Neighbors(ax, u), Tail::Neighbors(bx, v)) = (&mut a, &mut b) {
             if ax.aligned(bx, work) {
+                let direct = if let Some(send) = emit.as_deref_mut() {
+                    u.together(v, work, Some(&mut |rank, w| send(ax.id(rank, w))))
+                } else {
+                    u.together(v, work, None)
+                };
+                if let Some(n) = direct {
+                    return n;
+                }
                 let mut x = u.word(work);
                 let mut y = v.word(work);
                 while let (Some((i, bits)), Some((j, other))) = (x, y) {

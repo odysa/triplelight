@@ -6,6 +6,7 @@ mod directory;
 mod margins;
 mod pairing;
 use super::{
+    bands::{BandStripe, Bands, LocalSink},
     image::{guard, Input, Sink},
     tiles, Policy, Strategy,
 };
@@ -23,7 +24,7 @@ impl Completion {
     }
 }
 
-pub(super) struct Matrix {
+pub(super) struct Slots {
     directory: Directory,
     tiles: Option<tiles::Tiles>,
 }
@@ -48,7 +49,7 @@ fn clustered(dims: [usize; 2], pairs: &[[u32; 2]]) -> bool {
     true
 }
 
-impl Matrix {
+impl Slots {
     pub(super) fn build(
         dims: [usize; 2],
         mut pairs: Vec<[u32; 2]>,
@@ -94,11 +95,11 @@ impl Matrix {
         origin: usize,
         limits: Range<usize>,
         work: &mut Work,
-    ) -> Stripe<'_> {
+    ) -> SlotStripe<'_> {
         let (slots, blocks, copy) =
             self.directory
                 .window(self.tiles.is_some(), side, origin, &limits, work);
-        Stripe {
+        SlotStripe {
             matrix: self,
             side,
             lane: if blocks { origin } else { origin % 64 },
@@ -119,8 +120,7 @@ impl Matrix {
         Ok(())
     }
 
-    pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
-        let tiled = src.u8()?;
+    fn open(src: &mut Input, dims: [usize; 2], count: usize, tiled: u8) -> io::Result<Self> {
         guard(tiled <= 4)?;
         let dims = if tiled == 1 { block_counts(dims) } else { dims };
         let directory = Directory::open(src, dims, tiled)?;
@@ -136,8 +136,8 @@ impl Matrix {
     }
 }
 
-pub(super) struct Stripe<'a> {
-    matrix: &'a Matrix,
+pub(super) struct SlotStripe<'a> {
+    matrix: &'a Slots,
     side: usize,
     lane: usize,
     blocks: bool,
@@ -148,7 +148,7 @@ pub(super) struct Stripe<'a> {
     bits: u64,
 }
 
-impl Stripe<'_> {
+impl SlotStripe<'_> {
     pub(super) fn word(&mut self, work: &mut Work) -> Option<(usize, u64)> {
         while self.slots.start < self.slots.end {
             let (slot, target) =
@@ -227,5 +227,99 @@ impl Stripe<'_> {
         let rank = self.base + self.bits.trailing_zeros() as usize;
         self.bits &= self.bits - 1;
         Some(rank)
+    }
+}
+
+pub(super) enum Matrix {
+    Slots(Slots),
+    Bands(Bands),
+}
+
+impl Matrix {
+    pub(super) fn build(
+        dims: [usize; 2],
+        pairs: Vec<[u32; 2]>,
+        policy: Policy,
+        demand: impl Fn(usize, usize) -> u16,
+    ) -> Self {
+        if [Strategy::Bands, Strategy::Balanced].contains(&policy.strategy) {
+            Self::Bands(Bands::build(dims, pairs, policy, demand))
+        } else {
+            Self::Slots(Slots::build(dims, pairs, policy, demand))
+        }
+    }
+
+    pub(super) fn stripe(
+        &self,
+        side: usize,
+        origin: usize,
+        limits: Range<usize>,
+        work: &mut Work,
+    ) -> Stripe<'_> {
+        match self {
+            Self::Slots(grid) => Stripe::Slots(grid.stripe(side, origin, limits, work)),
+            Self::Bands(grid) => Stripe::Bands(grid.stripe(side, origin, limits, work)),
+        }
+    }
+
+    pub(super) fn save(&self, sink: &mut Sink) -> io::Result<()> {
+        match self {
+            Self::Slots(grid) => grid.save(sink),
+            Self::Bands(grid) => grid.save(sink),
+        }
+    }
+
+    pub(super) fn open(src: &mut Input, dims: [usize; 2], count: usize) -> io::Result<Self> {
+        let kind = src.u8()?;
+        if kind == 5 {
+            Ok(Self::Bands(Bands::open(src, dims, count)?))
+        } else {
+            Ok(Self::Slots(Slots::open(src, dims, count, kind)?))
+        }
+    }
+}
+
+pub(super) enum Stripe<'a> {
+    Slots(SlotStripe<'a>),
+    Bands(BandStripe<'a>),
+}
+
+impl Stripe<'_> {
+    pub(super) fn word(&mut self, work: &mut Work) -> Option<(usize, u64)> {
+        match self {
+            Self::Slots(s) => s.word(work),
+            Self::Bands(s) => s.word(work),
+        }
+    }
+
+    pub(super) fn next(&mut self, work: &mut Work) -> Option<usize> {
+        match self {
+            Self::Slots(s) => s.next(work),
+            Self::Bands(s) => s.next(work),
+        }
+    }
+
+    pub(super) fn count(&mut self, work: &mut Work) -> u64 {
+        if let Self::Bands(s) = self {
+            return s.count(work);
+        }
+        let mut n = 0;
+        while let Some((_, bits)) = self.word(work) {
+            n += u64::from(bits.count_ones());
+        }
+        n
+    }
+
+    pub(super) fn together(
+        &self,
+        other: &Self,
+        work: &mut Work,
+        send: Option<LocalSink<'_>>,
+    ) -> Option<u64> {
+        if let (Self::Bands(u), Self::Bands(v)) = (self, other) {
+            u.together(v, work, send)
+        } else {
+            None
+        }
     }
 }
