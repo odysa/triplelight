@@ -9,6 +9,20 @@ ROOT = Path(__file__).resolve().parent / "evidence"
 
 
 class Batch(unittest.TestCase):
+    def test_shared_axis_lookups_keep_the_local_bound_for_both_schedules(self):
+        for mode in ("auto","online"):
+            rows = list(batch_panel.replay(ROOT / ("axis-"+mode+"-v24.jsonl")))
+            self.assertEqual(len(rows),21)
+            self.assertEqual(sum(r["queries"] for r in rows),378)
+            for old,shared,hybrid in zip(*(rows[i::3] for i in range(3)),strict=True):
+                for result in (shared,hybrid):
+                    savings = result["axis_floor"]-result["axis_charge"]-result["leaf_charge"]
+                    self.assertGreaterEqual(savings,0)
+                    self.assertLessEqual(result["local_read_bytes"]+savings,old["local_read_bytes"])
+                if old["case"]=="citations":
+                    self.assertGreater(hybrid["buffered"],shared["buffered"])
+                    self.assertGreater(hybrid["replacements"],0)
+
     def test_sweep_bounds_and_rejected_opportunities(self):
         rows = list(batch_panel.replay(ROOT / "sweep-v23.jsonl"))
         self.assertEqual(len(rows),28)

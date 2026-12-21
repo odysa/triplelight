@@ -3597,3 +3597,93 @@ These local timings are diagnostic.
 python3 -B "$d/batch_panel.py" "$new_sweep" --binary /tmp/tl-panel --input "$registered_dumps" --sweep
 python3 -B "$d/batch_panel.py" --replay "$d/evidence/sweep-v23.jsonl"
 ```
+
+## Revision 24. Shared probes with a bound on mixed strips
+
+The [adaptive rank operator](../bench/vldb/unified/adaptive/query/aggregate/registered/bounded.rs)
+runs wherever revision 23 declined a complete sweep. It reuses
+the per-predicate owner maps. The operator collects only matched
+local ranks until a further full matrix pass qualifies.
+
+```text
+Before   declined strips -> repeat axis and matrix probes per request
+
+After    declined strips -> share clipped source probes
+                         -> use only surviving requests on the target axis
+                         -> retain sparse rank-owner pairs
+                         -> direct matrix probes on those ranks
+                            or one sweep paid by the axial savings
+```
+
+For each predicate part, clip the requests to the strip box
+and pay once for the same part source bounds previously read per
+request. Each distinct clipped source label x has a mask
+of interested requests. Probe the actual part axis once per label
+or scan the entire packed field. Let m be the population of
+the mask. An individual probe with actual charge d replaces
+m identical probes costing md. If a sweep is cheaper than the
+sum of the following lower bounds on all original probes, the
+operator charges the whole field instead. The base, length and
+gap width used to decide between them are already covered by the
+header charged in either case.
+
+A contiguous axis has an arithmetic rank calculation and an
+exact known comparison cost. Otherwise a probe of a value above
+the minimum incurs the 13-byte header plus at least
+⌊log₂(h+1)⌋ comparisons on h labels. The smaller subproblem
+after one comparison has ⌊(h−1)/2⌋ entries, giving the bound by
+induction. Each comparison costs at least 17 nominal bytes,
+with a possible additional word for a split code. A known
+in-range source also needs the final comparison. Values at or
+below the first label take the first-label comparison directly.
+The [axis implementation](../bench/vldb/unified/adaptive/packed.rs)
+tests these bounds on both contiguous and sparse axes with
+lengths 1 through 2,048.
+
+Only requests that matched a source proceed to the target axis.
+The same calculation applies there, omitting the final comparison
+whenever membership in the part's bounds is uncertain. Let D be
+the resulting lower bound on the original combined axis charge
+and A the charge actually incurred. The probes above give A ≤ D.
+The coalesced control always submits the exact original matrix
+rank lists reconstructed by filtering the rank-owner pairs.
+Hence it saves at least D−A. If D−A also covers the entire strip
+size, the hybrid can instead sweep the band's matrix fields for
+charge M at most that size. Even ignoring the original matrix
+probe cost, D−A−M remains a valid savings bound. This is a
+per-part decision using only the current part's savings. All
+unaffected and previously admitted sweeps retain their old costs.
+
+The [oracle](../bench/vldb/unified/adaptive/rank_model.py) independently
+reconstructs every binary search, including unsuccessful lookups and
+split-word comparisons. It predicts the exact coalesced savings and
+checks the hybrid bound on [known length](../bench/vldb/unified/adaptive/evidence/axis-auto-v24.jsonl)
+and [online](../bench/vldb/unified/adaptive/evidence/axis-online-v24.jsonl)
+construction at `561e7cbdb8991a0d862cd6338d7097bc1682760c`.
+The same 126 requests and both process starts passed on all
+three plans for both construction schedules. Each cell below
+gives total nominal local bytes for revision 23 admission, then
+coalesced, then hybrid. File byte sets were unchanged.
+
+| Input | Known length | Online |
+|---|---:|---:|
+| Ontology | 87,121 / 86,342 / 86,342 | 43,820 / 43,173 / 43,173 |
+| Citations | 3,767,191 / 1,148,259 / 1,019,579 | 3,796,606 / 1,092,917 / 868,720 |
+| Seeded 1M | 159,791 / 126,357 / 126,221 | 117,891 / 86,863 / 86,665 |
+| Complete | 59,360 / 59,360 / 59,360 | 367,892 / 274,676 / 46,100 |
+| Hub | 287,445 / 62,960 / 46,081 | 478,136 / 86,432 / 39,989 |
+| Overlapping roots | 781,606 / 559,451 / 525,926 | 745,499 / 628,379 / 536,387 |
+| Mixed groups | 121,142 / 36,815 / 22,503 | 21,993 / 21,993 / 21,993 |
+
+The direct guarantee still only concerns nominal local reads.
+On citations the known-length hybrid made 822 further matrix
+sweeps. Buffered positions rose from 20,614 to 397,900,
+versus 29,711 for coalesced ranks. Times averaged 9.74, 10.63
+and 9.99 ms in column order, with peak RSS 4,440,064, 4,571,136
+and 4,833,280 bytes. The growth in buffers remains substantial
+and the tests do not establish a speedup.
+
+```sh
+python3 -B "$d/batch_panel.py" "$new_known" --binary /tmp/tl-panel --input "$registered_dumps" --ranks
+python3 -B "$d/batch_panel.py" "$new_online" --binary /tmp/tl-panel --input "$registered_dumps" --ranks --mode online
+```
