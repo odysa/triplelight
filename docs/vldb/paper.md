@@ -7,7 +7,9 @@ with the same endpoints, and search the same adjacency lists for each
 binding. Removing one copy can make the next operation more expensive.
 TripleLight studies these tradeoffs in a Rust SPARQL engine with ordered
 disk indexes. A logical index can refer to checked regions of another
-index. A join can operate on packed projections and pass endpoint
+index. We bound how many directory states are necessary when some
+reverse lists must finish after a bounded read. A join can operate on
+packed projections and pass endpoint
 multiplicities to a competitive reachability join (CRJ). CRJ shares
 resumable searches and can count a set of certified pairs without listing
 them. We give an exact offline comparator, specialize a known covering
@@ -52,7 +54,9 @@ TripleLight studies three contributions together.
 1. **Shared physical representation.** A builder derives POS ranks by
    stable scatter. Where consecutive rows already exist in another
    order, a logical frame can name their location. The reader exposes
-   the same ordered relations as an independent index.
+   the same ordered relations as an independent index. To examine
+   the limit of sharing, we bound the directory needed to answer a
+   fraction of reverse queries with little access to a single payload.
 2. **Compressed and factorized execution.** A consumer can intersect
    representations of sorted ID sets, preserve the witness count at
    each endpoint and defer row construction. The distinction between
@@ -231,6 +235,72 @@ chosen payload by the old one. Skipping a good candidate can forgo a
 saving. Testing a losing candidate can still use CPU. A byte-compatible
 packing change consequently needs a separate control. The storage
 argument says nothing about the cost of recovering one particular ID.
+
+### 3.3 How much can a reverse directory answer?
+
+Consider replacing all four orders by one payload and navigation
+data. A reverse lookup for the example returns the sources of an
+edge into a fixed target. If a directory can answer every such
+lookup without a payload read, it already encodes the relation.
+What if only some answers need to be cheap?
+
+Fix one predicate and $m$ targets. Give target $j$ exactly $a_j$
+neighbors from a public universe of $u$ sources. Allow all choices
+independently, with unused IDs permitted. The full sorted list has
+$C_j=\binom{u}{a_j}$ possible values. Give a deterministic reader
+the degrees and a state from a directory with $D$ possible states.
+Include all graph-dependent information available before reading
+the payload, including a warm cache if present. Start each query
+in that state. Count all bits returned by payload probes, allowing
+adaptive addresses and unlimited local computation.
+
+With no payload reads, a set $S$ of queries is answerable from
+the state alone. Those lists are fixed across its compatible graphs.
+For public nonnegative weights $w_j$ summing to one, requiring at
+least mass $q\in[0,1]$ on every graph gives the exact minimum
+
+$$
+D_0=\min_{S:\,\sum_{j\in S}w_j\ge q}\prod_{j\in S}C_j .
+$$
+
+Indeed each state covers at most $\prod_j C_j/D_0$ graphs. Storing
+the list ranks of a minimizing subset attains this bound on states.
+A forward store can separately supply the remaining answers.
+
+Once a read is allowed, even the identity of a fast query can
+depend on its result. Take twelve targets with one neighbor apiece
+among three sources. Two directory bits identify the most frequent
+source. Store each edge in a three-bit column and test the bit for
+that source. At least four lists finish with one bit. Conversely, if
+the directory must name four fast columns in advance, each admits at
+most two possible answers per state. Covering all graphs then needs
+at least $(3/2)^4>4$ states.
+
+**Adaptive access bound.** Let every $C_j=C>2^b$ for $b\ge1$.
+Require at least $t$ of the $m$ queries to finish within $b$ bits
+apiece on every graph.
+For $d=\lceil C/(2^b-1)\rceil$, we have $D\ge\min(t+1,d)$, with
+minimum $d$ when $d-1\le t\le\lceil m/d\rceil$.
+
+**Proof.** In one state, call a column forced if all compatible
+graphs finish it fast. Its decision tree has at most $2^b$ answers.
+Every other column has at most $2^b-1$ fast answers because at
+least one branch continues past depth $b$. Suppose $D\le t$ and
+$D<d$. While a remaining state has an unassigned forced column,
+assign a value outside its answers and remove that state. If any
+state remains, fewer than $D$ columns have been assigned. Each
+unassigned column has at most $D(2^b-1)<C$ possible fast values
+across survivors. Choose an outside value independently for each.
+No state can serve the resulting graph.
+
+For equality, partition the $C$ ranks into $d$ bins holding at most
+$2^b-1$ ranks each. Store $d$ fields of $b$ bits per column, with one
+nonzero field giving the rank within its bin. The state names a most
+frequent bin. Probe its field first and scan the others on a miss.
+At least $\lceil m/d\rceil$ lists finish immediately. This minimizes
+states in the stated range while spending $mdb$ payload bits. The
+[finite audit](navigation.md) checks both bounds. Neither gives a
+latency guarantee or a total-space estimate for Wikidata.
 
 ## 4. Executing on projections and factors
 
@@ -769,6 +839,13 @@ index-only bytes per triple from 18.714 to 15.107 with adaptive lanes.
 That sample excludes the dictionary and any partial final block.
 The new lanes also increased measured decoding work on that host.
 
+How much room would one payload leave? Retaining only the existing
+SPO, dictionary and manifest costs 10,802,506,248 bytes, or 8.617
+bytes per triple. A 12-byte target leaves 4,240,307,328 bytes for all
+other structures. An 8-byte target would already be short 773,963,864
+bytes. These [budgets](experiments.md) apply only to those unchanged
+files. A different canonical representation can change all three.
+
 The [17-layout experiment](../shared-layout-study.md) used three
 synthetic fixtures with 4.29, 9.21 and 9.72 million triples. The 102
 builds are two mirrored passes over each fixture and layout. The
@@ -1184,11 +1261,24 @@ adds reverse access to a compact triple store. Most directly,
 encode POS subjects by their ranks among an object's OSP children.
 Our reference consumes a checked interval of ordered rows and can
 replace a whole local payload. A head-to-head implementation of their
-rank translation is missing. [The Ring](https://doi.org/10.1145/3644824),
-[CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5)
-and [compressed multijoins](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf)
-offer other ways to provide several logical orders. Their space and
-access tradeoffs cannot be inferred from a four-file baseline.
+rank translation is missing. One bidirectional
+[Ring](https://doi.org/10.1145/3644824) supplies all six orders for
+Leapfrog Triejoin. The [RDFCSA](https://link.springer.com/article/10.1007/s11227-022-04890-w)
+[multijoin extension](https://users.dcc.uchile.cl/~gnavarro/ps/infsys25.pdf)
+uses two compressed suffix arrays. [CompactLTJ](https://link.springer.com/article/10.1007/s00778-025-00945-5)
+can switch between partial tries. Comparisons require equivalent
+ordered operations and accounting for every auxiliary structure.
+
+[Binary relations](https://doi.org/10.1016/j.ic.2013.10.003),
+[interleaved ternary trees](https://arxiv.org/pdf/1707.02759)
+and [shared tensor slices](https://link.springer.com/chapter/10.1007/978-3-031-19433-7_4)
+offer alternatives to independent ordered files.
+[Graph grammars](https://doi.org/10.1016/j.is.2018.03.002) even
+support reachability directly. Our directory question is related
+to [succinct cell probes](https://epubs.siam.org/doi/10.1137/1.9781611973068.69)
+and [queries with a sketch](https://doi.org/10.4230/LIPIcs.CCC.2026.41).
+Section 3.3 guarantees a minimum fraction of fast reverse lists
+over independent columns while allowing slower answers elsewhere.
 [CliffGuard](https://doi.org/10.1145/2723372.2749454) studies physical
 design under workload uncertainty. The frame study uses a
 [budget on deviations](https://doi.org/10.1007/s10107-003-0396-4)
@@ -1257,6 +1347,15 @@ results, independent answers for all completions, repeated cold trials
 and concurrent throughput on that configuration. A policy developed
 on these WDBench cohorts needs an independent workload.
 
+The [bidirectional storage experiment](architecture.md) tests three
+hypotheses for replacing the four files. Succinct navigation could
+recover other orders, selective replication could make the most
+expensive lookups local, and repeated neighborhoods could share
+one representation. A common boundary requires six ordered views,
+including the cost of any sorting. The decisive test crosses each
+layout with direct intersections, endpoint weights and CRJ on the
+same queries. No result above establishes that these gains compose.
+
 ## Artifact guide
 
 Run `python3 -B -m docs.vldb.example.check` from the repository root
@@ -1265,6 +1364,7 @@ to reproduce the example and small optima. Run
 the archived summaries. The fractional comparison has a separate
 `python3 -B -m docs.vldb.chasing` check. The integer comparison uses
 `bench/results/crj-eviction/heights/checks.json` and its event ledger.
+Run `python3 -B -m docs.vldb.navigation` for the reverse-list bounds.
 The studies link revisions, counters and replay instructions. The
 [corpus protocol](../../bench/vldb/wdbench/README.md) specifies graph
 acquisition, mapping and answers. Regenerating private traces requires
