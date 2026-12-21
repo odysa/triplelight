@@ -229,6 +229,12 @@ jobs:
           cmp "$data/crossread/summary.json" "$RUNNER_TEMP/adaptive-crossread.json"
           TL_FAST_V5=1 TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_index::
           TL_ADAPTIVE=all TL_SHARED_POS=share cargo test --locked -p triplelight-storage --lib disk_snapshot::
+      - name: Rebuild guarded projections using the offline Cargo test harness
+        run: |
+          python3 -B -m unittest discover -s bench/vldb/crj/guard_oracle -t .
+          python3 -B -m bench.vldb.crj.guard_oracle --verify bench/results/crj-guard-oracle/synthetic.json
+          python3 -B -m bench.vldb.crj.guard_oracle.bridge bench/results/crj-guard-shared --rebuild
+          python3 -B -m bench.vldb.crj.guard_oracle.antichain bench/results/crj-guard-minimal --action rebuild
       - name: Structure-gate wrapper fixture
         run: bash ci/test_deslop.sh
   evidence:
@@ -301,10 +307,6 @@ jobs:
           python3 -B bench/vldb/crj/corpus_order.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/meeting.json
           python3 -B bench/vldb/crj/corpus_memory.py bench/results/crj-corpus --verify bench/results/crj-corpus/memory/summary.json
           python3 -B bench/vldb/crj/reference/disjoint_workers.py bench/results/crj-reference/disjoint-workers.json --verify
-          python3 -B -m unittest discover -s bench/vldb/crj/guard_oracle -t .
-          python3 -B -m bench.vldb.crj.guard_oracle --verify bench/results/crj-guard-oracle/synthetic.json
-          python3 -B -m bench.vldb.crj.guard_oracle.bridge bench/results/crj-guard-shared --rebuild
-          python3 -B -m bench.vldb.crj.guard_oracle.antichain bench/results/crj-guard-minimal --action rebuild
           python3 -B bench/vldb/crj/corpus_completion.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/order/deadline-meeting.json
           python3 -B bench/vldb/crj/corpus_io.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/io/meeting.json
           python3 -B bench/vldb/crj/corpus_influence.py bench/results/crj-corpus --policy meeting --complete --verify bench/results/crj-corpus/influence/meeting.json
