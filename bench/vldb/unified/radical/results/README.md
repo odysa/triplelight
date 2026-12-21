@@ -789,3 +789,64 @@ cd bench/vldb/unified/radical
 python3 -B study/tilings.py results/spans/small-periodic.jsonl --periodic
 python3 -B study/tilings.py results/spans/periodic.jsonl --periodic
 ```
+
+## Ordered shortest positive witnesses
+
+Measured revision `8511ccd9c5b797f305d788f496d4ef629c6c989f`.
+The [small replay](spans/small-proof.jsonl) checked 48 proofs.
+The [structural replay](spans/proof.jsonl) checked 60 more including
+both real training inputs and 5,097 positive occurrence pairs per
+traversal mode summed over all layouts. The [10M use of an existing
+image](spans/proof-large.jsonl) checked another two. All completed
+under the requested solver cap. The proof check compared every
+physical path edge and shortest positive distance, coverage, endpoint
+weights, strip order and equality of witnesses across traversal modes.
+The [protocol](../../../../../docs/unified-radical.md#ordered-witnesses-without-a-prebuilt-path-graph)
+retains the previous 17 × 17 queries and image sizes. No elapsed
+time claims. The earlier global SCC solver produces only a count.
+
+All three data columns are nominal index bytes inspected. This table
+shows the ordinary runs layout. Full results include all layouts.
+
+| Graph | Earlier SCC | Literal head search | With jumps |
+|---|---:|---:|---:|
+| cluster | 493,920 | 1,044,264 | 1,085,040 |
+| stripe | 76,366,048 | 64,411,344 | 65,769,536 |
+| scar | 78,428,632 | 71,238,784 | 72,963,968 |
+| pure | 76,364,200 | 57,566,824 | 58,819,616 |
+| mix | 40,640,624 | 79,999,400 | 82,286,664 |
+| poly | 76,365,912 | 73,856,608 | 75,505,504 |
+| random | 114,901,056 | 491,552 | 146,104 |
+| shift | 3,182,064 | 81,727,472 | 88,638,640 |
+| GO-basic | 19,309,472 | 1,082,336 | 1,144,360 |
+| citations | 108,154,304 | 11,785,980,488 | 12,373,133,488 |
+
+Across the thirty graph and layout cases, literal inspection beats
+the earlier projection on eleven. Jumps reduce logical reads versus
+literal on only three, the random graph under each layout. With
+periodic owners on pure, the projection inspects 330,800 bytes and
+literal 33,340,456. On shift with runs, 1,042 nontrivial jumps skip
+no actual candidate, leaving 17,671 probes. On citations with runs
+the searches schedule 167,119 heads across classes. Jumping reduces
+probes from 2,115,641 to 2,110,582 but adds navigation. A smaller
+scratch requirement does not predict less traversal.
+
+The shared 10M reverse runs image was read directly. The 42,515,517
+image bytes match the independent build receipt's SHA-256 and the
+240,000,000 input bytes match the generator manifest. The first SPO
+predicate has 4,000,000 triples. All 289 pairs were positive with
+weight 1,504. The proof used 256 class rectangles and 644 interior
+links. Both variants scheduled 30,461 heads, expanded 8,013, probed
+31,691 candidate objects and offered 64,011 transitions. There were
+no nontrivial jumps. Literal inspected 290,854,624 bytes and jumping
+302,951,488. The query allocation bound was 2,015,008 bytes in either
+mode. Process peak including the physical oracle and proof checks
+was 353,992,704 bytes. Earlier construction and the shared 755-query
+experiment are separate and are not charged as new work here.
+
+```sh
+cd bench/vldb/unified/radical
+python3 -B study/fixtures/witness.py results/spans/small-proof.jsonl --baseline results/spans/small-periodic.jsonl
+python3 -B study/fixtures/witness.py results/spans/proof.jsonl --baseline results/spans/periodic.jsonl
+python3 -B study/fixtures/witness.py results/spans/proof-large.jsonl
+```
